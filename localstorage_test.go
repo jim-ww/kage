@@ -345,6 +345,10 @@ func TestLoadHistoryWindow(t *testing.T) {
 		if got := resolveIndexAnchor(ctx, s, chatAddr, &ui.HistoryAnchor{Index: 99}); got != nil {
 			t.Fatalf("anchor past the end %+v, want nil", got)
 		}
+		day := &ui.HistoryAnchor{Delay: msgs[3].SentAt.Unix()}
+		if got := resolveIndexAnchor(ctx, s, chatAddr, day); got != day {
+			t.Fatalf("day anchor resolved to %+v, want it kept as is", got)
+		}
 	})
 }
 

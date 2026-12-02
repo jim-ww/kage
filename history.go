@@ -180,10 +180,11 @@ var historyPageSize = 200
 // that half come back full) rather than an extra existence check — normal
 // keyset-pagination practice, worst case a later fetch just comes back
 // empty.
-// resolveIndexAnchor turns an anchor by Index (one without a StoreID) into
+// resolveIndexAnchor turns an anchor by Index (one with neither Delay nor
+// StoreID; a day's start has a Delay and StoreID 0) into
 // that message's cursor; nil, the newest window, past the end.
 func resolveIndexAnchor(ctx context.Context, s *accountSession, chatAddr string, anchor *ui.HistoryAnchor) *ui.HistoryAnchor {
-	if anchor == nil || anchor.StoreID != 0 {
+	if anchor == nil || anchor.StoreID != 0 || anchor.Delay != 0 {
 		return anchor
 	}
 	cur, err := s.db.GetMessageCursorByRosterIndex(ctx, storage.GetMessageCursorByRosterIndexParams{

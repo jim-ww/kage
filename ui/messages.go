@@ -19,7 +19,8 @@ const uploadCanceledMsg = "upload canceled"
 
 // HistoryAnchor is the message a Daemon.LoadHistoryWindow window is loaded
 // around: its SentAt.Unix() and StoreID, or with no StoreID the Index-th of
-// the chat's stored messages, oldest first.
+// the chat's stored messages, oldest first (Delay 0 too). A Delay alone, with
+// StoreID 0, is the start of that second.
 type HistoryAnchor struct {
 	Delay   int64
 	StoreID int64
