@@ -93,9 +93,7 @@ func throttledProgressSender(ch chan tea.Msg, id, label string) func(sent, total
 // the browser on it, which is harmless.
 func (m *Model) startOpen(target string, isAttachment bool) tea.Cmd {
 	chat, _ := m.currentChat()
-	isRemoteURL := strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") || strings.HasPrefix(target, "aesgcm://")
-	downloadFirst := strings.HasPrefix(target, "aesgcm://") || (isAttachment && isRemoteURL)
-	if !downloadFirst {
+	if !opensViaDownload(target, isAttachment) {
 		return openWithXDGOpen(target, isAttachment, chat.Address)
 	}
 	if m.downloadsInFlight[target] {

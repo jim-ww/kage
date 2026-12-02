@@ -328,13 +328,30 @@ func fetchAttachmentSizeCmd(target string) tea.Cmd {
 	}
 }
 
+// opensViaDownload reports whether opening target fetches it first: an
+// aesgcm:// URL, an attachment, or a link to a file of a known type (a
+// bare link to one would otherwise open in the browser, not the viewer
+// the desktop has for that type).
+func opensViaDownload(target string, isAttachment bool) bool {
+	if strings.HasPrefix(target, "aesgcm://") {
+		return true
+	}
+	if !strings.HasPrefix(target, "http://") && !strings.HasPrefix(target, "https://") {
+		return false
+	}
+	if isAttachment {
+		return true
+	}
+	base := attachmentBaseName(attachmentDownloadURL(target))
+	_, known := plainFileIcons[strings.ToLower(filepath.Ext(base))]
+	return known
+}
+
 // openWithXDGOpen opens target with xdg-open. A local path or a plain link
 // goes as is; an attachment is downloaded (and decrypted) first, so the
 // file's viewer opens it rather than the browser.
 func openWithXDGOpen(target string, isAttachment bool, jid string) tea.Cmd {
-	isRemoteURL := strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") || strings.HasPrefix(target, "aesgcm://")
-	downloadFirst := strings.HasPrefix(target, "aesgcm://") || (isAttachment && isRemoteURL)
-	if !downloadFirst {
+	if !opensViaDownload(target, isAttachment) {
 		return func() tea.Msg { return openResultMsg{target: target, err: xdgOpen(target)} }
 	}
 

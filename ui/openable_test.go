@@ -109,3 +109,24 @@ func TestDownloadToDest(t *testing.T) {
 		}
 	}
 }
+
+func TestOpensViaDownload(t *testing.T) {
+	cases := []struct {
+		target string
+		attach bool
+		want   bool
+	}{
+		{"https://x.test/a/clip.mkv", false, true},
+		{"https://x.test/a/clip.MKV?x=1", false, true},
+		{"https://x.test/page", false, false},
+		{"https://x.test/page.html", false, false},
+		{"https://x.test/page", true, true},
+		{"aesgcm://x.test/f#abc", false, true},
+		{"/tmp/clip.mkv", false, false},
+	}
+	for _, c := range cases {
+		if got := opensViaDownload(c.target, c.attach); got != c.want {
+			t.Errorf("opensViaDownload(%q, %v) = %v, want %v", c.target, c.attach, got, c.want)
+		}
+	}
+}
