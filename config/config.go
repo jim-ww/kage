@@ -121,6 +121,10 @@ type Config struct {
 	// time (initial load + each "load older"); DefaultHistoryPageSize
 	// when unset.
 	HistoryPageSize int `toml:"history_page_size,omitempty"`
+	// EditMaxHeight caps the compose box's rows while editing a message; 0
+	// (the default) is about half the chat pane. Never below the usual
+	// compose cap.
+	EditMaxHeight int `toml:"edit_max_height,omitempty"`
 	// MaxMessagesPerChat caps how many messages are kept in memory/view
 	// per chat; DefaultMaxMessagesPerChat when unset.
 	MaxMessagesPerChat int `toml:"max_messages_per_chat,omitempty"`

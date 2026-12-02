@@ -32,6 +32,8 @@ type Model struct {
 	// maxMessagesPerChat caps a chat's loaded messages, trimming the oldest
 	// (see appendAndTrim), and is the history window size. <= 0: no cap.
 	maxMessagesPerChat int
+	// editMaxHeight is DisplayOptions.EditMaxHeight.
+	editMaxHeight int
 
 	// mouseEnabled gates all mouse handling, zone marks and mouse-only
 	// elements.
@@ -258,6 +260,9 @@ type DisplayOptions struct {
 	// MediaPreviewsDisabled stops drawing image and video attachments in
 	// the chat.
 	MediaPreviewsDisabled bool
+	// EditMaxHeight caps the compose box's rows while editing a message;
+	// <= 0 for about half the chat pane.
+	EditMaxHeight int
 	// MediaPreviewHeight caps a preview's height in rows; <= 0 for
 	// DefaultMediaPreviewHeight.
 	MediaPreviewHeight int
@@ -360,6 +365,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		daemon:                 daemon,
 		mouseEnabled:           mouseEnabled,
 		maxMessagesPerChat:     display.MaxMessagesPerChat,
+		editMaxHeight:          display.EditMaxHeight,
 		icons:                  display.Icons,
 		showEncryptedIcon:      display.ShowEncryptedIcon,
 		useGPG:                 display.UseGPG,

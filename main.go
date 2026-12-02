@@ -237,6 +237,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		DefaultEncryptionMode:   cfg.DefaultEncryptionMode,
 		TimeLayout:              cfg.TimeLayout,
 		MaxMessagesPerChat:      cfg.MaxMessagesPerChat,
+		EditMaxHeight:           cfg.EditMaxHeight,
 		NoticeDuration:          cfg.NoticeDurationValue(),
 		FilePickerDirsFirst:     !cfg.FilePickerFilesFirst,
 		FilePickerSortField:     cfg.State.FilePickerSortField,

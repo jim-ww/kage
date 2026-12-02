@@ -189,3 +189,15 @@ func TestEditGrowsComposeBoxToLongMessage(t *testing.T) {
 		t.Fatalf("height after cancel %d, want 1", got)
 	}
 }
+
+func TestEditMaxHeightConfig(t *testing.T) {
+	m := newEditTestModel(t, &fakeFileSender{})
+	m.termHeight, m.height = 40, 40
+	m.editMaxHeight = 8
+	m.accounts[0].Messages[0][2].Content = strings.TrimSuffix(strings.Repeat("line\n", 30), "\n")
+
+	_ = m.actionEditMessage()
+	if got := m.input.Height(); got != 8 {
+		t.Fatalf("edit box height %d, want 8", got)
+	}
+}
