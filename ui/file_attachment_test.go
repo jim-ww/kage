@@ -1263,6 +1263,9 @@ func TestFirstImageMIMEType(t *testing.T) {
 		t.Fatalf("got (%q, %v), want (image/jpeg, true) when png isn't offered", got, ok)
 	}
 
+	if got, _ := firstImageMIMEType("image/png\nimage/gif\ntext/html\n"); got != "image/gif" {
+		t.Errorf("gif beside png: got %q, want image/gif", got)
+	}
 	if _, ok := firstImageMIMEType("text/plain\nUTF8_STRING\n"); ok {
 		t.Fatal("want false when no image/* type is offered")
 	}

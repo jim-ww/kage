@@ -73,20 +73,29 @@ func readClipboardImageX11() ([]byte, error) {
 
 // firstImageMIMEType picks the first "image/*" line out of a newline-listed
 // set of MIME types (wl-paste --list-types / xclip -t TARGETS output),
-// preferring png since it's lossless and universally supported.
+// preferring gif (an animation is often offered beside a png of its first
+// frame, which would lose it), then png since it's lossless and universally
+// supported.
 func firstImageMIMEType(list string) (string, bool) {
 	var first string
+	hasPNG := false
 	for _, line := range strings.Split(list, "\n") {
 		line = strings.TrimSpace(line)
 		if !strings.HasPrefix(line, "image/") {
 			continue
 		}
-		if line == "image/png" {
+		if line == "image/gif" {
 			return line, true
+		}
+		if line == "image/png" {
+			hasPNG = true
 		}
 		if first == "" {
 			first = line
 		}
+	}
+	if hasPNG {
+		return "image/png", true
 	}
 	return first, first != ""
 }
