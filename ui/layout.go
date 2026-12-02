@@ -50,6 +50,10 @@ func (m *Model) updateSizes() {
 	} else {
 		m.input.MinHeight = 1
 		m.input.MaxHeight = inputMaxHeight
+		if !m.editingMsg.empty() {
+			// A message being edited is usually long: show more of it.
+			m.input.MaxHeight = max(inputMaxHeight, m.expandedComposeHeight())
+		}
 	}
 
 	m.input.SetWidth(m.inputFieldWidth())

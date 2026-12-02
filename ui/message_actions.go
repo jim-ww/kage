@@ -564,6 +564,7 @@ func (m *Model) actionEditMessage() tea.Cmd {
 	m.setComposeValue(msgs[idx].Content)
 	m.resetDraftHistory(msgs[idx].Content)
 	m.input.Placeholder = "edit message..."
+	m.updateSizes()
 	return m.input.Focus()
 }
 

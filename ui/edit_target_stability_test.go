@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -168,5 +169,23 @@ func TestEditFallsBackToLastOwnWhenPeerSelected(t *testing.T) {
 	_ = m.actionEditMessage()
 	if m.editingMsg != refMessage(m.currentMessages()[2]) {
 		t.Fatalf("edit target = %+v, want last own message", m.editingMsg)
+	}
+}
+
+// TestEditGrowsComposeBoxToLongMessage: editing a long message shows more
+// than the usual compose cap, and the box shrinks back when the edit ends.
+func TestEditGrowsComposeBoxToLongMessage(t *testing.T) {
+	m := newEditTestModel(t, &fakeFileSender{})
+	m.termHeight, m.height = 40, 40
+	long := strings.TrimSuffix(strings.Repeat("line\n", 15), "\n")
+	m.accounts[0].Messages[0][2].Content = long
+
+	_ = m.actionEditMessage()
+	if got := m.input.Height(); got <= inputMaxHeight {
+		t.Fatalf("edit box height %d, want more than %d", got, inputMaxHeight)
+	}
+	m.cancelPending()
+	if got := m.input.Height(); got != 1 {
+		t.Fatalf("height after cancel %d, want 1", got)
 	}
 }

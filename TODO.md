@@ -1,5 +1,4 @@
 ## Bugs
-- editing big text messages doesnt extend inputbox, untill pressed upon, should be extended on itself if content is big enough? also make it configurable
 - after opening image/attachment returns to chat in wrong position?
 - on nixos rebuild, call hangs or something. or one of clients dies
 
