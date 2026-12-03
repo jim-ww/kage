@@ -2,6 +2,7 @@ package icon
 
 import (
 	"bytes"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -20,10 +21,39 @@ func TestAssetsMatchGenerated(t *testing.T) {
 			t.Errorf("%s: %v (run: go generate ./icon)", name, err)
 			continue
 		}
-		if !bytes.Equal(got, want) {
+		same := bytes.Equal(got, want)
+		if !same && filepath.Ext(name) == ".png" {
+			// image/png's compressed bytes vary between Go releases.
+			same = samePixels(t, got, want)
+		}
+		if !same {
 			t.Errorf("%s is stale (run: go generate ./icon)", name)
 		}
 	}
+}
+
+func samePixels(t *testing.T, a, b []byte) bool {
+	t.Helper()
+	ia, err := png.Decode(bytes.NewReader(a))
+	if err != nil {
+		return false
+	}
+	ib, err := png.Decode(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ia.Bounds() != ib.Bounds() {
+		return false
+	}
+	r := ia.Bounds()
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			if color.NRGBAModel.Convert(ia.At(x, y)) != color.NRGBAModel.Convert(ib.At(x, y)) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // The unread variant must look like the plain icon with a badge added, not
