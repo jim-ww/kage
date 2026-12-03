@@ -281,10 +281,11 @@ func (m *Model) moveComposeRows(n int) bool {
 	return moved
 }
 
-// inputAreaHeight is the reply hint line, if any, and the compose box's rows.
+// inputAreaHeight is the edit/reply hint line, if any, and the compose box's
+// rows.
 func (m Model) inputAreaHeight() int {
 	h := 1 + m.input.Height() // top border + input rows
-	if !m.replyTo.empty() {
+	if m.inputHint() != "" {
 		h++ // hint line
 	}
 	if len(m.pendingAttachments) > 0 {

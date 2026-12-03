@@ -533,6 +533,10 @@ func (s *uiStyles) renderMessageHeader(name, timeLabel string, isMe, selected, h
 	return timeStyle.Render(glyph+" "+name+"["+timeLabel+"]") + " "
 }
 
+func (s *uiStyles) renderEditHint(preview string) string {
+	return s.messageReply.Render("✎ editing: " + preview)
+}
+
 func (s *uiStyles) renderReplyHint(author, preview string) string {
 	return s.messageReply.Render(fmt.Sprintf("↩ %s: %s", author, preview))
 }

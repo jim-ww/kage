@@ -201,3 +201,23 @@ func TestEditMaxHeightConfig(t *testing.T) {
 		t.Fatalf("edit box height %d, want 8", got)
 	}
 }
+
+// TestEditShowsHint: an edit is told apart from a new message by a hint
+// line above the compose box, gone once the edit ends.
+func TestEditShowsHint(t *testing.T) {
+	m := newEditTestModel(t, &fakeFileSender{})
+	base := m.inputAreaHeight()
+
+	_ = m.actionEditMessage()
+	m.setComposeValue("draft")
+	if hint := m.inputHint(); !strings.Contains(hint, "editing") || !strings.Contains(hint, "helo") {
+		t.Fatalf("hint while editing = %q", hint)
+	}
+	if got := m.inputAreaHeight(); got != base+1 {
+		t.Fatalf("input area height %d, want %d", got, base+1)
+	}
+	m.cancelPending()
+	if hint := m.inputHint(); hint != "" {
+		t.Fatalf("hint after cancel = %q", hint)
+	}
+}

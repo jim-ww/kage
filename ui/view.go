@@ -629,17 +629,21 @@ func (m Model) renderAccountsList(width int) string {
 	return strings.Join(rows, "\n")
 }
 
-// inputHint renders the optional reply-quote line shown above the input box.
-// Empty if not currently replying. Reacting no longer has a compose-area
-// hint of its own — it's a popup now (see renderEmojiPickerPopup).
+// inputHint renders the line shown above the input box while editing a
+// message or replying to one; empty otherwise. Clickable to cancel (see
+// zoneReplyHintCancel in mouse.go).
 func (m Model) inputHint() string {
+	msgs := m.currentMessages()
+	if !m.editingMsg.empty() {
+		if idx := m.editingMsg.index(msgs); idx >= 0 {
+			hint := m.styles.renderEditHint(previewText(MessagePreviewContent(msgs[idx]), previewLen))
+			return m.zone.Mark(zoneReplyHintCancel, hint)
+		}
+	}
 	if !m.replyTo.empty() {
-		msgs := m.currentMessages()
 		if idx := m.replyTo.index(msgs); idx >= 0 {
 			orig := msgs[idx]
 			hint := m.styles.renderReplyHint(orig.Author, previewText(MessagePreviewContent(orig), previewLen))
-			// Clickable to cancel the pending reply (see zoneReplyHintCancel in
-			// mouse.go).
 			return m.zone.Mark(zoneReplyHintCancel, hint)
 		}
 	}
