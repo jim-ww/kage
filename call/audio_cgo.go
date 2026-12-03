@@ -36,9 +36,7 @@ func UseNullAudio() (restore func()) {
 	audioBackendsMu.Lock()
 	defer audioBackendsMu.Unlock()
 	prev := audioBackends
-	// malgo's BackendNull is off by one: its enum skips miniaudio's
-	// ma_backend_custom, so the constant names custom and null is the next.
-	audioBackends = []malgo.Backend{malgo.BackendNull + 1}
+	audioBackends = []malgo.Backend{malgo.BackendNull}
 	return func() {
 		audioBackendsMu.Lock()
 		defer audioBackendsMu.Unlock()
