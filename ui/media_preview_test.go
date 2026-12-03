@@ -292,3 +292,39 @@ func TestMediaPreviewLargePhoto(t *testing.T) {
 		t.Fatal("large photo preview not drawn")
 	}
 }
+
+// TestMediaPreviewSVG: an SVG is rasterized in process at its viewBox's
+// aspect ratio, and one the parser can't read just has no preview.
+func TestMediaPreviewSVG(t *testing.T) {
+	withMediaCache(t)
+	const url = "https://upload.example.test/logo.svg"
+	path := attachmentLocalPath(url, "bob@example.test")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	svg := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect width="100" height="100" fill="red"/></svg>`
+	if err := os.WriteFile(path, []byte(svg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := newTestModelWithMessages([]Message{{ID: "a", Content: url, Attachments: []string{url}}}, &stubDaemon{})
+	msg := takeMediaThumbRequests()().(mediaThumbMsg)
+	if msg.thumb.failed || msg.thumb.width != 200 || msg.thumb.height != 100 {
+		t.Fatalf("decode result = %#v", msg.thumb)
+	}
+	r, g, b, _ := msg.thumb.img.At(1, 1).RGBA()
+	if r>>8 < 200 || g>>8 > 50 || b>>8 > 50 {
+		t.Fatalf("left half isn't the red rect: %d,%d,%d", r>>8, g>>8, b>>8)
+	}
+	next, _ := m.Update(msg)
+	m = next.(Model)
+	if !strings.Contains(strings.Join(m.viewportLines, "\n"), upperHalfBlock) {
+		t.Fatal("SVG preview not drawn")
+	}
+
+	if err := os.WriteFile(path, []byte("<svg"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if thumb, err := svgThumb(path); err == nil {
+		t.Fatalf("broken SVG decoded: %#v", thumb)
+	}
+}

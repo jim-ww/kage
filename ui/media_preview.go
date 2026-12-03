@@ -21,7 +21,8 @@ import (
 // name in the same half-block cells as avatars (renderImageBlocks). PNG,
 // JPEG and GIF are decoded in process; a video's frame, and the image
 // formats the standard library can't read, come from ffmpeg (already on
-// PATH for calls), and without it those just get no preview.
+// PATH for calls), and without it those just get no preview. SVG is
+// rasterized in process: ffmpeg is commonly built without librsvg.
 //
 // Only an attachment in the local cache (attachmentLocalPath) is previewed:
 // an own upload, one opened or saved, one the daemon auto-downloaded on
@@ -109,6 +110,7 @@ const (
 	mediaNone   mediaKind = iota
 	mediaImage            // decoded in process
 	mediaFFmpeg           // an image format the standard library lacks
+	mediaSVG              // rasterized in process
 	mediaVideo            // one frame, through ffmpeg
 )
 
@@ -118,6 +120,8 @@ func previewKind(name string) mediaKind {
 		return mediaImage
 	case ".webp", ".bmp":
 		return mediaFFmpeg
+	case ".svg":
+		return mediaSVG
 	case ".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v":
 		return mediaVideo
 	}
@@ -181,6 +185,8 @@ func decodeMediaThumbCmd(path string) tea.Cmd {
 			}
 		case mediaFFmpeg:
 			thumb, err = ffmpegThumb(path, false)
+		case mediaSVG:
+			thumb, err = svgThumb(path)
 		case mediaVideo:
 			thumb, err = ffmpegThumb(path, true)
 		default:

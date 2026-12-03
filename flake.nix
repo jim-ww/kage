@@ -49,7 +49,7 @@
               pname = "kage";
               version = v;
               src = pkgs.lib.cleanSource ./.;
-              vendorHash = "sha256-cmhDdt0vvpInwDiYJdVIE+9bjawZrwBUCZ3E34DaZ9Q=";
+              vendorHash = "sha256-v2oxEeCoVWNLYZiS8HqhPQsQ/8xb4MxcDLUcKnURriw=";
 
               env.CGO_ENABLED = 1;
 
