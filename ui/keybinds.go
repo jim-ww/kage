@@ -196,6 +196,68 @@ var DefaultKeyMap = KeyMap{
 	InputAreaKeys: defaultInputAreaKeys(),
 }
 
+// Keybind is one binding config.toml's [keybinds] table can rebind.
+type Keybind struct {
+	Name  string // its key in [keybinds]
+	Where string // where it works
+	Desc  string // what it does
+	get   func(*KeyMap) *key.Binding
+}
+
+// Binding is b's binding in k.
+func (b Keybind) Binding(k *KeyMap) *key.Binding { return b.get(k) }
+
+// Keybinds lists every binding [keybinds] can rebind, grouped by Where in
+// the order docs show them.
+var Keybinds = []Keybind{
+	{"quit", "Everywhere", "quit kage (the background service keeps running)", func(k *KeyMap) *key.Binding { return &k.Quit }},
+	{"back", "Everywhere", "go back: close a screen, menu or prompt, or leave the chat", func(k *KeyMap) *key.Binding { return &k.Back }},
+	{"switch", "Everywhere", "move focus to the next pane", func(k *KeyMap) *key.Binding { return &k.Switch }},
+	{"help", "Everywhere", "show every key binding", func(k *KeyMap) *key.Binding { return &k.Help }},
+	{"account_menu", "Everywhere", "the current account's menu", func(k *KeyMap) *key.Binding { return &k.AccountMenu }},
+	{"focus_chats", "Everywhere", "focus the chat list", func(k *KeyMap) *key.Binding { return &k.FocusChats }},
+	{"toggle_sidebar", "Everywhere", "show or hide the chat list", func(k *KeyMap) *key.Binding { return &k.ToggleSidebar }},
+	{"chat_open", "Chat list", "open the selected chat", func(k *KeyMap) *key.Binding { return &k.ChatOpen }},
+	{"select_send", "Chat list", "select; in a chat, send the message being written", func(k *KeyMap) *key.Binding { return &k.SelectSend }},
+	{"chat_menu", "Chat list", "the selected chat's menu", func(k *KeyMap) *key.Binding { return &k.ChatMenu }},
+	{"rename_chat", "Chat list", "rename the selected chat", func(k *KeyMap) *key.Binding { return &k.RenameChat }},
+	{"pin_chat", "Chat list", "pin or unpin the selected chat", func(k *KeyMap) *key.Binding { return &k.PinChat }},
+	{"hide_chat", "Chat list", "hide the selected chat", func(k *KeyMap) *key.Binding { return &k.HideChat }},
+	{"add_account", "Accounts", "add an account (accounts pane)", func(k *KeyMap) *key.Binding { return &k.AddAccount }},
+	{"contacts", "Accounts", "manage contacts (accounts pane)", func(k *KeyMap) *key.Binding { return &k.ContactManager }},
+	{"omemo_devices", "Accounts", "the account's OMEMO devices (accounts pane)", func(k *KeyMap) *key.Binding { return &k.DeviceList }},
+	{"avatar_menu", "Accounts", "set or remove the account's avatar (accounts pane)", func(k *KeyMap) *key.Binding { return &k.AvatarMenu }},
+	{"message_up", "Messages", "select the previous message", func(k *KeyMap) *key.Binding { return &k.MsgUp }},
+	{"message_down", "Messages", "select the next message", func(k *KeyMap) *key.Binding { return &k.MsgDown }},
+	{"half_page_up", "Messages", "move up half a page of messages", func(k *KeyMap) *key.Binding { return &k.HalfPageUp }},
+	{"half_page_down", "Messages", "move down half a page of messages", func(k *KeyMap) *key.Binding { return &k.HalfPageDown }},
+	{"jump_latest", "Messages", "jump to the latest message", func(k *KeyMap) *key.Binding { return &k.JumpLatest }},
+	{"search", "Messages", "search the open chat", func(k *KeyMap) *key.Binding { return &k.SearchChat }},
+	{"reply", "Messages", "reply to the selected message", func(k *KeyMap) *key.Binding { return &k.ReplyMsg }},
+	{"edit", "Messages", "edit your last message", func(k *KeyMap) *key.Binding { return &k.EditMsg }},
+	{"delete", "Messages", "delete the selected message", func(k *KeyMap) *key.Binding { return &k.DeleteMsg }},
+	{"retry", "Messages", "resend a message that failed to send", func(k *KeyMap) *key.Binding { return &k.RetryMsg }},
+	{"react", "Messages", "react to the selected message", func(k *KeyMap) *key.Binding { return &k.ReactMsg }},
+	{"yank", "Messages", "copy the selected message", func(k *KeyMap) *key.Binding { return &k.YankMsg }},
+	{"info", "Messages", "details of the selected message", func(k *KeyMap) *key.Binding { return &k.InfoMsg }},
+	{"expand", "Messages", "expand or collapse a long message", func(k *KeyMap) *key.Binding { return &k.ExpandMsg }},
+	{"open", "Messages", "open the selected message's links and attachments", func(k *KeyMap) *key.Binding { return &k.OpenMsg }},
+	{"save", "Messages", "save the selected message's links and attachments", func(k *KeyMap) *key.Binding { return &k.SaveMsg }},
+	{"save_as", "Messages", "save them, asking where first", func(k *KeyMap) *key.Binding { return &k.SaveMsgAs }},
+	{"attach_file", "Message box", "attach a file", func(k *KeyMap) *key.Binding { return &k.AttachFile }},
+	{"paste_image", "Message box", "attach the image on the clipboard", func(k *KeyMap) *key.Binding { return &k.PasteImage }},
+	{"remove_attachment", "Message box", "drop the selected attachment from the message being written", func(k *KeyMap) *key.Binding { return &k.RemoveAttachment }},
+	{"sort_file_picker", "File picker", "change the file picker's sort order", func(k *KeyMap) *key.Binding { return &k.SortFilePicker }},
+	{"call_menu", "Messages", "the call menu: call, answer, mute, video, hang up", func(k *KeyMap) *key.Binding { return &k.CallMenu }},
+	{"expand_input", "Message box", "grow or shrink the message box", func(k *KeyMap) *key.Binding { return &k.ToggleComposeExpand }},
+	{"erase_draft", "Message box", "erase the message being written", func(k *KeyMap) *key.Binding { return &k.ClearDraft }},
+	{"copy_draft", "Message box", "copy the message being written", func(k *KeyMap) *key.Binding { return &k.YankDraft }},
+	{"undo", "Message box", "undo a change to the message being written", func(k *KeyMap) *key.Binding { return &k.UndoDraft }},
+	{"redo", "Message box", "redo it", func(k *KeyMap) *key.Binding { return &k.RedoDraft }},
+	{"confirm_yes", "Questions", "answer yes to a question", func(k *KeyMap) *key.Binding { return &k.ConfirmYes }},
+	{"confirm_no", "Questions", "answer no to a question", func(k *KeyMap) *key.Binding { return &k.ConfirmNo }},
+}
+
 // matchesKey reports whether msg matches any of b's bound keys. For a
 // single-letter binding it prefers the layout-independent PC-101 base key
 // (populated only under the Kitty keyboard protocol, e.g. kitty, wezterm,

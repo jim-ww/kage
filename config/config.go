@@ -371,65 +371,21 @@ func stripDefaults(cfg *Config, def Config) {
 }
 
 func applyKeybinds(keys ui.KeyMap, binds map[string]any) (ui.KeyMap, error) {
+	byName := make(map[string]ui.Keybind, len(ui.Keybinds))
+	for _, kb := range ui.Keybinds {
+		byName[kb.Name] = kb
+	}
 	for name, raw := range binds {
+		kb, ok := byName[name]
+		if !ok {
+			return ui.DefaultKeyMap, fmt.Errorf("unknown keybind %q", name)
+		}
 		override, err := normalizeKeys(raw)
 		if err != nil {
 			return ui.DefaultKeyMap, fmt.Errorf("invalid keybind %q: %w", name, err)
 		}
-		if len(override) == 0 {
-			continue
-		}
-
-		switch name {
-		case "quit":
-			keys.Quit = ui.NewBinding(override, "quit")
-		case "back":
-			keys.Back = ui.NewBinding(override, "back to chats")
-		case "switch":
-			keys.Switch = ui.NewBinding(override, "switch focus")
-		case "focus_chats":
-			keys.FocusChats = ui.NewBinding(override, "focus chats")
-		case "chat_open":
-			keys.ChatOpen = ui.NewBinding(override, "open chat")
-		case "select_send":
-			keys.SelectSend = ui.NewBinding(override, "select/send")
-		case "message_up":
-			keys.MsgUp = ui.NewBinding(override, "prev msg")
-		case "message_down":
-			keys.MsgDown = ui.NewBinding(override, "next msg")
-		case "delete":
-			keys.DeleteMsg = ui.NewBinding(override, "delete")
-		case "yank":
-			keys.YankMsg = ui.NewBinding(override, "yank")
-		case "edit":
-			keys.EditMsg = ui.NewBinding(override, "edit")
-		case "reply":
-			keys.ReplyMsg = ui.NewBinding(override, "reply")
-		case "info":
-			keys.InfoMsg = ui.NewBinding(override, "message info")
-		case "expand":
-			keys.ExpandMsg = ui.NewBinding(override, "expand/collapse message")
-		case "jump_latest":
-			keys.JumpLatest = ui.NewBinding(override, "jump to latest")
-		case "open":
-			keys.OpenMsg = ui.NewBinding(override, "open links/attachments")
-		case "save":
-			keys.SaveMsg = ui.NewBinding(override, "save links/attachments")
-		case "attach_file":
-			keys.AttachFile = ui.NewBinding(override, "attach file")
-		case "sort_file_picker":
-			keys.SortFilePicker = ui.NewBinding(override, "cycle sort")
-		case "react":
-			keys.ReactMsg = ui.NewBinding(override, "react")
-		case "confirm_yes":
-			keys.ConfirmYes = ui.NewBinding(override, "yes")
-		case "confirm_no":
-			keys.ConfirmNo = ui.NewBinding(override, "no")
-		case "add_account":
-			keys.AddAccount = ui.NewBinding(override, "add account")
-		case "call_menu":
-			keys.CallMenu = ui.NewBinding(override, "call")
-		}
+		b := kb.Binding(&keys)
+		*b = ui.NewBinding(override, b.Help().Desc)
 	}
 	return keys, nil
 }
