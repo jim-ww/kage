@@ -975,6 +975,9 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		}
 		return m, nil, true
 
+	case PeerDevicesMsg, DeviceTrustSetMsg, DeviceTrustChangedMsg:
+		return m, m.deviceTrustUpdate(msg), true
+
 	case OmemoDeviceListMsg:
 		m.deviceListResult(msg.AccountIdx, msg.Local, msg.Devices, msg.Err)
 		return m, nil, true

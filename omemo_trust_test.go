@@ -11,6 +11,7 @@ import (
 	"github.com/jim-ww/kage/config"
 	kageomemo "github.com/jim-ww/kage/crypto/omemo"
 	"github.com/jim-ww/kage/storage"
+	"github.com/jim-ww/kage/ui"
 )
 
 // TestOmemoTrustResolver checks each trust policy's decision on a new
@@ -51,4 +52,34 @@ func TestOmemoTrustResolver(t *testing.T) {
 	check(config.TrustBlind, true)
 	check(config.TrustBTBV, false)
 	check(config.TrustManual, false)
+}
+
+// TestSetDeviceTrust checks the trust lands on the key the user was shown,
+// kept for the device if it wasn't yet, and is refused once the device's
+// key is another.
+func TestSetDeviceTrust(t *testing.T) {
+	ctx := context.Background()
+	_, db, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &adapter{sessions: []*accountSession{{account: config.Account{JID: "alice@example.com"}, db: db}}}
+	store := kageomemo.NewStore(db, "alice@example.com", omemolib.ProtocolV2)
+	key := []byte{0xaa, 0xbb, 0xcc, 0xdd}
+	d := ui.OmemoDevice{Protocol: "v2", ID: 7, Fingerprint: omemoFingerprint(key)}
+
+	if err := a.SetDeviceTrust(0, "bob@example.com", d, ui.DeviceVerified); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := store.TrustLevel(ctx, key); got != kageomemo.TrustVerified {
+		t.Errorf("trust = %v, want verified", got)
+	}
+	if ok, _ := store.HasVerified(ctx, "bob@example.com"); !ok {
+		t.Error("the device's key wasn't kept: bob has no verified device")
+	}
+
+	d.Fingerprint = omemoFingerprint([]byte{1, 2, 3, 4})
+	if err := a.SetDeviceTrust(0, "bob@example.com", d, ui.DeviceTrusted); err == nil {
+		t.Error("trust set on a key the device no longer has")
+	}
 }

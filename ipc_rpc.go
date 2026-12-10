@@ -77,6 +77,7 @@ var events = []any{
 	ui.IncomingCallMsg{}, ui.CallStateMsg{}, ui.MissedCallMsg{},
 	ui.MessageDecryptedMsg{}, ui.GPGLockedMsg{}, ui.AttachmentCachedMsg{},
 	ui.RoomStateMsg{}, ui.RoomInviteMsg{}, ui.UntrustedDevicesMsg{},
+	ui.DeviceTrustChangedMsg{},
 }
 
 // isEvent reports whether ev's type is registered as an event.
@@ -146,6 +147,8 @@ func init() {
 	handle(syncOwnAvatarReq{})
 	handle(fetchOwnDeviceListReq{})
 	handle(purgeOwnDeviceListReq{})
+	handle(peerDevicesReq{})
+	handle(setDeviceTrustReq{})
 	handle(changeStoragePasswordReq{})
 	handle(saveStateReq{})
 	handle(setFocusStateReq{})
@@ -619,6 +622,26 @@ type purgeOwnDeviceListReq struct {
 
 func (c purgeOwnDeviceListReq) run(d *daemonServer, _ ipc.ClientID) (ui.OmemoDevicePurgedMsg, error) {
 	return d.a.PurgeOwnDeviceList(c.AccountIdx, c.Keep)
+}
+
+type peerDevicesReq struct {
+	AccountIdx int
+	JID        string
+}
+
+func (c peerDevicesReq) run(d *daemonServer, _ ipc.ClientID) (ui.PeerDevicesMsg, error) {
+	return d.a.PeerDevices(c.AccountIdx, c.JID)
+}
+
+type setDeviceTrustReq struct {
+	AccountIdx int
+	JID        string
+	Device     ui.OmemoDevice
+	Trust      ui.DeviceTrust
+}
+
+func (c setDeviceTrustReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.SetDeviceTrust(c.AccountIdx, c.JID, c.Device, c.Trust)
 }
 
 type changeStoragePasswordReq struct{ NewPassword string }

@@ -23,6 +23,43 @@ type OmemoDevice struct {
 	// daemon's omemoFingerprint), for comparing against what the device
 	// itself shows; "" if its bundle couldn't be fetched.
 	Fingerprint string
+	// Trust is whether messages are encrypted for it; "" where unknown.
+	Trust DeviceTrust
+}
+
+// DeviceTrust is an OMEMO device's trust.
+type DeviceTrust string
+
+// Device trusts, for OmemoDevice.Trust.
+const (
+	// DeviceUndecided gets messages only if the trust policy lets it.
+	DeviceUndecided DeviceTrust = "undecided"
+	DeviceTrusted   DeviceTrust = "trusted"
+	// DeviceVerified is trusted, its fingerprint compared by the user.
+	DeviceVerified DeviceTrust = "verified"
+	// DeviceBlocked never gets messages.
+	DeviceBlocked DeviceTrust = "blocked"
+)
+
+// PeerDevicesMsg reports the result of Daemon.PeerDevices.
+type PeerDevicesMsg struct {
+	AccountIdx int
+	JID        string
+	Devices    []OmemoDevice
+	Err        error
+}
+
+// DeviceTrustSetMsg reports the result of Daemon.SetDeviceTrust.
+type DeviceTrustSetMsg struct {
+	AccountIdx int
+	JID        string
+	Err        error
+}
+
+// DeviceTrustChangedMsg tells every TUI a device of JID changed trust.
+type DeviceTrustChangedMsg struct {
+	AccountIdx int
+	JID        string
 }
 
 // OmemoDeviceListMsg reports the result of Daemon.FetchOwnDeviceList.

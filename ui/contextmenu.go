@@ -212,6 +212,7 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 		{label: pin, key: 'p', run: (*Model).actionTogglePinChat},
 		{label: mute, key: 'm', run: (*Model).actionToggleMuteChat},
 		{label: "Encryption", key: 'e', run: (*Model).actionOpenEncryptionMenu},
+		{label: "OMEMO devices", key: 'd', run: (*Model).actionChatDevices},
 		{label: "Re-sync history", key: 's', run: (*Model).actionResyncChat},
 		{label: "Hide chat", key: 'h', run: (*Model).actionHideChat},
 		{label: block, key: 'b', run: (*Model).actionToggleBlockChat},
@@ -293,6 +294,10 @@ func (m *Model) accountRowContextMenuItems(idx int) []contextMenuItem {
 		{label: "OMEMO devices", run: func(m *Model) tea.Cmd {
 			m.switchAccount(idx)
 			return m.openDeviceList()
+		}},
+		{label: "Trust own devices", run: func(m *Model) tea.Cmd {
+			m.switchAccount(idx)
+			return m.openDeviceTrust(idx, m.accounts[idx].Name, "Your devices")
 		}},
 	}
 	items = append(items, contextMenuItem{label: "Storage password", run: func(m *Model) tea.Cmd {

@@ -388,6 +388,9 @@ func (m *Model) occupantMenuItems(accountIdx int, o Occupant) []contextMenuItem 
 			return func() tea.Msg { return daemon.StartChat(accountIdx, addr) }
 		}},
 		mention,
+		{label: "OMEMO devices", key: 'd', run: func(m *Model) tea.Cmd {
+			return m.openDeviceTrust(accountIdx, addr, o.Nick)
+		}},
 		{label: "Copy address", key: 'y', run: func(m *Model) tea.Cmd {
 			if err := clipboard.WriteAll(addr); err != nil {
 				return m.showNotification("copy failed")

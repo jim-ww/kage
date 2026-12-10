@@ -1,0 +1,253 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"github.com/jim-ww/kage/ui/modal"
+)
+
+// deviceTrustModalID finds the open device trust screen, to fill it as the
+// daemon answers.
+const deviceTrustModalID = "omemo-device-trust"
+
+// deviceTrustBody lists one JID's OMEMO devices with their trust: whether
+// messages are encrypted for them. A letter sets the highlighted device's
+// trust; picking a device (enter, a click) opens a menu of the same.
+type deviceTrustBody struct {
+	*modal.Menu
+	accountIdx int
+	jid        string
+	devices    []OmemoDevice
+	status     string
+	err        string
+	styles     *uiStyles
+	width      int
+	height     int
+}
+
+// trustKeys are the letters setting the highlighted device's trust, in the
+// order the hints and the menu show them.
+var trustKeys = []struct {
+	key   rune
+	trust DeviceTrust
+	label string
+}{
+	{'v', DeviceVerified, "verify"},
+	{'t', DeviceTrusted, "trust"},
+	{'b', DeviceBlocked, "block"},
+	{'u', DeviceUndecided, "undecide"},
+}
+
+// deviceTrustSet is what the screen acts with to set the highlighted
+// device's trust.
+type deviceTrustSet struct{ trust DeviceTrust }
+
+func (b *deviceTrustBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
+	if b.Busy() {
+		return nil, modal.Continue
+	}
+	if k, ok := msg.(tea.KeyPressMsg); ok && b.highlighted() != nil {
+		for _, tk := range trustKeys {
+			if matchesLetter(k, tk.key) {
+				return nil, modal.Act(deviceTrustSet{tk.trust})
+			}
+		}
+	}
+	return b.Menu.Update(msg)
+}
+
+// highlighted is the device under the cursor, or nil.
+func (b *deviceTrustBody) highlighted() *OmemoDevice {
+	if c := b.Cursor(); c >= 0 && c < len(b.devices) {
+		return &b.devices[c]
+	}
+	return nil
+}
+
+// footer is the highlighted device's fingerprint and the status or error.
+func (b *deviceTrustBody) footer() []string {
+	var lines []string
+	if d := b.highlighted(); d != nil {
+		lines = append(lines, "", fmt.Sprintf("Device %d fingerprint:", d.ID))
+		lines = append(lines, fingerprintLines("  ", d.Fingerprint)...)
+	}
+	switch {
+	case b.status != "":
+		lines = append(lines, "", b.styles.messageMuted.Render(b.status))
+	case b.err != "":
+		lines = append(lines, "", b.styles.popupDanger.Render(b.err))
+	}
+	return lines
+}
+
+func (b *deviceTrustBody) View() string {
+	return strings.Join(append([]string{b.Menu.View()}, b.footer()...), "\n")
+}
+
+func (b *deviceTrustBody) SetSize(width, height int) {
+	b.width, b.height = width, height
+	b.Menu.SetSize(width, max(1, height-len(b.footer())))
+}
+
+func (b *deviceTrustBody) PreferredWidth() int { return 48 }
+
+// Busy keeps the screen still while the daemon is busy with it.
+func (b *deviceTrustBody) Busy() bool { return b.status != "" }
+
+func (b *deviceTrustBody) Hints() []modal.Hint {
+	if b.Busy() || b.highlighted() == nil {
+		return nil
+	}
+	hints := []modal.Hint{modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyEnter}, "actions")}
+	for _, tk := range trustKeys {
+		hints = append(hints, modal.KeyHint(tea.KeyPressMsg{Code: tk.key, Text: string(tk.key)}, tk.label))
+	}
+	return hints
+}
+
+// setDevices shows devices, keeping the cursor where it was.
+func (b *deviceTrustBody) setDevices(devices []OmemoDevice) {
+	b.devices = devices
+	items := make([]modal.MenuItem, len(devices))
+	for i, d := range devices {
+		trust := string(d.Trust)
+		if trust == "" {
+			trust = "key unknown"
+		}
+		items[i] = modal.MenuItem{Label: fmt.Sprintf("Device %d (%s) · %s", d.ID, d.Protocol, trust)}
+	}
+	b.SetItems(items...)
+	if b.width > 0 {
+		b.SetSize(b.width, b.height)
+	}
+}
+
+// openDeviceTrust opens the device trust screen for jid's devices on
+// accountIdx, titled after who they are, and asks the daemon for them.
+func (m *Model) openDeviceTrust(accountIdx int, jid, who string) tea.Cmd {
+	if accountIdx < 0 || accountIdx >= len(m.accounts) {
+		return nil
+	}
+	if m.accounts[accountIdx].Connecting {
+		return m.showNotification("account is still connecting, try again shortly")
+	}
+	menu := modal.NewMenu()
+	menu.ActOnPick = true
+	menu.Empty = "no devices"
+	menu.MatchKey = matchesLetter
+	menu.Styles.Cursor = onAccent(m.styles.colors.accentCyan)
+	menu.Styles.Hover = lipgloss.NewStyle().Foreground(m.styles.colors.accentCyan)
+	body := &deviceTrustBody{Menu: menu, accountIdx: accountIdx, jid: jid, status: "loading…", styles: m.styles}
+	cmd := m.openModal(&modal.Modal[*Model]{
+		ID:    deviceTrustModalID,
+		Title: who + " · OMEMO devices",
+		Body:  body,
+		OnAct: func(m *Model, v any) tea.Cmd {
+			d := body.highlighted()
+			if d == nil {
+				return nil
+			}
+			switch v := v.(type) {
+			case int:
+				m.openContextMenu(fmt.Sprintf("Device %d", d.ID), m.deviceTrustMenuItems(body, *d))
+			case deviceTrustSet:
+				return m.setDeviceTrust(body, *d, v.trust)
+			}
+			return nil
+		},
+	})
+	return tea.Batch(cmd, m.fetchDeviceTrust(body))
+}
+
+// actionChatDevices opens the device trust screen for the selected chat's
+// contact.
+func (m *Model) actionChatDevices() tea.Cmd {
+	chat, ok := m.currentChat()
+	if !ok || chat.Room || chat.PrivateRoom != "" {
+		return m.showNotification("no contact chat selected")
+	}
+	return m.openDeviceTrust(m.currentAccount, chat.Address, chat.Name)
+}
+
+// deviceTrustMenuItems are the trusts d can be set to, from the screen.
+func (m *Model) deviceTrustMenuItems(body *deviceTrustBody, d OmemoDevice) []contextMenuItem {
+	var items []contextMenuItem
+	for _, tk := range trustKeys {
+		if tk.trust == d.Trust {
+			continue
+		}
+		label := strings.ToUpper(tk.label[:1]) + tk.label[1:]
+		items = append(items, contextMenuItem{label: label, key: tk.key, run: func(m *Model) tea.Cmd {
+			return m.setDeviceTrust(body, d, tk.trust)
+		}})
+	}
+	return items
+}
+
+// fetchDeviceTrust asks the daemon for body's devices.
+func (m *Model) fetchDeviceTrust(body *deviceTrustBody) tea.Cmd {
+	body.status, body.err = "loading…", ""
+	daemon, accountIdx, jid := m.daemon, body.accountIdx, body.jid
+	return func() tea.Msg { return daemon.PeerDevices(accountIdx, jid) }
+}
+
+// setDeviceTrust sets d's trust - verifying only once the user confirms
+// the fingerprint matches the device's own.
+func (m *Model) setDeviceTrust(body *deviceTrustBody, d OmemoDevice, trust DeviceTrust) tea.Cmd {
+	if d.Fingerprint == "" {
+		return m.showNotification("this device's key is unknown")
+	}
+	set := func(m *Model) tea.Cmd {
+		body.status, body.err = "saving…", ""
+		daemon, accountIdx, jid := m.daemon, body.accountIdx, body.jid
+		return func() tea.Msg { return daemon.SetDeviceTrust(accountIdx, jid, d, trust) }
+	}
+	if trust != DeviceVerified {
+		return set(m)
+	}
+	detail := "Only if the device itself shows this fingerprint:\n" + strings.Join(fingerprintLines("  ", d.Fingerprint), "\n")
+	return m.confirm(fmt.Sprintf("Verify device %d?", d.ID), detail, set)
+}
+
+// deviceTrustOpen is the open device trust screen for jid on accountIdx,
+// or nil.
+func (m *Model) deviceTrustOpen(accountIdx int, jid string) *deviceTrustBody {
+	md := m.modals.Find(deviceTrustModalID)
+	if md == nil {
+		return nil
+	}
+	body := md.Body.(*deviceTrustBody)
+	if body.accountIdx != accountIdx || body.jid != jid {
+		return nil
+	}
+	return body
+}
+
+// deviceTrustUpdate applies the daemon's device trust messages to the open
+// screen.
+func (m *Model) deviceTrustUpdate(msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case PeerDevicesMsg:
+		if body := m.deviceTrustOpen(msg.AccountIdx, msg.JID); body != nil {
+			body.status = ""
+			if msg.Err != nil {
+				body.err = msg.Err.Error()
+				return nil
+			}
+			body.setDevices(msg.Devices)
+		}
+	case DeviceTrustSetMsg:
+		if body := m.deviceTrustOpen(msg.AccountIdx, msg.JID); body != nil && msg.Err != nil {
+			body.status, body.err = "", msg.Err.Error()
+		}
+	case DeviceTrustChangedMsg:
+		if body := m.deviceTrustOpen(msg.AccountIdx, msg.JID); body != nil {
+			return m.fetchDeviceTrust(body)
+		}
+	}
+	return nil
+}

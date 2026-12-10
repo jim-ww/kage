@@ -148,6 +148,11 @@ type Daemon interface {
 	// FetchOwnDeviceList and PurgeOwnDeviceList read and republish the
 	// account's own OMEMO device lists (v1 and v2).
 	FetchOwnDeviceList(accountIdx int) tea.Msg
+	// PeerDevices lists jid's OMEMO devices with their trust
+	// (PeerDevicesMsg). SetDeviceTrust sets one's (DeviceTrustSetMsg);
+	// every TUI then hears DeviceTrustChangedMsg.
+	PeerDevices(accountIdx int, jid string) tea.Msg
+	SetDeviceTrust(accountIdx int, jid string, device OmemoDevice, trust DeviceTrust) tea.Msg
 	PurgeOwnDeviceList(accountIdx int, keep []OmemoDevice) tea.Msg
 	// ChangeStoragePassword re-encrypts every locally encrypted message and
 	// draft under a new password ("" turns local encryption off).
