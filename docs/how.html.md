@@ -26,6 +26,18 @@ Clicking the tray icon opens a window in a terminal (see [`desktop.terminal_cmd`
 
 [`kage export`](https://jim-ww.github.io/kage/cli.html.md#kage-export) saves your message history to a file, and [`kage import`](https://jim-ww.github.io/kage/cli.html.md#kage-import) loads it back, on this computer or another.
 
+## Deleted messages
+
+kage never lets the network erase what's on your computer. When someone deletes a message they sent you, it shows as *deleted* in the chat, but its text and attachments are kept: the message's *Info* ([`ctrl+i`](https://jim-ww.github.io/kage/keys.html.md#info)) still shows them.
+
+Deleting a message yourself ([`ctrl+shift+d`](https://jim-ww.github.io/kage/keys.html.md#delete)) works the same way:
+
+- **Your own message:** kage asks the other side to delete it too, and marks it deleted here. Whether it disappears from their screen is up to their client; it can't be taken back from someone who has already read or saved it.
+- **Someone else's:** it's only marked deleted here; they keep theirs.
+- **A message that never went out** (still waiting, or failed) is simply removed.
+
+To really erase a deleted message from your computer, delete it again: its menu then says *Erase for good*. That can't be undone, and doesn't touch anyone else's copy, or your server's archive.
+
 ## XMPP, briefly
 
 Your account lives on a server, and its address, a *JID*, looks like an email address: `name@server`. You talk to people on any server. Contacts are kept on your server, so every client you use sees the same ones; so is recent history, which kage fetches from the server's archive, so messages sent while kage wasn't running still arrive.

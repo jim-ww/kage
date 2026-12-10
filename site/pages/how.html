@@ -22,6 +22,16 @@
 </table>
 <p>{{cmd "export"}} saves your message history to a file, and {{cmd "import"}} loads it back, on this computer or another.</p>
 
+<h2>Deleted messages</h2>
+<p>kage never lets the network erase what's on your computer. When someone deletes a message they sent you, it shows as <em>deleted</em> in the chat, but its text and attachments are kept: the message's <em>Info</em> ({{key "info"}}) still shows them.</p>
+<p>Deleting a message yourself ({{key "delete"}}) works the same way:</p>
+<ul>
+<li><strong>Your own message:</strong> kage asks the other side to delete it too, and marks it deleted here. Whether it disappears from their screen is up to their client; it can't be taken back from someone who has already read or saved it.</li>
+<li><strong>Someone else's:</strong> it's only marked deleted here; they keep theirs.</li>
+<li><strong>A message that never went out</strong> (still waiting, or failed) is simply removed.</li>
+</ul>
+<p>To really erase a deleted message from your computer, delete it again: its menu then says <em>Erase for good</em>. That can't be undone, and doesn't touch anyone else's copy, or your server's archive.</p>
+
 <h2>XMPP, briefly</h2>
 <p>Your account lives on a server, and its address, a <em>JID</em>, looks like an email address: <code>name@server</code>. You talk to people on any server. Contacts are kept on your server, so every client you use sees the same ones; so is recent history, which kage fetches from the server's archive, so messages sent while kage wasn't running still arrive.</p>
 <p>XMPP grows through extensions, called XEPs. Servers and clients each support some of them; when something doesn't work with a contact, it's often because their client or server lacks the extension it needs.</p>
