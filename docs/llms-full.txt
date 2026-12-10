@@ -243,7 +243,32 @@ OMEMO comes in two versions that don't understand each other: `omemo-v1`, which 
 
 Your account's menu, under *OMEMO devices*, lists the devices published for your account and removes old ones that no longer exist.
 
-> kage trusts every device a contact publishes, without asking you to check its fingerprint. Someone who takes over their account, or their server, could add a device of their own.
+## Trusting devices
+
+A contact's devices are published by their server, so someone who takes over their account, or the server itself, could add a device of their own and read what you send. Each device has a *fingerprint*, a long number derived from its key, which the device itself shows: comparing the two, in person or over another channel you trust, proves the device is theirs.
+
+Each device is in one of four states:
+
+| State | Gets your messages |
+| --- | --- |
+| verified | yes; you compared its fingerprint |
+| trusted | yes |
+| undecided | only if the trust setting lets it |
+| blocked | never |
+
+[`encryption.trust`](https://jim-ww.github.io/kage/config.html.md#encryption.trust) decides what happens to a new device, or one whose key changed:
+
+- `blind`: it's trusted. Nothing to do, nothing checked.
+- `btbv`, the default ("blind trust before verification", as in Conversations and Dino): trusted, until you verify one of that contact's devices. From then on, their new devices wait for you to approve them.
+- `manual`: every new device waits for you.
+
+The same goes for your own other devices, which get a copy of what you send too.
+
+To see and change a contact's devices, open *OMEMO devices* in their chat's menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list, then `d`); in a group chat, it's in a participant's menu. Your own are under *Trust own devices* in your account's menu. Highlight a device to see its fingerprint, then press `v` to verify it, `t` to trust, `b` to block or `u` to undecide it, or pick it for a menu of the same.
+
+When a device waiting for approval is left out of a message, kage says so. If no device of the contact is trusted, the message isn't sent at all.
+
+Messages from any of a contact's devices are always shown: trust only decides who can read what you send.
 
 ## GPG
 
