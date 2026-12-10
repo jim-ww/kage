@@ -444,6 +444,10 @@ const DefaultNoticeDuration = 3 * time.Second
 // Init implements tea.Model.
 func (m Model) Init() tea.Cmd {
 	cmds := []tea.Cmd{textinput.Blink, func() tea.Msg { return openPendingChatMsg{} }, idleTimer(m.idleGen)}
+	if m.call != nil && m.call.ticking {
+		// New started the attached call's tick chain but can't return it.
+		cmds = append(cmds, callTick(m.call.startedAt, m.call.sid))
+	}
 	// Report the starting focus now: Update only reports changes. Not while
 	// the chat to open is pending without accounts, which would undo the
 	// starting chat runTUI already reported.

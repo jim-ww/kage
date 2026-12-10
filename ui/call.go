@@ -24,6 +24,7 @@ type callUIState struct {
 	muted     bool
 	quality   string    // "", "good", "fair", "poor"
 	startedAt time.Time // set the first time state becomes "connected"
+	ticking   bool      // a callTickMsg chain is redrawing the duration
 
 	video        string // "camera"/"screen" while sending (or about to), else ""
 	videoPending bool   // video requested, not flowing yet
@@ -50,6 +51,33 @@ func callClearTimer(accountIdx, gen int) tea.Cmd {
 	return tea.Tick(callEndedDisplay, func(time.Time) tea.Msg {
 		return callClearMsg{accountIdx: accountIdx, gen: gen}
 	})
+}
+
+// callTickMsg redraws a connected call's duration each second. Only one
+// chain runs per call (callUIState.ticking); it stops once the call isn't
+// connected any more.
+type callTickMsg struct {
+	sid string
+}
+
+func callTick(startedAt time.Time, sid string) tea.Cmd {
+	// Land just past the next whole second of the call, so the shown
+	// duration changes on time.
+	d := time.Second - time.Since(startedAt)%time.Second + 10*time.Millisecond
+	return tea.Tick(d, func(time.Time) tea.Msg { return callTickMsg{sid: sid} })
+}
+
+// handleCallTick reschedules the tick while the call it was for is still
+// connected, else ends its chain.
+func (m Model) handleCallTick(msg callTickMsg) (Model, tea.Cmd) {
+	if m.call == nil || m.call.sid != msg.sid || !m.call.ticking {
+		return m, nil
+	}
+	if m.call.state != "connected" || m.call.startedAt.IsZero() {
+		m.call.ticking = false
+		return m, nil
+	}
+	return m, callTick(m.call.startedAt, msg.sid)
 }
 
 // callInProgress reports whether accountIdx currently has a call that isn't
@@ -96,10 +124,14 @@ func (m Model) handleCallStateMsg(msg CallStateMsg) (Model, tea.Cmd) {
 	}
 	gen := 0
 	startedAt := time.Time{}
+	ticking := false
 	// The same connected call keeps startedAt: "connected" is re-sent with
 	// every quality sample.
 	if m.call != nil {
 		gen = m.call.gen + 1
+		if m.call.sid == msg.SID {
+			ticking = m.call.ticking
+		}
 		if m.call.sid == msg.SID && !m.call.startedAt.IsZero() {
 			startedAt = m.call.startedAt
 			gen = m.call.gen // same logical call state stream, not a new call
@@ -121,6 +153,7 @@ func (m Model) handleCallStateMsg(msg CallStateMsg) (Model, tea.Cmd) {
 		muted:      msg.Muted,
 		quality:    msg.Quality,
 		startedAt:  startedAt,
+		ticking:    ticking,
 
 		video:        msg.Video,
 		videoPending: msg.VideoPending,
@@ -145,6 +178,10 @@ func (m Model) handleCallStateMsg(msg CallStateMsg) (Model, tea.Cmd) {
 	}
 	if msg.State == "ended" || msg.State == "failed" {
 		return m, tea.Batch(notice, callClearTimer(msg.AccountIdx, gen))
+	}
+	if msg.State == "connected" && !m.call.ticking && !startedAt.IsZero() {
+		m.call.ticking = true
+		return m, tea.Batch(notice, callTick(startedAt, msg.SID))
 	}
 	return m, notice
 }

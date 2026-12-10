@@ -1098,14 +1098,15 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, m.showNotification("loading accounts: " + msg.Err), true
 		}
 		cmd := m.installAccounts(msg.Accounts, msg.StartAccount)
+		var callCmd tea.Cmd
 		if msg.CallState != nil {
-			m, _ = m.handleCallStateMsg(*msg.CallState)
+			m, callCmd = m.handleCallStateMsg(*msg.CallState)
 		}
 		m.refreshViewport()
 		// Re-armed: an AccountConnectedMsg may have landed on the chats this
 		// replaced.
 		m.landedOnce = false
-		return m, tea.Batch(cmd, m.openPendingChat(), m.landedInChat()), true
+		return m, tea.Batch(cmd, callCmd, m.openPendingChat(), m.landedInChat()), true
 
 	case AccountLiveMsg:
 		if msg.Index < 0 || msg.Index >= len(m.accounts) {
@@ -1321,6 +1322,10 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 
 	case CallStateMsg:
 		model, cmd := m.handleCallStateMsg(msg)
+		return model, cmd, true
+
+	case callTickMsg:
+		model, cmd := m.handleCallTick(msg)
 		return model, cmd, true
 
 	case callClearMsg:
