@@ -150,6 +150,12 @@ func writeState(st State) error {
 
 // SaveState applies one piece of UI state to the state file next to path.
 func SaveState(path string, change ui.StateChange) error {
+	if q, ok := change.(ui.VideoQuality); ok {
+		return updateConfigFile(path, func(cfg *Config) error {
+			cfg.VideoQuality = string(q)
+			return nil
+		})
+	}
 	return updateStateFile(path, func(st *State) error {
 		switch c := change.(type) {
 		case ui.SidebarWidth:

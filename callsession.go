@@ -2557,7 +2557,8 @@ func (c *callSession) stateEventLocked(state callState, reason string) ui.CallSt
 		Video: video, VideoPending: c.pendingShare,
 		RemoteVideo: c.remoteVideo, ViewerOpen: c.remoteVideoViewer != nil,
 		DesktopAudio: c.desktop != nil, DesktopAudioEnabled: desktopAudioEnabled.Load(), DesktopAudioVolume: int(desktopAudioVolume.Load()),
-		SAS: c.fingerprintSAS, FingerprintChanged: c.fingerprintChanged,
+		VideoQuality: currentVideoQuality().String(),
+		SAS:          c.fingerprintSAS, FingerprintChanged: c.fingerprintChanged,
 	}
 }
 
@@ -2672,6 +2673,23 @@ func (c *callSession) sampleQuality() {
 	if shown {
 		c.broadcastState(callConnected, "")
 	}
+}
+
+// setVideoQuality sends video at q from now on, as far as the link
+// allows: picked by hand, q is tried right away rather than stepped up to.
+func (c *callSession) setVideoQuality(q call.VideoQuality) {
+	c.mu.Lock()
+	pc := c.pc
+	before := c.videoAdapter().Current()
+	c.adapter = call.NewQualityAdapter(q)
+	restart := pc != nil && c.sharing && c.videoSource != nil && q != before
+	useCamera := c.videoUseCamera
+	c.mu.Unlock()
+	if restart {
+		slog.Info("call: video quality picked", "sid", c.sid, "from", before, "to", q)
+		c.switchVideoSource(pc, useCamera)
+	}
+	c.broadcastUpdate()
 }
 
 // videoAdapter is the call's QualityAdapter, made on first use at the

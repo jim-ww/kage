@@ -1568,8 +1568,11 @@ func (a *adapter) AudioDevices() (ui.AudioDevicesMsg, error) {
 // SaveState saves change for the next start, applying the call settings
 // among them right away.
 func (a *adapter) SaveState(change ui.StateChange) error {
-	if v, ok := change.(ui.DesktopAudioVolume); ok {
-		change = ui.DesktopAudioVolume(clampDesktopAudioVolume(int(v)))
+	switch c := change.(type) {
+	case ui.DesktopAudioVolume:
+		change = ui.DesktopAudioVolume(clampDesktopAudioVolume(int(c)))
+	case ui.VideoQuality:
+		change = ui.VideoQuality(call.VideoQualityFromString(string(c)).String())
 	}
 	err := config.SaveState(a.cfgPath, change)
 	switch c := change.(type) {
@@ -1584,6 +1587,14 @@ func (a *adapter) SaveState(change ui.StateChange) error {
 		desktopAudioVolume.Store(int32(c))
 		for _, call := range a.calls() {
 			call.broadcastUpdate()
+		}
+	case ui.VideoQuality:
+		// Applied even when config.toml can't be written (managed by
+		// Nix, say), for this run at least.
+		q := call.VideoQualityFromString(string(c))
+		videoQuality.Store(int32(q))
+		for _, call := range a.calls() {
+			call.setVideoQuality(q)
 		}
 	case ui.AudioDeviceChoice:
 		input, output := currentAudioDevices()

@@ -835,6 +835,9 @@ type CallStateMsg struct {
 	DesktopAudio        bool
 	DesktopAudioEnabled bool
 	DesktopAudioVolume  int // percent
+	// VideoQuality is the quality picked for our video (see the
+	// VideoQuality StateChange).
+	VideoQuality string
 	// Notice is a one-off message to surface as a toast (e.g. a camera that
 	// failed to open) - not call state.
 	Notice string

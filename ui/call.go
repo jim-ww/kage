@@ -35,6 +35,8 @@ type callUIState struct {
 	desktopAudioEnabled bool // ...whenever the screen is shared
 	desktopVolume       int  // ...at this volume, percent
 
+	videoQuality string // picked for our video, see VideoQuality
+
 	sas                string // short authentication string, "" until negotiated
 	fingerprintChanged bool   // peer's DTLS fingerprint doesn't match the pinned one
 }
@@ -164,6 +166,8 @@ func (m Model) handleCallStateMsg(msg CallStateMsg) (Model, tea.Cmd) {
 		desktopAudioEnabled: msg.DesktopAudioEnabled,
 		desktopVolume:       desktopVolumeOrDefault(msg.DesktopAudioVolume),
 
+		videoQuality: msg.VideoQuality,
+
 		sas:                msg.SAS,
 		fingerprintChanged: msg.FingerprintChanged,
 	}
@@ -278,6 +282,7 @@ const (
 	callKeyDesktop = 'a'
 	callKeyVolume  = 'v'
 	callKeyVideo   = 'o'
+	callKeyQuality = 'q'
 	callKeyDevices = 'd'
 	callKeyHangup  = 'h'
 )
@@ -472,6 +477,7 @@ func (m *Model) callMenuItems() (string, []contextMenuItem) {
 		}
 		items = append(items, contextMenuItem{label: label, key: callKeyDesktop, run: (*Model).toggleDesktopAudio}, contextMenuItem{label: fmt.Sprintf("Desktop audio volume (%d%%)", c.desktopVolume), key: callKeyVolume, run: (*Model).openDesktopVolume})
 	}
+	items = append(items, contextMenuItem{label: "Video quality (" + videoQualityLabel(c.videoQuality) + ")", key: callKeyQuality, run: (*Model).openVideoQualityPicker})
 	if c.remoteVideo && !c.viewerOpen {
 		items = append(items, contextMenuItem{label: "Show their video", key: callKeyVideo, run: func(m *Model) tea.Cmd {
 			return m.callCmd(CallReopenVideo{})
@@ -574,6 +580,47 @@ func (m *Model) hangupCurrentCall() tea.Cmd { return m.callCmd(CallHangup{}) }
 // stopSendingVideo stops sending our camera (or screen) on the current call.
 func (m *Model) stopSendingVideo(camera bool) tea.Cmd {
 	return m.callCmd(CallShareVideo{UseCamera: camera})
+}
+
+// videoQualities are the video qualities, lowest first.
+var videoQualities = []string{"very_low", "low", "medium", "high"}
+
+// videoQualityKeys are the video quality picker's keys.
+var videoQualityKeys = map[string]rune{"very_low": 'v', "low": 'l', "medium": 'm', "high": 'h'}
+
+// videoQualityLabel is how a video quality is shown.
+func videoQualityLabel(q string) string {
+	switch q {
+	case "very_low":
+		return "very low"
+	case "":
+		return "medium"
+	}
+	return q
+}
+
+// openVideoQualityPicker picks the quality our camera and screen are sent
+// at, the current one checked.
+func (m *Model) openVideoQualityPicker() tea.Cmd {
+	if m.call == nil {
+		return nil
+	}
+	ctrl, current := m.daemon, m.call.videoQuality
+	if current == "" {
+		current = "medium"
+	}
+	items := make([]contextMenuItem, 0, len(videoQualities))
+	for _, q := range videoQualities {
+		label := videoQualityLabel(q)
+		if q == current {
+			label = "✓ " + label
+		}
+		items = append(items, contextMenuItem{label: label, key: videoQualityKeys[q], run: func(*Model) tea.Cmd {
+			return saveStateCmd(ctrl, VideoQuality(q), "video quality")
+		}})
+	}
+	m.openContextMenu("Video quality", items)
+	return nil
 }
 
 // toggleDesktopAudio flips whether sharing the screen also sends desktop

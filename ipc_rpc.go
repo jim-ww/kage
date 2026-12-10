@@ -87,7 +87,7 @@ func init() {
 	gob.Register(wireError(""))
 	for _, ch := range []ui.StateChange{ui.SidebarWidth(0), ui.SidebarHidden(false), ui.InputHeight(0),
 		ui.FilePickerSort{}, ui.LastChat{}, ui.DefaultAccount(""), ui.ReactionsSent(nil),
-		ui.DesktopAudio(false), ui.DesktopAudioVolume(0), ui.AudioDeviceChoice{}} {
+		ui.DesktopAudio(false), ui.DesktopAudioVolume(0), ui.AudioDeviceChoice{}, ui.VideoQuality("")} {
 		gob.Register(ch)
 		wireTypes = append(wireTypes, reflect.TypeOf(ch))
 	}

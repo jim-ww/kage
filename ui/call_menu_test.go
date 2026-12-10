@@ -28,6 +28,8 @@ func (f *fakeCallController) SaveState(change StateChange) error {
 		f.record("volume %d", int(c))
 	case DesktopAudio:
 		f.record("desktopaudio %v", bool(c))
+	case VideoQuality:
+		f.record("videoquality %s", string(c))
 	}
 	return nil
 }
@@ -293,6 +295,24 @@ func TestCallMenuDesktopAudioToggle(t *testing.T) {
 	m = press(t, m, ctrlG)
 	if strings.Contains(strings.Join(callMenuLabels(m), "|"), "desktop audio") {
 		t.Fatalf("desktop audio offered for the camera: %v", callMenuLabels(m))
+	}
+}
+
+func TestCallMenuVideoQuality(t *testing.T) {
+	ctrl := &fakeCallController{}
+	m := callTestModel(ctrl)
+	m, _ = m.handleCallStateMsg(CallStateMsg{Peer: "bob@example.test", SID: "s1", State: "connected", Video: "camera", Sharing: true, VideoQuality: "medium"})
+	m = press(t, m, ctrlG)
+	if !strings.Contains(strings.Join(callMenuLabels(m), "|"), "Video quality (medium)") {
+		t.Fatalf("menu: %v", callMenuLabels(m))
+	}
+	m = press(t, m, letter('q'))
+	if got := strings.Join(callMenuLabels(m), "|"); got != "very low|low|✓ medium|high" {
+		t.Fatalf("picker: %s", got)
+	}
+	press(t, m, letter('l'))
+	if len(ctrl.calls) != 1 || ctrl.calls[0] != "videoquality low" {
+		t.Fatalf("calls %v", ctrl.calls)
 	}
 }
 

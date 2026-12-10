@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/jim-ww/kage/ui"
@@ -71,5 +73,23 @@ func TestSetScreenShareAudioVolume(t *testing.T) {
 	}
 	if st, err = loadState(path); err != nil || st.ScreenShareAudioVolume != 0 {
 		t.Fatalf("default not written as unset: %d %v", st.ScreenShareAudioVolume, err)
+	}
+}
+
+func TestSetVideoQuality(t *testing.T) {
+	path := hiddenChatsStatePath(t)
+	if err := SaveState(path, ui.VideoQuality("low")); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil || cfg.VideoQuality != "low" {
+		t.Fatalf("quality %q err %v", cfg.VideoQuality, err)
+	}
+	if err := SaveState(path, ui.VideoQuality(DefaultVideoQuality)); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || strings.Contains(string(raw), "video_quality") {
+		t.Fatalf("default written to config.toml: %q %v", raw, err)
 	}
 }

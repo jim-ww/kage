@@ -200,6 +200,10 @@ type (
 		Output bool
 		Name   string
 	}
+	// VideoQuality is the quality our camera and screen are sent at:
+	// "very_low", "low", "medium" or "high". Saved to config.toml's
+	// video_quality.
+	VideoQuality string
 )
 
 func (SidebarWidth) stateChange()       {}
@@ -212,6 +216,7 @@ func (ReactionsSent) stateChange()      {}
 func (DesktopAudio) stateChange()       {}
 func (DesktopAudioVolume) stateChange() {}
 func (AudioDeviceChoice) stateChange()  {}
+func (VideoQuality) stateChange()       {}
 
 // saveStateCmd saves change off the UI goroutine - applying it can take a
 // while, like moving a call over to another audio device - reporting a
