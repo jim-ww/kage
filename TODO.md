@@ -1,11 +1,6 @@
 ## Bugs
-- when editing chat inputbox, app suddenly frozen (not related to clipboard?) and then crashing
-- pasting big files as text freezes whole app and introduces lags
 - non-admin participants cannot leave?
 - group invite auto-accepts invitation?
-- chat: new message shifts view slightly, when looking at old history
-- call stopwatch doesnt tick/stopped when chat list isn't focused
-- after opening image/attachment returns to chat in wrong position?
 - on nixos rebuild, call hangs or something. or one of clients dies
 
 ## Optimization
