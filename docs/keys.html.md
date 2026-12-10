@@ -61,7 +61,7 @@ Keys are written as kage sees them: `a`, `ctrl+a`, `alt+a`, `enter`, `esc`, `tab
 | `ctrl+end` | jump to the latest message | `jump_latest` |
 | `ctrl+/` `ctrl+_` `ctrl+shift+/` | search the open chat | `search` |
 | `ctrl+r` | reply to the selected message | `reply` |
-| `ctrl+e` | edit your last message | `edit` |
+| `ctrl+e` | edit the selected message if it's yours, else your last one | `edit` |
 | `ctrl+shift+d` | delete the selected message | `delete` |
 | `ctrl+shift+t` | resend a message that failed to send | `retry` |
 | `ctrl+t` | react to the selected message | `react` |

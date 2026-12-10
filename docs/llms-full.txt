@@ -201,7 +201,9 @@ Text is styled the way most XMPP clients do it: `*bold*`, `_italic_`, `~striketh
 
 ## Acting on a message
 
-With nothing typed, `↑` selects the last message, and moving on picks another. Then [`ctrl+r`](https://jim-ww.github.io/kage/keys.html.md#reply) replies to it, [`ctrl+t`](https://jim-ww.github.io/kage/keys.html.md#react) reacts with an emoji, [`ctrl+y`](https://jim-ww.github.io/kage/keys.html.md#yank) copies it, [`ctrl+i`](https://jim-ww.github.io/kage/keys.html.md#info) shows its details, and [`ctrl+e`](https://jim-ww.github.io/kage/keys.html.md#edit) corrects your last message. Its menu (or a right-click) has every action.
+With nothing typed, `↑` selects the last message, and moving on picks another. Then [`ctrl+r`](https://jim-ww.github.io/kage/keys.html.md#reply) replies to it, [`ctrl+t`](https://jim-ww.github.io/kage/keys.html.md#react) reacts with an emoji, [`ctrl+y`](https://jim-ww.github.io/kage/keys.html.md#yank) copies it and [`ctrl+i`](https://jim-ww.github.io/kage/keys.html.md#info) shows its details. Its menu (or a right-click) has every action.
+
+[`ctrl+e`](https://jim-ww.github.io/kage/keys.html.md#edit) edits the selected message if it's yours, or else your last one; a message with attachments can't be edited. kage lets you edit any of your messages, but the correction is sent as a replacement that other clients apply as they see fit: many only accept a correction of the last message, and show a correction of an older one as a new message, or not at all.
 
 ## Files and pictures
 
@@ -391,7 +393,7 @@ Keys are written as kage sees them: `a`, `ctrl+a`, `alt+a`, `enter`, `esc`, `tab
 | `ctrl+end` | jump to the latest message | `jump_latest` |
 | `ctrl+/` `ctrl+_` `ctrl+shift+/` | search the open chat | `search` |
 | `ctrl+r` | reply to the selected message | `reply` |
-| `ctrl+e` | edit your last message | `edit` |
+| `ctrl+e` | edit the selected message if it's yours, else your last one | `edit` |
 | `ctrl+shift+d` | delete the selected message | `delete` |
 | `ctrl+shift+t` | resend a message that failed to send | `retry` |
 | `ctrl+t` | react to the selected message | `react` |

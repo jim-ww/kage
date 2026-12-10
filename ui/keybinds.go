@@ -25,7 +25,7 @@ type KeyMap struct {
 	DeleteMsg           key.Binding // Ctrl+Shift+D — delete selected message (with popup)
 	YankMsg             key.Binding // Ctrl+Y — yank selected message
 	YankDraft           key.Binding // Ctrl+Shift+Y — copy the compose box's current draft
-	EditMsg             key.Binding // Ctrl+E — edit (only last own message)
+	EditMsg             key.Binding // Ctrl+E — edit the selected own message, else the last one
 	ReplyMsg            key.Binding // Ctrl+R — reply to selected message
 	RetryMsg            key.Binding // Ctrl+Shift+T — retry a failed send
 	InfoMsg             key.Binding // Ctrl+I — show message info popup
@@ -234,7 +234,7 @@ var Keybinds = []Keybind{
 	{"jump_latest", "Messages", "jump to the latest message", func(k *KeyMap) *key.Binding { return &k.JumpLatest }},
 	{"search", "Messages", "search the open chat", func(k *KeyMap) *key.Binding { return &k.SearchChat }},
 	{"reply", "Messages", "reply to the selected message", func(k *KeyMap) *key.Binding { return &k.ReplyMsg }},
-	{"edit", "Messages", "edit your last message", func(k *KeyMap) *key.Binding { return &k.EditMsg }},
+	{"edit", "Messages", "edit the selected message if it's yours, else your last one", func(k *KeyMap) *key.Binding { return &k.EditMsg }},
 	{"delete", "Messages", "delete the selected message", func(k *KeyMap) *key.Binding { return &k.DeleteMsg }},
 	{"retry", "Messages", "resend a message that failed to send", func(k *KeyMap) *key.Binding { return &k.RetryMsg }},
 	{"react", "Messages", "react to the selected message", func(k *KeyMap) *key.Binding { return &k.ReactMsg }},

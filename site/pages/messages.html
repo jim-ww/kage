@@ -6,7 +6,8 @@
 <p>Text is styled the way most XMPP clients do it: <code>*bold*</code>, <code>_italic_</code>, <code>~strikethrough~</code>, <code>`code`</code>, and code blocks between <code>```</code> lines, highlighted when they name their language.</p>
 
 <h2>Acting on a message</h2>
-<p>With nothing typed, <kbd>↑</kbd> selects the last message, and moving on picks another. Then {{key "reply"}} replies to it, {{key "react"}} reacts with an emoji, {{key "yank"}} copies it, {{key "info"}} shows its details, and {{key "edit"}} corrects your last message. Its menu (or a right-click) has every action.</p>
+<p>With nothing typed, <kbd>↑</kbd> selects the last message, and moving on picks another. Then {{key "reply"}} replies to it, {{key "react"}} reacts with an emoji, {{key "yank"}} copies it and {{key "info"}} shows its details. Its menu (or a right-click) has every action.</p>
+<p>{{key "edit"}} edits the selected message if it's yours, or else your last one; a message with attachments can't be edited. kage lets you edit any of your messages, but the correction is sent as a replacement that other clients apply as they see fit: many only accept a correction of the last message, and show a correction of an older one as a new message, or not at all.</p>
 
 <h2>Files and pictures</h2>
 <p>{{key "attach_file"}} picks files to send, and {{key "paste_image"}} sends the picture on your clipboard. A file is uploaded to your server, and the message carries its link.</p>
