@@ -1,10 +1,11 @@
 <h1>How it works</h1>
+<p class="lead">What runs when, where your data is kept, and a little about XMPP.</p>
 
 <h2>Two parts: a service and a window</h2>
 <p>kage is two programs in one binary.</p>
 <p>The <strong>background service</strong> does the actual work: it keeps your accounts connected, receives and decrypts messages, stores history, places calls, shows the tray icon and sends notifications. Only one runs per user, and it keeps running when you close kage, so you stay reachable and notified.</p>
 <p>The <strong>window</strong>, what you see when you run <code>kage</code>, only shows things and passes on what you do. It starts the service if it isn't running, and talks to it over a socket only you can open. You can open several windows at once, in different terminals: they all show the same chats, and what you do in one shows up in the others.</p>
-<p>Clicking the tray icon opens a window in a terminal (see {{opt "terminal_cmd"}}); its menu stops the service. From the command line, {{cmd "daemon status"}}, {{cmd "daemon stop"}} and {{cmd "daemon start"}} do the same.</p>
+<p>Clicking the tray icon opens a window in a terminal (see {{opt "desktop.terminal_cmd"}}); its menu stops the service. From the command line, {{cmd "daemon status"}}, {{cmd "daemon stop"}} and {{cmd "daemon start"}} do the same.</p>
 
 <div class="note">
 <p>A change to the config file takes effect in the next window you open. To be sure the service has taken every change too, restart it: {{cmd "daemon stop"}}, then run <code>kage</code>.</p>
@@ -17,7 +18,7 @@
 <tr><td>What kage remembers itself: the last open chat, the chat list's width, pinned and hidden chats</td><td><code>state.toml</code>, next to the configuration</td></tr>
 <tr><td>Message history, encryption keys</td><td><code>~/.config/kage/kage.db</code></td></tr>
 <tr><td>Logs</td><td><code>~/.config/kage/debug.log</code></td></tr>
-<tr><td>Downloaded attachments</td><td><code>~/.cache/kage/attachments</code> (see {{opt "attachments_dir"}})</td></tr>
+<tr><td>Downloaded attachments</td><td><code>~/.cache/kage/attachments</code> (see {{opt "media.attachments_dir"}})</td></tr>
 </table>
 <p>{{cmd "export"}} saves your message history to a file, and {{cmd "import"}} loads it back, on this computer or another.</p>
 

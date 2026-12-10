@@ -3,31 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Encryption · kage</title>
+<title>Encryption · kage docs</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
-<nav>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="22" height="22">kage <span>docs</span></a>
+<input type="checkbox" id="menu-toggle" class="menu-toggle">
+<label for="menu-toggle" class="menu-button">Menu</label>
+<nav class="menu">
+<p class="menu-group">Guide</p>
 <ul>
+<li><a href="index.html">Overview</a></li>
 <li><a href="install.html">Install</a></li>
 <li><a href="start.html">Getting started</a></li>
 <li><a href="how.html">How it works</a></li>
-<li><a href="encryption.html" aria-current="page">Encryption</a></li>
+</ul>
+<p class="menu-group">Features</p>
+<ul>
+<li class="current"><a href="encryption.html" aria-current="page">Encryption</a>
+<ul>
+<li><a href="#omemo">OMEMO</a></li>
+<li><a href="#gpg">GPG</a></li>
+<li><a href="#none">None</a></li>
+<li><a href="#storage">Your own copy</a></li>
+</ul>
+</li>
 <li><a href="groups.html">Group chats</a></li>
 <li><a href="calls.html">Calls</a></li>
+</ul>
+<p class="menu-group">Reference</p>
+<ul>
 <li><a href="keys.html">Keys</a></li>
 <li><a href="config.html">Configuration</a></li>
 <li><a href="cli.html">Command line</a></li>
-<li><a href="trouble.html">Troubleshooting</a></li>
 </ul>
 </nav>
-</header>
+</aside>
 <main>
+<article>
 <h1>Encryption</h1>
-<p>Messages are end-to-end encrypted: your server and theirs pass them on but can't read them. Each chat has its own setting, picked from its menu under <em>Encryption</em>; new chats start with <a href="config.html#default_encryption_mode"><code>default_encryption_mode</code></a>.</p>
+<p class="lead">Who can read your messages, and how to choose.</p>
+<p>Messages are end-to-end encrypted: your server and theirs pass them on but can't read them. Each chat has its own setting, picked from its menu under <em>Encryption</em>; new chats start with <a href="config.html#encryption.default_mode"><code>encryption.default_mode</code></a>.</p>
 
 <h2 id="omemo">OMEMO</h2>
 <p>The default, and what most XMPP clients use (Conversations, Monal, Gajim, Dino, ...). Every device you use kage or another client on has its own key, and messages are encrypted for each of your contact's devices and each of your own, so they can be read wherever you're signed in.</p>
@@ -38,18 +57,20 @@
 </div>
 
 <h2 id="gpg">GPG</h2>
-<p>Instead of OMEMO, a chat can use GPG (XEP-0373), with your usual GPG keys. kage runs your system's <code>gpg</code>, so it uses your keyring and gpg-agent. Set your own key with <a href="config.html#accounts.gpg_key_id"><code>gpg_key_id</code></a>; your contact's is found from what they publish, or set with <a href="config.html#accounts.gpg_peers"><code>gpg_peers</code></a>. When the agent needs your passphrase, kage asks for it in the window.</p>
-<p>GPG encrypts for one key, not per device, and few clients support it; it suits contacts who already use it. <a href="config.html#gpg_disabled"><code>gpg_disabled</code></a> turns it off.</p>
+<p>Instead of OMEMO, a chat can use GPG (XEP-0373), with your usual GPG keys. kage runs your system's <code>gpg</code>, so it uses your keyring and gpg-agent. Set your own key with <a href="config.html#accounts.gpg_key_id"><code>accounts.gpg_key_id</code></a>; your contact's is found from what they publish, or set with <a href="config.html#accounts.gpg_peers"><code>accounts.gpg_peers</code></a>. When the agent needs your passphrase, kage asks for it in the window.</p>
+<p>GPG encrypts for one key, not per device, and few clients support it; it suits contacts who already use it. <a href="config.html#encryption.gpg_disabled"><code>encryption.gpg_disabled</code></a> turns it off.</p>
 
 <h2 id="none">None</h2>
 <p>Messages go as they are, readable by both servers. Some contacts' clients have no encryption at all; this is what's left for them.</p>
 
 <h2 id="storage">Your own copy</h2>
-<p>History is kept on your computer to show it without asking the server. It can be encrypted there too, under a password from <a href="config.html#storage.password_cmd"><code>password_cmd</code></a>, <a href="config.html#storage.password"><code>password</code></a> or your keyring; change it from your account's menu, under <em>Storage password</em>. Without a password, history is stored as is.</p>
+<p>History is kept on your computer to show it without asking the server. It can be encrypted there too, under a password from <a href="config.html#storage.password_cmd"><code>storage.password_cmd</code></a>, <a href="config.html#storage.password"><code>storage.password</code></a> or your keyring; change it from your account's menu, under <em>Storage password</em>. Without a password, history is stored as is.</p>
 
+</article>
+<nav class="pager"><a class="prev" href="how.html"><span>Previous</span>How it works</a><a class="next" href="groups.html"><span>Next</span>Group chats</a>
+</nav>
+<footer>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></footer>
 </main>
-<footer>
-<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
-</footer>
+</div>
 </body>
 </html>

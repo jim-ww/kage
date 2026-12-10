@@ -3,30 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keys · kage</title>
+<title>Keys · kage docs</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
-<nav>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="22" height="22">kage <span>docs</span></a>
+<input type="checkbox" id="menu-toggle" class="menu-toggle">
+<label for="menu-toggle" class="menu-button">Menu</label>
+<nav class="menu">
+<p class="menu-group">Guide</p>
 <ul>
+<li><a href="index.html">Overview</a></li>
 <li><a href="install.html">Install</a></li>
 <li><a href="start.html">Getting started</a></li>
 <li><a href="how.html">How it works</a></li>
+</ul>
+<p class="menu-group">Features</p>
+<ul>
 <li><a href="encryption.html">Encryption</a></li>
 <li><a href="groups.html">Group chats</a></li>
 <li><a href="calls.html">Calls</a></li>
-<li><a href="keys.html" aria-current="page">Keys</a></li>
+</ul>
+<p class="menu-group">Reference</p>
+<ul>
+<li class="current"><a href="keys.html" aria-current="page">Keys</a>
+<ul>
+<li><a href="#rebind">Changing them</a></li>
+<li><a href="#everywhere">Everywhere</a></li>
+<li><a href="#chat-list">Chat list</a></li>
+<li><a href="#accounts">Accounts</a></li>
+<li><a href="#messages">Messages</a></li>
+<li><a href="#message-box">Message box</a></li>
+<li><a href="#file-picker">File picker</a></li>
+<li><a href="#messages">Messages</a></li>
+<li><a href="#message-box">Message box</a></li>
+<li><a href="#questions">Questions</a></li>
+</ul>
+</li>
 <li><a href="config.html">Configuration</a></li>
 <li><a href="cli.html">Command line</a></li>
-<li><a href="trouble.html">Troubleshooting</a></li>
 </ul>
 </nav>
-</header>
+</aside>
 <main>
+<article>
 <h1>Keys</h1>
+<p class="lead">Every key binding, where it works, and how to change it.</p>
 <p>A few keys do most things: <a class="key" href="keys.html#switch"><kbd>tab</kbd></a> moves between panes, arrows or <kbd>j</kbd>/<kbd>k</kbd> move in them, <a class="key" href="keys.html#select_send"><kbd>enter</kbd></a> opens or sends, <a class="key" href="keys.html#back"><kbd>esc</kbd></a> goes back. Everything else is in a menu, and every menu item shows the letter that picks it. <a class="key" href="keys.html#help"><kbd>ctrl+h</kbd></a> lists these keys inside kage.</p>
 <p>In a chat, <kbd>↑</kbd> with nothing typed selects the last message; then plain letters act on it, as its menu shows.</p>
 
@@ -148,9 +173,11 @@ message_up = ["ctrl+k", "up"]</code></pre>
 </div>
 
 
+</article>
+<nav class="pager"><a class="prev" href="calls.html"><span>Previous</span>Calls</a><a class="next" href="config.html"><span>Next</span>Configuration</a>
+</nav>
+<footer>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></footer>
 </main>
-<footer>
-<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
-</footer>
+</div>
 </body>
 </html>

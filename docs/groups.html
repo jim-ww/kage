@@ -3,45 +3,65 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Group chats · kage</title>
+<title>Group chats · kage docs</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
-<nav>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="22" height="22">kage <span>docs</span></a>
+<input type="checkbox" id="menu-toggle" class="menu-toggle">
+<label for="menu-toggle" class="menu-button">Menu</label>
+<nav class="menu">
+<p class="menu-group">Guide</p>
 <ul>
+<li><a href="index.html">Overview</a></li>
 <li><a href="install.html">Install</a></li>
 <li><a href="start.html">Getting started</a></li>
 <li><a href="how.html">How it works</a></li>
+</ul>
+<p class="menu-group">Features</p>
+<ul>
 <li><a href="encryption.html">Encryption</a></li>
-<li><a href="groups.html" aria-current="page">Group chats</a></li>
+<li class="current"><a href="groups.html" aria-current="page">Group chats</a>
+<ul>
+<li><a href="#join-or-create-one">Join or create one</a></li>
+<li><a href="#inside-a-room">Inside a room</a></li>
+<li><a href="#encryption">Encryption</a></li>
+</ul>
+</li>
 <li><a href="calls.html">Calls</a></li>
+</ul>
+<p class="menu-group">Reference</p>
+<ul>
 <li><a href="keys.html">Keys</a></li>
 <li><a href="config.html">Configuration</a></li>
 <li><a href="cli.html">Command line</a></li>
-<li><a href="trouble.html">Troubleshooting</a></li>
 </ul>
 </nav>
-</header>
+</aside>
 <main>
+<article>
 <h1>Group chats</h1>
+<p class="lead">Joining, creating and using rooms.</p>
 <p>Group chats, or rooms, live on a server's conference service and have an address of their own, like <code>room@conference.example.org</code>.</p>
 
-<h2>Join or create one</h2>
+<h2 id="join-or-create-one">Join or create one</h2>
 <p>From your account's menu: <em>Join group chat</em> takes a room's address (or an <code>xmpp:</code> link) and the name to show in it; <em>New group chat</em> creates one on your server. Rooms you're in are saved as bookmarks on your server, so your other clients join them too, and kage rejoins them whenever it connects.</p>
 
-<h2>Inside a room</h2>
+<h2 id="inside-a-room">Inside a room</h2>
 <p>The room's menu (<a class="key" href="keys.html#chat_menu"><kbd>m</kbd></a> in the chat list) has its participants, your name in it, its subject, invitations and settings. A participant's menu starts a private chat with them.</p>
 <p>Type <kbd>@</kbd> and the start of a name to mention someone; <kbd>tab</kbd> completes it.</p>
 
-<h2>Encryption</h2>
+<h2 id="encryption">Encryption</h2>
 <p>A room can only be encrypted with OMEMO when everyone in it can see who everyone else is: a private room, open to its members only. kage asks each room what kind it is and encrypts when it can; in a public room, messages go unencrypted, as in any client.</p>
 
+</article>
+<nav class="pager"><a class="prev" href="encryption.html"><span>Previous</span>Encryption</a><a class="next" href="calls.html"><span>Next</span>Calls</a>
+</nav>
+<footer>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></footer>
 </main>
-<footer>
-<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
-</footer>
+</div>
 </body>
 </html>

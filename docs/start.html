@@ -3,41 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Getting started · kage</title>
+<title>Getting started · kage docs</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
-<nav>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="22" height="22">kage <span>docs</span></a>
+<input type="checkbox" id="menu-toggle" class="menu-toggle">
+<label for="menu-toggle" class="menu-button">Menu</label>
+<nav class="menu">
+<p class="menu-group">Guide</p>
 <ul>
+<li><a href="index.html">Overview</a></li>
 <li><a href="install.html">Install</a></li>
-<li><a href="start.html" aria-current="page">Getting started</a></li>
+<li class="current"><a href="start.html" aria-current="page">Getting started</a>
+<ul>
+<li><a href="#add-an-account">Add an account</a></li>
+<li><a href="#find-your-way-around">Find your way around</a></li>
+<li><a href="#start-a-chat">Start a chat</a></li>
+<li><a href="#close-it">Close it</a></li>
+</ul>
+</li>
 <li><a href="how.html">How it works</a></li>
+</ul>
+<p class="menu-group">Features</p>
+<ul>
 <li><a href="encryption.html">Encryption</a></li>
 <li><a href="groups.html">Group chats</a></li>
 <li><a href="calls.html">Calls</a></li>
+</ul>
+<p class="menu-group">Reference</p>
+<ul>
 <li><a href="keys.html">Keys</a></li>
 <li><a href="config.html">Configuration</a></li>
 <li><a href="cli.html">Command line</a></li>
-<li><a href="trouble.html">Troubleshooting</a></li>
 </ul>
 </nav>
-</header>
+</aside>
 <main>
+<article>
 <h1>Getting started</h1>
+<p class="lead">Add your account, learn the few keys that matter, and start a chat.</p>
 
-<h2>Add an account</h2>
+<h2 id="add-an-account">Add an account</h2>
 <p>Run <code>kage</code>. The first time, it opens a form to add an account: sign in to one you have, or register a new one on a server that allows it. kage saves it to the <a href="config.html">config file</a>, and the password to your system's keyring when there is one, so this happens once.</p>
 <p>You can also write the account into the config file yourself before starting:</p>
 <pre><code>[[accounts]]
 jid = "you@example.com"
 password_cmd = "pass show xmpp/you"</code></pre>
-<p>kage gets each password from the first of these that's set: <a href="config.html#accounts.password_cmd"><code>password_cmd</code></a>, a command printing it (for a password manager); <a href="config.html#accounts.password"><code>password</code></a>, written in the file; or your system's keyring, under the service <code>kage</code> and the account's JID.</p>
+<p>kage gets each password from the first of these that's set: <a href="config.html#accounts.password_cmd"><code>accounts.password_cmd</code></a>, a command printing it (for a password manager); <a href="config.html#accounts.password"><code>accounts.password</code></a>, written in the file; or your system's keyring, under the service <code>kage</code> and the account's JID.</p>
 <p>More accounts are added from the accounts pane (<a class="key" href="keys.html#add_account"><kbd>a</kbd></a>).</p>
 
-<h2>Find your way around</h2>
+<h2 id="find-your-way-around">Find your way around</h2>
 <p>The screen has the list of chats on the left and the open chat on the right, with your accounts on top. A handful of keys do most things:</p>
 <table>
 <tr><th>Key</th><th>Does</th></tr>
@@ -51,16 +70,18 @@ password_cmd = "pass show xmpp/you"</code></pre>
 <p>Everything else is in menus. Each thing has one: your account (<a class="key" href="keys.html#account_menu"><kbd>ctrl+a</kbd></a>), a chat (<a class="key" href="keys.html#chat_menu"><kbd>m</kbd></a> in the list), a message, a call (<a class="key" href="keys.html#call_menu"><kbd>ctrl+g</kbd></a>). Every item in a menu shows the letter that picks it.</p>
 <p>The mouse works too: click to select or open, right-click for a thing's menu, scroll to move through history. Hints at the bottom of the screen show the keys for what you're looking at. See <a href="keys.html">Keys</a> for the full list, and how to change them.</p>
 
-<h2>Start a chat</h2>
+<h2 id="start-a-chat">Start a chat</h2>
 <p>Add someone from your account's menu, under <em>Contacts</em>: give their address (like <code>friend@example.org</code>) and they'll be asked to accept you. Their chat appears in the list; open it and write.</p>
 <p>To join a group chat, see <a href="groups.html">Group chats</a>.</p>
 
-<h2>Close it</h2>
+<h2 id="close-it">Close it</h2>
 <p><a class="key" href="keys.html#quit"><kbd>q</kbd></a> closes kage's window. Your accounts stay connected in the background, so messages still arrive and notify you; open <code>kage</code> again to read them. See <a href="how.html">How it works</a> for why, and how to stop it.</p>
 
+</article>
+<nav class="pager"><a class="prev" href="install.html"><span>Previous</span>Install</a><a class="next" href="how.html"><span>Next</span>How it works</a>
+</nav>
+<footer>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></footer>
 </main>
-<footer>
-<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
-</footer>
+</div>
 </body>
 </html>

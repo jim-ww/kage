@@ -3,26 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{if eq .Page.Name "index"}}kage — a terminal XMPP client{{else}}{{.Page.Title}} · kage{{end}}</title>
+<title>{{if eq .Page.Name "index"}}kage — a terminal XMPP client{{else}}{{.Page.Title}} · kage docs{{end}}</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
-<nav>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="22" height="22">kage <span>docs</span></a>
+<input type="checkbox" id="menu-toggle" class="menu-toggle">
+<label for="menu-toggle" class="menu-button">Menu</label>
+<nav class="menu">
+{{- range .Nav}}
+<p class="menu-group">{{.Title}}</p>
 <ul>
-{{- range .Pages}}{{if ne .Name "index"}}
-<li><a href="{{.Name}}.html"{{if eq .Name $.Page.Name}} aria-current="page"{{end}}>{{.Title}}</a></li>
-{{- end}}{{end}}
+{{- range .Pages}}
+{{- if eq .Name $.Page.Name}}
+<li class="current"><a href="{{.Name}}.html" aria-current="page">{{.Title}}</a>
+{{- if $.Headings}}
+<ul>
+{{- range $.Headings}}
+<li><a href="#{{.ID}}">{{.Title}}</a></li>
+{{- end}}
 </ul>
+{{- end}}
+</li>
+{{- else}}
+<li><a href="{{.Name}}.html">{{.Title}}</a></li>
+{{- end}}
+{{- end}}
+</ul>
+{{- end}}
 </nav>
-</header>
+</aside>
 <main>
+<article>
 {{.Body}}
+</article>
+<nav class="pager">
+{{- with .Prev}}<a class="prev" href="{{.Name}}.html"><span>Previous</span>{{.Title}}</a>{{end}}
+{{- with .Next}}<a class="next" href="{{.Name}}.html"><span>Next</span>{{.Title}}</a>{{end}}
+</nav>
+<footer>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></footer>
 </main>
-<footer>
-<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
-</footer>
+</div>
 </body>
 </html>

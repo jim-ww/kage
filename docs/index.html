@@ -8,53 +8,77 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
-<nav>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="22" height="22">kage <span>docs</span></a>
+<input type="checkbox" id="menu-toggle" class="menu-toggle">
+<label for="menu-toggle" class="menu-button">Menu</label>
+<nav class="menu">
+<p class="menu-group">Guide</p>
 <ul>
+<li class="current"><a href="index.html" aria-current="page">Overview</a>
+<ul>
+<li><a href="#what-it-is">What it is</a></li>
+<li><a href="#what-it-does">What it does</a></li>
+<li><a href="#where-to-start">Where to start</a></li>
+</ul>
+</li>
 <li><a href="install.html">Install</a></li>
 <li><a href="start.html">Getting started</a></li>
 <li><a href="how.html">How it works</a></li>
+</ul>
+<p class="menu-group">Features</p>
+<ul>
 <li><a href="encryption.html">Encryption</a></li>
 <li><a href="groups.html">Group chats</a></li>
 <li><a href="calls.html">Calls</a></li>
+</ul>
+<p class="menu-group">Reference</p>
+<ul>
 <li><a href="keys.html">Keys</a></li>
 <li><a href="config.html">Configuration</a></li>
 <li><a href="cli.html">Command line</a></li>
-<li><a href="trouble.html">Troubleshooting</a></li>
 </ul>
 </nav>
-</header>
+</aside>
 <main>
+<article>
 <div class="hero">
 <img src="plate.png" alt="kage's icon">
 <div>
 <h1>kage</h1>
-<p class="lead">A chat client for XMPP that runs in your terminal: end-to-end encrypted by default, with group chats, files and voice and video calls.</p>
+<p class="lead">A chat client for XMPP that runs in your terminal: end-to-end encrypted by default, with group chats, files, and voice and video calls.</p>
 </div>
 </div>
 
-<h2>What it is</h2>
-<p><a href="https://xmpp.org/about/technology-overview/">XMPP</a> (also called Jabber) is an open, decentralised chat network: like email, anyone can run a server, and people on different servers talk to each other. You need an account on some server, yours or a public one, and a client to use it. kage is such a client.</p>
-<p>It is made for people who live in the terminal: keyboard first, but every action is also a click away; small enough to sit in half a screen; and it follows your terminal's colors.</p>
+<h2 id="what-it-is">What it is</h2>
+<p><a href="https://xmpp.org/about/technology-overview/">XMPP</a> (also called Jabber) is an open, decentralised chat network. Like email, anyone can run a server, and people on different servers talk to each other. You need an account on a server, yours or a public one, and a client to use it. kage is such a client.</p>
+<p>It's made for people who live in the terminal: driven by the keyboard, with every action also a click away; small enough for half a screen; in your terminal's colors.</p>
 
-<h2>What it does</h2>
-<ul class="features">
-<li><strong>Several accounts at once</strong>, kept connected by a small background service even while kage's window is closed, with desktop notifications and a tray icon.</li>
-<li><strong>End-to-end encryption</strong>: <a href="encryption.html">OMEMO</a> by default, or GPG, chosen per chat. The history kept on your computer can be encrypted too.</li>
-<li><strong><a href="groups.html">Group chats</a></strong>, encrypted when the room allows it, kept in sync with your other clients through bookmarks.</li>
-<li><strong>Messages</strong>: replies, edits, reactions, deletions, delivery receipts, typing notifications, search, and history from the server's archive.</li>
-<li><strong>Files and pictures</strong>, sent through your server, previewed right in the chat.</li>
-<li><strong><a href="calls.html">Voice and video calls</a></strong>, with screen sharing.</li>
-<li><strong>Yours to adjust</strong>: <a href="keys.html">keys</a>, <a href="config.html#theme">colors</a> and behaviour, all in <a href="config.html">one file</a>.</li>
+<h2 id="what-it-does">What it does</h2>
+<ul class="cards">
+<li><strong>Several accounts</strong><p>All connected at once, and kept connected in the background with notifications and a tray icon.</p></li>
+<li><strong><a href="encryption.html">Encryption</a></strong><p>OMEMO by default, or GPG, per chat. Your local history can be encrypted too.</p></li>
+<li><strong><a href="groups.html">Group chats</a></strong><p>Encrypted when the room allows it, and in sync with your other clients.</p></li>
+<li><strong>Messages</strong><p>Replies, edits, reactions, receipts, typing notifications, search and server history.</p></li>
+<li><strong>Files and pictures</strong><p>Sent through your server, and previewed right in the chat.</p></li>
+<li><strong><a href="calls.html">Calls</a></strong><p>Voice and video, with screen sharing.</p></li>
+<li><strong><a href="keys.html">Your keys</a></strong><p>Every key can be changed; everything is also in menus.</p></li>
+<li><strong><a href="config.html">One config file</a></strong><p>Colors, behaviour and accounts, in plain TOML.</p></li>
 </ul>
 
-<h2>Where to start</h2>
-<p><a href="install.html">Install it</a>, then read <a href="start.html">Getting started</a>. If you wonder what that background service is, <a href="how.html">How it works</a> explains it.</p>
+<h2 id="where-to-start">Where to start</h2>
+<ol>
+<li><a href="install.html">Install</a> kage.</li>
+<li>Follow <a href="start.html">Getting started</a> to add your account and find your way around.</li>
+<li>Read <a href="how.html">How it works</a> to know what keeps running when you close it.</li>
+</ol>
 
+</article>
+<nav class="pager"><a class="next" href="install.html"><span>Next</span>Install</a>
+</nav>
+<footer>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></footer>
 </main>
-<footer>
-<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
-</footer>
+</div>
 </body>
 </html>

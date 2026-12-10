@@ -26,21 +26,33 @@ var files embed.FS
 type Page struct {
 	Name  string // its file, without .html
 	Title string
+	Group string // the sidebar's heading it's under
 }
 
-// Pages lists the site's pages, in the order the navigation shows them.
+// Pages lists the site's pages, in the order the sidebar shows them.
 var Pages = []Page{
-	{"index", "kage"},
-	{"install", "Install"},
-	{"start", "Getting started"},
-	{"how", "How it works"},
-	{"encryption", "Encryption"},
-	{"groups", "Group chats"},
-	{"calls", "Calls"},
-	{"keys", "Keys"},
-	{"config", "Configuration"},
-	{"cli", "Command line"},
-	{"trouble", "Troubleshooting"},
+	{"index", "Overview", "Guide"},
+	{"install", "Install", "Guide"},
+	{"start", "Getting started", "Guide"},
+	{"how", "How it works", "Guide"},
+	{"encryption", "Encryption", "Features"},
+	{"groups", "Group chats", "Features"},
+	{"calls", "Calls", "Features"},
+	{"keys", "Keys", "Reference"},
+	{"config", "Configuration", "Reference"},
+	{"cli", "Command line", "Reference"},
+}
+
+// NavGroup is a heading of the sidebar and its pages.
+type NavGroup struct {
+	Title string
+	Pages []Page
+}
+
+// Heading is a section of a page, for the sidebar.
+type Heading struct {
+	ID    string
+	Title template.HTML
 }
 
 // Key is a key binding, for the keys page.
@@ -71,14 +83,16 @@ type Flag struct {
 
 // data is what the pages are executed with.
 type data struct {
-	Page     Page
-	Body     template.HTML // the page's own content, for the layout
-	Pages    []Page
-	Sections []Section
-	Theme    Theme
-	Keys     []KeyGroup
-	Commands []Command
-	Global   []Flag // the root command's persistent flags
+	Page       Page
+	Body       template.HTML // the page's own content, for the layout
+	Headings   []Heading     // the page's sections
+	Nav        []NavGroup
+	Prev, Next *Page
+	Sections   []Section
+	Theme      Theme
+	Keys       []KeyGroup
+	Commands   []Command
+	Global     []Flag // the root command's persistent flags
 }
 
 // Build renders the site, reading doc comments from the source tree at src
@@ -90,7 +104,7 @@ func Build(src string, root *cobra.Command) (map[string][]byte, error) {
 		return nil, err
 	}
 	d := data{
-		Pages:    Pages,
+		Nav:      navGroups(),
 		Sections: sections,
 		Theme:    theme,
 		Keys:     keyGroups(),
@@ -103,13 +117,22 @@ func Build(src string, root *cobra.Command) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, p := range Pages {
+	for i, p := range Pages {
 		d.Page = p
+		d.Prev, d.Next = nil, nil
+		if i > 0 {
+			d.Prev = &Pages[i-1]
+		}
+		if i+1 < len(Pages) {
+			d.Next = &Pages[i+1]
+		}
 		var body, buf bytes.Buffer
 		if err := tmpl.ExecuteTemplate(&body, p.Name+".html", d); err != nil {
 			return nil, fmt.Errorf("page %s: %w", p.Name, err)
 		}
-		d.Body = template.HTML(body.String())
+		html := headingIDs(body.String())
+		d.Body = template.HTML(html)
+		d.Headings = headings(html)
 		if err := tmpl.ExecuteTemplate(&buf, "layout.html", d); err != nil {
 			return nil, fmt.Errorf("page %s: %w", p.Name, err)
 		}
@@ -138,12 +161,12 @@ func Build(src string, root *cobra.Command) (map[string][]byte, error) {
 // fails the build when what it names doesn't exist.
 func funcs(d *data) template.FuncMap {
 	return template.FuncMap{
-		// opt links to a config option: "mouse_disabled", "accounts.jid".
+		// opt links to a config option: "debug", "ui.mouse_disabled".
 		"opt": func(anchor string) (template.HTML, error) {
 			for _, s := range d.Sections {
 				for _, o := range s.Options {
 					if o.Anchor == anchor {
-						return template.HTML(fmt.Sprintf(`<a href="config.html#%s"><code>%s</code></a>`, anchor, o.Key)), nil
+						return template.HTML(fmt.Sprintf(`<a href="config.html#%s"><code>%s</code></a>`, anchor, anchor)), nil
 					}
 				}
 			}
@@ -174,12 +197,52 @@ func funcs(d *data) template.FuncMap {
 			return "", fmt.Errorf("no command %q", path)
 		},
 		"doc":     docHTML,
-		"slug":    func(s string) string { return strings.ToLower(strings.ReplaceAll(s, " ", "-")) },
-		"tableID": func(table string) string { return strings.Trim(table, "[]") },
+		"slug":    slug,
+		"list":    func(o ...Option) []Option { return o },
 		"isHex":   regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString,
 		"join":    strings.Join,
 		"safeCSS": func(s string) template.CSS { return template.CSS(s) },
 	}
+}
+
+func navGroups() []NavGroup {
+	var groups []NavGroup
+	for _, p := range Pages {
+		if len(groups) == 0 || groups[len(groups)-1].Title != p.Group {
+			groups = append(groups, NavGroup{Title: p.Group})
+		}
+		g := &groups[len(groups)-1]
+		g.Pages = append(g.Pages, p)
+	}
+	return groups
+}
+
+var (
+	bareH2  = regexp.MustCompile(`<h2>(.*?)</h2>`)
+	h2      = regexp.MustCompile(`<h2 id="([^"]+)"[^>]*>(.*?)</h2>`)
+	tags    = regexp.MustCompile(`<[^>]+>`)
+	nonWord = regexp.MustCompile(`[^a-z0-9]+`)
+)
+
+// headingIDs gives each <h2> in html without an id one, from its text.
+func headingIDs(html string) string {
+	return bareH2.ReplaceAllStringFunc(html, func(m string) string {
+		title := bareH2.FindStringSubmatch(m)[1]
+		return fmt.Sprintf(`<h2 id="%s">%s</h2>`, slug(tags.ReplaceAllString(title, "")), title)
+	})
+}
+
+func slug(s string) string {
+	return strings.Trim(nonWord.ReplaceAllString(strings.ToLower(s), "-"), "-")
+}
+
+// headings lists html's <h2>s.
+func headings(html string) []Heading {
+	var hs []Heading
+	for _, m := range h2.FindAllStringSubmatch(html, -1) {
+		hs = append(hs, Heading{ID: m[1], Title: template.HTML(tags.ReplaceAllString(m[2], ""))})
+	}
+	return hs
 }
 
 func keyGroups() []KeyGroup {

@@ -1,12 +1,13 @@
 <h1>Calls</h1>
+<p class="lead">Voice, video and screen sharing.</p>
 <p>Voice and video calls work with other XMPP clients that do calls (Conversations, Dino, Monal, ...). Everything for calls is in the call menu, {{key "call_menu"}} in a chat: call, answer, mute, camera, share your screen, hang up. While a call is up, a bar at the top shows it, with its keys.</p>
 
 <h2>Video</h2>
-<p>The other side's video opens in a window of its own, played by <code>mpv</code>. Your camera is read with <code>ffmpeg</code>; {{opt "video_quality"}} sets how much bandwidth your video takes, and can also be changed from the call menu during a call.</p>
+<p>The other side's video opens in a window of its own, played by <code>mpv</code>. Your camera is read with <code>ffmpeg</code>; {{opt "calls.video_quality"}} sets how much bandwidth your video takes, and can also be changed from the call menu during a call.</p>
 
 <h2>Sharing your screen</h2>
-<p>kage records the screen with {{opt "screen_recorder"}}: <code>gpu-screen-recorder</code> or <code>wf-recorder</code>. With PipeWire, the sound your other programs play can go along with it; kage's own sound, the call, is left out so the other side doesn't hear itself.</p>
-<p>{{opt "video_args"}} passes your own options to the capture programs, for a camera that needs a particular format, or a different frame rate.</p>
+<p>kage records the screen with {{opt "calls.screen_recorder"}}: <code>gpu-screen-recorder</code> or <code>wf-recorder</code>. With PipeWire, the sound your other programs play can go along with it; kage's own sound, the call, is left out so the other side doesn't hear itself.</p>
+<p>{{opt "calls.video_args"}} passes your own options to the capture programs, for a camera that needs a particular format, or a different frame rate.</p>
 
 <h2>Sound</h2>
 <p>Pick the microphone and speakers from the call menu, under <em>Audio devices</em>; kage remembers them.</p>

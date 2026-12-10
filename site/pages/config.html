@@ -1,39 +1,43 @@
 <h1>Configuration</h1>
-<p>kage reads <code>~/.config/kage/config.toml</code>, or the file given with <code>--config</code> or <code>$KAGE_CONFIG</code>. It's a <a href="https://toml.io">TOML</a> file, and every setting is optional except an account. Settings left out keep the default shown here; kage never writes defaults into it, so the file stays a list of what you changed.</p>
-<p><a href="https://github.com/jim-ww/kage/blob/main/config.example.toml"><code>config.example.toml</code></a> has every setting below with its default, ready to uncomment.</p>
-<div class="note">
-<p>Top-level settings go before the first <code>[table]</code> line: TOML puts every key after a table's header into that table.</p>
-</div>
+<p class="lead">Everything you can set in <code>config.toml</code>.</p>
+<p>kage reads <code>~/.config/kage/config.toml</code>, or the file given with <code>--config</code> or <code>$KAGE_CONFIG</code>. It's a <a href="https://toml.io">TOML</a> file. Every setting is optional, and one left out keeps the default shown here. kage never writes defaults into the file, so it stays a short list of what you changed.</p>
+<p>Settings are grouped in tables. A setting can be written under its table's header, or anywhere before the first header with the table in front:</p>
+<pre><code>debug = true
+calls.video_quality = "high"
 
-{{range .Sections}}
-{{if .Table}}<h2 id="{{tableID .Table}}">{{.Table}}</h2>{{else}}<h2 id="top">Settings</h2>{{end}}
-{{if eq .Table "[[accounts]]"}}<p>One table per account. The password comes from the first of <code>password_cmd</code>, <code>password</code> and your system's keyring (service <code>kage</code>, the account's JID as user) that has one.</p>{{end}}
-{{if eq .Table "[storage]"}}<p>A password to encrypt the message history kept on your computer, from the first of <code>password_cmd</code>, <code>password</code> and your system's keyring that has one. See <a href="encryption.html#storage">Encryption</a>.</p>{{end}}
-{{range .Options}}
+[ui]
+mouse_disabled = true
+scrollbar_disabled = true</code></pre>
+<p><a href="https://github.com/jim-ww/kage/blob/main/config.example.toml"><code>config.example.toml</code></a> has every setting with its default, ready to uncomment. kage refuses to start on a setting it doesn't know, and says which.</p>
+
+{{define "options"}}
+<div class="opts">
+{{- range .}}
 <div class="opt" id="{{.Anchor}}">
-<h3><a href="#{{.Anchor}}">{{.Key}}</a></h3>
-<p class="meta">{{.Type}}{{if .Default}} · default <code>{{.Default}}</code>{{end}}</p>
+<div class="opt-head"><a href="#{{.Anchor}}">{{.Key}}</a><span class="meta">{{.Type}}{{if .Default}} · default <code>{{.Default}}</code>{{end}}</span></div>
 {{.HTML}}
 </div>
 {{- end}}
+</div>
 {{end}}
 
-<h2 id="keybinds">[keybinds]</h2>
-<p>Changes keys, by name: see <a href="keys.html#rebind">Keys</a> for every name and its default.</p>
-<pre><code>[keybinds]
-call_menu = "ctrl+g"
-message_up = ["ctrl+k", "up"]</code></pre>
+{{range .Sections}}
+{{if .Header}}
+<h2 id="{{.ID}}">{{.Header}}</h2>
+{{.HTML}}
+{{else}}
+<h2 id="{{.ID}}">General</h2>
+<p>Settings outside any table, at the top of the file.</p>
+{{end}}
+{{template "options" .Options}}
+{{end}}
 
 <h2 id="theme">[theme]</h2>
-<p>Colors. By default kage uses your terminal's own: its foreground, background and 16-color palette, so a terminal theme (base16, Stylix, ...) carries over. A preset replaces those, and each color below overrides the preset's: give a <code>"#rrggbb"</code> hex value, or a terminal palette number, <code>"0"</code> to <code>"15"</code>.</p>
+{{.Theme.HTML}}
 <pre><code>[theme]
 preset = "tokyonight"
 border_a = "#ff9e64"</code></pre>
-<div class="opt" id="{{.Theme.Preset.Anchor}}">
-<h3><a href="#{{.Theme.Preset.Anchor}}">preset</a></h3>
-<p class="meta">{{.Theme.Preset.Type}} · default <code>{{.Theme.Preset.Default}}</code></p>
-{{.Theme.Preset.HTML}}
-</div>
+{{template "options" (list .Theme.Preset)}}
 <div class="scroll">
 <table>
 <tr><th>Color</th><th>Used for</th>{{range .Theme.Presets}}<th>{{.}}</th>{{end}}</tr>
@@ -42,4 +46,10 @@ border_a = "#ff9e64"</code></pre>
 {{- end}}
 </table>
 </div>
-<p>In the <code>terminal</code> preset, a number is a color of your terminal's palette, and — is its own foreground or background.</p>
+<p>In the <code>terminal</code> preset, a number is a color of your terminal's palette, and — its own foreground or background.</p>
+
+<h2 id="keybinds">[keybinds]</h2>
+<p>Changes keys, by name. Every name, with its default, is on the <a href="keys.html">Keys</a> page.</p>
+<pre><code>[keybinds]
+call_menu = "ctrl+g"
+message_up = ["ctrl+k", "up"]</code></pre>

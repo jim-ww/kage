@@ -1,5 +1,23 @@
 <h1>Command line</h1>
-<p>Run <code>kage</code> with nothing else to open it. The rest is for scripts and the occasional fix.</p>
+<p class="lead">Run <code>kage</code> with nothing else to open it. The rest is for scripts and the occasional fix.</p>
+
+<h2 id="commands">Commands</h2>
+<div class="opts">
+{{- range .Commands}}
+<div class="opt" id="{{.Anchor}}">
+<div class="opt-head"><a href="#{{.Anchor}}">{{.Use}}</a></div>
+<p>{{.Short}}.</p>
+{{if .Long}}{{doc .Long}}{{end}}
+{{- if .Flags}}
+<table>
+{{- range .Flags}}
+<tr><td><code>{{if .Short}}-{{.Short}}, {{end}}--{{.Name}}{{if .Value}} {{.Value}}{{end}}</code></td><td>{{.Usage}}{{if .Default}} (default <code>{{.Default}}</code>){{end}}</td></tr>
+{{- end}}
+</table>
+{{- end}}
+</div>
+{{- end}}
+</div>
 
 {{if .Global}}
 <h2 id="global">Flags for every command</h2>
@@ -8,19 +26,4 @@
 <tr><td><code>{{if .Short}}-{{.Short}}, {{end}}--{{.Name}}{{if .Value}} {{.Value}}{{end}}</code></td><td>{{.Usage}}</td></tr>
 {{- end}}
 </table>
-{{end}}
-
-{{range .Commands}}
-<div class="opt" id="{{.Anchor}}">
-<h3><a href="#{{.Anchor}}">{{.Use}}</a></h3>
-<p>{{.Short}}</p>
-{{if .Long}}{{doc .Long}}{{end}}
-{{if .Flags}}
-<table>
-{{- range .Flags}}
-<tr><td><code>{{if .Short}}-{{.Short}}, {{end}}--{{.Name}}{{if .Value}} {{.Value}}{{end}}</code></td><td>{{.Usage}}{{if .Default}} (default <code>{{.Default}}</code>){{end}}</td></tr>
-{{- end}}
-</table>
-{{end}}
-</div>
 {{end}}

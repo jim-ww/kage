@@ -1,5 +1,6 @@
 <h1>Encryption</h1>
-<p>Messages are end-to-end encrypted: your server and theirs pass them on but can't read them. Each chat has its own setting, picked from its menu under <em>Encryption</em>; new chats start with {{opt "default_encryption_mode"}}.</p>
+<p class="lead">Who can read your messages, and how to choose.</p>
+<p>Messages are end-to-end encrypted: your server and theirs pass them on but can't read them. Each chat has its own setting, picked from its menu under <em>Encryption</em>; new chats start with {{opt "encryption.default_mode"}}.</p>
 
 <h2 id="omemo">OMEMO</h2>
 <p>The default, and what most XMPP clients use (Conversations, Monal, Gajim, Dino, ...). Every device you use kage or another client on has its own key, and messages are encrypted for each of your contact's devices and each of your own, so they can be read wherever you're signed in.</p>
@@ -11,7 +12,7 @@
 
 <h2 id="gpg">GPG</h2>
 <p>Instead of OMEMO, a chat can use GPG (XEP-0373), with your usual GPG keys. kage runs your system's <code>gpg</code>, so it uses your keyring and gpg-agent. Set your own key with {{opt "accounts.gpg_key_id"}}; your contact's is found from what they publish, or set with {{opt "accounts.gpg_peers"}}. When the agent needs your passphrase, kage asks for it in the window.</p>
-<p>GPG encrypts for one key, not per device, and few clients support it; it suits contacts who already use it. {{opt "gpg_disabled"}} turns it off.</p>
+<p>GPG encrypts for one key, not per device, and few clients support it; it suits contacts who already use it. {{opt "encryption.gpg_disabled"}} turns it off.</p>
 
 <h2 id="none">None</h2>
 <p>Messages go as they are, readable by both servers. Some contacts' clients have no encryption at all; this is what's left for them.</p>

@@ -3,59 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How it works · kage</title>
+<title>How it works · kage docs</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
-<nav>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="22" height="22">kage <span>docs</span></a>
+<input type="checkbox" id="menu-toggle" class="menu-toggle">
+<label for="menu-toggle" class="menu-button">Menu</label>
+<nav class="menu">
+<p class="menu-group">Guide</p>
 <ul>
+<li><a href="index.html">Overview</a></li>
 <li><a href="install.html">Install</a></li>
 <li><a href="start.html">Getting started</a></li>
-<li><a href="how.html" aria-current="page">How it works</a></li>
+<li class="current"><a href="how.html" aria-current="page">How it works</a>
+<ul>
+<li><a href="#two-parts-a-service-and-a-window">Two parts: a service and a window</a></li>
+<li><a href="#where-things-are-kept">Where things are kept</a></li>
+<li><a href="#xmpp-briefly">XMPP, briefly</a></li>
+</ul>
+</li>
+</ul>
+<p class="menu-group">Features</p>
+<ul>
 <li><a href="encryption.html">Encryption</a></li>
 <li><a href="groups.html">Group chats</a></li>
 <li><a href="calls.html">Calls</a></li>
+</ul>
+<p class="menu-group">Reference</p>
+<ul>
 <li><a href="keys.html">Keys</a></li>
 <li><a href="config.html">Configuration</a></li>
 <li><a href="cli.html">Command line</a></li>
-<li><a href="trouble.html">Troubleshooting</a></li>
 </ul>
 </nav>
-</header>
+</aside>
 <main>
+<article>
 <h1>How it works</h1>
+<p class="lead">What runs when, where your data is kept, and a little about XMPP.</p>
 
-<h2>Two parts: a service and a window</h2>
+<h2 id="two-parts-a-service-and-a-window">Two parts: a service and a window</h2>
 <p>kage is two programs in one binary.</p>
 <p>The <strong>background service</strong> does the actual work: it keeps your accounts connected, receives and decrypts messages, stores history, places calls, shows the tray icon and sends notifications. Only one runs per user, and it keeps running when you close kage, so you stay reachable and notified.</p>
 <p>The <strong>window</strong>, what you see when you run <code>kage</code>, only shows things and passes on what you do. It starts the service if it isn't running, and talks to it over a socket only you can open. You can open several windows at once, in different terminals: they all show the same chats, and what you do in one shows up in the others.</p>
-<p>Clicking the tray icon opens a window in a terminal (see <a href="config.html#terminal_cmd"><code>terminal_cmd</code></a>); its menu stops the service. From the command line, <a href="cli.html#kage-daemon-status"><code>kage daemon status</code></a>, <a href="cli.html#kage-daemon-stop"><code>kage daemon stop</code></a> and <a href="cli.html#kage-daemon-start"><code>kage daemon start</code></a> do the same.</p>
+<p>Clicking the tray icon opens a window in a terminal (see <a href="config.html#desktop.terminal_cmd"><code>desktop.terminal_cmd</code></a>); its menu stops the service. From the command line, <a href="cli.html#kage-daemon-status"><code>kage daemon status</code></a>, <a href="cli.html#kage-daemon-stop"><code>kage daemon stop</code></a> and <a href="cli.html#kage-daemon-start"><code>kage daemon start</code></a> do the same.</p>
 
 <div class="note">
 <p>A change to the config file takes effect in the next window you open. To be sure the service has taken every change too, restart it: <a href="cli.html#kage-daemon-stop"><code>kage daemon stop</code></a>, then run <code>kage</code>.</p>
 </div>
 
-<h2>Where things are kept</h2>
+<h2 id="where-things-are-kept">Where things are kept</h2>
 <table>
 <tr><th>What</th><th>Where</th></tr>
 <tr><td>Configuration</td><td><code>~/.config/kage/config.toml</code>, or the file given with <code>--config</code> or <code>$KAGE_CONFIG</code></td></tr>
 <tr><td>What kage remembers itself: the last open chat, the chat list's width, pinned and hidden chats</td><td><code>state.toml</code>, next to the configuration</td></tr>
 <tr><td>Message history, encryption keys</td><td><code>~/.config/kage/kage.db</code></td></tr>
 <tr><td>Logs</td><td><code>~/.config/kage/debug.log</code></td></tr>
-<tr><td>Downloaded attachments</td><td><code>~/.cache/kage/attachments</code> (see <a href="config.html#attachments_dir"><code>attachments_dir</code></a>)</td></tr>
+<tr><td>Downloaded attachments</td><td><code>~/.cache/kage/attachments</code> (see <a href="config.html#media.attachments_dir"><code>media.attachments_dir</code></a>)</td></tr>
 </table>
 <p><a href="cli.html#kage-export"><code>kage export</code></a> saves your message history to a file, and <a href="cli.html#kage-import"><code>kage import</code></a> loads it back, on this computer or another.</p>
 
-<h2>XMPP, briefly</h2>
+<h2 id="xmpp-briefly">XMPP, briefly</h2>
 <p>Your account lives on a server, and its address, a <em>JID</em>, looks like an email address: <code>name@server</code>. You talk to people on any server. Contacts are kept on your server, so every client you use sees the same ones; so is recent history, which kage fetches from the server's archive, so messages sent while kage wasn't running still arrive.</p>
 <p>XMPP grows through extensions, called XEPs. Servers and clients each support some of them; when something doesn't work with a contact, it's often because their client or server lacks the extension it needs.</p>
 
+</article>
+<nav class="pager"><a class="prev" href="start.html"><span>Previous</span>Getting started</a><a class="next" href="encryption.html"><span>Next</span>Encryption</a>
+</nav>
+<footer>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></footer>
 </main>
-<footer>
-<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
-</footer>
+</div>
 </body>
 </html>

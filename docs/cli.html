@@ -3,31 +3,93 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Command line · kage</title>
+<title>Command line · kage docs</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
-<nav>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="22" height="22">kage <span>docs</span></a>
+<input type="checkbox" id="menu-toggle" class="menu-toggle">
+<label for="menu-toggle" class="menu-button">Menu</label>
+<nav class="menu">
+<p class="menu-group">Guide</p>
 <ul>
+<li><a href="index.html">Overview</a></li>
 <li><a href="install.html">Install</a></li>
 <li><a href="start.html">Getting started</a></li>
 <li><a href="how.html">How it works</a></li>
+</ul>
+<p class="menu-group">Features</p>
+<ul>
 <li><a href="encryption.html">Encryption</a></li>
 <li><a href="groups.html">Group chats</a></li>
 <li><a href="calls.html">Calls</a></li>
+</ul>
+<p class="menu-group">Reference</p>
+<ul>
 <li><a href="keys.html">Keys</a></li>
 <li><a href="config.html">Configuration</a></li>
-<li><a href="cli.html" aria-current="page">Command line</a></li>
-<li><a href="trouble.html">Troubleshooting</a></li>
+<li class="current"><a href="cli.html" aria-current="page">Command line</a>
+<ul>
+<li><a href="#commands">Commands</a></li>
+<li><a href="#global">Flags for every command</a></li>
+</ul>
+</li>
 </ul>
 </nav>
-</header>
+</aside>
 <main>
+<article>
 <h1>Command line</h1>
-<p>Run <code>kage</code> with nothing else to open it. The rest is for scripts and the occasional fix.</p>
+<p class="lead">Run <code>kage</code> with nothing else to open it. The rest is for scripts and the occasional fix.</p>
+
+<h2 id="commands">Commands</h2>
+<div class="opts">
+<div class="opt" id="kage">
+<div class="opt-head"><a href="#kage">kage</a></div>
+<p>Open kage, starting its background service if it isn&#39;t running.</p>
+
+</div>
+<div class="opt" id="kage-daemon">
+<div class="opt-head"><a href="#kage-daemon">kage daemon</a></div>
+<p>Control kage&#39;s background service.</p>
+
+</div>
+<div class="opt" id="kage-daemon-start">
+<div class="opt-head"><a href="#kage-daemon-start">kage daemon start</a></div>
+<p>Start the background service if it isn&#39;t already running.</p>
+
+</div>
+<div class="opt" id="kage-daemon-status">
+<div class="opt-head"><a href="#kage-daemon-status">kage daemon status</a></div>
+<p>Report whether the background service is running.</p>
+
+</div>
+<div class="opt" id="kage-daemon-stop">
+<div class="opt-head"><a href="#kage-daemon-stop">kage daemon stop</a></div>
+<p>Stop the running background service.</p>
+
+</div>
+<div class="opt" id="kage-export">
+<div class="opt-head"><a href="#kage-export">kage export &lt;output.json&gt; [flags]</a></div>
+<p>Export message history to a JSON file.</p>
+
+<table>
+<tr><td><code>--account stringArray</code></td><td>only export this account&#39;s messages (bare JID; repeatable). Default: every configured account</td></tr>
+<tr><td><code>--jid stringArray</code></td><td>only export chats with this peer (bare JID; repeatable). Default: every chat</td></tr>
+</table>
+</div>
+<div class="opt" id="kage-import">
+<div class="opt-head"><a href="#kage-import">kage import &lt;input.json&gt; [flags]</a></div>
+<p>Import a previously exported message history.</p>
+
+<table>
+<tr><td><code>--map stringArray</code></td><td>reassign messages from one account to another on import, as from=to (bare JIDs; repeatable). Messages from accounts not named here import under their original account</td></tr>
+</table>
+</div>
+</div>
 
 
 <h2 id="global">Flags for every command</h2>
@@ -38,69 +100,11 @@
 </table>
 
 
-
-<div class="opt" id="kage">
-<h3><a href="#kage">kage</a></h3>
-<p>Open kage, starting its background service if it isn&#39;t running</p>
-
-
-</div>
-
-<div class="opt" id="kage-daemon">
-<h3><a href="#kage-daemon">kage daemon</a></h3>
-<p>Control kage&#39;s background service</p>
-
-
-</div>
-
-<div class="opt" id="kage-daemon-start">
-<h3><a href="#kage-daemon-start">kage daemon start</a></h3>
-<p>Start the background service if it isn&#39;t already running</p>
-
-
-</div>
-
-<div class="opt" id="kage-daemon-status">
-<h3><a href="#kage-daemon-status">kage daemon status</a></h3>
-<p>Report whether the background service is running</p>
-
-
-</div>
-
-<div class="opt" id="kage-daemon-stop">
-<h3><a href="#kage-daemon-stop">kage daemon stop</a></h3>
-<p>Stop the running background service</p>
-
-
-</div>
-
-<div class="opt" id="kage-export">
-<h3><a href="#kage-export">kage export &lt;output.json&gt; [flags]</a></h3>
-<p>Export message history to a JSON file</p>
-
-
-<table>
-<tr><td><code>--account stringArray</code></td><td>only export this account&#39;s messages (bare JID; repeatable). Default: every configured account</td></tr>
-<tr><td><code>--jid stringArray</code></td><td>only export chats with this peer (bare JID; repeatable). Default: every chat</td></tr>
-</table>
-
-</div>
-
-<div class="opt" id="kage-import">
-<h3><a href="#kage-import">kage import &lt;input.json&gt; [flags]</a></h3>
-<p>Import a previously exported message history</p>
-
-
-<table>
-<tr><td><code>--map stringArray</code></td><td>reassign messages from one account to another on import, as from=to (bare JIDs; repeatable). Messages from accounts not named here import under their original account</td></tr>
-</table>
-
-</div>
-
-
+</article>
+<nav class="pager"><a class="prev" href="config.html"><span>Previous</span>Configuration</a>
+</nav>
+<footer>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></footer>
 </main>
-<footer>
-<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
-</footer>
+</div>
 </body>
 </html>
