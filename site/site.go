@@ -155,6 +155,9 @@ func Build(src string, root *cobra.Command) (map[string][]byte, error) {
 		return nil, err
 	}
 	out[filepath.Join("docs", "style.css")] = css
+	// Served as is: GitHub Pages' Jekyll would turn the .md copies into
+	// HTML.
+	out[filepath.Join("docs", ".nojekyll")] = nil
 	for dst, from := range map[string]string{
 		"icon.svg":  "assets/icon/svg/icon.svg",
 		"plate.png": "assets/icon/plate/icon-plate-240.png",
