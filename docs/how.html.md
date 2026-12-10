@@ -31,3 +31,16 @@ Clicking the tray icon opens a window in a terminal (see [`desktop.terminal_cmd`
 Your account lives on a server, and its address, a *JID*, looks like an email address: `name@server`. You talk to people on any server. Contacts are kept on your server, so every client you use sees the same ones; so is recent history, which kage fetches from the server's archive, so messages sent while kage wasn't running still arrive.
 
 XMPP grows through extensions, called XEPs. Servers and clients each support some of them; when something doesn't work with a contact, it's often because their client or server lacks the extension it needs.
+
+The [XMPP Standards Foundation](https://xmpp.org/) keeps the protocol and its extensions, and lists other clients and servers.
+
+## Getting an account
+
+If you don't run a server yourself, pick a provider: a server that gives out accounts, most of them free. [XMPP Providers](https://providers.xmpp.net/) lists public ones and rates them on what matters for a client like kage: the extensions they support, how long they keep files and history, where they are, and how you sign up.
+
+Sign-up works one of two ways:
+
+- **From kage.** Some providers let clients create accounts directly. In kage's add-account form, switch to registering with `ctrl+r`, type the address you want (`name@provider`) and a password, and you're in.
+- **On the provider's website.** Many have turned that off to keep out spam, and ask you to sign up on their site, sometimes with an invitation or a captcha. Do that, then sign in with the new address and password in kage.
+
+Your address stays tied to the provider, so choose one you expect to last. You can talk to anyone on any other server either way.

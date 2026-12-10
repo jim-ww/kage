@@ -4,7 +4,7 @@ Add your account, learn the few keys that matter, and start a chat.
 
 ## Add an account
 
-Run `kage`. The first time, it opens a form to add an account: sign in to one you have, or register a new one on a server that allows it. kage saves it to the [config file](https://jim-ww.github.io/kage/config.html.md), and the password to your system's keyring when there is one, so this happens once.
+Run `kage`. The first time, it opens a form to add an account: sign in to one you have, or register a new one on a server that allows it. No account yet? See [Getting an account](https://jim-ww.github.io/kage/how.html.md#getting-an-account). kage saves it to the [config file](https://jim-ww.github.io/kage/config.html.md), and the password to your system's keyring when there is one, so this happens once.
 
 You can also write the account into the config file yourself before starting:
 
