@@ -267,8 +267,33 @@ func (s *Store) DeleteAllSessions(ctx context.Context) error {
 	})
 }
 
-// Trust returns the trust state for identityKey.
+// TrustVerified is kage's trust state beside omemolib's three: a key whose
+// fingerprint the user compared with the device's own. omemolib sees it as
+// TrustTrusted (see Trust); kage tells the two apart with TrustLevel.
+const TrustVerified omemolib.TrustState = 3
+
+// Trust returns the trust state for identityKey, as omemolib knows them:
+// a verified key is trusted.
 func (s *Store) Trust(ctx context.Context, identityKey []byte) (omemolib.TrustState, error) {
+	state, err := s.TrustLevel(ctx, identityKey)
+	if state == TrustVerified {
+		state = omemolib.TrustTrusted
+	}
+	return state, err
+}
+
+// HasVerified reports whether any of peerJID's devices, in either protocol,
+// has a key the user verified.
+func (s *Store) HasVerified(ctx context.Context, peerJID string) (bool, error) {
+	return s.db.HasVerifiedOmemoIdentity(ctx, storage.HasVerifiedOmemoIdentityParams{
+		AccountJid: s.accountJID,
+		PeerJid:    peerJID,
+	})
+}
+
+// TrustLevel returns the trust state for identityKey, TrustVerified
+// included.
+func (s *Store) TrustLevel(ctx context.Context, identityKey []byte) (omemolib.TrustState, error) {
 	state, err := s.db.GetOmemoTrust(ctx, storage.GetOmemoTrustParams{
 		AccountJid:  s.accountJID,
 		Protocol:    s.protocol,

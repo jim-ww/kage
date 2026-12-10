@@ -1122,6 +1122,29 @@ func (q *Queries) HasGPGChat(ctx context.Context, accountJid string) (bool, erro
 	return exists, err
 }
 
+const hasVerifiedOmemoIdentity = `-- name: HasVerifiedOmemoIdentity :one
+SELECT EXISTS (
+    SELECT 1
+    FROM omemoRemoteIdentity r
+    JOIN omemoTrust t ON t.accountJID = r.accountJID AND t.protocol = r.protocol AND t.identityKey = r.identityKey
+    WHERE r.accountJID = ?1 AND r.peerJID = ?2 AND t.state = 3
+) AS verified
+`
+
+type HasVerifiedOmemoIdentityParams struct {
+	AccountJid string `db:"account_jid"`
+	PeerJid    string `db:"peer_jid"`
+}
+
+// Whether any of peerJID's devices, in either protocol, has an identity key
+// the user verified (state 3, see crypto/omemo.TrustVerified).
+func (q *Queries) HasVerifiedOmemoIdentity(ctx context.Context, arg HasVerifiedOmemoIdentityParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasVerifiedOmemoIdentity, arg.AccountJid, arg.PeerJid)
+	var verified bool
+	err := row.Scan(&verified)
+	return verified, err
+}
+
 const insertAppliedCorrection = `-- name: InsertAppliedCorrection :exec
 INSERT INTO appliedCorrections (accountJID, rosterJID, idAttr, archiveID)
 VALUES (?1, ?2, ?3, ?4)

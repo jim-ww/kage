@@ -140,3 +140,34 @@ func testStoreEndToEndConversation(t *testing.T, protocol omemolib.Protocol) {
 		t.Fatalf("reply plaintext = %q, want %q", replyPlaintext, "hi alice")
 	}
 }
+
+// TestTrustVerified checks a verified key reads as trusted to omemolib, as
+// verified to kage, and marks its peer as having one.
+func TestTrustVerified(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	v1 := NewStore(db, "alice@example.com", omemolib.ProtocolV1)
+	v2 := NewStore(db, "alice@example.com", omemolib.ProtocolV2)
+	key := []byte("bob's key")
+	if err := v1.PutRemoteIdentityKey(ctx, omemolib.Device{JID: "bob@example.com", ID: 7}, key); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := v2.HasVerified(ctx, "bob@example.com"); err != nil || ok {
+		t.Fatalf("HasVerified before = %v, %v", ok, err)
+	}
+	if err := v1.SetTrust(ctx, key, TrustVerified); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := v1.Trust(ctx, key); got != omemolib.TrustTrusted {
+		t.Errorf("Trust = %v, want trusted", got)
+	}
+	if got, _ := v1.TrustLevel(ctx, key); got != TrustVerified {
+		t.Errorf("TrustLevel = %v, want verified", got)
+	}
+	if ok, err := v2.HasVerified(ctx, "bob@example.com"); err != nil || !ok {
+		t.Errorf("HasVerified after, from the other protocol = %v, %v", ok, err)
+	}
+	if ok, _ := v1.HasVerified(ctx, "carol@example.com"); ok {
+		t.Error("HasVerified true for a peer with no verified key")
+	}
+}

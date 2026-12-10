@@ -793,6 +793,17 @@ ON CONFLICT (accountJID, protocol, identityKey) DO UPDATE
 SET state = excluded.state;
 
 
+-- name: HasVerifiedOmemoIdentity :one
+-- Whether any of peerJID's devices, in either protocol, has an identity key
+-- the user verified (state 3, see crypto/omemo.TrustVerified).
+SELECT EXISTS (
+    SELECT 1
+    FROM omemoRemoteIdentity r
+    JOIN omemoTrust t ON t.accountJID = r.accountJID AND t.protocol = r.protocol AND t.identityKey = r.identityKey
+    WHERE r.accountJID = sqlc.arg(account_jid) AND r.peerJID = sqlc.arg(peer_jid) AND t.state = 3
+) AS verified;
+
+
 -- name: ListOmemoDevices :many
 SELECT deviceID
 FROM omemoDevice
