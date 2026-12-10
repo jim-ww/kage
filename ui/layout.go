@@ -197,8 +197,11 @@ func (m Model) sidebarContentWidth() int { return max(0, m.sidebarWidth()-1) }
 const inputMaxHeight = 6
 
 // composeMaxContentHeight caps the compose box's lines; unset, the textarea
-// refuses newlines past MaxHeight.
-const composeMaxContentHeight = 500
+// refuses newlines past MaxHeight. Never reached: past it, the textarea
+// cuts an insert down a line at a time, re-wrapping all of it each time,
+// which freezes on a long draft and silently drops its end. The textarea's
+// own limit of logical lines applies anyway.
+const composeMaxContentHeight = 1 << 30
 
 // inputPrompt is the compose box's textarea.Prompt, shared with the
 // click-to-position-cursor math in mouse.go (positionInputCursorAt) which

@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
@@ -470,5 +471,20 @@ func TestComposeShiftBackspaceErases(t *testing.T) {
 
 	if got, want := m.input.Value(), "a"; got != want {
 		t.Fatalf("input value after shift+backspace = %q, want %q", got, want)
+	}
+}
+
+// TestComposeKeepsLongDraft: a draft far taller than the compose box, as a
+// long message being edited is, is kept whole, and set without stalling.
+func TestComposeKeepsLongDraft(t *testing.T) {
+	m := newMouseSweepBenchModel(1, 1)
+	text := strings.Repeat("lorem ipsum dolor sit amet, consectetur adipiscing elit\n", 2000) + "end"
+	start := time.Now()
+	m.setComposeValue(text)
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("setting the draft took %v", d)
+	}
+	if got := m.composeValue(); got != text {
+		t.Errorf("draft cut to %d of %d bytes", len(got), len(text))
 	}
 }
