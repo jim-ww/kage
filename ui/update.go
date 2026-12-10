@@ -189,7 +189,13 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 	oldAccountJID, oldChatAddress := m.activeChatKey()
 
 	if im, ok := msg.(idleMsg); ok {
-		if im.gen == m.idleGen {
+		m.idleArmed = false
+		if left := notifyIdleTimeout - im.at.Sub(m.lastActivity); left > 0 {
+			m.idleArmed = true
+			defer func() {
+				retCmd = tea.Batch(retCmd, idleTimer(left))
+			}()
+		} else {
 			m.idle = true
 		}
 	} else if isActivityMsg(msg) {
@@ -202,11 +208,13 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 		case tea.KeyMsg, tea.MouseClickMsg:
 			m.focused = true
 		}
-		m.idleGen++
-		gen := m.idleGen
-		defer func() {
-			retCmd = tea.Batch(retCmd, idleTimer(gen))
-		}()
+		m.lastActivity = time.Now()
+		if !m.idleArmed {
+			m.idleArmed = true
+			defer func() {
+				retCmd = tea.Batch(retCmd, idleTimer(notifyIdleTimeout))
+			}()
+		}
 	}
 
 	defer func() {

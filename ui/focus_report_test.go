@@ -2,6 +2,7 @@ package ui
 
 import (
 	"testing"
+	"time"
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
@@ -78,18 +79,18 @@ func TestGoingIdleIsReported(t *testing.T) {
 	m, reporter := newFocusTestModel(t)
 
 	// Activity first, so the model is in the focused+active state the real
-	// one sits in and the idle timer is armed with a known generation.
+	// one sits in.
 	next, cmd := m.Update(keyText("x"))
 	m = next.(Model)
 	drainCmds(cmd)
 	reporter.calls = nil
 
-	// The timer firing with a matching generation is what "the user walked
-	// away" looks like.
-	next, cmd = m.Update(idleMsg{gen: m.idleGen})
+	// The timer firing the timeout after the last input is what "the user
+	// walked away" looks like.
+	next, cmd = m.Update(idleMsg{at: m.lastActivity.Add(notifyIdleTimeout)})
 	m = next.(Model)
 	if !m.idle {
-		t.Fatal("idleMsg with a matching generation did not mark the model idle")
+		t.Fatal("idleMsg past the timeout did not mark the model idle")
 	}
 	drainCmds(cmd)
 
@@ -110,7 +111,7 @@ func TestGoingIdleIsReported(t *testing.T) {
 func TestReturningFromIdleIsReported(t *testing.T) {
 	m, reporter := newFocusTestModel(t)
 
-	next, cmd := m.Update(idleMsg{gen: m.idleGen})
+	next, cmd := m.Update(idleMsg{at: m.lastActivity.Add(notifyIdleTimeout)})
 	m = next.(Model)
 	drainCmds(cmd)
 	if !m.idle {
@@ -134,16 +135,19 @@ func TestReturningFromIdleIsReported(t *testing.T) {
 	}
 }
 
-// A stale idle timer (activity has since rearmed it) must change nothing and
-// report nothing.
+// An idle timer firing with input since (it was armed before that input)
+// must change nothing and report nothing, only arm itself again.
 func TestStaleIdleTimerReportsNothing(t *testing.T) {
 	m, reporter := newFocusTestModel(t)
 	reporter.calls = nil
 
-	next, cmd := m.Update(idleMsg{gen: m.idleGen - 1})
+	next, cmd := m.Update(idleMsg{at: m.lastActivity.Add(time.Second)})
 	m = next.(Model)
 	if m.idle {
 		t.Error("a stale idle timer marked the model idle")
+	}
+	if !m.idleArmed || cmd == nil {
+		t.Error("a stale idle timer didn't arm itself again")
 	}
 	drainCmds(cmd)
 	if len(reporter.calls) != 0 {
@@ -182,5 +186,34 @@ func TestStaleFocusReportDropped(t *testing.T) {
 	first()
 	if len(reporter.calls) != 1 || reporter.calls[0].focused {
 		t.Fatalf("reports sent = %+v, want only the later unfocused one", reporter.calls)
+	}
+}
+
+// TestOneIdleTimer: input doesn't start an idle timer of its own while one
+// is pending - each would hold goroutines for the whole timeout, piling up
+// by the thousand as the mouse moves.
+func TestOneIdleTimer(t *testing.T) {
+	m, _ := newFocusTestModel(t)
+	next, _ := m.Update(keyText("x"))
+	m = next.(Model)
+	if !m.idleArmed {
+		t.Fatal("no idle timer armed")
+	}
+	next, _ = m.Update(idleMsg{at: m.lastActivity.Add(notifyIdleTimeout)})
+	m = next.(Model)
+	if !m.idle || m.idleArmed {
+		t.Fatalf("after the timeout: idle %v, armed %v", m.idle, m.idleArmed)
+	}
+	next, cmd := m.Update(keyText("y"))
+	m = next.(Model)
+	if m.idle || !m.idleArmed || cmd == nil {
+		t.Fatalf("input after idle: idle %v, armed %v", m.idle, m.idleArmed)
+	}
+	for range 1000 {
+		next, _ = m.Update(tea.MouseMotionMsg{X: 5, Y: 5})
+		m = next.(Model)
+	}
+	if !m.idleArmed {
+		t.Error("idle timer lost")
 	}
 }

@@ -203,9 +203,11 @@ type Model struct {
 	focusReport *focusReporter
 
 	// idle is set after notifyIdleTimeout without input, so a chat left on
-	// screen still gets notified. idleGen counts input, see idleMsg.
-	idle    bool
-	idleGen int
+	// screen still gets notified. lastActivity is the last input's time;
+	// idleArmed says an idle timer is pending (one at most, see idleMsg).
+	idle         bool
+	lastActivity time.Time
+	idleArmed    bool
 
 	// loadingHistoryWindow marks chats with a history load in flight.
 	loadingHistoryWindow map[int]bool
@@ -403,6 +405,8 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		sidebarHidden:          initialSidebarHidden,
 		inputHeightOverride:    initialInputHeight,
 		filePicker:             &picker,
+		lastActivity:           time.Now(),
+		idleArmed:              true, // by Init
 	}
 	m.installAccounts(accounts, startAccount)
 	if initialCallState != nil {
@@ -444,7 +448,8 @@ const DefaultNoticeDuration = 3 * time.Second
 
 // Init implements tea.Model.
 func (m Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{textinput.Blink, func() tea.Msg { return openPendingChatMsg{} }, idleTimer(m.idleGen)}
+	// The idle timer New armed.
+	cmds := []tea.Cmd{textinput.Blink, func() tea.Msg { return openPendingChatMsg{} }, idleTimer(notifyIdleTimeout)}
 	if m.call != nil && m.call.ticking {
 		// New started the attached call's tick chain but can't return it.
 		cmds = append(cmds, callTick(m.call.startedAt, m.call.sid))

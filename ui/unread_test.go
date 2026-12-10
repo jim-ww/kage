@@ -303,7 +303,7 @@ func TestUnreadWhileIdleAndClearedOnActivity(t *testing.T) {
 	sender := &fakeReadTrackerSender{}
 	m := newUnreadTestModel(sender, viewChat)
 
-	next, cmd := m.Update(idleMsg{gen: m.idleGen})
+	next, cmd := m.Update(idleMsg{at: m.lastActivity.Add(notifyIdleTimeout)})
 	m = next.(Model)
 	runCmd(cmd)
 	if !m.idle {
@@ -333,7 +333,7 @@ func TestFocusAfterIdleCountsAsActivity(t *testing.T) {
 	next, cmd := m.Update(tea.BlurMsg{})
 	m = next.(Model)
 	runCmd(cmd)
-	next, cmd = m.Update(idleMsg{gen: m.idleGen})
+	next, cmd = m.Update(idleMsg{at: m.lastActivity.Add(notifyIdleTimeout)})
 	m = next.(Model)
 	runCmd(cmd)
 	next, cmd = m.Update(tea.FocusMsg{})

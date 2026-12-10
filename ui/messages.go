@@ -630,15 +630,18 @@ func draftSaveTimer(accountIdx int, addr string, gen int) tea.Cmd {
 // not looking, focus or not (see Model.idle).
 const notifyIdleTimeout = 10 * time.Minute
 
-// idleMsg fires notifyIdleTimeout after the last input; stale unless gen is
-// still Model.idleGen.
+// idleMsg is the idle timer firing at at. Input doesn't re-arm it, only
+// notes its time: a timer per key press or mouse motion would each hold
+// goroutines for notifyIdleTimeout, thousands of them piling up while the
+// mouse moves. Firing early (input came since), it arms itself again for
+// what's left.
 type idleMsg struct {
-	gen int
+	at time.Time
 }
 
-func idleTimer(gen int) tea.Cmd {
-	return tea.Tick(notifyIdleTimeout, func(time.Time) tea.Msg {
-		return idleMsg{gen: gen}
+func idleTimer(d time.Duration) tea.Cmd {
+	return tea.Tick(d, func(at time.Time) tea.Msg {
+		return idleMsg{at: at}
 	})
 }
 
