@@ -36,6 +36,7 @@ var Pages = []Page{
 	{"install", "Install", "Guide", "kage runs on Linux. Pick whichever way you install software."},
 	{"start", "Getting started", "Guide", "Add your account, learn the few keys that matter, and start a chat."},
 	{"how", "How it works", "Guide", "What runs when, where your data is kept, and a little about XMPP."},
+	{"messages", "Messages", "Features", "Writing, replying, files, searching, and what deleting does."},
 	{"encryption", "Encryption", "Features", "Who can read your messages, and how to choose."},
 	{"groups", "Group chats", "Features", "Joining, creating and using rooms."},
 	{"calls", "Calls", "Features", "Voice, video and screen sharing."},

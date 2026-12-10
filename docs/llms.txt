@@ -13,6 +13,7 @@ Every page is also available as Markdown, linked below; llms-full.txt has them a
 
 ## Features
 
+- [Messages](https://jim-ww.github.io/kage/messages.html.md): Writing, replying, files, searching, and what deleting does.
 - [Encryption](https://jim-ww.github.io/kage/encryption.html.md): Who can read your messages, and how to choose.
 - [Group chats](https://jim-ww.github.io/kage/groups.html.md): Joining, creating and using rooms.
 - [Calls](https://jim-ww.github.io/kage/calls.html.md): Voice, video and screen sharing.

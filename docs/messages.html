@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Messages · kage docs</title>
+<meta name="description" content="Writing, replying, files, searching, and what deleting does.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/markdown" href="messages.html.md">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="22" height="22">kage <span class="kana" lang="ja">かげ</span></a>
+<input type="checkbox" id="menu-toggle" class="menu-toggle">
+<label for="menu-toggle" class="menu-button">Menu</label>
+<nav class="menu">
+<p class="menu-group">Guide</p>
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="install.html">Install</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="how.html">How it works</a></li>
+</ul>
+<p class="menu-group">Features</p>
+<ul>
+<li class="current"><a href="messages.html" aria-current="page">Messages</a>
+<ul>
+<li><a href="#writing">Writing</a></li>
+<li><a href="#acting-on-a-message">Acting on a message</a></li>
+<li><a href="#files-and-pictures">Files and pictures</a></li>
+<li><a href="#searching">Searching</a></li>
+<li><a href="#deleting">Deleting</a></li>
+</ul>
+</li>
+<li><a href="encryption.html">Encryption</a></li>
+<li><a href="groups.html">Group chats</a></li>
+<li><a href="calls.html">Calls</a></li>
+</ul>
+<p class="menu-group">Reference</p>
+<ul>
+<li><a href="keys.html">Keys</a></li>
+<li><a href="config.html">Configuration</a></li>
+<li><a href="cli.html">Command line</a></li>
+</ul>
+</nav>
+</aside>
+<main>
+<article>
+<h1>Messages</h1>
+<p class="lead">Writing, replying, files, searching, and what deleting does.</p>
+
+<h2 id="writing">Writing</h2>
+<p>Type in the box at the bottom and send with <a class="key" href="keys.html#select_send"><kbd>enter</kbd></a>; <kbd>shift+enter</kbd> or <kbd>alt+enter</kbd> starts a new line. What you write in a chat stays there as a draft when you switch to another. <a class="key" href="keys.html#expand_input"><kbd>ctrl+`</kbd></a> gives the box more room, and <a class="key" href="keys.html#undo"><kbd>ctrl+z</kbd></a> undoes a change.</p>
+<p>Text is styled the way most XMPP clients do it: <code>*bold*</code>, <code>_italic_</code>, <code>~strikethrough~</code>, <code>`code`</code>, and code blocks between <code>```</code> lines, highlighted when they name their language.</p>
+
+<h2 id="acting-on-a-message">Acting on a message</h2>
+<p>With nothing typed, <kbd>↑</kbd> selects the last message, and moving on picks another. Then <a class="key" href="keys.html#reply"><kbd>ctrl+r</kbd></a> replies to it, <a class="key" href="keys.html#react"><kbd>ctrl+t</kbd></a> reacts with an emoji, <a class="key" href="keys.html#yank"><kbd>ctrl+y</kbd></a> copies it, <a class="key" href="keys.html#info"><kbd>ctrl+i</kbd></a> shows its details, and <a class="key" href="keys.html#edit"><kbd>ctrl+e</kbd></a> corrects your last message. Its menu (or a right-click) has every action.</p>
+
+<h2 id="files-and-pictures">Files and pictures</h2>
+<p><a class="key" href="keys.html#attach_file"><kbd>ctrl+f</kbd></a> picks files to send, and <a class="key" href="keys.html#paste_image"><kbd>ctrl+p</kbd></a> sends the picture on your clipboard. They're uploaded to your server, and the message carries their link, so any client can open them; in an OMEMO chat, they're encrypted first.</p>
+<p>Pictures and videos people send are downloaded as they arrive and previewed in the chat; <a class="key" href="keys.html#open"><kbd>ctrl+o</kbd></a> opens a message's attachments and links, and <a class="key" href="keys.html#save"><kbd>ctrl+s</kbd></a> saves them. <a href="config.html#media">[media]</a> sets how large a file kage downloads by itself, or turns that off.</p>
+
+<h2 id="searching">Searching</h2>
+<p><a class="key" href="keys.html#search"><kbd>ctrl+/</kbd></a> searches all of the open chat's history kept on your computer, not just what's on screen, and can jump to a date.</p>
+
+<h2 id="deleting">Deleting</h2>
+<p>kage never lets the network erase what's on your computer. When someone deletes a message they sent you, it shows as <em>deleted</em> in the chat, but its text and attachments are kept: the message's <em>Info</em> (<a class="key" href="keys.html#info"><kbd>ctrl+i</kbd></a>) still shows them.</p>
+<p>Deleting a message yourself (<a class="key" href="keys.html#delete"><kbd>ctrl+shift+d</kbd></a>) works the same way:</p>
+<ul>
+<li><strong>Your own message:</strong> kage asks the other side to delete it too, and marks it deleted here. Whether it disappears from their screen is up to their client; it can't be taken back from someone who has already read or saved it.</li>
+<li><strong>Someone else's:</strong> it's only marked deleted here; they keep theirs.</li>
+<li><strong>A message that never went out</strong> (still waiting, or failed) is simply removed.</li>
+</ul>
+<p>To really erase a deleted message from your computer, delete it again: its menu then says <em>Erase for good</em>. That can't be undone, and doesn't touch anyone else's copy, or your server's archive.</p>
+
+
+</article>
+<nav class="pager"><a class="prev" href="how.html"><span>Previous</span>How it works</a><a class="next" href="encryption.html"><span>Next</span>Encryption</a>
+</nav>
+<footer>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></footer>
+</main>
+</div>
+</body>
+</html>

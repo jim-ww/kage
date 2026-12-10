@@ -1,0 +1,35 @@
+# Messages
+
+Writing, replying, files, searching, and what deleting does.
+
+## Writing
+
+Type in the box at the bottom and send with [`enter`](https://jim-ww.github.io/kage/keys.html.md#select_send); `shift+enter` or `alt+enter` starts a new line. What you write in a chat stays there as a draft when you switch to another. [`ctrl+``](https://jim-ww.github.io/kage/keys.html.md#expand_input) gives the box more room, and [`ctrl+z`](https://jim-ww.github.io/kage/keys.html.md#undo) undoes a change.
+
+Text is styled the way most XMPP clients do it: `*bold*`, `_italic_`, `~strikethrough~`, ``code``, and code blocks between ````` lines, highlighted when they name their language.
+
+## Acting on a message
+
+With nothing typed, `↑` selects the last message, and moving on picks another. Then [`ctrl+r`](https://jim-ww.github.io/kage/keys.html.md#reply) replies to it, [`ctrl+t`](https://jim-ww.github.io/kage/keys.html.md#react) reacts with an emoji, [`ctrl+y`](https://jim-ww.github.io/kage/keys.html.md#yank) copies it, [`ctrl+i`](https://jim-ww.github.io/kage/keys.html.md#info) shows its details, and [`ctrl+e`](https://jim-ww.github.io/kage/keys.html.md#edit) corrects your last message. Its menu (or a right-click) has every action.
+
+## Files and pictures
+
+[`ctrl+f`](https://jim-ww.github.io/kage/keys.html.md#attach_file) picks files to send, and [`ctrl+p`](https://jim-ww.github.io/kage/keys.html.md#paste_image) sends the picture on your clipboard. They're uploaded to your server, and the message carries their link, so any client can open them; in an OMEMO chat, they're encrypted first.
+
+Pictures and videos people send are downloaded as they arrive and previewed in the chat; [`ctrl+o`](https://jim-ww.github.io/kage/keys.html.md#open) opens a message's attachments and links, and [`ctrl+s`](https://jim-ww.github.io/kage/keys.html.md#save) saves them. [[media]](https://jim-ww.github.io/kage/config.html.md#media) sets how large a file kage downloads by itself, or turns that off.
+
+## Searching
+
+[`ctrl+/`](https://jim-ww.github.io/kage/keys.html.md#search) searches all of the open chat's history kept on your computer, not just what's on screen, and can jump to a date.
+
+## Deleting
+
+kage never lets the network erase what's on your computer. When someone deletes a message they sent you, it shows as *deleted* in the chat, but its text and attachments are kept: the message's *Info* ([`ctrl+i`](https://jim-ww.github.io/kage/keys.html.md#info)) still shows them.
+
+Deleting a message yourself ([`ctrl+shift+d`](https://jim-ww.github.io/kage/keys.html.md#delete)) works the same way:
+
+- **Your own message:** kage asks the other side to delete it too, and marks it deleted here. Whether it disappears from their screen is up to their client; it can't be taken back from someone who has already read or saved it.
+- **Someone else's:** it's only marked deleted here; they keep theirs.
+- **A message that never went out** (still waiting, or failed) is simply removed.
+
+To really erase a deleted message from your computer, delete it again: its menu then says *Erase for good*. That can't be undone, and doesn't touch anyone else's copy, or your server's archive.

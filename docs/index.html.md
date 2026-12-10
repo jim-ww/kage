@@ -13,7 +13,7 @@ It's made for people who live in the terminal: driven by the keyboard, with ever
 - **Several accounts** All connected at once, and kept connected in the background with notifications and a tray icon.
 - **[Encryption](https://jim-ww.github.io/kage/encryption.html.md)** OMEMO by default, or GPG, per chat. Your local history can be encrypted too.
 - **[Group chats](https://jim-ww.github.io/kage/groups.html.md)** Encrypted when the room allows it, and in sync with your other clients.
-- **Messages** Replies, edits, reactions, receipts, typing notifications, search and server history.
+- **[Messages](https://jim-ww.github.io/kage/messages.html.md)** Replies, edits, reactions, receipts, typing notifications, search and server history.
 - **Files and pictures** Sent through your server, and previewed right in the chat.
 - **[Calls](https://jim-ww.github.io/kage/calls.html.md)** Voice and video, with screen sharing.
 - **[Your keys](https://jim-ww.github.io/kage/keys.html.md)** Every key can be changed; everything is also in menus.

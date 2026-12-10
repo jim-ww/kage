@@ -1,0 +1,27 @@
+<h1>Messages</h1>
+<p class="lead">{{.Page.Lead}}</p>
+
+<h2>Writing</h2>
+<p>Type in the box at the bottom and send with {{key "select_send"}}; <kbd>shift+enter</kbd> or <kbd>alt+enter</kbd> starts a new line. What you write in a chat stays there as a draft when you switch to another. {{key "expand_input"}} gives the box more room, and {{key "undo"}} undoes a change.</p>
+<p>Text is styled the way most XMPP clients do it: <code>*bold*</code>, <code>_italic_</code>, <code>~strikethrough~</code>, <code>`code`</code>, and code blocks between <code>```</code> lines, highlighted when they name their language.</p>
+
+<h2>Acting on a message</h2>
+<p>With nothing typed, <kbd>↑</kbd> selects the last message, and moving on picks another. Then {{key "reply"}} replies to it, {{key "react"}} reacts with an emoji, {{key "yank"}} copies it, {{key "info"}} shows its details, and {{key "edit"}} corrects your last message. Its menu (or a right-click) has every action.</p>
+
+<h2>Files and pictures</h2>
+<p>{{key "attach_file"}} picks files to send, and {{key "paste_image"}} sends the picture on your clipboard. They're uploaded to your server, and the message carries their link, so any client can open them; in an OMEMO chat, they're encrypted first.</p>
+<p>Pictures and videos people send are downloaded as they arrive and previewed in the chat; {{key "open"}} opens a message's attachments and links, and {{key "save"}} saves them. <a href="config.html#media">[media]</a> sets how large a file kage downloads by itself, or turns that off.</p>
+
+<h2>Searching</h2>
+<p>{{key "search"}} searches all of the open chat's history kept on your computer, not just what's on screen, and can jump to a date.</p>
+
+<h2>Deleting</h2>
+<p>kage never lets the network erase what's on your computer. When someone deletes a message they sent you, it shows as <em>deleted</em> in the chat, but its text and attachments are kept: the message's <em>Info</em> ({{key "info"}}) still shows them.</p>
+<p>Deleting a message yourself ({{key "delete"}}) works the same way:</p>
+<ul>
+<li><strong>Your own message:</strong> kage asks the other side to delete it too, and marks it deleted here. Whether it disappears from their screen is up to their client; it can't be taken back from someone who has already read or saved it.</li>
+<li><strong>Someone else's:</strong> it's only marked deleted here; they keep theirs.</li>
+<li><strong>A message that never went out</strong> (still waiting, or failed) is simply removed.</li>
+</ul>
+<p>To really erase a deleted message from your computer, delete it again: its menu then says <em>Erase for good</em>. That can't be undone, and doesn't touch anyone else's copy, or your server's archive.</p>
+
