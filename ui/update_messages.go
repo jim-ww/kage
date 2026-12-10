@@ -339,7 +339,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, m.showNotification("failed to open " + label), true
 		}
 		retryFailedMediaThumbs()
-		m.refreshViewport()
+		m.refreshViewportKeepBottom()
 		return m, m.showNotification("opened " + label), true
 
 	case attachmentSizeMsg:

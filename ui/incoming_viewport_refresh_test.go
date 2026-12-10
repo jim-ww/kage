@@ -184,3 +184,26 @@ func TestIncomingMessageKeepsScrolledView(t *testing.T) {
 		}
 	}
 }
+
+// TestOpenedAttachmentKeepsScrolledView: back from opening an attachment,
+// whose picture now renders, the chat shows what it showed before.
+func TestOpenedAttachmentKeepsScrolledView(t *testing.T) {
+	m := newChatPaneModel(t, viewChat)
+	msgs := make([]Message, 60)
+	for i := range msgs {
+		msgs[i] = Message{ID: "m" + strconv.Itoa(i), Content: "line " + strconv.Itoa(i), Author: "bob", SentAt: time.Unix(int64(1000+i), 0)}
+	}
+	m.accounts[0].Messages[0] = msgs
+	m.selectedMsg = 30
+	m.refreshViewport()
+	m.viewport.SetYOffset(m.msgOffsets[30])
+	before := ansi.Strip(m.viewport.View())
+
+	// Content above the view grew meanwhile, as a newly cached picture does.
+	m.accounts[0].Messages[0][5].Content = "a\nb\nc\nd"
+	next, _ := m.Update(openResultMsg{target: "https://example.test/a.txt"})
+	m = next.(Model)
+	if after := ansi.Strip(m.viewport.View()); after != before {
+		t.Errorf("view moved after opening:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+}
