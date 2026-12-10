@@ -68,7 +68,7 @@ main {
   text-decoration: none;
   margin-bottom: 1.25rem;
 }
-.brand span { font-weight: 400; color: var(--muted); }
+.kana { font-weight: 400; color: var(--muted); }
 
 .menu-toggle, .menu-button { display: none; }
 
