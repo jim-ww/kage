@@ -618,3 +618,50 @@ func TestCreateRoomLive(t *testing.T) {
 		t.Errorf("creating it again: %v", err)
 	}
 }
+
+// TestPrivateGroupInviteAndLeave checks an invitation to a private group
+// only asks - nothing is joined or bookmarked until it's accepted - and a
+// plain member leaving is out of it for good.
+func TestPrivateGroupInviteAndLeave(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
+	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
+
+	room, err := aliceA.CreateRoom(0, "Plans", "", false, []string{bob.account.JID})
+	if err != nil {
+		t.Fatalf("creating the group: %v", err)
+	}
+	time.Sleep(2 * time.Second)
+	if bob.hasChat(room) {
+		t.Fatal("bob has the group without accepting the invitation")
+	}
+	if bookmarks, _ := bob.client.Load().Bookmarks(ctx); len(bookmarks) != 0 {
+		t.Fatalf("bob's bookmarks before accepting = %+v", bookmarks)
+	}
+
+	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
+		t.Fatalf("bob joining: %v", err)
+	}
+	eventually(t, 5*time.Second, "alice seeing bob in the group", func() bool {
+		st, _ := alice.room(room)
+		_, in := st.occupants["bob"]
+		return in
+	})
+	if err := bobA.LeaveRoom(0, room); err != nil {
+		t.Fatalf("bob leaving: %v", err)
+	}
+	eventually(t, 5*time.Second, "alice seeing bob leave", func() bool {
+		st, _ := alice.room(room)
+		_, in := st.occupants["bob"]
+		return !in
+	})
+	time.Sleep(2 * time.Second)
+	bob.syncBookmarks(ctx, bobA.srv, 0, bob.client.Load())
+	if bob.hasChat(room) {
+		t.Error("bob has the group again after leaving")
+	}
+	if bookmarks, _ := bob.client.Load().Bookmarks(ctx); len(bookmarks) != 0 {
+		t.Errorf("bob's bookmarks after leaving = %+v", bookmarks)
+	}
+}
