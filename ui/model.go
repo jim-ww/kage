@@ -156,6 +156,7 @@ type Model struct {
 	filePicker         *filepicker.Model
 	pendingAttachments []pendingAttachment // files staged (via the file picker) to go out with the next sent message; nothing is uploaded until send
 	selectedAttachment int                 // index into pendingAttachments highlighted for Tab/Backspace/ctrl+o; -1 when empty
+	tailAnchor         *viewAnchor         // see anchorView/followTail
 	msgOffsets         []int               // line offset of each message inside viewport content
 	viewportLines      []string            // viewport content split into lines, kept in sync with msgOffsets for refreshViewportSelection's line-range patching
 	noticeText         string

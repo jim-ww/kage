@@ -1,11 +1,14 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // newChatPaneModel builds a model showing one chat with one existing message,
@@ -151,4 +154,33 @@ func viewName(v selectedView) string {
 		return "viewChat"
 	}
 	return "unknown"
+}
+
+// TestIncomingMessageKeepsScrolledView: reading older messages, with the
+// selection at the view's edge as scrolling leaves it, a new message (also
+// one trimming the oldest) doesn't move what's on screen.
+func TestIncomingMessageKeepsScrolledView(t *testing.T) {
+	for _, limit := range []int{0, 60} {
+		m := newChatPaneModel(t, viewChat)
+		m.maxMessagesPerChat = limit
+		msgs := make([]Message, 60)
+		for i := range msgs {
+			msgs[i] = Message{ID: "m" + strconv.Itoa(i), Content: "line " + strconv.Itoa(i), Author: "bob", SentAt: time.Unix(int64(1000+i), 0)}
+		}
+		m.accounts[0].Messages[0] = msgs
+		m.selectedMsg = 20
+		m.refreshViewport()
+		m.viewport.SetYOffset(m.msgOffsets[20] + 1)
+		before := ansi.Strip(m.viewport.View())
+
+		next, _ := m.Update(IncomingMessageMsg{
+			AccountIdx: 0,
+			From:       "bob@example.test",
+			Message:    Message{ID: "new", Content: "NEW", Author: "bob", SentAt: time.Unix(2000, 0)},
+		})
+		m = next.(Model)
+		if after := ansi.Strip(m.viewport.View()); after != before {
+			t.Errorf("limit %d: view moved on a new message:\nbefore:\n%s\nafter:\n%s", limit, before, after)
+		}
+	}
 }

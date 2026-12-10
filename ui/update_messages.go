@@ -26,11 +26,19 @@ func trimMessagesFront(msgs []Message, limit int) ([]Message, int) {
 
 // appendAndTrim appends newMsgs to a chat's loaded messages and trims them
 // to maxMessagesPerChat, setting HistoryMore if any were dropped. The
-// selection stays on its message (see followTail).
+// selection stays on its message, and the view on what it shows (see
+// followTail).
 func (m *Model) appendAndTrim(accountIdx, chatIdx int, newMsgs ...Message) {
-	old := m.accounts[accountIdx].Messages[chatIdx]
+	m.anchorView(accountIdx, chatIdx)
+	m.accounts[accountIdx].Messages[chatIdx] = append(m.accounts[accountIdx].Messages[chatIdx], newMsgs...)
+	m.trimChat(accountIdx, chatIdx)
+}
+
+// trimChat trims a chat's loaded messages to maxMessagesPerChat, as
+// appendAndTrim does.
+func (m *Model) trimChat(accountIdx, chatIdx int) {
+	msgs := m.accounts[accountIdx].Messages[chatIdx]
 	isOpenChat := accountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	msgs := append(old, newMsgs...)
 	trimmed, drop := trimMessagesFront(msgs, m.maxMessagesPerChat)
 	if drop > 0 {
 		if m.accounts[accountIdx].HistoryMore == nil {
@@ -52,6 +60,7 @@ func (m *Model) appendAndTrim(accountIdx, chatIdx int, newMsgs ...Message) {
 // before it with older history unloaded, or at or after its end with newer
 // unloaded. newest reports whether the last of newMsgs ended up last.
 func (m *Model) placeAndTrim(accountIdx, chatIdx int, newMsgs ...Message) (newest bool) {
+	m.anchorView(accountIdx, chatIdx)
 	acct := &m.accounts[accountIdx]
 	isOpenChat := accountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
 	msgs := acct.Messages[chatIdx]
@@ -91,7 +100,7 @@ func (m *Model) placeAndTrim(accountIdx, chatIdx int, newMsgs ...Message) (newes
 		return false
 	}
 	acct.Messages[chatIdx] = msgs
-	m.appendAndTrim(accountIdx, chatIdx)
+	m.trimChat(accountIdx, chatIdx)
 	return newest
 }
 
@@ -112,6 +121,7 @@ func (m *Model) retime(accountIdx, chatIdx, i int, sentAt time.Time) {
 	if sentAt.IsZero() {
 		return
 	}
+	m.anchorView(accountIdx, chatIdx)
 	msgs := m.accounts[accountIdx].Messages[chatIdx]
 	msg := msgs[i]
 	msg.SentAt = sentAt
@@ -168,16 +178,62 @@ func (m *Model) noteNewest(accountIdx, chatIdx int, msg Message) tea.Cmd {
 	return m.sortChatsByActivity(accountIdx)
 }
 
-// followTail repaints the open chat after appendAndTrim: at the bottom if it
-// was, else on the selected message. Before any other refresh, as AtBottom
-// must see the old content.
+// viewAnchor is where the open chat's view was before its messages changed:
+// at the bottom, or on the message at its top, by ID, and how many of that
+// message's lines were scrolled past.
+type viewAnchor struct {
+	atBottom bool
+	id       string
+	localID  string
+	into     int
+}
+
+// anchorView notes where the view of a chat is, if it's the open one,
+// before its messages change, for followTail to keep it there.
+func (m *Model) anchorView(accountIdx, chatIdx int) {
+	if !m.isChatOnScreen(accountIdx, chatIdx) {
+		return
+	}
+	a := &viewAnchor{atBottom: m.viewport.AtBottom()}
+	m.tailAnchor = a
+	msgs := m.currentMessages()
+	if a.atBottom || len(m.msgOffsets) == 0 || len(m.msgOffsets) != len(msgs) {
+		return
+	}
+	top := m.viewport.YOffset()
+	i := m.msgIndexAtOffset(top)
+	a.id, a.localID, a.into = msgs[i].ID, msgs[i].LocalID, top-m.msgOffsets[i]
+}
+
+// followTail repaints the open chat after appendAndTrim/placeAndTrim: at
+// the bottom if it was, else with the same message at the top, so new
+// messages never move what's being read; else on the selected message.
 func (m *Model) followTail() {
-	if m.viewport.AtBottom() {
-		m.refreshViewport()
+	a := m.tailAnchor
+	m.tailAnchor = nil
+	if a == nil {
+		a = &viewAnchor{atBottom: m.viewport.AtBottom()}
+	}
+	m.refreshViewport()
+	if a.atBottom {
 		m.viewport.GotoBottom()
 		return
 	}
-	m.refreshViewportFullScrollTo(m.selectedMsg)
+	if a.id != "" || a.localID != "" {
+		msgs := m.currentMessages()
+		i := -1
+		if a.id != "" {
+			i = messageIndexByID(msgs, a.id)
+		}
+		if i < 0 && a.localID != "" {
+			i = messageIndexByLocalID(msgs, a.localID)
+		}
+		if i >= 0 && i < len(m.msgOffsets) {
+			m.viewport.SetYOffset(m.msgOffsets[i] + a.into)
+			return
+		}
+	}
+	m.applyScrollMargin(m.selectedMsg)
 }
 
 // mergeLiveTail appends to fresh, a just-loaded tail window, the messages of
