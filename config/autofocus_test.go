@@ -12,7 +12,7 @@ import (
 func TestAutofocusValues(t *testing.T) {
 	for _, v := range []string{"own", "others", "all"} {
 		path := filepath.Join(t.TempDir(), "config.toml")
-		if err := os.WriteFile(path, []byte("autofocus = \""+v+"\"\n"), 0o600); err != nil {
+		if err := os.WriteFile(path, []byte("[chats]\nautofocus = \""+v+"\"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		cfg, _, err := loadConfigFile(path)
@@ -22,7 +22,7 @@ func TestAutofocusValues(t *testing.T) {
 	}
 
 	path := filepath.Join(t.TempDir(), "config.toml")
-	if err := os.WriteFile(path, []byte("autofocus = \"self\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("[chats]\nautofocus = \"self\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := loadConfigFile(path); err == nil || !strings.Contains(err.Error(), `"own", "others" or "all"`) {

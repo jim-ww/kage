@@ -19,9 +19,9 @@ func TestVideoArgs(t *testing.T) {
 	}
 
 	write(`
-[video_args.camera_input]
+[calls.video_args.camera_input]
 "-input_format" = "mjpeg"
-[video_args.wf_recorder]
+[calls.video_args.wf_recorder]
 "-p" = { preset = "veryfast" }
 `)
 	cfg, _, err := loadConfigFile(path)
@@ -37,7 +37,7 @@ func TestVideoArgs(t *testing.T) {
 		t.Fatalf("camera input: %q", got)
 	}
 
-	write("[video_args.gpu_screen_recorder]\n\"-o\" = \"/tmp/out.mp4\"\n")
+	write("[calls.video_args.gpu_screen_recorder]\n\"-o\" = \"/tmp/out.mp4\"\n")
 	if _, _, err := loadConfigFile(path); err == nil || !strings.Contains(err.Error(), "-o") {
 		t.Fatalf("locked flag: err = %v", err)
 	}

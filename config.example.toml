@@ -5,144 +5,15 @@
 # Top-level options must come before the first [table] header: toml puts
 # every key after a header into that table.
 
-# Turns mouse support (clicks, scrolling) off.
-# mouse_disabled = false
-
-# Shows plain-text tags in place of icons, for fonts without them.
-# icons_disabled = false
-
-# Lists files before directories in the file picker.
-# file_picker_files_first = false
-
-# A custom Go time layout for message timestamps; unset means the default
-# bare "15:04" (dates are shown via a once-per-day divider line, not
-# repeated on every message).
-# time_layout = ""
-
-# Stops reopening the last opened chat on startup.
-# open_last_chat_disabled = false
-
-# Turns desktop notifications for incoming messages off.
-# notifications_disabled = false
-
-# Stops telling contacts you're typing (XEP-0085 chat states).
-# chat_states_disabled = false
-
-# The terminal emulator to launch from the tray icon; unset means $TERMINAL,
-# then xdg-terminal-exec, then the first common terminal found.
-# terminal_cmd = ""
-
-# Uses the white tray icon, for panels that tint icons themselves.
-# tray_mono = false
-
-# The directory downloaded attachments are kept in for viewing; unset means
-# kage/attachments in the user cache directory ($XDG_CACHE_HOME on Linux).
-# attachments_dir = ""
-
-# Turns GPG encryption off entirely: gpg is never run, and chats can't pick
-# it.
-# gpg_disabled = false
-
-# Stops kage from ever reading passwords from the OS keyring.
-# keyring_disabled = false
-
-# Tints contacts' names in the chat list, by bare JID, as "#rgb" or
-# "#rrggbb".
-# contact_colors = {}
-
-# Keeps a hidden chat hidden when a message arrives.
-# auto_unhide_disabled = false
-
-# Hides the avatar panel and stops fetching avatars.
-# avatars_disabled = false
-
-# Stops drawing image and video attachments in the chat. Only downloaded
-# attachments are ever previewed.
-# media_previews_disabled = false
-
-# Caps a preview's height in rows, which is also its resolution (two pixels
-# per row).
-# media_preview_height = 10
-
-# Keeps a previewed attachment's name line above its picture. Off by
-# default: the picture is the attachment, and one with no preview yet still
-# shows its name.
-# media_preview_names_shown = false
-
-# Stops kage downloading image and video attachments as messages arrive
-# (including those caught up on after being offline, never older history).
-# Any attachment can still be downloaded from its message's menu.
-# auto_download_disabled = false
-
-# The largest attachment auto-download fetches, in MiB.
-# auto_download_max_mb = 20
-
-# Fetches the links in messages to show a card of the page (site, title,
-# description, picture) under them. Off by default: fetching a link tells
-# its host the message was read, and from where.
-# link_previews = false
-
-# Stops hovering a message from selecting it, so only a click (or the
-# keyboard) does.
-# hover_select_disabled = false
-
-# Hides the scrollbars beside the messages and the chat list, giving their
-# columns back.
-# scrollbar_disabled = false
-
-# Selects and scrolls to new messages in the open chat as they arrive:
-# "own" (yours), "others" (everyone else's) or "all". Unset, the chat only
-# follows along if it's scrolled to the bottom.
-# autofocus = ""
-
-# Shows a lock next to encrypted messages.
-# show_encrypted_icon = false
-
-# A chat's encryption until one is picked for it: "omemo-v1", "omemo-v2",
-# "gpg" or "none".
-# default_encryption_mode = "omemo-v1"
-
 # Logs at debug level to <config dir>/kage/debug.log instead of warn.
 # The --debug flag or the KAGE_DEBUG environment variable turn it on too.
 # debug = false
 
-# The number of messages loaded per chat at a time (when it opens, and each
-# time older ones are loaded).
-# history_page_size = 60
+# Stops kage from ever reading passwords from the OS keyring.
+# keyring_disabled = false
 
-# Caps the message box's rows while editing a message; 0 is about half the
-# chat pane.
-# edit_max_height = 0
 
-# Caps how many messages are kept in memory per chat.
-# max_messages_per_chat = 120
-
-# How many seconds an in-app notice stays on screen.
-# notice_duration = 3
-
-# The quality of the video you send: "very_low", "low", "medium" or "high".
-# Also picked from the call menu.
-# video_quality = "medium"
-
-# The program capturing the screen to share it: "gpu-screen-recorder"
-# (encodes on the GPU) or "wf-recorder" (on the CPU).
-# screen_recorder = "gpu-screen-recorder"
-
-# Options for the capture programs, a table per program: wf_recorder,
-# gpu_screen_recorder, camera_input (ffmpeg, before -i), camera (ffmpeg,
-# the encoder) and vp8_transcode. Each flag = value replaces kage's value
-# for that flag, or is added after kage's options; true passes a flag alone,
-# false drops kage's. Flags holding key=value settings (wf-recorder's -p,
-# gpu-screen-recorder's -ffmpeg-video-opts) take a table, merged per key.
-# A value set here holds at every video quality. Flags the call depends on
-# (output, codec, container, H.264 profile) are refused. E.g.:
-#
-#   [video_args.camera_input]
-#   "-input_format" = "mjpeg"
-#   [video_args.gpu_screen_recorder]
-#   "-f" = 30
-# video_args = {}
-
+# An XMPP account; one table per account.
 [[accounts]]
 
 # The account's address, like user@example.com.
@@ -173,6 +44,164 @@ password_cmd = "pass show xmpp/user"
 # it in kage saves it.
 # status = ""
 
+
+# How kage looks and reacts to the mouse.
+# [ui]
+
+# Turns mouse support (clicks, scrolling) off.
+# mouse_disabled = false
+
+# Stops hovering a message from selecting it, so only a click (or the
+# keyboard) does.
+# hover_select_disabled = false
+
+# Hides the scrollbars beside the messages and the chat list, giving their
+# columns back.
+# scrollbar_disabled = false
+
+# Shows plain-text tags in place of icons, for fonts without them.
+# icons_disabled = false
+
+# Shows a lock next to encrypted messages.
+# show_encrypted_icon = false
+
+# A custom Go time layout for message timestamps; unset means the default
+# bare "15:04" (dates are shown via a once-per-day divider line, not
+# repeated on every message).
+# time_layout = ""
+
+# How many seconds an in-app notice stays on screen.
+# notice_duration = 3
+
+# Caps the message box's rows while editing a message; 0 is about half the
+# chat pane.
+# edit_max_height = 0
+
+# Lists files before directories in the file picker.
+# file_picker_files_first = false
+
+# Tints contacts' names in the chat list, by bare JID, as "#rgb" or
+# "#rrggbb".
+# contact_colors = {}
+
+
+# How chats behave.
+# [chats]
+
+# Stops reopening the last opened chat on startup.
+# open_last_chat_disabled = false
+
+# Selects and scrolls to new messages in the open chat as they arrive:
+# "own" (yours), "others" (everyone else's) or "all". Unset, the chat only
+# follows along if it's scrolled to the bottom.
+# autofocus = ""
+
+# Keeps a hidden chat hidden when a message arrives.
+# auto_unhide_disabled = false
+
+# Stops telling contacts you're typing (XEP-0085 chat states).
+# chat_states_disabled = false
+
+# Fetches the links in messages to show a card of the page (site, title,
+# description, picture) under them. Off by default: fetching a link tells
+# its host the message was read, and from where.
+# link_previews = false
+
+# The number of messages loaded per chat at a time (when it opens, and each
+# time older ones are loaded).
+# history_page_size = 60
+
+# Caps how many messages are kept in memory per chat.
+# max_messages_per_chat = 120
+
+
+# Pictures, videos and other attachments.
+# [media]
+
+# Hides the avatar panel and stops fetching avatars.
+# avatars_disabled = false
+
+# Stops drawing image and video attachments in the chat. Only downloaded
+# attachments are ever previewed.
+# previews_disabled = false
+
+# Caps a preview's height in rows, which is also its resolution (two pixels
+# per row).
+# preview_height = 10
+
+# Keeps a previewed attachment's name line above its picture. Off by
+# default: the picture is the attachment, and one with no preview yet still
+# shows its name.
+# preview_names_shown = false
+
+# Stops kage downloading image and video attachments as messages arrive
+# (including those caught up on after being offline, never older history).
+# Any attachment can still be downloaded from its message's menu.
+# auto_download_disabled = false
+
+# The largest attachment auto-download fetches, in MiB.
+# auto_download_max_mb = 20
+
+# The directory downloaded attachments are kept in for viewing; unset means
+# kage/attachments in the user cache directory ($XDG_CACHE_HOME on Linux).
+# attachments_dir = ""
+
+
+# Kage outside its window: notifications and the tray icon.
+# [desktop]
+
+# Turns desktop notifications for incoming messages off.
+# notifications_disabled = false
+
+# Uses the white tray icon, for panels that tint icons themselves.
+# tray_mono = false
+
+# The terminal emulator to launch from the tray icon; unset means $TERMINAL,
+# then xdg-terminal-exec, then the first common terminal found.
+# terminal_cmd = ""
+
+
+# End-to-end encryption.
+# [encryption]
+
+# A chat's encryption until one is picked for it: "omemo-v1", "omemo-v2",
+# "gpg" or "none".
+# default_mode = "omemo-v1"
+
+# Turns GPG encryption off entirely: gpg is never run, and chats can't pick
+# it.
+# gpg_disabled = false
+
+
+# Voice and video calls.
+# [calls]
+
+# The quality of the video you send: "very_low", "low", "medium" or "high".
+# Also picked from the call menu.
+# video_quality = "medium"
+
+# The program capturing the screen to share it: "gpu-screen-recorder"
+# (encodes on the GPU) or "wf-recorder" (on the CPU).
+# screen_recorder = "gpu-screen-recorder"
+
+# Options for the capture programs, a table per program: wf_recorder,
+# gpu_screen_recorder, camera_input (ffmpeg, before -i), camera (ffmpeg,
+# the encoder) and vp8_transcode. Each flag = value replaces kage's value
+# for that flag, or is added after kage's options; true passes a flag alone,
+# false drops kage's. Flags holding key=value settings (wf-recorder's -p,
+# gpu-screen-recorder's -ffmpeg-video-opts) take a table, merged per key.
+# A value set here holds at every video quality. Flags the call depends on
+# (output, codec, container, H.264 profile) are refused. E.g.:
+#
+#   [calls.video_args.camera_input]
+#   "-input_format" = "mjpeg"
+#   [calls.video_args.gpu_screen_recorder]
+#   "-f" = 30
+# video_args = {}
+
+
+# The password the message history kept on this computer is encrypted under,
+# one for every account. Without one, history is stored as is.
 # [storage]
 
 # A shell command printing the password.
@@ -181,7 +210,8 @@ password_cmd = "pass show xmpp/user"
 # The password itself, in plain text: prefer password_cmd or the keyring.
 # password = ""
 
-# Key bindings: each is a key or a list of keys.
+
+# Keys, each a key or a list of keys.
 # [keybinds]
 # quit = ["q", "ctrl+c"] # quit kage (the background service keeps running)
 # back = ["esc"] # go back: close a screen, menu or prompt, or leave the chat
@@ -230,14 +260,20 @@ password_cmd = "pass show xmpp/user"
 # confirm_yes = ["y"] # answer yes to a question
 # confirm_no = ["n", "esc"] # answer no to a question
 
+
+# Kage's colors. By default they're the terminal's own, its foreground,
+# background and 16-color palette, so a terminal theme (base16, Stylix,
+# ...) carries over. A preset replaces those, and each color overrides the
+# preset's: a "#rrggbb" hex value, a terminal palette number ("0" to "15"),
+# or empty for the terminal's own foreground or background.
+#
+# The colors shown are the tokyonight preset's.
+# [theme]
+
 # The theme the other fields override: "terminal" (the default, the
 # terminal's own colors) or "tokyonight".
-#
-# Any color below overrides the preset's: a "#rrggbb" hex value,
-# or a terminal palette number ("0"-"15" are the terminal's own colors).
-# Values shown are the tokyonight preset's.
-# [theme]
-# preset = "terminal"
+# preset = ""
+
 # app_bg = "#1a1b26" # The background, also the text on accent-colored buttons
 # panel_edge = "#292e42" # The account row's background
 # them_fg = "#c0caf5" # The main text

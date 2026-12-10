@@ -123,12 +123,12 @@ func Parse(raw map[string]map[string]any) (Args, error) {
 				names = append(names, string(p))
 			}
 			slices.Sort(names)
-			return nil, fmt.Errorf("video_args.%s: unknown program, want one of %s", prog, strings.Join(names, ", "))
+			return nil, fmt.Errorf("calls.video_args.%s: unknown program, want one of %s", prog, strings.Join(names, ", "))
 		}
 		for _, flag := range slices.Sorted(maps.Keys(raw[prog])) {
 			s, err := sp.setting(flag, raw[prog][flag])
 			if err != nil {
-				return nil, fmt.Errorf("video_args.%s: %w", prog, err)
+				return nil, fmt.Errorf("calls.video_args.%s: %w", prog, err)
 			}
 			args[Program(prog)] = append(args[Program(prog)], s)
 		}

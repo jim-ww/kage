@@ -17,7 +17,7 @@ const keyringService = "kage"
 // under keyringService, distinct from any account JID.
 const storageKeyringAccount = "local-storage"
 
-// Account is one configured XMPP account.
+// Account is an XMPP account; one table per account.
 type Account struct {
 	// JID is the account's address, like user@example.com.
 	JID string `toml:"jid"`

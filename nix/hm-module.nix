@@ -103,9 +103,9 @@ in
       type = tomlFormat.type;
       default = { };
       description = ''
-        Settings written verbatim to config.toml (keys as documented in
-        kage's config.Config, e.g. `mouse_disabled`, `theme`, `keybinds`,
-        `storage`, ...). Does not include runtime state (dragged sidebar
+        Settings written verbatim to config.toml, as documented at
+        https://jim-ww.github.io/kage/config.html (e.g. `ui`, `theme`,
+        `keybinds`, `storage`, ...). Does not include runtime state (dragged sidebar
         width, last opened chat, cycled sort order, per-account presence,
         ...), which lives in a separate state.toml this module never
         touches - see config.State in kage's source for the full list.
@@ -114,8 +114,8 @@ in
       '';
       example = lib.literalExpression ''
         {
-          mouse_disabled = true;
-          default_encryption_mode = "omemo-v2";
+          ui.mouse_disabled = true;
+          encryption.default_mode = "omemo-v2";
           theme.app_bg = "#000000";
           keybinds.quit = [ "q" "ctrl+c" ];
         }

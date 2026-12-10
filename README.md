@@ -16,7 +16,7 @@
 - File transfer/attachments, message editing, replies, reactions, read receipts
 - Message Archive Management (MAM) history sync, carbons, chat states
 - Mouse support, themeable UI (follows the terminal's colors by default, Tokyo Night as a preset), configurable keybinds
-- System tray icon (badges unread messages, `tray_mono = true` for the monochrome variant) and desktop notifications
+- System tray icon (badges unread messages, `[desktop] tray_mono = true` for the monochrome variant) and desktop notifications
 
 ## Install
 

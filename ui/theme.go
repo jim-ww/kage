@@ -1,9 +1,11 @@
 package ui
 
-// Theme holds the color palette used throughout the UI. Each color is a
-// "#rrggbb" hex value, a terminal palette number ("0"-"15" being the
-// terminal's own 16 colors, which a terminal theme - Stylix, base16 -
-// sets), or empty for the terminal's own foreground or background.
+// Theme is kage's colors. By default they're the terminal's own, its
+// foreground, background and 16-color palette, so a terminal theme
+// (base16, Stylix, ...) carries over. A preset replaces those, and each
+// color overrides the preset's: a "#rrggbb" hex value, a terminal palette
+// number ("0" to "15"), or empty for the terminal's own foreground or
+// background.
 type Theme struct {
 	// Preset is the theme the other fields override: "terminal" (the
 	// default, the terminal's own colors) or "tokyonight".

@@ -33,11 +33,16 @@ type Option struct {
 // HTML is o.Doc as HTML.
 func (o Option) HTML() template.HTML { return docHTML(o.Doc) }
 
-// Section is a table of config.toml: the top level, [[accounts]], ....
+// Section is a table of config.toml, or its top level.
 type Section struct {
-	Table   string // "" for the top level, else its header: "[storage]"
+	ID      string // its id on the config page; its key, or "general"
+	Header  string // its header: "[ui]", "[[accounts]]"; "" at the top level
+	Intro   string // its type's doc comment, the type name dropped
 	Options []Option
 }
+
+// HTML is s.Intro as HTML.
+func (s Section) HTML() template.HTML { return docHTML(s.Intro) }
 
 // ThemeColor is one [theme] color, with each preset's value for it.
 type ThemeColor struct {
@@ -47,85 +52,103 @@ type ThemeColor struct {
 
 // Theme is the [theme] table.
 type Theme struct {
+	Intro   string
 	Preset  Option
 	Presets []string
 	Colors  []ThemeColor
 }
 
-// fieldDocs reads the doc comments of type typeName's fields in the Go files
-// matching glob, by field name.
-func fieldDocs(glob, typeName string) (map[string]string, error) {
-	files, err := filepath.Glob(glob)
-	if err != nil {
-		return nil, err
-	}
+// HTML is t.Intro as HTML.
+func (t Theme) HTML() template.HTML { return docHTML(t.Intro) }
+
+// docs are the doc comments of the struct types in a set of Go files.
+type docs map[string]typeDoc
+
+type typeDoc struct {
+	doc    string
+	fields map[string]string
+}
+
+// readDocs reads the doc comments of the struct types, and their fields, in
+// the Go files matching each glob.
+func readDocs(globs ...string) (docs, error) {
+	d := docs{}
 	fset := token.NewFileSet()
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(fset, f, nil, parser.ParseComments)
+	for _, glob := range globs {
+		files, err := filepath.Glob(glob)
 		if err != nil {
 			return nil, err
 		}
-		for _, decl := range file.Decls {
-			gen, ok := decl.(*ast.GenDecl)
-			if !ok {
+		for _, f := range files {
+			if strings.HasSuffix(f, "_test.go") {
 				continue
 			}
-			for _, spec := range gen.Specs {
-				ts, ok := spec.(*ast.TypeSpec)
-				if !ok || ts.Name.Name != typeName {
+			file, err := parser.ParseFile(fset, f, nil, parser.ParseComments)
+			if err != nil {
+				return nil, err
+			}
+			for _, decl := range file.Decls {
+				gen, ok := decl.(*ast.GenDecl)
+				if !ok {
 					continue
 				}
-				st, ok := ts.Type.(*ast.StructType)
-				if !ok {
-					return nil, fmt.Errorf("%s isn't a struct", typeName)
-				}
-				docs := map[string]string{}
-				for _, field := range st.Fields.List {
-					text := field.Doc.Text()
-					if text == "" {
-						text = field.Comment.Text()
+				for _, spec := range gen.Specs {
+					ts, ok := spec.(*ast.TypeSpec)
+					if !ok {
+						continue
 					}
-					for _, name := range field.Names {
-						docs[name.Name] = text
+					st, ok := ts.Type.(*ast.StructType)
+					if !ok {
+						continue
 					}
+					td := typeDoc{doc: gen.Doc.Text(), fields: map[string]string{}}
+					if ts.Doc != nil {
+						td.doc = ts.Doc.Text()
+					}
+					for _, field := range st.Fields.List {
+						text := field.Doc.Text()
+						if text == "" {
+							text = field.Comment.Text()
+						}
+						for _, name := range field.Names {
+							td.fields[name.Name] = text
+						}
+					}
+					d[ts.Name.Name] = td
 				}
-				return docs, nil
 			}
 		}
 	}
-	return nil, fmt.Errorf("type %s not found in %s", typeName, glob)
+	return d, nil
 }
 
-// options lists the settings in v's struct type's fields, documented by
-// their doc comments in glob, skipping those in skip.
-func options(v any, glob, table string, skip ...string) ([]Option, error) {
-	rv := reflect.ValueOf(v)
-	rt := rv.Type()
-	docs, err := fieldDocs(glob, rt.Name())
-	if err != nil {
-		return nil, err
+// options lists the settings among struct v's fields, documented by their
+// doc comments; table is the key of the table they're in. Fields that are
+// tables of their own are left out.
+func (d docs) options(v reflect.Value, table string) ([]Option, error) {
+	rt := v.Type()
+	td, ok := d[rt.Name()]
+	if !ok {
+		return nil, fmt.Errorf("no source for type %s", rt.Name())
 	}
 	var opts []Option
 	for i := 0; i < rt.NumField(); i++ {
 		f := rt.Field(i)
-		key, _, _ := strings.Cut(f.Tag.Get("toml"), ",")
-		if key == "" || key == "-" || contains(skip, key) {
+		key := tomlKey(f)
+		if key == "" || isTable(f.Type) {
 			continue
 		}
-		doc := strings.TrimSpace(docs[f.Name])
+		doc := strings.TrimSpace(td.fields[f.Name])
 		if doc == "" {
 			return nil, fmt.Errorf("%s.%s has no doc comment", rt.Name(), f.Name)
+		}
+		def, err := tomlValue(v.Field(i).Interface())
+		if err != nil {
+			return nil, err
 		}
 		anchor := key
 		if table != "" {
 			anchor = table + "." + key
-		}
-		def, err := tomlValue(rv.Field(i).Interface())
-		if err != nil {
-			return nil, err
 		}
 		opts = append(opts, Option{
 			Key:     key,
@@ -138,13 +161,18 @@ func options(v any, glob, table string, skip ...string) ([]Option, error) {
 	return opts, nil
 }
 
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
+// isTable reports whether a field of type t is a table of config.toml with
+// settings of its own.
+func isTable(t reflect.Type) bool {
+	return t.Kind() == reflect.Struct || t.Kind() == reflect.Slice && t.Elem().Kind() == reflect.Struct
+}
+
+func tomlKey(f reflect.StructField) string {
+	key, _, _ := strings.Cut(f.Tag.Get("toml"), ",")
+	if key == "-" {
+		return ""
 	}
-	return false
+	return key
 }
 
 func typeName(t reflect.Type) string {
@@ -211,34 +239,76 @@ func docComment(text string) string {
 }
 
 // configSections lists config.toml's settings, from the config package's
-// types and defaults.
+// types and defaults: the top level, then a section per table in the order
+// config.Config has them. [theme] is apart, and [keybinds] is the keys
+// page's.
 func configSections(src string) ([]Section, Theme, error) {
-	def := config.Defaults()
-	cfgGlob := filepath.Join(src, "config", "*.go")
-	top, err := options(def, cfgGlob, "", "keybinds", "theme", "storage", "accounts")
+	d, err := readDocs(filepath.Join(src, "config", "*.go"), filepath.Join(src, "ui", "theme.go"))
 	if err != nil {
 		return nil, Theme{}, err
 	}
-	accounts, err := options(config.Account{}, cfgGlob, "accounts")
+	def := reflect.ValueOf(config.Defaults())
+	general, err := d.options(def, "")
 	if err != nil {
 		return nil, Theme{}, err
 	}
-	storage, err := options(def.Storage, cfgGlob, "storage")
-	if err != nil {
-		return nil, Theme{}, err
+	kept := general[:0]
+	for _, o := range general {
+		if o.Key != "keybinds" {
+			kept = append(kept, o)
+		}
 	}
-	sections := []Section{
-		{Table: "", Options: top},
-		{Table: "[[accounts]]", Options: accounts},
-		{Table: "[storage]", Options: storage},
+	sections := []Section{{ID: "general", Options: kept}}
+	var theme Theme
+	for i := 0; i < def.NumField(); i++ {
+		f := def.Type().Field(i)
+		key := tomlKey(f)
+		switch {
+		case key == "" || !isTable(f.Type):
+		case key == "theme":
+			if theme, err = d.theme(def.Field(i)); err != nil {
+				return nil, Theme{}, err
+			}
+		case f.Type.Kind() == reflect.Struct:
+			s, err := d.section(def.Field(i), key, "["+key+"]")
+			if err != nil {
+				return nil, Theme{}, err
+			}
+			sections = append(sections, s)
+		default:
+			s, err := d.section(reflect.New(f.Type.Elem()).Elem(), key, "[["+key+"]]")
+			if err != nil {
+				return nil, Theme{}, err
+			}
+			sections = append(sections, s)
+		}
 	}
+	return sections, theme, nil
+}
 
-	themeOpts, err := options(ui.DefaultTheme(), filepath.Join(src, "ui", "theme.go"), "theme")
+func (d docs) section(v reflect.Value, key, header string) (Section, error) {
+	opts, err := d.options(v, key)
 	if err != nil {
-		return nil, Theme{}, err
+		return Section{}, err
 	}
-	theme := Theme{Presets: []string{ui.ThemeTerminal, ui.ThemeTokyoNight}}
-	for _, o := range themeOpts {
+	name := v.Type().Name()
+	intro := strings.TrimSpace(d[name].doc)
+	if intro == "" {
+		return Section{}, fmt.Errorf("type %s has no doc comment", name)
+	}
+	return Section{ID: key, Header: header, Intro: dropSubject(intro, name), Options: opts}, nil
+}
+
+func (d docs) theme(v reflect.Value) (Theme, error) {
+	opts, err := d.options(v, "theme")
+	if err != nil {
+		return Theme{}, err
+	}
+	theme := Theme{
+		Intro:   dropSubject(strings.TrimSpace(d["Theme"].doc), "Theme"),
+		Presets: []string{ui.ThemeTerminal, ui.ThemeTokyoNight},
+	}
+	for _, o := range opts {
 		if o.Key == "preset" {
 			theme.Preset = o
 			continue
@@ -246,20 +316,18 @@ func configSections(src string) ([]Section, Theme, error) {
 		c := ThemeColor{Option: o}
 		for _, name := range theme.Presets {
 			preset, _ := ui.ThemePreset(name)
-			c.Presets = append(c.Presets, tomlField(preset, o.Key))
+			c.Presets = append(c.Presets, tomlField(reflect.ValueOf(preset), o.Key))
 		}
 		theme.Colors = append(theme.Colors, c)
 	}
-	return sections, theme, nil
+	return theme, nil
 }
 
 // tomlField is the string field of struct v whose toml key is key.
-func tomlField(v any, key string) string {
-	rv := reflect.ValueOf(v)
-	for i := 0; i < rv.NumField(); i++ {
-		k, _, _ := strings.Cut(rv.Type().Field(i).Tag.Get("toml"), ",")
-		if k == key {
-			return rv.Field(i).String()
+func tomlField(v reflect.Value, key string) string {
+	for i := 0; i < v.NumField(); i++ {
+		if tomlKey(v.Type().Field(i)) == key {
+			return v.Field(i).String()
 		}
 	}
 	return ""

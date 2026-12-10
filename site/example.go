@@ -26,13 +26,15 @@ func exampleConfig(sections []Section, theme Theme) []byte {
 # every key after a header into that table.
 `)
 	for _, s := range sections {
-		if s.Table != "" {
-			fmt.Fprintf(&b, "\n%s\n", headerLine(s.Table, s.Table == "[[accounts]]"))
+		if s.Header != "" {
+			b.WriteString("\n\n")
+			b.WriteString(docComment(s.Intro))
+			fmt.Fprintf(&b, "%s\n", headerLine(s.Header, s.Header == "[[accounts]]"))
 		}
 		for _, o := range s.Options {
 			b.WriteString("\n")
 			b.WriteString(docComment(o.Doc))
-			if v, ok := exampleAccount[o.Key]; ok && s.Table == "[[accounts]]" {
+			if v, ok := exampleAccount[o.Key]; ok && s.Header == "[[accounts]]" {
 				fmt.Fprintf(&b, "%s = %s\n", o.Key, v)
 				continue
 			}
@@ -40,7 +42,7 @@ func exampleConfig(sections []Section, theme Theme) []byte {
 		}
 	}
 
-	b.WriteString("\n# Key bindings: each is a key or a list of keys.\n# [keybinds]\n")
+	b.WriteString("\n\n# Keys, each a key or a list of keys.\n# [keybinds]\n")
 	km := ui.DefaultKeyMap
 	for _, kb := range ui.Keybinds {
 		keys := kb.Binding(&km).Keys()
@@ -51,13 +53,9 @@ func exampleConfig(sections []Section, theme Theme) []byte {
 		fmt.Fprintf(&b, "# %s = [%s] # %s\n", kb.Name, strings.Join(quoted, ", "), kb.Desc)
 	}
 
-	b.WriteString("\n")
-	b.WriteString(docComment(theme.Preset.Doc))
-	b.WriteString("#\n")
-	b.WriteString(docComment(`Any color below overrides the preset's: a "#rrggbb" hex value, or a
-terminal palette number ("0"-"15" are the terminal's own colors). Values
-shown are the tokyonight preset's.`))
-	fmt.Fprintf(&b, "# [theme]\n# preset = %s\n", exampleValue(theme.Preset))
+	b.WriteString("\n\n")
+	b.WriteString(docComment(theme.Intro + "\n\nThe colors shown are the tokyonight preset's."))
+	fmt.Fprintf(&b, "# [theme]\n\n%s# preset = %s\n\n", docComment(theme.Preset.Doc), exampleValue(theme.Preset))
 	for _, c := range theme.Colors {
 		fmt.Fprintf(&b, "# %s = %q # %s\n", c.Key, c.Presets[len(c.Presets)-1], strings.TrimSuffix(c.Doc, "."))
 	}
