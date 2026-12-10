@@ -1,0 +1,19 @@
+# Group chats
+
+Joining, creating and using rooms.
+
+Group chats, or rooms, live on a server's conference service and have an address of their own, like `room@conference.example.org`.
+
+## Join or create one
+
+From your account's menu: *Join group chat* takes a room's address (or an `xmpp:` link) and the name to show in it; *New group chat* creates one on your server. Rooms you're in are saved as bookmarks on your server, so your other clients join them too, and kage rejoins them whenever it connects.
+
+## Inside a room
+
+The room's menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list) has its participants, your name in it, its subject, invitations and settings. A participant's menu starts a private chat with them.
+
+Type `@` and the start of a name to mention someone; `tab` completes it.
+
+## Encryption
+
+A room can only be encrypted with OMEMO when everyone in it can see who everyone else is: a private room, open to its members only. kage asks each room what kind it is and encrypts when it can; in a public room, messages go unencrypted, as in any client.

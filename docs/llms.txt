@@ -1,0 +1,24 @@
+# kage
+
+> A chat client for XMPP that runs in your terminal: end-to-end encrypted by default, with group chats, files, and voice and video calls.
+
+Every page is also available as Markdown, linked below; llms-full.txt has them all in one file. The configuration, key and command references are generated from kage's code.
+
+## Guide
+
+- [Overview](https://jim-ww.github.io/kage/index.html.md): A chat client for XMPP that runs in your terminal: end-to-end encrypted by default, with group chats, files, and voice and video calls.
+- [Install](https://jim-ww.github.io/kage/install.html.md): kage runs on Linux. Pick whichever way you install software.
+- [Getting started](https://jim-ww.github.io/kage/start.html.md): Add your account, learn the few keys that matter, and start a chat.
+- [How it works](https://jim-ww.github.io/kage/how.html.md): What runs when, where your data is kept, and a little about XMPP.
+
+## Features
+
+- [Encryption](https://jim-ww.github.io/kage/encryption.html.md): Who can read your messages, and how to choose.
+- [Group chats](https://jim-ww.github.io/kage/groups.html.md): Joining, creating and using rooms.
+- [Calls](https://jim-ww.github.io/kage/calls.html.md): Voice, video and screen sharing.
+
+## Reference
+
+- [Keys](https://jim-ww.github.io/kage/keys.html.md): Every key binding, where it works, and how to change it.
+- [Configuration](https://jim-ww.github.io/kage/config.html.md): Everything you can set in config.toml.
+- [Command line](https://jim-ww.github.io/kage/cli.html.md): kage with nothing else opens it; the commands are for scripts and the occasional fix.

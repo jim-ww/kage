@@ -1,0 +1,49 @@
+# Getting started
+
+Add your account, learn the few keys that matter, and start a chat.
+
+## Add an account
+
+Run `kage`. The first time, it opens a form to add an account: sign in to one you have, or register a new one on a server that allows it. kage saves it to the [config file](https://jim-ww.github.io/kage/config.html.md), and the password to your system's keyring when there is one, so this happens once.
+
+You can also write the account into the config file yourself before starting:
+
+```
+[[accounts]]
+jid = "you@example.com"
+password_cmd = "pass show xmpp/you"
+```
+
+kage gets each password from the first of these that's set: [`accounts.password_cmd`](https://jim-ww.github.io/kage/config.html.md#accounts.password_cmd), a command printing it (for a password manager); [`accounts.password`](https://jim-ww.github.io/kage/config.html.md#accounts.password), written in the file; or your system's keyring, under the service `kage` and the account's JID.
+
+More accounts are added from the accounts pane ([`a`](https://jim-ww.github.io/kage/keys.html.md#add_account)).
+
+## Find your way around
+
+The screen has the list of chats on the left and the open chat on the right, with your accounts on top. A handful of keys do most things:
+
+| Key | Does |
+| --- | --- |
+| [`tab`](https://jim-ww.github.io/kage/keys.html.md#switch) | move to the next pane |
+| `↑` `↓` or `k` `j` | move up and down a list |
+| [`enter`](https://jim-ww.github.io/kage/keys.html.md#select_send) | open what's selected, or send your message |
+| [`esc`](https://jim-ww.github.io/kage/keys.html.md#back) | go back |
+| [`ctrl+h`](https://jim-ww.github.io/kage/keys.html.md#help) | show every key |
+
+> **Vim users:** the keys will feel familiar. In lists, `j`/`k` move, `g`/`G` jump to the top and bottom, [`l`](https://jim-ww.github.io/kage/keys.html.md#chat_open) opens a chat and `/` filters. In a chat, [`ctrl+j`](https://jim-ww.github.io/kage/keys.html.md#message_down)/[`ctrl+k`](https://jim-ww.github.io/kage/keys.html.md#message_up) move between messages and [`ctrl+d`](https://jim-ww.github.io/kage/keys.html.md#half_page_down)/[`ctrl+u`](https://jim-ww.github.io/kage/keys.html.md#half_page_up) by half a page. These are only keys, not a modal editor: no motions or counts.
+
+In a chat, `↑` with nothing typed selects the last message; keep moving to pick another, and act on it with a letter: reply, edit, react, copy, open what it links to.
+
+Everything else is in menus. Each thing has one: your account ([`ctrl+a`](https://jim-ww.github.io/kage/keys.html.md#account_menu)), a chat ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the list), a message, a call ([`ctrl+g`](https://jim-ww.github.io/kage/keys.html.md#call_menu)). Every item in a menu shows the letter that picks it.
+
+The mouse works too: click to select or open, right-click for a thing's menu, scroll to move through history. Hints at the bottom of the screen show the keys for what you're looking at. See [Keys](https://jim-ww.github.io/kage/keys.html.md) for the full list, and how to change them.
+
+## Start a chat
+
+Add someone from your account's menu, under *Contacts*: give their address (like `friend@example.org`) and they'll be asked to accept you. Their chat appears in the list; open it and write.
+
+To join a group chat, see [Group chats](https://jim-ww.github.io/kage/groups.html.md).
+
+## Close it
+
+[`q`](https://jim-ww.github.io/kage/keys.html.md#quit) closes kage's window. Your accounts stay connected in the background, so messages still arrive and notify you; open `kage` again to read them. See [How it works](https://jim-ww.github.io/kage/how.html.md) for why, and how to stop it.

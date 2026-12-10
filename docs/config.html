@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Configuration · kage docs</title>
+<meta name="description" content="Everything you can set in config.toml.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/markdown" href="config.html.md">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -52,7 +54,7 @@
 <main>
 <article>
 <h1>Configuration</h1>
-<p class="lead">Everything you can set in <code>config.toml</code>.</p>
+<p class="lead">Everything you can set in config.toml.</p>
 <p>kage reads <code>~/.config/kage/config.toml</code>, or the file given with <code>--config</code> or <code>$KAGE_CONFIG</code>. It's a <a href="https://toml.io">TOML</a> file. Every setting is optional, and one left out keeps the default shown here. kage never writes defaults into the file, so it stays a short list of what you changed.</p>
 <p>Settings are grouped in tables. A setting can be written under its table's header, or anywhere before the first header with the table in front:</p>
 <pre><code>debug = true
@@ -438,7 +440,7 @@ password_cmd or the keyring.
 
 
 <h2 id="theme">[theme]</h2>
-<p>Kage&apos;s colors. By default they&apos;re the terminal&apos;s own, its
+<p>The colors kage draws with. By default they&apos;re the terminal&apos;s own, its
 foreground, background and 16-color palette, so a terminal theme
 (base16, Stylix, ...) carries over. A preset replaces those, and each
 color overrides the preset&apos;s: a &quot;#rrggbb&quot; hex value, a terminal palette
@@ -451,7 +453,7 @@ border_a = "#ff9e64"</code></pre>
 
 <div class="opts">
 <div class="opt" id="theme.preset">
-<div class="opt-head"><a href="#theme.preset">preset</a><span class="meta">string</span></div>
+<div class="opt-head"><a href="#theme.preset">preset</a><span class="meta">string · default <code>&#34;terminal&#34;</code></span></div>
 <p>The theme the other fields override: &quot;terminal&quot; (the
 default, the terminal&apos;s own colors) or &quot;tokyonight&quot;.
 

@@ -1,0 +1,372 @@
+# Configuration
+
+Everything you can set in config.toml.
+
+kage reads `~/.config/kage/config.toml`, or the file given with `--config` or `$KAGE_CONFIG`. It's a [TOML](https://toml.io) file. Every setting is optional, and one left out keeps the default shown here. kage never writes defaults into the file, so it stays a short list of what you changed.
+
+Settings are grouped in tables. A setting can be written under its table's header, or anywhere before the first header with the table in front:
+
+```
+debug = true
+calls.video_quality = "high"
+
+[ui]
+mouse_disabled = true
+scrollbar_disabled = true
+```
+
+[`config.example.toml`](https://github.com/jim-ww/kage/blob/main/config.example.toml) has every setting with its default, ready to uncomment. kage refuses to start on a setting it doesn't know, and says which.
+
+## General
+
+Settings outside any table, at the top of the file.
+
+### `debug`
+
+boolean · default `false`
+
+Logs at debug level to <config dir>/kage/debug.log instead of warn. The --debug flag or the KAGE_DEBUG environment variable turn it on too.
+
+### `keyring_disabled`
+
+boolean · default `false`
+
+Stops kage from ever reading passwords from the OS keyring.
+
+## [[accounts]]
+
+An XMPP account; one table per account.
+
+### `jid`
+
+string
+
+The account's address, like user@example.com.
+
+### `alias`
+
+string
+
+A name shown in place of the JID.
+
+### `password_cmd`
+
+string
+
+A shell command printing the password.
+
+### `password`
+
+string
+
+The password itself, in plain text: prefer password_cmd or the keyring.
+
+### `gpg_key_id`
+
+string
+
+Your own GPG key, decrypting messages sent to you in GPG chats.
+
+### `gpg_peers`
+
+table of strings
+
+Maps contacts' JIDs to their GPG key fingerprints, for when the key they publish isn't the one to use.
+
+### `omemo_peers`
+
+table of strings
+
+Maps contacts' JIDs to the OMEMO version ("v1" or "v2") to use with them when a chat's version isn't picked.
+
+### `status`
+
+string
+
+The presence the account comes online with: "" (online), "chat", "away", "xa" (extended away), "dnd" or "offline" (not connected at all). Changing it in kage saves it.
+
+## [ui]
+
+How kage looks and reacts to the mouse.
+
+### `mouse_disabled`
+
+boolean · default `false`
+
+Turns mouse support (clicks, scrolling) off.
+
+### `hover_select_disabled`
+
+boolean · default `false`
+
+Stops hovering a message from selecting it, so only a click (or the keyboard) does.
+
+### `scrollbar_disabled`
+
+boolean · default `false`
+
+Hides the scrollbars beside the messages and the chat list, giving their columns back.
+
+### `icons_disabled`
+
+boolean · default `false`
+
+Shows plain-text tags in place of icons, for fonts without them.
+
+### `show_encrypted_icon`
+
+boolean · default `false`
+
+Shows a lock next to encrypted messages.
+
+### `time_layout`
+
+string
+
+A custom Go time layout for message timestamps; unset means the default bare "15:04" (dates are shown via a once-per-day divider line, not repeated on every message).
+
+### `notice_duration`
+
+integer · default `3`
+
+How many seconds an in-app notice stays on screen.
+
+### `edit_max_height`
+
+integer · default `0`
+
+Caps the message box's rows while editing a message; 0 is about half the chat pane.
+
+### `file_picker_files_first`
+
+boolean · default `false`
+
+Lists files before directories in the file picker.
+
+### `contact_colors`
+
+table of strings
+
+Tints contacts' names in the chat list, by bare JID, as "#rgb" or "#rrggbb".
+
+## [chats]
+
+How chats behave.
+
+### `open_last_chat_disabled`
+
+boolean · default `false`
+
+Stops reopening the last opened chat on startup.
+
+### `autofocus`
+
+string
+
+Selects and scrolls to new messages in the open chat as they arrive: "own" (yours), "others" (everyone else's) or "all". Unset, the chat only follows along if it's scrolled to the bottom.
+
+### `auto_unhide_disabled`
+
+boolean · default `false`
+
+Keeps a hidden chat hidden when a message arrives.
+
+### `chat_states_disabled`
+
+boolean · default `false`
+
+Stops telling contacts you're typing (XEP-0085 chat states).
+
+### `link_previews`
+
+boolean · default `false`
+
+Fetches the links in messages to show a card of the page (site, title, description, picture) under them. Off by default: fetching a link tells its host the message was read, and from where.
+
+### `history_page_size`
+
+integer · default `60`
+
+The number of messages loaded per chat at a time (when it opens, and each time older ones are loaded).
+
+### `max_messages_per_chat`
+
+integer · default `120`
+
+Caps how many messages are kept in memory per chat.
+
+## [media]
+
+Pictures, videos and other attachments.
+
+### `avatars_disabled`
+
+boolean · default `false`
+
+Hides the avatar panel and stops fetching avatars.
+
+### `previews_disabled`
+
+boolean · default `false`
+
+Stops drawing image and video attachments in the chat. Only downloaded attachments are ever previewed.
+
+### `preview_height`
+
+integer · default `10`
+
+Caps a preview's height in rows, which is also its resolution (two pixels per row).
+
+### `preview_names_shown`
+
+boolean · default `false`
+
+Keeps a previewed attachment's name line above its picture. Off by default: the picture is the attachment, and one with no preview yet still shows its name.
+
+### `auto_download_disabled`
+
+boolean · default `false`
+
+Stops kage downloading image and video attachments as messages arrive (including those caught up on after being offline, never older history). Any attachment can still be downloaded from its message's menu.
+
+### `auto_download_max_mb`
+
+integer · default `20`
+
+The largest attachment auto-download fetches, in MiB.
+
+### `attachments_dir`
+
+string
+
+The directory downloaded attachments are kept in for viewing; unset means kage/attachments in the user cache directory ($XDG_CACHE_HOME on Linux).
+
+## [desktop]
+
+Kage outside its window: notifications and the tray icon.
+
+### `notifications_disabled`
+
+boolean · default `false`
+
+Turns desktop notifications for incoming messages off.
+
+### `tray_mono`
+
+boolean · default `false`
+
+Uses the white tray icon, for panels that tint icons themselves.
+
+### `terminal_cmd`
+
+string
+
+The terminal emulator to launch from the tray icon; unset means $TERMINAL, then xdg-terminal-exec, then the first common terminal found.
+
+## [encryption]
+
+End-to-end encryption.
+
+### `default_mode`
+
+string · default `"omemo-v1"`
+
+A chat's encryption until one is picked for it: "omemo-v1", "omemo-v2", "gpg" or "none".
+
+### `gpg_disabled`
+
+boolean · default `false`
+
+Turns GPG encryption off entirely: gpg is never run, and chats can't pick it.
+
+## [calls]
+
+Voice and video calls.
+
+### `video_quality`
+
+string · default `"medium"`
+
+The quality of the video you send: "very_low", "low", "medium" or "high". Also picked from the call menu.
+
+### `screen_recorder`
+
+string · default `"gpu-screen-recorder"`
+
+The program capturing the screen to share it: "gpu-screen-recorder" (encodes on the GPU) or "wf-recorder" (on the CPU).
+
+### `video_args`
+
+table of tables
+
+Options for the capture programs, a table per program: wf_recorder, gpu_screen_recorder, camera_input (ffmpeg, before -i), camera (ffmpeg, the encoder) and vp8_transcode. Each flag = value replaces kage's value for that flag, or is added after kage's options; true passes a flag alone, false drops kage's. Flags holding key=value settings (wf-recorder's -p, gpu-screen-recorder's -ffmpeg-video-opts) take a table, merged per key. A value set here holds at every video quality. Flags the call depends on (output, codec, container, H.264 profile) are refused. E.g.:
+
+```
+[calls.video_args.camera_input]
+"-input_format" = "mjpeg"
+[calls.video_args.gpu_screen_recorder]
+"-f" = 30
+```
+
+## [storage]
+
+The password the message history kept on this computer is encrypted under, one for every account. Without one, history is stored as is.
+
+### `password_cmd`
+
+string
+
+A shell command printing the password.
+
+### `password`
+
+string
+
+The password itself, in plain text: prefer password_cmd or the keyring.
+
+## [theme]
+
+The colors kage draws with. By default they're the terminal's own, its foreground, background and 16-color palette, so a terminal theme (base16, Stylix, ...) carries over. A preset replaces those, and each color overrides the preset's: a "#rrggbb" hex value, a terminal palette number ("0" to "15"), or empty for the terminal's own foreground or background.
+
+```
+[theme]
+preset = "tokyonight"
+border_a = "#ff9e64"
+```
+
+### `preset`
+
+string · default `"terminal"`
+
+The theme the other fields override: "terminal" (the default, the terminal's own colors) or "tokyonight".
+
+| Color | Used for | terminal | tokyonight |
+| --- | --- | --- | --- |
+| `app_bg` | The background, also the text on accent-colored buttons. | — | `#1a1b26` |
+| `panel_edge` | The account row's background. | — | `#292e42` |
+| `them_fg` | The main text. | — | `#c0caf5` |
+| `text_muted` | Secondary text: previews, hints, inactive items. | `7` | `#a9b1d6` |
+| `time` | Message timestamps. | `8` | `#565f89` |
+| `border_d` | Borders and separators, and buttons. | `8` | `#3b4261` |
+| `border_a` | The focused or selected item's border, and titles. | `1` | `#f7768e` |
+| `accent_cyan` | The accent: the cursor in menus, hovered items. | `6` | `#7dcfff` |
+| `reply_fg` | Quoted replies, and directories in the file picker. | `6` | `#73daca` |
+| `popup_danger` | Errors and destructive actions. | `1` | `#f7768e` |
+| `filter_match` | The matched part of a filtered chat's name. | `3` | `#e0af68` |
+| `nick_me` | Your name in chats. | `6` | `#7dcfff` |
+| `nick_them` | Other people's names, and mentions of you. | `5` | `#bb9af7` |
+| `status_fg` | The account row's text. | — | `#9ece6a` |
+| `notice_bg` | The background of notices. | — | `#292e42` |
+| `notice_fg` | The text of notices. | — | `#c0caf5` |
+
+In the `terminal` preset, a number is a color of your terminal's palette, and — its own foreground or background.
+
+## [keybinds]
+
+Changes keys, by name. Every name, with its default, is on the [Keys](https://jim-ww.github.io/kage/keys.html.md) page.
+
+```
+[keybinds]
+call_menu = "ctrl+g"
+message_up = ["ctrl+k", "up"]
+```

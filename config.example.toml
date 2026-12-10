@@ -261,18 +261,18 @@ password_cmd = "pass show xmpp/user"
 # confirm_no = ["n", "esc"] # answer no to a question
 
 
-# Kage's colors. By default they're the terminal's own, its foreground,
-# background and 16-color palette, so a terminal theme (base16, Stylix,
-# ...) carries over. A preset replaces those, and each color overrides the
-# preset's: a "#rrggbb" hex value, a terminal palette number ("0" to "15"),
-# or empty for the terminal's own foreground or background.
+# The colors kage draws with. By default they're the terminal's own, its
+# foreground, background and 16-color palette, so a terminal theme (base16,
+# Stylix, ...) carries over. A preset replaces those, and each color
+# overrides the preset's: a "#rrggbb" hex value, a terminal palette number
+# ("0" to "15"), or empty for the terminal's own foreground or background.
 #
 # The colors shown are the tokyonight preset's.
 # [theme]
 
 # The theme the other fields override: "terminal" (the default, the
 # terminal's own colors) or "tokyonight".
-# preset = ""
+# preset = "terminal"
 
 # app_bg = "#1a1b26" # The background, also the text on accent-colored buttons
 # panel_edge = "#292e42" # The account row's background

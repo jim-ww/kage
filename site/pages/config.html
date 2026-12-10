@@ -1,5 +1,5 @@
 <h1>Configuration</h1>
-<p class="lead">Everything you can set in <code>config.toml</code>.</p>
+<p class="lead">{{.Page.Lead}}</p>
 <p>kage reads <code>~/.config/kage/config.toml</code>, or the file given with <code>--config</code> or <code>$KAGE_CONFIG</code>. It's a <a href="https://toml.io">TOML</a> file. Every setting is optional, and one left out keeps the default shown here. kage never writes defaults into the file, so it stays a short list of what you changed.</p>
 <p>Settings are grouped in tables. A setting can be written under its table's header, or anywhere before the first header with the table in front:</p>
 <pre><code>debug = true

@@ -310,6 +310,7 @@ func (d docs) theme(v reflect.Value) (Theme, error) {
 	}
 	for _, o := range opts {
 		if o.Key == "preset" {
+			o.Default = strconv.Quote(tomlField(reflect.ValueOf(ui.DefaultTheme()), "preset"))
 			theme.Preset = o
 			continue
 		}

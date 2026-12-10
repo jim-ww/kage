@@ -1,6 +1,6 @@
 package ui
 
-// Theme is kage's colors. By default they're the terminal's own, its
+// Theme is the colors kage draws with. By default they're the terminal's own, its
 // foreground, background and 16-color palette, so a terminal theme
 // (base16, Stylix, ...) carries over. A preset replaces those, and each
 // color overrides the preset's: a "#rrggbb" hex value, a terminal palette

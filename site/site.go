@@ -27,20 +27,21 @@ type Page struct {
 	Name  string // its file, without .html
 	Title string
 	Group string // the sidebar's heading it's under
+	Lead  string // one sentence saying what's on it
 }
 
 // Pages lists the site's pages, in the order the sidebar shows them.
 var Pages = []Page{
-	{"index", "Overview", "Guide"},
-	{"install", "Install", "Guide"},
-	{"start", "Getting started", "Guide"},
-	{"how", "How it works", "Guide"},
-	{"encryption", "Encryption", "Features"},
-	{"groups", "Group chats", "Features"},
-	{"calls", "Calls", "Features"},
-	{"keys", "Keys", "Reference"},
-	{"config", "Configuration", "Reference"},
-	{"cli", "Command line", "Reference"},
+	{"index", "Overview", "Guide", "A chat client for XMPP that runs in your terminal: end-to-end encrypted by default, with group chats, files, and voice and video calls."},
+	{"install", "Install", "Guide", "kage runs on Linux. Pick whichever way you install software."},
+	{"start", "Getting started", "Guide", "Add your account, learn the few keys that matter, and start a chat."},
+	{"how", "How it works", "Guide", "What runs when, where your data is kept, and a little about XMPP."},
+	{"encryption", "Encryption", "Features", "Who can read your messages, and how to choose."},
+	{"groups", "Group chats", "Features", "Joining, creating and using rooms."},
+	{"calls", "Calls", "Features", "Voice, video and screen sharing."},
+	{"keys", "Keys", "Reference", "Every key binding, where it works, and how to change it."},
+	{"config", "Configuration", "Reference", "Everything you can set in config.toml."},
+	{"cli", "Command line", "Reference", "kage with nothing else opens it; the commands are for scripts and the occasional fix."},
 }
 
 // NavGroup is a heading of the sidebar and its pages.
@@ -117,6 +118,7 @@ func Build(src string, root *cobra.Command) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	var full strings.Builder
 	for i, p := range Pages {
 		d.Page = p
 		d.Prev, d.Next = nil, nil
@@ -137,7 +139,16 @@ func Build(src string, root *cobra.Command) (map[string][]byte, error) {
 			return nil, fmt.Errorf("page %s: %w", p.Name, err)
 		}
 		out[filepath.Join("docs", p.Name+".html")] = buf.Bytes()
+
+		md, err := markdown(p.Name, html)
+		if err != nil {
+			return nil, fmt.Errorf("page %s: %w", p.Name, err)
+		}
+		out[filepath.Join("docs", p.Name+".html.md")] = []byte(md)
+		full.WriteString(md + "\n")
 	}
+	out[filepath.Join("docs", "llms.txt")] = llmsTxt()
+	out[filepath.Join("docs", "llms-full.txt")] = []byte(strings.TrimSpace(full.String()) + "\n")
 	css, err := files.ReadFile("style.css")
 	if err != nil {
 		return nil, err
@@ -203,6 +214,21 @@ func funcs(d *data) template.FuncMap {
 		"join":    strings.Join,
 		"safeCSS": func(s string) template.CSS { return template.CSS(s) },
 	}
+}
+
+// llmsTxt is the site's index for language models (llmstxt.org): what
+// kage is, and a link to each page's Markdown version.
+func llmsTxt() []byte {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# kage\n\n> %s\n\n", Pages[0].Lead)
+	b.WriteString("Every page is also available as Markdown, linked below; llms-full.txt has them all in one file. The configuration, key and command references are generated from kage's code.\n")
+	for _, g := range navGroups() {
+		fmt.Fprintf(&b, "\n## %s\n\n", g.Title)
+		for _, p := range g.Pages {
+			fmt.Fprintf(&b, "- [%s](%s%s.html.md): %s\n", p.Title, BaseURL, p.Name, p.Lead)
+		}
+	}
+	return []byte(b.String())
 }
 
 func navGroups() []NavGroup {
