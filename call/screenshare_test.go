@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jim-ww/kage/call/cmdline"
 )
 
 // TestScreenShareRunGroupsNALsIntoFrames verifies that Run buffers SPS/PPS/
@@ -148,7 +150,7 @@ func TestIsVCLNAL(t *testing.T) {
 // gpu-screen-recorder as both a resolution limit and a CBR bitrate, and that
 // it writes raw H.264 to stdout rather than a container Run can't parse.
 func TestGPUScreenRecorderCmdFollowsQuality(t *testing.T) {
-	args := gpuScreenRecorderCmd(VideoQualityLow.profile()).Args
+	args := gpuScreenRecorderCmd(VideoQualityLow.profile(), nil).Args
 	want := map[string]string{
 		"-c":  "h264",
 		"-k":  "h264",
@@ -244,7 +246,7 @@ func TestVP8TranscodeYieldsKeyframeFirst(t *testing.T) {
 		"-f", "lavfi", "-i", "testsrc=size=320x240:rate=15", "-t", "2",
 		"-pix_fmt", "yuv420p", "-c:v", "libx264", "-profile:v", "baseline", "-tune", "zerolatency",
 		"-f", "h264", "-")
-	s, err := startSource("screen share", VideoCodecVP8, src, vp8TranscodeCmd(VideoQualityVeryLow.profile()))
+	s, err := startSource("screen share", VideoCodecVP8, src, vp8TranscodeCmd(VideoQualityVeryLow.profile(), nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,16 +267,35 @@ func TestVP8TranscodeYieldsKeyframeFirst(t *testing.T) {
 func TestCaptureCommandsFollowCodec(t *testing.T) {
 	profile := VideoQualityLow.profile()
 	for name, args := range map[string][]string{
-		"wf-recorder": wfRecorderCmd(profile, VideoCodecVP8).Args,
-		"camera":      cameraCmd("/dev/video0", profile, VideoCodecVP8).Args,
-		"transcode":   vp8TranscodeCmd(profile).Args,
+		"wf-recorder": wfRecorderCmd(profile, VideoCodecVP8, nil).Args,
+		"camera":      cameraCmd("/dev/video0", profile, VideoCodecVP8, nil).Args,
+		"transcode":   vp8TranscodeCmd(profile, nil).Args,
 	} {
 		joined := strings.Join(args, " ")
 		if !strings.Contains(joined, "libvpx") || !strings.Contains(joined, "ivf") || !strings.Contains(joined, "800k") {
 			t.Errorf("%s: %s, want libvpx at 800k into IVF", name, joined)
 		}
 	}
-	if joined := strings.Join(cameraCmd("/dev/video0", profile, VideoCodecH264).Args, " "); !strings.Contains(joined, "libx264") || !strings.Contains(joined, "-maxrate 800k") {
+	if joined := strings.Join(cameraCmd("/dev/video0", profile, VideoCodecH264, nil).Args, " "); !strings.Contains(joined, "libx264") || !strings.Contains(joined, "-maxrate 800k") {
 		t.Errorf("camera H.264: %s, want libx264 capped at 800k", joined)
+	}
+}
+
+func TestCaptureCommandsTakeUserOptions(t *testing.T) {
+	args, err := cmdline.Parse(map[string]map[string]any{
+		"camera_input": {"-input_format": "mjpeg"},
+		"camera":       {"-crf": int64(30), "-preset": "veryfast"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(cameraCmd("/dev/video0", VideoQualityLow.profile(), VideoCodecH264, args).Args[1:], " ")
+	for _, want := range []string{"-input_format mjpeg -i /dev/video0", "-preset veryfast", "-crf 30", "-f h264 -"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q: %s", want, got)
+		}
+	}
+	if strings.Count(got, "-crf") != 1 || strings.Count(got, "-preset") != 1 {
+		t.Errorf("repeated flag: %s", got)
 	}
 }

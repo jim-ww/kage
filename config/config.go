@@ -10,6 +10,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
+	"github.com/jim-ww/kage/call/cmdline"
 	"github.com/jim-ww/kage/ui"
 )
 
@@ -137,9 +138,24 @@ type Config struct {
 	VideoQuality string `toml:"video_quality,omitempty"`
 	// ScreenRecorder captures the screen: "gpu-screen-recorder" (default,
 	// hardware) or "wf-recorder" (CPU).
-	ScreenRecorder string        `toml:"screen_recorder,omitempty"`
-	Storage        StorageConfig `toml:"storage,omitempty"`
-	Accounts       []Account     `toml:"accounts,omitempty"`
+	ScreenRecorder string `toml:"screen_recorder,omitempty"`
+	// VideoArgs are options for the capture programs, a table per
+	// program: wf_recorder, gpu_screen_recorder, camera_input (ffmpeg,
+	// before -i), camera (ffmpeg, the encoder) and vp8_transcode. Each
+	// flag = value replaces kage's value for that flag, or is added after
+	// kage's options; true passes a flag alone, false drops kage's. Flags
+	// holding key=value settings (wf-recorder's -p, gpu-screen-recorder's
+	// -ffmpeg-video-opts) take a table, merged per key. A value set here
+	// holds at every video quality. Flags the call depends on (output,
+	// codec, container, H.264 profile) are refused. E.g.:
+	//
+	//	[video_args.camera_input]
+	//	"-input_format" = "mjpeg"
+	//	[video_args.gpu_screen_recorder]
+	//	"-f" = 30
+	VideoArgs map[string]map[string]any `toml:"video_args,omitempty"`
+	Storage   StorageConfig             `toml:"storage,omitempty"`
+	Accounts  []Account                 `toml:"accounts,omitempty"`
 
 	// State is state.toml, what the app saves itself (see State).
 	State State `toml:"-"`
@@ -331,6 +347,9 @@ func loadConfigFile(path string) (cfg Config, found bool, err error) {
 	}
 	if _, ok := ui.ThemePreset(cfg.Theme.Preset); !ok {
 		return cfg, false, fmt.Errorf("config %q: theme preset = %q, want %q or %q", path, cfg.Theme.Preset, ui.ThemeTerminal, ui.ThemeTokyoNight)
+	}
+	if _, err := cmdline.Parse(cfg.VideoArgs); err != nil {
+		return cfg, false, fmt.Errorf("config %q: %w", path, err)
 	}
 	if !cfg.Autofocus.Valid() {
 		return cfg, false, fmt.Errorf("config %q: autofocus = %q, want \"own\", \"others\" or \"all\"", path, cfg.Autofocus)

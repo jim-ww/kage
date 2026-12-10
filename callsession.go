@@ -1919,9 +1919,9 @@ func (c *callSession) beginScreenShareCapture(pc *call.PeerConnection) {
 	var share call.VideoSource
 	var err error
 	if useCamera {
-		share, err = call.NewCamera(defaultCameraDevice, quality, codec)
+		share, err = call.NewCamera(defaultCameraDevice, quality, codec, currentVideoArgs())
 	} else {
-		share, err = call.NewScreenShare(currentScreenRecorder(), quality, codec)
+		share, err = call.NewScreenShare(currentScreenRecorder(), quality, codec, currentVideoArgs())
 	}
 	if err != nil {
 		slog.Warn("starting video capture", "sid", c.sid, "camera", useCamera, "err", err)

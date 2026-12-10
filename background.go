@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/call"
+	"github.com/jim-ww/kage/call/cmdline"
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
@@ -109,6 +110,17 @@ func currentVideoQuality() call.VideoQuality {
 // screenRecorder mirrors cfg.ScreenRecorder for beginScreenShareCapture —
 // same reasoning as videoQuality above.
 var screenRecorder atomic.Int32
+
+// videoArgs mirrors cfg.VideoArgs, parsed, for beginScreenShareCapture -
+// same reasoning as videoQuality above.
+var videoArgs atomic.Pointer[cmdline.Args]
+
+func currentVideoArgs() cmdline.Args {
+	if a := videoArgs.Load(); a != nil {
+		return *a
+	}
+	return nil
+}
 
 func currentScreenRecorder() call.ScreenRecorder {
 	return call.ScreenRecorder(screenRecorder.Load())
@@ -388,6 +400,10 @@ func applyConfig(cfg config.Config) {
 	mutedChats.replace(cfg.State.MutedChats)
 	videoQuality.Store(int32(call.VideoQualityFromString(cfg.VideoQuality)))
 	screenRecorder.Store(int32(call.ScreenRecorderFromString(cfg.ScreenRecorder)))
+	// Checked by config.Load already.
+	if args, err := cmdline.Parse(cfg.VideoArgs); err == nil {
+		videoArgs.Store(&args)
+	}
 	setAudioDevices(cfg.State.AudioInput, cfg.State.AudioOutput)
 	desktopAudioEnabled.Store(!cfg.State.ScreenShareAudioDisabled)
 	desktopAudioVolume.Store(int32(clampDesktopAudioVolume(cfg.State.ScreenShareAudioVolume)))

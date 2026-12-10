@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jim-ww/kage/call/cmdline"
 )
 
 // syncBuffer is bytes.Buffer with its own lock, so it's safe to Write from
@@ -343,16 +345,17 @@ type ScreenShare struct {
 	VideoSource
 }
 
-// NewScreenShare starts recorder encoding codec; Run reads its frames.
-// gpu-screen-recorder only encodes VP8 on GPUs that have it, and on the CPU
-// only H.264, so for VP8 its H.264 is transcoded instead.
-func NewScreenShare(recorder ScreenRecorder, quality VideoQuality, codec VideoCodec) (*ScreenShare, error) {
+// NewScreenShare starts recorder encoding codec, with the user's options
+// args; Run reads its frames. gpu-screen-recorder only encodes VP8 on GPUs
+// that have it, and on the CPU only H.264, so for VP8 its H.264 is
+// transcoded instead.
+func NewScreenShare(recorder ScreenRecorder, quality VideoQuality, codec VideoCodec, args cmdline.Args) (*ScreenShare, error) {
 	profile := quality.profile()
-	cmds := []*exec.Cmd{gpuScreenRecorderCmd(profile)}
+	cmds := []*exec.Cmd{gpuScreenRecorderCmd(profile, args)}
 	if recorder == ScreenRecorderWF {
-		cmds = []*exec.Cmd{wfRecorderCmd(profile, codec)}
+		cmds = []*exec.Cmd{wfRecorderCmd(profile, codec, args)}
 	} else if codec == VideoCodecVP8 {
-		cmds = append(cmds, vp8TranscodeCmd(profile))
+		cmds = append(cmds, vp8TranscodeCmd(profile, args))
 	}
 	src, err := startSource("screen share", codec, cmds...)
 	if err != nil {
@@ -361,82 +364,86 @@ func NewScreenShare(recorder ScreenRecorder, quality VideoQuality, codec VideoCo
 	return &ScreenShare{src}, nil
 }
 
-// vp8Args are libvpx's settings for a live call, as ffmpeg options
-// ("-key", "value", ...): realtime, no frames held back, and a keyframe
-// every 2s, as gpu-screen-recorder's default, since a peer's keyframe
-// request isn't answered.
-func vp8Args(bitrateKbps int) []string {
-	return []string{
-		"-deadline", "realtime",
-		"-cpu-used", "8",
-		"-lag-in-frames", "0",
-		"-error-resilient", "1",
-		"-b", fmt.Sprintf("%dk", bitrateKbps),
-		"-g", fmt.Sprint(2 * videoCaptureFramerate),
-		"-threads", "4",
+// vp8Options are libvpx's settings for a live call, as ffmpeg options:
+// realtime, no frames held back, and a keyframe every 2s, as
+// gpu-screen-recorder's default, since a peer's keyframe request isn't
+// answered.
+func vp8Options(bitrateKbps int) []cmdline.Option {
+	return []cmdline.Option{
+		cmdline.Opt("-deadline", "realtime"),
+		cmdline.Opt("-cpu-used", "8"),
+		cmdline.Opt("-lag-in-frames", "0"),
+		cmdline.Opt("-error-resilient", "1"),
+		cmdline.Opt("-b", fmt.Sprintf("%dk", bitrateKbps)),
+		cmdline.Opt("-g", fmt.Sprint(2*videoCaptureFramerate)),
+		cmdline.Opt("-threads", "4"),
 	}
 }
 
-func wfRecorderCmd(profile videoQualityProfile, codec VideoCodec) *exec.Cmd {
+func wfRecorderCmd(profile videoQualityProfile, codec VideoCodec, args cmdline.Args) *exec.Cmd {
 	// "-f -" still prompts to overwrite "-" as if it were a real file
 	// without -y.
-	args := []string{"-y"}
+	opts := []cmdline.Option{{Flag: "-y", Bare: true}}
 	if codec == VideoCodecVP8 {
-		args = append(args, "-c", "libvpx")
-		vp8 := vp8Args(profile.bitrateKbps)
-		for i := 0; i+1 < len(vp8); i += 2 {
-			args = append(args, "-p", strings.TrimPrefix(vp8[i], "-")+"="+vp8[i+1])
+		opts = append(opts, cmdline.Opt("-c", "libvpx"))
+		for _, o := range vp8Options(profile.bitrateKbps) {
+			opts = append(opts, cmdline.Opt("-p", strings.TrimPrefix(o.Flag, "-")+"="+o.Value))
 		}
-		args = append(args, "-m", "ivf")
+		opts = append(opts, cmdline.Opt("-m", "ivf"))
 	} else {
-		args = append(args,
-			"-c", "libx264",
-			"-p", "tune=zerolatency",
+		opts = append(opts,
+			cmdline.Opt("-c", "libx264"),
+			cmdline.Opt("-p", "tune=zerolatency"),
 			// Baseline, as the SDP declares (call/peer.go); libx264 would
 			// pick High, which the peer then can't decode.
-			"-p", "profile=baseline",
-			"-p", fmt.Sprintf("b=%dk", profile.bitrateKbps),
-			"-m", "h264",
+			cmdline.Opt("-p", "profile=baseline"),
+			cmdline.Opt("-p", fmt.Sprintf("b=%dk", profile.bitrateKbps)),
+			cmdline.Opt("-m", "h264"),
 		)
 	}
-	args = append(args, "-r", fmt.Sprint(videoCaptureFramerate), "-f", "/dev/stdout")
-	return exec.Command("wf-recorder", args...)
+	opts = append(opts, cmdline.Opt("-r", fmt.Sprint(videoCaptureFramerate)))
+	return exec.Command("wf-recorder", args.Build(cmdline.WFRecorder, cmdline.Line{
+		Options: opts,
+		Tail:    []string{"-f", "/dev/stdout"},
+	})...)
 }
 
-func gpuScreenRecorderCmd(profile videoQualityProfile) *exec.Cmd {
-	return exec.Command(
-		"gpu-screen-recorder",
-		"-w", "screen",
-		"-c", "h264", // ffmpeg's raw Annex-B muxer
-		"-k", "h264",
-		"-f", fmt.Sprint(videoCaptureFramerate),
-		// Unlike wf-recorder, gsr can scale on the GPU before encoding, so
-		// quality caps resolution here too, not just bitrate.
-		"-s", fmt.Sprintf("%dx%d", profile.camWidth, profile.camHeight),
-		"-bm", "cbr",
-		"-q", fmt.Sprint(profile.bitrateKbps),
-		// - profile: Baseline, as for wf-recorder (h264_vaapi's name).
-		// - coder: Baseline has no CABAC.
-		// - flags: no global_header, which takes SPS/PPS out of the
-		//   stream, without which a viewer can't decode.
-		"-ffmpeg-video-opts", "profile=constrained_baseline;coder=cavlc;flags=-global_header",
-		"-v", "no", // FPS/damage chatter
-		"-o", "/dev/stdout",
-	)
+func gpuScreenRecorderCmd(profile videoQualityProfile, args cmdline.Args) *exec.Cmd {
+	return exec.Command("gpu-screen-recorder", args.Build(cmdline.GPUScreenRecorder, cmdline.Line{
+		Options: []cmdline.Option{
+			cmdline.Opt("-w", "screen"),
+			cmdline.Opt("-c", "h264"), // ffmpeg's raw Annex-B muxer
+			cmdline.Opt("-k", "h264"),
+			cmdline.Opt("-f", fmt.Sprint(videoCaptureFramerate)),
+			// Unlike wf-recorder, gsr can scale on the GPU before encoding,
+			// so quality caps resolution here too, not just bitrate.
+			cmdline.Opt("-s", fmt.Sprintf("%dx%d", profile.camWidth, profile.camHeight)),
+			cmdline.Opt("-bm", "cbr"),
+			cmdline.Opt("-q", fmt.Sprint(profile.bitrateKbps)),
+			// - profile: Baseline, as for wf-recorder (h264_vaapi's name).
+			// - coder: Baseline has no CABAC.
+			// - flags: no global_header, which takes SPS/PPS out of the
+			//   stream, without which a viewer can't decode.
+			cmdline.Opt("-ffmpeg-video-opts", "profile=constrained_baseline;coder=cavlc;flags=-global_header"),
+			cmdline.Opt("-v", "no"), // FPS/damage chatter
+		},
+		Tail: []string{"-o", "/dev/stdout"},
+	})...)
 }
 
 // vp8TranscodeCmd re-encodes raw H.264 on stdin as VP8 in IVF on stdout.
 // Probing is cut to the minimum, or the first frame waits seconds for it.
-func vp8TranscodeCmd(profile videoQualityProfile) *exec.Cmd {
-	args := []string{
+func vp8TranscodeCmd(profile videoQualityProfile, args cmdline.Args) *exec.Cmd {
+	input := []string{
 		"-hide_banner", "-loglevel", "error",
 		"-probesize", "32", "-analyzeduration", "0",
 		"-f", "h264", "-framerate", fmt.Sprint(videoCaptureFramerate), "-i", "-",
-		"-c:v", "libvpx",
 	}
-	args = append(args, vp8Args(profile.bitrateKbps)...)
-	args = append(args, "-f", "ivf", "-flush_packets", "1", "-")
-	return exec.Command("ffmpeg", args...)
+	output := args.Build(cmdline.VP8Transcode, cmdline.Line{
+		Options: append([]cmdline.Option{cmdline.Opt("-c:v", "libvpx")}, vp8Options(profile.bitrateKbps)...),
+		Tail:    []string{"-f", "ivf", "-flush_packets", "1", "-"},
+	})
+	return exec.Command("ffmpeg", append(input, output...)...)
 }
 
 // Camera captures a webcam (v4l2) with ffmpeg, as ScreenShare's stream.
@@ -444,47 +451,50 @@ type Camera struct {
 	VideoSource
 }
 
-// NewCamera starts capturing device (e.g. "/dev/video0") encoding codec;
-// Run reads its frames.
-func NewCamera(device string, quality VideoQuality, codec VideoCodec) (*Camera, error) {
-	src, err := startSource("camera", codec, cameraCmd(device, quality.profile(), codec))
+// NewCamera starts capturing device (e.g. "/dev/video0") encoding codec,
+// with the user's options args; Run reads its frames.
+func NewCamera(device string, quality VideoQuality, codec VideoCodec, args cmdline.Args) (*Camera, error) {
+	src, err := startSource("camera", codec, cameraCmd(device, quality.profile(), codec, args))
 	if err != nil {
 		return nil, err
 	}
 	return &Camera{src}, nil
 }
 
-func cameraCmd(device string, profile videoQualityProfile, codec VideoCodec) *exec.Cmd {
-	args := []string{
-		"-f", "v4l2",
-		"-framerate", fmt.Sprint(videoCaptureFramerate),
-		"-video_size", fmt.Sprintf("%dx%d", profile.camWidth, profile.camHeight),
-		"-i", device,
-		// 4:2:0: webcams' 4:2:2 makes libx264 leave Baseline (see
-		// wfRecorderCmd).
-		"-pix_fmt", "yuv420p",
-	}
+func cameraCmd(device string, profile videoQualityProfile, codec VideoCodec, args cmdline.Args) *exec.Cmd {
+	input := args.Build(cmdline.CameraInput, cmdline.Line{
+		Options: []cmdline.Option{
+			cmdline.Opt("-f", "v4l2"),
+			cmdline.Opt("-framerate", fmt.Sprint(videoCaptureFramerate)),
+			cmdline.Opt("-video_size", fmt.Sprintf("%dx%d", profile.camWidth, profile.camHeight)),
+		},
+		Tail: []string{"-i", device},
+	})
+	// 4:2:0: webcams' 4:2:2 makes libx264 leave Baseline (see
+	// wfRecorderCmd).
+	opts := []cmdline.Option{cmdline.Opt("-pix_fmt", "yuv420p")}
+	var tail []string
 	if codec == VideoCodecVP8 {
-		args = append(args, "-c:v", "libvpx")
-		args = append(args, vp8Args(profile.bitrateKbps)...)
-		args = append(args, "-f", "ivf", "-flush_packets", "1", "-")
+		opts = append(opts, cmdline.Opt("-c:v", "libvpx"))
+		opts = append(opts, vp8Options(profile.bitrateKbps)...)
+		tail = []string{"-f", "ivf", "-flush_packets", "1", "-"}
 	} else {
-		args = append(args,
-			"-c:v", "libx264",
-			"-profile:v", "baseline",
-			"-preset", "superfast",
-			"-tune", "zerolatency",
-			"-crf", fmt.Sprint(profile.crf),
+		opts = append(opts,
+			cmdline.Opt("-c:v", "libx264"),
+			cmdline.Opt("-profile:v", "baseline"),
+			cmdline.Opt("-preset", "superfast"),
+			cmdline.Opt("-tune", "zerolatency"),
+			cmdline.Opt("-crf", fmt.Sprint(profile.crf)),
 			// Capped: crf alone spends whatever a busy picture takes,
 			// spiking past what the link carries. Half a second's buffer
 			// keeps the cap close.
-			"-maxrate", fmt.Sprintf("%dk", profile.bitrateKbps),
-			"-bufsize", fmt.Sprintf("%dk", profile.bitrateKbps/2),
-			"-f", "h264",
-			"-",
+			cmdline.Opt("-maxrate", fmt.Sprintf("%dk", profile.bitrateKbps)),
+			cmdline.Opt("-bufsize", fmt.Sprintf("%dk", profile.bitrateKbps/2)),
 		)
+		tail = []string{"-f", "h264", "-"}
 	}
-	return exec.Command("ffmpeg", args...)
+	output := args.Build(cmdline.Camera, cmdline.Line{Options: opts, Tail: tail})
+	return exec.Command("ffmpeg", append(input, output...)...)
 }
 
 // isVCLNAL reports whether nal (start code included, 3- or 4-byte) is a
