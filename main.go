@@ -140,7 +140,7 @@ func newRootCmd() *cobra.Command {
 
 	root := &cobra.Command{
 		Use:           "kage",
-		Short:         "kage — a TUI XMPP client",
+		Short:         "Open kage, starting its background service if it isn't running",
 		Version:       version.Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -149,9 +149,9 @@ func newRootCmd() *cobra.Command {
 			return runTUI(cfgPath, debug, debugXML)
 		},
 	}
-	root.PersistentFlags().StringVarP(&cfgPath, "config", "c", "", "path to config")
-	root.PersistentFlags().BoolVar(&debug, "debug", false, "log at debug level to <config dir>/kage/debug.log (warn level otherwise); also settable via KAGE_DEBUG env var or config.toml's debug = true")
-	root.PersistentFlags().BoolVar(&debugXML, "debug-xml", false, "log every decoded incoming/outgoing XMPP stanza to <config dir>/kage/xml.log — verbose, includes message content, for diagnosing interop issues with other clients")
+	root.PersistentFlags().StringVarP(&cfgPath, "config", "c", "", "the config `file` to use, in place of ~/.config/kage/config.toml")
+	root.PersistentFlags().BoolVar(&debug, "debug", false, "log in detail to ~/.config/kage/debug.log, like config.toml's debug = true or the KAGE_DEBUG environment variable")
+	root.PersistentFlags().BoolVar(&debugXML, "debug-xml", false, "log everything sent to and received from the server to ~/.config/kage/xml.log, messages included, for when kage and another client don't understand each other")
 
 	root.AddCommand(newExportCmd(&cfgPath))
 	root.AddCommand(newImportCmd(&cfgPath))
