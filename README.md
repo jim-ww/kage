@@ -43,8 +43,6 @@ inputs.kage.url = "github:jim-ww/kage";
 
 **[jim-ww.github.io/kage](https://jim-ww.github.io/kage/)**: getting started, encryption, group chats, calls, every key and every config option ([config.example.toml](config.example.toml) has them all too).
 
-The site is built from the code: `go generate .` rewrites `docs/` and `config.example.toml` from `site/`, and `go test .` fails when they're out of date.
-
 ## Support the project
 
 If kage is useful to you, consider a small donation.
