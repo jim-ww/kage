@@ -1,0 +1,26 @@
+<h1>Command line</h1>
+<p>Run <code>kage</code> with nothing else to open it. The rest is for scripts and the occasional fix.</p>
+
+{{if .Global}}
+<h2 id="global">Flags for every command</h2>
+<table>
+{{- range .Global}}
+<tr><td><code>{{if .Short}}-{{.Short}}, {{end}}--{{.Name}}{{if .Value}} {{.Value}}{{end}}</code></td><td>{{.Usage}}</td></tr>
+{{- end}}
+</table>
+{{end}}
+
+{{range .Commands}}
+<div class="opt" id="{{.Anchor}}">
+<h3><a href="#{{.Anchor}}">{{.Use}}</a></h3>
+<p>{{.Short}}</p>
+{{if .Long}}{{doc .Long}}{{end}}
+{{if .Flags}}
+<table>
+{{- range .Flags}}
+<tr><td><code>{{if .Short}}-{{.Short}}, {{end}}--{{.Name}}{{if .Value}} {{.Value}}{{end}}</code></td><td>{{.Usage}}{{if .Default}} (default <code>{{.Default}}</code>){{end}}</td></tr>
+{{- end}}
+</table>
+{{end}}
+</div>
+{{end}}

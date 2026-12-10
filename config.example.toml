@@ -1,101 +1,256 @@
-# top-level settings must come before any [table]/[[array-of-tables]]
-# section below (accounts/storage/keybinds/theme) - TOML attaches bare
-# key = value lines to whichever table header appeared last, so put any of
-# these you uncomment up here, not further down in the file.
+# kage's configuration, ~/.config/kage/config.toml. Every option is
+# here with its default value, commented out; uncomment one to change it.
+# Generated from kage's code (see site/), don't edit by hand.
+#
+# Top-level options must come before the first [table] header: toml puts
+# every key after a header into that table.
 
-# mouse_disabled = false # disables click/scroll support (chat list, messages, send button); off by default
-# sidebar_width = 0 # chat list width in columns; persisted from dragging the sidebar border; 0 means the width/4-based default
-# input_height = 0 # compose box height in rows; persisted from dragging its top border; 0 means the DynamicHeight-based default
-# sidebar_hidden = false # persisted from toggling the chat list (Ctrl+\ / status-bar button)
-# icons_disabled = false # hides icons for attachments/encryption in favor of plain-text tags
-# scrollbar_disabled = false # hides the scrollbars beside the messages and the chat list, giving their columns back (the chat list shows page dots instead)
-# file_picker_files_first = false # shows files before directories in the attach-file picker regardless of sort order
-# file_picker_sort_field = "updated" # "created" or "updated"; persisted from cycling sort in the attach-file picker
-# file_picker_sort_ascending = false # persisted from cycling sort in the attach-file picker
-# time_layout = "" # custom Go time layout for message timestamps; empty means the default bare "15:04" (dates show via a once-per-day divider line)
-# default_account = "" # JID selected on startup; empty means the first configured account
-# open_last_chat_disabled = false # disables reopening the last chat on startup
-# last_chat_account = "" # JID of the account owning the last opened chat; persisted automatically
-# last_chat_address = "" # peer JID of the last opened chat; persisted automatically, reopened on startup unless open_last_chat_disabled
-# notifications_disabled = false # disables desktop notifications for decrypted incoming messages
-# chat_states_disabled = false # stops telling contacts you're typing (and sending them chat states at all)
-# terminal_cmd = "" # terminal emulator to launch from the tray icon; empty falls back to $TERMINAL, then xdg-terminal-exec, then a hardcoded list
-# tray_mono = false # uses the white monochrome tray icon instead of the color one, for panels that tint icons themselves
-# attachments_dir = "" # directory decrypted/downloaded attachments are cached in for viewing; empty means $XDG_CACHE_HOME/kage/attachments
-# gpg_disabled = false # disables gpg encryption entirely (never shells out to gpg; "gpg" hidden from the per-chat encryption picker)
-# keyring_disabled = false # disables ever consulting the OS keyring
-# show_encrypted_icon = false # shows a lock icon/tag next to encrypted messages
-# default_encryption_mode = "omemo-v1" # outgoing encryption mode a chat starts with before you pick one via the per-chat encryption menu; "omemo-v1", "omemo-v2", "gpg", or "none"
-# history_page_size = 200 # messages loaded per chat at a time (initial load + each "load older")
-# edit_max_height = 0 # rows the compose box may grow to while editing a message; 0 is about half the chat pane
-# max_messages_per_chat = 1000 # cap on messages kept in memory/view per chat
-# notice_duration = 3 # seconds an in-app notification toast stays visible before auto-dismissing
+# Turns mouse support (clicks, scrolling) off.
+# mouse_disabled = false
+
+# Shows plain-text tags in place of icons, for fonts without them.
+# icons_disabled = false
+
+# Lists files before directories in the file picker.
+# file_picker_files_first = false
+
+# A custom Go time layout for message timestamps; unset means the default
+# bare "15:04" (dates are shown via a once-per-day divider line, not
+# repeated on every message).
+# time_layout = ""
+
+# Stops reopening the last opened chat on startup.
+# open_last_chat_disabled = false
+
+# Turns desktop notifications for incoming messages off.
+# notifications_disabled = false
+
+# Stops telling contacts you're typing (XEP-0085 chat states).
+# chat_states_disabled = false
+
+# The terminal emulator to launch from the tray icon; unset means $TERMINAL,
+# then xdg-terminal-exec, then the first common terminal found.
+# terminal_cmd = ""
+
+# Uses the white tray icon, for panels that tint icons themselves.
+# tray_mono = false
+
+# The directory downloaded attachments are kept in for viewing; unset means
+# kage/attachments in the user cache directory ($XDG_CACHE_HOME on Linux).
+# attachments_dir = ""
+
+# Turns GPG encryption off entirely: gpg is never run, and chats can't pick
+# it.
+# gpg_disabled = false
+
+# Stops kage from ever reading passwords from the OS keyring.
+# keyring_disabled = false
+
+# Tints contacts' names in the chat list, by bare JID, as "#rgb" or
+# "#rrggbb".
+# contact_colors = {}
+
+# Keeps a hidden chat hidden when a message arrives.
+# auto_unhide_disabled = false
+
+# Hides the avatar panel and stops fetching avatars.
+# avatars_disabled = false
+
+# Stops drawing image and video attachments in the chat. Only downloaded
+# attachments are ever previewed.
+# media_previews_disabled = false
+
+# Caps a preview's height in rows, which is also its resolution (two pixels
+# per row).
+# media_preview_height = 10
+
+# Keeps a previewed attachment's name line above its picture. Off by
+# default: the picture is the attachment, and one with no preview yet still
+# shows its name.
+# media_preview_names_shown = false
+
+# Stops kage downloading image and video attachments as messages arrive
+# (including those caught up on after being offline, never older history).
+# Any attachment can still be downloaded from its message's menu.
+# auto_download_disabled = false
+
+# The largest attachment auto-download fetches, in MiB.
+# auto_download_max_mb = 20
+
+# Fetches the links in messages to show a card of the page (site, title,
+# description, picture) under them. Off by default: fetching a link tells
+# its host the message was read, and from where.
+# link_previews = false
+
+# Stops hovering a message from selecting it, so only a click (or the
+# keyboard) does.
+# hover_select_disabled = false
+
+# Hides the scrollbars beside the messages and the chat list, giving their
+# columns back.
+# scrollbar_disabled = false
+
+# Selects and scrolls to new messages in the open chat as they arrive:
+# "own" (yours), "others" (everyone else's) or "all". Unset, the chat only
+# follows along if it's scrolled to the bottom.
+# autofocus = ""
+
+# Shows a lock next to encrypted messages.
+# show_encrypted_icon = false
+
+# A chat's encryption until one is picked for it: "omemo-v1", "omemo-v2",
+# "gpg" or "none".
+# default_encryption_mode = "omemo-v1"
+
+# Logs at debug level to <config dir>/kage/debug.log instead of warn.
+# The --debug flag or the KAGE_DEBUG environment variable turn it on too.
+# debug = false
+
+# The number of messages loaded per chat at a time (when it opens, and each
+# time older ones are loaded).
+# history_page_size = 60
+
+# Caps the message box's rows while editing a message; 0 is about half the
+# chat pane.
+# edit_max_height = 0
+
+# Caps how many messages are kept in memory per chat.
+# max_messages_per_chat = 120
+
+# How many seconds an in-app notice stays on screen.
+# notice_duration = 3
+
+# The quality of the video you send: "very_low", "low", "medium" or "high".
+# Also picked from the call menu.
+# video_quality = "medium"
+
+# The program capturing the screen to share it: "gpu-screen-recorder"
+# (encodes on the GPU) or "wf-recorder" (on the CPU).
+# screen_recorder = "gpu-screen-recorder"
+
+# Options for the capture programs, a table per program: wf_recorder,
+# gpu_screen_recorder, camera_input (ffmpeg, before -i), camera (ffmpeg,
+# the encoder) and vp8_transcode. Each flag = value replaces kage's value
+# for that flag, or is added after kage's options; true passes a flag alone,
+# false drops kage's. Flags holding key=value settings (wf-recorder's -p,
+# gpu-screen-recorder's -ffmpeg-video-opts) take a table, merged per key.
+# A value set here holds at every video quality. Flags the call depends on
+# (output, codec, container, H.264 profile) are refused. E.g.:
+#
+#   [video_args.camera_input]
+#   "-input_format" = "mjpeg"
+#   [video_args.gpu_screen_recorder]
+#   "-f" = 30
+# video_args = {}
 
 [[accounts]]
+
+# The account's address, like user@example.com.
 jid = "user@example.com"
-# password resolution order: OS keyring -> password_cmd -> password
+
+# A name shown in place of the JID.
+# alias = ""
+
+# A shell command printing the password.
 password_cmd = "pass show xmpp/user"
-# password = "" # plaintext fallback, avoid if possible
-# alias = "" # display name shown in place of the JID in the UI
-# gpg_key_id = "" # own key fingerprint, used to decrypt incoming messages
-# gpg_peers = { "friend@example.com" = "friend's key fingerprint, used to encrypt outgoing messages to them" }
-# omemo_peers = { "friend@example.com" = "v2" } # pins a specific OMEMO protocol version for specific peers; "v1" or "v2"
-# status = "" # "", "chat", "away", "xa", "dnd", or "offline" — presence to come online with
 
-# storage encryption password (local message history at rest), same
-# resolution order as an account's password: OS keyring -> password_cmd -> password
+# The password itself, in plain text: prefer password_cmd or the keyring.
+# password = ""
+
+# Your own GPG key, decrypting messages sent to you in GPG chats.
+# gpg_key_id = ""
+
+# Maps contacts' JIDs to their GPG key fingerprints, for when the key they
+# publish isn't the one to use.
+# gpg_peers = {}
+
+# Maps contacts' JIDs to the OMEMO version ("v1" or "v2") to use with them
+# when a chat's version isn't picked.
+# omemo_peers = {}
+
+# The presence the account comes online with: "" (online), "chat", "away",
+# "xa" (extended away), "dnd" or "offline" (not connected at all). Changing
+# it in kage saves it.
+# status = ""
+
 # [storage]
-# password_cmd = "pass show xmpp/kage-storage"
-# password = "" # plaintext fallback, avoid if possible
 
-# keybinds: only the names below are recognized (see config.go's
-# applyKeybinds); values shown are kage's actual defaults, so uncomment and
-# edit only the ones you want to change.
+# A shell command printing the password.
+# password_cmd = ""
+
+# The password itself, in plain text: prefer password_cmd or the keyring.
+# password = ""
+
+# Key bindings: each is a key or a list of keys.
 # [keybinds]
-# quit = ["q", "ctrl+c"]
-# back = ["esc"]
-# switch = ["tab"]
-# focus_chats = ["\\"]
-# chat_open = ["l", "right"]
-# select_send = ["enter"]
-# message_up = ["ctrl+k", "up"]
-# message_down = ["ctrl+j", "down"]
-# delete = ["ctrl+shift+d"]
-# yank = ["ctrl+y"]
-# edit = ["ctrl+e"]
-# reply = ["ctrl+r"]
-# info = ["ctrl+i"]
-# open = ["ctrl+o"]
-# save = ["ctrl+s"]
-# attach_file = ["ctrl+f"]
-# sort_file_picker = ["ctrl+s"]
-# react = ["ctrl+t"]
-# confirm_yes = ["y"]
-# confirm_no = ["n", "esc"]
-# add_account = ["a"]
-# call_menu = ["ctrl+g"]
+# quit = ["q", "ctrl+c"] # quit kage (the background service keeps running)
+# back = ["esc"] # go back: close a screen, menu or prompt, or leave the chat
+# switch = ["tab"] # move focus to the next pane
+# help = ["ctrl+h"] # show every key binding
+# account_menu = ["ctrl+a"] # the current account's menu
+# focus_chats = ["ctrl+\\"] # focus the chat list
+# toggle_sidebar = ["ctrl+shift+\\"] # show or hide the chat list
+# chat_open = ["l", "right"] # open the selected chat
+# select_send = ["enter"] # select; in a chat, send the message being written
+# chat_menu = ["m"] # the selected chat's menu
+# rename_chat = ["r"] # rename the selected chat
+# pin_chat = ["p"] # pin or unpin the selected chat
+# hide_chat = ["h"] # hide the selected chat
+# add_account = ["a"] # add an account (accounts pane)
+# contacts = ["c"] # manage contacts (accounts pane)
+# omemo_devices = ["u"] # the account's OMEMO devices (accounts pane)
+# avatar_menu = ["v"] # set or remove the account's avatar (accounts pane)
+# message_up = ["ctrl+k", "up"] # select the previous message
+# message_down = ["ctrl+j", "down"] # select the next message
+# half_page_up = ["ctrl+u"] # move up half a page of messages
+# half_page_down = ["ctrl+d"] # move down half a page of messages
+# jump_latest = ["ctrl+end"] # jump to the latest message
+# search = ["ctrl+/", "ctrl+_", "ctrl+shift+/"] # search the open chat
+# reply = ["ctrl+r"] # reply to the selected message
+# edit = ["ctrl+e"] # edit your last message
+# delete = ["ctrl+shift+d"] # delete the selected message
+# retry = ["ctrl+shift+t"] # resend a message that failed to send
+# react = ["ctrl+t"] # react to the selected message
+# yank = ["ctrl+y"] # copy the selected message
+# info = ["ctrl+i"] # details of the selected message
+# expand = ["ctrl+x"] # expand or collapse a long message
+# open = ["ctrl+o"] # open the selected message's links and attachments
+# save = ["ctrl+s"] # save the selected message's links and attachments
+# save_as = ["ctrl+shift+s"] # save them, asking where first
+# attach_file = ["ctrl+f"] # attach a file
+# paste_image = ["ctrl+p"] # attach the image on the clipboard
+# remove_attachment = ["backspace"] # drop the selected attachment from the message being written
+# sort_file_picker = ["ctrl+s"] # change the file picker's sort order
+# call_menu = ["ctrl+g"] # the call menu: call, answer, mute, video, hang up
+# expand_input = ["ctrl+`"] # grow or shrink the message box
+# erase_draft = ["ctrl+shift+e"] # erase the message being written
+# copy_draft = ["ctrl+shift+y"] # copy the message being written
+# undo = ["ctrl+z"] # undo a change to the message being written
+# redo = ["ctrl+shift+z"] # redo it
+# confirm_yes = ["y"] # answer yes to a question
+# confirm_no = ["n", "esc"] # answer no to a question
 
-# theme: by default kage uses the terminal's own colors - its foreground,
-# background and 16-color palette - so a terminal theme (Stylix, base16, ...)
-# carries over. preset = "tokyonight" uses fixed Tokyo Night colors instead.
-# Any color below overrides the preset's: a "#rrggbb" hex value, or a
-# terminal palette number ("0"-"15" are the terminal's own colors). Values
-# shown are the tokyonight preset's.
+# The theme the other fields override: "terminal" (the default, the
+# terminal's own colors) or "tokyonight".
+#
+# Any color below overrides the preset's: a "#rrggbb" hex value,
+# or a terminal palette number ("0"-"15" are the terminal's own colors).
+# Values shown are the tokyonight preset's.
 # [theme]
-# preset = "tokyonight"
-# app_bg = "#1a1b26"
-# panel_edge = "#292e42"
-# them_fg = "#c0caf5"
-# text_muted = "#a9b1d6"
-# time = "#565f89"
-# border_d = "#3b4261"
-# border_a = "#f7768e"
-# accent_cyan = "#7dcfff"
-# reply_fg = "#73daca"
-# popup_danger = "#f7768e"
-# filter_match = "#e0af68"
-# nick_me = "#7dcfff"
-# nick_them = "#bb9af7"
-# status_fg = "#9ece6a"
-# notice_bg = "#292e42"
-# notice_fg = "#c0caf5"
+# preset = "terminal"
+# app_bg = "#1a1b26" # The background, also the text on accent-colored buttons
+# panel_edge = "#292e42" # The account row's background
+# them_fg = "#c0caf5" # The main text
+# text_muted = "#a9b1d6" # Secondary text: previews, hints, inactive items
+# time = "#565f89" # Message timestamps
+# border_d = "#3b4261" # Borders and separators, and buttons
+# border_a = "#f7768e" # The focused or selected item's border, and titles
+# accent_cyan = "#7dcfff" # The accent: the cursor in menus, hovered items
+# reply_fg = "#73daca" # Quoted replies, and directories in the file picker
+# popup_danger = "#f7768e" # Errors and destructive actions
+# filter_match = "#e0af68" # The matched part of a filtered chat's name
+# nick_me = "#7dcfff" # Your name in chats
+# nick_them = "#bb9af7" # Other people's names, and mentions of you
+# status_fg = "#9ece6a" # The account row's text
+# notice_bg = "#292e42" # The background of notices
+# notice_fg = "#c0caf5" # The text of notices

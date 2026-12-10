@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if eq .Page.Name "index"}}kage — a terminal XMPP client{{else}}{{.Page.Title}} · kage{{end}}</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
+<nav>
+<ul>
+{{- range .Pages}}{{if ne .Name "index"}}
+<li><a href="{{.Name}}.html"{{if eq .Name $.Page.Name}} aria-current="page"{{end}}>{{.Title}}</a></li>
+{{- end}}{{end}}
+</ul>
+</nav>
+</header>
+<main>
+{{.Body}}
+</main>
+<footer>
+<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
+</footer>
+</body>
+</html>

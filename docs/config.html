@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuration · kage</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
+<nav>
+<ul>
+<li><a href="install.html">Install</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="how.html">How it works</a></li>
+<li><a href="encryption.html">Encryption</a></li>
+<li><a href="groups.html">Group chats</a></li>
+<li><a href="calls.html">Calls</a></li>
+<li><a href="keys.html">Keys</a></li>
+<li><a href="config.html" aria-current="page">Configuration</a></li>
+<li><a href="cli.html">Command line</a></li>
+<li><a href="trouble.html">Troubleshooting</a></li>
+</ul>
+</nav>
+</header>
+<main>
+<h1>Configuration</h1>
+<p>kage reads <code>~/.config/kage/config.toml</code>, or the file given with <code>--config</code> or <code>$KAGE_CONFIG</code>. It's a <a href="https://toml.io">TOML</a> file, and every setting is optional except an account. Settings left out keep the default shown here; kage never writes defaults into it, so the file stays a list of what you changed.</p>
+<p><a href="https://github.com/jim-ww/kage/blob/main/config.example.toml"><code>config.example.toml</code></a> has every setting below with its default, ready to uncomment.</p>
+<div class="note">
+<p>Top-level settings go before the first <code>[table]</code> line: TOML puts every key after a table's header into that table.</p>
+</div>
+
+
+<h2 id="top">Settings</h2>
+
+
+
+<div class="opt" id="mouse_disabled">
+<h3><a href="#mouse_disabled">mouse_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Turns mouse support (clicks, scrolling) off.
+
+</div>
+<div class="opt" id="icons_disabled">
+<h3><a href="#icons_disabled">icons_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Shows plain-text tags in place of icons, for fonts
+without them.
+
+</div>
+<div class="opt" id="file_picker_files_first">
+<h3><a href="#file_picker_files_first">file_picker_files_first</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Lists files before directories in the file
+picker.
+
+</div>
+<div class="opt" id="time_layout">
+<h3><a href="#time_layout">time_layout</a></h3>
+<p class="meta">string</p>
+<p>A custom Go time layout for message timestamps;
+unset means the default bare &quot;15:04&quot; (dates are shown via a
+once-per-day divider line, not repeated on every message).
+
+</div>
+<div class="opt" id="open_last_chat_disabled">
+<h3><a href="#open_last_chat_disabled">open_last_chat_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Stops reopening the last opened chat on
+startup.
+
+</div>
+<div class="opt" id="notifications_disabled">
+<h3><a href="#notifications_disabled">notifications_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Turns desktop notifications for incoming
+messages off.
+
+</div>
+<div class="opt" id="chat_states_disabled">
+<h3><a href="#chat_states_disabled">chat_states_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Stops telling contacts you&apos;re typing (XEP-0085
+chat states).
+
+</div>
+<div class="opt" id="terminal_cmd">
+<h3><a href="#terminal_cmd">terminal_cmd</a></h3>
+<p class="meta">string</p>
+<p>The terminal emulator to launch from the tray icon;
+unset means $TERMINAL, then xdg-terminal-exec, then the first
+common terminal found.
+
+</div>
+<div class="opt" id="tray_mono">
+<h3><a href="#tray_mono">tray_mono</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Uses the white tray icon, for panels that tint icons
+themselves.
+
+</div>
+<div class="opt" id="attachments_dir">
+<h3><a href="#attachments_dir">attachments_dir</a></h3>
+<p class="meta">string</p>
+<p>The directory downloaded attachments are kept
+in for viewing; unset means kage/attachments in the user cache
+directory ($XDG_CACHE_HOME on Linux).
+
+</div>
+<div class="opt" id="gpg_disabled">
+<h3><a href="#gpg_disabled">gpg_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Turns GPG encryption off entirely: gpg is never run,
+and chats can&apos;t pick it.
+
+</div>
+<div class="opt" id="keyring_disabled">
+<h3><a href="#keyring_disabled">keyring_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Stops kage from ever reading passwords from the OS
+keyring.
+
+</div>
+<div class="opt" id="contact_colors">
+<h3><a href="#contact_colors">contact_colors</a></h3>
+<p class="meta">table of strings</p>
+<p>Tints contacts&apos; names in the chat list, by bare JID, as
+&quot;#rgb&quot; or &quot;#rrggbb&quot;.
+
+</div>
+<div class="opt" id="auto_unhide_disabled">
+<h3><a href="#auto_unhide_disabled">auto_unhide_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Keeps a hidden chat hidden when a message arrives.
+
+</div>
+<div class="opt" id="avatars_disabled">
+<h3><a href="#avatars_disabled">avatars_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Hides the avatar panel and stops fetching avatars.
+
+</div>
+<div class="opt" id="media_previews_disabled">
+<h3><a href="#media_previews_disabled">media_previews_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Stops drawing image and video attachments in
+the chat. Only downloaded attachments are ever previewed.
+
+</div>
+<div class="opt" id="media_preview_height">
+<h3><a href="#media_preview_height">media_preview_height</a></h3>
+<p class="meta">integer · default <code>10</code></p>
+<p>Caps a preview&apos;s height in rows, which is also its
+resolution (two pixels per row).
+
+</div>
+<div class="opt" id="media_preview_names_shown">
+<h3><a href="#media_preview_names_shown">media_preview_names_shown</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Keeps a previewed attachment&apos;s name line
+above its picture. Off by default: the picture is the attachment,
+and one with no preview yet still shows its name.
+
+</div>
+<div class="opt" id="auto_download_disabled">
+<h3><a href="#auto_download_disabled">auto_download_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Stops kage downloading image and video
+attachments as messages arrive (including those caught up on after
+being offline, never older history). Any attachment can still be
+downloaded from its message&apos;s menu.
+
+</div>
+<div class="opt" id="auto_download_max_mb">
+<h3><a href="#auto_download_max_mb">auto_download_max_mb</a></h3>
+<p class="meta">integer · default <code>20</code></p>
+<p>The largest attachment auto-download fetches, in
+MiB.
+
+</div>
+<div class="opt" id="link_previews">
+<h3><a href="#link_previews">link_previews</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Fetches the links in messages to show a card of the
+page (site, title, description, picture) under them. Off by default:
+fetching a link tells its host the message was read, and from where.
+
+</div>
+<div class="opt" id="hover_select_disabled">
+<h3><a href="#hover_select_disabled">hover_select_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Stops hovering a message from selecting it, so
+only a click (or the keyboard) does.
+
+</div>
+<div class="opt" id="scrollbar_disabled">
+<h3><a href="#scrollbar_disabled">scrollbar_disabled</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Hides the scrollbars beside the messages and the
+chat list, giving their columns back.
+
+</div>
+<div class="opt" id="autofocus">
+<h3><a href="#autofocus">autofocus</a></h3>
+<p class="meta">string</p>
+<p>Selects and scrolls to new messages in the open chat as
+they arrive: &quot;own&quot; (yours), &quot;others&quot; (everyone else&apos;s) or &quot;all&quot;.
+Unset, the chat only follows along if it&apos;s scrolled to the bottom.
+
+</div>
+<div class="opt" id="show_encrypted_icon">
+<h3><a href="#show_encrypted_icon">show_encrypted_icon</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Shows a lock next to encrypted messages.
+
+</div>
+<div class="opt" id="default_encryption_mode">
+<h3><a href="#default_encryption_mode">default_encryption_mode</a></h3>
+<p class="meta">string · default <code>&#34;omemo-v1&#34;</code></p>
+<p>A chat&apos;s encryption until one is picked
+for it: &quot;omemo-v1&quot;, &quot;omemo-v2&quot;, &quot;gpg&quot; or &quot;none&quot;.
+
+</div>
+<div class="opt" id="debug">
+<h3><a href="#debug">debug</a></h3>
+<p class="meta">boolean · default <code>false</code></p>
+<p>Logs at debug level to &lt;config dir&gt;/kage/debug.log instead of
+warn. The --debug flag or the KAGE_DEBUG environment variable turn
+it on too.
+
+</div>
+<div class="opt" id="history_page_size">
+<h3><a href="#history_page_size">history_page_size</a></h3>
+<p class="meta">integer · default <code>60</code></p>
+<p>The number of messages loaded per chat at a
+time (when it opens, and each time older ones are loaded).
+
+</div>
+<div class="opt" id="edit_max_height">
+<h3><a href="#edit_max_height">edit_max_height</a></h3>
+<p class="meta">integer · default <code>0</code></p>
+<p>Caps the message box&apos;s rows while editing a message;
+0 is about half the chat pane.
+
+</div>
+<div class="opt" id="max_messages_per_chat">
+<h3><a href="#max_messages_per_chat">max_messages_per_chat</a></h3>
+<p class="meta">integer · default <code>120</code></p>
+<p>Caps how many messages are kept in memory per
+chat.
+
+</div>
+<div class="opt" id="notice_duration">
+<h3><a href="#notice_duration">notice_duration</a></h3>
+<p class="meta">integer · default <code>3</code></p>
+<p>How many seconds an in-app notice stays on
+screen.
+
+</div>
+<div class="opt" id="video_quality">
+<h3><a href="#video_quality">video_quality</a></h3>
+<p class="meta">string · default <code>&#34;medium&#34;</code></p>
+<p>The quality of the video you send: &quot;very_low&quot;,
+&quot;low&quot;, &quot;medium&quot; or &quot;high&quot;. Also picked from the call menu.
+
+</div>
+<div class="opt" id="screen_recorder">
+<h3><a href="#screen_recorder">screen_recorder</a></h3>
+<p class="meta">string · default <code>&#34;gpu-screen-recorder&#34;</code></p>
+<p>The program capturing the screen to share it:
+&quot;gpu-screen-recorder&quot; (encodes on the GPU) or &quot;wf-recorder&quot; (on the
+CPU).
+
+</div>
+<div class="opt" id="video_args">
+<h3><a href="#video_args">video_args</a></h3>
+<p class="meta">table of tables</p>
+<p>Options for the capture programs, a table per
+program: wf_recorder, gpu_screen_recorder, camera_input (ffmpeg,
+before -i), camera (ffmpeg, the encoder) and vp8_transcode. Each
+flag = value replaces kage&apos;s value for that flag, or is added after
+kage&apos;s options; true passes a flag alone, false drops kage&apos;s. Flags
+holding key=value settings (wf-recorder&apos;s -p, gpu-screen-recorder&apos;s
+-ffmpeg-video-opts) take a table, merged per key. A value set here
+holds at every video quality. Flags the call depends on (output,
+codec, container, H.264 profile) are refused. E.g.:
+<pre>[video_args.camera_input]
+&quot;-input_format&quot; = &quot;mjpeg&quot;
+[video_args.gpu_screen_recorder]
+&quot;-f&quot; = 30
+</pre>
+
+</div>
+
+<h2 id="accounts">[[accounts]]</h2>
+<p>One table per account. The password comes from the first of <code>password_cmd</code>, <code>password</code> and your system's keyring (service <code>kage</code>, the account's JID as user) that has one.</p>
+
+
+<div class="opt" id="accounts.jid">
+<h3><a href="#accounts.jid">jid</a></h3>
+<p class="meta">string</p>
+<p>The account&apos;s address, like user@example.com.
+
+</div>
+<div class="opt" id="accounts.alias">
+<h3><a href="#accounts.alias">alias</a></h3>
+<p class="meta">string</p>
+<p>A name shown in place of the JID.
+
+</div>
+<div class="opt" id="accounts.password_cmd">
+<h3><a href="#accounts.password_cmd">password_cmd</a></h3>
+<p class="meta">string</p>
+<p>A shell command printing the password.
+
+</div>
+<div class="opt" id="accounts.password">
+<h3><a href="#accounts.password">password</a></h3>
+<p class="meta">string</p>
+<p>The password itself, in plain text: prefer password_cmd
+or the keyring.
+
+</div>
+<div class="opt" id="accounts.gpg_key_id">
+<h3><a href="#accounts.gpg_key_id">gpg_key_id</a></h3>
+<p class="meta">string</p>
+<p>Your own GPG key, decrypting messages sent to you in GPG
+chats.
+
+</div>
+<div class="opt" id="accounts.gpg_peers">
+<h3><a href="#accounts.gpg_peers">gpg_peers</a></h3>
+<p class="meta">table of strings</p>
+<p>Maps contacts&apos; JIDs to their GPG key fingerprints, for when
+the key they publish isn&apos;t the one to use.
+
+</div>
+<div class="opt" id="accounts.omemo_peers">
+<h3><a href="#accounts.omemo_peers">omemo_peers</a></h3>
+<p class="meta">table of strings</p>
+<p>Maps contacts&apos; JIDs to the OMEMO version (&quot;v1&quot; or &quot;v2&quot;)
+to use with them when a chat&apos;s version isn&apos;t picked.
+
+</div>
+<div class="opt" id="accounts.status">
+<h3><a href="#accounts.status">status</a></h3>
+<p class="meta">string</p>
+<p>The presence the account comes online with: &quot;&quot; (online),
+&quot;chat&quot;, &quot;away&quot;, &quot;xa&quot; (extended away), &quot;dnd&quot; or &quot;offline&quot; (not
+connected at all). Changing it in kage saves it.
+
+</div>
+
+<h2 id="storage">[storage]</h2>
+
+<p>A password to encrypt the message history kept on your computer, from the first of <code>password_cmd</code>, <code>password</code> and your system's keyring that has one. See <a href="encryption.html#storage">Encryption</a>.</p>
+
+<div class="opt" id="storage.password_cmd">
+<h3><a href="#storage.password_cmd">password_cmd</a></h3>
+<p class="meta">string</p>
+<p>A shell command printing the password.
+
+</div>
+<div class="opt" id="storage.password">
+<h3><a href="#storage.password">password</a></h3>
+<p class="meta">string</p>
+<p>The password itself, in plain text: prefer
+password_cmd or the keyring.
+
+</div>
+
+
+<h2 id="keybinds">[keybinds]</h2>
+<p>Changes keys, by name: see <a href="keys.html#rebind">Keys</a> for every name and its default.</p>
+<pre><code>[keybinds]
+call_menu = "ctrl+g"
+message_up = ["ctrl+k", "up"]</code></pre>
+
+<h2 id="theme">[theme]</h2>
+<p>Colors. By default kage uses your terminal's own: its foreground, background and 16-color palette, so a terminal theme (base16, Stylix, ...) carries over. A preset replaces those, and each color below overrides the preset's: give a <code>"#rrggbb"</code> hex value, or a terminal palette number, <code>"0"</code> to <code>"15"</code>.</p>
+<pre><code>[theme]
+preset = "tokyonight"
+border_a = "#ff9e64"</code></pre>
+<div class="opt" id="theme.preset">
+<h3><a href="#theme.preset">preset</a></h3>
+<p class="meta">string · default <code>&#34;terminal&#34;</code></p>
+<p>The theme the other fields override: &quot;terminal&quot; (the
+default, the terminal&apos;s own colors) or &quot;tokyonight&quot;.
+
+</div>
+<div class="scroll">
+<table>
+<tr><th>Color</th><th>Used for</th><th>terminal</th><th>tokyonight</th></tr>
+<tr id="theme.app_bg"><td><code>app_bg</code></td><td>The background, also the text on accent-colored buttons.</td><td>—</td><td><span class="swatch" style="background: #1a1b26"></span><code>#1a1b26</code></td></tr>
+<tr id="theme.panel_edge"><td><code>panel_edge</code></td><td>The account row&#39;s background.</td><td>—</td><td><span class="swatch" style="background: #292e42"></span><code>#292e42</code></td></tr>
+<tr id="theme.them_fg"><td><code>them_fg</code></td><td>The main text.</td><td>—</td><td><span class="swatch" style="background: #c0caf5"></span><code>#c0caf5</code></td></tr>
+<tr id="theme.text_muted"><td><code>text_muted</code></td><td>Secondary text: previews, hints, inactive items.</td><td><code>7</code></td><td><span class="swatch" style="background: #a9b1d6"></span><code>#a9b1d6</code></td></tr>
+<tr id="theme.time"><td><code>time</code></td><td>Message timestamps.</td><td><code>8</code></td><td><span class="swatch" style="background: #565f89"></span><code>#565f89</code></td></tr>
+<tr id="theme.border_d"><td><code>border_d</code></td><td>Borders and separators, and buttons.</td><td><code>8</code></td><td><span class="swatch" style="background: #3b4261"></span><code>#3b4261</code></td></tr>
+<tr id="theme.border_a"><td><code>border_a</code></td><td>The focused or selected item&#39;s border, and titles.</td><td><code>1</code></td><td><span class="swatch" style="background: #f7768e"></span><code>#f7768e</code></td></tr>
+<tr id="theme.accent_cyan"><td><code>accent_cyan</code></td><td>The accent: the cursor in menus, hovered items.</td><td><code>6</code></td><td><span class="swatch" style="background: #7dcfff"></span><code>#7dcfff</code></td></tr>
+<tr id="theme.reply_fg"><td><code>reply_fg</code></td><td>Quoted replies, and directories in the file picker.</td><td><code>6</code></td><td><span class="swatch" style="background: #73daca"></span><code>#73daca</code></td></tr>
+<tr id="theme.popup_danger"><td><code>popup_danger</code></td><td>Errors and destructive actions.</td><td><code>1</code></td><td><span class="swatch" style="background: #f7768e"></span><code>#f7768e</code></td></tr>
+<tr id="theme.filter_match"><td><code>filter_match</code></td><td>The matched part of a filtered chat&#39;s name.</td><td><code>3</code></td><td><span class="swatch" style="background: #e0af68"></span><code>#e0af68</code></td></tr>
+<tr id="theme.nick_me"><td><code>nick_me</code></td><td>Your name in chats.</td><td><code>6</code></td><td><span class="swatch" style="background: #7dcfff"></span><code>#7dcfff</code></td></tr>
+<tr id="theme.nick_them"><td><code>nick_them</code></td><td>Other people&#39;s names, and mentions of you.</td><td><code>5</code></td><td><span class="swatch" style="background: #bb9af7"></span><code>#bb9af7</code></td></tr>
+<tr id="theme.status_fg"><td><code>status_fg</code></td><td>The account row&#39;s text.</td><td>—</td><td><span class="swatch" style="background: #9ece6a"></span><code>#9ece6a</code></td></tr>
+<tr id="theme.notice_bg"><td><code>notice_bg</code></td><td>The background of notices.</td><td>—</td><td><span class="swatch" style="background: #292e42"></span><code>#292e42</code></td></tr>
+<tr id="theme.notice_fg"><td><code>notice_fg</code></td><td>The text of notices.</td><td>—</td><td><span class="swatch" style="background: #c0caf5"></span><code>#c0caf5</code></td></tr>
+</table>
+</div>
+<p>In the <code>terminal</code> preset, a number is a color of your terminal's palette, and — is its own foreground or background.</p>
+
+</main>
+<footer>
+<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
+</footer>
+</body>
+</html>

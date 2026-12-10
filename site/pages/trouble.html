@@ -1,0 +1,19 @@
+<h1>Troubleshooting</h1>
+
+<h2>Look at the log</h2>
+<p>kage writes problems to <code>~/.config/kage/debug.log</code>. For more detail, turn on {{opt "debug"}}, or start it with <code>--debug</code>, then restart the background service ({{cmd "daemon stop"}}, then <code>kage</code>). <code>--debug-xml</code> also logs everything sent to and from the server, messages included, for when kage and another client don't understand each other.</p>
+
+<h2>A contact can't read my messages</h2>
+<p>Their client may not speak the encryption the chat uses. Most clients have OMEMO v1; try it from the chat's menu, under <em>Encryption</em>. If they have no encryption at all, the only choice left is none.</p>
+
+<h2>Messages from a contact can't be decrypted</h2>
+<p>Usually their client hasn't seen your device yet, or used an old one. Ask them to send again; it helps when they open your chat, so their client fetches your devices. If you used kage or another client on a device that no longer exists, remove it from your account's menu, under <em>OMEMO devices</em>.</p>
+
+<h2>A key does nothing</h2>
+<p>Terminals don't pass on every key: <kbd>ctrl</kbd>+<kbd>shift</kbd> combinations need the Kitty keyboard protocol, and terminal multiplexers like tmux can swallow some keys. Every action is also in a menu; or bind it to another key, see <a href="keys.html#rebind">Keys</a>.</p>
+
+<h2>Icons show as boxes</h2>
+<p>Your font lacks them. Use a font with Nerd Font icons, or set {{opt "icons_disabled"}}.</p>
+
+<h2>Something else</h2>
+<p>Report it on the <a href="https://github.com/jim-ww/kage/issues">issue tracker</a>, with what you did, what happened, and the relevant lines of the log.</p>

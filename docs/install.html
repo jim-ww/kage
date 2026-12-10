@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install · kage</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
+<nav>
+<ul>
+<li><a href="install.html" aria-current="page">Install</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="how.html">How it works</a></li>
+<li><a href="encryption.html">Encryption</a></li>
+<li><a href="groups.html">Group chats</a></li>
+<li><a href="calls.html">Calls</a></li>
+<li><a href="keys.html">Keys</a></li>
+<li><a href="config.html">Configuration</a></li>
+<li><a href="cli.html">Command line</a></li>
+<li><a href="trouble.html">Troubleshooting</a></li>
+</ul>
+</nav>
+</header>
+<main>
+<h1>Install</h1>
+<p>kage runs on Linux.</p>
+
+<h2>Prebuilt binaries</h2>
+<p>Each <a href="https://github.com/jim-ww/kage/releases">release</a> has binaries to download.</p>
+
+<h2>With Go</h2>
+<pre><code>go install github.com/jim-ww/kage@latest</code></pre>
+<p>Needs a recent Go, and a C compiler with ALSA's headers for calls (without them, kage still builds, without calls).</p>
+
+<h2>With Nix</h2>
+<p>Try it without installing:</p>
+<pre><code>nix run github:jim-ww/kage</code></pre>
+<p>Or add the flake to your system:</p>
+<pre><code>inputs.kage.url = "github:jim-ww/kage";
+# environment.systemPackages = [ inputs.kage.packages.${system}.default ];</code></pre>
+
+<h3>Home Manager</h3>
+<p>The flake's Home Manager module writes the <a href="config.html">configuration</a> for you; <code>settings</code> takes the same keys as the config file.</p>
+<pre><code>home-manager.sharedModules = [ inputs.kage.homeManagerModules.default ];
+
+programs.kage = {
+  enable = true;
+  settings = {
+    storage.password_cmd = "cat /path/to/password-file";
+    mouse_disabled = true;
+  };
+  accounts = [
+    {
+      jidFile = config.sops.secrets.kage-jid.path;
+      passwordFile = config.sops.secrets.kage-password.path;
+    }
+  ];
+};</code></pre>
+
+<h2>Optional programs</h2>
+<p>kage uses these when they're installed, and works without them:</p>
+<table>
+<tr><th>Program</th><th>For</th></tr>
+<tr><td><code>gpg</code></td><td><a href="encryption.html#gpg">GPG encryption</a></td></tr>
+<tr><td><code>notify-send</code> (libnotify)</td><td>desktop notifications</td></tr>
+<tr><td><code>wl-clipboard</code> or <code>xclip</code></td><td>pasting pictures into a chat</td></tr>
+<tr><td><code>mpv</code></td><td>showing the other side's video in a call</td></tr>
+<tr><td><code>ffmpeg</code></td><td>your camera in a call</td></tr>
+<tr><td><code>gpu-screen-recorder</code> or <code>wf-recorder</code></td><td>sharing your screen (see <a href="config.html#screen_recorder"><code>screen_recorder</code></a>)</td></tr>
+<tr><td>PipeWire</td><td>sharing your desktop's sound with your screen</td></tr>
+</table>
+
+</main>
+<footer>
+<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
+</footer>
+</body>
+</html>

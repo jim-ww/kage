@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calls · kage</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
+<nav>
+<ul>
+<li><a href="install.html">Install</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="how.html">How it works</a></li>
+<li><a href="encryption.html">Encryption</a></li>
+<li><a href="groups.html">Group chats</a></li>
+<li><a href="calls.html" aria-current="page">Calls</a></li>
+<li><a href="keys.html">Keys</a></li>
+<li><a href="config.html">Configuration</a></li>
+<li><a href="cli.html">Command line</a></li>
+<li><a href="trouble.html">Troubleshooting</a></li>
+</ul>
+</nav>
+</header>
+<main>
+<h1>Calls</h1>
+<p>Voice and video calls work with other XMPP clients that do calls (Conversations, Dino, Monal, ...). Everything for calls is in the call menu, <a class="key" href="keys.html#call_menu"><kbd>ctrl+g</kbd></a> in a chat: call, answer, mute, camera, share your screen, hang up. While a call is up, a bar at the top shows it, with its keys.</p>
+
+<h2>Video</h2>
+<p>The other side's video opens in a window of its own, played by <code>mpv</code>. Your camera is read with <code>ffmpeg</code>; <a href="config.html#video_quality"><code>video_quality</code></a> sets how much bandwidth your video takes, and can also be changed from the call menu during a call.</p>
+
+<h2>Sharing your screen</h2>
+<p>kage records the screen with <a href="config.html#screen_recorder"><code>screen_recorder</code></a>: <code>gpu-screen-recorder</code> or <code>wf-recorder</code>. With PipeWire, the sound your other programs play can go along with it; kage's own sound, the call, is left out so the other side doesn't hear itself.</p>
+<p><a href="config.html#video_args"><code>video_args</code></a> passes your own options to the capture programs, for a camera that needs a particular format, or a different frame rate.</p>
+
+<h2>Sound</h2>
+<p>Pick the microphone and speakers from the call menu, under <em>Audio devices</em>; kage remembers them.</p>
+
+<h2>When a call doesn't connect</h2>
+<p>Calls go directly between the two of you: kage asks a public STUN server how you're seen from outside, and the two sides try every route they find. That gets through most home routers. It doesn't use relays (TURN) yet, so between two strict networks, such as some mobile or office ones, a call may ring and never connect.</p>
+
+</main>
+<footer>
+<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
+</footer>
+</body>
+</html>

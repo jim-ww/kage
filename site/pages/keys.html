@@ -1,0 +1,22 @@
+<h1>Keys</h1>
+<p>A few keys do most things: {{key "switch"}} moves between panes, arrows or <kbd>j</kbd>/<kbd>k</kbd> move in them, {{key "select_send"}} opens or sends, {{key "back"}} goes back. Everything else is in a menu, and every menu item shows the letter that picks it. {{key "help"}} lists these keys inside kage.</p>
+<p>In a chat, <kbd>↑</kbd> with nothing typed selects the last message; then plain letters act on it, as its menu shows.</p>
+
+<h2 id="rebind">Changing them</h2>
+<p>Any key below can be changed in the config file's <code>[keybinds]</code> table, by the name in the last column. Give a key, or a list of keys:</p>
+<pre><code>[keybinds]
+call_menu = "ctrl+g"
+message_up = ["ctrl+k", "up"]</code></pre>
+<p>Keys are written as kage sees them: <code>a</code>, <code>ctrl+a</code>, <code>alt+a</code>, <code>enter</code>, <code>esc</code>, <code>tab</code>, <code>up</code>, <code>pgdown</code>, .... Combinations with both <kbd>ctrl</kbd> and <kbd>shift</kbd> only reach kage in terminals with the Kitty keyboard protocol (kitty, foot, WezTerm, Ghostty, Alacritty, ...); elsewhere, bind those actions to something else.</p>
+
+{{range .Keys}}
+<h2 id="{{slug .Where}}">{{.Where}}</h2>
+<div class="scroll">
+<table>
+<tr><th>Keys</th><th>Does</th><th>Name</th></tr>
+{{- range .Keys}}
+<tr id="{{.Name}}"><td>{{range $i, $k := .Keys}}{{if $i}} {{end}}<kbd>{{$k}}</kbd>{{end}}</td><td>{{.Desc}}</td><td><code>{{.Name}}</code></td></tr>
+{{- end}}
+</table>
+</div>
+{{end}}

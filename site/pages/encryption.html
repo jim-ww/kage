@@ -1,0 +1,20 @@
+<h1>Encryption</h1>
+<p>Messages are end-to-end encrypted: your server and theirs pass them on but can't read them. Each chat has its own setting, picked from its menu under <em>Encryption</em>; new chats start with {{opt "default_encryption_mode"}}.</p>
+
+<h2 id="omemo">OMEMO</h2>
+<p>The default, and what most XMPP clients use (Conversations, Monal, Gajim, Dino, ...). Every device you use kage or another client on has its own key, and messages are encrypted for each of your contact's devices and each of your own, so they can be read wherever you're signed in.</p>
+<p>OMEMO comes in two versions that don't understand each other: <code>omemo-v1</code>, which nearly every client speaks, and <code>omemo-v2</code>, newer and less common. Use v1 unless both of you have v2.</p>
+<p>Your account's menu, under <em>OMEMO devices</em>, lists the devices published for your account and removes old ones that no longer exist.</p>
+<div class="note">
+<p>kage trusts every device a contact publishes, without asking you to check its fingerprint. Someone who takes over their account, or their server, could add a device of their own.</p>
+</div>
+
+<h2 id="gpg">GPG</h2>
+<p>Instead of OMEMO, a chat can use GPG (XEP-0373), with your usual GPG keys. kage runs your system's <code>gpg</code>, so it uses your keyring and gpg-agent. Set your own key with {{opt "accounts.gpg_key_id"}}; your contact's is found from what they publish, or set with {{opt "accounts.gpg_peers"}}. When the agent needs your passphrase, kage asks for it in the window.</p>
+<p>GPG encrypts for one key, not per device, and few clients support it; it suits contacts who already use it. {{opt "gpg_disabled"}} turns it off.</p>
+
+<h2 id="none">None</h2>
+<p>Messages go as they are, readable by both servers. Some contacts' clients have no encryption at all; this is what's left for them.</p>
+
+<h2 id="storage">Your own copy</h2>
+<p>History is kept on your computer to show it without asking the server. It can be encrypted there too, under a password from {{opt "storage.password_cmd"}}, {{opt "storage.password"}} or your keyring; change it from your account's menu, under <em>Storage password</em>. Without a password, history is stored as is.</p>

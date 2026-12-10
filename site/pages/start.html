@@ -1,0 +1,31 @@
+<h1>Getting started</h1>
+
+<h2>Add an account</h2>
+<p>Run <code>kage</code>. The first time, it opens a form to add an account: sign in to one you have, or register a new one on a server that allows it. kage saves it to the <a href="config.html">config file</a>, and the password to your system's keyring when there is one, so this happens once.</p>
+<p>You can also write the account into the config file yourself before starting:</p>
+<pre><code>[[accounts]]
+jid = "you@example.com"
+password_cmd = "pass show xmpp/you"</code></pre>
+<p>kage gets each password from the first of these that's set: {{opt "accounts.password_cmd"}}, a command printing it (for a password manager); {{opt "accounts.password"}}, written in the file; or your system's keyring, under the service <code>kage</code> and the account's JID.</p>
+<p>More accounts are added from the accounts pane ({{key "add_account"}}).</p>
+
+<h2>Find your way around</h2>
+<p>The screen has the list of chats on the left and the open chat on the right, with your accounts on top. A handful of keys do most things:</p>
+<table>
+<tr><th>Key</th><th>Does</th></tr>
+<tr><td>{{key "switch"}}</td><td>move to the next pane</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>k</kbd> <kbd>j</kbd></td><td>move up and down a list</td></tr>
+<tr><td>{{key "select_send"}}</td><td>open what's selected, or send your message</td></tr>
+<tr><td>{{key "back"}}</td><td>go back</td></tr>
+<tr><td>{{key "help"}}</td><td>show every key</td></tr>
+</table>
+<p>In a chat, <kbd>↑</kbd> with nothing typed selects the last message; keep moving to pick another, and act on it with a letter: reply, edit, react, copy, open what it links to.</p>
+<p>Everything else is in menus. Each thing has one: your account ({{key "account_menu"}}), a chat ({{key "chat_menu"}} in the list), a message, a call ({{key "call_menu"}}). Every item in a menu shows the letter that picks it.</p>
+<p>The mouse works too: click to select or open, right-click for a thing's menu, scroll to move through history. Hints at the bottom of the screen show the keys for what you're looking at. See <a href="keys.html">Keys</a> for the full list, and how to change them.</p>
+
+<h2>Start a chat</h2>
+<p>Add someone from your account's menu, under <em>Contacts</em>: give their address (like <code>friend@example.org</code>) and they'll be asked to accept you. Their chat appears in the list; open it and write.</p>
+<p>To join a group chat, see <a href="groups.html">Group chats</a>.</p>
+
+<h2>Close it</h2>
+<p>{{key "quit"}} closes kage's window. Your accounts stay connected in the background, so messages still arrive and notify you; open <code>kage</code> again to read them. See <a href="how.html">How it works</a> for why, and how to stop it.</p>

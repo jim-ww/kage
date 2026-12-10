@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command line · kage</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
+<nav>
+<ul>
+<li><a href="install.html">Install</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="how.html">How it works</a></li>
+<li><a href="encryption.html">Encryption</a></li>
+<li><a href="groups.html">Group chats</a></li>
+<li><a href="calls.html">Calls</a></li>
+<li><a href="keys.html">Keys</a></li>
+<li><a href="config.html">Configuration</a></li>
+<li><a href="cli.html" aria-current="page">Command line</a></li>
+<li><a href="trouble.html">Troubleshooting</a></li>
+</ul>
+</nav>
+</header>
+<main>
+<h1>Command line</h1>
+<p>Run <code>kage</code> with nothing else to open it. The rest is for scripts and the occasional fix.</p>
+
+
+<h2 id="global">Flags for every command</h2>
+<table>
+<tr><td><code>-c, --config file</code></td><td>the config file to use, in place of ~/.config/kage/config.toml</td></tr>
+<tr><td><code>--debug</code></td><td>log in detail to ~/.config/kage/debug.log, like config.toml&#39;s debug = true or the KAGE_DEBUG environment variable</td></tr>
+<tr><td><code>--debug-xml</code></td><td>log everything sent to and received from the server to ~/.config/kage/xml.log, messages included, for when kage and another client don&#39;t understand each other</td></tr>
+</table>
+
+
+
+<div class="opt" id="kage">
+<h3><a href="#kage">kage</a></h3>
+<p>Open kage, starting its background service if it isn&#39;t running</p>
+
+
+</div>
+
+<div class="opt" id="kage-daemon">
+<h3><a href="#kage-daemon">kage daemon</a></h3>
+<p>Control kage&#39;s background service</p>
+
+
+</div>
+
+<div class="opt" id="kage-daemon-start">
+<h3><a href="#kage-daemon-start">kage daemon start</a></h3>
+<p>Start the background service if it isn&#39;t already running</p>
+
+
+</div>
+
+<div class="opt" id="kage-daemon-status">
+<h3><a href="#kage-daemon-status">kage daemon status</a></h3>
+<p>Report whether the background service is running</p>
+
+
+</div>
+
+<div class="opt" id="kage-daemon-stop">
+<h3><a href="#kage-daemon-stop">kage daemon stop</a></h3>
+<p>Stop the running background service</p>
+
+
+</div>
+
+<div class="opt" id="kage-export">
+<h3><a href="#kage-export">kage export &lt;output.json&gt; [flags]</a></h3>
+<p>Export message history to a JSON file</p>
+
+
+<table>
+<tr><td><code>--account stringArray</code></td><td>only export this account&#39;s messages (bare JID; repeatable). Default: every configured account</td></tr>
+<tr><td><code>--jid stringArray</code></td><td>only export chats with this peer (bare JID; repeatable). Default: every chat</td></tr>
+</table>
+
+</div>
+
+<div class="opt" id="kage-import">
+<h3><a href="#kage-import">kage import &lt;input.json&gt; [flags]</a></h3>
+<p>Import a previously exported message history</p>
+
+
+<table>
+<tr><td><code>--map stringArray</code></td><td>reassign messages from one account to another on import, as from=to (bare JIDs; repeatable). Messages from accounts not named here import under their original account</td></tr>
+</table>
+
+</div>
+
+
+</main>
+<footer>
+<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
+</footer>
+</body>
+</html>

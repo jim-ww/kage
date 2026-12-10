@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started · kage</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
+<nav>
+<ul>
+<li><a href="install.html">Install</a></li>
+<li><a href="start.html" aria-current="page">Getting started</a></li>
+<li><a href="how.html">How it works</a></li>
+<li><a href="encryption.html">Encryption</a></li>
+<li><a href="groups.html">Group chats</a></li>
+<li><a href="calls.html">Calls</a></li>
+<li><a href="keys.html">Keys</a></li>
+<li><a href="config.html">Configuration</a></li>
+<li><a href="cli.html">Command line</a></li>
+<li><a href="trouble.html">Troubleshooting</a></li>
+</ul>
+</nav>
+</header>
+<main>
+<h1>Getting started</h1>
+
+<h2>Add an account</h2>
+<p>Run <code>kage</code>. The first time, it opens a form to add an account: sign in to one you have, or register a new one on a server that allows it. kage saves it to the <a href="config.html">config file</a>, and the password to your system's keyring when there is one, so this happens once.</p>
+<p>You can also write the account into the config file yourself before starting:</p>
+<pre><code>[[accounts]]
+jid = "you@example.com"
+password_cmd = "pass show xmpp/you"</code></pre>
+<p>kage gets each password from the first of these that's set: <a href="config.html#accounts.password_cmd"><code>password_cmd</code></a>, a command printing it (for a password manager); <a href="config.html#accounts.password"><code>password</code></a>, written in the file; or your system's keyring, under the service <code>kage</code> and the account's JID.</p>
+<p>More accounts are added from the accounts pane (<a class="key" href="keys.html#add_account"><kbd>a</kbd></a>).</p>
+
+<h2>Find your way around</h2>
+<p>The screen has the list of chats on the left and the open chat on the right, with your accounts on top. A handful of keys do most things:</p>
+<table>
+<tr><th>Key</th><th>Does</th></tr>
+<tr><td><a class="key" href="keys.html#switch"><kbd>tab</kbd></a></td><td>move to the next pane</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>k</kbd> <kbd>j</kbd></td><td>move up and down a list</td></tr>
+<tr><td><a class="key" href="keys.html#select_send"><kbd>enter</kbd></a></td><td>open what's selected, or send your message</td></tr>
+<tr><td><a class="key" href="keys.html#back"><kbd>esc</kbd></a></td><td>go back</td></tr>
+<tr><td><a class="key" href="keys.html#help"><kbd>ctrl+h</kbd></a></td><td>show every key</td></tr>
+</table>
+<p>In a chat, <kbd>↑</kbd> with nothing typed selects the last message; keep moving to pick another, and act on it with a letter: reply, edit, react, copy, open what it links to.</p>
+<p>Everything else is in menus. Each thing has one: your account (<a class="key" href="keys.html#account_menu"><kbd>ctrl+a</kbd></a>), a chat (<a class="key" href="keys.html#chat_menu"><kbd>m</kbd></a> in the list), a message, a call (<a class="key" href="keys.html#call_menu"><kbd>ctrl+g</kbd></a>). Every item in a menu shows the letter that picks it.</p>
+<p>The mouse works too: click to select or open, right-click for a thing's menu, scroll to move through history. Hints at the bottom of the screen show the keys for what you're looking at. See <a href="keys.html">Keys</a> for the full list, and how to change them.</p>
+
+<h2>Start a chat</h2>
+<p>Add someone from your account's menu, under <em>Contacts</em>: give their address (like <code>friend@example.org</code>) and they'll be asked to accept you. Their chat appears in the list; open it and write.</p>
+<p>To join a group chat, see <a href="groups.html">Group chats</a>.</p>
+
+<h2>Close it</h2>
+<p><a class="key" href="keys.html#quit"><kbd>q</kbd></a> closes kage's window. Your accounts stay connected in the background, so messages still arrive and notify you; open <code>kage</code> again to read them. See <a href="how.html">How it works</a> for why, and how to stop it.</p>
+
+</main>
+<footer>
+<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
+</footer>
+</body>
+</html>

@@ -39,58 +39,11 @@ inputs.kage.url = "github:jim-ww/kage";
 # environment.systemPackages = [ inputs.kage.packages.${system}.default ];
 ```
 
-## Usage
+## Documentation
 
-```sh
-kage                  # launch the TUI (opens the add-account form on first run)
-kage export           # export accounts/data
-kage import           # import accounts/data
-kage daemon           # manage the background service
-kage --config <path>  # use a specific config file
-kage --debug          # debug logging to <config dir>/kage/debug.log
-```
+**[jim-ww.github.io/kage](https://jim-ww.github.io/kage/)**: getting started, encryption, group chats, calls, every key and every config option ([config.example.toml](config.example.toml) has them all too).
 
-## Configuration
-
-kage reads a TOML config (see [config.example.toml](config.example.toml) for every option, fully commented) from the default OS config directory unless `--config` is given. At minimum you need one account:
-
-```toml
-[[accounts]]
-jid = "user@example.com"
-password_cmd = "pass show xmpp/user"
-```
-
-Passwords (account and local storage) resolve in order: OS keyring → `password_cmd` → plaintext `password`.
-
-### Home Manager (flakes)
-
-```nix
-inputs.kage.url = "github:jim-ww/kage";
-# home-manager.sharedModules = [ inputs.kage.homeManagerModules.default ];
-
-programs.kage = {
-  enable = true;
-  settings = {
-    storage.password_cmd = "cat /path/to/password-file"; # local DB encryption password
-    mouse_disabled = true;
-  };
-  accounts = [
-    {
-      jidFile = config.sops.secrets.kage-jid.path;
-      passwordFile = config.sops.secrets.kage-password.path;
-    }
-  ];
-};
-```
-
-Accounts can also be set directly under `settings.accounts` (same shape as `[[accounts]]` in config.toml) instead of the `accounts` option.
-
-## Optional dependencies
-
-- `mpv` — playing video (video calls)
-- `gpu-screen-recorder` (or `wf-recorder`, see `screen_recorder` option) — screen sharing in calls
-- `libnotify` — desktop notifications
-- `wl-clipboard` / `xclip` — pasting images into chat
+The site is built from the code: `go generate .` rewrites `docs/` and `config.example.toml` from `site/`, and `go test .` fails when they're out of date.
 
 ## Support the project
 

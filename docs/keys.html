@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keys · kage</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="24" height="24">kage</a>
+<nav>
+<ul>
+<li><a href="install.html">Install</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="how.html">How it works</a></li>
+<li><a href="encryption.html">Encryption</a></li>
+<li><a href="groups.html">Group chats</a></li>
+<li><a href="calls.html">Calls</a></li>
+<li><a href="keys.html" aria-current="page">Keys</a></li>
+<li><a href="config.html">Configuration</a></li>
+<li><a href="cli.html">Command line</a></li>
+<li><a href="trouble.html">Troubleshooting</a></li>
+</ul>
+</nav>
+</header>
+<main>
+<h1>Keys</h1>
+<p>A few keys do most things: <a class="key" href="keys.html#switch"><kbd>tab</kbd></a> moves between panes, arrows or <kbd>j</kbd>/<kbd>k</kbd> move in them, <a class="key" href="keys.html#select_send"><kbd>enter</kbd></a> opens or sends, <a class="key" href="keys.html#back"><kbd>esc</kbd></a> goes back. Everything else is in a menu, and every menu item shows the letter that picks it. <a class="key" href="keys.html#help"><kbd>ctrl+h</kbd></a> lists these keys inside kage.</p>
+<p>In a chat, <kbd>↑</kbd> with nothing typed selects the last message; then plain letters act on it, as its menu shows.</p>
+
+<h2 id="rebind">Changing them</h2>
+<p>Any key below can be changed in the config file's <code>[keybinds]</code> table, by the name in the last column. Give a key, or a list of keys:</p>
+<pre><code>[keybinds]
+call_menu = "ctrl+g"
+message_up = ["ctrl+k", "up"]</code></pre>
+<p>Keys are written as kage sees them: <code>a</code>, <code>ctrl+a</code>, <code>alt+a</code>, <code>enter</code>, <code>esc</code>, <code>tab</code>, <code>up</code>, <code>pgdown</code>, .... Combinations with both <kbd>ctrl</kbd> and <kbd>shift</kbd> only reach kage in terminals with the Kitty keyboard protocol (kitty, foot, WezTerm, Ghostty, Alacritty, ...); elsewhere, bind those actions to something else.</p>
+
+
+<h2 id="everywhere">Everywhere</h2>
+<div class="scroll">
+<table>
+<tr><th>Keys</th><th>Does</th><th>Name</th></tr>
+<tr id="quit"><td><kbd>q</kbd> <kbd>ctrl&#43;c</kbd></td><td>quit kage (the background service keeps running)</td><td><code>quit</code></td></tr>
+<tr id="back"><td><kbd>esc</kbd></td><td>go back: close a screen, menu or prompt, or leave the chat</td><td><code>back</code></td></tr>
+<tr id="switch"><td><kbd>tab</kbd></td><td>move focus to the next pane</td><td><code>switch</code></td></tr>
+<tr id="help"><td><kbd>ctrl&#43;h</kbd></td><td>show every key binding</td><td><code>help</code></td></tr>
+<tr id="account_menu"><td><kbd>ctrl&#43;a</kbd></td><td>the current account&#39;s menu</td><td><code>account_menu</code></td></tr>
+<tr id="focus_chats"><td><kbd>ctrl&#43;\</kbd></td><td>focus the chat list</td><td><code>focus_chats</code></td></tr>
+<tr id="toggle_sidebar"><td><kbd>ctrl&#43;shift&#43;\</kbd></td><td>show or hide the chat list</td><td><code>toggle_sidebar</code></td></tr>
+</table>
+</div>
+
+<h2 id="chat-list">Chat list</h2>
+<div class="scroll">
+<table>
+<tr><th>Keys</th><th>Does</th><th>Name</th></tr>
+<tr id="chat_open"><td><kbd>l</kbd> <kbd>right</kbd></td><td>open the selected chat</td><td><code>chat_open</code></td></tr>
+<tr id="select_send"><td><kbd>enter</kbd></td><td>select; in a chat, send the message being written</td><td><code>select_send</code></td></tr>
+<tr id="chat_menu"><td><kbd>m</kbd></td><td>the selected chat&#39;s menu</td><td><code>chat_menu</code></td></tr>
+<tr id="rename_chat"><td><kbd>r</kbd></td><td>rename the selected chat</td><td><code>rename_chat</code></td></tr>
+<tr id="pin_chat"><td><kbd>p</kbd></td><td>pin or unpin the selected chat</td><td><code>pin_chat</code></td></tr>
+<tr id="hide_chat"><td><kbd>h</kbd></td><td>hide the selected chat</td><td><code>hide_chat</code></td></tr>
+</table>
+</div>
+
+<h2 id="accounts">Accounts</h2>
+<div class="scroll">
+<table>
+<tr><th>Keys</th><th>Does</th><th>Name</th></tr>
+<tr id="add_account"><td><kbd>a</kbd></td><td>add an account (accounts pane)</td><td><code>add_account</code></td></tr>
+<tr id="contacts"><td><kbd>c</kbd></td><td>manage contacts (accounts pane)</td><td><code>contacts</code></td></tr>
+<tr id="omemo_devices"><td><kbd>u</kbd></td><td>the account&#39;s OMEMO devices (accounts pane)</td><td><code>omemo_devices</code></td></tr>
+<tr id="avatar_menu"><td><kbd>v</kbd></td><td>set or remove the account&#39;s avatar (accounts pane)</td><td><code>avatar_menu</code></td></tr>
+</table>
+</div>
+
+<h2 id="messages">Messages</h2>
+<div class="scroll">
+<table>
+<tr><th>Keys</th><th>Does</th><th>Name</th></tr>
+<tr id="message_up"><td><kbd>ctrl&#43;k</kbd> <kbd>up</kbd></td><td>select the previous message</td><td><code>message_up</code></td></tr>
+<tr id="message_down"><td><kbd>ctrl&#43;j</kbd> <kbd>down</kbd></td><td>select the next message</td><td><code>message_down</code></td></tr>
+<tr id="half_page_up"><td><kbd>ctrl&#43;u</kbd></td><td>move up half a page of messages</td><td><code>half_page_up</code></td></tr>
+<tr id="half_page_down"><td><kbd>ctrl&#43;d</kbd></td><td>move down half a page of messages</td><td><code>half_page_down</code></td></tr>
+<tr id="jump_latest"><td><kbd>ctrl&#43;end</kbd></td><td>jump to the latest message</td><td><code>jump_latest</code></td></tr>
+<tr id="search"><td><kbd>ctrl&#43;/</kbd> <kbd>ctrl&#43;_</kbd> <kbd>ctrl&#43;shift&#43;/</kbd></td><td>search the open chat</td><td><code>search</code></td></tr>
+<tr id="reply"><td><kbd>ctrl&#43;r</kbd></td><td>reply to the selected message</td><td><code>reply</code></td></tr>
+<tr id="edit"><td><kbd>ctrl&#43;e</kbd></td><td>edit your last message</td><td><code>edit</code></td></tr>
+<tr id="delete"><td><kbd>ctrl&#43;shift&#43;d</kbd></td><td>delete the selected message</td><td><code>delete</code></td></tr>
+<tr id="retry"><td><kbd>ctrl&#43;shift&#43;t</kbd></td><td>resend a message that failed to send</td><td><code>retry</code></td></tr>
+<tr id="react"><td><kbd>ctrl&#43;t</kbd></td><td>react to the selected message</td><td><code>react</code></td></tr>
+<tr id="yank"><td><kbd>ctrl&#43;y</kbd></td><td>copy the selected message</td><td><code>yank</code></td></tr>
+<tr id="info"><td><kbd>ctrl&#43;i</kbd></td><td>details of the selected message</td><td><code>info</code></td></tr>
+<tr id="expand"><td><kbd>ctrl&#43;x</kbd></td><td>expand or collapse a long message</td><td><code>expand</code></td></tr>
+<tr id="open"><td><kbd>ctrl&#43;o</kbd></td><td>open the selected message&#39;s links and attachments</td><td><code>open</code></td></tr>
+<tr id="save"><td><kbd>ctrl&#43;s</kbd></td><td>save the selected message&#39;s links and attachments</td><td><code>save</code></td></tr>
+<tr id="save_as"><td><kbd>ctrl&#43;shift&#43;s</kbd></td><td>save them, asking where first</td><td><code>save_as</code></td></tr>
+</table>
+</div>
+
+<h2 id="message-box">Message box</h2>
+<div class="scroll">
+<table>
+<tr><th>Keys</th><th>Does</th><th>Name</th></tr>
+<tr id="attach_file"><td><kbd>ctrl&#43;f</kbd></td><td>attach a file</td><td><code>attach_file</code></td></tr>
+<tr id="paste_image"><td><kbd>ctrl&#43;p</kbd></td><td>attach the image on the clipboard</td><td><code>paste_image</code></td></tr>
+<tr id="remove_attachment"><td><kbd>backspace</kbd></td><td>drop the selected attachment from the message being written</td><td><code>remove_attachment</code></td></tr>
+</table>
+</div>
+
+<h2 id="file-picker">File picker</h2>
+<div class="scroll">
+<table>
+<tr><th>Keys</th><th>Does</th><th>Name</th></tr>
+<tr id="sort_file_picker"><td><kbd>ctrl&#43;s</kbd></td><td>change the file picker&#39;s sort order</td><td><code>sort_file_picker</code></td></tr>
+</table>
+</div>
+
+<h2 id="messages">Messages</h2>
+<div class="scroll">
+<table>
+<tr><th>Keys</th><th>Does</th><th>Name</th></tr>
+<tr id="call_menu"><td><kbd>ctrl&#43;g</kbd></td><td>the call menu: call, answer, mute, video, hang up</td><td><code>call_menu</code></td></tr>
+</table>
+</div>
+
+<h2 id="message-box">Message box</h2>
+<div class="scroll">
+<table>
+<tr><th>Keys</th><th>Does</th><th>Name</th></tr>
+<tr id="expand_input"><td><kbd>ctrl&#43;`</kbd></td><td>grow or shrink the message box</td><td><code>expand_input</code></td></tr>
+<tr id="erase_draft"><td><kbd>ctrl&#43;shift&#43;e</kbd></td><td>erase the message being written</td><td><code>erase_draft</code></td></tr>
+<tr id="copy_draft"><td><kbd>ctrl&#43;shift&#43;y</kbd></td><td>copy the message being written</td><td><code>copy_draft</code></td></tr>
+<tr id="undo"><td><kbd>ctrl&#43;z</kbd></td><td>undo a change to the message being written</td><td><code>undo</code></td></tr>
+<tr id="redo"><td><kbd>ctrl&#43;shift&#43;z</kbd></td><td>redo it</td><td><code>redo</code></td></tr>
+</table>
+</div>
+
+<h2 id="questions">Questions</h2>
+<div class="scroll">
+<table>
+<tr><th>Keys</th><th>Does</th><th>Name</th></tr>
+<tr id="confirm_yes"><td><kbd>y</kbd></td><td>answer yes to a question</td><td><code>confirm_yes</code></td></tr>
+<tr id="confirm_no"><td><kbd>n</kbd> <kbd>esc</kbd></td><td>answer no to a question</td><td><code>confirm_no</code></td></tr>
+</table>
+</div>
+
+
+</main>
+<footer>
+<p>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></p>
+</footer>
+</body>
+</html>
