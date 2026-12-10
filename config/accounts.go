@@ -19,25 +19,27 @@ const storageKeyringAccount = "local-storage"
 
 // Account is one configured XMPP account.
 type Account struct {
-	JID         string            `toml:"jid"`
-	Alias       string            `toml:"alias,omitempty"`        // display name shown in place of the JID in the UI
-	Password    string            `toml:"password,omitempty"`     // plaintext fallback
-	PasswordCmd string            `toml:"password_cmd,omitempty"` // shell command printing the password on stdout
-	GPGKeyID    string            `toml:"gpg_key_id,omitempty"`   // own key, used to decrypt/sign
-	GPGPeers    map[string]string `toml:"gpg_peers,omitempty"`    // JID -> peer's key fingerprint
-
-	// OmemoPeers pins a specific OMEMO protocol version for specific peers:
-	// JID -> "v1" | "v2". Only consulted when resolveOmemoProtocol's
-	// auto-detection runs (e.g. for legacy stored chat modes) - a chat
-	// pinned directly to "omemo-v1"/"omemo-v2" ignores this.
+	// JID is the account's address, like user@example.com.
+	JID string `toml:"jid"`
+	// Alias is a name shown in place of the JID.
+	Alias string `toml:"alias,omitempty"`
+	// PasswordCmd is a shell command printing the password.
+	PasswordCmd string `toml:"password_cmd,omitempty"`
+	// Password is the password itself, in plain text: prefer password_cmd
+	// or the keyring.
+	Password string `toml:"password,omitempty"`
+	// GPGKeyID is your own GPG key, decrypting messages sent to you in GPG
+	// chats.
+	GPGKeyID string `toml:"gpg_key_id,omitempty"`
+	// GPGPeers maps contacts' JIDs to their GPG key fingerprints, for when
+	// the key they publish isn't the one to use.
+	GPGPeers map[string]string `toml:"gpg_peers,omitempty"`
+	// OmemoPeers maps contacts' JIDs to the OMEMO version ("v1" or "v2")
+	// to use with them when a chat's version isn't picked.
 	OmemoPeers map[string]string `toml:"omemo_peers,omitempty"`
-
-	// Status is the account's configured presence: "" (default, online),
-	// "chat", "away", "xa" (extended away), "dnd", or "offline". Read once
-	// at startup to decide whether to dial this account at all (offline
-	// never touches the network) and what initial <show/> to send;
-	// persisted immediately whenever changed from the UI, so a restart
-	// always comes back up in the same status.
+	// Status is the presence the account comes online with: "" (online),
+	// "chat", "away", "xa" (extended away), "dnd" or "offline" (not
+	// connected at all). Changing it in kage saves it.
 	Status string `toml:"status,omitempty"`
 }
 
@@ -73,9 +75,9 @@ func (a Account) ResolvePassword(useKeyring bool) (string, error) {
 }
 
 // ResolveStoragePassword returns the password local message history is
-// encrypted under at rest, trying the OS keyring first (unless useKeyring is
-// false), then StorageConfig.PasswordCmd, then the plaintext
-// StorageConfig.Password — same precedence as Account.ResolvePassword.
+// encrypted under at rest, trying StorageConfig.PasswordCmd, then the
+// plaintext StorageConfig.Password, then the OS keyring (unless useKeyring is
+// false) — same precedence as Account.ResolvePassword.
 // configured is false (password always "", err always nil) when none of the
 // three are set at all — that's a valid choice (local storage falls back to
 // plaintext), not an error. configured true with a non-nil err means a

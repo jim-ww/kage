@@ -89,19 +89,15 @@ func deviceGlyph(p Presence) string {
 }
 
 type uiColors struct {
-	appBg color.Color
-	// panelBg     color.Color
-	// panelAltBg  color.Color
-	panelEdge color.Color
-	// logBg       color.Color
-	themFg     color.Color
-	textMuted  color.Color
-	time       color.Color
-	borderD    color.Color
-	borderA    color.Color
-	accentCyan color.Color
-	replyFg    color.Color
-	// popupBg     color.Color
+	appBg       color.Color
+	panelEdge   color.Color
+	themFg      color.Color
+	textMuted   color.Color
+	time        color.Color
+	borderD     color.Color
+	borderA     color.Color
+	accentCyan  color.Color
+	replyFg     color.Color
 	popupDanger color.Color
 	filterMatch color.Color
 	nickMe      color.Color
@@ -132,19 +128,15 @@ func newUIColors(theme Theme) uiColors {
 		panelEdge = tint(theme, 0.45)
 	}
 	return uiColors{
-		appBg: lipgloss.Color(appBg),
-		// panelBg:    lipgloss.Color(theme.PanelBg),
-		// panelAltBg: lipgloss.Color(theme.PanelAltBg),
-		panelEdge: lipgloss.Color(panelEdge),
-		// logBg:      lipgloss.Color(theme.LogBg),
-		themFg:     lipgloss.Color(theme.ThemFg),
-		textMuted:  lipgloss.Color(theme.TextMuted),
-		time:       lipgloss.Color(theme.Time),
-		borderD:    lipgloss.Color(theme.BorderD),
-		borderA:    lipgloss.Color(theme.BorderA),
-		accentCyan: lipgloss.Color(theme.AccentCyan),
-		replyFg:    lipgloss.Color(theme.ReplyFg),
-		// popupBg:     lipgloss.Color(theme.PopupBg),
+		appBg:       lipgloss.Color(appBg),
+		panelEdge:   lipgloss.Color(panelEdge),
+		themFg:      lipgloss.Color(theme.ThemFg),
+		textMuted:   lipgloss.Color(theme.TextMuted),
+		time:        lipgloss.Color(theme.Time),
+		borderD:     lipgloss.Color(theme.BorderD),
+		borderA:     lipgloss.Color(theme.BorderA),
+		accentCyan:  lipgloss.Color(theme.AccentCyan),
+		replyFg:     lipgloss.Color(theme.ReplyFg),
 		popupDanger: lipgloss.Color(theme.PopupDanger),
 		filterMatch: lipgloss.Color(theme.FilterMatch),
 		nickMe:      lipgloss.Color(theme.NickMe),

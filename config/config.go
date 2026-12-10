@@ -23,48 +23,43 @@ type Config struct {
 	Keybinds map[string]any `toml:"keybinds,omitempty"`
 	Theme    ui.Theme       `toml:"theme,omitempty"`
 
-	// MouseDisabled disables mouse click/scroll support; off (mouse
-	// enabled) by default.
+	// MouseDisabled turns mouse support (clicks, scrolling) off.
 	MouseDisabled bool `toml:"mouse_disabled,omitempty"`
-	// IconsDisabled hides icons for attachments/encryption in favor of
-	// plain-text tags; off (icons shown) by default.
+	// IconsDisabled shows plain-text tags in place of icons, for fonts
+	// without them.
 	IconsDisabled bool `toml:"icons_disabled,omitempty"`
-	// FilePickerFilesFirst shows files before directories in the
-	// attach-file picker regardless of sort order; off (dirs first) by
-	// default.
+	// FilePickerFilesFirst lists files before directories in the file
+	// picker.
 	FilePickerFilesFirst bool `toml:"file_picker_files_first,omitempty"`
 	// TimeLayout is a custom Go time layout for message timestamps;
 	// unset means the default bare "15:04" (dates are shown via a
 	// once-per-day divider line, not repeated on every message).
 	TimeLayout string `toml:"time_layout,omitempty"`
-	// OpenLastChatDisabled disables reopening the last opened chat
-	// (State.LastChatAddress) on startup; off by default.
+	// OpenLastChatDisabled stops reopening the last opened chat on
+	// startup.
 	OpenLastChatDisabled bool `toml:"open_last_chat_disabled,omitempty"`
-	// NotificationsDisabled disables desktop notifications for decrypted
-	// incoming messages (the background daemon itself always runs); off
-	// by default.
+	// NotificationsDisabled turns desktop notifications for incoming
+	// messages off.
 	NotificationsDisabled bool `toml:"notifications_disabled,omitempty"`
-	// ChatStatesDisabled stops telling contacts we're typing (XEP-0085
-	// chat states), for which the XEP has clients offer a switch; off by
-	// default.
+	// ChatStatesDisabled stops telling contacts you're typing (XEP-0085
+	// chat states).
 	ChatStatesDisabled bool `toml:"chat_states_disabled,omitempty"`
 	// TerminalCmd is the terminal emulator to launch from the tray icon;
-	// unset means fall back to $TERMINAL, then xdg-terminal-exec, then a
-	// hardcoded list.
+	// unset means $TERMINAL, then xdg-terminal-exec, then the first
+	// common terminal found.
 	TerminalCmd string `toml:"terminal_cmd,omitempty"`
-	// TrayMono uses the white tray icon, for panels that tint it; there's
-	// no telling from the desktop.
+	// TrayMono uses the white tray icon, for panels that tint icons
+	// themselves.
 	TrayMono bool `toml:"tray_mono,omitempty"`
-	// AttachmentsDir is the directory decrypted/downloaded attachments
-	// are cached in for viewing; unset means
-	// $XDG_CACHE_HOME/kage/attachments (see os.UserCacheDir).
+	// AttachmentsDir is the directory downloaded attachments are kept
+	// in for viewing; unset means kage/attachments in the user cache
+	// directory ($XDG_CACHE_HOME on Linux).
 	AttachmentsDir string `toml:"attachments_dir,omitempty"`
-	// GPGDisabled disables gpg encryption entirely (never shells out to
-	// gpg; "gpg" hidden from the per-chat encryption picker); off by
-	// default.
+	// GPGDisabled turns GPG encryption off entirely: gpg is never run,
+	// and chats can't pick it.
 	GPGDisabled bool `toml:"gpg_disabled,omitempty"`
-	// KeyringDisabled disables ever consulting the OS keyring; off by
-	// default.
+	// KeyringDisabled stops kage from ever reading passwords from the OS
+	// keyring.
 	KeyringDisabled bool `toml:"keyring_disabled,omitempty"`
 	// ContactColors tints contacts' names in the chat list, by bare JID, as
 	// "#rgb" or "#rrggbb".
@@ -74,70 +69,64 @@ type Config struct {
 	// AvatarsDisabled hides the avatar panel and stops fetching avatars.
 	AvatarsDisabled bool `toml:"avatars_disabled,omitempty"`
 	// MediaPreviewsDisabled stops drawing image and video attachments in
-	// the chat; on by default. Only already-downloaded attachments are
-	// ever previewed.
+	// the chat. Only downloaded attachments are ever previewed.
 	MediaPreviewsDisabled bool `toml:"media_previews_disabled,omitempty"`
 	// MediaPreviewHeight caps a preview's height in rows, which is also its
-	// resolution (two pixels per row); ui.DefaultMediaPreviewHeight when
-	// unset.
+	// resolution (two pixels per row).
 	MediaPreviewHeight int `toml:"media_preview_height,omitempty"`
 	// MediaPreviewNamesShown keeps a previewed attachment's name line
 	// above its picture. Off by default: the picture is the attachment,
 	// and one with no preview yet still shows its name.
 	MediaPreviewNamesShown bool `toml:"media_preview_names_shown,omitempty"`
-	// AutoDownloadDisabled stops the daemon fetching image and video
-	// attachments of messages as they arrive (live, or caught up after
-	// being offline - never older history) for their previews; on by
-	// default. An older one is fetched from the message menu.
+	// AutoDownloadDisabled stops kage downloading image and video
+	// attachments as messages arrive (including those caught up on after
+	// being offline, never older history). Any attachment can still be
+	// downloaded from its message's menu.
 	AutoDownloadDisabled bool `toml:"auto_download_disabled,omitempty"`
 	// AutoDownloadMaxMB is the largest attachment auto-download fetches, in
-	// MiB; DefaultAutoDownloadMaxMB when unset.
+	// MiB.
 	AutoDownloadMaxMB int `toml:"auto_download_max_mb,omitempty"`
 	// LinkPreviews fetches the links in messages to show a card of the
 	// page (site, title, description, picture) under them. Off by default:
 	// fetching a link tells its host the message was read, and from where.
 	LinkPreviews bool `toml:"link_previews,omitempty"`
 	// HoverSelectDisabled stops hovering a message from selecting it, so
-	// only a click (or the keyboard) does; off (hover selects) by default.
+	// only a click (or the keyboard) does.
 	HoverSelectDisabled bool `toml:"hover_select_disabled,omitempty"`
 	// ScrollbarDisabled hides the scrollbars beside the messages and the
-	// chat list, giving their columns back; off (shown) by default.
+	// chat list, giving their columns back.
 	ScrollbarDisabled bool `toml:"scrollbar_disabled,omitempty"`
 	// Autofocus selects and scrolls to new messages in the open chat as
 	// they arrive: "own" (yours), "others" (everyone else's) or "all".
-	// Unset by default: the chat only follows along if it's already
-	// scrolled to the bottom.
+	// Unset, the chat only follows along if it's scrolled to the bottom.
 	Autofocus ui.Autofocus `toml:"autofocus,omitempty"`
-	// ShowEncryptedIcon shows a lock icon/tag next to encrypted messages;
-	// off by default.
+	// ShowEncryptedIcon shows a lock next to encrypted messages.
 	ShowEncryptedIcon bool `toml:"show_encrypted_icon,omitempty"`
-	// DefaultEncryptionMode is a chat's encryption until one is picked:
-	// "omemo-v1" (the default), "omemo-v2", "gpg" or "none".
+	// DefaultEncryptionMode is a chat's encryption until one is picked
+	// for it: "omemo-v1", "omemo-v2", "gpg" or "none".
 	DefaultEncryptionMode string `toml:"default_encryption_mode,omitempty"`
 	// Debug logs at debug level to <config dir>/kage/debug.log instead of
-	// warn; overridden by the -debug flag or KAGE_DEBUG env var if either
-	// is set. Off by default.
+	// warn. The --debug flag or the KAGE_DEBUG environment variable turn
+	// it on too.
 	Debug bool `toml:"debug,omitempty"`
 	// HistoryPageSize is the number of messages loaded per chat at a
-	// time (initial load + each "load older"); DefaultHistoryPageSize
-	// when unset.
+	// time (when it opens, and each time older ones are loaded).
 	HistoryPageSize int `toml:"history_page_size,omitempty"`
-	// EditMaxHeight caps the compose box's rows while editing a message; 0
-	// (the default) is about half the chat pane. Never below the usual
-	// compose cap.
+	// EditMaxHeight caps the message box's rows while editing a message;
+	// 0 is about half the chat pane.
 	EditMaxHeight int `toml:"edit_max_height,omitempty"`
-	// MaxMessagesPerChat caps how many messages are kept in memory/view
-	// per chat; DefaultMaxMessagesPerChat when unset.
+	// MaxMessagesPerChat caps how many messages are kept in memory per
+	// chat.
 	MaxMessagesPerChat int `toml:"max_messages_per_chat,omitempty"`
-	// NoticeDuration is seconds an in-app notification toast stays
-	// visible before auto-dismissing; DefaultNoticeDurationSeconds when
-	// unset.
+	// NoticeDuration is how many seconds an in-app notice stays on
+	// screen.
 	NoticeDuration int `toml:"notice_duration,omitempty"`
-	// VideoQuality is our video's quality: "very_low", "low", "medium"
-	// (default) or "high".
+	// VideoQuality is the quality of the video you send: "very_low",
+	// "low", "medium" or "high". Also picked from the call menu.
 	VideoQuality string `toml:"video_quality,omitempty"`
-	// ScreenRecorder captures the screen: "gpu-screen-recorder" (default,
-	// hardware) or "wf-recorder" (CPU).
+	// ScreenRecorder is the program capturing the screen to share it:
+	// "gpu-screen-recorder" (encodes on the GPU) or "wf-recorder" (on the
+	// CPU).
 	ScreenRecorder string `toml:"screen_recorder,omitempty"`
 	// VideoArgs are options for the capture programs, a table per
 	// program: wf_recorder, gpu_screen_recorder, camera_input (ffmpeg,
@@ -154,8 +143,10 @@ type Config struct {
 	//	[video_args.gpu_screen_recorder]
 	//	"-f" = 30
 	VideoArgs map[string]map[string]any `toml:"video_args,omitempty"`
-	Storage   StorageConfig             `toml:"storage,omitempty"`
-	Accounts  []Account                 `toml:"accounts,omitempty"`
+	// Storage is where the local message history's password comes from.
+	Storage StorageConfig `toml:"storage,omitempty"`
+	// Accounts are the XMPP accounts kage connects.
+	Accounts []Account `toml:"accounts,omitempty"`
 
 	// State is state.toml, what the app saves itself (see State).
 	State State `toml:"-"`
@@ -168,8 +159,11 @@ type Config struct {
 // under at rest (see ResolveStoragePassword) — one password for the whole
 // database, shared by every configured account.
 type StorageConfig struct {
-	Password    string `toml:"password,omitempty"`     // plaintext fallback
-	PasswordCmd string `toml:"password_cmd,omitempty"` // shell command printing the password on stdout
+	// PasswordCmd is a shell command printing the password.
+	PasswordCmd string `toml:"password_cmd,omitempty"`
+	// Password is the password itself, in plain text: prefer
+	// password_cmd or the keyring.
+	Password string `toml:"password,omitempty"`
 }
 
 // DefaultHistoryPageSize is how many messages are loaded per chat at a time
@@ -200,6 +194,9 @@ const DefaultAutoDownloadMaxMB = 20
 // DefaultEncryptionMode is the outgoing encryption mode a chat starts with
 // when default_encryption_mode isn't set in config.toml.
 const DefaultEncryptionMode = "omemo-v1"
+
+// Defaults is the configuration with no config.toml.
+func Defaults() Config { return defaultConfig() }
 
 // defaultConfig returns the Config to pre-fill before unmarshaling a file on
 // top of it, so an absent toml key leaves the default in place. Theme/
@@ -419,17 +416,8 @@ func mergeTheme(base, override ui.Theme) ui.Theme {
 	if override.AppBg != "" {
 		base.AppBg = override.AppBg
 	}
-	if override.PanelBg != "" {
-		base.PanelBg = override.PanelBg
-	}
-	if override.PanelAltBg != "" {
-		base.PanelAltBg = override.PanelAltBg
-	}
 	if override.PanelEdge != "" {
 		base.PanelEdge = override.PanelEdge
-	}
-	if override.LogBg != "" {
-		base.LogBg = override.LogBg
 	}
 	if override.ThemFg != "" {
 		base.ThemFg = override.ThemFg
@@ -451,9 +439,6 @@ func mergeTheme(base, override ui.Theme) ui.Theme {
 	}
 	if override.ReplyFg != "" {
 		base.ReplyFg = override.ReplyFg
-	}
-	if override.PopupBg != "" {
-		base.PopupBg = override.PopupBg
 	}
 	if override.PopupDanger != "" {
 		base.PopupDanger = override.PopupDanger

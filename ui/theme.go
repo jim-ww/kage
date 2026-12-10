@@ -9,26 +9,38 @@ type Theme struct {
 	// default, the terminal's own colors) or "tokyonight".
 	Preset string `toml:"preset,omitempty"`
 
-	AppBg       string `toml:"app_bg,omitempty"`
-	PanelBg     string `toml:"panel_bg,omitempty"`
-	PanelAltBg  string `toml:"panel_alt_bg,omitempty"`
-	PanelEdge   string `toml:"panel_edge,omitempty"`
-	LogBg       string `toml:"log_bg,omitempty"`
-	ThemFg      string `toml:"them_fg,omitempty"`
-	TextMuted   string `toml:"text_muted,omitempty"`
-	Time        string `toml:"time,omitempty"`
-	BorderD     string `toml:"border_d,omitempty"`
-	BorderA     string `toml:"border_a,omitempty"`
-	AccentCyan  string `toml:"accent_cyan,omitempty"`
-	ReplyFg     string `toml:"reply_fg,omitempty"`
-	PopupBg     string `toml:"popup_bg,omitempty"`
+	// AppBg is the background, also the text on accent-colored buttons.
+	AppBg string `toml:"app_bg,omitempty"`
+	// PanelEdge is the account row's background.
+	PanelEdge string `toml:"panel_edge,omitempty"`
+	// ThemFg is the main text.
+	ThemFg string `toml:"them_fg,omitempty"`
+	// TextMuted is secondary text: previews, hints, inactive items.
+	TextMuted string `toml:"text_muted,omitempty"`
+	// Time is message timestamps.
+	Time string `toml:"time,omitempty"`
+	// BorderD is borders and separators, and buttons.
+	BorderD string `toml:"border_d,omitempty"`
+	// BorderA is the focused or selected item's border, and titles.
+	BorderA string `toml:"border_a,omitempty"`
+	// AccentCyan is the accent: the cursor in menus, hovered items.
+	AccentCyan string `toml:"accent_cyan,omitempty"`
+	// ReplyFg is quoted replies, and directories in the file picker.
+	ReplyFg string `toml:"reply_fg,omitempty"`
+	// PopupDanger is errors and destructive actions.
 	PopupDanger string `toml:"popup_danger,omitempty"`
+	// FilterMatch is the matched part of a filtered chat's name.
 	FilterMatch string `toml:"filter_match,omitempty"`
-	NickMe      string `toml:"nick_me,omitempty"`
-	NickThem    string `toml:"nick_them,omitempty"`
-	StatusFg    string `toml:"status_fg,omitempty"`
-	NoticeBg    string `toml:"notice_bg,omitempty"`
-	NoticeFg    string `toml:"notice_fg,omitempty"`
+	// NickMe is your name in chats.
+	NickMe string `toml:"nick_me,omitempty"`
+	// NickThem is other people's names, and mentions of you.
+	NickThem string `toml:"nick_them,omitempty"`
+	// StatusFg is the account row's text.
+	StatusFg string `toml:"status_fg,omitempty"`
+	// NoticeBg is the background of notices.
+	NoticeBg string `toml:"notice_bg,omitempty"`
+	// NoticeFg is the text of notices.
+	NoticeFg string `toml:"notice_fg,omitempty"`
 }
 
 // Theme presets, for Theme.Preset.
@@ -83,10 +95,7 @@ func TokyoNightTheme() Theme {
 	return Theme{
 		Preset:      ThemeTokyoNight,
 		AppBg:       "#1a1b26",
-		PanelBg:     "#1f2335",
-		PanelAltBg:  "#24283b",
 		PanelEdge:   "#292e42",
-		LogBg:       "#1b1f2f",
 		ThemFg:      "#c0caf5",
 		TextMuted:   "#a9b1d6",
 		Time:        "#565f89",
@@ -94,7 +103,6 @@ func TokyoNightTheme() Theme {
 		BorderA:     "#f7768e",
 		AccentCyan:  "#7dcfff",
 		ReplyFg:     "#73daca",
-		PopupBg:     "#1f2335",
 		PopupDanger: "#f7768e",
 		FilterMatch: "#e0af68",
 		NickMe:      "#7dcfff",
