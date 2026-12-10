@@ -24,6 +24,7 @@ require (
 	github.com/pion/webrtc/v4 v4.2.29
 	github.com/sahilm/fuzzy v0.1.3
 	github.com/spf13/cobra v1.10.2
+	github.com/spf13/pflag v1.1.0
 	github.com/srwiley/oksvg v0.0.0-20261130192221-7226c6c68bde
 	github.com/srwiley/rasterx v0.0.0-20261128054241-78f2104be592
 	github.com/zalando/go-keyring v0.2.8
@@ -67,7 +68,6 @@ require (
 	github.com/pion/turn/v5 v5.1.4 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rivo/uniseg v0.4.8-0.20261110175422-3a370411ca06 // indirect
-	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
 	github.com/xo/terminfo v1.3.1 // indirect
 	golang.org/x/image v0.48.0 // indirect
