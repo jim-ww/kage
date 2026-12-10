@@ -9,7 +9,9 @@
 <p>With nothing typed, <kbd>↑</kbd> selects the last message, and moving on picks another. Then {{key "reply"}} replies to it, {{key "react"}} reacts with an emoji, {{key "yank"}} copies it, {{key "info"}} shows its details, and {{key "edit"}} corrects your last message. Its menu (or a right-click) has every action.</p>
 
 <h2>Files and pictures</h2>
-<p>{{key "attach_file"}} picks files to send, and {{key "paste_image"}} sends the picture on your clipboard. They're uploaded to your server, and the message carries their link, so any client can open them; in an OMEMO chat, they're encrypted first.</p>
+<p>{{key "attach_file"}} picks files to send, and {{key "paste_image"}} sends the picture on your clipboard. A file is uploaded to your server, and the message carries its link.</p>
+<p>In an encrypted chat, OMEMO or GPG alike, kage encrypts the file before uploading it, with a new key for every file. The key travels in the link, inside the encrypted message, so only the people who can read the message can open the file. Your server stores only the scrambled data, but sees the file's name and size. These links start with <code>aesgcm://</code>, which most OMEMO clients understand; a client that doesn't shows a link it can't open.</p>
+<p>In a chat without encryption, the file is uploaded as it is, and anyone who gets hold of the link can download it.</p>
 <p>Pictures and videos people send are downloaded as they arrive and previewed in the chat; {{key "open"}} opens a message's attachments and links, and {{key "save"}} saves them. <a href="config.html#media">[media]</a> sets how large a file kage downloads by itself, or turns that off.</p>
 
 <h2>Searching</h2>

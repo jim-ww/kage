@@ -205,7 +205,11 @@ With nothing typed, `↑` selects the last message, and moving on picks another.
 
 ## Files and pictures
 
-[`ctrl+f`](https://jim-ww.github.io/kage/keys.html.md#attach_file) picks files to send, and [`ctrl+p`](https://jim-ww.github.io/kage/keys.html.md#paste_image) sends the picture on your clipboard. They're uploaded to your server, and the message carries their link, so any client can open them; in an OMEMO chat, they're encrypted first.
+[`ctrl+f`](https://jim-ww.github.io/kage/keys.html.md#attach_file) picks files to send, and [`ctrl+p`](https://jim-ww.github.io/kage/keys.html.md#paste_image) sends the picture on your clipboard. A file is uploaded to your server, and the message carries its link.
+
+In an encrypted chat, OMEMO or GPG alike, kage encrypts the file before uploading it, with a new key for every file. The key travels in the link, inside the encrypted message, so only the people who can read the message can open the file. Your server stores only the scrambled data, but sees the file's name and size. These links start with `aesgcm://`, which most OMEMO clients understand; a client that doesn't shows a link it can't open.
+
+In a chat without encryption, the file is uploaded as it is, and anyone who gets hold of the link can download it.
 
 Pictures and videos people send are downloaded as they arrive and previewed in the chat; [`ctrl+o`](https://jim-ww.github.io/kage/keys.html.md#open) opens a message's attachments and links, and [`ctrl+s`](https://jim-ww.github.io/kage/keys.html.md#save) saves them. [[media]](https://jim-ww.github.io/kage/config.html.md#media) sets how large a file kage downloads by itself, or turns that off.
 
