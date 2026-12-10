@@ -219,7 +219,7 @@ kage never lets the network erase what's on your computer. When someone deletes 
 
 Deleting a message yourself ([`ctrl+shift+d`](https://jim-ww.github.io/kage/keys.html.md#delete)) works the same way:
 
-- **Your own message:** kage asks the other side to delete it too, and marks it deleted here. Whether it disappears from their screen is up to their client; it can't be taken back from someone who has already read or saved it.
+- **Your own message:** kage marks it deleted here and sends a deletion request for it, which goes to everyone who got the message: your contact, or everyone in a group chat, and your other devices. It's only a request. Each client that receives it decides for itself whether to remove the message, mark it deleted, or ignore it, and nothing can take it back from someone who has already read or saved it.
 - **Someone else's:** it's only marked deleted here; they keep theirs.
 - **A message that never went out** (still waiting, or failed) is simply removed.
 
