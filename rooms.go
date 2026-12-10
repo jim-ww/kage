@@ -1941,18 +1941,22 @@ func roomArchiveEvent(am xmpp.ArchivedMessage) xmpp.MessageEvent {
 }
 
 // encryptForRoom encrypts plaintext once for every recipient in room (see
-// roomRecipients), with device lists not refreshed lately fetched again.
-func encryptForRoom(ctx context.Context, s *accountSession, mgr *omemolib.Manager, protocol omemolib.Protocol, room string, plaintext []byte) (*omemolib.EncryptedMessage, error) {
+// roomRecipients), with device lists not refreshed lately fetched again. It
+// also returns the devices that got no copy.
+func encryptForRoom(ctx context.Context, s *accountSession, mgr *omemolib.Manager, protocol omemolib.Protocol, room string, plaintext []byte) (*omemolib.EncryptedMessage, []omemolib.DeviceError, error) {
 	recipients := s.roomRecipients(room)
 	if len(recipients) == 0 {
-		return nil, errors.New("no one in the room to encrypt for yet")
+		return nil, nil, errors.New("no one in the room to encrypt for yet")
 	}
 	for _, r := range recipients {
 		refreshPeerDevicesIfStale(ctx, s, protocol, r, mgr.SyncDevices)
 	}
 	enc, deviceErrs, err := mgr.EncryptMessageTo(ctx, recipients, plaintext)
+	if err != nil && allUntrusted(deviceErrs) {
+		return nil, deviceErrs, fmt.Errorf("no device in %s is trusted: approve them from the participants' menus; message not sent", room)
+	}
 	if err != nil {
-		return nil, fmt.Errorf("omemo-encrypting for %s: %w (device errors: %v)", room, err, deviceErrs)
+		return nil, deviceErrs, fmt.Errorf("omemo-encrypting for %s: %w (device errors: %v)", room, err, deviceErrs)
 	}
 	// Each member someone can't read for is told about in the log: a
 	// message to the room otherwise looks sent to all.
@@ -1969,5 +1973,5 @@ func encryptForRoom(ctx context.Context, s *accountSession, mgr *omemolib.Manage
 	for _, de := range deviceErrs {
 		slog.Debug("send: room message not encrypted for a device", "room", room, "device_jid", de.Device.JID, "device_id", de.Device.ID, "err", de.Err)
 	}
-	return enc, nil
+	return enc, deviceErrs, nil
 }

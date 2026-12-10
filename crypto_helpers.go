@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/localstore"
 	kageomemo "github.com/jim-ww/kage/crypto/omemo"
 	"github.com/jim-ww/kage/storage"
@@ -173,6 +174,58 @@ func (s *accountSession) omemoV1() *omemolib.Manager { return s.omemoMgrV1.Load(
 // hasn't completed (or has never succeeded) for it.
 func (s *accountSession) omemoV2() *omemolib.Manager { return s.omemoMgrV2.Load() }
 
+// errAwaitingApproval skips a device the trust policy leaves to the user:
+// omemolib keeps its key undecided, and the device gets no copy until the
+// user trusts it.
+var errAwaitingApproval = fmt.Errorf("%w: waiting for approval", omemolib.ErrUntrustedDevice)
+
+// omemoTrustResolver decides, by the configured policy, on a device whose
+// identity key kage hasn't decided on yet: a contact's new device, or one
+// whose key changed.
+func omemoTrustResolver(store *kageomemo.Store) omemolib.TrustResolver {
+	return func(ctx context.Context, dev omemolib.Device, _ []byte) error {
+		switch currentOmemoTrust() {
+		case config.TrustBlind:
+			return nil
+		case config.TrustManual:
+			return errAwaitingApproval
+		}
+		verified, err := store.HasVerified(ctx, dev.JID)
+		if err != nil {
+			return err
+		}
+		if verified {
+			return errAwaitingApproval
+		}
+		return nil
+	}
+}
+
+// untrusted counts the devices errs skipped for the trust policy.
+func untrusted(errs []omemolib.DeviceError) int {
+	n := 0
+	for _, de := range errs {
+		if errors.Is(de.Err, omemolib.ErrUntrustedDevice) {
+			n++
+		}
+	}
+	return n
+}
+
+// allUntrusted reports whether every device errs failed was skipped for the
+// trust policy: no copy went out because none was trusted.
+func allUntrusted(errs []omemolib.DeviceError) bool {
+	return len(errs) > 0 && untrusted(errs) == len(errs)
+}
+
+// reportUntrusted tells the TUIs when a message to chat left out devices
+// the trust policy leaves for the user to approve.
+func (a *adapter) reportUntrusted(accountIdx int, chat string, errs []omemolib.DeviceError) {
+	if n := untrusted(errs); n > 0 {
+		broadcast(a.srv, ui.UntrustedDevicesMsg{AccountIdx: accountIdx, Chat: chat, Count: n})
+	}
+}
+
 // setupOmemoProtocol is setupOmemo's per-protocol worker, shared by
 // ProtocolV2 (XEP-0384) and ProtocolV1 (legacy) since the setup steps are
 // identical modulo which Transport/PEP wire format is used.
@@ -204,7 +257,7 @@ func setupOmemoProtocol(
 	}
 
 	mgr, err := omemolib.NewManager(ctx, store, transport, protocol,
-		omemolib.WithTrustResolver(func(context.Context, omemolib.Device, []byte) error { return nil }))
+		omemolib.WithTrustResolver(omemoTrustResolver(store)))
 	if err != nil {
 		slog.Warn("setting up omemo manager", "protocol", protocol, "jid", s.account.JID, "err", err)
 		return nil

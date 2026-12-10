@@ -76,7 +76,7 @@ var events = []any{
 	ui.HistorySyncedMsg{}, ui.HistorySyncStartedMsg{}, ui.HistorySyncFinishedMsg{},
 	ui.IncomingCallMsg{}, ui.CallStateMsg{}, ui.MissedCallMsg{},
 	ui.MessageDecryptedMsg{}, ui.GPGLockedMsg{}, ui.AttachmentCachedMsg{},
-	ui.RoomStateMsg{}, ui.RoomInviteMsg{},
+	ui.RoomStateMsg{}, ui.RoomInviteMsg{}, ui.UntrustedDevicesMsg{},
 }
 
 // isEvent reports whether ev's type is registered as an event.

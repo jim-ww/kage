@@ -677,6 +677,15 @@ type AccountRemoveErrorMsg struct {
 	Err   error
 }
 
+// UntrustedDevicesMsg reports that a message sent to Chat wasn't encrypted
+// for Count devices (the contact's, or your own other ones) the OMEMO trust
+// policy leaves for the user to approve.
+type UntrustedDevicesMsg struct {
+	AccountIdx int
+	Chat       string
+	Count      int
+}
+
 // NoticeMsg shows Text in the notice line, like the UI's own notices.
 type NoticeMsg struct {
 	Text string

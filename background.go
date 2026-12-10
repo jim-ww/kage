@@ -180,6 +180,18 @@ func clampDesktopAudioVolume(percent int) int {
 // reasoning as notifyEnabled above.
 var defaultEncryptionMode atomic.Value // string
 
+// omemoTrust mirrors cfg.Trust for the OMEMO trust resolver
+// (omemoTrustResolver), the same way.
+var omemoTrust atomic.Value // string
+
+func currentOmemoTrust() string {
+	policy, _ := omemoTrust.Load().(string)
+	if policy == "" {
+		return config.TrustBTBV
+	}
+	return policy
+}
+
 func currentDefaultEncryptionMode() string {
 	mode, _ := defaultEncryptionMode.Load().(string)
 	if mode == "" {
@@ -408,6 +420,7 @@ func applyConfig(cfg config.Config) {
 	desktopAudioEnabled.Store(!cfg.State.ScreenShareAudioDisabled)
 	desktopAudioVolume.Store(int32(clampDesktopAudioVolume(cfg.State.ScreenShareAudioVolume)))
 	defaultEncryptionMode.Store(cfg.DefaultEncryptionMode)
+	omemoTrust.Store(cfg.Trust)
 }
 
 func (b *backend) Shutdown() {

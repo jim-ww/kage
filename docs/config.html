@@ -372,6 +372,16 @@ for it: &quot;omemo-v1&quot;, &quot;omemo-v2&quot;, &quot;gpg&quot; or &quot;non
 and chats can&apos;t pick it.
 
 </div>
+<div class="opt" id="encryption.trust">
+<div class="opt-head"><a href="#encryption.trust">trust</a><span class="meta">string · default <code>&#34;btbv&#34;</code></span></div>
+<p>Decides which of a contact&apos;s OMEMO devices messages are
+encrypted for: &quot;blind&quot; trusts every device; &quot;btbv&quot; (blind trust
+before verification) trusts new devices until you verify one of the
+contact&apos;s devices, then waits for you to approve each new one;
+&quot;manual&quot; waits for you to approve every new device. The same goes
+for your own other devices.
+
+</div>
 </div>
 
 

@@ -165,6 +165,13 @@ type EncryptionConfig struct {
 	// GPGDisabled turns GPG encryption off entirely: gpg is never run,
 	// and chats can't pick it.
 	GPGDisabled bool `toml:"gpg_disabled,omitempty"`
+	// Trust decides which of a contact's OMEMO devices messages are
+	// encrypted for: "blind" trusts every device; "btbv" (blind trust
+	// before verification) trusts new devices until you verify one of the
+	// contact's devices, then waits for you to approve each new one;
+	// "manual" waits for you to approve every new device. The same goes
+	// for your own other devices.
+	Trust string `toml:"trust,omitempty"`
 }
 
 // CallsConfig is voice and video calls.
@@ -236,6 +243,13 @@ const DefaultEncryptionMode = "omemo-v1"
 // Defaults is the configuration with no config.toml.
 func Defaults() Config { return defaultConfig() }
 
+// OMEMO trust policies, for EncryptionConfig.Trust.
+const (
+	TrustBlind  = "blind"
+	TrustBTBV   = "btbv"
+	TrustManual = "manual"
+)
+
 // defaultConfig returns the Config to pre-fill before unmarshaling a file on
 // top of it, so an absent toml key leaves the default in place. Theme/
 // Keybinds are deliberately left zero — see Config's doc.
@@ -254,6 +268,7 @@ func defaultConfig() Config {
 		},
 		EncryptionConfig: EncryptionConfig{
 			DefaultEncryptionMode: DefaultEncryptionMode,
+			Trust:                 TrustBTBV,
 		},
 		CallsConfig: CallsConfig{
 			VideoQuality:   DefaultVideoQuality,
@@ -401,6 +416,11 @@ func loadConfigFile(path string) (cfg Config, found bool, err error) {
 	}
 	if _, err := cmdline.Parse(cfg.VideoArgs); err != nil {
 		return cfg, false, fmt.Errorf("config %q: %w", path, err)
+	}
+	switch cfg.Trust {
+	case TrustBlind, TrustBTBV, TrustManual:
+	default:
+		return cfg, false, fmt.Errorf("config %q: encryption.trust = %q, want %q, %q or %q", path, cfg.Trust, TrustBlind, TrustBTBV, TrustManual)
 	}
 	if !cfg.Autofocus.Valid() {
 		return cfg, false, fmt.Errorf("config %q: autofocus = %q, want \"own\", \"others\" or \"all\"", path, cfg.Autofocus)

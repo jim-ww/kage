@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -1133,6 +1134,12 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 
 	case NoticeMsg:
 		return m, m.showNotification(msg.Text), true
+
+	case UntrustedDevicesMsg:
+		if chat, ok := m.currentChat(); !ok || msg.AccountIdx != m.currentAccount || chat.Address != msg.Chat {
+			return m, nil, true
+		}
+		return m, m.showNotification(fmt.Sprintf("%d untrusted device(s) didn't get it: see the chat menu's OMEMO devices", msg.Count)), true
 
 	case GPGLockedMsg:
 		return m, m.askGPGUnlock(msg), true

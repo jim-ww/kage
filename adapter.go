@@ -1162,10 +1162,11 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		protocol, mgr := resolveOmemoManagerForMode(ctx, s, mode, to)
 		slog.Debug("send: using omemo encryption", "protocol", protocol, "jid", s.account.JID, "to", to)
 		if mgr != nil && room {
-			enc, err := encryptForRoom(ctx, s, mgr, protocol, to, []byte(plaintext))
+			enc, deviceErrs, err := encryptForRoom(ctx, s, mgr, protocol, to, []byte(plaintext))
 			if err != nil {
 				return "", err
 			}
+			a.reportUntrusted(accountIdx, to, deviceErrs)
 			sendOpts.EncryptedV1 = xmpp.EncodeOmemoMessageV1(enc)
 			e2eeMethod, wireBody, e2eEncrypted = "omemo-v1", "", true
 		} else if mgr != nil {
@@ -1173,6 +1174,9 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 			// clients would show it as text.
 			refreshPeerDevicesIfStale(ctx, s, protocol, to, mgr.SyncDevices)
 			enc, deviceErrs, err := mgr.EncryptMessage(ctx, to, []byte(plaintext))
+			if err != nil && allUntrusted(deviceErrs) {
+				return "", fmt.Errorf("none of %s's devices is trusted: approve them in the chat menu's OMEMO devices; message not sent", to)
+			}
 			if err != nil {
 				// The cached device list may be stale; resync and retry.
 				slog.Debug("send: omemo encrypt failed; forcing device resync", "protocol", protocol, "jid", s.account.JID, "to", to, "err", err, "device_errs", deviceErrs)
@@ -1188,6 +1192,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 			}
 			slog.Debug("send: omemo encrypt succeeded", "protocol", protocol, "jid", s.account.JID, "to", to, "keys", len(enc.Keys))
 			checkRecipientCoverage(ctx, s, mgr, protocol, to, enc)
+			a.reportUntrusted(accountIdx, to, deviceErrs)
 			for _, de := range deviceErrs {
 				// EncryptMessage only errors when every device failed.
 				slog.Debug("send: omemo device failed (message still sent to other devices)", "protocol", protocol, "device_jid", de.Device.JID, "device_id", de.Device.ID, "err", de.Err)
