@@ -89,7 +89,8 @@ type CallLogInfo struct {
 	// Direction is "incoming" or "outgoing".
 	Direction string
 	// Outcome is "answered", "elsewhere" (answered on another of our
-	// devices), "missed", "declined", or "failed".
+	// devices), "busy" (the callee was), "missed", "declined", or
+	// "failed".
 	Outcome string
 	// Duration is the call's connected duration. Zero unless Outcome is
 	// "answered".

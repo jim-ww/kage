@@ -89,6 +89,10 @@ type callSession struct {
 	// one on every server, so it's also sent to each of these. Guarded by mu.
 	ringingFrom []string
 
+	// proceeded is set once the call got a XEP-0353 <proceed/> (sent or
+	// received): its end is then told with a <finish/>. Guarded by mu.
+	proceeded bool
+
 	mu    sync.Mutex
 	state callState
 	pc    *call.PeerConnection
@@ -388,6 +392,7 @@ func (s *accountSession) answerCall(ctx context.Context) error {
 		return fmt.Errorf("call is not ringing (state %s)", state)
 	}
 	c.state = callNegotiating
+	c.proceeded = true
 	remote := c.remoteJID
 	c.mu.Unlock()
 	c.stopRing()
@@ -403,15 +408,18 @@ func (s *accountSession) answerCall(ctx context.Context) error {
 	return nil
 }
 
+// declineReason is the reason a call is rejected with by hand.
+var declineReason = xmpp.JingleReason{Condition: xmpp.ReasonDecline}
+
 // rejectAndNotifyOwnDevices sends a XEP-0353 <reject/> to the caller, and to
 // our own bare JID and each of our other resources (see ownResources) so
 // they stop ringing: not every server fans a bare-JID message out to all.
 func (c *callSession) rejectAndNotifyOwnDevices(ctx context.Context, remote string) {
-	if err := c.client.RejectCall(ctx, remote, c.sid); err != nil {
+	if err := c.client.RejectCall(ctx, remote, c.sid, declineReason); err != nil {
 		slog.Warn("rejecting call", "sid", c.sid, "err", err)
 	}
 	bare := c.client.JID.Bare().String()
-	if err := c.client.RejectCall(ctx, bare, c.sid); err != nil {
+	if err := c.client.RejectCall(ctx, bare, c.sid, declineReason); err != nil {
 		slog.Warn("notifying own devices of declined call", "sid", c.sid, "err", err)
 	}
 	ownResource := c.client.JID.Resourcepart()
@@ -421,7 +429,7 @@ func (c *callSession) rejectAndNotifyOwnDevices(ctx context.Context, remote stri
 		if res == ownResource || res == "" {
 			continue
 		}
-		if err := c.client.RejectCall(ctx, bare+"/"+res, c.sid); err != nil {
+		if err := c.client.RejectCall(ctx, bare+"/"+res, c.sid, declineReason); err != nil {
 			slog.Warn("notifying own device of declined call", "sid", c.sid, "resource", res, "err", err)
 		}
 	}
@@ -430,14 +438,15 @@ func (c *callSession) rejectAndNotifyOwnDevices(ctx context.Context, remote stri
 // retractFromAllRinging sends a XEP-0353 <retract/> to the peer's bare JID
 // and to each resource that rang (see ringingFrom).
 func (c *callSession) retractFromAllRinging(ctx context.Context) {
-	if err := c.client.RetractCall(ctx, c.peer, c.sid); err != nil {
+	reason := xmpp.JingleReason{Condition: xmpp.ReasonCancel}
+	if err := c.client.RetractCall(ctx, c.peer, c.sid, reason); err != nil {
 		slog.Warn("retracting call", "sid", c.sid, "err", err)
 	}
 	c.mu.Lock()
 	ringingFrom := append([]string(nil), c.ringingFrom...)
 	c.mu.Unlock()
 	for _, full := range ringingFrom {
-		if err := c.client.RetractCall(ctx, full, c.sid); err != nil {
+		if err := c.client.RetractCall(ctx, full, c.sid, reason); err != nil {
 			slog.Warn("retracting call to ringing resource", "sid", c.sid, "to", full, "err", err)
 		}
 	}
@@ -602,6 +611,7 @@ func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Serve
 		}
 		c.remoteJID = ev.From
 		c.state = callNegotiating
+		c.proceeded = true
 		c.mu.Unlock()
 		c.stopRing()
 		c.broadcastState(callNegotiating, "")
@@ -618,12 +628,21 @@ func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Serve
 		stillRinging := c.incoming && c.state == callRingingLocal
 		isCaller := !c.incoming
 		c.mu.Unlock()
+		reason := "declined"
+		if isCaller && ev.Reason != nil && ev.Reason.Condition == xmpp.ReasonBusy {
+			reason = reasonBusy
+		}
 		if isCaller || stillRinging {
-			c.end(ctx, "ended", "declined")
+			c.end(ctx, "ended", reason)
 		}
 
 	case xmpp.JMIRetract:
 		c.end(ctx, "ended", "caller hung up")
+
+	case xmpp.JMIFinish:
+		// Normally after the session-terminate, when the call is gone
+		// already; this ends one whose terminate got lost.
+		c.end(ctx, "ended", terminateReason(ev.Reason))
 
 	case xmpp.JMIAccept:
 		// What XEP-0353 before 0.6 told our other devices with; we still
@@ -635,6 +654,9 @@ func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Serve
 // reasonAnsweredElsewhere ends an incoming call another of our devices
 // answered.
 const reasonAnsweredElsewhere = "answered elsewhere"
+
+// reasonBusy ends an outgoing call the callee rejected as busy.
+const reasonBusy = "busy"
 
 // endIfStillRinging ends an incoming call that's still ringing here, for
 // what another of our devices did with it. answerCall leaves
@@ -657,13 +679,13 @@ func (c *callSession) jmiFromAllowed(ev xmpp.JingleMessageEvent) bool {
 	fromOwn := strings.EqualFold(bareJID(ev.From), c.sess.account.JID)
 	if !c.incoming {
 		switch ev.Action {
-		case xmpp.JMIRinging, xmpp.JMIProceed, xmpp.JMIReject:
+		case xmpp.JMIRinging, xmpp.JMIProceed, xmpp.JMIReject, xmpp.JMIFinish:
 			return fromPeer
 		}
 		return false
 	}
 	switch ev.Action {
-	case xmpp.JMIRetract:
+	case xmpp.JMIRetract, xmpp.JMIFinish:
 		return fromPeer
 	case xmpp.JMIReject, xmpp.JMIAccept, xmpp.JMIProceed:
 		return fromOwn
@@ -695,11 +717,12 @@ func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, acc
 		}
 		// Busy: decline, and tell our other devices (see
 		// rejectAndNotifyOwnDevices). The TUI shows it as missed.
-		if err := client.RejectCall(ctx, ev.From, ev.SID); err != nil {
+		busy := xmpp.JingleReason{Condition: xmpp.ReasonBusy}
+		if err := client.RejectCall(ctx, ev.From, ev.SID, busy); err != nil {
 			slog.Warn("rejecting call while busy", "sid", ev.SID, "err", err)
 		}
 		bare := client.JID.Bare().String()
-		if err := client.RejectCall(ctx, bare, ev.SID); err != nil {
+		if err := client.RejectCall(ctx, bare, ev.SID, busy); err != nil {
 			slog.Warn("notifying own devices of busy decline", "sid", ev.SID, "err", err)
 		}
 		ownResource := client.JID.Resourcepart()
@@ -707,7 +730,7 @@ func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, acc
 			if res == ownResource || res == "" {
 				continue
 			}
-			if err := client.RejectCall(ctx, bare+"/"+res, ev.SID); err != nil {
+			if err := client.RejectCall(ctx, bare+"/"+res, ev.SID, busy); err != nil {
 				slog.Warn("notifying own device of busy decline", "sid", ev.SID, "resource", res, "err", err)
 			}
 		}
@@ -2583,6 +2606,7 @@ func (c *callSession) end(ctx context.Context, state, reason string) {
 			}
 		}
 
+		c.sendFinish(state)
 		c.sess.clearCall(c)
 		broadcast(c.srv, ui.CallStateMsg{
 			AccountIdx: c.accountIdx, Peer: c.peer, SID: c.sid, State: state, Reason: reason,
@@ -2592,8 +2616,29 @@ func (c *callSession) end(ctx context.Context, state, reason string) {
 	})
 }
 
+// sendFinish tells the peer device how a call that got as far as
+// <proceed/> ended (XEP-0353 §3.7), whichever side ended it.
+func (c *callSession) sendFinish(state string) {
+	c.mu.Lock()
+	proceeded, remote := c.proceeded, c.remoteJID
+	c.mu.Unlock()
+	if !proceeded || remote == "" || c.client == nil {
+		return
+	}
+	reason := xmpp.JingleReason{Condition: xmpp.ReasonSuccess}
+	if state == "failed" {
+		reason.Condition = xmpp.ReasonConnectivityError
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := c.client.FinishCall(ctx, remote, c.sid, reason); err != nil {
+		slog.Warn("sending call finish", "sid", c.sid, "err", err)
+	}
+}
+
 // callOutcome is a finished call's log outcome: "answered" if media ever
-// started, "elsewhere" if another of our devices answered it, else
+// started, "elsewhere" if another of our devices answered it, "busy" if
+// the callee was, else
 // "failed", "declined" or, for anything else that never connected,
 // "missed". reason is what end() was given.
 func callOutcome(state, reason string, mediaStarted bool) string {
@@ -2602,6 +2647,8 @@ func callOutcome(state, reason string, mediaStarted bool) string {
 		return "answered"
 	case reason == reasonAnsweredElsewhere:
 		return "elsewhere"
+	case reason == reasonBusy:
+		return "busy"
 	case state == "failed":
 		return "failed"
 	case reason == "declined":

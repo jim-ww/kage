@@ -375,6 +375,13 @@ type jmiIDElem struct {
 	ID string `xml:"id,attr"`
 }
 
+// jmiReasonElem is a XEP-0353 element ending a call, by session ID, with
+// why: <reject/>, <retract/>, <finish/>.
+type jmiReasonElem struct {
+	ID     string        `xml:"id,attr"`
+	Reason *JingleReason `xml:"urn:xmpp:jingle:1 reason,omitempty"`
+}
+
 // jmiDescription is a <propose/>'s media type (XEP-0353).
 type jmiDescription struct {
 	Media string `xml:"media,attr"`
@@ -395,9 +402,10 @@ type jmiMessage struct {
 	Propose *jmiProposeElem `xml:"urn:xmpp:jingle-message:0 propose"`
 	Ringing *jmiIDElem      `xml:"urn:xmpp:jingle-message:0 ringing"`
 	Proceed *jmiIDElem      `xml:"urn:xmpp:jingle-message:0 proceed"`
-	Reject  *jmiIDElem      `xml:"urn:xmpp:jingle-message:0 reject"`
+	Reject  *jmiReasonElem  `xml:"urn:xmpp:jingle-message:0 reject"`
 	Accept  *jmiIDElem      `xml:"urn:xmpp:jingle-message:0 accept"`
-	Retract *jmiIDElem      `xml:"urn:xmpp:jingle-message:0 retract"`
+	Retract *jmiReasonElem  `xml:"urn:xmpp:jingle-message:0 retract"`
+	Finish  *jmiReasonElem  `xml:"urn:xmpp:jingle-message:0 finish"`
 }
 
 // sendJMI sends a XEP-0353 element to "to", as type="chat" with a <store/>
@@ -439,9 +447,10 @@ func (c *Client) ProceedCall(ctx context.Context, to, sid string) error {
 	return c.sendJMI(ctx, to, func(m *jmiMessage) { m.Proceed = &jmiIDElem{ID: sid} })
 }
 
-// RejectCall sends a XEP-0353 <reject/>, declining the call named by sid.
-func (c *Client) RejectCall(ctx context.Context, to, sid string) error {
-	return c.sendJMI(ctx, to, func(m *jmiMessage) { m.Reject = &jmiIDElem{ID: sid} })
+// RejectCall sends a XEP-0353 <reject/>, declining the call named by sid,
+// with why (decline, or busy).
+func (c *Client) RejectCall(ctx context.Context, to, sid string, reason JingleReason) error {
+	return c.sendJMI(ctx, to, func(m *jmiMessage) { m.Reject = &jmiReasonElem{ID: sid, Reason: &reason} })
 }
 
 // AcceptCall sends a XEP-0353 <accept/>, informing our own other devices
@@ -451,9 +460,18 @@ func (c *Client) AcceptCall(ctx context.Context, to, sid string) error {
 }
 
 // RetractCall sends a XEP-0353 <retract/>, withdrawing our own earlier
-// propose for sid (e.g. the caller hung up before anyone answered).
-func (c *Client) RetractCall(ctx context.Context, to, sid string) error {
-	return c.sendJMI(ctx, to, func(m *jmiMessage) { m.Retract = &jmiIDElem{ID: sid} })
+// propose for sid (e.g. the caller hung up before anyone answered), with
+// why (cancel).
+func (c *Client) RetractCall(ctx context.Context, to, sid string, reason JingleReason) error {
+	return c.sendJMI(ctx, to, func(m *jmiMessage) { m.Retract = &jmiReasonElem{ID: sid, Reason: &reason} })
+}
+
+// FinishCall sends a XEP-0353 <finish/> to the peer device of a call that
+// got as far as <proceed/>, once it ended: how it went (success,
+// connectivity-error), for the devices and archives that only saw the
+// messages.
+func (c *Client) FinishCall(ctx context.Context, to, sid string, reason JingleReason) error {
+	return c.sendJMI(ctx, to, func(m *jmiMessage) { m.Finish = &jmiReasonElem{ID: sid, Reason: &reason} })
 }
 
 // --- receive side ---
@@ -478,16 +496,19 @@ const (
 	JMIReject  JMIAction = "reject"
 	JMIAccept  JMIAction = "accept"
 	JMIRetract JMIAction = "retract"
+	JMIFinish  JMIAction = "finish"
 )
 
 // JingleMessageEvent is an incoming XEP-0353 Jingle Message Initiation
 // element - the pre-session "ring" exchange. Media is only meaningful for
-// JMIPropose.
+// JMIPropose, Reason for JMIReject, JMIRetract and JMIFinish (nil if none
+// given).
 type JingleMessageEvent struct {
 	From   string
 	SID    string
 	Action JMIAction
 	Media  string
+	Reason *JingleReason
 }
 
 func (JingleMessageEvent) isEvent() {}
@@ -553,11 +574,13 @@ func (m messageBody) jmiEvent() (JingleMessageEvent, bool) {
 	case m.JMIProceed != nil:
 		ev.Action, ev.SID = JMIProceed, m.JMIProceed.ID
 	case m.JMIReject != nil:
-		ev.Action, ev.SID = JMIReject, m.JMIReject.ID
+		ev.Action, ev.SID, ev.Reason = JMIReject, m.JMIReject.ID, m.JMIReject.Reason
 	case m.JMIAccept != nil:
 		ev.Action, ev.SID = JMIAccept, m.JMIAccept.ID
 	case m.JMIRetract != nil:
-		ev.Action, ev.SID = JMIRetract, m.JMIRetract.ID
+		ev.Action, ev.SID, ev.Reason = JMIRetract, m.JMIRetract.ID, m.JMIRetract.Reason
+	case m.JMIFinish != nil:
+		ev.Action, ev.SID, ev.Reason = JMIFinish, m.JMIFinish.ID, m.JMIFinish.Reason
 	default:
 		return JingleMessageEvent{}, false
 	}

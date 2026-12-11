@@ -193,3 +193,34 @@ func TestTerminateReason(t *testing.T) {
 		}
 	}
 }
+
+func TestFinishFromPeerEndsCall(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		from string
+		ends bool
+	}{
+		{"bob@example.test/phone", true},
+		{"alice@example.test/pc", false},
+		{"eve@example.test/x", false},
+	} {
+		sess, c := newSetupTimeoutCall(t, callConnected)
+		c.sid, c.remoteJID = "sid1", "bob@example.test/phone"
+		sess.handleJingleMessage(ctx, nil, 0, xmpp.JingleMessageEvent{From: tc.from, SID: "sid1", Action: xmpp.JMIFinish, Reason: &xmpp.JingleReason{Condition: xmpp.ReasonSuccess}})
+		if got := ended(c); got != tc.ends {
+			t.Errorf("%s: call ended = %v, want %v", tc.from, got, tc.ends)
+		}
+	}
+}
+
+func TestBusyRejectLoggedBusy(t *testing.T) {
+	sess, c := newSetupTimeoutCall(t, callRingingRemote)
+	c.incoming, c.sid = false, "sid1"
+	sess.handleJingleMessage(context.Background(), nil, 0, xmpp.JingleMessageEvent{From: "bob@example.test/phone", SID: "sid1", Action: xmpp.JMIReject, Reason: &xmpp.JingleReason{Condition: xmpp.ReasonBusy}})
+	if !ended(c) {
+		t.Fatal("call not ended")
+	}
+	if got := callOutcome("ended", reasonBusy, false); got != "busy" {
+		t.Errorf("outcome = %q, want busy", got)
+	}
+}

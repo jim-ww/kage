@@ -57,9 +57,10 @@ type messageBody struct {
 	JMIPropose *jmiProposeElem `xml:"urn:xmpp:jingle-message:0 propose"`
 	JMIRinging *jmiIDElem      `xml:"urn:xmpp:jingle-message:0 ringing"`
 	JMIProceed *jmiIDElem      `xml:"urn:xmpp:jingle-message:0 proceed"`
-	JMIReject  *jmiIDElem      `xml:"urn:xmpp:jingle-message:0 reject"`
+	JMIReject  *jmiReasonElem  `xml:"urn:xmpp:jingle-message:0 reject"`
 	JMIAccept  *jmiIDElem      `xml:"urn:xmpp:jingle-message:0 accept"`
-	JMIRetract *jmiIDElem      `xml:"urn:xmpp:jingle-message:0 retract"`
+	JMIRetract *jmiReasonElem  `xml:"urn:xmpp:jingle-message:0 retract"`
+	JMIFinish  *jmiReasonElem  `xml:"urn:xmpp:jingle-message:0 finish"`
 
 	// XEP-0184 message delivery receipts: Request marks an outgoing message
 	// as wanting a receipt; Received is the receipt itself, naming the id of

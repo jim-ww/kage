@@ -4,7 +4,6 @@
 - on nixos rebuild, call hangs or something. or one of clients dies
 
 ## Calls (XEP compliance)
-- send and read XEP-0353 <finish/> after a call ends
 - ignore delayed (offline-stored) proposes older than the ring timeout, log them as missed
 - XEP-0353 tie-breaking when both sides propose at once
 - content creator: "responder" for contents the callee adds (XEP-0166)
