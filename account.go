@@ -907,8 +907,6 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	}
 
 	resyncPeerDeviceLists(ctx, sess, merged)
-	// As refreshRoster does on reconnect.
-	healLopsidedSubscriptions(ctx, sess, contacts, client.ResubscribeContact)
 
 	return newChats, newMessages, newHistoryMore, nil
 }
@@ -2089,8 +2087,6 @@ func refreshRoster(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 		slog.Debug("roster refresh found a new contact", "jid", s.account.JID, "contact", jid)
 		s.broadcastChat(ctx, srv, accountIdx, jid, live[jid])
 	}
-	healLopsidedSubscriptions(ctx, s, contacts, client.ResubscribeContact)
-
 	for _, jid := range removed {
 		slog.Debug("roster refresh dropped a contact the server no longer lists", "jid", s.account.JID, "contact", jid)
 		if err := s.db.DeleteRosterByJID(ctx, storage.DeleteRosterByJIDParams{
@@ -2100,26 +2096,6 @@ func refreshRoster(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 		}
 		forgetChat(ctx, s.db, s.account.JID, jid)
 		broadcast(srv, ui.ChatRemovedMsg{AccountIdx: accountIdx, Address: jid})
-	}
-}
-
-// healLopsidedSubscriptions re-requests presence on every connect from each
-// contact at subscription="from" (they see us, we don't see them), in case
-// approveAndReciprocate's request got lost. A contact who declined us is at
-// "none", so isn't asked again. resubscribe is client.ResubscribeContact.
-func healLopsidedSubscriptions(
-	ctx context.Context, s *accountSession, contacts []xmpp.Contact,
-	resubscribe func(context.Context, string) error,
-) {
-	for _, c := range contacts {
-		if c.Subscription != "from" {
-			continue
-		}
-		if err := resubscribe(ctx, c.JID); err != nil {
-			slog.Warn("re-requesting presence for a contact we can't see", "jid", s.account.JID, "contact", c.JID, "err", err)
-			continue
-		}
-		slog.Debug("re-requested presence for a contact stuck at subscription=from", "jid", s.account.JID, "contact", c.JID)
 	}
 }
 

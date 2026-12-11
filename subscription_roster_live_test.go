@@ -157,19 +157,8 @@ func TestSubscriptionIsReciprocatedAndRosterPushApplied(t *testing.T) {
 		t.Fatalf("alice's subscription to bob settled at %q; %s", got, diagnoseSubs(got))
 	}
 
-	// Converging to "both" is what makes bob's presence visible. The
-	// immediate reciprocation usually gets there on its own, but it is one
-	// stanza sent while the server is reconciling several subscription
-	// changes at once - so the guarantee is the idempotent retry on every
-	// roster refresh (healLopsidedSubscriptions), which is what a reconnect
-	// would do. Drive that rather than waiting on a single attempt.
-	for range 5 {
-		if derefRoster(alice.roster.Load())[bobJID].Subs == "both" {
-			break
-		}
-		refreshRoster(ctx, nil, 0, alice, alice.client.Load())
-		time.Sleep(200 * time.Millisecond)
-	}
+	// Converging to "both" is what makes bob's presence visible: alice's
+	// own request, sent with her approval, approved by bob's side.
 	if got := waitForSubs(t, alice, bobJID, 20*time.Second, "both"); got != "both" {
 		t.Fatalf("alice's subscription to bob settled at %q, want \"both\"; %s", got, diagnoseSubs(got))
 	}
