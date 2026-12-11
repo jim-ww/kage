@@ -36,7 +36,8 @@
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0004.html"/>
         <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Room configuration, member lists and publish-options only.</xmpp:note>
+        <xmpp:version>2.13.2</xmpp:version>
+        <xmpp:note>Only inside other protocols: room configuration, archive queries, publish-options and service discovery. A room's settings kage knows are offered in its form's order; forms in messages and other fields aren't shown.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
