@@ -27,7 +27,13 @@ modules_enabled = {
 	"mam"; -- XEP-0313 Message Archive Management, needed for MAM backfill tests
 	"time"; -- XEP-0202 Entity Time, which the client reads the server's clock by
 	"blocklist"; -- XEP-0191 Blocking Command
+	"turn_external"; -- XEP-0215, hands out devtest/turn's STUN/TURN with credentials
 }
+
+-- devtest/turn's coturn, sharing its static-auth-secret.
+turn_external_host = "127.0.0.1"
+turn_external_port = 3478
+turn_external_secret = "kagesecret"
 
 archive_expires_after = "never"
 default_archive_policy = true -- archive everything, not just roster contacts, so tests don't need to set up subscriptions first
