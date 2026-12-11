@@ -959,7 +959,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0199](https://xmpp.org/extensions/xep-0199.html) XMPP Ping | partial | Not audited yet. Pings our server. |
 | [XEP-0202](https://xmpp.org/extensions/xep-0202.html) Entity Time | partial | Not audited yet. Asks our server for its time; doesn't answer. |
 | [XEP-0203](https://xmpp.org/extensions/xep-0203.html) Delayed Delivery | partial | Not audited yet. Read; never sent. |
-| [XEP-0215](https://xmpp.org/extensions/xep-0215.html) External Service Discovery | partial | Audited for calls, version not recorded. STUN and TURN services and their credentials, asked for per call. |
+| [XEP-0215](https://xmpp.org/extensions/xep-0215.html) External Service Discovery | complete (1.0.0) | STUN and TURN services and their credentials, asked for per call; pushes are acknowledged. |
 | [XEP-0249](https://xmpp.org/extensions/xep-0249.html) Direct MUC Invitations | partial | Not audited yet. Received only. |
 | [XEP-0280](https://xmpp.org/extensions/xep-0280.html) Message Carbons | partial | Not audited yet. |
 | [XEP-0293](https://xmpp.org/extensions/xep-0293.html) Jingle RTP Feedback Negotiation | partial | Not audited yet. |

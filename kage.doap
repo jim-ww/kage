@@ -206,8 +206,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0215.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Audited for calls, version not recorded. STUN and TURN services and their credentials, asked for per call.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0.0</xmpp:version>
+        <xmpp:note>STUN and TURN services and their credentials, asked for per call; pushes are acknowledged.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
