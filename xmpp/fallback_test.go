@@ -29,10 +29,7 @@ func TestStripReplyFallbackCodePoints(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			body := tc.quote + tc.reply
 			end := utf8.RuneCountInString(tc.quote)
-			fb := &fallbackElem{
-				For:  "urn:xmpp:reply:0",
-				Body: &fallbackBodyElem{End: &end},
-			}
+			fb := []fallbackElem{{For: replyNS, Bodies: []fallbackBodyElem{{End: &end}}}}
 			got := stripReplyFallback(body, fb)
 			if got != tc.reply {
 				t.Errorf("stripReplyFallback() = %q, want %q", got, tc.reply)
@@ -56,7 +53,7 @@ func TestSendReplyFallbackEndIsCodePoints(t *testing.T) {
 	body := quote + "да"
 
 	end := utf8.RuneCountInString(quote)
-	fb := &fallbackElem{For: "urn:xmpp:reply:0", Body: &fallbackBodyElem{End: &end}}
+	fb := []fallbackElem{{For: replyNS, Bodies: []fallbackBodyElem{{End: &end}}}}
 	if got := stripReplyFallback(body, fb); got != "да" {
 		t.Errorf("round trip with code point offset = %q, want %q", got, "да")
 	}
@@ -64,7 +61,7 @@ func TestSendReplyFallbackEndIsCodePoints(t *testing.T) {
 	// The byte count this used to send instead overshoots the body's code
 	// point length entirely, so a compliant receiver can't even apply it.
 	byteEnd := len(quote)
-	fbBytes := &fallbackElem{For: "urn:xmpp:reply:0", Body: &fallbackBodyElem{End: &byteEnd}}
+	fbBytes := []fallbackElem{{For: replyNS, Bodies: []fallbackBodyElem{{End: &byteEnd}}}}
 	if got := stripReplyFallback(body, fbBytes); got == "да" {
 		t.Error("byte offset should not strip cleanly; test no longer distinguishes the two")
 	}
@@ -82,13 +79,13 @@ func TestStripReplyFallbackIgnoresUnrelated(t *testing.T) {
 
 	for _, tc := range []struct {
 		name string
-		fb   *fallbackElem
+		fb   []fallbackElem
 	}{
 		{name: "nil", fb: nil},
-		{name: "other feature", fb: &fallbackElem{For: "urn:xmpp:message-retract:1", Body: &fallbackBodyElem{End: &zero}}},
-		{name: "no body range", fb: &fallbackElem{For: "urn:xmpp:reply:0"}},
-		{name: "end past body", fb: &fallbackElem{For: "urn:xmpp:reply:0", Body: &fallbackBodyElem{End: &past}}},
-		{name: "negative start", fb: &fallbackElem{For: "urn:xmpp:reply:0", Body: &fallbackBodyElem{Start: &negative, End: &zero}}},
+		{name: "other feature", fb: []fallbackElem{{For: "urn:xmpp:message-retract:1", Bodies: []fallbackBodyElem{{End: &zero}}}}},
+		{name: "no body range", fb: []fallbackElem{{For: replyNS}}},
+		{name: "end past body", fb: []fallbackElem{{For: replyNS, Bodies: []fallbackBodyElem{{End: &past}}}}},
+		{name: "negative start", fb: []fallbackElem{{For: replyNS, Bodies: []fallbackBodyElem{{Start: &negative, End: &zero}}}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := stripReplyFallback(body, tc.fb); got != body {
@@ -104,28 +101,24 @@ func TestStripReplyFallbackIgnoresUnrelated(t *testing.T) {
 func TestStripReplyFallbackWholeBody(t *testing.T) {
 	body := "> Иван: ты тут?\nда"
 	start := utf8.RuneCountInString("> Иван: ты тут?\n")
-	fb := &fallbackElem{For: "urn:xmpp:reply:0", Body: &fallbackBodyElem{Start: &start}}
+	fb := []fallbackElem{{For: replyNS, Bodies: []fallbackBodyElem{{Start: &start}}}}
 	if got := stripReplyFallback(body, fb); got != "> Иван: ты тут?\n" {
 		t.Errorf("stripReplyFallback() = %q, want the trailing range removed", got)
 	}
 }
 
-// TestRuneOffsetToByte covers the boundary cases the slicing depends on:
-// the very end of the string is a valid offset (it's where an end range
-// stops), anything past it is not.
-func TestRuneOffsetToByte(t *testing.T) {
-	s := "Иван" // 4 code points, 8 bytes
-	for _, tc := range []struct {
-		off, want int
-	}{
-		{0, 0}, {1, 2}, {2, 4}, {3, 6}, {4, 8}, {5, -1}, {-1, -1},
-	} {
-		if got := runeOffsetToByte(s, tc.off); got != tc.want {
-			t.Errorf("runeOffsetToByte(%q, %d) = %d, want %d", s, tc.off, got, tc.want)
-		}
+// TestStripReplyFallbackRanges checks every range of every reply fallback
+// is stripped, and only those: a message may carry a fallback per feature,
+// each with several ranges (XEP-0428 §3).
+func TestStripReplyFallbackRanges(t *testing.T) {
+	body := "> Иван: ты тут?\nда\n> Иван: а ты?\nтоже"
+	at := func(s string) *int { n := utf8.RuneCountInString(body[:strings.Index(body, s)]); return &n }
+	fbs := []fallbackElem{
+		{For: "urn:example:other", Bodies: []fallbackBodyElem{{Start: at("да"), End: at("> Иван: а")}}},
+		{For: replyNS, Bodies: []fallbackBodyElem{{End: at("да")}, {Start: at("> Иван: а"), End: at("тоже")}}},
 	}
-	if got := runeOffsetToByte("", 0); got != 0 {
-		t.Errorf(`runeOffsetToByte("", 0) = %d, want 0`, got)
+	if got := stripReplyFallback(body, fbs); got != "да\nтоже" {
+		t.Errorf("stripReplyFallback() = %q, want both quotes gone", got)
 	}
 }
 
@@ -136,9 +129,9 @@ func TestDispatchArchiveResultReplyNonASCII(t *testing.T) {
 	quote := "> Иван: ты тут?\n"
 	end := utf8.RuneCountInString(quote)
 	msg := messageBody{
-		Body:     quote + "да, тут",
-		Reply:    &replyElem{ID: "orig1"},
-		Fallback: &fallbackElem{For: "urn:xmpp:reply:0", Body: &fallbackBodyElem{End: &end}},
+		Body:      quote + "да, тут",
+		Reply:     &replyElem{ID: "orig1"},
+		Fallbacks: []fallbackElem{{For: replyNS, Bodies: []fallbackBodyElem{{End: &end}}}},
 	}
 
 	c := &Client{}

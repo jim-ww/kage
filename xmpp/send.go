@@ -101,10 +101,10 @@ func newMessage(to, body string, opts SendOptions) (messageBody, error) {
 	case opts.RetractID != "":
 		msg.Retract = &retractElem{ID: opts.RetractID}
 		msg.Body = retractFallbackBody
-		msg.Fallback = &fallbackElem{
-			For:  retractNS,
-			Body: &fallbackBodyElem{}, // no start/end: the whole body is fallback text
-		}
+		msg.Fallbacks = []fallbackElem{{
+			For:    retractNS,
+			Bodies: []fallbackBodyElem{{}}, // no start/end: the whole body is fallback text
+		}}
 		// Its body is fallback only, which a server may well not archive
 		// (XEP-0424 §3).
 		msg.Store = &struct{}{}
@@ -121,10 +121,10 @@ func newMessage(to, body string, opts SendOptions) (messageBody, error) {
 		end := utf8.RuneCountInString(quote) // code points, not bytes - see stripReplyFallback
 		msg.Body = quote + body
 		msg.Reply = &replyElem{To: replyTo, ID: opts.ReplyToID}
-		msg.Fallback = &fallbackElem{
-			For:  "urn:xmpp:reply:0",
-			Body: &fallbackBodyElem{End: &end},
-		}
+		msg.Fallbacks = []fallbackElem{{
+			For:    replyNS,
+			Bodies: []fallbackBodyElem{{End: &end}},
+		}}
 	}
 	// Request a XEP-0184 delivery receipt on real content messages - not on
 	// retractions/reactions, which are metadata updates about another message

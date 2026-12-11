@@ -37,11 +37,11 @@ type signcryptElem struct {
 }
 
 type payloadElem struct {
-	Body       *string       `xml:"jabber:client body"`
-	ServerBody *string       `xml:"jabber:server body"`
-	Reply      *replyElem    `xml:"urn:xmpp:reply:0 reply"`
-	Fallback   *fallbackElem `xml:"urn:xmpp:fallback:0 fallback"`
-	Replace    *replaceElem  `xml:"urn:xmpp:message-correct:0 replace"`
+	Body       *string        `xml:"jabber:client body"`
+	ServerBody *string        `xml:"jabber:server body"`
+	Reply      *replyElem     `xml:"urn:xmpp:reply:0 reply"`
+	Fallbacks  []fallbackElem `xml:"urn:xmpp:fallback:0 fallback"`
+	Replace    *replaceElem   `xml:"urn:xmpp:message-correct:0 replace"`
 }
 
 // SealSigncrypt is the <signcrypt/> a message to "to" signs and encrypts:
@@ -55,7 +55,7 @@ func SealSigncrypt(content EnvelopeContent, to string) ([]byte, error) {
 		p.Reply = &replyElem{To: content.ReplyTo, ID: content.ReplyToID}
 		if content.ReplyFallback > 0 {
 			end := content.ReplyFallback
-			p.Fallback = &fallbackElem{For: "urn:xmpp:reply:0", Body: &fallbackBodyElem{End: &end}}
+			p.Fallbacks = []fallbackElem{{For: replyNS, Bodies: []fallbackBodyElem{{End: &end}}}}
 		}
 	}
 	if content.ReplaceID != "" {
@@ -130,7 +130,7 @@ func OpenSigncrypt(data []byte, check SigncryptCheck) (EnvelopeContent, error) {
 	}
 	if r := p.Reply; r != nil && r.ID != "" {
 		content.ReplyToID, content.ReplyTo = r.ID, r.To
-		content.Body = stripReplyFallback(content.Body, p.Fallback)
+		content.Body = stripReplyFallback(content.Body, p.Fallbacks)
 	}
 	if p.Replace != nil {
 		content.ReplaceID = p.Replace.ID

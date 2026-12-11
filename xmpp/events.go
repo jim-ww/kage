@@ -485,7 +485,7 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 		var replyToID string
 		if msg.Reply != nil {
 			replyToID = msg.Reply.ID
-			body = stripReplyFallback(body, msg.Fallback)
+			body = stripReplyFallback(body, msg.Fallbacks)
 		}
 		var replaceID string
 		if msg.Replace != nil {

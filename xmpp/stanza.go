@@ -22,7 +22,7 @@ type messageBody struct {
 	Reply       *replyElem            `xml:"urn:xmpp:reply:0 reply"`
 	Retract     *retractElem          `xml:"urn:xmpp:message-retract:1 retract"`
 	Reactions   *reactionsElem        `xml:"urn:xmpp:reactions:0 reactions"`
-	Fallback    *fallbackElem         `xml:"urn:xmpp:fallback:0 fallback"`
+	Fallbacks   []fallbackElem        `xml:"urn:xmpp:fallback:0 fallback"`
 	Encrypted   *OmemoEncryptedElem   `xml:"urn:xmpp:omemo:2 encrypted"`
 	EncryptedV1 *OmemoEncryptedElemV1 `xml:"eu.siacs.conversations.axolotl encrypted"`
 	OpenPGP     *openPGPElem          `xml:"urn:xmpp:openpgp:0 openpgp"`
@@ -208,6 +208,8 @@ type oobElem struct {
 // retractNS is XEP-0424's namespace.
 const retractNS = "urn:xmpp:message-retract:1"
 
+const replyNS = "urn:xmpp:reply:0"
+
 // receiptsNS is XEP-0184's namespace.
 const receiptsNS = "urn:xmpp:receipts"
 
@@ -260,16 +262,16 @@ type replyElem struct {
 	ID string `xml:"id,attr"`
 }
 
-// fallbackElem marks the body's fallback text, for replies (XEP-0461) and
-// retractions (XEP-0424). Body is a pointer: an empty <body/> (all of it)
-// differs from none.
+// fallbackElem marks the body's fallback text for what For names, replies
+// (XEP-0461) and retractions (XEP-0424) among them, in one or more ranges
+// (XEP-0428). A message may carry one per feature.
 type fallbackElem struct {
-	For  string            `xml:"for,attr"`
-	Body *fallbackBodyElem `xml:"urn:xmpp:fallback:0 body"`
+	For    string             `xml:"for,attr"`
+	Bodies []fallbackBodyElem `xml:"urn:xmpp:fallback:0 body"`
 }
 
-// Start/End are pointers because XEP-0461 treats them as optional, each
-// defaulting to "start of body"/"end of body" when absent — not to zero.
+// Start/End are pointers because they're optional, each defaulting to
+// "start of body"/"end of body" when absent — not to zero.
 type fallbackBodyElem struct {
 	Start *int `xml:"start,attr,omitempty"`
 	End   *int `xml:"end,attr,omitempty"`
@@ -368,48 +370,47 @@ func BuildFallbackQuote(author, body string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// stripReplyFallback removes the reply quote fb marks from body. Offsets
-// count code points, not bytes (XEP-0426). body is returned unchanged if fb
-// marks no valid range.
-func stripReplyFallback(body string, fb *fallbackElem) string {
-	if fb == nil || fb.For != "urn:xmpp:reply:0" || fb.Body == nil {
-		return body
-	}
-	start := 0
-	if fb.Body.Start != nil {
-		start = *fb.Body.Start
-	}
-	end := utf8.RuneCountInString(body)
-	if fb.Body.End != nil {
-		end = *fb.Body.End
-	}
-	if end < start {
-		return body
-	}
-	startByte, endByte := runeOffsetToByte(body, start), runeOffsetToByte(body, end)
-	if startByte < 0 || endByte < 0 {
-		return body
-	}
-	return body[:startByte] + body[endByte:]
-}
-
-// runeOffsetToByte converts a Unicode code point offset into the byte index
-// it refers to in s, or -1 if off is negative or points past s's end.
-func runeOffsetToByte(s string, off int) int {
-	if off < 0 {
-		return -1
-	}
-	n := 0
-	for i := range s {
-		if n == off {
-			return i
+// stripReplyFallback removes every range of body the reply fallbacks among
+// fbs mark. Offsets count code points, not bytes (XEP-0426); a range that
+// doesn't address body is ignored.
+func stripReplyFallback(body string, fbs []fallbackElem) string {
+	n := utf8.RuneCountInString(body)
+	var drop []bool
+	for _, fb := range fbs {
+		if fb.For != replyNS {
+			continue
 		}
-		n++
+		for _, r := range fb.Bodies {
+			start, end := 0, n
+			if r.Start != nil {
+				start = *r.Start
+			}
+			if r.End != nil {
+				end = *r.End
+			}
+			if start < 0 || end > n || end < start {
+				continue
+			}
+			if drop == nil {
+				drop = make([]bool, n)
+			}
+			for i := start; i < end; i++ {
+				drop[i] = true
+			}
+		}
 	}
-	if n == off {
-		return len(s)
+	if drop == nil {
+		return body
 	}
-	return -1
+	var b strings.Builder
+	i := 0
+	for off, r := range body {
+		if !drop[i] {
+			b.WriteString(body[off : off+utf8.RuneLen(r)])
+		}
+		i++
+	}
+	return b.String()
 }
 
 // NewID is a new random stanza ID, for a stanza whose answer is waited

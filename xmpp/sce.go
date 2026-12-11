@@ -32,11 +32,11 @@ const (
 type envelopeElem struct {
 	XMLName xml.Name `xml:"urn:xmpp:sce:1 envelope"`
 	Content struct {
-		Body     *string       `xml:"jabber:client body"`
-		Reply    *replyElem    `xml:"urn:xmpp:reply:0 reply"`
-		Fallback *fallbackElem `xml:"urn:xmpp:fallback:0 fallback"`
-		Replace  *replaceElem  `xml:"urn:xmpp:message-correct:0 replace"`
-		OptOut   *optOutElem   `xml:"urn:xmpp:omemo:2 opt-out"`
+		Body      *string        `xml:"jabber:client body"`
+		Reply     *replyElem     `xml:"urn:xmpp:reply:0 reply"`
+		Fallbacks []fallbackElem `xml:"urn:xmpp:fallback:0 fallback"`
+		Replace   *replaceElem   `xml:"urn:xmpp:message-correct:0 replace"`
+		OptOut    *optOutElem    `xml:"urn:xmpp:omemo:2 opt-out"`
 	} `xml:"urn:xmpp:sce:1 content"`
 	Rpad string     `xml:"urn:xmpp:sce:1 rpad"`
 	Time *stampAttr `xml:"urn:xmpp:sce:1 time"`
@@ -87,7 +87,7 @@ func SealEnvelope(content EnvelopeContent, from, to string) ([]byte, error) {
 		e.Content.Reply = &replyElem{To: content.ReplyTo, ID: content.ReplyToID}
 		if content.ReplyFallback > 0 {
 			end := content.ReplyFallback
-			e.Content.Fallback = &fallbackElem{For: "urn:xmpp:reply:0", Body: &fallbackBodyElem{End: &end}}
+			e.Content.Fallbacks = []fallbackElem{{For: replyNS, Bodies: []fallbackBodyElem{{End: &end}}}}
 		}
 	}
 	if content.ReplaceID != "" {
@@ -164,7 +164,7 @@ func OpenEnvelope(payload []byte, check EnvelopeCheck) (EnvelopeContent, error) 
 	}
 	if r := e.Content.Reply; r != nil && r.ID != "" {
 		content.ReplyToID, content.ReplyTo = r.ID, r.To
-		content.Body = stripReplyFallback(content.Body, e.Content.Fallback)
+		content.Body = stripReplyFallback(content.Body, e.Content.Fallbacks)
 	}
 	if e.Content.Replace != nil {
 		content.ReplaceID = e.Content.Replace.ID

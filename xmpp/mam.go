@@ -167,7 +167,7 @@ func (c *Client) dispatchArchiveResult(r *mamResultElem, from jid.JID) {
 		am.Unreadable = msg.Encryption.unreadable()
 		if msg.Reply != nil && msg.Encrypted == nil {
 			am.ReplyToID = msg.Reply.ID
-			am.Body = stripReplyFallback(am.Body, msg.Fallback)
+			am.Body = stripReplyFallback(am.Body, msg.Fallbacks)
 		}
 		for _, x := range msg.OOB {
 			if x.URL != "" {
