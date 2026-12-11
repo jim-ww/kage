@@ -161,6 +161,12 @@ func TestRoomEchoDedupes(t *testing.T) {
 	if id := s.roomTargetID(ctx, testRoom, "s1"); id != "mine" {
 		t.Errorf("target of s1 = %q, want mine", id)
 	}
+	if ref := s.retractRef(ctx, testRoom, "mine"); ref != "s1" {
+		t.Errorf("retraction names %q, want the room's s1", ref)
+	}
+	if ref := s.retractRef(ctx, testRoom+"/bob", "mine"); ref != "mine" {
+		t.Errorf("private retraction names %q, want our own id", ref)
+	}
 }
 
 // TestRoomCorrectionOnlyBySender checks only a message's own sender can

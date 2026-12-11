@@ -870,6 +870,15 @@ func (s *accountSession) roomStanzaRef(ctx context.Context, room, id string) str
 	return ref.String
 }
 
+// retractRef is what a retraction of our stored message id in chat to
+// names: in a room, the stanza-id it gave the message (XEP-0424 §4).
+func (s *accountSession) retractRef(ctx context.Context, to, id string) string {
+	if !s.isRoom(to) {
+		return id
+	}
+	return s.roomStanzaRef(ctx, to, id)
+}
+
 // roomTargetID is the stored id of the message ref refers to in room: by
 // its room stanza-id, else ref itself.
 func (s *accountSession) roomTargetID(ctx context.Context, room, ref string) string {

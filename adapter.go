@@ -1122,7 +1122,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 
 	if opts.RetractID != "" {
 		// Nothing to encrypt; our own copy is only flagged.
-		id, err := client.Send(ctx, to, "", xmpp.SendOptions{RetractID: opts.RetractID, Groupchat: room, MUCPrivate: private})
+		id, err := client.Send(ctx, to, "", xmpp.SendOptions{RetractID: s.retractRef(ctx, to, opts.RetractID), Groupchat: room, MUCPrivate: private})
 		if err != nil {
 			return "", err
 		}
