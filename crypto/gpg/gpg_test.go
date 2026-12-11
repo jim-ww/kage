@@ -1,6 +1,8 @@
 package gpg
 
 import (
+	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -125,5 +127,100 @@ func TestDefaultSecretKeyID(t *testing.T) {
 	genTestKey(t, os.Getenv("GNUPGHOME")) // second key -> now ambiguous
 	if _, err := DefaultSecretKeyID(); err == nil {
 		t.Fatal("expected an error with multiple secret keys and no default-key configured")
+	}
+}
+
+// genTestKeyUID generates a key with User ID uid in homeDir, returning its
+// fingerprint.
+func genTestKeyUID(t *testing.T, homeDir, uid string) string {
+	t.Helper()
+	cmd := exec.Command("gpg", "--batch", "--passphrase", "", "--quick-gen-key", uid, "future-default", "default", "never")
+	cmd.Env = append(os.Environ(), "GNUPGHOME="+homeDir)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("gpg --quick-gen-key: %v\n%s", err, out)
+	}
+	cmd = exec.Command("gpg", "--batch", "--list-keys", "--with-colons", uid)
+	cmd.Env = append(os.Environ(), "GNUPGHOME="+homeDir)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("gpg --list-keys: %v", err)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if fields := strings.Split(line, ":"); len(fields) > 9 && fields[0] == "fpr" {
+			return fields[9]
+		}
+	}
+	t.Fatal("couldn't find generated key's fingerprint")
+	return ""
+}
+
+func TestSignEncryptDecryptVerify(t *testing.T) {
+	aliceHome, bobHome := t.TempDir(), t.TempDir()
+	aliceFpr := genTestKeyUID(t, aliceHome, "xmpp:alice@example.org")
+	bobFpr := genTestKeyUID(t, bobHome, "xmpp:bob@example.org")
+	e := Encrypter{}
+
+	withGNUPGHOME(t, bobHome)
+	bobKey, err := e.Export(bobFpr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withGNUPGHOME(t, aliceHome)
+	if err := e.Import(bobKey, bobFpr); err != nil {
+		t.Fatal(err)
+	}
+	aliceKey, err := e.Export(aliceFpr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct, err := e.SignEncrypt([]byte("hello"), aliceFpr, []string{bobFpr})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(ct, []byte("-----BEGIN")) {
+		t.Fatal("ciphertext is armored, want raw bytes")
+	}
+	// Encrypted to self too.
+	if v, err := e.DecryptVerify(ct); err != nil || string(v.Plaintext) != "hello" || v.Signer != aliceFpr {
+		t.Fatalf("alice reading her own: %+v, %v", v, err)
+	}
+
+	withGNUPGHOME(t, bobHome)
+	var unknown *UnknownSignerError
+	if _, err := e.DecryptVerify(ct); !errors.As(err, &unknown) {
+		t.Fatalf("without alice's key: %v, want an UnknownSignerError", err)
+	}
+	if err := e.Import(aliceKey, aliceFpr); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.DecryptVerify(ct)
+	if err != nil || string(v.Plaintext) != "hello" || v.Signer != aliceFpr {
+		t.Fatalf("bob reading it: %+v, %v", v, err)
+	}
+	if uids, err := UserIDs(aliceFpr); err != nil || len(uids) != 1 || uids[0] != "xmpp:alice@example.org" {
+		t.Fatalf("alice's User IDs = %q, %v", uids, err)
+	}
+
+	// Encrypted, unsigned.
+	unsigned, err := e.run([]byte("hello"), "--batch", "--trust-model", "always", "--encrypt", "-r", bobFpr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.DecryptVerify(unsigned); !errors.Is(err, ErrNotSigned) {
+		t.Fatalf("unsigned: %v, want ErrNotSigned", err)
+	}
+	// Signed, unencrypted.
+	signed, err := e.run([]byte("hello"), "--batch", "--local-user", bobFpr, "--sign")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.DecryptVerify(signed); !errors.Is(err, ErrNotSigned) {
+		t.Fatalf("unencrypted: %v, want ErrNotSigned", err)
+	}
+	// Tampered with.
+	bad := bytes.Clone(ct)
+	bad[len(bad)-10] ^= 0xff
+	if _, err := e.DecryptVerify(bad); err == nil {
+		t.Fatal("tampered message read")
 	}
 }

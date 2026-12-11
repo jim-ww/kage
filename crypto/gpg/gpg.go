@@ -5,11 +5,13 @@ package gpg
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -62,6 +64,123 @@ func (e Encrypter) Decrypt(ciphertext string, _ string) (string, error) {
 		return "", fmt.Errorf("gpg decrypt: %w", err)
 	}
 	return string(out), nil
+}
+
+// ErrNotSigned is a message that isn't signed, or isn't encrypted, where
+// XEP-0373 §3.1 has both.
+var ErrNotSigned = errors.New("not signed and encrypted")
+
+// UnknownSignerError is a signature by a key not in the keyring.
+type UnknownSignerError struct {
+	// KeyID is the signing key's id or fingerprint, as gpg reports it.
+	KeyID string
+}
+
+func (e *UnknownSignerError) Error() string {
+	return "signed by unknown key " + e.KeyID
+}
+
+// Verified is a decrypted message and who signed it.
+type Verified struct {
+	Plaintext []byte
+	// Signer is the fingerprint of the primary key whose (sub)key made
+	// the signature.
+	Signer string
+}
+
+// SignEncrypt signs plaintext with signer's key and encrypts it to
+// recipients and to signer itself, as raw OpenPGP bytes (XEP-0373 §3.1).
+func (e Encrypter) SignEncrypt(plaintext []byte, signer string, recipients []string) ([]byte, error) {
+	if signer == "" {
+		return nil, fmt.Errorf("gpg: no key of our own configured to sign with")
+	}
+	args := []string{"--batch", "--yes", "--trust-model", "always", "--local-user", signer, "--sign", "--encrypt", "-r", signer}
+	for _, r := range recipients {
+		args = append(args, "-r", r)
+	}
+	out, err := e.run(plaintext, args...)
+	if err != nil {
+		return nil, fmt.Errorf("gpg sign and encrypt: %w", err)
+	}
+	return out, nil
+}
+
+// DecryptVerify decrypts ciphertext, which has to be encrypted and signed
+// with a version 4 (or later) signature (XEP-0373 §3.1, §6.1), and says
+// who signed it. A signature by a key not in the keyring is an
+// UnknownSignerError.
+func (e Encrypter) DecryptVerify(ciphertext []byte) (Verified, error) {
+	out, status, err := e.runStatus(ciphertext, "--batch", "--yes", "--trust-model", "always", "--status-fd", "2", "--decrypt")
+	decrypted, signer := false, ""
+	for _, line := range status {
+		f := strings.Fields(line)
+		switch f[0] {
+		case "DECRYPTION_OKAY":
+			decrypted = true
+		case "ERRSIG":
+			if len(f) > 6 && f[6] == "9" {
+				id := f[1]
+				if len(f) > 7 {
+					id = f[7] // its fingerprint
+				}
+				return Verified{}, &UnknownSignerError{KeyID: id}
+			}
+		case "NO_PUBKEY":
+			if len(f) > 1 {
+				return Verified{}, &UnknownSignerError{KeyID: f[1]}
+			}
+		case "BADSIG", "EXPSIG", "EXPKEYSIG", "REVKEYSIG":
+			return Verified{}, fmt.Errorf("gpg: bad signature (%s)", f[0])
+		case "VALIDSIG":
+			if len(f) < 11 {
+				continue
+			}
+			if v, convErr := strconv.Atoi(f[5]); convErr != nil || v < 4 {
+				return Verified{}, fmt.Errorf("gpg: version %s signature", f[5])
+			}
+			signer = f[10]
+		}
+	}
+	if err != nil {
+		return Verified{}, fmt.Errorf("gpg decrypt: %w", err)
+	}
+	if !decrypted || signer == "" {
+		return Verified{}, ErrNotSigned
+	}
+	return Verified{Plaintext: out, Signer: signer}, nil
+}
+
+// UserIDs are the User IDs of fingerprint's key in the keyring that
+// aren't revoked.
+func UserIDs(fingerprint string) ([]string, error) {
+	out, err := exec.Command("gpg", "--batch", "--list-keys", "--with-colons", fingerprint).Output()
+	if err != nil {
+		return nil, fmt.Errorf("listing key %s: %w", fingerprint, err)
+	}
+	var uids []string
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Split(line, ":")
+		if len(fields) > 9 && fields[0] == "uid" && fields[1] != "r" {
+			uids = append(uids, unescapeColons(fields[9]))
+		}
+	}
+	return uids, nil
+}
+
+// unescapeColons undoes the \xNN escaping of --with-colons fields.
+func unescapeColons(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+3 < len(s) && s[i+1] == 'x' {
+			if v, err := strconv.ParseUint(s[i+2:i+4], 16, 8); err == nil {
+				b.WriteByte(byte(v))
+				i += 3
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
 
 // DefaultSecretKeyID picks a key ID to use when none is configured: the
@@ -221,6 +340,36 @@ func (e Encrypter) run(stdin []byte, args ...string) ([]byte, error) {
 		return nil, err
 	}
 	return stdout.Bytes(), nil
+}
+
+// runStatus runs gpg with args like run, also returning its status lines
+// (--status-fd 2 among args), without their "[GNUPG:] " prefix. Its output
+// comes back even when gpg fails.
+func (e Encrypter) runStatus(stdin []byte, args ...string) ([]byte, []string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), e.timeout())
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "gpg", args...)
+	cmd.Stdin = bytes.NewReader(stdin)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	err := cmd.Run()
+
+	var status, messages []string
+	for _, line := range strings.Split(stderr.String(), "\n") {
+		if rest, ok := strings.CutPrefix(line, "[GNUPG:] "); ok {
+			if strings.TrimSpace(rest) != "" {
+				status = append(status, rest)
+			}
+		} else if strings.TrimSpace(line) != "" {
+			messages = append(messages, line)
+		}
+	}
+	if err != nil && len(messages) > 0 {
+		err = fmt.Errorf("%w: %s", err, strings.Join(messages, "\n"))
+	}
+	return stdout.Bytes(), status, err
 }
 
 // IsLocked reports whether err, from Decrypt, is gpg-agent failing to unlock
