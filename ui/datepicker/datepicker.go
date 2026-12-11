@@ -15,6 +15,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/keyname"
 
 	"github.com/jim-ww/kage/ui/zone"
 )
@@ -163,25 +164,25 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch {
-		case key.Matches(msg, m.KeyMap.PrevDay):
+		case keyname.Matches(msg, m.KeyMap.PrevDay):
 			m.SetCursor(m.cursor.AddDate(0, 0, -1))
-		case key.Matches(msg, m.KeyMap.NextDay):
+		case keyname.Matches(msg, m.KeyMap.NextDay):
 			m.SetCursor(m.cursor.AddDate(0, 0, 1))
-		case key.Matches(msg, m.KeyMap.PrevWeek):
+		case keyname.Matches(msg, m.KeyMap.PrevWeek):
 			m.SetCursor(m.cursor.AddDate(0, 0, -7))
-		case key.Matches(msg, m.KeyMap.NextWeek):
+		case keyname.Matches(msg, m.KeyMap.NextWeek):
 			m.SetCursor(m.cursor.AddDate(0, 0, 7))
-		case key.Matches(msg, m.KeyMap.PrevMonth):
+		case keyname.Matches(msg, m.KeyMap.PrevMonth):
 			m.SetCursor(addMonths(m.cursor, -1))
-		case key.Matches(msg, m.KeyMap.NextMonth):
+		case keyname.Matches(msg, m.KeyMap.NextMonth):
 			m.SetCursor(addMonths(m.cursor, 1))
-		case key.Matches(msg, m.KeyMap.PrevYear):
+		case keyname.Matches(msg, m.KeyMap.PrevYear):
 			m.SetCursor(addMonths(m.cursor, -12))
-		case key.Matches(msg, m.KeyMap.NextYear):
+		case keyname.Matches(msg, m.KeyMap.NextYear):
 			m.SetCursor(addMonths(m.cursor, 12))
-		case key.Matches(msg, m.KeyMap.Today):
+		case keyname.Matches(msg, m.KeyMap.Today):
 			m.SetCursor(m.Today)
-		case key.Matches(msg, m.KeyMap.Pick):
+		case keyname.Matches(msg, m.KeyMap.Pick):
 			cmd := m.pick(m.cursor)
 			m.picked = cmd != nil
 			return m, cmd

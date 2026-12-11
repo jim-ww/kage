@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/keyname"
 
 	"github.com/jim-ww/kage/ui/zone"
 )
@@ -142,7 +143,7 @@ func (t *Text) lineAt(msg tea.MouseMsg) int {
 func (t *Text) Update(msg tea.Msg) (tea.Cmd, Outcome) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		switch msg.String() {
+		switch keyname.Of(msg) {
 		case "up", "k":
 			t.move(-1)
 		case "down", "j":

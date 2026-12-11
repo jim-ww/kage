@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/keyname"
 
 	"github.com/jim-ww/kage/ui/cells"
 )
@@ -64,7 +65,7 @@ func (m *Model) GotoBottom()    { m.SetYOffset(m.maxYOffset()) }
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		switch msg.String() {
+		switch keyname.Of(msg) {
 		case "pgup":
 			m.SetYOffset(m.yOffset - m.height)
 		case "pgdown":

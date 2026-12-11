@@ -1,0 +1,49 @@
+package keyname
+
+import (
+	"testing"
+
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
+)
+
+func TestOf(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		k    tea.KeyPressMsg
+		want string
+	}{
+		{"latin letter", tea.KeyPressMsg{Code: 'j', Text: "j"}, "j"},
+		{"kitty cyrillic letter", tea.KeyPressMsg{Code: 'о', BaseCode: 'j', Text: "о"}, "j"},
+		{"kitty cyrillic shift", tea.KeyPressMsg{Code: 'п', ShiftedCode: 'П', BaseCode: 'g', Mod: tea.ModShift, Text: "П"}, "G"},
+		{"kitty cyrillic ctrl", tea.KeyPressMsg{Code: 'у', BaseCode: 'e', Mod: tea.ModCtrl}, "ctrl+e"},
+		{"kitty cyrillic ctrl+shift", tea.KeyPressMsg{Code: 'в', BaseCode: 'd', Mod: tea.ModCtrl | tea.ModShift}, "ctrl+shift+d"},
+		{"kitty moved punctuation with ctrl", tea.KeyPressMsg{Code: '.', BaseCode: '/', Mod: tea.ModCtrl}, "ctrl+/"},
+		{"kitty moved punctuation typed", tea.KeyPressMsg{Code: '.', BaseCode: '/', Text: "."}, "."},
+		{"dvorak keeps label", tea.KeyPressMsg{Code: 'e', BaseCode: 'd', Mod: tea.ModCtrl}, "ctrl+e"},
+		{"legacy cyrillic letter", tea.KeyPressMsg{Code: 'о', Text: "о"}, "j"},
+		{"legacy cyrillic upper", tea.KeyPressMsg{Code: 'П', Text: "П"}, "G"},
+		{"legacy cyrillic ctrl", tea.KeyPressMsg{Code: 'у', Mod: tea.ModCtrl}, "ctrl+e"},
+		{"legacy ukrainian", tea.KeyPressMsg{Code: 'і', Text: "і"}, "s"},
+		{"legacy greek", tea.KeyPressMsg{Code: 'κ', Text: "κ"}, "k"},
+		{"legacy hebrew", tea.KeyPressMsg{Code: 'ח', Text: "ח"}, "j"},
+		{"special key", tea.KeyPressMsg{Code: tea.KeyEnter}, "enter"},
+	} {
+		if got := Of(tc.k); got != tc.want {
+			t.Errorf("%s: Of = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestMatches(t *testing.T) {
+	edit := key.NewBinding(key.WithKeys("ctrl+e"))
+	if !Matches(tea.KeyPressMsg{Code: 'у', BaseCode: 'e', Mod: tea.ModCtrl}, edit) {
+		t.Error("ctrl+у on a Cyrillic layout doesn't match ctrl+e")
+	}
+	if Matches(tea.KeyPressMsg{Code: 'e', BaseCode: 'd', Mod: tea.ModCtrl}, key.NewBinding(key.WithKeys("ctrl+d"))) {
+		t.Error("ctrl+e on Dvorak matches ctrl+d")
+	}
+	if Matches(tea.KeyPressMsg{Code: 'о', Text: "о"}, key.NewBinding(key.WithKeys("j"), key.WithDisabled())) {
+		t.Error("disabled binding matches")
+	}
+}

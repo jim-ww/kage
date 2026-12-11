@@ -20,6 +20,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/dustin/go-humanize"
+	"github.com/jim-ww/kage/ui/keyname"
 )
 
 var lastID int64
@@ -490,15 +491,15 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		m.maxIdx = m.Height() - 1
 	case tea.KeyPressMsg:
 		switch {
-		case key.Matches(msg, m.KeyMap.GoToTop):
+		case keyname.Matches(msg, m.KeyMap.GoToTop):
 			m.selected = 0
 			m.minIdx = 0
 			m.maxIdx = m.Height() - 1
-		case key.Matches(msg, m.KeyMap.GoToLast):
+		case keyname.Matches(msg, m.KeyMap.GoToLast):
 			m.selected = len(m.files) - 1
 			m.minIdx = len(m.files) - m.Height()
 			m.maxIdx = len(m.files) - 1
-		case key.Matches(msg, m.KeyMap.Down):
+		case keyname.Matches(msg, m.KeyMap.Down):
 			m.selected++
 			if m.selected >= len(m.files) {
 				m.selected = len(m.files) - 1
@@ -507,7 +508,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				m.minIdx++
 				m.maxIdx++
 			}
-		case key.Matches(msg, m.KeyMap.Up):
+		case keyname.Matches(msg, m.KeyMap.Up):
 			m.selected--
 			if m.selected < 0 {
 				m.selected = 0
@@ -516,7 +517,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				m.minIdx--
 				m.maxIdx--
 			}
-		case key.Matches(msg, m.KeyMap.HalfPageDown):
+		case keyname.Matches(msg, m.KeyMap.HalfPageDown):
 			half := max(1, m.Height()/2)
 			m.selected += half
 			if m.selected >= len(m.files) {
@@ -533,7 +534,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				m.minIdx = 0
 				m.maxIdx = m.minIdx + m.Height()
 			}
-		case key.Matches(msg, m.KeyMap.HalfPageUp):
+		case keyname.Matches(msg, m.KeyMap.HalfPageUp):
 			half := max(1, m.Height()/2)
 			m.selected -= half
 			if m.selected < 0 {
@@ -550,7 +551,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				m.maxIdx = len(m.files) - 1
 				m.minIdx = m.maxIdx - m.Height()
 			}
-		case key.Matches(msg, m.KeyMap.PageDown):
+		case keyname.Matches(msg, m.KeyMap.PageDown):
 			m.selected += m.Height()
 			if m.selected >= len(m.files) {
 				m.selected = len(m.files) - 1
@@ -562,7 +563,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				m.maxIdx = len(m.files) - 1
 				m.minIdx = m.maxIdx - m.Height()
 			}
-		case key.Matches(msg, m.KeyMap.PageUp):
+		case keyname.Matches(msg, m.KeyMap.PageUp):
 			m.selected -= m.Height()
 			if m.selected < 0 {
 				m.selected = 0
@@ -574,7 +575,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				m.minIdx = 0
 				m.maxIdx = m.minIdx + m.Height()
 			}
-		case key.Matches(msg, m.KeyMap.Back):
+		case keyname.Matches(msg, m.KeyMap.Back):
 			m.forwardStack = append(m.forwardStack, navFrame{
 				dir: m.CurrentDirectory, selected: m.selected, minIdx: m.minIdx, maxIdx: m.maxIdx,
 			})
@@ -587,7 +588,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				m.maxIdx = m.Height() - 1
 			}
 			return m.readDir(m.CurrentDirectory, m.ShowHidden)
-		case key.Matches(msg, m.KeyMap.Open):
+		case keyname.Matches(msg, m.KeyMap.Open):
 			if len(m.files) == 0 {
 				break
 			}
@@ -599,7 +600,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			isDir := f.opensAsDir()
 
 			if (!isDir && m.FileAllowed) || (isDir && m.DirAllowed) {
-				if key.Matches(msg, m.KeyMap.Select) {
+				if keyname.Matches(msg, m.KeyMap.Select) {
 					// Select the current path as the selection
 					m.Path = filepath.Join(m.CurrentDirectory, f.name)
 				}
@@ -918,7 +919,7 @@ func (m *Model) didSelectFile(msg tea.Msg) (bool, string) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		// If the msg does not match the Select keymap then this could not have been a selection.
-		if !key.Matches(msg, m.KeyMap.Select) {
+		if !keyname.Matches(msg, m.KeyMap.Select) {
 			return false, ""
 		}
 

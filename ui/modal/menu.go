@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/keyname"
 
 	"github.com/jim-ww/kage/ui/zone"
 )
@@ -124,7 +125,7 @@ func (m *Menu) matches(msg tea.KeyMsg, r rune) bool {
 	if m.MatchKey != nil {
 		return m.MatchKey(msg, r)
 	}
-	return msg.String() == string(r)
+	return keyname.Of(msg) == string(r)
 }
 
 // pick is the outcome of picking item i.
@@ -148,7 +149,7 @@ func (m *Menu) Update(msg tea.Msg) (tea.Cmd, Outcome) {
 			}
 		}
 		half := max(1, m.visible()/2)
-		switch s := msg.String(); {
+		switch s := keyname.Of(msg); {
 		case s == "up" || s == "ctrl+k" || m.matches(msg, 'k'):
 			m.cursor = (m.cursor - 1 + len(m.Items)) % len(m.Items)
 		case s == "down" || s == "ctrl+j" || m.matches(msg, 'j'):

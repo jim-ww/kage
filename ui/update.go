@@ -13,6 +13,7 @@ import (
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/keyname"
 )
 
 // pasteAsFileThreshold is the length above which a paste into the compose
@@ -299,7 +300,15 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 		// Account focus is handled by global keys only.
 	case viewChats:
 		prev := m.chats.Index()
-		*m.chats, cmd = m.chats.Update(msg)
+		// Not filtering here (see updateKeyMsg), so no text is typed: the
+		// list's own bindings (j/k, /, ...) match by physical key.
+		listMsg := msg
+		if k, ok := msg.(tea.KeyPressMsg); ok {
+			if p, ok := keyname.Physical(k); ok {
+				listMsg = p
+			}
+		}
+		*m.chats, cmd = m.chats.Update(listMsg)
 		cmds = append(cmds, cmd)
 		if m.chats.Index() != prev {
 			m.chatSwitchGen++

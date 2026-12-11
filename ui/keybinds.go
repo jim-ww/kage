@@ -8,6 +8,7 @@ import (
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/keyname"
 )
 
 // KeyMap holds all configurable key bindings.
@@ -258,35 +259,13 @@ var Keybinds = []Keybind{
 	{"confirm_no", "Questions", "answer no to a question", func(k *KeyMap) *key.Binding { return &k.ConfirmNo }},
 }
 
-// matchesKey reports whether msg matches any of b's bound keys. For a
-// single-letter binding it prefers the layout-independent PC-101 base key
-// (populated only under the Kitty keyboard protocol, e.g. kitty, wezterm,
-// ghostty, foot) over the literal typed character, so bindings like "c" for
-// Daemon still fire when the active keyboard layout produces a
-// different character for that physical key (e.g. Cyrillic). Falls back to
-// key.Matches (which compares msg.String(), the typed character) when no
-// base code is available — the same behavior as before this existed.
-func matchesKey(msg tea.KeyMsg, b key.Binding) bool {
-	kk := msg.Key()
-	if kk.BaseCode != 0 && kk.Mod == 0 {
-		for _, want := range b.Keys() {
-			if len(want) == 1 && rune(want[0]) == kk.BaseCode {
-				return b.Enabled()
-			}
-		}
-	}
-	return key.Matches(msg, b)
-}
+// matchesKey reports whether msg matches any of b's bound keys, by
+// physical key on non-Latin layouts (see keyname).
+func matchesKey(msg tea.KeyMsg, b key.Binding) bool { return keyname.Matches(msg, b) }
 
 // matchesLetter is matchesKey's counterpart for call sites that switch on a
-// raw msg.String() letter instead of a key.Binding.
-func matchesLetter(msg tea.KeyMsg, r rune) bool {
-	kk := msg.Key()
-	if kk.BaseCode != 0 && kk.Mod == 0 {
-		return kk.BaseCode == r
-	}
-	return msg.String() == string(r)
-}
+// raw letter instead of a key.Binding.
+func matchesLetter(msg tea.KeyMsg, r rune) bool { return keyname.Of(msg) == string(r) }
 
 // helpEntry pairs a binding with the description it should show for a
 // particular view — the same binding can mean different things depending on

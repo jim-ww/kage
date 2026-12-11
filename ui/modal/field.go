@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/keyname"
 )
 
 // Field is one row of a Form: a text Input, a Toggle or a Choice. The
@@ -144,7 +145,7 @@ func (c *Choice) move(dir int) {
 
 func (c *Choice) UpdateField(msg tea.Msg) tea.Cmd {
 	if k, ok := msg.(tea.KeyPressMsg); ok {
-		switch k.String() {
+		switch keyname.Of(k) {
 		case "left", "h":
 			c.move(-1)
 		case "right", "l", spaceKey.String():

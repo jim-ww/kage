@@ -4,6 +4,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/keyname"
 )
 
 // Confirm is a yes/no question: Detail says what's being asked about, Yes
@@ -34,7 +35,7 @@ func (c *Confirm) Update(msg tea.Msg) (tea.Cmd, Outcome) {
 	if k, ok := msg.(tea.KeyPressMsg); ok {
 		match := c.Match
 		if match == nil {
-			match = func(k tea.KeyMsg, b key.Binding) bool { return key.Matches(k, b) }
+			match = func(k tea.KeyMsg, b key.Binding) bool { return keyname.Matches(k, b) }
 		}
 		switch {
 		case match(k, c.Yes):

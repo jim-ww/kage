@@ -15,6 +15,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/enescakir/emoji"
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/sahilm/fuzzy"
 
 	"github.com/jim-ww/kage/ui/zone"
@@ -199,26 +200,26 @@ func (m *Model) Init() tea.Cmd {
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	if keyMsg, ok := msg.(tea.KeyMsg); ok {
 		switch {
-		case key.Matches(keyMsg, m.KeyMap.Up):
+		case keyname.Matches(keyMsg, m.KeyMap.Up):
 			m.moveCursor(-m.Columns)
 			return nil
-		case key.Matches(keyMsg, m.KeyMap.Down):
+		case keyname.Matches(keyMsg, m.KeyMap.Down):
 			m.moveCursor(m.Columns)
 			return nil
-		case key.Matches(keyMsg, m.KeyMap.Left):
+		case keyname.Matches(keyMsg, m.KeyMap.Left):
 			m.moveCursor(-1)
 			return nil
-		case key.Matches(keyMsg, m.KeyMap.Right):
+		case keyname.Matches(keyMsg, m.KeyMap.Right):
 			m.moveCursor(1)
 			return nil
-		case key.Matches(keyMsg, m.KeyMap.Toggle):
+		case keyname.Matches(keyMsg, m.KeyMap.Toggle):
 			m.toggleCursor()
 			return nil
-		case key.Matches(keyMsg, m.KeyMap.ClearPicked):
+		case keyname.Matches(keyMsg, m.KeyMap.ClearPicked):
 			m.picked = nil
 			m.touched = true
 			return nil
-		case key.Matches(keyMsg, m.KeyMap.Confirm), key.Matches(keyMsg, m.KeyMap.Cancel):
+		case keyname.Matches(keyMsg, m.KeyMap.Confirm), keyname.Matches(keyMsg, m.KeyMap.Cancel):
 			return nil
 		}
 	}
@@ -237,7 +238,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 // (see confirmFrom).
 func (m *Model) DidConfirm(msg tea.Msg) ([]string, bool) {
 	keyMsg, ok := msg.(tea.KeyMsg)
-	if !ok || !key.Matches(keyMsg, m.KeyMap.Confirm) {
+	if !ok || !keyname.Matches(keyMsg, m.KeyMap.Confirm) {
 		return nil, false
 	}
 	return m.confirmFrom(m.cursor), true
@@ -332,7 +333,7 @@ func clampInt(v, lo, hi int) int {
 // DidCancel reports whether msg is the Cancel key.
 func (m *Model) DidCancel(msg tea.Msg) bool {
 	keyMsg, ok := msg.(tea.KeyMsg)
-	return ok && key.Matches(keyMsg, m.KeyMap.Cancel)
+	return ok && keyname.Matches(keyMsg, m.KeyMap.Cancel)
 }
 
 // moveCursor moves the cursor by delta cells, clamped, without wrapping.
