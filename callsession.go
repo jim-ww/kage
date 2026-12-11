@@ -89,6 +89,11 @@ type callSession struct {
 	// one on every server, so it's also sent to each of these. Guarded by mu.
 	ringingFrom []string
 
+	// quiet is set for a call replaced by another (see replaceCall): it
+	// ends without a <finish/>, a log row or telling the TUI, which the
+	// new call's state replaces. Guarded by mu.
+	quiet bool
+
 	// proceeded is set once the call got a XEP-0353 <proceed/> (sent or
 	// received): its end is then told with a <finish/>. Guarded by mu.
 	proceeded bool
@@ -693,6 +698,85 @@ func (c *callSession) jmiFromAllowed(ev xmpp.JingleMessageEvent) bool {
 	return false
 }
 
+// newIncomingCall makes ev's proposed call the account's current one, still
+// ringing here; nil if another call already is.
+func (s *accountSession) newIncomingCall(srv *ipc.Server, accountIdx int, client *xmpp.Client, ev xmpp.JingleMessageEvent) *callSession {
+	c := &callSession{
+		srv: srv, accountIdx: accountIdx, sess: s, client: client,
+		peer: bareJID(ev.From), remoteJID: ev.From, sid: ev.SID, incoming: true,
+		state: callRingingLocal, contentName: jingleContentName, done: make(chan struct{}),
+	}
+	s.callMu.Lock()
+	defer s.callMu.Unlock()
+	if s.call != nil {
+		return nil
+	}
+	s.call = c
+	return c
+}
+
+// proposeWins is whether a call proposed as ours (ourSID, from ourJID)
+// stands over one proposed at the same time as theirs (XEP-0353 §4.1): the
+// lower session ID by octets, or on a tie the lower JID.
+func proposeWins(ourSID, ourJID, theirSID, theirJID string) bool {
+	if ourSID != theirSID {
+		return ourSID < theirSID
+	}
+	return ourJID < theirJID
+}
+
+// replaceCall settles a propose from the peer of the call in progress, cur
+// (XEP-0353 §4). Two calls proposed at once leave the one of the lower
+// session ID: ours stands and theirs is rejected, or ours is retracted and
+// theirs answered. A propose while a call with them is under way means
+// their side lost it: the old one is finished as moved to the new, which is
+// answered. The user is calling this peer already, so the new call isn't
+// rung but answered here. It reports whether ev was settled; if not, it's a
+// second call, met as busy.
+func (s *accountSession) replaceCall(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, cur *callSession, ev xmpp.JingleMessageEvent) bool {
+	if !strings.EqualFold(cur.peer, bareJID(ev.From)) {
+		return false
+	}
+	cur.mu.Lock()
+	state, incoming, proceeded, remote := cur.state, cur.incoming, cur.proceeded, cur.remoteJID
+	ringingFrom := append([]string(nil), cur.ringingFrom...)
+	cur.mu.Unlock()
+	switch {
+	case !incoming && !proceeded && (state == callProposing || state == callRingingRemote):
+		if proposeWins(cur.sid, s.account.JID, ev.SID, bareJID(ev.From)) {
+			slog.Info("call tie-break: ours stands", "sid", cur.sid, "theirs", ev.SID)
+			if err := client.RejectCallTieBreak(ctx, ev.From, ev.SID); err != nil {
+				slog.Warn("rejecting call on tie-break", "sid", ev.SID, "err", err)
+			}
+			return true
+		}
+		slog.Info("call tie-break: theirs stands", "sid", ev.SID, "ours", cur.sid)
+		for _, to := range append([]string{cur.peer}, ringingFrom...) {
+			if err := client.RetractCallTieBreak(ctx, to, cur.sid); err != nil {
+				slog.Warn("retracting call on tie-break", "sid", cur.sid, "to", to, "err", err)
+			}
+		}
+	case proceeded && state != callEnded:
+		slog.Info("call moved to a new session", "sid", cur.sid, "new", ev.SID)
+		if err := client.FinishCallMigrated(ctx, remote, cur.sid, ev.SID); err != nil {
+			slog.Warn("finishing replaced call", "sid", cur.sid, "err", err)
+		}
+	default:
+		return false
+	}
+	cur.endQuietly(ctx)
+
+	c := s.newIncomingCall(srv, accountIdx, client, ev)
+	if c == nil {
+		return true
+	}
+	c.watchSetup()
+	if err := s.answerCall(ctx); err != nil {
+		slog.Warn("answering the call that replaced ours", "sid", ev.SID, "err", err)
+	}
+	return true
+}
+
 // handlePropose surfaces an incoming call to the TUI. It never auto-answers:
 // it only sends <ringing/> (so the caller sees us alerting), to a caller
 // who sees our presence anyway, and waits for a CallAnswer/CallReject
@@ -716,8 +800,15 @@ func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, acc
 	}
 
 	s.callMu.Lock()
-	if s.call != nil {
-		s.callMu.Unlock()
+	cur := s.call
+	s.callMu.Unlock()
+	if cur != nil {
+		if cur.sid == ev.SID {
+			return // the same propose again, as a carbon or from the archive
+		}
+		if s.replaceCall(ctx, srv, accountIdx, client, cur, ev) {
+			return
+		}
 		s.logCall(srv, accountIdx, from, true, "missed", 0, s.now())
 		if !s.seesOurPresence(from) {
 			// No busy reply either: that too would say we're online.
@@ -746,13 +837,10 @@ func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, acc
 		broadcast(srv, ui.MissedCallMsg{AccountIdx: accountIdx, From: from, SID: ev.SID})
 		return
 	}
-	c := &callSession{
-		srv: srv, accountIdx: accountIdx, sess: s, client: client,
-		peer: from, remoteJID: ev.From, sid: ev.SID, incoming: true,
-		state: callRingingLocal, contentName: jingleContentName, done: make(chan struct{}),
+	c := s.newIncomingCall(srv, accountIdx, client, ev)
+	if c == nil {
+		return // another call took the slot meanwhile
 	}
-	s.call = c
-	s.callMu.Unlock()
 
 	// Any answer tells the caller we're online (XEP-0353 §6), so one who
 	// can't see our presence gets none until the call is answered.
@@ -2615,6 +2703,13 @@ func (c *callSession) end(ctx context.Context, state, reason string) {
 			}
 		}
 
+		c.mu.Lock()
+		quiet := c.quiet
+		c.mu.Unlock()
+		if quiet {
+			c.sess.clearCall(c)
+			return
+		}
 		c.sendFinish(state)
 		c.sess.clearCall(c)
 		broadcast(c.srv, ui.CallStateMsg{
@@ -2623,6 +2718,14 @@ func (c *callSession) end(ctx context.Context, state, reason string) {
 
 		c.logCall(state, reason)
 	})
+}
+
+// endQuietly ends a call replaced by another (see quiet).
+func (c *callSession) endQuietly(ctx context.Context) {
+	c.mu.Lock()
+	c.quiet = true
+	c.mu.Unlock()
+	c.end(ctx, "ended", "replaced")
 }
 
 // sendFinish tells the peer device how a call that got as far as

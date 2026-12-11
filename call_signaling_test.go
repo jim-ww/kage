@@ -253,3 +253,21 @@ func TestStaleProposeOnlyLogged(t *testing.T) {
 		t.Fatalf("call log = %+v, want one missed call", rows)
 	}
 }
+
+func TestProposeWins(t *testing.T) {
+	for _, tc := range []struct {
+		ourSID, ourJID, theirSID, theirJID string
+		want                               bool
+	}{
+		{"a1", "alice@x", "b2", "bob@x", true},
+		{"b2", "alice@x", "a1", "bob@x", false},
+		// By octets: uppercase sorts before lowercase.
+		{"Z", "alice@x", "a", "bob@x", true},
+		{"same", "alice@x", "same", "bob@x", true},
+		{"same", "bob@x", "same", "alice@x", false},
+	} {
+		if got := proposeWins(tc.ourSID, tc.ourJID, tc.theirSID, tc.theirJID); got != tc.want {
+			t.Errorf("%+v: %v, want %v", tc, got, tc.want)
+		}
+	}
+}

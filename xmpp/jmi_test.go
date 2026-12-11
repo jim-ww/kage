@@ -53,3 +53,29 @@ func TestJMIWithoutReason(t *testing.T) {
 		t.Fatalf("event %+v", ev)
 	}
 }
+
+func TestJMITieBreakAndMigrated(t *testing.T) {
+	for _, tc := range []struct {
+		el   *jmiReasonElem
+		want []string
+	}{
+		{&jmiReasonElem{ID: "s1", Reason: &tieBreakReason, TieBreak: &struct{}{}},
+			[]string{`<reason xmlns="urn:xmpp:jingle:1"><expired></expired><text>Tie-Break</text></reason>`, `<tie-break xmlns="urn:xmpp:jingle-message:0"></tie-break>`}},
+		{&jmiReasonElem{ID: "s1", Reason: &JingleReason{Condition: ReasonExpired}, Migrated: &jmiMigrated{To: "s2"}},
+			[]string{`<migrated xmlns="urn:xmpp:jingle-message:0" to="s2"></migrated>`}},
+	} {
+		b, err := xml.Marshal(jmiMessage{Message: stanza.Message{Type: stanza.ChatMessage}, Reject: tc.el})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range tc.want {
+			if !strings.Contains(string(b), w) {
+				t.Errorf("marshaled %s, want %s", b, w)
+			}
+		}
+	}
+	b, _ := xml.Marshal(jmiMessage{Message: stanza.Message{Type: stanza.ChatMessage}, Reject: &jmiReasonElem{ID: "s1"}})
+	if strings.Contains(string(b), "tie-break") || strings.Contains(string(b), "migrated") || strings.Contains(string(b), "reason") {
+		t.Errorf("empty fields marshaled: %s", b)
+	}
+}

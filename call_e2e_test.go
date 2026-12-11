@@ -200,3 +200,47 @@ func TestCallAudioOnlyReachesConnected(t *testing.T) {
 	waitCallPCState(t, alice, webrtc.PeerConnectionStateConnected, 15*time.Second)
 	waitCallPCState(t, bob, webrtc.PeerConnectionStateConnected, 15*time.Second)
 }
+
+// TestCallTieBreakConnectsOneCall checks two accounts calling each other at
+// once end up in one call (XEP-0353 §4.1): the lower session ID's.
+func TestCallTieBreakConnectsOneCall(t *testing.T) {
+	skipIfNoCallNetwork(t)
+	useNullCallAudio(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	alice := newCallTestSession(t, ctx, "alice@localhost", "alicepw")
+	bob := newCallTestSession(t, ctx, "bob@localhost", "bobpw")
+
+	go listen(ctx, nil, 0, alice)
+	go listen(ctx, nil, 0, bob)
+
+	aliceCall, err := alice.doStartCall(ctx, nil, 0, "bob@localhost", false, false)
+	if err != nil {
+		t.Fatalf("alice: starting call: %v", err)
+	}
+	bobCall, err := bob.doStartCall(ctx, nil, 0, "alice@localhost", false, false)
+	if err != nil {
+		t.Fatalf("bob: starting call: %v", err)
+	}
+	t.Cleanup(func() {
+		if c := alice.currentCall(); c != nil {
+			_ = alice.hangupCall(ctx)
+		}
+		if c := bob.currentCall(); c != nil {
+			_ = bob.hangupCall(ctx)
+		}
+	})
+	want := aliceCall.sid
+	if bobCall.sid < want {
+		want = bobCall.sid
+	}
+
+	waitCallPCState(t, alice, webrtc.PeerConnectionStateConnected, 15*time.Second)
+	waitCallPCState(t, bob, webrtc.PeerConnectionStateConnected, 15*time.Second)
+	for name, s := range map[string]*accountSession{"alice": alice, "bob": bob} {
+		if c := s.currentCall(); c == nil || c.sid != want {
+			t.Errorf("%s: call %v, want the lower sid %s", name, c, want)
+		}
+	}
+}

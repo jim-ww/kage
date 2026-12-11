@@ -4,7 +4,6 @@
 - on nixos rebuild, call hangs or something. or one of clients dies
 
 ## Calls (XEP compliance)
-- XEP-0353 tie-breaking when both sides propose at once
 - content creator: "responder" for contents the callee adds (XEP-0166)
 - XEP-0338 BUNDLE <group/>: send it, read it
 - accept plain jingle session-initiate without a XEP-0353 propose; call peers without JMI support with plain jingle

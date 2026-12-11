@@ -381,7 +381,20 @@ type jmiIDElem struct {
 type jmiReasonElem struct {
 	ID     string        `xml:"id,attr"`
 	Reason *JingleReason `xml:"urn:xmpp:jingle:1 reason,omitempty"`
+	// TieBreak marks a <reject/> or <retract/> settling two calls
+	// proposed at once (XEP-0353 §4.1).
+	TieBreak *struct{} `xml:"urn:xmpp:jingle-message:0 tie-break,omitempty"`
+	// Migrated is a <finish/>'s session moved to another (§4.2).
+	Migrated *jmiMigrated `xml:"urn:xmpp:jingle-message:0 migrated,omitempty"`
 }
+
+// jmiMigrated names the session a finished one moved to.
+type jmiMigrated struct {
+	To string `xml:"to,attr"`
+}
+
+// tieBreakReason is the reason of a tie-break <reject/> or <retract/>.
+var tieBreakReason = JingleReason{Condition: ReasonExpired, Text: "Tie-Break"}
 
 // jmiDescription is a <propose/>'s media type (XEP-0353).
 type jmiDescription struct {
@@ -465,6 +478,34 @@ func (c *Client) AcceptCall(ctx context.Context, to, sid string) error {
 // why (cancel).
 func (c *Client) RetractCall(ctx context.Context, to, sid string, reason JingleReason) error {
 	return c.sendJMI(ctx, to, func(m *jmiMessage) { m.Retract = &jmiReasonElem{ID: sid, Reason: &reason} })
+}
+
+// RejectCallTieBreak sends a XEP-0353 <reject/> of the call sid that lost
+// to ours, both proposed at once (§4.1).
+func (c *Client) RejectCallTieBreak(ctx context.Context, to, sid string) error {
+	return c.sendJMI(ctx, to, func(m *jmiMessage) {
+		m.Reject = &jmiReasonElem{ID: sid, Reason: &tieBreakReason, TieBreak: &struct{}{}}
+	})
+}
+
+// RetractCallTieBreak sends a XEP-0353 <retract/> of our call sid that
+// lost to the peer's, both proposed at once (§4.1).
+func (c *Client) RetractCallTieBreak(ctx context.Context, to, sid string) error {
+	return c.sendJMI(ctx, to, func(m *jmiMessage) {
+		m.Retract = &jmiReasonElem{ID: sid, Reason: &tieBreakReason, TieBreak: &struct{}{}}
+	})
+}
+
+// FinishCallMigrated sends a XEP-0353 <finish/> of call sid, which the
+// peer replaced with newSID (§4.2).
+func (c *Client) FinishCallMigrated(ctx context.Context, to, sid, newSID string) error {
+	return c.sendJMI(ctx, to, func(m *jmiMessage) {
+		m.Finish = &jmiReasonElem{
+			ID:       sid,
+			Reason:   &JingleReason{Condition: ReasonExpired, Text: "Session migrated"},
+			Migrated: &jmiMigrated{To: newSID},
+		}
+	})
 }
 
 // FinishCall sends a XEP-0353 <finish/> to the peer device of a call that
