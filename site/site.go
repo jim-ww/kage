@@ -43,6 +43,7 @@ var Pages = []Page{
 	{"keys", "Keys", "Reference", "Every key binding, where it works, and how to change it."},
 	{"config", "Configuration", "Reference", "Everything you can set in config.toml."},
 	{"cli", "Command line", "Reference", "kage with nothing else opens it; the commands are for scripts and the occasional fix."},
+	{"xeps", "XEP support", "Reference", "The XMPP specifications kage implements, and how far."},
 }
 
 // NavGroup is a heading of the sidebar and its pages.
@@ -95,6 +96,7 @@ type data struct {
 	Keys       []KeyGroup
 	Commands   []Command
 	Global     []Flag // the root command's persistent flags
+	Specs      []Spec // what kage.doap lists
 }
 
 // Build renders the site, reading doc comments from the source tree at src
@@ -113,6 +115,9 @@ func Build(src string, root *cobra.Command) (map[string][]byte, error) {
 		Global:   flags(root.PersistentFlags()),
 	}
 	walkCommands(root, &d.Commands)
+	if d.Specs, err = specs(src); err != nil {
+		return nil, err
+	}
 
 	out := map[string][]byte{}
 	tmpl, err := template.New("").Funcs(funcs(&d)).ParseFS(files, "layout.html", "pages/*.html")

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XEP support · kage docs</title>
+<meta name="description" content="The XMPP specifications kage implements, and how far.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/markdown" href="xeps.html.md">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html"><img src="icon.svg" alt="" width="22" height="22">kage <span class="kana" lang="ja">かげ</span></a>
+<input type="checkbox" id="menu-toggle" class="menu-toggle">
+<label for="menu-toggle" class="menu-button">Menu</label>
+<nav class="menu">
+<p class="menu-group">Guide</p>
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="install.html">Install</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="how.html">How it works</a></li>
+</ul>
+<p class="menu-group">Features</p>
+<ul>
+<li><a href="messages.html">Messages</a></li>
+<li><a href="encryption.html">Encryption</a></li>
+<li><a href="groups.html">Group chats</a></li>
+<li><a href="calls.html">Calls</a></li>
+</ul>
+<p class="menu-group">Reference</p>
+<ul>
+<li><a href="keys.html">Keys</a></li>
+<li><a href="config.html">Configuration</a></li>
+<li><a href="cli.html">Command line</a></li>
+<li class="current"><a href="xeps.html" aria-current="page">XEP support</a>
+</li>
+</ul>
+</nav>
+</aside>
+<main>
+<article>
+<h1>XEP support</h1>
+<p class="lead">The XMPP specifications kage implements, and how far.</p>
+<p>XMPP is defined by RFCs and extended by XMPP Extension Protocols (<a href="https://xmpp.org/extensions/">XEPs</a>). This list is kage's <a href="https://github.com/jim-ww/kage/blob/main/kage.doap"><code>kage.doap</code></a>, the description of the project in the format xmpp.org reads (XEP-0453).</p>
+<p><em>Complete</em> means kage does everything the spec asks of a client, <em>partial</em> that it does some of it, as the note says. A version is the version of the spec kage was checked against, requirement by requirement; a spec without one hasn't been checked that closely yet.</p>
+
+<div class="scroll">
+<table>
+<tr><th>Spec</th><th>Status</th><th>Notes</th></tr>
+<tr id="rfc-6120"><td><a href="https://xmpp.org/rfcs/rfc6120.html">RFC 6120</a> XMPP Core</td><td>not audited</td><td></td></tr>
+<tr id="rfc-6121"><td><a href="https://xmpp.org/rfcs/rfc6121.html">RFC 6121</a> XMPP Instant Messaging and Presence</td><td>not audited</td><td></td></tr>
+<tr id="rfc-7622"><td><a href="https://xmpp.org/rfcs/rfc7622.html">RFC 7622</a> XMPP Address Format</td><td>not audited</td><td></td></tr>
+<tr id="xep-0004"><td><a href="https://xmpp.org/extensions/xep-0004.html">XEP-0004</a> Data Forms</td><td>partial</td><td>Not audited yet. Room configuration, member lists and publish-options only.</td></tr>
+<tr id="xep-0030"><td><a href="https://xmpp.org/extensions/xep-0030.html">XEP-0030</a> Service Discovery</td><td>partial</td><td>Not audited yet. Answers disco#info and disco#items about itself; asks peers for their device name, rooms for what they are, our server for its features.</td></tr>
+<tr id="xep-0045"><td><a href="https://xmpp.org/extensions/xep-0045.html">XEP-0045</a> Multi-User Chat</td><td>partial</td><td>Not audited yet. Joining, occupants, nick changes, private messages, member lists, invitations received. No moderation, kick/ban or room configuration in the UI.</td></tr>
+<tr id="xep-0048"><td><a href="https://xmpp.org/extensions/xep-0048.html">XEP-0048</a> Bookmarks</td><td>partial</td><td>Not audited yet. Autojoin rooms in legacy bookmarks are added to the XEP-0402 ones.</td></tr>
+<tr id="xep-0049"><td><a href="https://xmpp.org/extensions/xep-0049.html">XEP-0049</a> Private XML Storage</td><td>partial</td><td>Not audited yet. Only for legacy bookmarks.</td></tr>
+<tr id="xep-0059"><td><a href="https://xmpp.org/extensions/xep-0059.html">XEP-0059</a> Result Set Management</td><td>partial</td><td>Not audited yet. Paging MAM results.</td></tr>
+<tr id="xep-0060"><td><a href="https://xmpp.org/extensions/xep-0060.html">XEP-0060</a> Publish-Subscribe</td><td>partial</td><td>Not audited yet. Through PEP only: publish, retract, publish-options, node deletion, event notifications.</td></tr>
+<tr id="xep-0066"><td><a href="https://xmpp.org/extensions/xep-0066.html">XEP-0066</a> Out of Band Data</td><td>partial</td><td>Not audited yet. jabber:x:oob on unencrypted file messages, sent and read.</td></tr>
+<tr id="xep-0077"><td><a href="https://xmpp.org/extensions/xep-0077.html">XEP-0077</a> In-Band Registration</td><td>partial</td><td>Not audited yet. Creating an account only.</td></tr>
+<tr id="xep-0082"><td><a href="https://xmpp.org/extensions/xep-0082.html">XEP-0082</a> XMPP Date and Time Profiles</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0084"><td><a href="https://xmpp.org/extensions/xep-0084.html">XEP-0084</a> User Avatar</td><td>partial</td><td>Not audited yet. Contacts&#39; avatars fetched; our own published and removed.</td></tr>
+<tr id="xep-0085"><td><a href="https://xmpp.org/extensions/xep-0085.html">XEP-0085</a> Chat State Notifications</td><td>partial</td><td>Not audited yet. active and composing are sent; paused, inactive and gone never are.</td></tr>
+<tr id="xep-0115"><td><a href="https://xmpp.org/extensions/xep-0115.html">XEP-0115</a> Entity Capabilities</td><td>partial</td><td>Not audited yet. Our caps are sent; peers&#39; caps are parsed but not used.</td></tr>
+<tr id="xep-0147"><td><a href="https://xmpp.org/extensions/xep-0147.html">XEP-0147</a> XMPP URI Scheme Query Components</td><td>partial</td><td>Not audited yet. xmpp: URIs accepted in the join room and add contact forms.</td></tr>
+<tr id="xep-0163"><td><a href="https://xmpp.org/extensions/xep-0163.html">XEP-0163</a> Personal Eventing Protocol</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0166"><td><a href="https://xmpp.org/extensions/xep-0166.html">XEP-0166</a> Jingle</td><td>partial</td><td>Audited for calls, version not recorded. RTP sessions over ICE-UDP; content-modify is declined.</td></tr>
+<tr id="xep-0167"><td><a href="https://xmpp.org/extensions/xep-0167.html">XEP-0167</a> Jingle RTP Sessions</td><td>partial</td><td>Audited for calls, version not recorded. Audio and video; ringing, active, mute and unmute session-info.</td></tr>
+<tr id="xep-0176"><td><a href="https://xmpp.org/extensions/xep-0176.html">XEP-0176</a> Jingle ICE-UDP Transport Method</td><td>partial</td><td>Audited for calls, version not recorded.</td></tr>
+<tr id="xep-0184"><td><a href="https://xmpp.org/extensions/xep-0184.html">XEP-0184</a> Message Delivery Receipts</td><td>partial</td><td>Not audited yet. Requested on content messages; answered only to our own account and contacts who see our presence.</td></tr>
+<tr id="xep-0186"><td><a href="https://xmpp.org/extensions/xep-0186.html">XEP-0186</a> Invisible Command</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0191"><td><a href="https://xmpp.org/extensions/xep-0191.html">XEP-0191</a> Blocking Command</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0199"><td><a href="https://xmpp.org/extensions/xep-0199.html">XEP-0199</a> XMPP Ping</td><td>partial</td><td>Not audited yet. Pings our server.</td></tr>
+<tr id="xep-0202"><td><a href="https://xmpp.org/extensions/xep-0202.html">XEP-0202</a> Entity Time</td><td>partial</td><td>Not audited yet. Asks our server for its time; doesn&#39;t answer.</td></tr>
+<tr id="xep-0203"><td><a href="https://xmpp.org/extensions/xep-0203.html">XEP-0203</a> Delayed Delivery</td><td>partial</td><td>Not audited yet. Read; never sent.</td></tr>
+<tr id="xep-0215"><td><a href="https://xmpp.org/extensions/xep-0215.html">XEP-0215</a> External Service Discovery</td><td>partial</td><td>Audited for calls, version not recorded. STUN and TURN services and their credentials, asked for per call.</td></tr>
+<tr id="xep-0249"><td><a href="https://xmpp.org/extensions/xep-0249.html">XEP-0249</a> Direct MUC Invitations</td><td>partial</td><td>Not audited yet. Received only.</td></tr>
+<tr id="xep-0280"><td><a href="https://xmpp.org/extensions/xep-0280.html">XEP-0280</a> Message Carbons</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0293"><td><a href="https://xmpp.org/extensions/xep-0293.html">XEP-0293</a> Jingle RTP Feedback Negotiation</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0294"><td><a href="https://xmpp.org/extensions/xep-0294.html">XEP-0294</a> Jingle RTP Header Extensions Negotiation</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0297"><td><a href="https://xmpp.org/extensions/xep-0297.html">XEP-0297</a> Stanza Forwarding</td><td>partial</td><td>Not audited yet. Read inside carbons and MAM results.</td></tr>
+<tr id="xep-0308"><td><a href="https://xmpp.org/extensions/xep-0308.html">XEP-0308</a> Last Message Correction</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0313"><td><a href="https://xmpp.org/extensions/xep-0313.html">XEP-0313</a> Message Archive Management</td><td>partial</td><td>Not audited yet. Our own archive per contact, and rooms&#39; archives.</td></tr>
+<tr id="xep-0320"><td><a href="https://xmpp.org/extensions/xep-0320.html">XEP-0320</a> Use of DTLS-SRTP in Jingle Sessions</td><td>partial</td><td>Audited for calls, version not recorded.</td></tr>
+<tr id="xep-0334"><td><a href="https://xmpp.org/extensions/xep-0334.html">XEP-0334</a> Message Processing Hints</td><td>partial</td><td>Not audited yet. store, on reactions, retractions and call messages.</td></tr>
+<tr id="xep-0338"><td><a href="https://xmpp.org/extensions/xep-0338.html">XEP-0338</a> Jingle Grouping Framework</td><td>partial</td><td>Audited for calls, version not recorded. BUNDLE only.</td></tr>
+<tr id="xep-0339"><td><a href="https://xmpp.org/extensions/xep-0339.html">XEP-0339</a> Source-Specific Media Attributes in Jingle</td><td>partial</td><td>Not audited yet. The primary SSRC and its RTX SSRC (FID group); other SSRCs are dropped.</td></tr>
+<tr id="xep-0353"><td><a href="https://xmpp.org/extensions/xep-0353.html">XEP-0353</a> Jingle Message Initiation</td><td>complete (0.8.0)</td><td></td></tr>
+<tr id="xep-0359"><td><a href="https://xmpp.org/extensions/xep-0359.html">XEP-0359</a> Unique and Stable Stanza IDs</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0363"><td><a href="https://xmpp.org/extensions/xep-0363.html">XEP-0363</a> HTTP File Upload</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0373"><td><a href="https://xmpp.org/extensions/xep-0373.html">XEP-0373</a> OpenPGP for XMPP</td><td>partial</td><td>Not audited yet. Public key discovery over PEP; messages use the system gpg.</td></tr>
+<tr id="xep-0384"><td><a href="https://xmpp.org/extensions/xep-0384.html">XEP-0384</a> OMEMO Encryption</td><td>partial</td><td>Not audited yet. urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl, in chats and private rooms.</td></tr>
+<tr id="xep-0393"><td><a href="https://xmpp.org/extensions/xep-0393.html">XEP-0393</a> Message Styling</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0402"><td><a href="https://xmpp.org/extensions/xep-0402.html">XEP-0402</a> PEP Native Bookmarks</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0410"><td><a href="https://xmpp.org/extensions/xep-0410.html">XEP-0410</a> MUC Self-Ping</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0421"><td><a href="https://xmpp.org/extensions/xep-0421.html">XEP-0421</a> Occupant identifiers for semi-anonymous MUCs</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0424"><td><a href="https://xmpp.org/extensions/xep-0424.html">XEP-0424</a> Message Retraction</td><td>partial</td><td>Not audited yet. A received retraction only flags the message; content is never deleted.</td></tr>
+<tr id="xep-0426"><td><a href="https://xmpp.org/extensions/xep-0426.html">XEP-0426</a> Character counting in message bodies</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0428"><td><a href="https://xmpp.org/extensions/xep-0428.html">XEP-0428</a> Fallback Indication</td><td>partial</td><td>Not audited yet. For reply quotes and retraction bodies.</td></tr>
+<tr id="xep-0444"><td><a href="https://xmpp.org/extensions/xep-0444.html">XEP-0444</a> Message Reactions</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0453"><td><a href="https://xmpp.org/extensions/xep-0453.html">XEP-0453</a> DOAP usage in XMPP</td><td>partial</td><td>Not audited yet. This file.</td></tr>
+<tr id="xep-0454"><td><a href="https://xmpp.org/extensions/xep-0454.html">XEP-0454</a> OMEMO Media sharing</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0461"><td><a href="https://xmpp.org/extensions/xep-0461.html">XEP-0461</a> Message Replies</td><td>partial</td><td>Not audited yet.</td></tr>
+</table>
+</div>
+
+</article>
+<nav class="pager"><a class="prev" href="cli.html"><span>Previous</span>Command line</a>
+</nav>
+<footer>kage is free software under the GPL-3.0 · <a href="https://github.com/jim-ww/kage">source</a></footer>
+</main>
+</div>
+</body>
+</html>

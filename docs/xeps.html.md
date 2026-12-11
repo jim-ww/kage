@@ -1,0 +1,65 @@
+# XEP support
+
+The XMPP specifications kage implements, and how far.
+
+XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https://xmpp.org/extensions/)). This list is kage's [`kage.doap`](https://github.com/jim-ww/kage/blob/main/kage.doap), the description of the project in the format xmpp.org reads (XEP-0453).
+
+*Complete* means kage does everything the spec asks of a client, *partial* that it does some of it, as the note says. A version is the version of the spec kage was checked against, requirement by requirement; a spec without one hasn't been checked that closely yet.
+
+| Spec | Status | Notes |
+| --- | --- | --- |
+| [RFC 6120](https://xmpp.org/rfcs/rfc6120.html) XMPP Core | not audited |  |
+| [RFC 6121](https://xmpp.org/rfcs/rfc6121.html) XMPP Instant Messaging and Presence | not audited |  |
+| [RFC 7622](https://xmpp.org/rfcs/rfc7622.html) XMPP Address Format | not audited |  |
+| [XEP-0004](https://xmpp.org/extensions/xep-0004.html) Data Forms | partial | Not audited yet. Room configuration, member lists and publish-options only. |
+| [XEP-0030](https://xmpp.org/extensions/xep-0030.html) Service Discovery | partial | Not audited yet. Answers disco#info and disco#items about itself; asks peers for their device name, rooms for what they are, our server for its features. |
+| [XEP-0045](https://xmpp.org/extensions/xep-0045.html) Multi-User Chat | partial | Not audited yet. Joining, occupants, nick changes, private messages, member lists, invitations received. No moderation, kick/ban or room configuration in the UI. |
+| [XEP-0048](https://xmpp.org/extensions/xep-0048.html) Bookmarks | partial | Not audited yet. Autojoin rooms in legacy bookmarks are added to the XEP-0402 ones. |
+| [XEP-0049](https://xmpp.org/extensions/xep-0049.html) Private XML Storage | partial | Not audited yet. Only for legacy bookmarks. |
+| [XEP-0059](https://xmpp.org/extensions/xep-0059.html) Result Set Management | partial | Not audited yet. Paging MAM results. |
+| [XEP-0060](https://xmpp.org/extensions/xep-0060.html) Publish-Subscribe | partial | Not audited yet. Through PEP only: publish, retract, publish-options, node deletion, event notifications. |
+| [XEP-0066](https://xmpp.org/extensions/xep-0066.html) Out of Band Data | partial | Not audited yet. jabber:x:oob on unencrypted file messages, sent and read. |
+| [XEP-0077](https://xmpp.org/extensions/xep-0077.html) In-Band Registration | partial | Not audited yet. Creating an account only. |
+| [XEP-0082](https://xmpp.org/extensions/xep-0082.html) XMPP Date and Time Profiles | partial | Not audited yet. |
+| [XEP-0084](https://xmpp.org/extensions/xep-0084.html) User Avatar | partial | Not audited yet. Contacts' avatars fetched; our own published and removed. |
+| [XEP-0085](https://xmpp.org/extensions/xep-0085.html) Chat State Notifications | partial | Not audited yet. active and composing are sent; paused, inactive and gone never are. |
+| [XEP-0115](https://xmpp.org/extensions/xep-0115.html) Entity Capabilities | partial | Not audited yet. Our caps are sent; peers' caps are parsed but not used. |
+| [XEP-0147](https://xmpp.org/extensions/xep-0147.html) XMPP URI Scheme Query Components | partial | Not audited yet. xmpp: URIs accepted in the join room and add contact forms. |
+| [XEP-0163](https://xmpp.org/extensions/xep-0163.html) Personal Eventing Protocol | partial | Not audited yet. |
+| [XEP-0166](https://xmpp.org/extensions/xep-0166.html) Jingle | partial | Audited for calls, version not recorded. RTP sessions over ICE-UDP; content-modify is declined. |
+| [XEP-0167](https://xmpp.org/extensions/xep-0167.html) Jingle RTP Sessions | partial | Audited for calls, version not recorded. Audio and video; ringing, active, mute and unmute session-info. |
+| [XEP-0176](https://xmpp.org/extensions/xep-0176.html) Jingle ICE-UDP Transport Method | partial | Audited for calls, version not recorded. |
+| [XEP-0184](https://xmpp.org/extensions/xep-0184.html) Message Delivery Receipts | partial | Not audited yet. Requested on content messages; answered only to our own account and contacts who see our presence. |
+| [XEP-0186](https://xmpp.org/extensions/xep-0186.html) Invisible Command | partial | Not audited yet. |
+| [XEP-0191](https://xmpp.org/extensions/xep-0191.html) Blocking Command | partial | Not audited yet. |
+| [XEP-0199](https://xmpp.org/extensions/xep-0199.html) XMPP Ping | partial | Not audited yet. Pings our server. |
+| [XEP-0202](https://xmpp.org/extensions/xep-0202.html) Entity Time | partial | Not audited yet. Asks our server for its time; doesn't answer. |
+| [XEP-0203](https://xmpp.org/extensions/xep-0203.html) Delayed Delivery | partial | Not audited yet. Read; never sent. |
+| [XEP-0215](https://xmpp.org/extensions/xep-0215.html) External Service Discovery | partial | Audited for calls, version not recorded. STUN and TURN services and their credentials, asked for per call. |
+| [XEP-0249](https://xmpp.org/extensions/xep-0249.html) Direct MUC Invitations | partial | Not audited yet. Received only. |
+| [XEP-0280](https://xmpp.org/extensions/xep-0280.html) Message Carbons | partial | Not audited yet. |
+| [XEP-0293](https://xmpp.org/extensions/xep-0293.html) Jingle RTP Feedback Negotiation | partial | Not audited yet. |
+| [XEP-0294](https://xmpp.org/extensions/xep-0294.html) Jingle RTP Header Extensions Negotiation | partial | Not audited yet. |
+| [XEP-0297](https://xmpp.org/extensions/xep-0297.html) Stanza Forwarding | partial | Not audited yet. Read inside carbons and MAM results. |
+| [XEP-0308](https://xmpp.org/extensions/xep-0308.html) Last Message Correction | partial | Not audited yet. |
+| [XEP-0313](https://xmpp.org/extensions/xep-0313.html) Message Archive Management | partial | Not audited yet. Our own archive per contact, and rooms' archives. |
+| [XEP-0320](https://xmpp.org/extensions/xep-0320.html) Use of DTLS-SRTP in Jingle Sessions | partial | Audited for calls, version not recorded. |
+| [XEP-0334](https://xmpp.org/extensions/xep-0334.html) Message Processing Hints | partial | Not audited yet. store, on reactions, retractions and call messages. |
+| [XEP-0338](https://xmpp.org/extensions/xep-0338.html) Jingle Grouping Framework | partial | Audited for calls, version not recorded. BUNDLE only. |
+| [XEP-0339](https://xmpp.org/extensions/xep-0339.html) Source-Specific Media Attributes in Jingle | partial | Not audited yet. The primary SSRC and its RTX SSRC (FID group); other SSRCs are dropped. |
+| [XEP-0353](https://xmpp.org/extensions/xep-0353.html) Jingle Message Initiation | complete (0.8.0) |  |
+| [XEP-0359](https://xmpp.org/extensions/xep-0359.html) Unique and Stable Stanza IDs | partial | Not audited yet. |
+| [XEP-0363](https://xmpp.org/extensions/xep-0363.html) HTTP File Upload | partial | Not audited yet. |
+| [XEP-0373](https://xmpp.org/extensions/xep-0373.html) OpenPGP for XMPP | partial | Not audited yet. Public key discovery over PEP; messages use the system gpg. |
+| [XEP-0384](https://xmpp.org/extensions/xep-0384.html) OMEMO Encryption | partial | Not audited yet. urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl, in chats and private rooms. |
+| [XEP-0393](https://xmpp.org/extensions/xep-0393.html) Message Styling | partial | Not audited yet. |
+| [XEP-0402](https://xmpp.org/extensions/xep-0402.html) PEP Native Bookmarks | partial | Not audited yet. |
+| [XEP-0410](https://xmpp.org/extensions/xep-0410.html) MUC Self-Ping | partial | Not audited yet. |
+| [XEP-0421](https://xmpp.org/extensions/xep-0421.html) Occupant identifiers for semi-anonymous MUCs | partial | Not audited yet. |
+| [XEP-0424](https://xmpp.org/extensions/xep-0424.html) Message Retraction | partial | Not audited yet. A received retraction only flags the message; content is never deleted. |
+| [XEP-0426](https://xmpp.org/extensions/xep-0426.html) Character counting in message bodies | partial | Not audited yet. |
+| [XEP-0428](https://xmpp.org/extensions/xep-0428.html) Fallback Indication | partial | Not audited yet. For reply quotes and retraction bodies. |
+| [XEP-0444](https://xmpp.org/extensions/xep-0444.html) Message Reactions | partial | Not audited yet. |
+| [XEP-0453](https://xmpp.org/extensions/xep-0453.html) DOAP usage in XMPP | partial | Not audited yet. This file. |
+| [XEP-0454](https://xmpp.org/extensions/xep-0454.html) OMEMO Media sharing | partial | Not audited yet. |
+| [XEP-0461](https://xmpp.org/extensions/xep-0461.html) Message Replies | partial | Not audited yet. |

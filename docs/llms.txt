@@ -23,3 +23,4 @@ Every page is also available as Markdown, linked below; llms-full.txt has them a
 - [Keys](https://jim-ww.github.io/kage/keys.html.md): Every key binding, where it works, and how to change it.
 - [Configuration](https://jim-ww.github.io/kage/config.html.md): Everything you can set in config.toml.
 - [Command line](https://jim-ww.github.io/kage/cli.html.md): kage with nothing else opens it; the commands are for scripts and the occasional fix.
+- [XEP support](https://jim-ww.github.io/kage/xeps.html.md): The XMPP specifications kage implements, and how far.
