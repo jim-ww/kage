@@ -156,8 +156,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0176.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Audited for calls, version not recorded.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.1.1</xmpp:version>
+        <xmpp:note>Trickle ICE; restarts by transport-replace (sent and taken) and by transport-info (taken). No raw UDP fallback.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
