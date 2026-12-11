@@ -14,7 +14,6 @@
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - record versions of the call XEPs audited without one: 0166, 0167, 0176, 0215, 0320, 0338
 - XEP-0166 1.1.2:
-  - §6.7: a session that fails after it started is ended with session-terminate and a reason (setup errors, media start, ICE failure, restarts run out, transport-reject, our transport-replace/accept refused)
   - §6.7: the peer's unavailable presence ends the call only after 5-10s with no signalling or media, then with session-terminate
   - §7.2.1: a content-add that can't be taken gets content-reject, never silence
   - §7.2.15: a transport-replace that can't be taken gets transport-reject, never silence

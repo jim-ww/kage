@@ -388,3 +388,23 @@ func TestUnsupportedSession(t *testing.T) {
 		}
 	}
 }
+
+func TestTerminateOnce(t *testing.T) {
+	c := &callSession{remoteJID: "bob@example.test/phone"}
+	if _, ok := c.claimTerminate(); ok {
+		t.Error("terminating with no session")
+	}
+	c.session = true
+	if to, ok := c.claimTerminate(); !ok || to != "bob@example.test/phone" {
+		t.Errorf("first terminate: %q %v", to, ok)
+	}
+	if _, ok := c.claimTerminate(); ok {
+		t.Error("terminated twice")
+	}
+
+	c = &callSession{remoteJID: "bob@example.test/phone", session: true}
+	c.markTerminated()
+	if _, ok := c.claimTerminate(); ok {
+		t.Error("terminating a session the peer terminated")
+	}
+}

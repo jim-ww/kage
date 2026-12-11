@@ -110,6 +110,13 @@ type callSession struct {
 	// received): its end is then told with a <finish/>. Guarded by mu.
 	proceeded bool
 
+	// session is set once there's a Jingle session to end: our
+	// session-initiate sent, or the peer's acknowledged. terminated once a
+	// session-terminate went either way, or the peer has no such session
+	// any more. A session not terminated when the call ends is, by end
+	// (XEP-0166 §6.7). Guarded by mu.
+	session, terminated bool
+
 	mu    sync.Mutex
 	state callState
 	pc    *call.PeerConnection
@@ -493,7 +500,7 @@ func (s *accountSession) answerCall(ctx context.Context) error {
 	if c.plain {
 		c.broadcastState(callNegotiating, "")
 		if err := c.acceptSession(ctx, *c.pendingInitiate); err != nil {
-			c.end(ctx, "failed", err.Error())
+			c.fail(ctx, xmpp.ReasonFailedApplication, err.Error())
 			return err
 		}
 		return nil
@@ -517,9 +524,7 @@ var declineReason = xmpp.JingleReason{Condition: xmpp.ReasonDecline}
 // they stop ringing: not every server fans a bare-JID message out to all.
 func (c *callSession) rejectAndNotifyOwnDevices(ctx context.Context, remote string) {
 	if c.plain {
-		if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &declineReason); err != nil {
-			slog.Warn("declining call", "sid", c.sid, "err", err)
-		}
+		c.terminate(ctx, declineReason.Condition)
 		return
 	}
 	if err := c.client.RejectCall(ctx, remote, c.sid, declineReason); err != nil {
@@ -547,12 +552,7 @@ func (c *callSession) rejectAndNotifyOwnDevices(ctx context.Context, remote stri
 func (c *callSession) retractFromAllRinging(ctx context.Context) {
 	reason := xmpp.JingleReason{Condition: xmpp.ReasonCancel}
 	if c.plain {
-		c.mu.Lock()
-		remote := c.remoteJID
-		c.mu.Unlock()
-		if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &reason); err != nil {
-			slog.Warn("cancelling call", "sid", c.sid, "err", err)
-		}
+		c.terminate(ctx, reason.Condition)
 		return
 	}
 	if err := c.client.RetractCall(ctx, c.peer, c.sid, reason); err != nil {
@@ -588,11 +588,7 @@ func (s *accountSession) hangupCall(ctx context.Context) error {
 		// decline.
 		c.rejectAndNotifyOwnDevices(ctx, remote)
 	default:
-		if remote != "" {
-			if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Condition: xmpp.ReasonSuccess}); err != nil {
-				slog.Warn("terminating call", "sid", c.sid, "err", err)
-			}
-		}
+		c.terminate(ctx, xmpp.ReasonSuccess)
 	}
 	c.end(ctx, "ended", "hung up")
 	return nil
@@ -630,10 +626,8 @@ func (s *accountSession) rejectCall(ctx context.Context) error {
 	case state == callProposing || state == callRingingRemote:
 		// Our outgoing call, no session yet: retract, as hangupCall does.
 		c.retractFromAllRinging(ctx)
-	case remote != "":
-		if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Condition: xmpp.ReasonDecline}); err != nil {
-			slog.Warn("declining call", "sid", c.sid, "err", err)
-		}
+	default:
+		c.terminate(ctx, xmpp.ReasonDecline)
 	}
 	c.end(ctx, "ended", "declined")
 	return nil
@@ -743,6 +737,7 @@ func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Serve
 	case xmpp.JMIFinish:
 		// Normally after the session-terminate, when the call is gone
 		// already; this ends one whose terminate got lost.
+		c.markTerminated()
 		c.end(ctx, "ended", terminateReason(ev.Reason))
 
 	case xmpp.JMIAccept:
@@ -984,22 +979,22 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 
 	switch ev.Jingle.Action {
 	case xmpp.JingleActionSessionInitiate:
+		c.mu.Lock()
+		c.session = true
+		c.mu.Unlock()
 		if cond := unsupportedSession(ev.Jingle); cond != "" {
-			if err := c.client.SendSessionTerminate(ctx, ev.From, ev.Jingle.SID, &xmpp.JingleReason{Condition: cond}); err != nil {
-				slog.Warn("terminating unsupported jingle session", "sid", c.sid, "err", err)
-			}
-			c.end(ctx, "failed", "peer offered no audio or video call ("+cond+")")
+			c.fail(ctx, cond, "peer offered no audio or video call ("+cond+")")
 			return
 		}
 		if err := c.acceptSession(ctx, ev.Jingle); err != nil {
 			slog.Warn("accepting jingle session", "sid", c.sid, "err", err)
-			c.end(ctx, "failed", err.Error())
+			c.fail(ctx, xmpp.ReasonFailedApplication, err.Error())
 		}
 
 	case xmpp.JingleActionSessionAccept:
 		if err := c.applyAnswer(ctx, ev.Jingle); err != nil {
 			slog.Warn("applying jingle session-accept", "sid", c.sid, "err", err)
-			c.end(ctx, "failed", err.Error())
+			c.fail(ctx, xmpp.ReasonFailedApplication, err.Error())
 		}
 
 	case xmpp.JingleActionTransportInfo:
@@ -1012,7 +1007,7 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 		c.applyTransportAccept(ev.Jingle)
 
 	case xmpp.JingleActionTransportReject:
-		c.end(ctx, "ended", "peer rejected connection restart")
+		c.fail(ctx, xmpp.ReasonFailedTransport, "peer rejected connection restart")
 
 	case xmpp.JingleActionContentAdd:
 		c.applyContentAdd(ctx, ev.Jingle)
@@ -1039,6 +1034,7 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 		}
 
 	case xmpp.JingleActionSessionTerminate:
+		c.markTerminated()
 		c.end(ctx, "ended", terminateReason(ev.Jingle.Reason))
 	}
 }
@@ -1082,7 +1078,7 @@ func (s *accountSession) handlePlainInitiate(ctx context.Context, srv *ipc.Serve
 	c := &callSession{
 		srv: srv, accountIdx: accountIdx, sess: s, client: client,
 		peer: from, remoteJID: ev.From, sid: ev.Jingle.SID, incoming: true, plain: true,
-		pendingInitiate: &initiate,
+		pendingInitiate: &initiate, session: true,
 		state:           callRingingLocal, contentName: jingleContentName, done: make(chan struct{}),
 	}
 	s.callMu.Lock()
@@ -1173,13 +1169,16 @@ func (s *accountSession) handleJingleError(ctx context.Context, ev xmpp.JingleEr
 	}
 	switch {
 	case ev.Action == xmpp.JingleActionSessionTerminate:
-	case ev.JingleCondition == "unknown-session", ev.Condition == "item-not-found":
-		c.end(ctx, "failed", "peer lost the call ("+cond+")")
-	case ev.Action == xmpp.JingleActionSessionInitiate,
-		ev.Action == xmpp.JingleActionSessionAccept,
-		ev.Action == xmpp.JingleActionTransportReplace,
-		ev.Action == xmpp.JingleActionTransportAccept:
+	case ev.JingleCondition == "unknown-session", ev.Condition == "item-not-found",
+		ev.Action == xmpp.JingleActionSessionInitiate:
+		// No session at the peer's end to terminate.
+		c.markTerminated()
 		c.end(ctx, "failed", "peer refused "+ev.Action+" ("+cond+")")
+	case ev.Action == xmpp.JingleActionSessionAccept:
+		c.fail(ctx, xmpp.ReasonFailedApplication, "peer refused "+ev.Action+" ("+cond+")")
+	case ev.Action == xmpp.JingleActionTransportReplace,
+		ev.Action == xmpp.JingleActionTransportAccept:
+		c.fail(ctx, xmpp.ReasonFailedTransport, "peer refused "+ev.Action+" ("+cond+")")
 	case ev.Action == xmpp.JingleActionContentAdd:
 		c.applyContentReject()
 	default:
@@ -1303,6 +1302,9 @@ func (c *callSession) initiateSession(ctx context.Context) error {
 	if err := c.client.SendSessionInitiate(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
 		return err
 	}
+	c.mu.Lock()
+	c.session = true
+	c.mu.Unlock()
 	// Only once session-initiate is sent, see rememberTransport.
 	c.rememberTransport(contents)
 	c.flushLocalCandidates(ctx)
@@ -1570,7 +1572,7 @@ func (c *callSession) onConnectionState(ctx context.Context, state webrtc.PeerCo
 		}
 		if err := c.startMedia(); err != nil {
 			slog.Warn("starting call audio", "sid", c.sid, "err", err)
-			c.end(ctx, "failed", err.Error())
+			c.fail(ctx, xmpp.ReasonMediaError, err.Error())
 			return
 		}
 		c.startQualitySampler()
@@ -1607,7 +1609,7 @@ func (c *callSession) handleICEFailure(ctx context.Context) {
 	c.mu.Lock()
 	if c.state != callConnected {
 		c.mu.Unlock()
-		c.end(ctx, "failed", "ice connection failed")
+		c.fail(ctx, xmpp.ReasonFailedTransport, "ice connection failed")
 		return
 	}
 	if c.incoming || c.restarting {
@@ -1635,18 +1637,14 @@ func (c *callSession) armRecoveryDeadline() {
 	c.recoveryTimer = time.AfterFunc(recoveryTimeout, func() {
 		c.mu.Lock()
 		c.recoveryTimer = nil
-		state, remote := c.state, c.remoteJID
+		state := c.state
 		c.mu.Unlock()
 		if state != callConnected {
 			return
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if remote != "" {
-			if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Condition: xmpp.ReasonConnectivityError}); err != nil {
-				slog.Warn("terminating call with lost connection", "sid", c.sid, "err", err)
-			}
-		}
+		c.terminate(ctx, xmpp.ReasonConnectivityError)
 		c.end(ctx, "ended", "connection lost")
 	})
 }
@@ -1687,6 +1685,7 @@ func (c *callSession) attemptICERestart(ctx context.Context) {
 	attempt := c.restartAttempts
 	if attempt > maxICERestarts {
 		c.mu.Unlock()
+		c.terminate(ctx, xmpp.ReasonConnectivityError)
 		c.end(ctx, "ended", fmt.Sprintf("connection lost after %d restart attempts", maxICERestarts))
 		return
 	}
@@ -2937,29 +2936,19 @@ func (c *callSession) setupTimedOut(state callState) {
 	case callRingingLocal:
 		// Left to ring out at the caller, as a missed call rather than a
 		// decline - but a call with no XEP-0353 has its session to end.
-		if c.plain {
-			if err := c.client.SendSessionTerminate(ctx, c.remoteJID, c.sid, &xmpp.JingleReason{Condition: xmpp.ReasonTimeout}); err != nil {
-				slog.Warn("terminating unanswered call", "sid", c.sid, "err", err)
-			}
-		}
+		c.terminate(ctx, xmpp.ReasonTimeout)
 		c.end(ctx, "ended", "no answer")
 	default:
-		c.mu.Lock()
-		remote := c.remoteJID
-		c.mu.Unlock()
-		if remote != "" {
-			if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Condition: xmpp.ReasonTimeout}); err != nil {
-				slog.Warn("terminating timed-out call", "sid", c.sid, "err", err)
-			}
-		}
+		c.terminate(ctx, xmpp.ReasonTimeout)
 		c.end(ctx, "failed", "connection timed out")
 	}
 }
 
 // --- teardown -----------------------------------------------------------
 
-// end tears the call down once and tells the TUI why. It sends nothing: the
-// caller already sent or received what ended it.
+// end tears the call down once and tells the TUI why. A session not
+// terminated yet is, with success or, for a failed call, general-error;
+// callers with a better reason terminate first (see fail).
 func (c *callSession) end(ctx context.Context, state, reason string) {
 	c.closeOnce.Do(func() {
 		close(c.done)
@@ -3012,6 +3001,13 @@ func (c *callSession) end(ctx context.Context, state, reason string) {
 			c.sess.clearCall(c)
 			return
 		}
+		cond := xmpp.ReasonSuccess
+		if state == "failed" {
+			cond = xmpp.ReasonGeneralError
+		}
+		tctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		c.terminate(tctx, cond)
+		cancel()
 		c.sendFinish(state)
 		c.sess.clearCall(c)
 		broadcast(c.srv, ui.CallStateMsg{
@@ -3020,6 +3016,45 @@ func (c *callSession) end(ctx context.Context, state, reason string) {
 
 		c.logCall(state, reason)
 	})
+}
+
+// terminate sends the session's session-terminate with reason cond, if
+// there's a session that hasn't been terminated (see session).
+func (c *callSession) terminate(ctx context.Context, cond string) {
+	remote, ok := c.claimTerminate()
+	if !ok {
+		return
+	}
+	if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Condition: cond}); err != nil {
+		slog.Warn("terminating jingle session", "sid", c.sid, "reason", cond, "err", err)
+	}
+}
+
+// claimTerminate is the full JID to send the session's session-terminate
+// to, false if there's no session or it's terminated already. Once true,
+// it's false from then on.
+func (c *callSession) claimTerminate() (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.session || c.terminated || c.remoteJID == "" {
+		return "", false
+	}
+	c.terminated = true
+	return c.remoteJID, true
+}
+
+// markTerminated records the session as over at the peer's end, so end
+// doesn't terminate it.
+func (c *callSession) markTerminated() {
+	c.mu.Lock()
+	c.terminated = true
+	c.mu.Unlock()
+}
+
+// fail ends the call as failed, terminating its session with reason cond.
+func (c *callSession) fail(ctx context.Context, cond, reason string) {
+	c.terminate(ctx, cond)
+	c.end(ctx, "failed", reason)
 }
 
 // endQuietly ends a call replaced by another (see quiet).
