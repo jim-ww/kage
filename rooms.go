@@ -630,7 +630,11 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 			}
 			if creation != nil {
 				slog.Debug("created room; configuring it", "jid", s.account.JID, "room", ev.Room)
-				err = client.SetRoomConfig(ctx, ev.Room, creation.config)
+				// Its form asked for first (XEP-0045 §10.1.3).
+				var form []xmpp.FormField
+				if form, err = client.RoomConfig(ctx, ev.Room); err == nil {
+					err = client.SetRoomConfig(ctx, ev.Room, formValues(form, creation.config))
+				}
 			} else {
 				slog.Debug("created room; accepting its default configuration", "jid", s.account.JID, "room", ev.Room)
 				err = client.ConfigureInstantRoom(ctx, ev.Room)
@@ -659,6 +663,17 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 		}()
 	}
 	s.broadcastRoomState(srv, accountIdx, ev.Room)
+}
+
+// formValues is those of values whose field is in form.
+func formValues(form []xmpp.FormField, values map[string]string) map[string]string {
+	out := make(map[string]string, len(values))
+	for _, f := range form {
+		if v, ok := values[f.Var]; ok {
+			out[f.Var] = v
+		}
+	}
+	return out
 }
 
 // refreshRoomInfo asks room what it is again.

@@ -754,3 +754,13 @@ func TestReplyAuthor(t *testing.T) {
 		}
 	}
 }
+
+// TestFormValues checks a new room is configured only with fields its form
+// has (XEP-0045 §10.1.3).
+func TestFormValues(t *testing.T) {
+	form := []xmpp.FormField{{Var: "FORM_TYPE"}, {Var: "muc#roomconfig_roomname"}, {Var: "muc#roomconfig_membersonly"}}
+	got := formValues(form, map[string]string{"muc#roomconfig_roomname": "Plans", "muc#roomconfig_whois": "anyone"})
+	if len(got) != 1 || got["muc#roomconfig_roomname"] != "Plans" {
+		t.Errorf("formValues = %v", got)
+	}
+}
