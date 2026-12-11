@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/jim-ww/kage/ipc"
@@ -93,4 +94,22 @@ func sameReactions(a, b []string) bool {
 	slices.Sort(a)
 	slices.Sort(b)
 	return slices.Equal(slices.Compact(a), slices.Compact(b))
+}
+
+// retireReactor sets apart the reactions on target in room that reactor, a
+// nick known by nothing else, set before it was left: they're its previous
+// holder's, which its next holder's don't replace (XEP-0444 §4.1).
+func (s *accountSession) retireReactor(ctx context.Context, room, target, reactor string, left time.Time) {
+	retired := reactor + "#" + strconv.FormatInt(left.UnixMilli(), 10)
+	if err := s.db.RetireReactions(ctx, storage.RetireReactionsParams{
+		RetiredJid: retired, AccountJid: s.account.JID, RosterJid: room, IDAttr: target, FromJid: reactor, BeforeMs: left.UnixMilli(),
+	}); err != nil {
+		slog.Warn("setting apart a nick's previous holder's reactions", "room", room, "err", err)
+		return
+	}
+	if err := s.db.RetireReactor(ctx, storage.RetireReactorParams{
+		RetiredJid: retired, AccountJid: s.account.JID, RosterJid: room, IDAttr: target, FromJid: reactor, BeforeMs: left.UnixMilli(),
+	}); err != nil {
+		slog.Warn("setting apart a nick's previous holder's reactions", "room", room, "err", err)
+	}
 }

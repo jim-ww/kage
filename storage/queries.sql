@@ -402,6 +402,32 @@ VALUES (sqlc.arg(account_jid), sqlc.arg(roster_jid), sqlc.arg(id_attr), sqlc.arg
 ON CONFLICT (accountJID, rosterJID, idAttr, fromJID) DO UPDATE SET sentAt = excluded.sentAt
 WHERE excluded.sentAt >= messageReactors.sentAt;
 
+-- name: RetireReactions :exec
+-- Moves from_jid's reactions on a message, if set before before_ms, to
+-- retired_jid: a nick's previous holder's, whom its next holder doesn't
+-- update. RetireReactor then moves when they were set.
+UPDATE messageReactions SET fromJID = sqlc.arg(retired_jid)
+WHERE messageReactions.accountJID = sqlc.arg(account_jid)
+	AND messageReactions.rosterJID = sqlc.arg(roster_jid)
+	AND messageReactions.idAttr = sqlc.arg(id_attr)
+	AND messageReactions.fromJID = sqlc.arg(from_jid)
+	AND EXISTS (
+		SELECT 1 FROM messageReactors r
+		WHERE r.accountJID = messageReactions.accountJID
+			AND r.rosterJID = messageReactions.rosterJID
+			AND r.idAttr = messageReactions.idAttr
+			AND r.fromJID = messageReactions.fromJID
+			AND r.sentAt < sqlc.arg(before_ms)
+	);
+
+-- name: RetireReactor :exec
+UPDATE messageReactors SET fromJID = sqlc.arg(retired_jid)
+WHERE accountJID = sqlc.arg(account_jid)
+	AND rosterJID = sqlc.arg(roster_jid)
+	AND idAttr = sqlc.arg(id_attr)
+	AND fromJID = sqlc.arg(from_jid)
+	AND sentAt < sqlc.arg(before_ms);
+
 -- name: DeleteReactionsByMessage :exec
 -- Every reactor's rows for one message, as opposed to
 -- DeleteReactionsByReactor's single-reactor replace. Used when a message is

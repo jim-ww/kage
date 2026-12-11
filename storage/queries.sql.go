@@ -3122,6 +3122,76 @@ func (q *Queries) ResetChatUnread(ctx context.Context, arg ResetChatUnreadParams
 	return err
 }
 
+const retireReactions = `-- name: RetireReactions :exec
+UPDATE messageReactions SET fromJID = ?1
+WHERE messageReactions.accountJID = ?2
+	AND messageReactions.rosterJID = ?3
+	AND messageReactions.idAttr = ?4
+	AND messageReactions.fromJID = ?5
+	AND EXISTS (
+		SELECT 1 FROM messageReactors r
+		WHERE r.accountJID = messageReactions.accountJID
+			AND r.rosterJID = messageReactions.rosterJID
+			AND r.idAttr = messageReactions.idAttr
+			AND r.fromJID = messageReactions.fromJID
+			AND r.sentAt < ?6
+	)
+`
+
+type RetireReactionsParams struct {
+	RetiredJid string `db:"retired_jid"`
+	AccountJid string `db:"account_jid"`
+	RosterJid  string `db:"roster_jid"`
+	IDAttr     string `db:"id_attr"`
+	FromJid    string `db:"from_jid"`
+	BeforeMs   int64  `db:"before_ms"`
+}
+
+// Moves from_jid's reactions on a message, if set before before_ms, to
+// retired_jid: a nick's previous holder's, whom its next holder doesn't
+// update. RetireReactor then moves when they were set.
+func (q *Queries) RetireReactions(ctx context.Context, arg RetireReactionsParams) error {
+	_, err := q.db.ExecContext(ctx, retireReactions,
+		arg.RetiredJid,
+		arg.AccountJid,
+		arg.RosterJid,
+		arg.IDAttr,
+		arg.FromJid,
+		arg.BeforeMs,
+	)
+	return err
+}
+
+const retireReactor = `-- name: RetireReactor :exec
+UPDATE messageReactors SET fromJID = ?1
+WHERE accountJID = ?2
+	AND rosterJID = ?3
+	AND idAttr = ?4
+	AND fromJID = ?5
+	AND sentAt < ?6
+`
+
+type RetireReactorParams struct {
+	RetiredJid string `db:"retired_jid"`
+	AccountJid string `db:"account_jid"`
+	RosterJid  string `db:"roster_jid"`
+	IDAttr     string `db:"id_attr"`
+	FromJid    string `db:"from_jid"`
+	BeforeMs   int64  `db:"before_ms"`
+}
+
+func (q *Queries) RetireReactor(ctx context.Context, arg RetireReactorParams) error {
+	_, err := q.db.ExecContext(ctx, retireReactor,
+		arg.RetiredJid,
+		arg.AccountJid,
+		arg.RosterJid,
+		arg.IDAttr,
+		arg.FromJid,
+		arg.BeforeMs,
+	)
+	return err
+}
+
 const setChatDraft = `-- name: SetChatDraft :exec
 INSERT INTO chatDraft (accountJID, rosterJID, body, encrypted)
 VALUES (?1, ?2, ?3, ?4)

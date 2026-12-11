@@ -1058,6 +1058,9 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 
 	if ev.ReactionTargetID != "" {
 		target := s.roomTargetID(ctx, room, s.correctedBy(ctx, room, ev.ReactionTargetID))
+		if left, ok := st.left[nick]; ok && reactor == ev.From && ev.SentAt.After(left) {
+			s.retireReactor(ctx, room, target, reactor, left)
+		}
 		if ok, err := replaceReactions(ctx, s, room, target, reactor, ev.Reactions, ev.SentAt); err != nil {
 			slog.Warn("persisting room reactions", "room", room, "err", err)
 		} else if !ok {

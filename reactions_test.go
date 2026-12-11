@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"path/filepath"
 	"testing"
 	"time"
@@ -148,5 +149,32 @@ func TestRoomReactionsByRealJID(t *testing.T) {
 	react("r2", "🎉")
 	if got := loadReactionsForMessage(ctx, s, testRoom, "m"); len(got) != 2 {
 		t.Errorf("reactions = %+v, want bob's 👍 and carol's 🎉", got)
+	}
+}
+
+// TestRoomReactionsAcrossNickHandover checks that in a room saying nothing
+// but nicks, a nick's next holder doesn't take over the reactions of the
+// one before, nor its present holder lose theirs (XEP-0444 §4.1).
+func TestRoomReactionsAcrossNickHandover(t *testing.T) {
+	ctx := context.Background()
+	s := roomSession(t)
+	srv := ipc.NewServer()
+	react := func(id string, at time.Time, emojis ...string) {
+		roomMessage(ctx, srv, 0, s, xmpp.MessageEvent{
+			ID: id, From: testRoom + "/bob", Groupchat: true, ReactionTargetID: "m", Reactions: emojis, SentAt: at,
+		}, false)
+	}
+	start := time.Now().Add(-time.Hour)
+	react("r1", start, "👍")
+	react("r2", start.Add(time.Minute), "👍", "❤️") // the same holder's update
+	s.updateRoom(testRoom, func(st *roomState) { st.left["bob"] = start.Add(2 * time.Minute) })
+	react("r3", start.Add(3*time.Minute), "🎉")
+	react("r4", start.Add(4*time.Minute), "🎉", "👀") // the next holder's update
+	got := map[string]int{}
+	for _, r := range loadReactionsForMessage(ctx, s, testRoom, "m") {
+		got[r.Emoji] = r.Count
+	}
+	if want := map[string]int{"👍": 1, "❤️": 1, "🎉": 1, "👀": 1}; !maps.Equal(got, want) {
+		t.Errorf("reactions = %v, want %v", got, want)
 	}
 }
