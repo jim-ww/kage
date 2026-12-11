@@ -399,8 +399,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0421.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0.1</xmpp:version>
+        <xmpp:note>Trusted only in rooms that say they assign them: recognises our own messages after a nick change, and who may correct or retract a message or owns a reaction.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
