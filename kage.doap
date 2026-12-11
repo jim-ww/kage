@@ -383,8 +383,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0410.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.1.0</xmpp:version>
+        <xmpp:note>A room silent for 5 minutes is pinged, and rejoined if it no longer has us. One that doesn't answer is asked again later; that isn't shown.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
