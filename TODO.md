@@ -13,7 +13,7 @@
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - audit, in order:
-  - contacts and account: 0186, 0077, 0084, 0202, 0147
+  - contacts and account: 0077, 0084, 0202, 0147
   - 0453 itself
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 - 0004 not done:
@@ -42,7 +42,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - a room's name from disco replaces a name another client gave its bookmark
 - noted for later audits:
   - 0084, 0384: publishes don't use publish-options
-  - 0186: SetInvisible uses a presence; the spec uses an IQ
 
 ## Features
 - auto adjust video/audio call quality on bad internet connection

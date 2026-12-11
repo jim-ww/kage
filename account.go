@@ -1304,7 +1304,7 @@ func accountStatus(name string) ui.Presence {
 func (s *accountSession) sendInitialPresence(ctx context.Context, client *xmpp.Client) {
 	status := accountStatus(s.account.Status)
 	if status == ui.PresenceInvisible && client.InvisibleSupported(ctx) {
-		if err := client.SetInvisible(ctx); err != nil {
+		if err := client.SetInvisible(ctx, true); err != nil {
 			slog.Warn("sending initial invisible presence", "jid", s.account.JID, "err", err)
 		}
 		return

@@ -187,7 +187,7 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 	}
 
 	if status == ui.PresenceInvisible && online {
-		if err := client.SetInvisible(ctx); err != nil {
+		if err := client.SetInvisible(ctx, false); err != nil {
 			return fmt.Errorf("updating presence: %w", err)
 		}
 		broadcast(a.srv, ui.AccountStatusChangedMsg{Index: accountIdx, Status: status})

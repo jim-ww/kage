@@ -54,6 +54,7 @@ type Client struct {
 	uploadSvcErr          error        // cached failure, so a server with no upload service doesn't get re-walked on every send
 	invisibleSupported    bool         // cached result of InvisibleSupported's disco#info check
 	invisibleSupportedSet bool         // true once invisibleSupported has been resolved by a successful disco round trip
+	invisible             bool         // the stream is invisible (XEP-0186), until it's made visible
 	blocking              *bool        // whether the server has XEP-0191, nil until asked
 	account               *accountInfo // what our bare JID advertises (disco#info), once asked; nil until then
 
@@ -175,6 +176,14 @@ func (c *Client) SetPresence(ctx context.Context, show string) error {
 	// change is covered by one line: the user toggling it, the initial
 	// presence on connect, and the restore after a reconnect.
 	slog.Debug("advertising own presence", "jid", c.JID.String(), "show", showOrOnline(show))
+	c.mu.Lock()
+	invisible := c.invisible
+	c.mu.Unlock()
+	if invisible {
+		if err := c.setVisibility(ctx, "visible", nil); err != nil {
+			return fmt.Errorf("becoming visible: %w", err)
+		}
+	}
 	children := []xml.TokenReader{discoCaps().TokenReader()}
 	if show != "" {
 		children = append(children, xmlstream.Wrap(
@@ -185,9 +194,8 @@ func (c *Client) SetPresence(ctx context.Context, show string) error {
 	return c.session.Send(ctx, stanza.Presence{Type: stanza.AvailablePresence}.Wrap(xmlstream.MultiReader(children...)))
 }
 
-// invisibleNS is the XEP-0186 disco#info feature var a server advertises on
-// its own JID if it supports invisible presence.
-const invisibleNS = "urn:xmpp:invisible:0"
+// invisibleNS is XEP-0186's, the feature a server that has it advertises.
+const invisibleNS = "urn:xmpp:invisible:1"
 
 // InvisibleSupported reports whether the server offers XEP-0186 invisible
 // presence, caching the answer.
@@ -234,11 +242,43 @@ func (c *Client) InvisibleSupportedCached() (supported, ok bool) {
 	return c.invisibleSupported, c.invisibleSupportedSet
 }
 
-// SetInvisible sends XEP-0186 invisible presence: contacts see us offline.
-// Only after InvisibleSupported.
-func (c *Client) SetInvisible(ctx context.Context) error {
-	slog.Debug("advertising invisible presence", "jid", c.JID.String())
-	return c.session.Send(ctx, stanza.Presence{Type: stanza.PresenceType("invisible")}.Wrap(discoCaps().TokenReader()))
+// SetInvisible makes the stream invisible (XEP-0186 §3.1): contacts see us
+// offline until SetPresence. Before any presence was sent, the server is
+// asked to probe contacts' presence for us, which we'd otherwise not see
+// till they change it; later, we already have it. Only after
+// InvisibleSupported.
+func (c *Client) SetInvisible(ctx context.Context, initial bool) error {
+	slog.Debug("going invisible", "jid", c.JID.String())
+	probe := "false"
+	if initial {
+		probe = "true"
+	}
+	if err := c.setVisibility(ctx, "invisible", []xml.Attr{{Name: xml.Name{Local: "probe"}, Value: probe}}); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	c.invisible = true
+	c.mu.Unlock()
+	return nil
+}
+
+// setVisibility sends XEP-0186's <invisible/> or <visible/> command.
+func (c *Client) setVisibility(ctx context.Context, command string, attrs []xml.Attr) error {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	if err := c.session.UnmarshalIQElement(ctx, visibilityCommand(command, attrs), stanza.IQ{Type: stanza.SetIQ}, nil); err != nil {
+		return err
+	}
+	if command == "visible" {
+		c.mu.Lock()
+		c.invisible = false
+		c.mu.Unlock()
+	}
+	return nil
+}
+
+func visibilityCommand(command string, attrs []xml.Attr) xml.TokenReader {
+	return xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: invisibleNS, Local: command}, Attr: attrs})
 }
 
 // showOrOnline renders an empty <show/> as "online" for logging, so a plain

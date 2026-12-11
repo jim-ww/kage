@@ -183,8 +183,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0186.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>0.14.0</xmpp:version>
+        <xmpp:note>Offered only where the server has it. Contacts' presence is still seen. Group chats joined while invisible see us there.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

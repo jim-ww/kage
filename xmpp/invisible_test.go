@@ -62,12 +62,9 @@ func TestInvisibleSupportedCaches(t *testing.T) {
 	}
 }
 
-// TestSetInvisibleSendsWithoutError verifies SetInvisible's presence stanza
-// round-trips through the server without a stream error - regardless of
-// whether the server actually implements XEP-0186 (the UI is expected to
-// gate on InvisibleSupported before ever calling this), an unrecognized
-// presence type value must not break the connection.
-func TestSetInvisibleSendsWithoutError(t *testing.T) {
+// TestInvisibleRoundTrip goes invisible and visible again on a server
+// with XEP-0186.
+func TestInvisibleRoundTrip(t *testing.T) {
 	tlsConfig := devtestTLSConfig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -77,13 +74,12 @@ func TestSetInvisibleSendsWithoutError(t *testing.T) {
 		t.Fatalf("dial alice: %v", err)
 	}
 	defer alice.Close()
-
-	if err := alice.SetInvisible(ctx); err != nil {
+	if !alice.InvisibleSupported(ctx) {
+		t.Skip("server without XEP-0186")
+	}
+	if err := alice.SetInvisible(ctx, true); err != nil {
 		t.Fatalf("SetInvisible: %v", err)
 	}
-
-	// The connection must survive whatever the server made of that presence
-	// type - confirmed by successfully sending plain presence right after.
 	if err := alice.SetPresence(ctx, ""); err != nil {
 		t.Fatalf("SetPresence after SetInvisible: %v", err)
 	}
