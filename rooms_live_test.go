@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
+	"encoding/xml"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -19,6 +20,11 @@ import (
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
+	"mellium.im/sasl"
+	"mellium.im/xmlstream"
+	mxmpp "mellium.im/xmpp"
+	"mellium.im/xmpp/jid"
+	"mellium.im/xmpp/stanza"
 )
 
 // newRoomTestAccount is a throwaway account dialed into the devtest server
@@ -672,5 +678,57 @@ func TestPrivateGroupInviteAndLeave(t *testing.T) {
 	}
 	if bookmarks, _ := bob.client.Load().Bookmarks(ctx); len(bookmarks) != 0 {
 		t.Errorf("bob's bookmarks after leaving = %+v", bookmarks)
+	}
+}
+
+// TestLegacyBookmarkRetractedElsewhere checks a room an older client
+// bookmarked, joined from there, isn't brought back from there once
+// another client unbookmarks it.
+func TestLegacyBookmarkRetractedElsewhere(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
+	var b [6]byte
+	_, _ = rand.Read(b[:])
+	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+
+	// The older client.
+	j := jid.MustParse(alice.account.JID)
+	session, err := mxmpp.DialClientSession(ctx, j, mxmpp.BindResource(), mxmpp.StartTLS(tlsConfig), mxmpp.SASL("", alice.account.Password, sasl.Plain))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { session.Close() })
+	go func() { _ = session.Serve(nil) }()
+	stored := `<storage xmlns='storage:bookmarks'><conference jid='` + room + `' autojoin='true'/></storage>`
+	query := xmlstream.Wrap(xml.NewDecoder(strings.NewReader(stored)), xml.StartElement{Name: xml.Name{Space: "jabber:iq:private", Local: "query"}})
+	if err := session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.SetIQ}, nil); err != nil {
+		t.Fatalf("storing legacy bookmarks: %v", err)
+	}
+
+	enterRooms(ctx, aliceA.srv, 0, alice)
+	eventually(t, 5*time.Second, "joining the legacy bookmarked room", func() bool {
+		st, ok := alice.room(room)
+		return ok && st.joined && st.bookmarked
+	})
+
+	other, err := xmpp.Dial(ctx, alice.account.JID, alice.account.Password, tlsConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { other.Close() })
+	if err := other.RemoveBookmark(ctx, room); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, 5*time.Second, "leaving the room unbookmarked elsewhere", func() bool {
+		_, ok := alice.room(room)
+		return !ok
+	})
+	if legacy, err := other.LegacyBookmarks(ctx); err != nil || len(legacy) != 0 {
+		t.Errorf("legacy bookmarks = %+v, %v", legacy, err)
+	}
+	enterRooms(ctx, aliceA.srv, 0, alice)
+	if _, ok := alice.room(room); ok {
+		t.Error("room brought back from the legacy bookmarks")
 	}
 }

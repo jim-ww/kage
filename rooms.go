@@ -504,7 +504,8 @@ func (s *accountSession) syncBookmarks(ctx context.Context, srv *ipc.Server, acc
 
 // importLegacyBookmarks adds to bookmarks the rooms to join only our
 // legacy bookmarks (XEP-0048) have, an older client's, publishing them
-// beside the rest.
+// beside the rest. One we had bookmarked was unbookmarked elsewhere, on a
+// server keeping the two apart: it's dropped from there too.
 func (s *accountSession) importLegacyBookmarks(ctx context.Context, client *xmpp.Client, bookmarks []xmpp.Bookmark) []xmpp.Bookmark {
 	legacy, err := client.LegacyBookmarks(ctx)
 	if err != nil {
@@ -513,6 +514,12 @@ func (s *accountSession) importLegacyBookmarks(ctx context.Context, client *xmpp
 	}
 	for _, b := range legacy {
 		if !b.Autojoin || slices.ContainsFunc(bookmarks, func(have xmpp.Bookmark) bool { return have.Room == b.Room }) {
+			continue
+		}
+		if st, ok := s.room(b.Room); ok && st.bookmarked {
+			if err := client.RemoveLegacyBookmark(ctx, b.Room); err != nil {
+				slog.Warn("removing legacy room bookmark", "room", b.Room, "err", err)
+			}
 			continue
 		}
 		slog.Debug("importing a legacy room bookmark", "jid", s.account.JID, "room", b.Room)
