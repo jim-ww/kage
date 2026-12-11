@@ -599,3 +599,21 @@ func TestFeedbackNegotiatedWithPion(t *testing.T) {
 		}
 	}
 }
+
+func TestTelephoneEventRoundTrip(t *testing.T) {
+	offer := strings.Replace(pionOfferSDP, "m=audio 9 UDP/TLS/RTP/SAVPF 111", "m=audio 9 UDP/TLS/RTP/SAVPF 111 126", 1)
+	offer = strings.Replace(offer, "a=ssrc:", "a=rtpmap:126 telephone-event/48000\na=fmtp:126 0-15\na=ssrc:", 1)
+	contents, err := jingleContentsFromSDP(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rebuilt, err := sdpFromJingleContents(contents, webrtc.SDPTypeOffer, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"a=rtpmap:126 telephone-event/48000", "a=fmtp:126 0-15\r\n"} {
+		if !strings.Contains(rebuilt.SDP, want) {
+			t.Errorf("rebuilt sdp lacks %q:\n%s", want, rebuilt.SDP)
+		}
+	}
+}

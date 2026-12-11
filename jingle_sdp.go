@@ -309,6 +309,12 @@ func sdpFromJingle(contents []xmpp.JingleContent, group *xmpp.JingleGroup, typ w
 			if len(pt.Parameters) > 0 {
 				params := make([]string, 0, len(pt.Parameters))
 				for _, p := range pt.Parameters {
+					// A bare value, like telephone-event's "0-15",
+					// comes as a name without a value.
+					if p.Value == "" {
+						params = append(params, p.Name)
+						continue
+					}
 					params = append(params, p.Name+"="+p.Value)
 				}
 				attrs = append(attrs, sdp.Attribute{Key: "fmtp", Value: id + " " + strings.Join(params, ";")})
