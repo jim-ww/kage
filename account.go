@@ -907,19 +907,8 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	resyncPeerDeviceLists(ctx, sess, merged)
 	// As refreshRoster does on reconnect.
 	healLopsidedSubscriptions(ctx, sess, contacts, client.ResubscribeContact)
-	probeRosterPresence(ctx, client, merged)
 
 	return newChats, newMessages, newHistoryMore, nil
-}
-
-// probeRosterPresence asks for every contact's presence rather than relying
-// on the server's initial burst (see Client.ProbePresence). Best-effort.
-func probeRosterPresence(ctx context.Context, client *xmpp.Client, roster map[string]rosterEntry) {
-	for peerJID := range roster {
-		if err := client.ProbePresence(ctx, peerJID); err != nil {
-			slog.Debug("probing presence on connect", "peer", peerJID, "err", err)
-		}
-	}
 }
 
 // resyncPeerDeviceLists re-fetches every contact's OMEMO device lists on
@@ -1100,7 +1089,6 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession) {
 				s.sendInitialPresence(ctx, client)
 				go s.refreshBlocklist(ctx, a.srv, client)
 				resyncPeerDeviceLists(ctx, s, derefRoster(s.roster.Load()))
-				probeRosterPresence(ctx, client, derefRoster(s.roster.Load()))
 				slog.Debug("account reconnected", "jid", s.account.JID)
 				a.flushOutbox(ctx, s)
 				return
@@ -1867,10 +1855,8 @@ func (s *accountSession) handleRosterPush(ctx context.Context, srv *ipc.Server, 
 		return
 	}
 
-	var known bool
 	s.mutateRoster(func(entries map[string]rosterEntry) {
-		e, ok := entries[peer]
-		known = ok
+		e := entries[peer]
 		e.Name, e.Subs, e.Ask = ev.Name, ev.Subscription, ev.Ask
 		entries[peer] = e
 	})
@@ -1882,17 +1868,9 @@ func (s *accountSession) handleRosterPush(ctx context.Context, srv *ipc.Server, 
 
 	// For a known contact too: ChatAddedMsg is an upsert, carrying renames and
 	// subscription changes.
+	// A contact's presence comes from their server once they approve
+	// (RFC 6121 §3.1.5): nothing to probe for.
 	s.broadcastChat(ctx, srv, accountIdx, peer, ev.Name)
-
-	// The server only sends a newly visible contact's presence at our next
-	// connect, unless probed.
-	if !known || ev.Subscription == "to" || ev.Subscription == "both" {
-		if client := s.client.Load(); client != nil {
-			if err := client.ProbePresence(ctx, peer); err != nil {
-				slog.Debug("probing presence after roster push", "contact", peer, "err", err)
-			}
-		}
-	}
 }
 
 // broadcastChat tells attached clients about a chat that exists daemon-side,

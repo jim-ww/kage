@@ -428,16 +428,6 @@ func (c *Client) ApproveSubscription(ctx context.Context, addr string) error {
 	return c.session.Send(ctx, subscriptionPresence(stanza.SubscribedPresence, j))
 }
 
-// ProbePresence asks for addr's current presence, rather than relying on the
-// server's initial burst alone.
-func (c *Client) ProbePresence(ctx context.Context, addr string) error {
-	j, err := jid.Parse(addr)
-	if err != nil {
-		return fmt.Errorf("parsing JID %q: %w", addr, err)
-	}
-	return c.session.Send(ctx, stanza.Presence{Type: stanza.ProbePresence, To: j.Bare()}.Wrap(nil))
-}
-
 // Ping pings our server (XEP-0199) and waits for its answer.
 func (c *Client) Ping(ctx context.Context) error {
 	ctx, cancel := c.bound(ctx)
