@@ -191,8 +191,6 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 		return nil
 	}
 
-	// Invisible has no <show/>: connecting announces us as available, which
-	// SetInvisible then corrects.
 	show := presenceShow(status)
 	if online {
 		if err := client.SetPresence(ctx, show); err != nil {
@@ -208,18 +206,11 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 	if roster := sess.roster.Load(); roster != nil {
 		existing += len(*roster)
 	}
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, existing, show)
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, existing)
 	if err != nil {
 		// Sends queue meanwhile.
-		go retryInitialConnect(ctx, a.srv, a, accountIdx, sess, existing, show)
+		go retryInitialConnect(ctx, a.srv, a, accountIdx, sess, existing)
 		return err
-	}
-	if status == ui.PresenceInvisible {
-		if newClient, err := sess.liveClient(); err == nil {
-			if err := newClient.SetInvisible(ctx); err != nil {
-				slog.Warn("setting invisible presence after connect", "jid", sess.account.JID, "err", err)
-			}
-		}
 	}
 	go superviseAccount(ctx, a.srv, a, accountIdx, sess)
 

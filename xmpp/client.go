@@ -91,10 +91,24 @@ func (c *Client) bound(ctx context.Context) (context.Context, context.CancelFunc
 	}
 }
 
-// Dial connects and authenticates address with password, sends initial
-// presence and starts reading the stream. A nil tlsConfig verifies against
-// the system roots.
+// Dial is Connect, then initial presence: available, no <show/>.
 func Dial(ctx context.Context, address, password string, tlsConfig *tls.Config) (*Client, error) {
+	c, err := Connect(ctx, address, password, tlsConfig)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.SetPresence(ctx, ""); err != nil {
+		c.Close()
+		return nil, fmt.Errorf("sending initial presence: %w", err)
+	}
+	return c, nil
+}
+
+// Connect connects and authenticates address with password and starts
+// reading the stream, without sending presence: the caller fetches the
+// roster first, then sends initial presence (RFC 6121 §2.2). A nil
+// tlsConfig verifies against the system roots.
+func Connect(ctx context.Context, address, password string, tlsConfig *tls.Config) (*Client, error) {
 	j, err := jid.Parse(address)
 	if err != nil {
 		return nil, fmt.Errorf("parsing jid %q: %w", address, err)
@@ -129,13 +143,6 @@ func Dial(ctx context.Context, address, password string, tlsConfig *tls.Config) 
 		slog.Info("local clock differs from server", "jid", j.String(), "server_ahead", off)
 	}
 	cancelClock()
-
-	// Caps (XEP-0115) in presence tell contacts which resource to ask about
-	// features: the server answers disco#info to our bare JID itself.
-	if err := session.Send(ctx, stanza.Presence{Type: stanza.AvailablePresence}.Wrap(discoCaps().TokenReader())); err != nil {
-		c.Close()
-		return nil, fmt.Errorf("sending initial presence: %w", err)
-	}
 
 	// Carbons (XEP-0280), so we get our other devices' messages too.
 	// Best-effort.

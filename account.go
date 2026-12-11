@@ -594,11 +594,11 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 
 	slog.Debug("connectAccountLive starting", "jid", acct.JID)
 	start = time.Now()
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, len(uiAcct.Chats), presenceShow(uiAcct.Status))
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, len(uiAcct.Chats))
 	if err != nil {
 		slog.Debug("connectAccountLive failed", "jid", acct.JID, "elapsed", time.Since(start), "err", err)
 		broadcast(srv, ui.AccountConnectErrorMsg{Index: idx, Err: wireError(err.Error())})
-		go retryInitialConnect(ctx, srv, a, idx, sess, len(uiAcct.Chats), presenceShow(uiAcct.Status))
+		go retryInitialConnect(ctx, srv, a, idx, sess, len(uiAcct.Chats))
 		return
 	}
 	slog.Debug("connectAccountLive done", "jid", acct.JID, "elapsed", time.Since(start), "new_chats", len(newChats))
@@ -626,7 +626,7 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 // retryInitialConnect retries connectAccountLive with backoff after the first
 // attempt failed. Unlike reconnectWithBackoff it repeats the whole first-time
 // setup, then carries on as connectAndSuperviseAccount does.
-func retryInitialConnect(ctx context.Context, srv *ipc.Server, a *adapter, idx int, sess *accountSession, existingChatCount int, show string) {
+func retryInitialConnect(ctx context.Context, srv *ipc.Server, a *adapter, idx int, sess *accountSession, existingChatCount int) {
 	const maxBackoff = 60 * time.Second
 	backoff := time.Second
 	for {
@@ -636,7 +636,7 @@ func retryInitialConnect(ctx context.Context, srv *ipc.Server, a *adapter, idx i
 			return
 		}
 
-		newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, existingChatCount, show)
+		newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, existingChatCount)
 		if err != nil {
 			slog.Warn("retrying initial connect failed", "jid", sess.account.JID, "err", err, "backoff", backoff)
 			backoff *= 2
@@ -768,7 +768,7 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 // connectAccountLive dials sess's account, sets up GPG and OMEMO, and merges
 // the live roster into sess's. It returns chats only for contacts new to
 // it, indexed from existingChatCount, for the caller to append.
-func connectAccountLive(ctx context.Context, sess *accountSession, existingChatCount int, show string) ([]list.Item, map[int][]ui.Message, map[int]bool, error) {
+func connectAccountLive(ctx context.Context, sess *accountSession, existingChatCount int) ([]list.Item, map[int][]ui.Message, map[int]bool, error) {
 	slog.Debug("resolving password", "jid", sess.account.JID)
 	start := time.Now()
 	password, err := sess.account.ResolvePassword(sess.useKeyring)
@@ -780,7 +780,7 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	var tlsConfig *tls.Config // nil: Dial's default verified config
 	slog.Debug("dialing", "jid", sess.account.JID)
 	start = time.Now()
-	client, err := xmpp.Dial(ctx, sess.account.JID, password, tlsConfig)
+	client, err := xmpp.Connect(ctx, sess.account.JID, password, tlsConfig)
 	if err != nil {
 		slog.Debug("dial failed", "jid", sess.account.JID, "elapsed", time.Since(start), "err", err)
 		return nil, nil, nil, fmt.Errorf("account %s: %w", sess.account.JID, err)
@@ -790,12 +790,6 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	sess.client.Store(client)
 	client.SetReceiptPolicy(sess.receiptsAllowed)
 	client.SetJingleCheck(sess.jingleVerdict)
-
-	if show != "" {
-		if err := client.SetPresence(ctx, show); err != nil {
-			slog.Warn("setting initial presence", "show", show, "jid", sess.account.JID, "err", err)
-		}
-	}
 
 	// GPG, OMEMO and the roster fetch are independent, so run concurrently.
 	var wg sync.WaitGroup
@@ -842,6 +836,7 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	}
 	slog.Debug("live roster fetched", "jid", sess.account.JID, "elapsed", time.Since(start), "contacts", len(contacts))
 	wg.Wait()
+	sess.sendInitialPresence(ctx, client)
 
 	// A pre-fetch snapshot, used only to decide which contacts are new to
 	// us (and so need a chat row built below). The authoritative merge
@@ -960,7 +955,7 @@ func connectAccount(ctx context.Context, acct config.Account, queries *storage.Q
 	sess.useGPG = useGPG
 	sess.useKeyring = useKeyring
 
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, len(uiAcct.Chats), "")
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, len(uiAcct.Chats))
 	if err != nil {
 		return nil, ui.Account{}, err
 	}
@@ -1092,13 +1087,8 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession) {
 		password, err := s.account.ResolvePassword(s.useKeyring)
 		if err == nil {
 			var client *xmpp.Client
-			client, err = xmpp.Dial(ctx, s.account.JID, password, s.tlsConfig)
+			client, err = xmpp.Connect(ctx, s.account.JID, password, s.tlsConfig)
 			if err == nil {
-				if show := presenceShow(accountStatus(s.account.Status)); show != "" {
-					if err := client.SetPresence(ctx, show); err != nil {
-						slog.Warn("restoring presence after reconnect", "show", show, "jid", s.account.JID, "err", err)
-					}
-				}
 				s.client.Store(client)
 				client.SetReceiptPolicy(s.receiptsAllowed)
 				client.SetJingleCheck(s.jingleVerdict)
@@ -1107,6 +1097,7 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession) {
 				// First: a new stream gets no roster pushes until it asked
 				// for the roster (see refreshRoster).
 				refreshRoster(ctx, a.srv, s.accountIdx, s, client)
+				s.sendInitialPresence(ctx, client)
 				go s.refreshBlocklist(ctx, a.srv, client)
 				resyncPeerDeviceLists(ctx, s, derefRoster(s.roster.Load()))
 				probeRosterPresence(ctx, client, derefRoster(s.roster.Load()))
@@ -1280,6 +1271,22 @@ func accountStatus(name string) ui.Presence {
 		}
 	}
 	return ui.PresenceOnline
+}
+
+// sendInitialPresence announces us on a new stream as the account's status
+// says, invisible included: after the roster is fetched, so the presence
+// the server sends back in return finds it (RFC 6121 §2.2).
+func (s *accountSession) sendInitialPresence(ctx context.Context, client *xmpp.Client) {
+	status := accountStatus(s.account.Status)
+	if status == ui.PresenceInvisible && client.InvisibleSupported(ctx) {
+		if err := client.SetInvisible(ctx); err != nil {
+			slog.Warn("sending initial invisible presence", "jid", s.account.JID, "err", err)
+		}
+		return
+	}
+	if err := client.SetPresence(ctx, presenceShow(status)); err != nil {
+		slog.Warn("sending initial presence", "jid", s.account.JID, "err", err)
+	}
 }
 
 // presenceShow is the <show/> value SetPresence sends for status, "" for
