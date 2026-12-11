@@ -3,11 +3,13 @@ package xmpp
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"log/slog"
 
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp/blocklist"
+	"mellium.im/xmpp/disco"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/stanza"
 )
@@ -26,11 +28,43 @@ type blockPush struct {
 	} `xml:"item"`
 }
 
+// ErrNoBlocking is a blocklist asked of or changed on a server without one.
+var ErrNoBlocking = errors.New("the server can't block contacts")
+
+// requireBlocking fails with ErrNoBlocking unless our server says it has
+// XEP-0191 (§2). What it said is kept for the stream.
+func (c *Client) requireBlocking(ctx context.Context) error {
+	c.mu.Lock()
+	known := c.blocking
+	c.mu.Unlock()
+	if known == nil {
+		info, err := disco.GetInfo(ctx, "", c.JID.Domain(), c.session)
+		if err != nil {
+			return fmt.Errorf("asking the server whether it blocks: %w", err)
+		}
+		has := false
+		for _, f := range info.Features {
+			has = has || f.Var == blocklist.NS
+		}
+		c.mu.Lock()
+		c.blocking = &has
+		c.mu.Unlock()
+		known = &has
+	}
+	if !*known {
+		return ErrNoBlocking
+	}
+	return nil
+}
+
 // Blocklist is the JIDs our server blocks for us (XEP-0191). Asking for it
 // also makes the server push this stream every later change to it.
 func (c *Client) Blocklist(ctx context.Context) ([]string, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
+	if err := c.requireBlocking(ctx); err != nil {
+		return nil, err
+	}
 	iter := blocklist.Fetch(ctx, c.session)
 	defer iter.Close()
 	var jids []string
@@ -57,6 +91,9 @@ func (c *Client) changeBlocklist(ctx context.Context, addr string, block bool) e
 	j, err := jid.Parse(addr)
 	if err != nil {
 		return fmt.Errorf("parsing JID %q: %w", addr, err)
+	}
+	if err := c.requireBlocking(ctx); err != nil {
+		return err
 	}
 	if block {
 		return blocklist.Add(ctx, c.session, j.Bare())

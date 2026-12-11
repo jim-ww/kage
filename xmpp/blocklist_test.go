@@ -1,7 +1,9 @@
 package xmpp
 
 import (
+	"context"
 	"encoding/xml"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -29,5 +31,16 @@ func TestBlocklistPushDecodes(t *testing.T) {
 	ev = decodeBlockPush(t, `<unblock xmlns="urn:xmpp:blocking"/>`)
 	if ev.Blocked || len(ev.JIDs) != 0 {
 		t.Errorf("unblock-all push = %+v", ev)
+	}
+}
+
+func TestBlockingNeedsServerSupport(t *testing.T) {
+	no := false
+	c := &Client{blocking: &no}
+	if _, err := c.Blocklist(context.Background()); !errors.Is(err, ErrNoBlocking) {
+		t.Errorf("Blocklist = %v, want ErrNoBlocking", err)
+	}
+	if err := c.Block(context.Background(), "spam@example.test"); !errors.Is(err, ErrNoBlocking) {
+		t.Errorf("Block = %v, want ErrNoBlocking", err)
 	}
 }
