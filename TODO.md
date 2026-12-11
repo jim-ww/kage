@@ -13,6 +13,13 @@
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - record versions of the call XEPs audited without one: 0166, 0167, 0176, 0215, 0320, 0338
+- XEP-0166 1.1.2:
+  - §6.3.2, §7.2.10: a malformed session-initiate (no content, a content without description or transport, none with disposition session) gets bad-request
+  - §6.7: a session that fails after it started is ended with session-terminate and a reason (setup errors, media start, ICE failure, restarts run out, transport-reject, our transport-replace/accept refused)
+  - §6.7: the peer's unavailable presence ends the call only after 5-10s with no signalling or media, then with session-terminate
+  - §7.2.1: a content-add that can't be taken gets content-reject, never silence
+  - §7.2.15: a transport-replace that can't be taken gets transport-reject, never silence
+  - §7.2.6: a content-remove leaving no content ends the session
 - audit, in order:
   - stream and session: RFC 6120, RFC 6121, 0030, 0115, 0199, 0280, 0297, 0203, 0082
   - archive and ids: 0313, 0059, 0359, 0334

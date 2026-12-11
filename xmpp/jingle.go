@@ -62,6 +62,16 @@ const (
 	JingleActionSessionInfo = "session-info"
 )
 
+// jingleActions are every action XEP-0166 §7.2 defines; any other gets
+// bad-request.
+var jingleActions = map[string]bool{
+	"content-accept": true, "content-add": true, "content-modify": true,
+	"content-reject": true, "content-remove": true, "description-info": true,
+	"security-info": true, "session-accept": true, "session-info": true,
+	"session-initiate": true, "session-terminate": true, "transport-accept": true,
+	"transport-info": true, "transport-reject": true, "transport-replace": true,
+}
+
 // JingleIQ is the <jingle/> payload of a Jingle IQ (XEP-0166). SID is the
 // session ID both parties use to correlate all stanzas of one call.
 type JingleIQ struct {
@@ -598,10 +608,10 @@ var jingleIQName = xml.Name{Space: jingleNS, Local: "jingle"}
 // handleJingleIQ acknowledges a Jingle IQ, as XEP-0166 requires before
 // acting on it, and emits it as a JingleEvent - unless it gets an error
 // instead (XEP-0166 §7.3): one of a session we don't have with its sender
-// (SetJingleCheck decides), one out of order, a session-info we don't
-// understand, or a content-modify, which kage can't do: an error is what
-// peers act on (Conversations then keeps the content as it was), while a
-// result reads as accepted.
+// (SetJingleCheck decides), an action XEP-0166 doesn't define, one out of
+// order, a session-info we don't understand, or a content-modify, which
+// kage can't do: an error is what peers act on (Conversations then keeps
+// the content as it was), while a result reads as accepted.
 func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, start *xml.StartElement) error {
 	var jingle JingleIQ
 	// Same decode caveat as handleStanza's message path: the stream is
@@ -615,6 +625,8 @@ func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, star
 		refusal = jingleErrorReply(iq, stanza.Cancel, stanza.ItemNotFound, "unknown-session")
 	case verdict == JingleServiceUnavailable:
 		refusal = jingleErrorReply(iq, stanza.Cancel, stanza.ServiceUnavailable, "")
+	case !jingleActions[jingle.Action]:
+		refusal = jingleErrorReply(iq, stanza.Modify, stanza.BadRequest, "")
 	case verdict == JingleOutOfOrder:
 		refusal = jingleErrorReply(iq, stanza.Wait, stanza.UnexpectedRequest, "out-of-order")
 	case jingle.Action == JingleActionSessionInfo && unsupportedInfo(jingle):
