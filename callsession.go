@@ -171,6 +171,11 @@ type callSession struct {
 	sharing         bool
 	pendingShare    bool
 	videoNegotiated bool
+	// addedBy is the creator (XEP-0166: "initiator" or "responder") of
+	// each content added to the session by content-add, by name; the ones
+	// from session-initiate, not in it, are the initiator's. Guarded by mu.
+	addedBy map[string]string
+
 	// pendingShareContent is the content our pending content-add offered,
 	// for applyContentReject to settle our offer with.
 	pendingShareContent xmpp.JingleContent
@@ -1972,11 +1977,13 @@ func (c *callSession) startVideoShare(useCamera bool) error {
 	if !ok {
 		return fmt.Errorf("no video content in renegotiation offer")
 	}
+	videoContent.Creator = c.role()
 	slog.Debug("screen share: sending content-add", "sid", c.sid, "to", remote, "content_name", videoContent.Name, "payload_types", len(videoContent.Description.PayloadTypes))
 
 	c.mu.Lock()
 	c.pendingShare = true
 	c.pendingShareContent = videoContent
+	c.setCreatorLocked(videoContent.Name, videoContent.Creator)
 	c.mu.Unlock()
 	c.broadcastUpdate()
 
@@ -2015,6 +2022,13 @@ func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ)
 
 	c.mu.Lock()
 	c.remoteContents = merged
+	for _, ct := range jingle.Contents {
+		creator := ct.Creator
+		if creator == "" {
+			creator = c.peerRole()
+		}
+		c.setCreatorLocked(ct.Name, creator)
+	}
 	c.mu.Unlock()
 
 	answer, err := pc.CreateAnswer()
@@ -2033,10 +2047,12 @@ func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ)
 		slog.Warn("no video content in content-add answer", "sid", c.sid)
 		return
 	}
-	// Echo the peer's content name so both ends agree on the mid.
+	// Echo the peer's content name so both ends agree on the mid, and its
+	// creator: the content is theirs.
 	if in, ok := firstContentOfKind(jingle.Contents, "video"); ok && in.Name != "" {
 		videoAnswer.Name = in.Name
 	}
+	videoAnswer.Creator = c.creator(videoAnswer.Name)
 	if err := c.client.SendContentAccept(ctx, remote, c.sid, videoAnswer); err != nil {
 		slog.Warn("sending content-accept", "sid", c.sid, "err", err)
 		return
@@ -2280,6 +2296,41 @@ func (c *callSession) withdrawVideoShare(ctx context.Context) {
 	c.sendVideoMute(ctx, true)
 }
 
+// role is our side of the Jingle session, as a content creator: the caller
+// is its initiator.
+func (c *callSession) role() string {
+	if c.incoming {
+		return "responder"
+	}
+	return "initiator"
+}
+
+// peerRole is the peer's side of the Jingle session, as role is ours.
+func (c *callSession) peerRole() string {
+	if c.incoming {
+		return "initiator"
+	}
+	return "responder"
+}
+
+// creator is who created the session's content name (XEP-0166): whoever
+// added it, or the initiator for those the session started with.
+func (c *callSession) creator(name string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if creator, ok := c.addedBy[name]; ok {
+		return creator
+	}
+	return "initiator"
+}
+
+func (c *callSession) setCreatorLocked(name, creator string) {
+	if c.addedBy == nil {
+		c.addedBy = map[string]string{}
+	}
+	c.addedBy[name] = creator
+}
+
 // sendVideoMute tells the peer we stopped, or resumed, sending on our video
 // content.
 func (c *callSession) sendVideoMute(ctx context.Context, muted bool) {
@@ -2292,7 +2343,7 @@ func (c *callSession) sendVideoMute(ctx context.Context, muted bool) {
 	if videoMid == "" || remote == "" {
 		return
 	}
-	info := xmpp.RTPInfo{Creator: "initiator", Name: videoMid}
+	info := xmpp.RTPInfo{Creator: c.creator(videoMid), Name: videoMid}
 	if err := c.client.SendMute(ctx, remote, c.sid, info, muted); err != nil {
 		slog.Warn("sending video mute", "sid", c.sid, "muted", muted, "err", err)
 	}
@@ -2312,9 +2363,7 @@ func (c *callSession) removeVideoContent(ctx context.Context) {
 		return
 	}
 	slog.Debug("screen share: withdrawing video content", "sid", c.sid, "content", videoMid)
-	// Creator "initiator" matches what jingleContentsFromSDP stamped on the
-	// content-add that introduced this content.
-	remove := xmpp.JingleContent{Creator: "initiator", Name: videoMid}
+	remove := xmpp.JingleContent{Creator: c.creator(videoMid), Name: videoMid}
 	if err := c.client.SendContentRemove(ctx, remote, c.sid, remove); err != nil {
 		slog.Warn("withdrawing video content", "sid", c.sid, "err", err)
 	}

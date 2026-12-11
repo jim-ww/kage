@@ -271,3 +271,20 @@ func TestProposeWins(t *testing.T) {
 		}
 	}
 }
+
+func TestContentCreator(t *testing.T) {
+	callee := &callSession{incoming: true}
+	caller := &callSession{}
+	if callee.role() != "responder" || caller.role() != "initiator" {
+		t.Fatalf("roles: callee %s, caller %s", callee.role(), caller.role())
+	}
+	if got := callee.creator("0"); got != "initiator" {
+		t.Errorf("session-initiate content creator = %s, want initiator", got)
+	}
+	callee.mu.Lock()
+	callee.setCreatorLocked("2", callee.role())
+	callee.mu.Unlock()
+	if got := callee.creator("2"); got != "responder" {
+		t.Errorf("callee's content-add creator = %s, want responder", got)
+	}
+}
