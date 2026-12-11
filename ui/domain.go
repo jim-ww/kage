@@ -369,13 +369,17 @@ func WithResource(resources []ResourcePresence, resource string, presence Presen
 		return resources
 	}
 	updated := make([]ResourcePresence, 0, len(resources)+1)
+	name := ""
 	for _, r := range resources {
 		if r.Resource != resource {
 			updated = append(updated, r)
+		} else {
+			name = r.Name
 		}
 	}
 	if presence != PresenceOffline {
-		updated = append(updated, ResourcePresence{Resource: resource, Presence: presence})
+		// A status change keeps the device's name; going offline forgets it.
+		updated = append(updated, ResourcePresence{Resource: resource, Presence: presence, Name: name})
 		sort.Slice(updated, func(i, j int) bool { return updated[i].Resource < updated[j].Resource })
 	}
 	return updated
