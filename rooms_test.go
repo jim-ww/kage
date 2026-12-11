@@ -546,3 +546,36 @@ func TestRoomReceiptsByOccupant(t *testing.T) {
 		t.Errorf("private history = %+v, want our message delivered", hist)
 	}
 }
+
+// TestCorrectionNotAcrossRejoin checks a nick that left and came back
+// can't correct what was said under it before, in the room or privately:
+// it may be someone else's now (XEP-0308 §7).
+func TestCorrectionNotAcrossRejoin(t *testing.T) {
+	ctx := context.Background()
+	srv, _ := attachedClient(t)
+	s := roomSession(t)
+	bob := testRoom + "/bob"
+	before, after := time.Now().Add(-time.Hour), time.Now().Add(time.Minute)
+	handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "a", From: bob, Body: "hi", Groupchat: true, SentAt: before})
+	handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "p", From: bob, Body: "psst", MUCPrivate: true, SentAt: before})
+
+	s.handleRoomPresence(ctx, srv, 0, xmpp.RoomPresenceEvent{Room: testRoom, Nick: "bob", Role: "participant", Available: true})
+	s.handleRoomPresence(ctx, srv, 0, xmpp.RoomPresenceEvent{Room: testRoom, Nick: "bob"})
+	s.handleRoomPresence(ctx, srv, 0, xmpp.RoomPresenceEvent{Room: testRoom, Nick: "bob", Role: "participant", Available: true})
+	handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "b", From: bob, Body: "back", Groupchat: true, SentAt: after})
+
+	for _, ev := range []xmpp.MessageEvent{
+		{ID: "c1", From: bob, Body: "not bob", ReplaceID: "a", Groupchat: true},
+		{ID: "c2", From: bob, Body: "not bob", ReplaceID: "p", MUCPrivate: true},
+		{ID: "c3", From: bob, Body: "back again", ReplaceID: "b", Groupchat: true},
+	} {
+		handleIncomingMessage(ctx, srv, 0, s, ev)
+	}
+	hist := roomHistory(t, s)
+	if len(hist) != 2 || hist[0].Edited || !hist[1].Edited {
+		t.Errorf("room history = %+v, want only the message since the rejoin corrected", hist)
+	}
+	if priv := loadHistory(ctx, s, bob, "bob"); len(priv) != 1 || priv[0].Edited {
+		t.Errorf("private history = %+v, want it uncorrected", priv)
+	}
+}

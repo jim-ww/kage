@@ -1075,8 +1075,9 @@ LIMIT 1;
 
 -- name: GetMessageSenderByIDAttr :one
 -- Who sent a message: in a room every occupant's message is "received", so
--- only fromAttr tells whose it is to correct or retract.
-SELECT sent, fromAttr, occupantID
+-- only fromAttr tells whose it is to correct or retract, and delay whether
+-- the nick was someone else's then.
+SELECT sent, fromAttr, occupantID, delay
 FROM messages
 WHERE accountJID = sqlc.arg(account_jid)
 	AND rosterJID = sqlc.arg(roster_jid)

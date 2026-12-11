@@ -781,7 +781,7 @@ func (q *Queries) GetMessageDelayByArchiveID(ctx context.Context, arg GetMessage
 }
 
 const getMessageSenderByIDAttr = `-- name: GetMessageSenderByIDAttr :one
-SELECT sent, fromAttr, occupantID
+SELECT sent, fromAttr, occupantID, delay
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -800,14 +800,21 @@ type GetMessageSenderByIDAttrRow struct {
 	Sent       bool           `db:"sent"`
 	Fromattr   sql.NullString `db:"fromattr"`
 	Occupantid sql.NullString `db:"occupantid"`
+	Delay      int64          `db:"delay"`
 }
 
 // Who sent a message: in a room every occupant's message is "received", so
-// only fromAttr tells whose it is to correct or retract.
+// only fromAttr tells whose it is to correct or retract, and delay whether
+// the nick was someone else's then.
 func (q *Queries) GetMessageSenderByIDAttr(ctx context.Context, arg GetMessageSenderByIDAttrParams) (GetMessageSenderByIDAttrRow, error) {
 	row := q.db.QueryRowContext(ctx, getMessageSenderByIDAttr, arg.AccountJid, arg.RosterJid, arg.IDAttr)
 	var i GetMessageSenderByIDAttrRow
-	err := row.Scan(&i.Sent, &i.Fromattr, &i.Occupantid)
+	err := row.Scan(
+		&i.Sent,
+		&i.Fromattr,
+		&i.Occupantid,
+		&i.Delay,
+	)
 	return i, err
 }
 

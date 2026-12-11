@@ -260,8 +260,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0308.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.2.1</xmpp:version>
+        <xmpp:note>Any of our own text messages can be corrected, always against the original's id, a reply re-sent with its reply. Corrections apply only from the original's sender: the same bare JID, or in rooms and their private chats the same occupant-id, else the same nick not seen leaving since.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

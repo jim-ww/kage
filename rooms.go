@@ -39,6 +39,9 @@ type roomState struct {
 	joined    bool
 	joinErr   string
 	occupants map[string]ui.Occupant
+	// left is when each nick was last seen leaving, or still there when
+	// we left: whoever has it now may not be who had it before.
+	left map[string]time.Time
 
 	// privates are the nicks we have a private chat with (XEP-0045 §7.5).
 	privates map[string]bool
@@ -152,6 +155,7 @@ func (s *accountSession) room(addr string) (roomState, bool) {
 	}
 	cp.members = maps.Clone(st.members)
 	cp.realJIDs = maps.Clone(st.realJIDs)
+	cp.left = maps.Clone(st.left)
 	cp.waiters = nil
 	return cp, true
 }
@@ -188,7 +192,7 @@ func (s *accountSession) putRoom(addr, name, nick, password string, bookmarked b
 	}
 	st, ok := s.rooms.rooms[addr]
 	if !ok {
-		st = &roomState{occupants: map[string]ui.Occupant{}, privates: map[string]bool{}, members: map[string]bool{}, realJIDs: map[string]string{}}
+		st = &roomState{occupants: map[string]ui.Occupant{}, left: map[string]time.Time{}, privates: map[string]bool{}, members: map[string]bool{}, realJIDs: map[string]string{}}
 		s.rooms.rooms[addr] = st
 	}
 	st.name, st.nick, st.password, st.bookmarked = cmp.Or(name, st.name), nick, password, bookmarked
@@ -561,6 +565,7 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 		}
 		delete(st.occupants, ev.Nick)
 		if !self {
+			st.left[ev.Nick] = s.now()
 			return
 		}
 		if ev.Has(xmpp.MUCStatusNickChanged) && ev.NewNick != "" {
@@ -569,6 +574,9 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 		}
 		st.joined = false
 		st.joinErr = removalReason(ev)
+		for nick := range st.occupants {
+			st.left[nick] = s.now()
+		}
 		clear(st.occupants)
 		failure = errors.New(cmp.Or(st.joinErr, "left the room"))
 		waiters, st.waiters = st.waiters, nil
@@ -877,6 +885,14 @@ func (s *accountSession) roomTargetID(ctx context.Context, room, ref string) str
 	return id.String
 }
 
+// nickHeldSince reports whether nick has been the same occupant's since
+// sent (unix seconds), as far as we saw: not if it left after (XEP-0308
+// §7).
+func (st *roomState) nickHeldSince(nick string, sent int64) bool {
+	left, ok := st.left[nick]
+	return !ok || sent > left.Unix()
+}
+
 // roomSentBy reports whether the stored message id in room was sent by
 // from, or by us when own: in a room anyone could otherwise correct or
 // retract anyone's.
@@ -891,10 +907,24 @@ func (s *accountSession) roomSentBy(ctx context.Context, room, id string, ev xmp
 		return own && row.Sent
 	}
 	// The occupant-id outlives a nick, which someone else could take after.
-	if st, _ := s.room(room); st.trustsOccupantID(ev.OccupantID) && row.Occupantid.Valid {
+	st, _ := s.room(room)
+	if st.trustsOccupantID(ev.OccupantID) && row.Occupantid.Valid {
 		return row.Occupantid.String == ev.OccupantID
 	}
-	return row.Fromattr.String == ev.From
+	return row.Fromattr.String == ev.From && st.nickHeldSince(resourcePart(ev.From), row.Delay)
+}
+
+// privateSentBy reports whether the stored message id in our private chat
+// with occupant peer was sent by whoever has its nick now.
+func (s *accountSession) privateSentBy(ctx context.Context, peer, id string) bool {
+	row, err := s.db.GetMessageSenderByIDAttr(ctx, storage.GetMessageSenderByIDAttrParams{
+		AccountJid: s.account.JID, RosterJid: nullString(peer), IDAttr: nullString(id),
+	})
+	if err != nil {
+		return false
+	}
+	st, _ := s.room(bareJID(peer))
+	return !row.Sent && st.nickHeldSince(resourcePart(peer), row.Delay)
 }
 
 // roomMessageForUs reports whether msg in room is for us, as nick there:
@@ -1445,6 +1475,10 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 	ev.OOBURLs = messageAttachments(ev.OOBURLs, body)
 
 	if ev.ReplaceID != "" {
+		if !ev.Outgoing && !s.privateSentBy(ctx, peer, ev.ReplaceID) {
+			slog.Warn("dropping a private correction not from the message's sender", "from", peer)
+			return true
+		}
 		sealedBody, encrypted := encryptForStorage(s, body)
 		if _, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
 			AccountJid: s.account.JID, Body: sealedBody, Encrypted: encrypted, Edited: true,
