@@ -9,11 +9,18 @@
 // non-ASCII character (Cyrillic, Greek, Hebrew...) and ctrl/alt with
 // punctuation that moved (ctrl+/ on a Russian layout types ctrl+.) match by
 // position. Terminals without the protocol (xterm, VTE, Konsole, tmux)
-// send no BaseCode, only what was typed: for those, the common non-Latin
-// layouts' letters are mapped to their position by table (pc101).
+// send no BaseCode, only what was typed: for those, the character is looked
+// up in the user's keyboard layouts (SetLayouts), generated from
+// xkeyboard-config, to find the key that types it.
 package keyname
 
+//go:generate go run ./gen -xkb $XKB_CONFIG_ROOT -keysyms $KEYSYMDEF -o layouts.go
+
 import (
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"unicode"
 
 	"charm.land/bubbles/v2/key"
@@ -27,24 +34,6 @@ var usShifted = map[rune]rune{
 	']': '}', '\\': '|', ';': ':', '\'': '"', ',': '<', '.': '>', '/': '?',
 }
 
-// pc101 is the PC-101 key each letter of the common non-Latin layouts
-// (Russian, Ukrainian, Belarusian, Greek, Hebrew) sits on, for terminals
-// that don't report BaseCode.
-var pc101 = func() map[rune]rune {
-	m := map[rune]rune{}
-	add := func(latin, local string) {
-		l, r := []rune(latin), []rune(local)
-		for i := range l {
-			m[r[i]] = l[i]
-		}
-	}
-	add("qwertyuiop[]asdfghjkl;'zxcvbnm,.`", "йцукенгшщзхъфывапролджэячсмитьбюё")
-	add("s]'\\o", "іїєґў")
-	add("wertyuiopasdfghjklzxcvbnm", "ςερτυθιοπασδφγηξκλζχψωβνμ")
-	add("ertyuiopasdfghjkl;zxcvbnm,.", "קראטוןםפשדגכעיחלךףזסבהנמצתץ")
-	return m
-}()
-
 func isPunct(r rune) bool {
 	_, ok := usShifted[r]
 	return ok && !unicode.IsDigit(r)
@@ -55,11 +44,13 @@ func isPunct(r rune) bool {
 func Physical(msg tea.KeyMsg) (tea.KeyPressMsg, bool) {
 	k := msg.Key()
 	base := k.BaseCode
-	if base == 0 {
-		lower := unicode.ToLower(k.Code)
-		if base = pc101[lower]; base != 0 && lower != k.Code {
-			// A legacy terminal reports shift+й as Й, with no shift.
-			k.Mod |= tea.ModShift
+	if base == 0 && k.Code > unicode.MaxASCII {
+		if p, ok := lookup(k.Code); ok {
+			base = p.key
+			if p.shift {
+				// A legacy terminal reports shift+й as Й, with no shift.
+				k.Mod |= tea.ModShift
+			}
 		}
 	}
 	if base == 0 || base == k.Code || base > unicode.MaxASCII || !unicode.IsPrint(base) {
@@ -107,4 +98,96 @@ func Matches(msg tea.KeyMsg, b ...key.Binding) bool {
 	}
 	p, ok := Physical(msg)
 	return ok && key.Matches(p, b...)
+}
+
+// pc101Keys are the PC-101 alphanumeric keys, in keymaps' order.
+var pc101Keys = []rune("`1234567890-=qwertyuiop[]asdfghjkl;'\\zxcvbnm,./")
+
+// position is where a character is typed: the PC-101 key, and with shift.
+type position struct {
+	key   rune
+	shift bool
+}
+
+// table maps each non-ASCII character to where it's typed.
+type table map[rune]position
+
+// add adds keymap's characters, keeping what t has.
+func (t table) add(keymap string) {
+	for i, r := range []rune(keymap) {
+		if _, ok := t[r]; r > unicode.MaxASCII && !ok {
+			t[r] = position{pc101Keys[i/2], i%2 == 1}
+		}
+	}
+}
+
+// addLayout adds the named layout's characters, reporting whether it's
+// known.
+func (t table) addLayout(name string) bool {
+	i, ok := layouts[name]
+	if ok && i >= 0 {
+		t.add(keymaps[i])
+	}
+	return ok
+}
+
+var (
+	active atomic.Pointer[table]
+
+	// everyLayout is every layout's table, for when the user's are
+	// unknown: base layouts before their variants, popular ones first,
+	// so a character typed on different keys in two layouts goes to the
+	// likelier.
+	everyLayout = sync.OnceValue(func() *table {
+		t := table{}
+		popular := []string{"ru", "ua", "by", "bg", "rs", "mk", "kz", "gr", "il", "ara", "ir", "ge", "am", "th", "de", "fr", "es", "it", "pl", "cz", "tr"}
+		var bases, variants []string
+		for name := range layouts {
+			if strings.Contains(name, "(") {
+				variants = append(variants, name)
+			} else {
+				bases = append(bases, name)
+			}
+		}
+		slices.Sort(bases)
+		slices.Sort(variants)
+		for _, name := range slices.Concat(popular, bases, variants) {
+			t.addLayout(name)
+		}
+		return &t
+	})
+)
+
+// SetLayouts sets the user's keyboard layouts, as setxkbmap names them
+// ("us", "ru", "ru(phonetic)"), first one winning where they disagree. With
+// none it knows, every layout is used. It reports which names are unknown.
+func SetLayouts(names []string) (unknown []string) {
+	t := table{}
+	for _, name := range names {
+		if !t.addLayout(name) {
+			unknown = append(unknown, name)
+		}
+	}
+	if len(t) == 0 {
+		active.Store(nil)
+	} else {
+		active.Store(&t)
+	}
+	return unknown
+}
+
+// LayoutName is the layout a description ("Russian (phonetic)") names.
+func LayoutName(desc string) (string, bool) {
+	name, ok := layoutNames[desc]
+	return name, ok
+}
+
+// lookup is where r is typed in the user's layouts.
+func lookup(r rune) (position, bool) {
+	t := active.Load()
+	if t == nil {
+		t = everyLayout()
+	}
+	p, ok := (*t)[r]
+	return p, ok
 }

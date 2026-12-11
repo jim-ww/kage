@@ -131,6 +131,9 @@
             # Same RUNPATH entry the package adds in postFixup, for binaries
             # built here (`go run .`): lets miniaudio dlopen libpulse.
             CGO_LDFLAGS = "-O2 -g -Wl,-rpath,${pkgs.libpulseaudio}/lib";
+            # go generate ./ui/keyname: the keyboard layouts it reads.
+            XKB_CONFIG_ROOT = "${pkgs.xkeyboard-config}/share/X11/xkb";
+            KEYSYMDEF = "${pkgs.xorgproto}/include/X11/keysymdef.h";
           };
 
           # `nix run .#prosody-dev` / `.#turn-dev`: one-shot equivalents of the

@@ -47,3 +47,47 @@ func TestMatches(t *testing.T) {
 		t.Error("disabled binding matches")
 	}
 }
+
+func TestSetLayouts(t *testing.T) {
+	defer SetLayouts(nil)
+	legacy := func(r rune) string { return Of(tea.KeyPressMsg{Code: r, Text: string(r)}) }
+
+	// я is on z in ЙЦУКЕН, on q in the phonetic layout.
+	if got := legacy('я'); got != "z" {
+		t.Errorf("every layout: я = %q, want z", got)
+	}
+	if unknown := SetLayouts([]string{"us", "ru(phonetic)", "nope"}); len(unknown) != 1 || unknown[0] != "nope" {
+		t.Errorf("unknown = %q, want [nope]", unknown)
+	}
+	if got := legacy('я'); got != "q" {
+		t.Errorf("ru(phonetic): я = %q, want q", got)
+	}
+	for _, tc := range []struct {
+		layout string
+		r      rune
+		want   string
+	}{
+		{"ge", 'ქ', "q"},
+		{"th", 'ๆ', "q"},
+		{"ara", 'ض', "q"},
+		{"ir", 'ض', "q"},
+		{"am", 'ճ', "q"},
+	} {
+		SetLayouts([]string{tc.layout})
+		if got := legacy(tc.r); got != tc.want {
+			t.Errorf("%s: %c = %q, want %q", tc.layout, tc.r, got, tc.want)
+		}
+	}
+	SetLayouts([]string{"us"})
+	if got := legacy('я'); got != "z" {
+		t.Errorf("only ASCII layouts: я = %q, want every layout's z", got)
+	}
+}
+
+func TestLayoutName(t *testing.T) {
+	for desc, want := range map[string]string{"Russian": "ru", "Russian (phonetic)": "ru(phonetic)", "English (US)": "us"} {
+		if got, ok := LayoutName(desc); !ok || got != want {
+			t.Errorf("LayoutName(%q) = %q, %v; want %q", desc, got, ok, want)
+		}
+	}
+}

@@ -143,13 +143,9 @@ var DefaultKeyMap = KeyMap{
 	ConfirmNo:    NewBinding([]string{"n", "esc"}, "no"),
 	AddAccount:   NewBinding([]string{"a"}, "add account"),
 	AttachFile:   NewBinding([]string{"ctrl+f"}, "attach file"),
-	// Ctrl+<letter> combos are matched by physical key position on
-	// essentially all terminals (see matchesKey), unlike bare letters whose
-	// layout-independent BaseCode needs Kitty protocol support the user's
-	// terminal may not have — pick Ctrl+S here so sorting actually works
-	// under non-Latin layouts instead of just in theory. Reused from
-	// SaveMsg's binding is fine: the file picker intercepts all input while
-	// open, so SaveMsg never sees a keypress in that state.
+	// Not a bare letter: the file picker's filter takes typed letters.
+	// Reused from SaveMsg's binding is fine: the file picker intercepts all
+	// input while open, so SaveMsg never sees a keypress in that state.
 	SortFilePicker: NewBinding([]string{"ctrl+s"}, "cycle sort"),
 	PasteImage:     NewBinding([]string{"ctrl+p"}, "paste image"),
 	RenameChat:     NewBinding([]string{"r"}, "rename chat"),
@@ -159,10 +155,8 @@ var DefaultKeyMap = KeyMap{
 	ToggleSidebar:  NewBinding([]string{"ctrl+shift+\\"}, "toggle chat list"),
 	DeviceList:     NewBinding([]string{"u"}, "omemo devices"),
 	AvatarMenu:     NewBinding([]string{"v"}, "avatar"),
-	// Ctrl+A for "account" — the mnemonic, and free here. Ctrl+<letter> is
-	// matched by physical key position on essentially every terminal,
-	// unlike the Ctrl+Shift+<letter> this replaced, whose shift only
-	// survives under the Kitty keyboard protocol.
+	// Ctrl+A for "account" - the mnemonic, and free here. Not
+	// Ctrl+Shift+<letter>: its shift only survives the Kitty protocol.
 	AccountMenu:      NewBinding([]string{"ctrl+a"}, "account menu"),
 	ContactManager:   NewBinding([]string{"c"}, "manage contacts"),
 	RemoveAttachment: NewBinding([]string{"backspace"}, "remove attachment"),
