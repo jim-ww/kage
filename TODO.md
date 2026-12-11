@@ -12,7 +12,6 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
-- doap: test that every advertised disco feature and used namespace has an entry
 - site: XEP support page generated from kage.doap
 - record versions of the call XEPs audited without one: 0166, 0167, 0176, 0215, 0320, 0338
 - audit, in order:
