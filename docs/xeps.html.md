@@ -32,7 +32,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0184](https://xmpp.org/extensions/xep-0184.html) Message Delivery Receipts | partial | Not audited yet. Requested on content messages; answered only to our own account and contacts who see our presence. |
 | [XEP-0186](https://xmpp.org/extensions/xep-0186.html) Invisible Command | partial | Not audited yet. |
 | [XEP-0191](https://xmpp.org/extensions/xep-0191.html) Blocking Command | partial | Not audited yet. |
-| [XEP-0199](https://xmpp.org/extensions/xep-0199.html) XMPP Ping | partial | Not audited yet. Pings our server. |
+| [XEP-0199](https://xmpp.org/extensions/xep-0199.html) XMPP Ping | complete (2.0.1) | Pings our server; answers our server and contacts who see our presence. |
 | [XEP-0202](https://xmpp.org/extensions/xep-0202.html) Entity Time | partial | Not audited yet. Asks our server for its time; doesn't answer. |
 | [XEP-0203](https://xmpp.org/extensions/xep-0203.html) Delayed Delivery | partial | Not audited yet. Read; never sent. |
 | [XEP-0215](https://xmpp.org/extensions/xep-0215.html) External Service Discovery | complete (1.0.0) | STUN and TURN services and their credentials, asked for per call; pushes are acknowledged. |
