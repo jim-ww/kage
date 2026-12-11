@@ -408,7 +408,7 @@ func (c *Client) AddContact(ctx context.Context, addr, name string) error {
 	if err := roster.Set(ctx, c.session, roster.Item{JID: j.Bare(), Name: name}); err != nil {
 		return fmt.Errorf("adding roster item: %w", err)
 	}
-	return c.session.Send(ctx, stanza.Presence{Type: stanza.SubscribePresence, To: j.Bare()}.Wrap(nil))
+	return c.session.Send(ctx, subscriptionPresence(stanza.SubscribePresence, j))
 }
 
 // ApproveSubscription responds to an inbound subscription request from addr,
@@ -418,7 +418,7 @@ func (c *Client) ApproveSubscription(ctx context.Context, addr string) error {
 	if err != nil {
 		return fmt.Errorf("parsing JID %q: %w", addr, err)
 	}
-	return c.session.Send(ctx, stanza.Presence{Type: stanza.SubscribedPresence, To: j.Bare()}.Wrap(nil))
+	return c.session.Send(ctx, subscriptionPresence(stanza.SubscribedPresence, j))
 }
 
 // ProbePresence asks for addr's current presence, rather than relying on the
@@ -485,7 +485,7 @@ func (c *Client) ResubscribeContact(ctx context.Context, addr string) error {
 	if err != nil {
 		return fmt.Errorf("parsing JID %q: %w", addr, err)
 	}
-	return c.session.Send(ctx, stanza.Presence{Type: stanza.SubscribePresence, To: j.Bare()}.Wrap(nil))
+	return c.session.Send(ctx, subscriptionPresence(stanza.SubscribePresence, j))
 }
 
 // RemoveContact removes addr from the roster and cancels both directions of
@@ -497,11 +497,18 @@ func (c *Client) RemoveContact(ctx context.Context, addr string) error {
 	if err != nil {
 		return fmt.Errorf("parsing JID %q: %w", addr, err)
 	}
-	if err := c.session.Send(ctx, stanza.Presence{Type: stanza.UnsubscribePresence, To: j.Bare()}.Wrap(nil)); err != nil {
+	if err := c.session.Send(ctx, subscriptionPresence(stanza.UnsubscribePresence, j)); err != nil {
 		return fmt.Errorf("sending unsubscribe: %w", err)
 	}
-	if err := c.session.Send(ctx, stanza.Presence{Type: stanza.UnsubscribedPresence, To: j.Bare()}.Wrap(nil)); err != nil {
+	if err := c.session.Send(ctx, subscriptionPresence(stanza.UnsubscribedPresence, j)); err != nil {
 		return fmt.Errorf("sending unsubscribed: %w", err)
 	}
 	return roster.Delete(ctx, c.session, j.Bare())
+}
+
+// subscriptionPresence is a presence of subscription type typ to j's bare
+// JID, with an id for tracking it (RFC 6121 §3.1.1, §3.1.4): never the id
+// of the request it answers.
+func subscriptionPresence(typ stanza.PresenceType, j jid.JID) xml.TokenReader {
+	return stanza.Presence{Type: typ, To: j.Bare(), ID: randomID()}.Wrap(nil)
 }

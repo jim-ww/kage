@@ -4,6 +4,10 @@ import (
 	"encoding/xml"
 	"strings"
 	"testing"
+
+	"mellium.im/xmlstream"
+	"mellium.im/xmpp/jid"
+	"mellium.im/xmpp/stanza"
 )
 
 // decodeRosterPush parses the <query/> payload of a roster push the way
@@ -86,5 +90,18 @@ func TestSubscriptionValue(t *testing.T) {
 		if got := subscriptionValue(tc.v, tc.push); got != tc.want {
 			t.Errorf("%q push=%v: %q, want %q", tc.v, tc.push, got, tc.want)
 		}
+	}
+}
+
+func TestSubscriptionPresenceHasID(t *testing.T) {
+	var out strings.Builder
+	enc := xml.NewEncoder(&out)
+	if _, err := xmlstream.Copy(enc, subscriptionPresence(stanza.SubscribedPresence, jid.MustParse("bob@example.test/phone"))); err != nil {
+		t.Fatal(err)
+	}
+	enc.Flush()
+	got := out.String()
+	if !strings.Contains(got, ` id="`) || !strings.Contains(got, `to="bob@example.test"`) || !strings.Contains(got, `type="subscribed"`) {
+		t.Errorf("presence %s", got)
 	}
 }
