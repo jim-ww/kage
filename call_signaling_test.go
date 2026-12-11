@@ -437,3 +437,16 @@ func TestPeerOfflineGrace(t *testing.T) {
 		t.Error("ringing call outlived its caller going offline")
 	}
 }
+
+func TestContentRemoveOfEveryContentEnds(t *testing.T) {
+	audio := xmpp.JingleContent{Creator: "initiator", Name: "0", Description: &xmpp.RTPDescription{Media: "audio"}}
+	video := xmpp.JingleContent{Creator: "responder", Name: "1", Description: &xmpp.RTPDescription{Media: "video"}}
+	sess, c := newSetupTimeoutCall(t, callConnected)
+	c.remoteContents = []xmpp.JingleContent{audio, video}
+	c.applyContentRemove(context.Background(), xmpp.JingleIQ{Contents: []xmpp.JingleContent{{Name: "1"}}})
+	if c.currentState() == callEnded {
+		t.Fatal("ended with audio left")
+	}
+	c.applyContentRemove(context.Background(), xmpp.JingleIQ{Contents: []xmpp.JingleContent{{Name: "0"}}})
+	waitCallEnded(t, sess, c)
+}

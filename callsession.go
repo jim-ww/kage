@@ -1065,7 +1065,7 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 		c.applyContentReject()
 
 	case xmpp.JingleActionContentRemove:
-		c.applyContentRemove(ev.Jingle)
+		c.applyContentRemove(ctx, ev.Jingle)
 
 	case xmpp.JingleActionSessionInfo:
 		if ev.Jingle.Mute != nil {
@@ -2685,8 +2685,8 @@ func (c *callSession) clearRemoteVideoViewer() {
 
 // applyContentRemove handles the peer withdrawing a content: its video window
 // closes and the content is forgotten, so re-adding the mid works. The call
-// goes on: audio is never removed (XEP-0166 §7.2.8).
-func (c *callSession) applyContentRemove(jingle xmpp.JingleIQ) {
+// goes on unless no content is left, which ends it (XEP-0166 §7.2.8).
+func (c *callSession) applyContentRemove(ctx context.Context, jingle xmpp.JingleIQ) {
 	for _, req := range jingle.Contents {
 		if req.Name == "" {
 			continue
@@ -2709,6 +2709,14 @@ func (c *callSession) applyContentRemove(jingle xmpp.JingleIQ) {
 		if wasVideo {
 			c.closeRemoteVideo()
 		}
+	}
+	c.mu.Lock()
+	empty := len(c.remoteContents) == 0
+	c.mu.Unlock()
+	if empty {
+		// A session with no content is void (XEP-0166 §7.2.8).
+		c.terminate(ctx, xmpp.ReasonSuccess)
+		c.end(ctx, "ended", "peer removed every content")
 	}
 }
 
