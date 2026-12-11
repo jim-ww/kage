@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/xml"
 	"slices"
 	"strings"
 	"testing"
@@ -702,5 +703,28 @@ func TestAnswerOffered(t *testing.T) {
 	}
 	if len(answer[0].Description.PayloadTypes[0].Feedback) != 3 {
 		t.Error("changed the answer it was given")
+	}
+}
+
+func TestSourceParameterWithoutValue(t *testing.T) {
+	offer := strings.Replace(pionOfferSDP, "a=ssrc:1943397459 cname:kage", "a=ssrc:1943397459 cname:kage\na=ssrc:1943397459 x-flag", 1)
+	contents, err := jingleContentsFromSDP(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	params := contents[0].Description.Sources[0].Parameters
+	if !slices.Contains(params, xmpp.JingleSourceParam{Name: "x-flag"}) {
+		t.Fatalf("parameters %+v lack the value-less x-flag", params)
+	}
+	out, _ := xml.Marshal(params[len(params)-1])
+	if strings.Contains(string(out), "value") {
+		t.Errorf("value-less parameter marshaled as %s", out)
+	}
+	rebuilt, err := sdpFromJingleContents(contents, webrtc.SDPTypeOffer, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(rebuilt.SDP, "a=ssrc:1943397459 x-flag\r\n") {
+		t.Errorf("rebuilt sdp:\n%s", rebuilt.SDP)
 	}
 }

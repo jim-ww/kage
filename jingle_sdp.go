@@ -131,9 +131,10 @@ func sourcesFromSDP(media *sdp.MediaDescription) ([]xmpp.JingleSource, []xmpp.Ji
 				order = append(order, ssrc)
 				params[ssrc] = nil
 			}
-			if name, value, ok := strings.Cut(rest, ":"); ok {
-				params[ssrc] = append(params[ssrc], xmpp.JingleSourceParam{Name: name, Value: value})
-			}
+			// An attribute without a value has none in Jingle either
+			// (XEP-0339 §2).
+			name, value, _ := strings.Cut(rest, ":")
+			params[ssrc] = append(params[ssrc], xmpp.JingleSourceParam{Name: name, Value: value})
 		case "ssrc-group":
 			fields := strings.Fields(a.Value)
 			if len(fields) != 3 || fields[0] != "FID" {
@@ -378,10 +379,11 @@ func sdpFromJingle(contents []xmpp.JingleContent, group *xmpp.JingleGroup, typ w
 			}
 			for _, src := range kept {
 				for _, p := range src.Parameters {
-					attrs = append(attrs, sdp.Attribute{
-						Key:   "ssrc",
-						Value: fmt.Sprintf("%d %s:%s", src.SSRC, p.Name, p.Value),
-					})
+					value := fmt.Sprintf("%d %s", src.SSRC, p.Name)
+					if p.Value != "" {
+						value += ":" + p.Value
+					}
+					attrs = append(attrs, sdp.Attribute{Key: "ssrc", Value: value})
 				}
 			}
 		}

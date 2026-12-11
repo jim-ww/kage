@@ -235,7 +235,7 @@ type JingleSourceRef struct {
 // JingleSourceParam is one <parameter/> of a <source/>, e.g. cname.
 type JingleSourceParam struct {
 	Name  string `xml:"name,attr"`
-	Value string `xml:"value,attr"`
+	Value string `xml:"value,attr,omitempty"`
 }
 
 // RTPPayloadType is one negotiable codec (XEP-0167 <payload-type/>), e.g.
