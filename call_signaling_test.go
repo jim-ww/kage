@@ -525,3 +525,15 @@ func TestWithGathered(t *testing.T) {
 		t.Error("gathered candidates still queued to trickle")
 	}
 }
+
+func TestContentAcceptOfAnotherContentIgnored(t *testing.T) {
+	_, c := newSetupTimeoutCall(t, callConnected)
+	c.pendingShare = true
+	c.pendingShareContent = xmpp.JingleContent{Name: "2"}
+	c.applyContentAccept(context.Background(), xmpp.JingleIQ{Contents: []xmpp.JingleContent{{Name: "3"}}})
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.pendingShare {
+		t.Error("an answer for another content completed our content-add")
+	}
+}

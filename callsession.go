@@ -2558,6 +2558,14 @@ func (c *callSession) applyContentAccept(ctx context.Context, jingle xmpp.Jingle
 		slog.Debug("screen share: content-accept but no share was pending, ignoring", "sid", c.sid)
 		return
 	}
+	// Only an answer to the content we offered completes it (XEP-0338
+	// §2.1).
+	offered := c.pendingShareContent.Name
+	if !slices.ContainsFunc(jingle.Contents, func(ct xmpp.JingleContent) bool { return ct.Name == offered }) {
+		c.mu.Unlock()
+		slog.Warn("content-accept for a content we didn't offer, ignoring", "sid", c.sid, "offered", offered)
+		return
+	}
 	pc, merged := c.pc, append(append([]xmpp.JingleContent(nil), c.remoteContents...), jingle.Contents...)
 	group := jingle.Group
 	if group == nil {
