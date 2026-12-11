@@ -715,3 +715,18 @@ func withTransport(contents, update []xmpp.JingleContent) []xmpp.JingleContent {
 	}
 	return out
 }
+
+// groupWithout is g without the content named name, which left the
+// session (XEP-0338 §2.1); nil if g is.
+func groupWithout(g *xmpp.JingleGroup, name string) *xmpp.JingleGroup {
+	if g == nil {
+		return nil
+	}
+	out := &xmpp.JingleGroup{Semantics: g.Semantics}
+	for _, gc := range g.Contents {
+		if gc.Name != name {
+			out.Contents = append(out.Contents, gc)
+		}
+	}
+	return out
+}

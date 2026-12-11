@@ -444,9 +444,13 @@ func TestContentRemoveOfEveryContentEnds(t *testing.T) {
 	video := xmpp.JingleContent{Creator: "responder", Name: "1", Description: &xmpp.RTPDescription{Media: "video"}}
 	sess, c := newSetupTimeoutCall(t, callConnected)
 	c.remoteContents = []xmpp.JingleContent{audio, video}
+	c.remoteGroup = bundleGroup([]string{"0", "1"})
 	c.applyContentRemove(context.Background(), xmpp.JingleIQ{Contents: []xmpp.JingleContent{{Name: "1"}}})
 	if c.currentState() == callEnded {
 		t.Fatal("ended with audio left")
+	}
+	if names := c.remoteGroup.Contents; len(names) != 1 || names[0].Name != "0" {
+		t.Errorf("group after removal %+v, want only 0", names)
 	}
 	c.applyContentRemove(context.Background(), xmpp.JingleIQ{Contents: []xmpp.JingleContent{{Name: "0"}}})
 	waitCallEnded(t, sess, c)

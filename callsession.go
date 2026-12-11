@@ -2821,6 +2821,7 @@ func (c *callSession) removeVideoContent(ctx context.Context) {
 			break
 		}
 	}
+	c.remoteGroup = groupWithout(c.remoteGroup, videoMid)
 	c.mu.Unlock()
 }
 
@@ -2855,6 +2856,7 @@ func (c *callSession) applyContentRemove(ctx context.Context, jingle xmpp.Jingle
 				break
 			}
 		}
+		c.remoteGroup = groupWithout(c.remoteGroup, req.Name)
 		c.mu.Unlock()
 		if ours {
 			// No sending on a removed content.
