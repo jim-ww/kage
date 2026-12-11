@@ -530,8 +530,21 @@ type TypingMsg struct {
 	Typing bool
 }
 
-// typingPauseTimeout is how long after the last keystroke we stop
-// "composing" (XEP-0085), even with text still in the box.
+// Typing is what the user is doing in a chat's compose box, told to the
+// contact as a XEP-0085 chat state.
+type Typing int
+
+const (
+	// TypingStopped is an empty compose box: <active/>.
+	TypingStopped Typing = iota
+	// TypingComposing is typing: <composing/>.
+	TypingComposing
+	// TypingPaused is a draft left alone: <paused/>.
+	TypingPaused
+)
+
+// typingPauseTimeout is how long after the last keystroke we're "paused"
+// rather than "composing" (XEP-0085), the text still in the box.
 const typingPauseTimeout = 5 * time.Second
 
 // typingPauseMsg fires typingPauseTimeout after a keystroke; stale unless Gen

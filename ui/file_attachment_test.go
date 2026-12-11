@@ -54,7 +54,7 @@ func (f *fakeFileSender) Send(_ int, _ string, body string, opts SendOptions) (s
 	}
 	return f.sendIDs[(len(f.sendCalls)-1)%len(f.sendIDs)], nil
 }
-func (f *fakeFileSender) SetTyping(int, string, bool) error       { return nil }
+func (f *fakeFileSender) SetTyping(int, string, Typing) error     { return nil }
 func (f *fakeFileSender) MarkRetracted(int, string, string) error { return nil }
 func (f *fakeFileSender) PurgeMessage(int, string, string) error  { return nil }
 func (f *fakeFileSender) DeleteQueued(int, string) error          { return nil }

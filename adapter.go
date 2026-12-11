@@ -727,21 +727,25 @@ func (a *adapter) DeleteQueued(accountIdx int, localID string) error {
 	return nil
 }
 
-// SetTyping sends a XEP-0085 chat state. "composing" is remembered per TUI
-// for clearTyping.
-func (a *adapter) SetTyping(tuiClient ipc.ClientID, accountIdx int, to string, composing bool) error {
+// SetTyping sends a XEP-0085 chat state: composing, paused over a draft
+// left alone, active once the compose box is empty. "composing" is
+// remembered per TUI for clearTyping.
+func (a *adapter) SetTyping(tuiClient ipc.ClientID, accountIdx int, to string, typing ui.Typing) error {
 	s, client, err := a.online(accountIdx)
 	if err != nil {
 		return err
 	}
 	state := xmpp.ChatStateActive
-	if composing {
+	switch typing {
+	case ui.TypingComposing:
 		state = xmpp.ChatStateComposing
+	case ui.TypingPaused:
+		state = xmpp.ChatStatePaused
 	}
 	if err := s.sendChatState(context.Background(), client, to, state); err != nil {
 		return err
 	}
-	a.markTyping(tuiClient, accountIdx, to, composing)
+	a.markTyping(tuiClient, accountIdx, to, typing == ui.TypingComposing)
 	return nil
 }
 

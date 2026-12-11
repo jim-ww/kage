@@ -281,11 +281,11 @@ func (c purgeMessageReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 type setTypingReq struct {
 	AccountIdx int
 	To         string
-	Composing  bool
+	Typing     ui.Typing
 }
 
 func (c setTypingReq) run(d *daemonServer, client ipc.ClientID) (none, error) {
-	return none{}, d.a.SetTyping(client, c.AccountIdx, c.To, c.Composing)
+	return none{}, d.a.SetTyping(client, c.AccountIdx, c.To, c.Typing)
 }
 
 // ── Files ───────────────────────────────────────────────────────────────

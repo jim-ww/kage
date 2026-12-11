@@ -112,8 +112,8 @@ func (c *ipcClient) DeleteQueued(accountIdx int, localID string) error {
 	return err
 }
 
-func (c *ipcClient) SetTyping(accountIdx int, to string, composing bool) error {
-	_, err := do(c.conn, setTypingReq{AccountIdx: accountIdx, To: to, Composing: composing})
+func (c *ipcClient) SetTyping(accountIdx int, to string, typing ui.Typing) error {
+	_, err := do(c.conn, setTypingReq{AccountIdx: accountIdx, To: to, Typing: typing})
 	return err
 }
 

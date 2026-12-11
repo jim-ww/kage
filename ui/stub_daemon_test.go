@@ -14,7 +14,7 @@ var _ Daemon = stubDaemon{}
 
 func (stubDaemon) Send(int, string, string, SendOptions) (string, error)        { return "", nil }
 func (stubDaemon) MarkRetracted(int, string, string) error                      { return nil }
-func (stubDaemon) SetTyping(int, string, bool) error                            { return nil }
+func (stubDaemon) SetTyping(int, string, Typing) error                          { return nil }
 func (stubDaemon) DeleteQueued(int, string) error                               { return nil }
 func (stubDaemon) PurgeMessage(int, string, string) error                       { return nil }
 func (stubDaemon) SendFile(int, string, string, SendOptions) tea.Msg            { return nil }

@@ -17,7 +17,7 @@ type fakeChatEncryptionSender struct {
 func (f *fakeChatEncryptionSender) Send(int, string, string, SendOptions) (string, error) {
 	return "", nil
 }
-func (f *fakeChatEncryptionSender) SetTyping(int, string, bool) error       { return nil }
+func (f *fakeChatEncryptionSender) SetTyping(int, string, Typing) error     { return nil }
 func (f *fakeChatEncryptionSender) MarkRetracted(int, string, string) error { return nil }
 func (f *fakeChatEncryptionSender) PurgeMessage(int, string, string) error  { return nil }
 func (f *fakeChatEncryptionSender) DeleteQueued(int, string) error          { return nil }

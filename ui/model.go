@@ -225,9 +225,11 @@ type Model struct {
 	// message.
 	pendingDateJump *dateJump
 
-	// typingActiveTo is the chat we're "composing" to, if any. typingGen
-	// counts keystrokes, see typingPauseMsg.
+	// typingActiveTo is the chat we're "composing" to, or "paused" in when
+	// typingPaused, if any. typingGen counts keystrokes, see
+	// typingPauseMsg.
 	typingActiveTo string
+	typingPaused   bool
 	typingGen      int
 
 	// peerTypingGen counts each contact's "composing", by peerTypingKey; see

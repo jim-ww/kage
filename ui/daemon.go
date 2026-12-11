@@ -23,9 +23,9 @@ type Daemon interface {
 	// anything - deleting someone else's message, which XEP-0424 can't
 	// retract. Its content stays in storage, only flagged.
 	MarkRetracted(accountIdx int, to, id string) error
-	// SetTyping sends a XEP-0085 chat state: composing while the user types
-	// to "to", not once they stop, send or leave.
-	SetTyping(accountIdx int, to string, composing bool) error
+	// SetTyping sends a XEP-0085 chat state for what the user is doing in
+	// the compose box for "to".
+	SetTyping(accountIdx int, to string, typing Typing) error
 	// DeleteQueued discards a still-pending message (Message.LocalID) for
 	// good, without ever sending it. Not an error if nothing's queued under
 	// localID any more.

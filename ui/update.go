@@ -389,13 +389,13 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 // a XEP-0085 chat-state update when needed, and returns a cmd that arms (or
 // re-arms) the pause timeout — see typingPauseTimer.
 //
-//   - Input went from empty to non-empty, or we'd previously paused/stopped
-//     (m.typingActiveTo isn't this chat): send "composing" and start the
-//     pause timer.
+//   - Input went from empty to non-empty, or we'd paused or stopped: send
+//     "composing" and start the pause timer.
 //   - Input is still non-empty and we're already marked composing to this
 //     chat: no new stanza (a held-down key shouldn't resend "composing"
 //     every tick) — just re-arm the pause timer so it doesn't fire early.
 //   - Input went empty: send "stopped" and don't arm a timer.
+//   - The pause timer fired: send "paused" (typingPauseMsg).
 func (m *Model) notifyTypingChanged(oldValue string) tea.Cmd {
 	chat, ok := m.currentChat()
 	if !ok || chat.Address == "" {
@@ -406,41 +406,55 @@ func (m *Model) notifyTypingChanged(oldValue string) tea.Cmd {
 		return nil
 	}
 
+	// Even when we didn't tell it composing: the chat may still be paused
+	// from before; the daemon sends nothing it was told already.
 	if newValue == "" {
-		if m.typingActiveTo == chat.Address {
-			if err := m.daemon.SetTyping(m.currentAccount, chat.Address, false); err == nil {
-				m.typingActiveTo = ""
-			}
-		}
+		m.setTyping(chat.Address, TypingStopped)
 		return nil
 	}
 
-	if m.typingActiveTo != chat.Address {
-		if err := m.daemon.SetTyping(m.currentAccount, chat.Address, true); err != nil {
+	if m.typingActiveTo != chat.Address || m.typingPaused {
+		if !m.setTyping(chat.Address, TypingComposing) {
 			return nil
 		}
-		m.typingActiveTo = chat.Address
 	}
 	m.typingGen++
 	return typingPauseTimer(chat.Address, m.typingGen)
 }
 
+// setTyping tells the daemon typing in to, noting it once told.
+func (m *Model) setTyping(to string, typing Typing) bool {
+	if err := m.daemon.SetTyping(m.currentAccount, to, typing); err != nil {
+		return false
+	}
+	m.typingActiveTo, m.typingPaused = to, typing == TypingPaused
+	if typing == TypingStopped {
+		m.typingActiveTo = ""
+	}
+	return true
+}
+
 // typingSent forgets we were composing: the message just sent says
 // <active/> itself (XEP-0085 §5.3).
 func (m *Model) typingSent() {
-	m.typingActiveTo = ""
+	m.typingActiveTo, m.typingPaused = "", false
 }
 
 // notifyTypingStopped tells the peer we've stopped composing, if we'd told
-// them otherwise — called wherever the input is cleared programmatically
-// or the user navigates away from the chat, neither of which go through
-// notifyTypingChanged's normal keystroke path.
+// them otherwise — paused over a draft, or stopped with none — called
+// wherever the input is cleared programmatically or the user navigates
+// away from the chat, neither of which go through notifyTypingChanged's
+// normal keystroke path. Either way the chat's then left alone.
 func (m *Model) notifyTypingStopped() {
 	if m.typingActiveTo == "" {
 		return
 	}
-	if err := m.daemon.SetTyping(m.currentAccount, m.typingActiveTo, false); err == nil {
-		m.typingActiveTo = ""
+	typing := TypingStopped
+	if m.composeValue() != "" {
+		typing = TypingPaused
+	}
+	if m.typingPaused && typing == TypingPaused || m.setTyping(m.typingActiveTo, typing) {
+		m.typingActiveTo, m.typingPaused = "", false
 	}
 }
 

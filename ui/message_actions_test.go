@@ -16,7 +16,7 @@ type fakeSuccessSender struct{ stubDaemon }
 func (f *fakeSuccessSender) Send(int, string, string, SendOptions) (string, error) {
 	return "msg-id", nil
 }
-func (f *fakeSuccessSender) SetTyping(int, string, bool) error       { return nil }
+func (f *fakeSuccessSender) SetTyping(int, string, Typing) error     { return nil }
 func (f *fakeSuccessSender) MarkRetracted(int, string, string) error { return nil }
 func (f *fakeSuccessSender) DeleteQueued(int, string) error          { return nil }
 func (f *fakeSuccessSender) PurgeMessage(int, string, string) error  { return nil }
@@ -29,7 +29,7 @@ type fakeErrSender struct {
 }
 
 func (f *fakeErrSender) Send(int, string, string, SendOptions) (string, error) { return "", f.err }
-func (f *fakeErrSender) SetTyping(int, string, bool) error                     { return nil }
+func (f *fakeErrSender) SetTyping(int, string, Typing) error                   { return nil }
 func (f *fakeErrSender) MarkRetracted(int, string, string) error               { return nil }
 func (f *fakeErrSender) DeleteQueued(int, string) error                        { return nil }
 func (f *fakeErrSender) PurgeMessage(int, string, string) error                { return nil }
@@ -48,7 +48,7 @@ type fakeDeleteQueuedSender struct {
 func (f *fakeDeleteQueuedSender) Send(int, string, string, SendOptions) (string, error) {
 	return "", nil
 }
-func (f *fakeDeleteQueuedSender) SetTyping(int, string, bool) error       { return nil }
+func (f *fakeDeleteQueuedSender) SetTyping(int, string, Typing) error     { return nil }
 func (f *fakeDeleteQueuedSender) MarkRetracted(int, string, string) error { return nil }
 func (f *fakeDeleteQueuedSender) PurgeMessage(int, string, string) error  { return nil }
 func (f *fakeDeleteQueuedSender) DeleteQueued(accountIdx int, localID string) error {
@@ -444,7 +444,7 @@ type fakePurgeSender struct {
 func (f *fakePurgeSender) Send(int, string, string, SendOptions) (string, error) {
 	return "msg-id", nil
 }
-func (f *fakePurgeSender) SetTyping(int, string, bool) error       { return nil }
+func (f *fakePurgeSender) SetTyping(int, string, Typing) error     { return nil }
 func (f *fakePurgeSender) MarkRetracted(int, string, string) error { return nil }
 func (f *fakePurgeSender) DeleteQueued(int, string) error          { return nil }
 func (f *fakePurgeSender) PurgeMessage(accountIdx int, to, id string) error {

@@ -58,7 +58,7 @@ type fakeChangerSender struct {
 func (f *fakeChangerSender) Send(int, string, string, SendOptions) (string, error) {
 	return "msg-id", nil
 }
-func (f *fakeChangerSender) SetTyping(int, string, bool) error       { return nil }
+func (f *fakeChangerSender) SetTyping(int, string, Typing) error     { return nil }
 func (f *fakeChangerSender) MarkRetracted(int, string, string) error { return nil }
 func (f *fakeChangerSender) PurgeMessage(int, string, string) error  { return nil }
 func (f *fakeChangerSender) DeleteQueued(int, string) error          { return nil }

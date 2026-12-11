@@ -22,7 +22,7 @@ func newFakeDraftSaver() *fakeDraftSaver { return &fakeDraftSaver{saved: map[str
 func (f *fakeDraftSaver) Send(int, string, string, SendOptions) (string, error) {
 	return "msg-id", nil
 }
-func (f *fakeDraftSaver) SetTyping(int, string, bool) error       { return nil }
+func (f *fakeDraftSaver) SetTyping(int, string, Typing) error     { return nil }
 func (f *fakeDraftSaver) MarkRetracted(int, string, string) error { return nil }
 func (f *fakeDraftSaver) PurgeMessage(int, string, string) error  { return nil }
 func (f *fakeDraftSaver) DeleteQueued(int, string) error          { return nil }

@@ -1355,10 +1355,8 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		return m, nil, true
 
 	case typingPauseMsg:
-		if m.typingActiveTo == msg.addr && m.typingGen == msg.gen {
-			if err := m.daemon.SetTyping(m.currentAccount, msg.addr, false); err == nil {
-				m.typingActiveTo = ""
-			}
+		if m.typingActiveTo == msg.addr && m.typingGen == msg.gen && !m.typingPaused {
+			m.setTyping(msg.addr, TypingPaused)
 		}
 		return m, nil, true
 
