@@ -421,8 +421,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0444.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>0.2.1</xmpp:version>
+        <xmpp:note>Sent with a store hint, in a room by its stanza-id; one naming a correction applies to the original, one older than its sender's last is ignored, and ours an error answers is reverted. In a room a reactor is known by occupant-id or real JID, else by nick across its holders as far as seen. A room's reaction restrictions aren't read.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
