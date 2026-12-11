@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jim-ww/kage/call"
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/xmpp"
@@ -475,5 +476,22 @@ func TestPeerHold(t *testing.T) {
 	info(xmpp.JingleIQ{Active: &struct{}{}})
 	if held() {
 		t.Error("active didn't end the hold")
+	}
+}
+
+func TestRemoteRestartDetected(t *testing.T) {
+	c := &callSession{remoteSet: true, pc: &call.PeerConnection{}}
+	c.remoteContents = []xmpp.JingleContent{{Name: "0", Transport: &xmpp.ICEUDPTransport{Ufrag: "old"}}}
+	info := func(ufrag string) xmpp.JingleIQ {
+		return xmpp.JingleIQ{Contents: []xmpp.JingleContent{{Name: "0", Transport: &xmpp.ICEUDPTransport{Ufrag: ufrag, Candidates: []xmpp.ICECandidate{{}}}}}}
+	}
+	if c.remoteRestart(info("old")) {
+		t.Error("same credentials taken as a restart")
+	}
+	if c.remoteRestart(info("")) {
+		t.Error("no credentials taken as a restart")
+	}
+	if !c.remoteRestart(info("new")) {
+		t.Error("new credentials not taken as a restart")
 	}
 }

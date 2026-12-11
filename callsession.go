@@ -1077,7 +1077,7 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 		}
 
 	case xmpp.JingleActionTransportInfo:
-		c.addRemoteCandidates(ev.Jingle)
+		c.addRemoteCandidates(ctx, ev.Jingle)
 
 	case xmpp.JingleActionTransportReplace:
 		c.applyTransportReplace(ctx, ev.Jingle)
@@ -1593,8 +1593,15 @@ func (c *callSession) flushLocalCandidates(ctx context.Context) {
 }
 
 // addRemoteCandidates applies (or queues, if the peer's description hasn't
-// been set yet) the candidates in a transport-info.
-func (c *callSession) addRemoteCandidates(jingle xmpp.JingleIQ) {
+// been set yet) the candidates in a transport-info, or restarts ICE when it
+// brings new credentials.
+func (c *callSession) addRemoteCandidates(ctx context.Context, jingle xmpp.JingleIQ) {
+	if c.remoteRestart(jingle) {
+		if err := c.acceptRemoteRestart(ctx, jingle); err != nil {
+			slog.Warn("taking the peer's ice restart", "sid", c.sid, "err", err)
+		}
+		return
+	}
 	for _, content := range jingle.Contents {
 		if content.Transport == nil {
 			continue
@@ -1613,6 +1620,65 @@ func (c *callSession) addRemoteCandidates(jingle xmpp.JingleIQ) {
 			}
 		}
 	}
+}
+
+// remoteRestart reports whether a transport-info restarts ICE: it carries
+// ICE credentials other than the peer's current ones (XEP-0176 §5.9).
+func (c *callSession) remoteRestart(jingle xmpp.JingleIQ) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.remoteSet || c.pc == nil || len(c.remoteContents) == 0 || c.remoteContents[0].Transport == nil {
+		return false
+	}
+	current := c.remoteContents[0].Transport.Ufrag
+	for _, ct := range jingle.Contents {
+		if ct.Transport != nil && ct.Transport.Ufrag != "" {
+			return ct.Transport.Ufrag != current
+		}
+	}
+	return false
+}
+
+// acceptRemoteRestart takes the peer's ICE restart by transport-info: its
+// new credentials and candidates are applied as an offer, and our own new
+// credentials go back in a transport-info, our candidates trickled after.
+func (c *callSession) acceptRemoteRestart(ctx context.Context, jingle xmpp.JingleIQ) error {
+	c.mu.Lock()
+	pc, remote, restarting := c.pc, c.remoteJID, c.restarting
+	merged, group := withTransport(c.remoteContents, jingle.Contents), c.remoteGroup
+	c.mu.Unlock()
+	if restarting {
+		// Both sides restarting at once: ours goes on, the peer's
+		// transport-accept to it settles both.
+		return fmt.Errorf("restarting ourselves already")
+	}
+	slog.Debug("peer restarted ice", "sid", c.sid)
+	offer, err := sdpFromJingle(merged, group, webrtc.SDPTypeOffer, c.incoming)
+	if err != nil {
+		return fmt.Errorf("parsing: %w", err)
+	}
+	if err := pc.SetRemoteDescription(offer); err != nil {
+		return fmt.Errorf("applying: %w", err)
+	}
+	c.mu.Lock()
+	c.remoteContents = merged
+	c.mu.Unlock()
+	answer, err := pc.CreateAnswer()
+	if err != nil {
+		return fmt.Errorf("answering: %w", err)
+	}
+	contents, err := jingleContentsFromSDP(answer, !c.incoming)
+	if err != nil || len(contents) == 0 || contents[0].Transport == nil {
+		return fmt.Errorf("building our new credentials: %v", err)
+	}
+	first := contents[0]
+	ours := xmpp.JingleContent{Creator: c.creator(first.Name), Name: first.Name, Transport: &xmpp.ICEUDPTransport{Ufrag: first.Transport.Ufrag, Pwd: first.Transport.Pwd}}
+	if err := c.client.SendTransportInfo(ctx, remote, c.sid, ours); err != nil {
+		return fmt.Errorf("sending our new credentials: %w", err)
+	}
+	c.rememberTransport(contents)
+	c.flushLocalCandidates(ctx)
+	return nil
 }
 
 // markRemoteSet unblocks any candidates that arrived ahead of the peer's
