@@ -15,27 +15,10 @@ import (
 	omemolib "github.com/jim-ww/omemo-go"
 )
 
-// TestHealBrokenSessionResyncsStaleDeviceCache is a live-server regression
-// test for a bug in healBrokenSession (events.go): its recovery reply for
-// ErrUnknownSession (a message on a session we don't have) only reaches
-// devices already in the
-// manager's *cached* device list for that peer, via
-// EncryptKeyTransport -> recipientDevices -> devicesFor, which only
-// self-refreshes when that cache is completely empty. If the one device
-// that triggered the heal isn't in an otherwise non-empty cache - exactly
-// the kind of staleness this whole area is prone to, e.g. after a
-// reconnect gap or before this peer's most recent device was ever synced -
-// the "healing" key-transport used to silently never reach it while still
-// logging success, leaving that device stuck retrying its stale prekey
-// message forever.
-//
-// This seeds alice's cached device list for bob with an unrelated fake
-// device ID only (a stale, non-empty cache missing bob's real device),
-// then calls healBrokenSession as if bob's real device had just failed to
-// decrypt, and verifies (a) alice's cache picks up bob's real device and
-// (b) bob's live client actually receives a real OMEMO stanza over the
-// wire - not just that the call returned without error.
-func TestHealBrokenSessionResyncsStaleDeviceCache(t *testing.T) {
+// TestHealBrokenSessionReachesDevice checks healBrokenSession's
+// key-transport reply reaches the device that needed it, and that device
+// alone, even when the cached device list for its owner doesn't have it.
+func TestHealBrokenSessionReachesDevice(t *testing.T) {
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
@@ -69,20 +52,8 @@ func TestHealBrokenSessionResyncsStaleDeviceCache(t *testing.T) {
 		t.Fatalf("seeding stale device cache: %v", err)
 	}
 
-	healBrokenSession(ctx, aliceSess, aliceSess.omemoV1(), omemolib.ProtocolV1, bobDevice, "bob@localhost")
-
-	devices, err := store.Devices(ctx, "bob@localhost")
-	if err != nil {
-		t.Fatalf("reading alice's cached devices for bob: %v", err)
-	}
-	found := false
-	for _, id := range devices {
-		if id == bobDevice.ID {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("alice's device cache for bob after healing = %v, want it to include bob's real device %d", devices, bobDevice.ID)
+	if err := healBrokenSession(ctx, aliceSess, aliceSess.omemoV1(), omemolib.ProtocolV1, bobDevice, "bob@localhost"); err != nil {
+		t.Fatalf("healBrokenSession: %v", err)
 	}
 
 	// The strongest proof the heal actually reached bob's live device: a
@@ -100,6 +71,13 @@ func TestHealBrokenSessionResyncsStaleDeviceCache(t *testing.T) {
 			// reply rather than failing on the first unrelated event.
 			if !ok || msgEv.EncryptedV1 == nil {
 				continue
+			}
+			enc, err := xmpp.DecodeOmemoMessageV1(msgEv.EncryptedV1, "alice@localhost")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(enc.Keys) != 1 || enc.Keys[0].Device != bobDevice.ID {
+				t.Fatalf("the reply has keys %+v, want one, for bob's device %d", enc.Keys, bobDevice.ID)
 			}
 			return
 		case <-deadline:
