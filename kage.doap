@@ -325,14 +325,16 @@
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0373.html"/>
         <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Public key discovery over PEP; messages use the system gpg.</xmpp:note>
+        <xmpp:version>0.7.0</xmpp:version>
+        <xmpp:note>Keys announced, followed and announced again over PEP; messages signed and encrypted with the system gpg to every key the contact announces that the trust policy lets have them, and to our own; received ones verified against the sender's announced keys and xmpp: User ID. The secret key backup (§5) isn't offered.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0374.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>0.2.0</xmpp:version>
+        <xmpp:note>GPG chats: &lt;signcrypt/&gt; only, with a fallback body, a store hint and EME; the body, reply and correction in the payload are read.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

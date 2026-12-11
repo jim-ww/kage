@@ -18,7 +18,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - group chats: 0045, 0249, 0402, 0048, 0049, 0410, 0421, 0004
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
-- 0373/0374 (OpenPGP for XMPP and its IM profile), against 0.7.0/0.2.0:
+- 0373 §5 (secret key backup over PEP, a MAY in 0374 §2.3.2): not offered; it exports the secret key with its passphrase protection removed, encrypted to a backup code, and imports one into the keyring
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 
 ## Features
