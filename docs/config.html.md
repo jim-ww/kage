@@ -181,7 +181,7 @@ Keeps a hidden chat hidden when a message arrives.
 
 boolean · default `false`
 
-Stops telling contacts you're typing (XEP-0085 chat states).
+Stops telling contacts you're typing, or away from their chat (XEP-0085 chat states).
 
 ### `link_previews`
 

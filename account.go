@@ -93,6 +93,11 @@ type accountSession struct {
 	chatStatesSentMu sync.Mutex
 	chatStatesSent   map[string]xmpp.ChatState
 
+	// chatsAway are the chats no TUI shows, each with the timer telling it
+	// we're inactive, then gone. See chatHidden.
+	chatsAwayMu sync.Mutex
+	chatsAway   map[string]*chatAway
+
 	// rosterMu serializes roster's copy-modify-store cycles (see
 	// mutateRoster): presence, device names and avatars update it from
 	// separate goroutines, and overlapping cycles would drop updates.

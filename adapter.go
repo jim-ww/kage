@@ -362,8 +362,12 @@ func (a *adapter) SetChatFlag(accountJID, chatAddress string, flag ui.ChatSettin
 // which chat it shows, so a message already on screen isn't notified.
 func (a *adapter) SetFocusState(tuiClient ipc.ClientID, accountJID, chatAddress string, focused bool) error {
 	key := focusedChatKey(accountJID, chatAddress)
-	clientFocus.set(tuiClient, focusState{focused: focused, chatKey: key})
+	prev := clientFocus.set(tuiClient, focusState{focused: focused, chatKey: key})
 	slog.Debug("focus state updated", "client", tuiClient, "accountJID", accountJID, "chatAddress", chatAddress, "focused", focused, "key", key)
+	a.chatFocusChanged(prev)
+	if key != prev {
+		a.chatFocusChanged(key)
+	}
 	return nil
 }
 

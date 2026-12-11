@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"log/slog"
+	"strings"
+	"time"
 
 	"github.com/jim-ww/kage/xmpp"
 )
@@ -47,4 +50,100 @@ func (s *accountSession) setChatStateSent(to string, state xmpp.ChatState) {
 		s.chatStatesSent = map[string]xmpp.ChatState{}
 	}
 	s.chatStatesSent[to] = state
+}
+
+// How long a chat no TUI shows waits before it's told we're inactive, then
+// gone (XEP-0085 §2's suggested triggers).
+var (
+	chatInactiveAfter = 2 * time.Minute
+	chatGoneAfter     = 10 * time.Minute
+)
+
+// chatFocusChanged follows the chat focusedChatKey key names (none for "")
+// being shown or not after a TUI's focus changed.
+func (a *adapter) chatFocusChanged(key string) {
+	accountJID, address, ok := strings.Cut(key, "\x00")
+	if !ok {
+		return
+	}
+	a.mu.Lock()
+	var s *accountSession
+	for _, sess := range a.sessions {
+		if sess != nil && sess.account.JID == accountJID {
+			s = sess
+		}
+	}
+	a.mu.Unlock()
+	if s == nil {
+		return
+	}
+	if clientFocus.chatVisible(key) {
+		s.chatShown(address)
+	} else {
+		s.chatHidden(address)
+	}
+}
+
+// chatAway is a chat no TUI shows, its timer telling it we're inactive,
+// then gone.
+type chatAway struct{ timer *time.Timer }
+
+// chatShown is to's chat on screen again: we're active in it, if we'd said
+// otherwise.
+func (s *accountSession) chatShown(to string) {
+	s.chatsAwayMu.Lock()
+	if away := s.chatsAway[to]; away != nil {
+		away.timer.Stop()
+		delete(s.chatsAway, to)
+	}
+	s.chatsAwayMu.Unlock()
+
+	s.chatStatesSentMu.Lock()
+	last := s.chatStatesSent[to]
+	s.chatStatesSentMu.Unlock()
+	if last == xmpp.ChatStateInactive || last == xmpp.ChatStateGone {
+		s.sendAwayState(to, xmpp.ChatStateActive)
+	}
+}
+
+// chatHidden is to's chat off every screen: after chatInactiveAfter it's
+// told we're inactive, after chatGoneAfter gone - but a room never gone
+// (XEP-0085 §5.5).
+func (s *accountSession) chatHidden(to string) {
+	s.chatsAwayMu.Lock()
+	defer s.chatsAwayMu.Unlock()
+	if s.chatsAway[to] != nil {
+		return
+	}
+	if s.chatsAway == nil {
+		s.chatsAway = map[string]*chatAway{}
+	}
+	away := &chatAway{}
+	away.timer = time.AfterFunc(chatInactiveAfter, func() { s.awayFor(to, away, xmpp.ChatStateInactive) })
+	s.chatsAway[to] = away
+}
+
+// awayFor tells to state, if away is still its chat's record, setting the
+// timer for what comes next.
+func (s *accountSession) awayFor(to string, away *chatAway, state xmpp.ChatState) {
+	s.chatsAwayMu.Lock()
+	current := s.chatsAway[to] == away
+	if current && state == xmpp.ChatStateInactive && !s.isRoom(to) {
+		away.timer = time.AfterFunc(chatGoneAfter-chatInactiveAfter, func() { s.awayFor(to, away, xmpp.ChatStateGone) })
+	}
+	s.chatsAwayMu.Unlock()
+	if current {
+		s.sendAwayState(to, state)
+	}
+}
+
+// sendAwayState tells to state on its own, over the connection there is.
+func (s *accountSession) sendAwayState(to string, state xmpp.ChatState) {
+	client := s.client.Load()
+	if client == nil || client.Closed() {
+		return
+	}
+	if err := s.sendChatState(context.Background(), client, to, state); err != nil {
+		slog.Warn("sending chat state", "to", to, "state", state, "err", err)
+	}
 }

@@ -111,8 +111,8 @@ type ChatsConfig struct {
 	Autofocus ui.Autofocus `toml:"autofocus,omitempty"`
 	// AutoUnhideDisabled keeps a hidden chat hidden when a message arrives.
 	AutoUnhideDisabled bool `toml:"auto_unhide_disabled,omitempty"`
-	// ChatStatesDisabled stops telling contacts you're typing (XEP-0085
-	// chat states).
+	// ChatStatesDisabled stops telling contacts you're typing, or away from
+	// their chat (XEP-0085 chat states).
 	ChatStatesDisabled bool `toml:"chat_states_disabled,omitempty"`
 	// LinkPreviews fetches the links in messages to show a card of the
 	// page (site, title, description, picture) under them. Off by default:

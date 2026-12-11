@@ -115,8 +115,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0085.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. active and composing are sent; paused, inactive and gone never are.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>2.1</xmpp:version>
+        <xmpp:note>Discovered implicitly (§5.1), and only with who may see our presence. composing while typing, paused over a draft left alone, inactive then gone for a chat no window shows for 2 and 10 minutes (never gone in a room), never the same state twice running. Threads aren't used.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

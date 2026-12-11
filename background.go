@@ -236,17 +236,23 @@ func newFocusRegistry() *focusRegistry {
 	return &focusRegistry{states: make(map[ipc.ClientID]focusState)}
 }
 
-func (r *focusRegistry) set(client ipc.ClientID, st focusState) {
+// set records a client's state, returning the chat it had before.
+func (r *focusRegistry) set(client ipc.ClientID, st focusState) (prevChat string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	prevChat = r.states[client].chatKey
 	r.states[client] = st
+	return prevChat
 }
 
-// forget drops a client's reported state, called as its connection goes away.
-func (r *focusRegistry) forget(client ipc.ClientID) {
+// forget drops a client's reported state, called as its connection goes
+// away, returning the chat it had.
+func (r *focusRegistry) forget(client ipc.ClientID) (prevChat string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	prevChat = r.states[client].chatKey
 	delete(r.states, client)
+	return prevChat
 }
 
 // chatVisible reports whether some attached, focused client has the chat
@@ -359,8 +365,8 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 		// This TUI is gone: don't leave notifications suppressed for whatever
 		// chat it had open/focused, and don't leave peers seeing a typing
 		// indicator it never got around to clearing.
-		clientFocus.forget(client)
 		a.clearTyping(client)
+		a.chatFocusChanged(clientFocus.forget(client))
 	}
 	ds := &daemonServer{a: a, srv: srv}
 

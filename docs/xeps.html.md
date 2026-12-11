@@ -22,7 +22,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0077](https://xmpp.org/extensions/xep-0077.html) In-Band Registration | partial | Not audited yet. Creating an account only. |
 | [XEP-0082](https://xmpp.org/extensions/xep-0082.html) XMPP Date and Time Profiles | complete (1.1.1) |  |
 | [XEP-0084](https://xmpp.org/extensions/xep-0084.html) User Avatar | partial | Not audited yet. Contacts' avatars fetched; our own published and removed. |
-| [XEP-0085](https://xmpp.org/extensions/xep-0085.html) Chat State Notifications | partial | Not audited yet. active and composing are sent; paused, inactive and gone never are. |
+| [XEP-0085](https://xmpp.org/extensions/xep-0085.html) Chat State Notifications | complete (2.1) | Discovered implicitly (§5.1), and only with who may see our presence. composing while typing, paused over a draft left alone, inactive then gone for a chat no window shows for 2 and 10 minutes (never gone in a room), never the same state twice running. Threads aren't used. |
 | [XEP-0115](https://xmpp.org/extensions/xep-0115.html) Entity Capabilities | complete (1.6.0) | Our caps on every available presence; contacts' verified and cached across restarts. |
 | [XEP-0147](https://xmpp.org/extensions/xep-0147.html) XMPP URI Scheme Query Components | partial | Not audited yet. xmpp: URIs accepted in the join room and add contact forms. |
 | [XEP-0163](https://xmpp.org/extensions/xep-0163.html) Personal Eventing Protocol | complete (1.2.2) | Subscribes with +notify in entity capabilities; nothing is published unless the account has the pubsub/pep identity, and notifications are acted on only from a bare JID, never inside a carbon. |

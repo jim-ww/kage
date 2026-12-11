@@ -108,7 +108,8 @@ password_cmd = "pass show xmpp/user"
 # Keeps a hidden chat hidden when a message arrives.
 # auto_unhide_disabled = false
 
-# Stops telling contacts you're typing (XEP-0085 chat states).
+# Stops telling contacts you're typing, or away from their chat (XEP-0085
+# chat states).
 # chat_states_disabled = false
 
 # Fetches the links in messages to show a card of the page (site, title,
