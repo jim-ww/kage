@@ -13,7 +13,7 @@
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - audit, in order:
-  - group chats: 0048, 0049, 0410, 0421, 0004
+  - group chats: 0410, 0421, 0004
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
@@ -24,6 +24,9 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - destroying a room (§10.9)
   - editing member/admin/owner/ban lists (§9, §10)
   - a destroyed room still bookmarked is recreated empty on the next join
+- 0048 not done:
+  - the PEP storage:bookmarks node (XEP-0223), what the current version stores in, isn't read
+  - on a server without urn:xmpp:bookmarks:1#compat, rooms bookmarked in kage aren't written to private XML storage, so clients using only that don't see them
 - 0393 not done:
   - a GPG message decrypted later (UpdateMessageBodyByRowID) loses <unstyled/>
   - desktop notification previews strip styling from an unstyled message

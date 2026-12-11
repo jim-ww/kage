@@ -59,14 +59,16 @@
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0048.html"/>
         <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Autojoin rooms in legacy bookmarks are added to the XEP-0402 ones.</xmpp:note>
+        <xmpp:version>1.2</xmpp:version>
+        <xmpp:note>Read from private XML storage only: rooms set to autojoin there are added to the XEP-0402 bookmarks, and dropped from there when unbookmarked. Nothing else is written there.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0049.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Only for legacy bookmarks.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.2</xmpp:version>
+        <xmpp:note>Only for legacy bookmarks; what other clients stored beside them is kept.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
