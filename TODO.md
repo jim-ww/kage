@@ -12,6 +12,11 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
+- XEP-0030 2.5.0:
+  - §3.2 disco#info for a node we don't have gets item-not-found, not an empty result
+- XEP-0115 1.6.0:
+  - §5.4, XEP-0030 §8.1: a contact's features and device name come from its caps: node#ver asked once, verified, cached for every JID; plain disco#info only to entities without caps
+  - §8.4 caps cached across sessions
 - audit, in order:
   - stream and session: RFC 6120, RFC 6121, 0030, 0115, 0199, 0280, 0297, 0203, 0082
   - archive and ids: 0313, 0059, 0359, 0334

@@ -27,6 +27,7 @@ const discoCapsNode = "https://github.com/jim-ww/kage"
 var discoFeatures = featureList{
 	"http://jabber.org/protocol/disco#info",
 	"http://jabber.org/protocol/disco#items",
+	"http://jabber.org/protocol/caps",
 	"urn:xmpp:omemo:2:devices+notify",
 	"eu.siacs.conversations.axolotl.devicelist+notify",
 	"urn:xmpp:openpgp:0:public-keys+notify",
