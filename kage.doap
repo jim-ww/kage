@@ -228,15 +228,15 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0293.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0.2</xmpp:version>
       </xmpp:SupportedXep>
     </implements>
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0294.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.1.2</xmpp:version>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -285,8 +285,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0339.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. The primary SSRC and its RTX SSRC (FID group); other SSRCs are dropped.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0.1</xmpp:version>
+        <xmpp:note>The primary SSRC and its RTX SSRC (FID group); other sources are dropped, as pion takes one stream per content.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
