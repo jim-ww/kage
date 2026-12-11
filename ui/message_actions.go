@@ -755,6 +755,9 @@ func (m *Model) actionReactMessage() tea.Cmd {
 	idx := m.selectedMsg
 	picker := emojipicker.New(rankReactionUsage(m.reactionEmojiUsage))
 	picker.SetPicked(myReactionsEmoji(msgs[idx].Reactions))
+	if chat, ok := m.currentChat(); ok && chat.Room {
+		picker.SetRestrictions(chat.MaxReactions, chat.AllowedReactions)
+	}
 	picker.Compact = true // the modal titles it and lists its keys
 	applyEmojiPickerStyles(&picker, m.styles.colors)
 	return tea.Batch(picker.Init(), m.openModal(&modal.Modal[*Model]{
@@ -944,6 +947,11 @@ func (m *Model) sendReaction(idx int, newMine []string) tea.Cmd {
 	if !ok || chat.Address == "" {
 		return nil
 	}
+	fitted := chat.fitReactions(myReactionsEmoji(msgs[idx].Reactions), newMine)
+	if len(fitted) == 0 && len(newMine) > 0 {
+		return m.showNotification("the room doesn't take that reaction")
+	}
+	newMine = fitted
 
 	msgs[idx].Reactions = setMyReactions(msgs[idx].Reactions, newMine)
 	var cmd tea.Cmd

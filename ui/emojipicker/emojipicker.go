@@ -5,6 +5,7 @@ package emojipicker
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -128,7 +129,9 @@ type Model struct {
 	touched     bool     // true once Toggle or ClearPicked has been used at least once, even if picked ended up empty again - see DidConfirm
 	recent      []string
 	common      []string
-	pickedHover int // index into picked currently under the pointer, or -1 - see SetPickedHover
+	max         int      // most emoji pickable at once, 0 for any - see SetRestrictions
+	allowed     []string // the only emoji offered, nil for any - see SetRestrictions
+	pickedHover int      // index into picked currently under the pointer, or -1 - see SetPickedHover
 }
 
 // New returns a ready-to-use Model. recent is this user's own most-used
@@ -162,6 +165,23 @@ func New(recent []string) Model {
 // those cells as picked instead of starting empty.
 func (m *Model) SetPicked(emojis []string) {
 	m.picked = append([]string(nil), emojis...)
+}
+
+// SetRestrictions limits the picked set to max emoji, the earliest picked
+// giving way to a new one (0 for any), and the grid to allowed (nil for
+// any).
+func (m *Model) SetRestrictions(max int, allowed []string) {
+	m.max, m.allowed = max, allowed
+	m.refresh()
+}
+
+// withPick is set with e added, within max.
+func (m *Model) withPick(set []string, e string) []string {
+	out := append(append([]string(nil), set...), e)
+	if m.max > 0 && len(out) > m.max {
+		out = out[len(out)-m.max:]
+	}
+	return out
 }
 
 // Resize sets Columns/VisibleRows/Width (each unchanged if <= 0), refitting
@@ -270,7 +290,7 @@ func (m *Model) confirmFrom(index int) []string {
 			}
 			return out
 		}
-		return append(append([]string(nil), m.picked...), e)
+		return m.withPick(m.picked, e)
 	}
 	return []string{}
 }
@@ -379,13 +399,19 @@ func (m *Model) toggleCursor() {
 			return
 		}
 	}
-	m.picked = append(m.picked, e)
+	m.picked = m.withPick(m.picked, e)
 }
 
 func (m *Model) refresh() {
-	if q := strings.TrimSpace(m.query.Value()); q != "" {
+	q := strings.TrimSpace(m.query.Value())
+	switch {
+	case m.allowed != nil && q != "":
+		m.visible = slices.DeleteFunc(search(q), func(e entry) bool { return !slices.Contains(m.allowed, e.Emoji) })
+	case m.allowed != nil:
+		m.visible = defaultEntries(m.allowed, nil)
+	case q != "":
 		m.visible = search(q)
-	} else {
+	default:
 		m.visible = defaultEntries(m.recent, m.common)
 	}
 	if m.cursor >= len(m.visible) {

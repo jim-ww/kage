@@ -1,6 +1,9 @@
 package ui
 
-import "sort"
+import (
+	"slices"
+	"sort"
+)
 
 // rankReactionUsage returns usage's keys sorted by count descending (ties
 // broken by emoji so the order is stable) — this user's own most-sent
@@ -79,4 +82,26 @@ func setMyReactions(reactions []Reaction, newMine []string) []Reaction {
 		}
 	}
 	return result
+}
+
+// fitReactions is newMine, our reactions to be on a message that had
+// oldMine, as a room takes them: only emoji it allows, and at most as many
+// as it allows, the ones just added kept over older ones (XEP-0444 §2.2).
+func (c Chat) fitReactions(oldMine, newMine []string) []string {
+	var kept, added []string
+	for _, e := range newMine {
+		if c.Room && c.AllowedReactions != nil && !slices.Contains(c.AllowedReactions, e) {
+			continue
+		}
+		if slices.Contains(oldMine, e) {
+			kept = append(kept, e)
+		} else {
+			added = append(added, e)
+		}
+	}
+	out := append(kept, added...)
+	if c.Room && c.MaxReactions > 0 && len(out) > c.MaxReactions {
+		out = out[len(out)-c.MaxReactions:]
+	}
+	return out
 }
