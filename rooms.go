@@ -1453,12 +1453,19 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 		return true
 	}
 	if ev.RetractID != "" {
-		if _, err := s.db.MarkMessageRetracted(ctx, storage.MarkMessageRetractedParams{
+		if !ev.Outgoing && !s.privateSentBy(ctx, peer, ev.RetractID) {
+			slog.Warn("dropping a private retraction not from the message's sender", "from", peer)
+			return true
+		}
+		n, err := s.db.MarkMessageRetracted(ctx, storage.MarkMessageRetractedParams{
 			AccountJid: s.account.JID, IDAttr: nullString(ev.RetractID), RosterJid: nullString(peer), Sent: ev.Outgoing,
-		}); err != nil {
+		})
+		if err != nil {
 			slog.Warn("persisting private retraction", "err", err)
 		}
-		broadcast(srv, ui.MessageRetractedMsg{AccountIdx: accountIdx, From: peer, RetractID: ev.RetractID})
+		if n > 0 {
+			broadcast(srv, ui.MessageRetractedMsg{AccountIdx: accountIdx, From: peer, RetractID: ev.RetractID})
+		}
 		return true
 	}
 

@@ -18,7 +18,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
 - XEP-0424:
-  - a retraction that matched no message of its sender in storage is still broadcast and flags it on screen; a private one through a room isn't checked across a nick's rejoin (§6)
   - a room retraction names our message id, not the room's stanza-id (§4)
   - a retraction naming a correction's id doesn't retract the original (§6)
   - in a semi-anonymous room without occupant-ids, retractions and corrections are checked by nick, not occupant-id (§6)

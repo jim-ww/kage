@@ -61,19 +61,23 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 
 	if msgEv.RetractID != "" {
 		from := peer
-		if _, err := s.db.MarkMessageRetracted(ctx, storage.MarkMessageRetractedParams{
+		n, err := s.db.MarkMessageRetracted(ctx, storage.MarkMessageRetractedParams{
 			AccountJid: s.account.JID,
 			IDAttr:     nullString(msgEv.RetractID),
 			RosterJid:  nullString(from),
 			Sent:       msgEv.Outgoing,
-		}); err != nil {
+		})
+		if err != nil {
 			slog.Warn("persisting retraction flag", "err", err)
 		}
-		broadcast(srv, ui.MessageRetractedMsg{
-			AccountIdx: accountIdx,
-			From:       from,
-			RetractID:  msgEv.RetractID,
-		})
+		// Only the message's own sender's, as matched in storage (§6).
+		if n > 0 {
+			broadcast(srv, ui.MessageRetractedMsg{
+				AccountIdx: accountIdx,
+				From:       from,
+				RetractID:  msgEv.RetractID,
+			})
+		}
 		return
 	}
 

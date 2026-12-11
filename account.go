@@ -1597,15 +1597,18 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 	// Retractions, reactions and corrections change a stored message, which
 	// may be on screen, so they're applied and broadcast right away.
 	if am.RetractID != "" {
-		if _, err := s.db.MarkMessageRetracted(ctx, storage.MarkMessageRetractedParams{
+		n, err := s.db.MarkMessageRetracted(ctx, storage.MarkMessageRetractedParams{
 			AccountJid: s.account.JID,
 			IDAttr:     nullString(am.RetractID),
 			RosterJid:  nullString(peerJID),
 			Sent:       bareJID(am.From) == ownBare,
-		}); err != nil {
+		})
+		if err != nil {
 			slog.Warn("persisting mam retraction", "peer", peerJID, "err", err)
 		}
-		broadcast(srv, ui.MessageRetractedMsg{AccountIdx: accountIdx, From: peerJID, RetractID: am.RetractID})
+		if n > 0 {
+			broadcast(srv, ui.MessageRetractedMsg{AccountIdx: accountIdx, From: peerJID, RetractID: am.RetractID})
+		}
 		return mamItemOutcome{}
 	}
 	if am.ReactionTargetID != "" {

@@ -65,8 +65,9 @@ func TestCorrectionsAndRetractionsOnlyBySender(t *testing.T) {
 	}
 }
 
-// TestForeignChangesNotBroadcast checks a correction naming a message
-// that isn't its sender's never reaches the TUIs: they'd show it applied.
+// TestForeignChangesNotBroadcast checks a correction or retraction naming
+// a message that isn't its sender's never reaches the TUIs: they'd show it
+// applied.
 func TestForeignChangesNotBroadcast(t *testing.T) {
 	ctx := context.Background()
 	_, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
@@ -82,13 +83,15 @@ func TestForeignChangesNotBroadcast(t *testing.T) {
 	deliver(xmpp.MessageEvent{ID: "ours", From: "me@example.com/phone", To: "bob@example.com", Outgoing: true, Body: "what I said"})
 	deliver(xmpp.MessageEvent{ID: "c1", From: "bob@example.com/pc", ReplaceID: "ours", Body: "words put in my mouth"})
 	deliver(xmpp.MessageEvent{ID: "c2", From: "bob@example.com/pc", ReplaceID: "unknown", Body: "never said"})
+	deliver(xmpp.MessageEvent{ID: "r1", From: "bob@example.com/pc", RetractID: "ours"})
+	deliver(xmpp.MessageEvent{ID: "r2", From: "bob@example.com/pc", RetractID: "unknown"})
 
 	deadline := time.After(200 * time.Millisecond)
 	for {
 		select {
 		case ev := <-events:
 			switch ev := ev.(type) {
-			case ui.MessageCorrectedMsg:
+			case ui.MessageCorrectedMsg, ui.MessageRetractedMsg:
 				t.Errorf("broadcast %+v", ev)
 			}
 		case <-deadline:
