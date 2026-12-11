@@ -1125,7 +1125,7 @@ func (s *accountSession) handlePlainInitiate(ctx context.Context, srv *ipc.Serve
 		srv: srv, accountIdx: accountIdx, sess: s, client: client,
 		peer: from, remoteJID: ev.From, sid: ev.Jingle.SID, incoming: true, plain: true,
 		pendingInitiate: &initiate, session: true,
-		state:           callRingingLocal, contentName: jingleContentName, done: make(chan struct{}),
+		state: callRingingLocal, contentName: jingleContentName, done: make(chan struct{}),
 	}
 	s.callMu.Lock()
 	busy := s.call != nil
@@ -2256,8 +2256,31 @@ func (c *callSession) startVideoShare(useCamera bool) error {
 
 // applyContentAdd accepts a peer's new content, typically their video: the
 // full offer (merged onto remoteContents) is applied and answered with
-// content-accept. With no local track, pion answers recvonly.
+// content-accept. With no local track, pion answers recvonly. One it can't
+// take gets a content-reject (XEP-0166 §7.2.1).
 func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ) {
+	var err error
+	cond := xmpp.ReasonFailedApplication
+	if slices.ContainsFunc(jingle.Contents, func(ct xmpp.JingleContent) bool { return ct.Description == nil }) {
+		cond, err = xmpp.ReasonUnsupportedApps, fmt.Errorf("not an RTP session")
+	} else {
+		err = c.acceptContentAdd(ctx, jingle)
+	}
+	if err == nil {
+		return
+	}
+	slog.Warn("rejecting content-add", "sid", c.sid, "reason", cond, "err", err)
+	c.mu.Lock()
+	remote := c.remoteJID
+	c.mu.Unlock()
+	if err := c.client.SendContentReject(ctx, remote, c.sid, jingle.Contents, &xmpp.JingleReason{Condition: cond}); err != nil {
+		slog.Warn("sending content-reject", "sid", c.sid, "err", err)
+	}
+}
+
+// acceptContentAdd takes the peer's video content-add, answering it with a
+// content-accept.
+func (c *callSession) acceptContentAdd(ctx context.Context, jingle xmpp.JingleIQ) error {
 	slog.Debug("screen share: received content-add", "sid", c.sid, "contents", len(jingle.Contents))
 	c.mu.Lock()
 	pc, remote, merged := c.pc, c.remoteJID, append(append([]xmpp.JingleContent(nil), c.remoteContents...), jingle.Contents...)
@@ -2267,18 +2290,15 @@ func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ)
 	}
 	c.mu.Unlock()
 	if pc == nil {
-		slog.Warn("screen share: content-add with no peer connection", "sid", c.sid)
-		return
+		return fmt.Errorf("no peer connection")
 	}
 
 	offer, err := sdpFromJingle(merged, group, webrtc.SDPTypeOffer, c.incoming)
 	if err != nil {
-		slog.Warn("parsing content-add", "sid", c.sid, "err", err)
-		return
+		return fmt.Errorf("parsing: %w", err)
 	}
 	if err := pc.SetRemoteDescription(offer); err != nil {
-		slog.Warn("applying content-add", "sid", c.sid, "err", err)
-		return
+		return fmt.Errorf("applying: %w", err)
 	}
 
 	c.mu.Lock()
@@ -2295,19 +2315,16 @@ func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ)
 
 	answer, err := pc.CreateAnswer()
 	if err != nil {
-		slog.Warn("answering content-add", "sid", c.sid, "err", err)
-		return
+		return fmt.Errorf("answering: %w", err)
 	}
 
 	answerContents, err := jingleContentsFromSDP(answer, !c.incoming)
 	if err != nil {
-		slog.Warn("building content-accept", "sid", c.sid, "err", err)
-		return
+		return fmt.Errorf("building content-accept: %w", err)
 	}
 	videoAnswer, ok := firstContentOfKind(answerContents, "video")
 	if !ok {
-		slog.Warn("no video content in content-add answer", "sid", c.sid)
-		return
+		return fmt.Errorf("no video content in the answer")
 	}
 	// Echo the peer's content name so both ends agree on the mid, and its
 	// creator: the content is theirs.
@@ -2322,10 +2339,11 @@ func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ)
 	}
 	if err := c.client.SendContentAccept(ctx, remote, c.sid, videoAnswer, acceptGroup); err != nil {
 		slog.Warn("sending content-accept", "sid", c.sid, "err", err)
-		return
+		return nil
 	}
 	slog.Debug("screen share: content-accept sent, waiting for remote video track", "sid", c.sid, "content_name", videoAnswer.Name)
 	slog.Debug("screen share: transceiver state after content-add", "sid", c.sid, "transceivers", pc.DebugTransceivers())
+	return nil
 }
 
 // applyContentReject handles the peer turning down our video content-add,

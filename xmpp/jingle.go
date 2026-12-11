@@ -430,6 +430,21 @@ func (c *Client) SendContentAccept(ctx context.Context, to, sid string, content 
 	})
 }
 
+// SendContentReject turns down the peer's content-add of contents, naming
+// each by creator and name, with an optional reason.
+func (c *Client) SendContentReject(ctx context.Context, to, sid string, contents []JingleContent, reason *JingleReason) error {
+	named := make([]JingleContent, len(contents))
+	for i, ct := range contents {
+		named[i] = JingleContent{Creator: ct.Creator, Name: ct.Name}
+	}
+	return c.sendJingleIQ(ctx, to, JingleIQ{
+		Action:   JingleActionContentReject,
+		SID:      sid,
+		Contents: named,
+		Reason:   reason,
+	})
+}
+
 // SendContentRemove sends a XEP-0166 content-remove of content, named by
 // creator and name.
 func (c *Client) SendContentRemove(ctx context.Context, to, sid string, content JingleContent) error {
