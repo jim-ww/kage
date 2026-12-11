@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -460,10 +461,18 @@ func stripMediaThumbnail(body string) string {
 // (XEP-0066), else the aesgcm:// links its body ends with, all an
 // encrypted file is - an <x oob> beside it would give the link away.
 func messageAttachments(oobURLs []string, body string) []string {
-	if len(oobURLs) > 0 {
-		return oobURLs
+	if files := slices.DeleteFunc(slices.Clone(oobURLs), func(u string) bool { return !fileURL(u) }); len(files) > 0 {
+		return files
 	}
 	return aesgcmURLsInBody(body)
+}
+
+// fileURL reports whether u, from an <x oob>, is a file to fetch: an
+// http(s) or aesgcm URL. Any other, a file: URL naming one of ours
+// included, is nothing a contact sent (XEP-0066 §7).
+func fileURL(u string) bool {
+	p, err := url.Parse(u)
+	return err == nil && p.Host != "" && (p.Scheme == "https" || p.Scheme == "http" || p.Scheme == "aesgcm")
 }
 
 // aesgcmURLsInBody is the aesgcm:// URLs (XEP-0454) on body's last lines:
