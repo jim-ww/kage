@@ -2025,12 +2025,17 @@ func (a *adapter) RoomSettings(accountIdx int, room string) ([]ui.RoomSetting, e
 	return roomSettings(fields), nil
 }
 
-// roomSettings is fields as settings, of the kinds there are.
+// roomSettings is fields as settings, of the kinds there are. A field of
+// no type, or one XEP-0004 doesn't list, is text-single (§3.3).
 func roomSettings(fields []xmpp.FormField) []ui.RoomSetting {
 	kinds := map[string]string{"text-single": "text", "text-private": "secret", "boolean": "bool", "list-single": "choice"}
+	unshown := []string{"fixed", "hidden", "jid-single", "jid-multi", "list-multi", "text-multi"}
 	var out []ui.RoomSetting
 	for _, f := range fields {
 		kind, ok := kinds[f.Type]
+		if !ok && !slices.Contains(unshown, f.Type) {
+			kind, ok = "text", true
+		}
 		if !ok || f.Var == "" || f.Var == "FORM_TYPE" {
 			continue
 		}

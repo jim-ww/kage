@@ -811,3 +811,21 @@ func TestNewInvite(t *testing.T) {
 		}
 	}
 }
+
+func TestRoomSettingsFieldTypes(t *testing.T) {
+	fields := []xmpp.FormField{
+		{Var: "FORM_TYPE", Type: "hidden", Values: []string{"http://jabber.org/protocol/muc#roomconfig"}},
+		{Var: "untyped", Values: []string{"a"}},
+		{Var: "future", Type: "text-fancy", Values: []string{"b"}},
+		{Var: "admins", Type: "jid-multi"},
+		{Var: "on", Type: "boolean", Values: []string{"true"}},
+	}
+	var got []string
+	for _, s := range roomSettings(fields) {
+		got = append(got, s.Var+"="+s.Kind+":"+s.Value)
+	}
+	want := []string{"untyped=text:a", "future=text:b", "on=bool:1"}
+	if !slices.Equal(got, want) {
+		t.Errorf("roomSettings = %v, want %v", got, want)
+	}
+}
