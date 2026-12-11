@@ -398,6 +398,13 @@ func (s *accountSession) resolveDeviceName(ctx context.Context, srv *ipc.Server,
 			slog.Error("panic resolving device name", "jid", s.account.JID, "peer", bareJID, "resource", resource, "panic", r, "stack", string(debug.Stack()))
 		}
 	}()
+	// Asked once per device, not on every presence it sends (XEP-0030
+	// §8.1).
+	for _, r := range derefRoster(s.roster.Load())[bareJID].Resources {
+		if r.Resource == resource && r.Name != "" {
+			return
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	client := s.client.Load()
