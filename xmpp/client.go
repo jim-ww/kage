@@ -73,6 +73,7 @@ type Client struct {
 	clockOffset atomic.Int64
 
 	jingleState
+	peerCaps
 }
 
 // bound is ctx, also ended when the stream does. mellium waits for an IQ's
@@ -425,7 +426,8 @@ func (c *Client) Ping(ctx context.Context) error {
 	return ping.Send(ctx, c.session, jid.JID{})
 }
 
-// DeviceName is the client name fullJID advertises (XEP-0030), "" if none.
+// DeviceName is the client name fullJID advertises (XEP-0030, through its
+// caps: see entityInfo), "" if none.
 func (c *Client) DeviceName(ctx context.Context, fullJID string) (string, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
@@ -433,7 +435,7 @@ func (c *Client) DeviceName(ctx context.Context, fullJID string) (string, error)
 	if err != nil {
 		return "", fmt.Errorf("parsing JID %q: %w", fullJID, err)
 	}
-	info, err := disco.GetInfo(ctx, "", j, c.session)
+	info, err := c.entityInfo(ctx, j)
 	if err != nil {
 		return "", err
 	}
@@ -446,7 +448,7 @@ func (c *Client) DeviceName(ctx context.Context, fullJID string) (string, error)
 }
 
 // Features lists what the entity fullJID says it supports (XEP-0030
-// disco#info).
+// disco#info, through its caps: see entityInfo).
 func (c *Client) Features(ctx context.Context, fullJID string) ([]string, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
@@ -454,7 +456,7 @@ func (c *Client) Features(ctx context.Context, fullJID string) ([]string, error)
 	if err != nil {
 		return nil, fmt.Errorf("parsing JID %q: %w", fullJID, err)
 	}
-	info, err := disco.GetInfo(ctx, "", j, c.session)
+	info, err := c.entityInfo(ctx, j)
 	if err != nil {
 		return nil, err
 	}

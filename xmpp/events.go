@@ -494,6 +494,7 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 			// availability information - reporting them as PresenceEvent
 			// would misrepresent the contact as offline.
 		default:
+			c.noteCaps(p.From, p.Type == stanza.AvailablePresence, p.Caps)
 			c.enqueue(PresenceEvent{
 				From:      p.From.String(),
 				Available: p.Type == stanza.AvailablePresence,
