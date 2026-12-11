@@ -21,7 +21,7 @@ import (
 // added when sent. It knows SDP, not Jingle (see jingle_sdp.go).
 type PeerConnection struct {
 	pc         *webrtc.PeerConnection
-	track      *webrtc.TrackLocalStaticSample
+	track      *audioTrack
 	videoTrack *webrtc.TrackLocalStaticSample
 	videoCodec VideoCodec
 	link       *linkMonitor
@@ -54,6 +54,9 @@ func NewPeerConnection(iceServers []webrtc.ICEServer) (*PeerConnection, error) {
 	if err := mediaEngine.RegisterDefaultCodecs(); err != nil {
 		return nil, fmt.Errorf("registering codecs: %w", err)
 	}
+	if err := mediaEngine.RegisterCodec(telephoneEventCodec, webrtc.RTPCodecTypeAudio); err != nil {
+		return nil, fmt.Errorf("registering telephone events: %w", err)
+	}
 	registry := &interceptor.Registry{}
 	bitrate, err := registerInterceptors(mediaEngine, registry)
 	if err != nil {
@@ -68,16 +71,7 @@ func NewPeerConnection(iceServers []webrtc.ICEServer) (*PeerConnection, error) {
 	p := &PeerConnection{pc: pc, ours: map[uint32]bool{}}
 	p.link = newLinkMonitor(p.isOurs, bitrate)
 
-	track, err := webrtc.NewTrackLocalStaticSample(
-		// Opus is always channels=2 in SDP (RFC 7587 §7), though we send
-		// mono; 1 wouldn't match pion's codec.
-		webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeOpus, ClockRate: SampleRate, Channels: 2},
-		"audio", "kage",
-	)
-	if err != nil {
-		pc.Close()
-		return nil, fmt.Errorf("creating local audio track: %w", err)
-	}
+	track := newAudioTrack()
 	sender, err := pc.AddTrack(track)
 	if err != nil {
 		pc.Close()
@@ -430,7 +424,7 @@ func (p *PeerConnection) AddICECandidate(candidate webrtc.ICECandidateInit) erro
 // passes the resulting packet here on a steady FrameMillis cadence.
 func (p *PeerConnection) WriteSample(data []byte, duration time.Duration) error {
 	p.sent.Add(int64(len(data)))
-	return p.track.WriteSample(media.Sample{Data: data, Duration: duration})
+	return p.track.WriteSample(data, duration)
 }
 
 // WriteVideoSample sends one H.264 frame (Annex-B) as one sample, lasting
@@ -553,4 +547,17 @@ func (p *PeerConnection) VideoMid() string {
 		}
 	}
 	return ""
+}
+
+// SendDTMF sends digits (0-9, *, #, A-D) as RFC 4733 telephone events on
+// the audio stream, blocking until they're sent. ErrNoDTMF if the peer
+// doesn't take them.
+func (p *PeerConnection) SendDTMF(digits string) error {
+	return p.track.sendDTMF(digits)
+}
+
+// HasDTMF reports whether the peer negotiated telephone events, which
+// SendDTMF needs.
+func (p *PeerConnection) HasDTMF() bool {
+	return p.track.hasDTMF()
 }

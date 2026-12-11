@@ -2170,7 +2170,8 @@ func (c *callSession) playRemote(track *webrtc.TrackRemote) {
 			return // track ended, or the connection went away
 		}
 		c.heard()
-		if len(packet.Payload) == 0 {
+		// The peer's keypad tones (RFC 4733) come on the same stream.
+		if len(packet.Payload) == 0 || !strings.EqualFold(track.Codec().MimeType, webrtc.MimeTypeOpus) {
 			continue
 		}
 
