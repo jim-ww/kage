@@ -32,13 +32,13 @@ func skipOfferErrIfNoNetwork(t *testing.T, err error) {
 // and gets the session torn down (observed live against Conversations:
 // "contents with names 0 already exists").
 func TestVideoMidIgnoresPreExistingVideoTransceiver(t *testing.T) {
-	p, err := NewPeerConnection()
+	p, err := NewPeerConnection(nil)
 	if err != nil {
 		t.Fatalf("NewPeerConnection: %v", err)
 	}
 	t.Cleanup(func() { p.Close() })
 
-	peer, err := NewPeerConnection()
+	peer, err := NewPeerConnection(nil)
 	if err != nil {
 		t.Fatalf("NewPeerConnection (remote side): %v", err)
 	}
@@ -111,7 +111,7 @@ func TestVideoMidIgnoresPreExistingVideoTransceiver(t *testing.T) {
 // the way a peer's video call session-initiate arrives.
 func offerVideo(t *testing.T, direction webrtc.RTPTransceiverDirection) webrtc.SessionDescription {
 	t.Helper()
-	peer, err := NewPeerConnection()
+	peer, err := NewPeerConnection(nil)
 	if err != nil {
 		t.Fatalf("NewPeerConnection (remote side): %v", err)
 	}
@@ -133,7 +133,7 @@ func offerVideo(t *testing.T, direction webrtc.RTPTransceiverDirection) webrtc.S
 
 func TestAttachVideoTrackAnswersOfferedVideoSendrecv(t *testing.T) {
 	offer := offerVideo(t, webrtc.RTPTransceiverDirectionSendrecv)
-	p, err := NewPeerConnection()
+	p, err := NewPeerConnection(nil)
 	if err != nil {
 		t.Fatalf("NewPeerConnection: %v", err)
 	}
@@ -163,7 +163,7 @@ func TestAttachVideoTrackAnswersOfferedVideoSendrecv(t *testing.T) {
 
 func TestAttachVideoTrackRefusesSendonlyOffer(t *testing.T) {
 	offer := offerVideo(t, webrtc.RTPTransceiverDirectionSendonly)
-	p, err := NewPeerConnection()
+	p, err := NewPeerConnection(nil)
 	if err != nil {
 		t.Fatalf("NewPeerConnection: %v", err)
 	}
@@ -224,7 +224,7 @@ func TestAttachVideoTrackVP8OnlyOffer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	p, err := NewPeerConnection()
+	p, err := NewPeerConnection(nil)
 	if err != nil {
 		t.Fatalf("NewPeerConnection: %v", err)
 	}
@@ -250,7 +250,7 @@ func TestAttachVideoTrackVP8OnlyOffer(t *testing.T) {
 // TestVP8OnlyAnswerSwitchesOurVideo covers offering our video to a peer
 // without H.264: its answer switches our track to VP8.
 func TestVP8OnlyAnswerSwitchesOurVideo(t *testing.T) {
-	p, err := NewPeerConnection()
+	p, err := NewPeerConnection(nil)
 	if err != nil {
 		t.Fatalf("NewPeerConnection: %v", err)
 	}

@@ -38,13 +38,12 @@ type PeerConnection struct {
 	sentRate int
 }
 
-// NewPeerConnection creates a PeerConnection with an Opus track, using
-// Google's public STUN server. Video is added by AddVideoTrack right before
-// it's sent: an idle video m-line crashes pion's receiver.
-func NewPeerConnection() (*PeerConnection, error) {
-	config := webrtc.Configuration{
-		ICEServers: []webrtc.ICEServer{{URLs: []string{"stun:stun.l.google.com:19302"}}},
-	}
+// NewPeerConnection creates a PeerConnection with an Opus track, gathering
+// candidates through iceServers (STUN/TURN); with none, only the host's own
+// addresses are offered. Video is added by AddVideoTrack right before it's
+// sent: an idle video m-line crashes pion's receiver.
+func NewPeerConnection(iceServers []webrtc.ICEServer) (*PeerConnection, error) {
+	config := webrtc.Configuration{ICEServers: iceServers}
 
 	// pion's goroutine peeking a renegotiated track's first packet for its
 	// codec races its interceptor setup and panics. This skips it, firing

@@ -11,12 +11,12 @@ import (
 // TestSettleRejectedContent covers a video content-add the peer rejects:
 // our pending offer gets settled, so sharing can be offered again.
 func TestSettleRejectedContent(t *testing.T) {
-	caller, err := call.NewPeerConnection()
+	caller, err := call.NewPeerConnection(nil)
 	if err != nil {
 		t.Skipf("no usable pion peer connection here: %v", err)
 	}
 	defer caller.Close()
-	callee, err := call.NewPeerConnection()
+	callee, err := call.NewPeerConnection(nil)
 	if err != nil {
 		t.Fatalf("creating callee: %v", err)
 	}

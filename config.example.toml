@@ -215,6 +215,24 @@ password_cmd = "pass show xmpp/user"
 # video_args = {}
 
 
+# A STUN or TURN server of your own that calls find their way to the other
+# side through. Calls also use those your XMPP server offers (XEP-0215);
+# this is for a server that offers none, or for using your own alongside
+# them. Repeat the table for each server.
+# [[ice_servers]]
+
+# The server's address: "stun:host:port", "stuns:host:port",
+# "turn:host:port" or "turns:host:port", with "?transport=tcp" after a TURN
+# server reached over TCP.
+# url = ""
+
+# The TURN server's user name.
+# username = ""
+
+# The TURN server's password.
+# password = ""
+
+
 # The password the message history kept on this computer is encrypted under,
 # one for every account. Without one, history is stored as is.
 # [storage]

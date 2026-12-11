@@ -41,6 +41,9 @@ type Config struct {
 	EncryptionConfig `toml:"encryption,omitempty"`
 	CallsConfig      `toml:"calls,omitempty"`
 
+	// ICEServers are STUN and TURN servers of your own for calls.
+	ICEServers []ICEServer `toml:"ice_servers,omitempty"`
+
 	// Storage is where the local message history's password comes from.
 	Storage StorageConfig `toml:"storage,omitempty"`
 
@@ -206,6 +209,21 @@ type CallsConfig struct {
 	//	[calls.video_args.gpu_screen_recorder]
 	//	"-f" = 30
 	VideoArgs map[string]map[string]any `toml:"video_args,omitempty"`
+}
+
+// ICEServer is a STUN or TURN server of your own that calls find their way
+// to the other side through. Calls also use those your XMPP server offers
+// (XEP-0215); this is for a server that offers none, or for using your own
+// alongside them. Repeat the table for each server.
+type ICEServer struct {
+	// URL is the server's address: "stun:host:port", "stuns:host:port",
+	// "turn:host:port" or "turns:host:port", with "?transport=tcp" after a
+	// TURN server reached over TCP.
+	URL string `toml:"url"`
+	// Username is the TURN server's user name.
+	Username string `toml:"username,omitempty"`
+	// Password is the TURN server's password.
+	Password string `toml:"password,omitempty"`
 }
 
 // StorageConfig is the password the message history kept on this computer
@@ -424,6 +442,11 @@ func loadConfigFile(path string) (cfg Config, found bool, err error) {
 	}
 	if _, err := cmdline.Parse(cfg.VideoArgs); err != nil {
 		return cfg, false, fmt.Errorf("config %q: %w", path, err)
+	}
+	for _, s := range cfg.ICEServers {
+		if err := s.check(); err != nil {
+			return cfg, false, fmt.Errorf("config %q: ice_servers: %w", path, err)
+		}
 	}
 	switch cfg.Trust {
 	case TrustBlind, TrustBTBV, TrustManual:

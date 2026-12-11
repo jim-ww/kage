@@ -29,6 +29,9 @@ client, err := xmpp.Dial(ctx, "alice@localhost", "alicepw",
 	&tls.Config{ServerName: "localhost", RootCAs: pool})
 ```
 
+It offers `devtest/turn`'s STUN/TURN server to its accounts (XEP-0215,
+`mod_turn_external`); run that too for calls to get a relay.
+
 Rerun `setup.sh` any time — it's idempotent (registering an existing account
 is a no-op, the cert/config are only (re)generated if missing).
 

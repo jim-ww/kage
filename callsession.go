@@ -783,7 +783,7 @@ func terminateReason(r *xmpp.JingleReason) string {
 // before any description is applied: OnTrack set later misses the remote
 // audio track.
 func (c *callSession) setupPeer(ctx context.Context) error {
-	pc, err := call.NewPeerConnection()
+	pc, err := call.NewPeerConnection(c.iceServers(ctx))
 	if err != nil {
 		return err
 	}

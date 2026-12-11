@@ -38,7 +38,7 @@ func (b *syncBuffer) String() string {
 
 // videoCaptureFramerate is a conservative cap for screen/camera capture -
 // rarely needs more than this to read comfortably, and keeps bandwidth/CPU
-// sane over a STUN-brokered path the way FrameMillis does for audio.
+// sane over a direct or relayed path the way FrameMillis does for audio.
 const videoCaptureFramerate = 15
 
 // VideoQuality selects the capture profile (resolution/bitrate) used by both

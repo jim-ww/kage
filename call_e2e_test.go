@@ -24,7 +24,7 @@ import (
 // package's callSession, not call.PeerConnection, is what's under test.
 func skipIfNoCallNetwork(t *testing.T) {
 	t.Helper()
-	pc, err := call.NewPeerConnection()
+	pc, err := call.NewPeerConnection(nil)
 	if err != nil {
 		if strings.Contains(err.Error(), "netlinkrib") {
 			t.Skipf("no usable network stack in this sandbox for a live call test: %v", err)

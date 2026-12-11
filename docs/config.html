@@ -43,6 +43,7 @@
 <li><a href="#desktop">[desktop]</a></li>
 <li><a href="#encryption">[encryption]</a></li>
 <li><a href="#calls">[calls]</a></li>
+<li><a href="#ice_servers">[[ice_servers]]</a></li>
 <li><a href="#storage">[storage]</a></li>
 <li><a href="#theme">[theme]</a></li>
 <li><a href="#keybinds">[keybinds]</a></li>
@@ -432,6 +433,36 @@ codec, container, H.264 profile) are refused. E.g.:
 [calls.video_args.gpu_screen_recorder]
 &quot;-f&quot; = 30
 </pre>
+
+</div>
+</div>
+
+
+
+<h2 id="ice_servers">[[ice_servers]]</h2>
+<p>A STUN or TURN server of your own that calls find their way
+to the other side through. Calls also use those your XMPP server offers
+(XEP-0215); this is for a server that offers none, or for using your own
+alongside them. Repeat the table for each server.
+
+
+
+<div class="opts">
+<div class="opt" id="ice_servers.url">
+<div class="opt-head"><a href="#ice_servers.url">url</a><span class="meta">string</span></div>
+<p>The server&apos;s address: &quot;stun:host:port&quot;, &quot;stuns:host:port&quot;,
+&quot;turn:host:port&quot; or &quot;turns:host:port&quot;, with &quot;?transport=tcp&quot; after a
+TURN server reached over TCP.
+
+</div>
+<div class="opt" id="ice_servers.username">
+<div class="opt-head"><a href="#ice_servers.username">username</a><span class="meta">string</span></div>
+<p>The TURN server&apos;s user name.
+
+</div>
+<div class="opt" id="ice_servers.password">
+<div class="opt-head"><a href="#ice_servers.password">password</a><span class="meta">string</span></div>
+<p>The TURN server&apos;s password.
 
 </div>
 </div>

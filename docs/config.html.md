@@ -320,6 +320,28 @@ Options for the capture programs, a table per program: wf_recorder, gpu_screen_r
 "-f" = 30
 ```
 
+## [[ice_servers]]
+
+A STUN or TURN server of your own that calls find their way to the other side through. Calls also use those your XMPP server offers (XEP-0215); this is for a server that offers none, or for using your own alongside them. Repeat the table for each server.
+
+### `url`
+
+string
+
+The server's address: "stun:host:port", "stuns:host:port", "turn:host:port" or "turns:host:port", with "?transport=tcp" after a TURN server reached over TCP.
+
+### `username`
+
+string
+
+The TURN server's user name.
+
+### `password`
+
+string
+
+The TURN server's password.
+
 ## [storage]
 
 The password the message history kept on this computer is encrypted under, one for every account. Without one, history is stored as is.

@@ -20,4 +20,15 @@ Pick the microphone and speakers from the call menu, under *Audio devices*; kage
 
 ## When a call doesn't connect
 
-Calls go directly between the two of you: kage asks a public STUN server how you're seen from outside, and the two sides try every route they find. That gets through most home routers. It doesn't use relays (TURN) yet, so between two strict networks, such as some mobile or office ones, a call may ring and never connect.
+Calls go directly between the two of you when they can: the two sides try every route they find. To find routes through home routers, kage asks a STUN server how you're seen from outside. Between two strict networks, such as some mobile or office ones, no direct route works, and the call goes through a relay, a TURN server.
+
+kage uses the STUN and TURN servers your XMPP server offers (XEP-0215), as other XMPP clients do. Most public servers offer them; if yours doesn't, a call may ring and never connect. You can add your own with [`ice_servers.url`](https://jim-ww.github.io/kage/config.html.md#ice_servers.url), [`ice_servers.username`](https://jim-ww.github.io/kage/config.html.md#ice_servers.username) and [`ice_servers.password`](https://jim-ww.github.io/kage/config.html.md#ice_servers.password):
+
+```
+[[ice_servers]]
+url = "turn:turn.example.org:3478"
+username = "me"
+password = "secret"
+```
+
+Without any, kage offers only your own addresses, which works on the same network.

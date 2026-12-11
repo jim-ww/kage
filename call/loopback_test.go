@@ -41,11 +41,11 @@ func connectLoopback(t *testing.T) (a, b *PeerConnection) {
 func connectLoopbackWith(t *testing.T, setup func(a, b *PeerConnection)) (a, b *PeerConnection) {
 	t.Helper()
 
-	a, err := NewPeerConnection()
+	a, err := NewPeerConnection(nil)
 	if err != nil {
 		t.Fatalf("creating pc a: %v", err)
 	}
-	b, err = NewPeerConnection()
+	b, err = NewPeerConnection(nil)
 	if err != nil {
 		a.Close()
 		t.Fatalf("creating pc b: %v", err)
@@ -200,11 +200,11 @@ func TestLoopbackVideoAddedAfterConnect(t *testing.T) {
 // difference is specifically about adding the track *after* the initial
 // connection, not about video/H264/pion in general.
 func TestLoopbackVideoFromStart(t *testing.T) {
-	a, err := NewPeerConnection()
+	a, err := NewPeerConnection(nil)
 	if err != nil {
 		t.Fatalf("creating pc a: %v", err)
 	}
-	b, err := NewPeerConnection()
+	b, err := NewPeerConnection(nil)
 	if err != nil {
 		a.Close()
 		t.Fatalf("creating pc b: %v", err)
