@@ -21,7 +21,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - §5.3: nothing stops the same standalone state going twice in a row (two TUIs typing, a stop after the message already said active)
   - §5.2: <paused/> is never sent; a draft left alone sends <active/>
   - §5.2: <inactive/> and <gone/> are never sent on leaving a chat
-  - §5.3: content messages to a room carry no <active/>, though we send <composing/> there
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 
 ## Features

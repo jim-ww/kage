@@ -197,8 +197,8 @@ func TestPEPNotificationOnlyFromBareJID(t *testing.T) {
 }
 
 // TestGroupchatSend checks a message to a room goes as groupchat, asking
-// for no receipt and carrying no chat state, and a reply in it names the
-// replied-to occupant.
+// for no receipt and carrying <active/> (XEP-0085 §5.3), and a reply in it
+// names the replied-to occupant.
 func TestGroupchatSend(t *testing.T) {
 	msg, err := newMessage("room@muc.example.test", "hi", SendOptions{
 		Groupchat: true, ChatStateActive: true,
@@ -207,7 +207,7 @@ func TestGroupchatSend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if msg.Type != stanza.GroupChatMessage || msg.Request != nil || msg.Active != nil {
+	if msg.Type != stanza.GroupChatMessage || msg.Request != nil || msg.Active == nil {
 		t.Errorf("message = %+v", msg)
 	}
 	if msg.Reply == nil || msg.Reply.To != "room@muc.example.test/bob" {
