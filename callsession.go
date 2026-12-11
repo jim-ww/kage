@@ -94,6 +94,10 @@ type callSession struct {
 	// <mute/>). Guarded by mu.
 	peerMuted bool
 
+	// held is set while the peer has the call on hold (XEP-0167 §7.2):
+	// nothing is sent to it, what it sends still plays. Guarded by mu.
+	held bool
+
 	// plain is set for a call set up with Jingle alone, no XEP-0353 ring
 	// first: what would be a propose's answer, retract or reject is a
 	// Jingle one. pendingInitiate is such an incoming call's
@@ -1078,6 +1082,12 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 		if ev.Jingle.Ringing != nil {
 			c.ringingRemote()
 		}
+		if ev.Jingle.Hold != nil {
+			c.applyHold(true)
+		}
+		if ev.Jingle.Unhold != nil || ev.Jingle.Active != nil {
+			c.applyHold(false)
+		}
 
 	case xmpp.JingleActionSessionTerminate:
 		c.markTerminated()
@@ -1965,8 +1975,11 @@ func (c *callSession) pumpMic(mic *call.Mic, stop <-chan struct{}, enc *call.Enc
 			return
 		case frame := <-mic.Frames():
 			c.mu.Lock()
-			muted, desktop := c.muted, c.desktop
+			muted, desktop, held := c.muted, c.desktop, c.held
 			c.mu.Unlock()
+			if held {
+				continue
+			}
 			var extra []int16
 			if desktop != nil {
 				var ended bool
@@ -2500,6 +2513,12 @@ func (c *callSession) beginScreenShareCapture(pc *call.PeerConnection) {
 
 	go recoverAndLog(c.sid, "screenShareCapture", func() {
 		err := share.Run(func(frame []byte, sinceLast time.Duration) error {
+			c.mu.Lock()
+			held := c.held
+			c.mu.Unlock()
+			if held {
+				return nil
+			}
 			return pc.WriteVideoSample(frame, sinceLast)
 		})
 		if err != nil {
@@ -2746,6 +2765,18 @@ func (c *callSession) applyPeerMute(name string, muted bool) {
 	if changed {
 		c.peerMuted = muted
 	}
+	c.mu.Unlock()
+	if changed {
+		c.broadcastUpdate()
+	}
+}
+
+// applyHold takes the peer putting the call on hold or taking it off: held,
+// we send nothing but keep playing what it sends (XEP-0167 §7.2).
+func (c *callSession) applyHold(held bool) {
+	c.mu.Lock()
+	changed := c.held != held
+	c.held = held
 	c.mu.Unlock()
 	if changed {
 		c.broadcastUpdate()
@@ -3272,7 +3303,7 @@ func (c *callSession) stateEventLocked(state callState, reason string) ui.CallSt
 	}
 	return ui.CallStateMsg{
 		AccountIdx: c.accountIdx, Peer: c.peer, SID: c.sid, State: state.String(), Reason: reason,
-		Muted: c.muted, PeerMuted: c.peerMuted, Quality: c.quality, Sharing: c.sharing,
+		Muted: c.muted, PeerMuted: c.peerMuted, Held: c.held, Quality: c.quality, Sharing: c.sharing,
 		Video: video, VideoPending: c.pendingShare,
 		RemoteVideo: c.remoteVideo, ViewerOpen: c.remoteVideoViewer != nil,
 		DesktopAudio: c.desktop != nil, DesktopAudioEnabled: desktopAudioEnabled.Load(), DesktopAudioVolume: int(desktopAudioVolume.Load()),

@@ -86,11 +86,15 @@ type JingleIQ struct {
 	Contents []JingleContent `xml:"content"`
 	Reason   *JingleReason   `xml:"reason"`
 
-	// Mute and Unmute are a session-info's XEP-0167 §7.4 messages, Ringing
-	// its §7.1 one: the callee is being alerted.
+	// Mute and Unmute are a session-info's XEP-0167 §7.3 messages, Ringing
+	// its §7.4 one: the callee is being alerted. Hold puts the call on
+	// hold (§7.2); Unhold and Active take it off.
 	Mute    *RTPInfo  `xml:"urn:xmpp:jingle:apps:rtp:info:1 mute"`
 	Unmute  *RTPInfo  `xml:"urn:xmpp:jingle:apps:rtp:info:1 unmute"`
 	Ringing *struct{} `xml:"urn:xmpp:jingle:apps:rtp:info:1 ringing"`
+	Hold    *struct{} `xml:"urn:xmpp:jingle:apps:rtp:info:1 hold"`
+	Unhold  *struct{} `xml:"urn:xmpp:jingle:apps:rtp:info:1 unhold"`
+	Active  *struct{} `xml:"urn:xmpp:jingle:apps:rtp:info:1 active"`
 
 	// Other is every other child, by name: a session-info's payload we
 	// may not understand. Only read, never sent.

@@ -23,6 +23,7 @@ type callUIState struct {
 
 	muted     bool
 	peerMuted bool
+	held      bool
 	quality   string    // "", "good", "fair", "poor"
 	startedAt time.Time // set the first time state becomes "connected"
 	ticking   bool      // a callTickMsg chain is redrawing the duration
@@ -155,6 +156,7 @@ func (m Model) handleCallStateMsg(msg CallStateMsg) (Model, tea.Cmd) {
 		gen:        gen,
 		muted:      msg.Muted,
 		peerMuted:  msg.PeerMuted,
+		held:       msg.Held,
 		quality:    msg.Quality,
 		startedAt:  startedAt,
 		ticking:    ticking,
@@ -254,6 +256,9 @@ func (m Model) callStatus() string {
 	}
 	if c.state == "connected" {
 		// Mic and what we're sending are the call bar's buttons, not text.
+		if c.held {
+			parts = append(parts, "on hold")
+		}
 		if c.peerMuted {
 			parts = append(parts, "they muted")
 		}

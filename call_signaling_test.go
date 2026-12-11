@@ -450,3 +450,30 @@ func TestContentRemoveOfEveryContentEnds(t *testing.T) {
 	c.applyContentRemove(context.Background(), xmpp.JingleIQ{Contents: []xmpp.JingleContent{{Name: "0"}}})
 	waitCallEnded(t, sess, c)
 }
+
+func TestPeerHold(t *testing.T) {
+	sess, c := newSetupTimeoutCall(t, callConnected)
+	c.sid, c.remoteJID = "sid1", "bob@example.test/phone"
+	info := func(j xmpp.JingleIQ) {
+		j.Action, j.SID = xmpp.JingleActionSessionInfo, "sid1"
+		sess.handleJingle(context.Background(), nil, 0, xmpp.JingleEvent{From: "bob@example.test/phone", Jingle: j})
+	}
+	held := func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.held
+	}
+	info(xmpp.JingleIQ{Hold: &struct{}{}})
+	if !held() {
+		t.Fatal("hold not taken")
+	}
+	info(xmpp.JingleIQ{Unhold: &struct{}{}})
+	if held() {
+		t.Error("unhold not taken")
+	}
+	info(xmpp.JingleIQ{Hold: &struct{}{}})
+	info(xmpp.JingleIQ{Active: &struct{}{}})
+	if held() {
+		t.Error("active didn't end the hold")
+	}
+}
