@@ -237,6 +237,7 @@ func setupOmemoProtocol(
 	publishDeviceList func(context.Context, omemolib.DeviceList) error,
 ) *omemolib.Manager {
 	store := kageomemo.NewStore(s.db, s.account.JID, protocol)
+	store.PreKeyConsumed = func() { go republishBundle(ctx, s, protocol) }
 
 	if _, err := store.IdentityKeyPair(ctx); err != nil {
 		// No rows: no identity yet, so generate one. Anything else is the
@@ -272,17 +273,11 @@ func setupOmemoProtocol(
 		slog.Warn("publishing omemo bundle", "protocol", protocol, "jid", s.account.JID, "err", err)
 	}
 
-	// One-time prekeys are used up by new sessions and only made here:
-	// replenished and republished on every connect.
-	if needsMore, err := mgr.NeedsMorePreKeys(ctx); err != nil {
-		slog.Warn("checking omemo prekey count", "protocol", protocol, "jid", s.account.JID, "err", err)
-	} else if needsMore {
-		if err := mgr.GenerateOneTimePreKeys(ctx, omemolib.DefaultPreKeyCount); err != nil {
-			slog.Warn("replenishing omemo prekeys", "protocol", protocol, "jid", s.account.JID, "err", err)
-		} else if err := mgr.PublishBundle(ctx); err != nil {
+	// One-time prekeys are used up by new sessions: replenished here too,
+	// as republishBundle does once one is.
+	if replenishPreKeys(ctx, s, protocol, mgr) {
+		if err := mgr.PublishBundle(ctx); err != nil {
 			slog.Warn("republishing omemo bundle after prekey replenishment", "protocol", protocol, "jid", s.account.JID, "err", err)
-		} else {
-			slog.Debug("omemo prekeys replenished", "protocol", protocol, "jid", s.account.JID, "count", omemolib.DefaultPreKeyCount)
 		}
 	}
 
@@ -492,6 +487,39 @@ func rotateOutOfRangeDeviceID(
 	slog.Warn("rotated omemo device id out of the unaddressable uint32 range; peers will rebuild sessions",
 		"protocol", protocol, "jid", s.account.JID, "old_device", old, "new_device", next)
 	return old
+}
+
+// republishBundle publishes our bundle again once a one-time prekey in it
+// is used up, so nobody else builds a session with it (XEP-0384 §5.6),
+// with more prekeys first if few are left.
+func republishBundle(ctx context.Context, s *accountSession, protocol omemolib.Protocol) {
+	mgr := s.omemoManagerFor(protocol)
+	if mgr == nil {
+		return
+	}
+	replenishPreKeys(ctx, s, protocol, mgr)
+	if err := mgr.PublishBundle(ctx); err != nil {
+		slog.Warn("republishing omemo bundle after a prekey was used", "protocol", protocol, "jid", s.account.JID, "err", err)
+	}
+}
+
+// replenishPreKeys makes more one-time prekeys if few are left, reporting
+// whether it did.
+func replenishPreKeys(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager) bool {
+	needsMore, err := mgr.NeedsMorePreKeys(ctx)
+	if err != nil {
+		slog.Warn("checking omemo prekey count", "protocol", protocol, "jid", s.account.JID, "err", err)
+		return false
+	}
+	if !needsMore {
+		return false
+	}
+	if err := mgr.GenerateOneTimePreKeys(ctx, omemolib.DefaultPreKeyCount); err != nil {
+		slog.Warn("replenishing omemo prekeys", "protocol", protocol, "jid", s.account.JID, "err", err)
+		return false
+	}
+	slog.Debug("omemo prekeys replenished", "protocol", protocol, "jid", s.account.JID, "count", omemolib.DefaultPreKeyCount)
+	return true
 }
 
 // reannounceOwnDevice puts this device back on our device list when the

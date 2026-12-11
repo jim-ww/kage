@@ -31,6 +31,10 @@ type Store struct {
 	db         *storage.Queries
 	accountJID string
 	protocol   string // "v1" | "v2"
+
+	// PreKeyConsumed, if set, is called once a one-time prekey is used up,
+	// so the bundle can stop offering it.
+	PreKeyConsumed func()
 }
 
 // NewStore returns a Store scoped to accountJID and protocol.
@@ -215,6 +219,9 @@ func (s *Store) ConsumePreKey(ctx context.Context, id uint32) (omemolib.PreKeyRe
 			return omemolib.PreKeyRecord{}, fmt.Errorf("consume prekey %d: %w", id, omemolib.ErrPreKeyNotFound)
 		}
 		return omemolib.PreKeyRecord{}, fmt.Errorf("consume prekey %d: %w", id, err)
+	}
+	if s.PreKeyConsumed != nil {
+		s.PreKeyConsumed()
 	}
 	return omemolib.PreKeyRecord{ID: uint32(row.ID), Public: row.Public, Private: row.Private}, nil
 }
