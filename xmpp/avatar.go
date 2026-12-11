@@ -37,6 +37,9 @@ const (
 	avatarEmptyItemID = "current"
 )
 
+// avatarNodeOptions are what both avatar nodes are published with.
+var avatarNodeOptions = []nodeOption{{"pubsub#access_model", "open"}}
+
 // AvatarMaxBytes caps how large an avatar we're willing to pull down. A
 // contact controls this number entirely, and the whole thing is base64 in a
 // single stanza, so it needs a bound that isn't "whatever they sent".
@@ -176,9 +179,9 @@ func (c *Client) FetchAvatarData(ctx context.Context, peerJID, id string) ([]byt
 // node advertises that same id, so a contact can tell from metadata alone
 // whether what they already cached is current.
 //
-// Both nodes are reconfigured to open access, for the same reason
-// PublishOpenPGPKey does it: an avatar nobody can fetch is pointless, and
-// PEP's default access model is not "anyone".
+// Both nodes are published to with open access (publish-options): an
+// avatar nobody can fetch is pointless, and PEP's default access model is
+// not "anyone".
 func (c *Client) PublishAvatar(ctx context.Context, data []byte, mediaType string, width, height int) (string, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
@@ -193,14 +196,15 @@ func (c *Client) PublishAvatar(ctx context.Context, data []byte, mediaType strin
 	}
 	id := avatarID(data)
 
-	dataElem := xmlstream.Wrap(
-		xmlstream.Token(xml.CharData(base64.StdEncoding.EncodeToString(data))),
-		xml.StartElement{Name: xml.Name{Space: avatarDataNS, Local: "data"}},
-	)
-	if _, err := pubsub.Publish(ctx, c.session, avatarDataNode, id, dataElem); err != nil {
+	dataElem := func() xml.TokenReader {
+		return xmlstream.Wrap(
+			xmlstream.Token(xml.CharData(base64.StdEncoding.EncodeToString(data))),
+			xml.StartElement{Name: xml.Name{Space: avatarDataNS, Local: "data"}},
+		)
+	}
+	if err := c.publishWithOptions(ctx, avatarDataNode, id, dataElem, avatarNodeOptions...); err != nil {
 		return "", fmt.Errorf("publishing avatar data: %w", err)
 	}
-	c.makeNodeOpen(ctx, avatarDataNode)
 
 	attrs := []xml.Attr{
 		{Name: xml.Name{Local: "id"}, Value: id},
@@ -213,20 +217,21 @@ func (c *Client) PublishAvatar(ctx context.Context, data []byte, mediaType strin
 			xml.Attr{Name: xml.Name{Local: "height"}, Value: strconv.Itoa(height)},
 		)
 	}
-	metaElem := xmlstream.Wrap(
-		xmlstream.Wrap(nil, xml.StartElement{
-			Name: xml.Name{Space: avatarMetadataNS, Local: "info"},
-			Attr: attrs,
-		}),
-		xml.StartElement{Name: xml.Name{Space: avatarMetadataNS, Local: "metadata"}},
-	)
+	metaElem := func() xml.TokenReader {
+		return xmlstream.Wrap(
+			xmlstream.Wrap(nil, xml.StartElement{
+				Name: xml.Name{Space: avatarMetadataNS, Local: "info"},
+				Attr: attrs,
+			}),
+			xml.StartElement{Name: xml.Name{Space: avatarMetadataNS, Local: "metadata"}},
+		)
+	}
 	// The metadata item carries the same id as the data item: XEP-0084 has
 	// contacts compare that id against what they cached, and an "id" that
 	// varied per publish would make every contact re-download.
-	if _, err := pubsub.Publish(ctx, c.session, avatarMetadataNode, id, metaElem); err != nil {
+	if err := c.publishWithOptions(ctx, avatarMetadataNode, id, metaElem, avatarNodeOptions...); err != nil {
 		return "", fmt.Errorf("publishing avatar metadata: %w", err)
 	}
-	c.makeNodeOpen(ctx, avatarMetadataNode)
 	return id, nil
 }
 
@@ -251,10 +256,10 @@ func (c *Client) DeleteAvatar(ctx context.Context) error {
 	if err := c.requirePEP(ctx); err != nil {
 		return err
 	}
-	empty := xmlstream.Wrap(nil, xml.StartElement{
-		Name: xml.Name{Space: avatarMetadataNS, Local: "metadata"},
-	})
-	if _, err := pubsub.Publish(ctx, c.session, avatarMetadataNode, avatarEmptyItemID, empty); err != nil {
+	empty := func() xml.TokenReader {
+		return xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: avatarMetadataNS, Local: "metadata"}})
+	}
+	if err := c.publishWithOptions(ctx, avatarMetadataNode, avatarEmptyItemID, empty, avatarNodeOptions...); err != nil {
 		return fmt.Errorf("publishing empty avatar metadata: %w", err)
 	}
 	return nil

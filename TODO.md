@@ -45,7 +45,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - a publish refused for the node's config (precondition-not-met) isn't retried after reconfiguring the node (XEP-0223)
   - a room's name from disco replaces a name another client gave its bookmark
 - noted for later audits:
-  - 0084, 0384: publishes don't use publish-options
+  - 0384: device list publishes don't use publish-options
 
 ## Features
 - auto adjust video/audio call quality on bad internet connection
