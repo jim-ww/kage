@@ -65,16 +65,16 @@ const (
 // JingleIQ is the <jingle/> payload of a Jingle IQ (XEP-0166). SID is the
 // session ID both parties use to correlate all stanzas of one call.
 type JingleIQ struct {
-	Action    string          `xml:"action,attr"`
-	SID       string          `xml:"sid,attr"`
-	Initiator string          `xml:"initiator,attr,omitempty"`
-	Responder string          `xml:"responder,attr,omitempty"`
+	Action    string `xml:"action,attr"`
+	SID       string `xml:"sid,attr"`
+	Initiator string `xml:"initiator,attr,omitempty"`
+	Responder string `xml:"responder,attr,omitempty"`
 	// Group is the XEP-0338 group of contents, e.g. BUNDLE: those sharing
 	// one transport. A content-add and content-accept carry the whole
 	// group, the new content included.
 	Group    *JingleGroup    `xml:"urn:xmpp:jingle:apps:grouping:0 group"`
 	Contents []JingleContent `xml:"content"`
-	Reason    *JingleReason   `xml:"reason"`
+	Reason   *JingleReason   `xml:"reason"`
 
 	// Mute and Unmute are a session-info's XEP-0167 §7.4 messages, Ringing
 	// its §7.1 one: the callee is being alerted.

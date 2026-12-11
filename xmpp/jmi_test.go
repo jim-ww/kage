@@ -17,9 +17,13 @@ func TestJMIReasonsRoundTrip(t *testing.T) {
 	}{
 		{func(m *jmiMessage) { m.Reject = &jmiReasonElem{ID: "s1", Reason: &JingleReason{Condition: ReasonBusy}} }, JMIReject,
 			`<reject xmlns="urn:xmpp:jingle-message:0" id="s1"><reason xmlns="urn:xmpp:jingle:1"><busy></busy></reason></reject>`},
-		{func(m *jmiMessage) { m.Retract = &jmiReasonElem{ID: "s1", Reason: &JingleReason{Condition: ReasonCancel}} }, JMIRetract,
+		{func(m *jmiMessage) {
+			m.Retract = &jmiReasonElem{ID: "s1", Reason: &JingleReason{Condition: ReasonCancel}}
+		}, JMIRetract,
 			`<retract xmlns="urn:xmpp:jingle-message:0" id="s1"><reason xmlns="urn:xmpp:jingle:1"><cancel></cancel></reason></retract>`},
-		{func(m *jmiMessage) { m.Finish = &jmiReasonElem{ID: "s1", Reason: &JingleReason{Condition: ReasonSuccess}} }, JMIFinish,
+		{func(m *jmiMessage) {
+			m.Finish = &jmiReasonElem{ID: "s1", Reason: &JingleReason{Condition: ReasonSuccess}}
+		}, JMIFinish,
 			`<finish xmlns="urn:xmpp:jingle-message:0" id="s1"><reason xmlns="urn:xmpp:jingle:1"><success></success></reason></finish>`},
 	} {
 		msg := jmiMessage{Message: stanza.Message{To: jid.MustParse("bob@example.test/phone"), Type: stanza.ChatMessage}, Store: &struct{}{}}
