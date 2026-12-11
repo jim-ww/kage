@@ -99,8 +99,8 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0082.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.1.1</xmpp:version>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -202,8 +202,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0203.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Read; never sent.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>2.0</xmpp:version>
+        <xmpp:note>Read on messages, carbons and archive results; the earliest stamp dates a message.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -224,8 +225,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0280.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0.1</xmpp:version>
+        <xmpp:note>Enabled on every stream; carbons taken only from our own account, never answered with receipts.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -246,7 +248,8 @@
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0297.html"/>
         <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Read inside carbons and MAM results.</xmpp:note>
+        <xmpp:version>1.0</xmpp:version>
+        <xmpp:note>Read inside carbons and MAM results; a message forwarded on its own is shown by its body only.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
