@@ -35,6 +35,8 @@ type messageBody struct {
 	// Subject is a room's subject (XEP-0045 §8.1); a pointer, as an empty
 	// one clears it.
 	Subject *string `xml:"subject"`
+	// Thread makes a message with a subject a message, not a subject change.
+	Thread string `xml:"thread,omitempty"`
 	// MUCUser marks a message from a room's occupant sent privately, or
 	// carries a mediated invitation (XEP-0045).
 	MUCUser *mucInviteElem `xml:"http://jabber.org/protocol/muc#user x"`

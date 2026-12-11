@@ -359,7 +359,7 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 		}
 
 		groupchat := msg.Type == stanza.GroupChatMessage
-		if groupchat && msg.Subject != nil && msg.Body == "" {
+		if groupchat && msg.Subject != nil && msg.Body == "" && msg.Thread == "" {
 			c.enqueue(RoomSubjectEvent{Room: msg.From.Bare().String(), Nick: msg.From.Resourcepart(), Subject: *msg.Subject})
 			return
 		}

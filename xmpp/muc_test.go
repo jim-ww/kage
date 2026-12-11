@@ -107,6 +107,17 @@ func TestRoomSubject(t *testing.T) {
 	}
 }
 
+// TestRoomSubjectWithThread checks a message with a subject and a thread is
+// no subject change (XEP-0045 §8.1).
+func TestRoomSubjectWithThread(t *testing.T) {
+	_, events := serveMessage(t, `<message xmlns="jabber:client" from="room@muc.example.test/bob" type="groupchat"><subject>plans</subject><thread>t1</thread></message>`)
+	for _, ev := range events {
+		if _, ok := ev.(RoomSubjectEvent); ok {
+			t.Errorf("events = %+v", events)
+		}
+	}
+}
+
 func TestRoomInvites(t *testing.T) {
 	for name, payload := range map[string]string{
 		"mediated": `<message xmlns="jabber:client" from="room@muc.example.test" to="alice@example.test">
