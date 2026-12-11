@@ -58,3 +58,26 @@ func TestNotifyPreviewFallsBackToBodyWhenNotAttachmentOnly(t *testing.T) {
 		t.Fatalf("notifyPreview(%q, attachments) = %q, want unchanged body", body, got)
 	}
 }
+
+// TestStripMediaThumbnail checks the JPEG thumbnail on the line after an
+// aesgcm:// URL is dropped, so the URL reads as the file it is, and nothing
+// else is (XEP-0454 §4).
+func TestStripMediaThumbnail(t *testing.T) {
+	const url = "aesgcm://host/a.jpg#key"
+	for body, want := range map[string]string{
+		url + "\ndata:image/jpeg;base64,/9j/4AAQ":     url,
+		url + "\ndata:image/jpeg;base64,/9j/\n":       url,
+		"look\n" + url + "\ndata:image/jpeg;base64,x": "look\n" + url,
+		url:                               url,
+		"data:image/jpeg;base64,x":        "data:image/jpeg;base64,x",
+		"hi\ndata:image/jpeg;base64,x":    "hi\ndata:image/jpeg;base64,x",
+		url + "\ndata:image/png;base64,x": url + "\ndata:image/png;base64,x",
+	} {
+		if got := stripMediaThumbnail(body); got != want {
+			t.Errorf("stripMediaThumbnail(%q) = %q, want %q", body, got, want)
+		}
+	}
+	if got := aesgcmURLsInBody(stripMediaThumbnail(url + "\ndata:image/jpeg;base64,x")); len(got) != 1 || got[0] != url {
+		t.Errorf("attachments = %v, want the URL", got)
+	}
+}

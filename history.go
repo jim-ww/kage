@@ -85,7 +85,7 @@ func buildMessages(ctx context.Context, s *accountSession, chatAddr, chatName st
 		// unconditionally (not gated on Replytoidattr) since some peers'
 		// in-band quotes don't round-trip through our <reply/> parsing, and
 		// stripReplyQuote is a no-op on a body with no leading quote block.
-		pt = stripReplyQuote(pt)
+		pt = stripMediaThumbnail(stripReplyQuote(pt))
 		author := chatName
 		if row.Sent {
 			author = "me"
@@ -297,7 +297,7 @@ func resolveReplyQuote(ctx context.Context, s *accountSession, chatAddr, chatNam
 	if err != nil {
 		return "", ""
 	}
-	pt = stripReplyQuote(pt)
+	pt = stripMediaThumbnail(stripReplyQuote(pt))
 	author = chatName
 	if row.Sent {
 		author = "me"

@@ -1058,7 +1058,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 			ev.ReplyToID, ev.ReplaceID = content.ReplyToID, content.ReplaceID
 		}
 	}
-	body = stripReplyQuote(body)
+	body = stripMediaThumbnail(stripReplyQuote(body))
 	ev.OOBURLs = messageAttachments(ev.OOBURLs, body)
 
 	if ev.ReplaceID != "" {
@@ -1441,7 +1441,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 	case ev.Unreadable != "":
 		body, ev.OOBURLs, decryptFailed = unreadableBody(ev.Unreadable), nil, true
 	}
-	body = stripReplyQuote(body)
+	body = stripMediaThumbnail(stripReplyQuote(body))
 	ev.OOBURLs = messageAttachments(ev.OOBURLs, body)
 
 	if ev.ReplaceID != "" {

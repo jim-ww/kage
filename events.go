@@ -214,7 +214,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 	// An encrypted reply carries its quote in the text, which a <fallback>
 	// can't mark up in ciphertext. Stripped even without a reply element:
 	// some clients send the quote alone.
-	body = stripReplyQuote(body)
+	body = stripMediaThumbnail(stripReplyQuote(body))
 	oobURLs = messageAttachments(oobURLs, body)
 
 	from := peer // chats are keyed by bare JID (roster entries); From with a resource never matches
@@ -403,6 +403,22 @@ func stripReplyQuote(body string) string {
 		return body
 	}
 	return strings.Join(lines[i:], "\n")
+}
+
+// stripMediaThumbnail drops the JPEG thumbnail a shared encrypted file may
+// carry on the line after its aesgcm:// URL (XEP-0454 §4): not text to
+// show.
+func stripMediaThumbnail(body string) string {
+	trimmed := strings.TrimRight(body, "\n")
+	i := strings.LastIndex(trimmed, "\n")
+	if i < 0 || !strings.HasPrefix(trimmed[i+1:], "data:image/jpeg") {
+		return body
+	}
+	rest := trimmed[:i]
+	if !strings.HasPrefix(rest[strings.LastIndex(rest, "\n")+1:], "aesgcm://") {
+		return body
+	}
+	return rest
 }
 
 // messageAttachments is a message's files: those marked as such

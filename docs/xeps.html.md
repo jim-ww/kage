@@ -63,5 +63,5 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0428](https://xmpp.org/extensions/xep-0428.html) Fallback Indication | partial | Not audited yet. For reply quotes and retraction bodies. |
 | [XEP-0444](https://xmpp.org/extensions/xep-0444.html) Message Reactions | partial | Not audited yet. |
 | [XEP-0453](https://xmpp.org/extensions/xep-0453.html) DOAP usage in XMPP | partial | Not audited yet. This file. |
-| [XEP-0454](https://xmpp.org/extensions/xep-0454.html) OMEMO Media sharing | partial (0.1.0) | Files sent in encrypted chats, opened and saved decrypted, never as links. A thumbnail line after the URL isn't recognised yet. |
+| [XEP-0454](https://xmpp.org/extensions/xep-0454.html) OMEMO Media sharing | complete (0.1.0) | Files sent in encrypted chats, opened and saved decrypted, never as links; a thumbnail sent with one is left out. |
 | [XEP-0461](https://xmpp.org/extensions/xep-0461.html) Message Replies | partial | Not audited yet. |

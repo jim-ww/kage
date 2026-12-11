@@ -418,9 +418,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0454.html"/>
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.1.0</xmpp:version>
-        <xmpp:note>Files sent in encrypted chats, opened and saved decrypted, never as links. A thumbnail line after the URL isn't recognised yet.</xmpp:note>
+        <xmpp:note>Files sent in encrypted chats, opened and saved decrypted, never as links; a thumbnail sent with one is left out.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

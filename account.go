@@ -1682,7 +1682,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		return mamItemOutcome{}
 	}
 	// The in-band fallback quote some clients add to replies.
-	body = stripReplyQuote(body)
+	body = stripMediaThumbnail(stripReplyQuote(body))
 	oobURLs = messageAttachments(oobURLs, body)
 	sent := bareJID(am.From) == ownBare
 	quotedAuthor, quotedPreview := resolveReplyQuote(ctx, s, peerJID, name, am.ReplyToID)

@@ -12,8 +12,6 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
-- XEP-0454 0.1.0:
-  - §4 a body of an aesgcm URL and, on the next line, a JPEG data URI is a shared file; the data URI isn't shown as text
 - audit, in order:
   - encryption: 0373, 0163, 0060
   - messaging: 0085, 0184, 0308, 0424, 0428, 0426, 0444, 0461, 0066, 0363, 0393
