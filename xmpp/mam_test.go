@@ -204,3 +204,19 @@ func TestMAMFinCompleteDecode(t *testing.T) {
 		})
 	}
 }
+
+func TestDecodeMAMFinStable(t *testing.T) {
+	for raw, want := range map[string]bool{
+		`<iq xmlns="jabber:client" type="result" id="q"><fin xmlns="urn:xmpp:mam:2" stable="false"/></iq>`: true,
+		`<iq xmlns="jabber:client" type="result" id="q"><fin xmlns="urn:xmpp:mam:2" stable="true"/></iq>`:  false,
+		`<iq xmlns="jabber:client" type="result" id="q"><fin xmlns="urn:xmpp:mam:2"/></iq>`:                false,
+	} {
+		got, err := decodeMAMFin(xml.NewDecoder(strings.NewReader(raw)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Unstable != want {
+			t.Errorf("%s: unstable %v, want %v", raw, got.Unstable, want)
+		}
+	}
+}

@@ -182,6 +182,10 @@ type ArchivePage struct {
 	// after this page.
 	Complete bool
 
+	// Unstable is the <fin/> saying the page may still change (stable =
+	// "false", XEP-0313 §4.3.2): not to be kept as final until asked again.
+	Unstable bool
+
 	// Last is the page's RSM <last> id, to resume after - not the last
 	// item's, as filtered chat states and receipts occupy the archive too.
 	// "" for an empty page.
@@ -306,11 +310,13 @@ func decodeMAMFin(r xml.TokenReader) (ArchivePage, error) {
 	var resp struct {
 		Fin struct {
 			Complete bool   `xml:"complete,attr"`
+			Stable   string `xml:"stable,attr"`
 			Last     string `xml:"http://jabber.org/protocol/rsm set>last"`
 		} `xml:"urn:xmpp:mam:2 fin"`
 	}
 	if err := xml.NewTokenDecoder(r).Decode(&resp); err != nil {
 		return ArchivePage{}, fmt.Errorf("decoding mam fin: %w", err)
 	}
-	return ArchivePage{Complete: resp.Fin.Complete, Last: resp.Fin.Last}, nil
+	unstable := resp.Fin.Stable == "false" || resp.Fin.Stable == "0"
+	return ArchivePage{Complete: resp.Fin.Complete, Unstable: unstable, Last: resp.Fin.Last}, nil
 }

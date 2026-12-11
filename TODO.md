@@ -12,6 +12,9 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
+- XEP-0313 1.1.3:
+  - §4.1.4 include-groupchat false in queries of our own archive when the server has urn:xmpp:mam:2#groupchat-field: rooms are read from the rooms
+  - the account's archive asked only when our bare JID advertises urn:xmpp:mam:2
 - audit, in order:
   - archive and ids: 0313, 0059, 0359, 0334
   - encryption: 0384, 0454, 0373, 0163, 0060

@@ -1368,6 +1368,9 @@ func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int,
 
 	walk := &mamWalk{healed: make(map[omemolib.Device]bool), resync: resync}
 	stored := 0
+	// Once a page wasn't stable, no later cursor is kept either: it would
+	// skip past it.
+	unstableSeen := false
 
 	for page := 0; page < maxPages; page++ {
 		var newMsgs []ui.Message
@@ -1427,8 +1430,14 @@ func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int,
 		}
 		// Advanced even when no item got a messages row, or an undecryptable
 		// one would be retried on every sync. Also written when only the
-		// time changed, so a recovery walk isn't repeated.
-		if cursor != prev && !resync {
+		// time changed, so a recovery walk isn't repeated. Not past a page
+		// the server says may still change: the next sync asks again
+		// (XEP-0313 §4.3.2).
+		if res.Unstable && !unstableSeen {
+			slog.Debug("mam page not stable yet; cursor kept for the next sync", "jid", s.account.JID, "peer", peerJID)
+		}
+		unstableSeen = unstableSeen || res.Unstable
+		if cursor != prev && !resync && !unstableSeen {
 			if err := s.db.UpsertMamSyncCursor(ctx, storage.UpsertMamSyncCursorParams{
 				AccountJid: s.account.JID,
 				RosterJid:  peerJID,
