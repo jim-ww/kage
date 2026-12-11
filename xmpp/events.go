@@ -326,6 +326,11 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 			}
 		}
 
+		// A PEP service sends notifications from the owner's bare JID, and
+		// never as a carbon (XEP-0163 §4.3.1); anything else isn't one.
+		if msg.PubsubEvent != nil && (carbon || msg.From.Resourcepart() != "") {
+			return
+		}
 		if msg.PubsubEvent != nil && msg.PubsubEvent.Items != nil {
 			switch msg.PubsubEvent.Items.Node {
 			case omemoDevicesNode:

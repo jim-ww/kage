@@ -179,6 +179,23 @@ func TestBookmarksPushOnlyFromOwnAccount(t *testing.T) {
 	}
 }
 
+// TestPEPNotificationOnlyFromBareJID: a pubsub event from a full JID, or
+// inside a carbon, isn't a PEP notification (XEP-0163 §4.3.1).
+func TestPEPNotificationOnlyFromBareJID(t *testing.T) {
+	event := `<event xmlns="http://jabber.org/protocol/pubsub#event"><items node="urn:xmpp:avatar:metadata"><item id="x"/></items></event>`
+	if _, events := serveMessage(t, `<message xmlns="jabber:client" from="bob@example.test" to="alice@example.test/laptop">`+event+`</message>`); len(events) != 1 || events[0] != (AvatarChangedEvent{From: "bob@example.test"}) {
+		t.Errorf("from a bare JID: events = %+v", events)
+	}
+	if _, events := serveMessage(t, `<message xmlns="jabber:client" from="bob@example.test/phone" to="alice@example.test/laptop">`+event+`</message>`); len(events) != 0 {
+		t.Errorf("from a full JID: events = %+v", events)
+	}
+	carbon := `<message xmlns="jabber:client" from="alice@example.test" to="alice@example.test/laptop"><received xmlns="urn:xmpp:carbons:2"><forwarded xmlns="urn:xmpp:forward:0">` +
+		`<message xmlns="jabber:client" from="bob@example.test" to="alice@example.test/phone">` + event + `</message></forwarded></received></message>`
+	if _, events := serveMessage(t, carbon); len(events) != 0 {
+		t.Errorf("in a carbon: events = %+v", events)
+	}
+}
+
 // TestGroupchatSend checks a message to a room goes as groupchat, asking
 // for no receipt and carrying no chat state, and a reply in it names the
 // replied-to occupant.
