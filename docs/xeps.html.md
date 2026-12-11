@@ -26,7 +26,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0115](https://xmpp.org/extensions/xep-0115.html) Entity Capabilities | partial | Not audited yet. Our caps are sent; peers' caps are parsed but not used. |
 | [XEP-0147](https://xmpp.org/extensions/xep-0147.html) XMPP URI Scheme Query Components | partial | Not audited yet. xmpp: URIs accepted in the join room and add contact forms. |
 | [XEP-0163](https://xmpp.org/extensions/xep-0163.html) Personal Eventing Protocol | partial | Not audited yet. |
-| [XEP-0166](https://xmpp.org/extensions/xep-0166.html) Jingle | partial | Audited for calls, version not recorded. RTP sessions over ICE-UDP; content-modify is declined. |
+| [XEP-0166](https://xmpp.org/extensions/xep-0166.html) Jingle | partial (1.1.2) | RTP sessions over ICE-UDP only; content-modify is declined with feature-not-implemented; redirects aren't followed. |
 | [XEP-0167](https://xmpp.org/extensions/xep-0167.html) Jingle RTP Sessions | partial | Audited for calls, version not recorded. Audio and video; ringing, active, mute and unmute session-info. |
 | [XEP-0176](https://xmpp.org/extensions/xep-0176.html) Jingle ICE-UDP Transport Method | partial | Audited for calls, version not recorded. |
 | [XEP-0184](https://xmpp.org/extensions/xep-0184.html) Message Delivery Receipts | partial | Not audited yet. Requested on content messages; answered only to our own account and contacts who see our presence. |
