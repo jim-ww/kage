@@ -442,14 +442,14 @@ func resolvePeerKey(ctx context.Context, s *accountSession, peerJID string) stri
 // their PEP nodes (XEP-0373) and imports it into the local keyring.
 func discoverPeerKey(ctx context.Context, s *accountSession, peerJID string) (string, error) {
 	client := s.client.Load()
-	fprs, err := client.FetchOpenPGPFingerprints(ctx, peerJID)
+	keys, err := client.FetchOpenPGPKeyMetadata(ctx, peerJID)
 	if err != nil {
 		return "", err
 	}
-	if len(fprs) == 0 {
+	if len(keys) == 0 {
 		return "", fmt.Errorf("no key published")
 	}
-	fpr := fprs[0]
+	fpr := keys[0].Fingerprint
 
 	keyData, err := client.FetchOpenPGPKey(ctx, peerJID, fpr)
 	if err != nil {

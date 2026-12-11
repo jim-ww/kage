@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
+	"time"
 
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp/form"
@@ -22,40 +24,77 @@ const (
 	pepOpenPGPNS     = "urn:xmpp:openpgp:0"
 	pepMetadataNode  = "urn:xmpp:openpgp:0:public-keys"
 	pepKeyNodePrefix = "urn:xmpp:openpgp:0:public-keys:"
-	pepPublishItemID = "current"
 )
 
+// openPGPNodeOptions are the key nodes' configuration: readable by anyone
+// (XEP-0373 §4.1, §4.2), notifications without the key (§4.5), the last
+// item sent only to a new subscriber (§6.2).
+var openPGPNodeOptions = []nodeOption{
+	{"pubsub#access_model", "open"},
+	{"pubsub#deliver_payloads", "false"},
+	{"pubsub#send_last_published_item", "on_sub"},
+}
+
+// OpenPGPKeyMetadata is one key an account announces (XEP-0373 §4.2).
+type OpenPGPKeyMetadata struct {
+	// Fingerprint is its v4 fingerprint, upper case hex.
+	Fingerprint string
+	// Date is when it was published or updated.
+	Date time.Time
+}
+
 // PublishOpenPGPKey publishes fingerprint's raw key data (as returned by
-// gpg.Export — not armored) to our own PEP nodes: the key itself, and the
-// metadata node advertising its fingerprint so contacts can discover it.
+// gpg.Export — not armored) to our own PEP nodes: the key itself, then
+// the metadata node with its fingerprint added to the keys already
+// announced there (XEP-0373 §4.1, §4.2).
 func (c *Client) PublishOpenPGPKey(ctx context.Context, fingerprint string, keyData []byte) error {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
-	keyElem := xmlstream.Wrap(
-		xmlstream.Wrap(
-			xmlstream.Token(xml.CharData(base64.StdEncoding.EncodeToString(keyData))),
-			xml.StartElement{Name: xml.Name{Space: pepOpenPGPNS, Local: "data"}},
-		),
-		xml.StartElement{Name: xml.Name{Space: pepOpenPGPNS, Local: "pubkey"}},
-	)
-	keyNode := pepKeyNodePrefix + fingerprint
-	if _, err := pubsub.Publish(ctx, c.session, keyNode, pepPublishItemID, keyElem); err != nil {
+	fingerprint = strings.ToUpper(fingerprint)
+	now := time.Now().UTC()
+	keyElem := func() xml.TokenReader {
+		return xmlstream.Wrap(
+			xmlstream.Wrap(
+				xmlstream.Token(xml.CharData(base64.StdEncoding.EncodeToString(keyData))),
+				xml.StartElement{Name: xml.Name{Space: pepOpenPGPNS, Local: "data"}},
+			),
+			xml.StartElement{Name: xml.Name{Space: pepOpenPGPNS, Local: "pubkey"}},
+		)
+	}
+	if err := c.publishWithOptions(ctx, pepKeyNodePrefix+fingerprint, now.Format(time.RFC3339), keyElem, openPGPNodeOptions...); err != nil {
 		return fmt.Errorf("publishing key node: %w", err)
 	}
-	c.makeNodeOpen(ctx, keyNode)
 
-	metaElem := xmlstream.Wrap(
-		xmlstream.Wrap(nil, xml.StartElement{
-			Name: xml.Name{Space: pepOpenPGPNS, Local: "pubkey-metadata"},
-			Attr: []xml.Attr{{Name: xml.Name{Local: "v4-fingerprint"}, Value: fingerprint}},
-		}),
-		xml.StartElement{Name: xml.Name{Space: pepOpenPGPNS, Local: "public-keys-list"}},
-	)
-	if _, err := pubsub.Publish(ctx, c.session, pepMetadataNode, pepPublishItemID, metaElem); err != nil {
+	announced, err := c.FetchOpenPGPKeyMetadata(ctx, c.JID.Bare().String())
+	var se stanza.Error
+	if err != nil && !(errors.As(err, &se) && se.Condition == stanza.ItemNotFound) {
+		return fmt.Errorf("fetching announced keys: %w", err)
+	}
+	keys := []OpenPGPKeyMetadata{{Fingerprint: fingerprint, Date: now}}
+	for _, k := range announced {
+		if k.Fingerprint != fingerprint {
+			keys = append(keys, k)
+		}
+	}
+	if err := c.publishWithOptions(ctx, pepMetadataNode, "current", func() xml.TokenReader { return openPGPMetadataTokens(keys) }, openPGPNodeOptions...); err != nil {
 		return fmt.Errorf("publishing metadata node: %w", err)
 	}
-	c.makeNodeOpen(ctx, pepMetadataNode)
 	return nil
+}
+
+// openPGPMetadataTokens is a <public-keys-list/> announcing keys.
+func openPGPMetadataTokens(keys []OpenPGPKeyMetadata) xml.TokenReader {
+	var items []xml.TokenReader
+	for _, k := range keys {
+		items = append(items, xmlstream.Wrap(nil, xml.StartElement{
+			Name: xml.Name{Space: pepOpenPGPNS, Local: "pubkey-metadata"},
+			Attr: []xml.Attr{
+				{Name: xml.Name{Local: "v4-fingerprint"}, Value: k.Fingerprint},
+				{Name: xml.Name{Local: "date"}, Value: k.Date.UTC().Format(time.RFC3339)},
+			},
+		}))
+	}
+	return xmlstream.Wrap(xmlstream.MultiReader(items...), xml.StartElement{Name: xml.Name{Space: pepOpenPGPNS, Local: "public-keys-list"}})
 }
 
 // makeNodeOpen reconfigures a PEP node's access model to "open" — the whole
@@ -141,6 +180,7 @@ type pubkeyMetadataList struct {
 
 type pubkeyMetadata struct {
 	Fingerprint string `xml:"v4-fingerprint,attr"`
+	Date        string `xml:"date,attr"`
 }
 
 type pubkeyElem struct {
@@ -148,10 +188,9 @@ type pubkeyElem struct {
 	Data    string   `xml:"urn:xmpp:openpgp:0 data"`
 }
 
-// FetchOpenPGPFingerprints queries peerJID's PEP metadata node for the
-// fingerprints of the OpenPGP keys they've published, most-recently-added
-// first (per the node's own item order).
-func (c *Client) FetchOpenPGPFingerprints(ctx context.Context, peerJID string) ([]string, error) {
+// FetchOpenPGPKeyMetadata is the keys peerJID announces on their metadata
+// node (XEP-0373 §4.3), each fingerprint once.
+func (c *Client) FetchOpenPGPKeyMetadata(ctx context.Context, peerJID string) ([]OpenPGPKeyMetadata, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
 	peer, err := jid.Parse(peerJID)
@@ -159,10 +198,11 @@ func (c *Client) FetchOpenPGPFingerprints(ctx context.Context, peerJID string) (
 		return nil, fmt.Errorf("parsing peer jid %q: %w", peerJID, err)
 	}
 
-	iter := pubsub.FetchIQ(ctx, stanza.IQ{To: peer}, c.session, pubsub.Query{Node: pepMetadataNode})
+	iter := pubsub.FetchIQ(ctx, stanza.IQ{To: peer}, c.session, pubsub.Query{Node: pepMetadataNode, MaxItems: 1})
 	defer iter.Close()
 
-	var fprs []string
+	var keys []OpenPGPKeyMetadata
+	seen := map[string]bool{}
 	for iter.Next() {
 		_, r := iter.Item()
 		var meta pubkeyMetadataList
@@ -170,19 +210,23 @@ func (c *Client) FetchOpenPGPFingerprints(ctx context.Context, peerJID string) (
 			continue
 		}
 		for _, k := range meta.Keys {
-			if k.Fingerprint != "" {
-				fprs = append(fprs, k.Fingerprint)
+			fpr := strings.ToUpper(k.Fingerprint)
+			if fpr == "" || seen[fpr] {
+				continue
 			}
+			seen[fpr] = true
+			date, _ := time.Parse(time.RFC3339, k.Date)
+			keys = append(keys, OpenPGPKeyMetadata{Fingerprint: fpr, Date: date})
 		}
 	}
 	if err := iter.Err(); err != nil {
 		return nil, fmt.Errorf("fetching openpgp metadata for %s: %w", peerJID, err)
 	}
-	return fprs, nil
+	return keys, nil
 }
 
 // FetchOpenPGPKey fetches the raw (decoded, not armored) OpenPGP public key
-// data for the given fingerprint from peerJID's PEP key node.
+// for fingerprint from peerJID's key node: its newest item (XEP-0373 §4.4).
 func (c *Client) FetchOpenPGPKey(ctx context.Context, peerJID, fingerprint string) ([]byte, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
@@ -191,7 +235,7 @@ func (c *Client) FetchOpenPGPKey(ctx context.Context, peerJID, fingerprint strin
 		return nil, fmt.Errorf("parsing peer jid %q: %w", peerJID, err)
 	}
 
-	iter := pubsub.FetchIQ(ctx, stanza.IQ{To: peer}, c.session, pubsub.Query{Node: pepKeyNodePrefix + fingerprint})
+	iter := pubsub.FetchIQ(ctx, stanza.IQ{To: peer}, c.session, pubsub.Query{Node: pepKeyNodePrefix + fingerprint, MaxItems: 1})
 	defer iter.Close()
 
 	if !iter.Next() {
@@ -205,7 +249,7 @@ func (c *Client) FetchOpenPGPKey(ctx context.Context, peerJID, fingerprint strin
 	if err := xml.NewTokenDecoder(r).Decode(&key); err != nil {
 		return nil, fmt.Errorf("decoding openpgp key from %s: %w", peerJID, err)
 	}
-	data, err := base64.StdEncoding.DecodeString(key.Data)
+	data, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(key.Data), ""))
 	if err != nil {
 		return nil, fmt.Errorf("decoding base64 key data from %s: %w", peerJID, err)
 	}
