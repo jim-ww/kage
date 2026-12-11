@@ -1164,7 +1164,8 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		quoteLen = utf8.RuneCountInString(quote)
 	}
 
-	wireBody := plaintext
+	// Send quotes what a plain reply replies to itself.
+	wireBody := body
 	sendOpts := xmpp.SendOptions{
 		ReplaceID:    opts.ReplaceID,
 		ReplyToID:    opts.ReplyToID,

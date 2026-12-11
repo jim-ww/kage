@@ -121,13 +121,22 @@ func TestGroupChatLive(t *testing.T) {
 		return len(r) == 1 && r[0].Emoji == "👍" && r[0].Count == 1 && !r[0].Mine
 	})
 
-	if _, err := bobA.Send(0, room, "hi alice", ui.SendOptions{}); err != nil {
+	// Bob replies to it, quoting it once (XEP-0461 §3.1).
+	if _, err := bobA.Send(0, room, "hi alice", ui.SendOptions{ReplyToID: bobsCopy, QuotedAuthor: "alice", QuotedBody: "hello room"}); err != nil {
 		t.Fatalf("bob sending: %v", err)
 	}
-	eventually(t, 5*time.Second, "alice getting bob's message", func() bool {
+	eventually(t, 5*time.Second, "alice getting bob's reply", func() bool {
 		hist := loadHistory(ctx, alice, room, room)
-		return len(hist) == 2 && hist[1].Author == "bob"
+		return len(hist) == 2 && hist[1].Author == "bob" && hist[1].ReplyToID == id
 	})
+	// As another client reads it: kage would hide a second quote anyway.
+	page, err := alice.client.Load().FetchRoomArchive(ctx, room, "", 10)
+	if err != nil {
+		t.Fatalf("fetching the room's archive: %v", err)
+	}
+	if n := len(page.Items); n == 0 || page.Items[n-1].Body != "hi alice" {
+		t.Errorf("bob's reply in the room's archive: %+v", page.Items)
+	}
 
 	// Privately, to bob alone: his chat with alice in the room, not the
 	// room's.
