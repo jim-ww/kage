@@ -221,3 +221,37 @@ func TestEditShowsHint(t *testing.T) {
 		t.Fatalf("hint after cancel = %q", hint)
 	}
 }
+
+// TestEditOfReplyKeepsReply checks the correction of a reply is sent as
+// the reply again, quote and all (XEP-0308 §5), from the snapshot when the
+// replied-to message isn't loaded.
+func TestEditOfReplyKeepsReply(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		replyTo    string
+		wantAuthor string
+		wantBody   string
+	}{
+		{"loaded target", "b", "Bob", "two"},
+		{"target gone", "gone", "Carol", "old words"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sender := &fakeFileSender{}
+			m := newEditTestModel(t, sender)
+			mine := &m.accounts[0].Messages[0][2]
+			mine.ReplyToID, mine.QuotedAuthor, mine.QuotedPreview = tc.replyTo, "Carol", "old words"
+
+			_ = m.actionEditMessage()
+			m.input.SetValue("hello")
+			_ = m.sendCurrentInput()
+
+			if len(sender.sendCalls) != 1 {
+				t.Fatalf("send calls = %#v", sender.sendCalls)
+			}
+			opts := sender.sendCalls[0].opts
+			if opts.ReplaceID != "mine" || opts.ReplyToID != tc.replyTo || opts.QuotedAuthor != tc.wantAuthor || opts.QuotedBody != tc.wantBody {
+				t.Errorf("opts = %+v, want a correction of mine replying to %s, quoting %s: %q", opts, tc.replyTo, tc.wantAuthor, tc.wantBody)
+			}
+		})
+	}
+}

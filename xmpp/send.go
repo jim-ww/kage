@@ -108,9 +108,15 @@ func newMessage(to, body string, opts SendOptions) (messageBody, error) {
 		// Its body is fallback only, which a server may well not archive
 		// (XEP-0424 §3).
 		msg.Store = &struct{}{}
-	case opts.ReplaceID != "":
-		msg.Replace = &replaceElem{ID: opts.ReplaceID}
-	case opts.ReplyToID != "":
+	case opts.ReplaceID != "" || opts.ReplyToID != "":
+		// A correction is the whole message again, a reply's <reply/>
+		// and quote included (XEP-0308 §5).
+		if opts.ReplaceID != "" {
+			msg.Replace = &replaceElem{ID: opts.ReplaceID}
+		}
+		if opts.ReplyToID == "" {
+			break
+		}
 		quote := BuildFallbackQuote(opts.QuotedAuthor, opts.QuotedBody)
 		end := utf8.RuneCountInString(quote) // code points, not bytes - see stripReplyFallback
 		msg.Body = quote + body

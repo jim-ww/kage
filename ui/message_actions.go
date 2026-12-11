@@ -119,9 +119,13 @@ func (m *Model) sendCurrentInput() tea.Cmd {
 			}
 
 			if chat, ok := m.currentChat(); ok && chat.Address != "" && msgs[editIdx].ID != "" {
-				_, err := m.daemon.Send(m.currentAccount, chat.Address, text, SendOptions{
-					ReplaceID: msgs[editIdx].ID,
-				})
+				// The whole message again, the reply it is included.
+				opts := replySendOptions(msgs, msgs[editIdx].ReplyToID)
+				if opts.ReplyToID != "" && opts.QuotedAuthor == "" {
+					opts.QuotedAuthor, opts.QuotedBody = msgs[editIdx].QuotedAuthor, msgs[editIdx].QuotedPreview
+				}
+				opts.ReplaceID = msgs[editIdx].ID
+				_, err := m.daemon.Send(m.currentAccount, chat.Address, text, opts)
 				if err != nil {
 					cmds = append(cmds, m.showNotification("edit not delivered: "+err.Error()))
 				}
