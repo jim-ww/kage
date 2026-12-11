@@ -22,13 +22,13 @@ Pick the microphone and speakers from the call menu, under *Audio devices*; kage
 
 Calls go directly between the two of you when they can: the two sides try every route they find. To find routes through home routers, kage asks a STUN server how you're seen from outside. Between two strict networks, such as some mobile or office ones, no direct route works, and the call goes through a relay, a TURN server.
 
-kage uses the STUN and TURN servers your XMPP server offers (XEP-0215), as other XMPP clients do. Most public servers offer them; if yours doesn't, a call may ring and never connect. You can add your own with [`ice_servers.url`](https://jim-ww.github.io/kage/config.html.md#ice_servers.url), [`ice_servers.username`](https://jim-ww.github.io/kage/config.html.md#ice_servers.username) and [`ice_servers.password`](https://jim-ww.github.io/kage/config.html.md#ice_servers.password):
+kage uses the STUN and TURN servers your XMPP server offers (XEP-0215), as other XMPP clients do. Most public servers offer them; if yours doesn't, a call may ring and never connect. You can add your own with [`ice_servers.url`](https://jim-ww.github.io/kage/config.html.md#ice_servers.url), [`ice_servers.username`](https://jim-ww.github.io/kage/config.html.md#ice_servers.username) and [`ice_servers.password_cmd`](https://jim-ww.github.io/kage/config.html.md#ice_servers.password_cmd), a command printing the password, run as each call starts (or [`ice_servers.password`](https://jim-ww.github.io/kage/config.html.md#ice_servers.password), written in the file):
 
 ```
 [[ice_servers]]
 url = "turn:turn.example.org:3478"
 username = "me"
-password = "secret"
+password_cmd = "pass show turn"
 ```
 
 Without any, kage offers only your own addresses, which works on the same network.

@@ -22,7 +22,7 @@ const iceDiscoveryTimeout = 5 * time.Second
 // offers (XEP-0215). Asked per call, since a TURN service's credentials
 // expire.
 func (c *callSession) iceServers(ctx context.Context) []webrtc.ICEServer {
-	servers := configuredICEServers()
+	servers := iceServersFromConfig(configuredICEServers())
 	ctx, cancel := context.WithTimeout(ctx, iceDiscoveryTimeout)
 	defer cancel()
 	svcs, err := c.client.ICEServices(ctx)
@@ -36,11 +36,17 @@ func (c *callSession) iceServers(ctx context.Context) []webrtc.ICEServer {
 	return servers
 }
 
-// iceServersFromConfig is config.toml's ice_servers as pion takes them.
+// iceServersFromConfig is config.toml's ice_servers as pion takes them,
+// their password_cmds run now; one whose command fails is left out.
 func iceServersFromConfig(servers []config.ICEServer) []webrtc.ICEServer {
 	out := make([]webrtc.ICEServer, 0, len(servers))
 	for _, s := range servers {
-		out = append(out, iceServer(s.URL, s.Username, s.Password))
+		password, err := s.ResolvePassword()
+		if err != nil {
+			slog.Warn("call: leaving out an ICE server", "url", s.URL, "err", err)
+			continue
+		}
+		out = append(out, iceServer(s.URL, s.Username, password))
 	}
 	return out
 }

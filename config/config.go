@@ -222,7 +222,11 @@ type ICEServer struct {
 	URL string `toml:"url"`
 	// Username is the TURN server's user name.
 	Username string `toml:"username,omitempty"`
-	// Password is the TURN server's password.
+	// PasswordCmd is a shell command printing the TURN server's password,
+	// run as each call starts.
+	PasswordCmd string `toml:"password_cmd,omitempty"`
+	// Password is the TURN server's password, in plain text: prefer
+	// password_cmd.
 	Password string `toml:"password,omitempty"`
 }
 

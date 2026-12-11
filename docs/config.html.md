@@ -336,11 +336,17 @@ string
 
 The TURN server's user name.
 
+### `password_cmd`
+
+string
+
+A shell command printing the TURN server's password, run as each call starts.
+
 ### `password`
 
 string
 
-The TURN server's password.
+The TURN server's password, in plain text: prefer password_cmd.
 
 ## [storage]
 

@@ -229,7 +229,11 @@ password_cmd = "pass show xmpp/user"
 # The TURN server's user name.
 # username = ""
 
-# The TURN server's password.
+# A shell command printing the TURN server's password, run as each call
+# starts.
+# password_cmd = ""
+
+# The TURN server's password, in plain text: prefer password_cmd.
 # password = ""
 
 

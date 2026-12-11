@@ -18,7 +18,6 @@ import (
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
-	"github.com/pion/webrtc/v4"
 )
 
 // chatStatesEnabled mirrors !cfg.ChatStatesDisabled for the chat states
@@ -123,12 +122,11 @@ func currentVideoArgs() cmdline.Args {
 	return nil
 }
 
-// iceServers mirrors cfg.ICEServers, as pion takes them, for a call's
-// peer connection (callsession.go's iceServers) - same reasoning as
-// videoQuality above.
-var iceServers atomic.Pointer[[]webrtc.ICEServer]
+// iceServers mirrors cfg.ICEServers for a call's peer connection
+// (ice_servers.go) - same reasoning as videoQuality above.
+var iceServers atomic.Pointer[[]config.ICEServer]
 
-func configuredICEServers() []webrtc.ICEServer {
+func configuredICEServers() []config.ICEServer {
 	if s := iceServers.Load(); s != nil {
 		return *s
 	}
@@ -429,8 +427,7 @@ func applyConfig(cfg config.Config) {
 	if args, err := cmdline.Parse(cfg.VideoArgs); err == nil {
 		videoArgs.Store(&args)
 	}
-	servers := iceServersFromConfig(cfg.ICEServers)
-	iceServers.Store(&servers)
+	iceServers.Store(&cfg.ICEServers)
 	setAudioDevices(cfg.State.AudioInput, cfg.State.AudioOutput)
 	desktopAudioEnabled.Store(!cfg.State.ScreenShareAudioDisabled)
 	desktopAudioVolume.Store(int32(clampDesktopAudioVolume(cfg.State.ScreenShareAudioVolume)))

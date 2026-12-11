@@ -460,9 +460,16 @@ TURN server reached over TCP.
 <p>The TURN server&apos;s user name.
 
 </div>
+<div class="opt" id="ice_servers.password_cmd">
+<div class="opt-head"><a href="#ice_servers.password_cmd">password_cmd</a><span class="meta">string</span></div>
+<p>A shell command printing the TURN server&apos;s password,
+run as each call starts.
+
+</div>
 <div class="opt" id="ice_servers.password">
 <div class="opt-head"><a href="#ice_servers.password">password</a><span class="meta">string</span></div>
-<p>The TURN server&apos;s password.
+<p>The TURN server&apos;s password, in plain text: prefer
+password_cmd.
 
 </div>
 </div>
