@@ -740,7 +740,7 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 		return fail("not encrypted for this device")
 	case err != nil:
 		slog.Warn("decrypting room message", "room", room, "from", ev.From, "sender", sender, "err", err)
-		if errors.Is(err, omemolib.ErrUnknownSession) || errors.Is(err, omemolib.ErrPreKeyNotFound) {
+		if errors.Is(err, omemolib.ErrUnknownSession) {
 			healBrokenSession(ctx, s, mgr, protocol, enc.Sender, sender)
 		}
 		return fail(err.Error())

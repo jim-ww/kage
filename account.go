@@ -1649,7 +1649,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			slog.Warn("mam: decrypting omemo message failed", "jid", s.account.JID, "peer", peerJID, "archive_id", am.ArchiveID, "from", am.From, "sent_at", am.SentAt, "err", err)
 			body = "[message could not be decrypted: " + err.Error() + "]"
 			decryptFailed = true
-			if (errors.Is(err, omemolib.ErrUnknownSession) || errors.Is(err, omemolib.ErrPreKeyNotFound)) && !walk.resync && !walk.healed[enc.Sender] {
+			if errors.Is(err, omemolib.ErrUnknownSession) && !walk.resync && !walk.healed[enc.Sender] {
 				// As handleIncomingMessage does, once per device per sync.
 				walk.healed[enc.Sender] = true
 				healBrokenSession(ctx, s, mgr, protocol, enc.Sender, bareJID(am.From))

@@ -17,9 +17,8 @@ import (
 
 // TestHealBrokenSessionResyncsStaleDeviceCache is a live-server regression
 // test for a bug in healBrokenSession (events.go): its recovery reply for
-// ErrUnknownSession/ErrPreKeyNotFound (e.g. "consume prekey N: ... sql: no
-// rows in result set", from a peer retrying a session build against a
-// one-time prekey we already consumed) only reaches devices already in the
+// ErrUnknownSession (a message on a session we don't have) only reaches
+// devices already in the
 // manager's *cached* device list for that peer, via
 // EncryptKeyTransport -> recipientDevices -> devicesFor, which only
 // self-refreshes when that cache is completely empty. If the one device

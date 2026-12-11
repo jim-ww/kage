@@ -165,9 +165,10 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			slog.Warn("decrypting omemo message failed", "from", msgEv.From, "err", err)
 			body = "[message could not be decrypted: " + err.Error() + "]"
 			decryptFailed = true
-			if errors.Is(err, omemolib.ErrUnknownSession) || errors.Is(err, omemolib.ErrPreKeyNotFound) {
+			if errors.Is(err, omemolib.ErrUnknownSession) {
 				// This message is lost, but the sender would keep sending on
-				// the broken session: rebuild it, as Conversations does.
+				// a session we don't have: build one (XEP-0384 §6). Any other
+				// failure is left to the user to reset (§8).
 				healBrokenSession(ctx, s, mgr, protocol, enc.Sender, bareJID(msgEv.From))
 			}
 		} else if pt == nil {
@@ -341,7 +342,7 @@ func shouldNotify(accountJID, from string, decryptFailed, outgoing bool) bool {
 	return notifyEnabled.Load() && !decryptFailed && !chatIsFocused && !muted && !outgoing
 }
 
-// healBrokenSession rebuilds a broken OMEMO session with sender, typically
+// healBrokenSession builds a new OMEMO session with sender, typically
 // after we lost ours while sender still uses it, and tells sender with a
 // key-transport message: it can't learn otherwise. Best-effort.
 func healBrokenSession(ctx context.Context, s *accountSession, mgr *omemolib.Manager, protocol omemolib.Protocol, sender omemolib.Device, peerBareJID string) {
