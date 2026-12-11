@@ -1,10 +1,13 @@
 package xmpp
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp/bookmarks"
@@ -56,7 +59,8 @@ func (c *Client) Bookmarks(ctx context.Context) ([]Bookmark, error) {
 	return out, nil
 }
 
-// PublishBookmark adds or updates b, its node private to us (XEP-0402 §3.2).
+// PublishBookmark adds or updates b, its node private to us (XEP-0402 §3.2),
+// keeping the extensions other clients gave it (§3.4).
 func (c *Client) PublishBookmark(ctx context.Context, b Bookmark) error {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
@@ -67,7 +71,8 @@ func (c *Client) PublishBookmark(ctx context.Context, b Bookmark) error {
 	if err := c.requirePEP(ctx); err != nil {
 		return err
 	}
-	item := bookmarks.Channel{JID: room.Bare(), Name: b.Name, Nick: b.Nick, Password: b.Password, Autojoin: b.Autojoin}
+	item := bookmarks.Channel{JID: room.Bare(), Name: b.Name, Nick: b.Nick, Password: b.Password, Autojoin: b.Autojoin,
+		Extensions: c.bookmarkExtensions(ctx, room.Bare())}
 	publish := xmlstream.Wrap(
 		xmlstream.Wrap(item.TokenReader(), xml.StartElement{
 			Name: xml.Name{Local: "item"},
@@ -95,6 +100,71 @@ func (c *Client) PublishBookmark(ctx context.Context, b Bookmark) error {
 		xmlstream.MultiReader(publish, options),
 		xml.StartElement{Name: xml.Name{Space: pubsub.NS, Local: "pubsub"}},
 	), stanza.IQ{Type: stanza.SetIQ}, nil)
+}
+
+// bookmarkExtensions is what room's bookmark has in <extensions/>, nil
+// when there's none or it can't be fetched.
+func (c *Client) bookmarkExtensions(ctx context.Context, room jid.JID) []byte {
+	// pubsub.Query.Item puts the id on <items/>, not on an <item/> in it.
+	query := xmlstream.Wrap(
+		xmlstream.Wrap(
+			xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Local: "item"}, Attr: []xml.Attr{{Name: xml.Name{Local: "id"}, Value: room.String()}}}),
+			xml.StartElement{Name: xml.Name{Local: "items"}, Attr: []xml.Attr{{Name: xml.Name{Local: "node"}, Value: bookmarks.NS}}},
+		),
+		xml.StartElement{Name: xml.Name{Space: pubsub.NS, Local: "pubsub"}},
+	)
+	var resp struct {
+		Items []struct {
+			ID         string   `xml:"id,attr"`
+			Extensions innerXML `xml:"urn:xmpp:bookmarks:1 conference>extensions"`
+		} `xml:"items>item"`
+	}
+	if err := c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.GetIQ}, &resp); err != nil {
+		slog.Debug("reading a bookmark's extensions", "room", room.String(), "err", err)
+		return nil
+	}
+	for _, it := range resp.Items {
+		if it.ID == room.String() {
+			return it.Extensions
+		}
+	}
+	return nil
+}
+
+// innerXML is an element's content re-encoded: xml's ",innerxml" is left
+// empty decoding from a token stream, as a session does.
+type innerXML []byte
+
+func (x *innerXML) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	var buf bytes.Buffer
+	e := xml.NewEncoder(&buf)
+	for depth := 0; ; {
+		tok, err := d.Token()
+		if err != nil {
+			return err
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			depth++
+			// The encoder declares the namespace itself.
+			t.Attr = slices.DeleteFunc(slices.Clone(t.Attr), func(a xml.Attr) bool {
+				return a.Name.Space == "" && a.Name.Local == "xmlns"
+			})
+			tok = t
+		case xml.EndElement:
+			if depth == 0 {
+				if err := e.Flush(); err != nil {
+					return err
+				}
+				*x = buf.Bytes()
+				return nil
+			}
+			depth--
+		}
+		if err := e.EncodeToken(tok); err != nil {
+			return err
+		}
+	}
 }
 
 // RemoveBookmark retracts room's bookmark.
