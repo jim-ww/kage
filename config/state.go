@@ -62,6 +62,12 @@ type State struct {
 	// incoming messages don't raise a desktop notification. They still
 	// count as unread. Persisted here for the same reason HiddenChats is.
 	MutedChats map[string][]string `toml:"muted_chats,omitempty"`
+	// LocallyBlockedChats lists, per account JID, the bare JIDs of
+	// contacts blocked by kage itself, on a server that can't block
+	// (XEP-0191): what they send is dropped here, but still reaches the
+	// account's other clients, and they still see our presence. Persisted
+	// here for the same reason HiddenChats is.
+	LocallyBlockedChats map[string][]string `toml:"locally_blocked_chats,omitempty"`
 	// AccountStatuses is JID -> configured presence ("", "chat", "away",
 	// "xa", "dnd", "offline"), persisted immediately whenever changed from
 	// the UI so a restart comes back up in the same status. Keyed

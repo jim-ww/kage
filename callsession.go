@@ -1214,7 +1214,7 @@ func (s *accountSession) jingleVerdict(from string, jingle xmpp.JingleIQ) xmpp.J
 	c := s.currentCall()
 	if c == nil || c.sid != jingle.SID {
 		if jingle.Action == xmpp.JingleActionSessionInitiate {
-			if !s.seesOurPresence(bareJID(from)) {
+			if !s.seesOurPresence(bareJID(from)) || localBlocks.has(s.account.JID, bareJID(from)) {
 				return xmpp.JingleServiceUnavailable
 			}
 			return xmpp.JingleOK

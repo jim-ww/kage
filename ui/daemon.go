@@ -77,8 +77,9 @@ type Daemon interface {
 	// allowed, or denied. Network I/O, run as a tea.Cmd. Returns
 	// SubscriptionAnsweredMsg.
 	AnswerSubscription(accountIdx int, address string, allow bool) tea.Msg
-	// SetBlocked blocks or unblocks a contact on the server (XEP-0191);
-	// network I/O, run as a tea.Cmd. Returns BlockedSetMsg.
+	// SetBlocked blocks or unblocks a contact on the server (XEP-0191),
+	// or in kage alone where the server can't; network I/O, run as a
+	// tea.Cmd. Returns BlockedSetMsg.
 	SetBlocked(accountIdx int, address string, blocked bool) tea.Msg
 	// JoinRoom enters a group chat (XEP-0045) as nick, bookmarking it
 	// (XEP-0402); slow, run as a tea.Cmd. Returns RoomJoinedMsg once the

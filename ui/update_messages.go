@@ -1122,6 +1122,9 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		if msg.Err != nil {
 			return m, m.showNotification(doing + msg.Address + ": " + msg.Err.Error()), true
 		}
+		if msg.Locally && msg.Blocked {
+			return m, m.showNotification(done + msg.Address + " in kage only: the server can't block, so other clients still get their messages"), true
+		}
 		return m, m.showNotification(done + msg.Address), true
 
 	case SubscriptionAnsweredMsg:

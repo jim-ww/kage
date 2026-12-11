@@ -109,7 +109,7 @@ func (m *Model) actionToggleBlockChat() tea.Cmd {
 	set := func(blocked bool) tea.Cmd {
 		return func() tea.Msg { return d.SetBlocked(accountIdx, address, blocked) }
 	}
-	if chat.Blocked {
+	if chat.Blocked || chat.BlockedLocally {
 		return set(false)
 	}
 	return m.confirm("Block "+address+"?", "Nothing from them reaches any of your devices, and they see you offline.",

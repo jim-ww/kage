@@ -195,7 +195,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0191.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.3</xmpp:version>
-        <xmpp:note>A contact is blocked or unblocked from their chat; changes made on other devices are shown. Only whole addresses are blocked.</xmpp:note>
+        <xmpp:note>A contact is blocked or unblocked from their chat; changes made on other devices are shown. Only whole addresses are blocked. On a server without it, kage blocks them itself, shown apart: what they send is dropped by kage only, and they still see our presence.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

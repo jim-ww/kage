@@ -207,8 +207,8 @@ func (c *ipcClient) RemoveContact(accountIdx int, address string) tea.Msg {
 }
 
 func (c *ipcClient) SetBlocked(accountIdx int, address string, blocked bool) tea.Msg {
-	_, err := do(c.conn, setBlockedReq{AccountIdx: accountIdx, Address: address, Blocked: blocked})
-	return ui.BlockedSetMsg{AccountIdx: accountIdx, Address: address, Blocked: blocked, Err: err}
+	locally, err := do(c.conn, setBlockedReq{AccountIdx: accountIdx, Address: address, Blocked: blocked})
+	return ui.BlockedSetMsg{AccountIdx: accountIdx, Address: address, Blocked: blocked, Locally: locally, Err: err}
 }
 
 func (c *ipcClient) JoinRoom(accountIdx int, room, nick, password string) tea.Msg {

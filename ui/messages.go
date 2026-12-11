@@ -206,7 +206,9 @@ type BlockedSetMsg struct {
 	AccountIdx int
 	Address    string
 	Blocked    bool
-	Err        error
+	// Locally is a block kage keeps itself, the server having none.
+	Locally bool
+	Err     error
 }
 
 // ContactRemovedMsg reports the result of Daemon.RemoveContact.
@@ -479,6 +481,9 @@ const (
 	ChatMuted ChatSetting = "muted"
 	// ChatBlocked is the contact on the server's blocklist (XEP-0191).
 	ChatBlocked ChatSetting = "blocked"
+	// ChatBlockedLocally is the contact blocked by kage alone, see
+	// Chat.BlockedLocally.
+	ChatBlockedLocally ChatSetting = "blocked-locally"
 )
 
 // AccountStatusChangedMsg reports an account's own status changed, by any

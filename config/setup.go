@@ -190,7 +190,7 @@ func SetChatFlag(path, accountJID, chatAddress string, flag ui.ChatSetting, on b
 		return fmt.Errorf("flagging a chat %s needs both an account and a chat address", flag)
 	}
 	return updateStateFile(path, func(st *State) error {
-		lists := map[ui.ChatSetting]*map[string][]string{ui.ChatHidden: &st.HiddenChats, ui.ChatPinned: &st.PinnedChats, ui.ChatMuted: &st.MutedChats}
+		lists := map[ui.ChatSetting]*map[string][]string{ui.ChatHidden: &st.HiddenChats, ui.ChatPinned: &st.PinnedChats, ui.ChatMuted: &st.MutedChats, ui.ChatBlockedLocally: &st.LocallyBlockedChats}
 		list, ok := lists[flag]
 		if !ok {
 			return fmt.Errorf("unknown chat flag %q", flag)

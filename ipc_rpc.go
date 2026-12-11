@@ -391,8 +391,9 @@ type setBlockedReq struct {
 	Blocked    bool
 }
 
-func (c setBlockedReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
-	return none{}, d.a.SetBlocked(c.AccountIdx, c.Address, c.Blocked)
+// run reports whether the block is kage's own, the server having none.
+func (c setBlockedReq) run(d *daemonServer, _ ipc.ClientID) (bool, error) {
+	return d.a.SetBlocked(c.AccountIdx, c.Address, c.Blocked)
 }
 
 type joinRoomReq struct {

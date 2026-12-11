@@ -1146,6 +1146,10 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 			slog.Error("panic handling xmpp event", "jid", s.account.JID, "event_type", fmt.Sprintf("%T", ev), "panic", r, "stack", string(debug.Stack()))
 		}
 	}()
+	if s.blockedLocally(ev) {
+		slog.Debug("dropping an event from a contact blocked in kage", "jid", s.account.JID, "event_type", fmt.Sprintf("%T", ev))
+		return
+	}
 	switch ev := ev.(type) {
 	case xmpp.PresenceEvent:
 		from := bareJID(ev.From)
@@ -1437,6 +1441,10 @@ func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int,
 		stop := false
 		for _, am := range res.Items {
 			cursor = mamCursor{archiveID: am.ArchiveID, sentAt: unixOrZero(am.SentAt)}
+			// The server archived what a contact blocked in kage sent.
+			if localBlocks.has(s.account.JID, peerJID) && bareJID(am.From) != ownBare {
+				continue
+			}
 
 			outcome := s.processMAMItem(ctx, srv, accountIdx, peerJID, ownBare, name, am, walk)
 			if outcome.stopSync && !resync {
@@ -2049,6 +2057,7 @@ func (s *accountSession) newChat(ctx context.Context, peer, name string, pending
 		Pinned:         pinnedChats.has(s.account.JID, peer),
 		Muted:          mutedChats.has(s.account.JID, peer),
 		Blocked:        s.blocked.has(peer),
+		BlockedLocally: localBlocks.has(s.account.JID, peer),
 	}
 	if len(hist) > 0 {
 		_, chat.HistoryBefore = countHistory(ctx, s, peer, &hist[0])

@@ -47,8 +47,11 @@ var (
 	// (handleIncomingMessage) - read here, daemon-side, since that's where
 	// notifications fire.
 	mutedChats chatFlags
+	// localBlocks are contacts blocked by kage itself, the server having
+	// no blocklist (see blocklist.go).
+	localBlocks chatFlags
 
-	chatFlagSets = map[ui.ChatSetting]*chatFlags{ui.ChatHidden: &hiddenChats, ui.ChatPinned: &pinnedChats, ui.ChatMuted: &mutedChats}
+	chatFlagSets = map[ui.ChatSetting]*chatFlags{ui.ChatHidden: &hiddenChats, ui.ChatPinned: &pinnedChats, ui.ChatMuted: &mutedChats, ui.ChatBlockedLocally: &localBlocks}
 )
 
 // chatFlags is a per-account set of flagged chat addresses, keyed by account
@@ -427,6 +430,7 @@ func applyConfig(cfg config.Config) {
 	hiddenChats.replace(cfg.State.HiddenChats)
 	pinnedChats.replace(cfg.State.PinnedChats)
 	mutedChats.replace(cfg.State.MutedChats)
+	localBlocks.replace(cfg.State.LocallyBlockedChats)
 	videoQuality.Store(int32(call.VideoQualityFromString(cfg.VideoQuality)))
 	screenRecorder.Store(int32(call.ScreenRecorderFromString(cfg.ScreenRecorder)))
 	// Checked by config.Load already.

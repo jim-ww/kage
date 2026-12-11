@@ -197,7 +197,7 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 		return m.privateChatMenuItems(chat)
 	}
 	if chat, ok := m.chats.Items()[idx].(Chat); ok {
-		if chat.Blocked {
+		if chat.Blocked || chat.BlockedLocally {
 			block = "Unblock contact"
 		}
 		if chat.Pinned {

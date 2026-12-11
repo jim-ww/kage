@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"sync"
@@ -107,21 +108,66 @@ func (s *accountSession) applyBlocklistPush(srv *ipc.Server, ev xmpp.BlocklistPu
 	s.broadcastBlocked(srv, s.blocked.set(jids, ev.Blocked), ev.Blocked)
 }
 
-// SetBlocked blocks or unblocks address on the server.
-func (a *adapter) SetBlocked(accountIdx int, address string, blocked bool) error {
+// SetBlocked blocks or unblocks address on the server. A server that
+// can't has kage block them itself, which it reports: that's a block its
+// other clients know nothing of, and that doesn't hide us from them.
+func (a *adapter) SetBlocked(accountIdx int, address string, blocked bool) (locally bool, err error) {
 	s, client, err := a.online(accountIdx)
 	if err != nil {
-		return err
+		return false, err
+	}
+	if !blocked && localBlocks.has(s.account.JID, address) {
+		if err := a.SetChatFlag(s.account.JID, address, ui.ChatBlockedLocally, false); err != nil {
+			return true, err
+		}
+		if !s.blocked.has(address) {
+			return true, nil
+		}
 	}
 	if blocked {
 		err = client.Block(context.Background(), address)
+		if errors.Is(err, xmpp.ErrNoBlocking) {
+			return true, a.SetChatFlag(s.account.JID, address, ui.ChatBlockedLocally, true)
+		}
 	} else {
 		err = client.Unblock(context.Background(), address)
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	// The server pushes the change to us too; whichever comes first.
 	s.broadcastBlocked(a.srv, s.blocked.set([]string{address}, blocked), blocked)
-	return nil
+	return false, nil
+}
+
+// blockedLocally reports whether ev is from a contact kage blocks itself:
+// one-to-one messages, chat states, receipts, subscription requests, calls
+// and room invitations. The server delivers them; they're dropped here.
+func (s *accountSession) blockedLocally(ev xmpp.Event) bool {
+	var from string
+	switch ev := ev.(type) {
+	case xmpp.MessageEvent:
+		if ev.Groupchat || ev.MUCPrivate || ev.Outgoing {
+			return false
+		}
+		from = ev.From
+	case xmpp.ChatStateEvent:
+		if ev.Groupchat {
+			return false
+		}
+		from = ev.From
+	case xmpp.MessageDeliveredEvent:
+		from = ev.From
+	case xmpp.SubscriptionRequestEvent:
+		from = ev.From
+	case xmpp.JingleMessageEvent:
+		from = ev.From
+	case xmpp.JingleEvent:
+		from = ev.From
+	case xmpp.RoomInviteEvent:
+		from = ev.From
+	default:
+		return false
+	}
+	return localBlocks.has(s.account.JID, bareJID(from))
 }

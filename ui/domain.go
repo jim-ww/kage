@@ -264,6 +264,11 @@ type Chat struct {
 	// nothing from them arrives, and they see us offline.
 	Blocked bool
 
+	// BlockedLocally marks a contact blocked by kage alone, on a server
+	// that can't block: what they send is dropped here, but reaches the
+	// account's other clients, and they still see our presence.
+	BlockedLocally bool
+
 	// Resources are the contact's online devices, sorted by resource.
 	Resources []ResourcePresence
 
@@ -340,7 +345,7 @@ func (c Chat) Title() string {
 	if c.Muted {
 		title += " " + mutedChatGlyph
 	}
-	if c.Blocked {
+	if c.Blocked || c.BlockedLocally {
 		title += " " + blockedChatGlyph
 	}
 	if c.Pinned {

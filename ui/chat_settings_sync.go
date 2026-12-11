@@ -75,7 +75,7 @@ func (m *Model) applyChatSetting(msg ChatSettingMsg) tea.Cmd {
 		return nil
 	}
 	updated := withChatSetting(chat, msg)
-	if updated.EncryptionMode == chat.EncryptionMode && updated.Pinned == chat.Pinned && updated.Muted == chat.Muted && updated.Blocked == chat.Blocked {
+	if updated.EncryptionMode == chat.EncryptionMode && updated.Pinned == chat.Pinned && updated.Muted == chat.Muted && updated.Blocked == chat.Blocked && updated.BlockedLocally == chat.BlockedLocally {
 		return nil
 	}
 	m.accounts[accountIdx].Chats[idx] = updated
@@ -99,6 +99,8 @@ func withChatSetting(chat Chat, msg ChatSettingMsg) Chat {
 		chat.Muted = msg.On
 	case ChatBlocked:
 		chat.Blocked = msg.On
+	case ChatBlockedLocally:
+		chat.BlockedLocally = msg.On
 	}
 	return chat
 }
