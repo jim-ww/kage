@@ -1860,18 +1860,22 @@ func (c *callSession) applyTransportReplace(ctx context.Context, jingle xmpp.Jin
 func (c *callSession) acceptTransportReplace(ctx context.Context, jingle xmpp.JingleIQ) error {
 	c.mu.Lock()
 	pc, remote, state := c.pc, c.remoteJID, c.state
+	merged, group := withTransport(c.remoteContents, jingle.Contents), c.remoteGroup
 	c.mu.Unlock()
 	if pc == nil || state != callConnected {
 		return fmt.Errorf("no connected call to restart (state %s)", state)
 	}
 
-	offer, err := sdpFromJingleContents(jingle.Contents, webrtc.SDPTypeOffer, c.incoming)
+	offer, err := sdpFromJingle(merged, group, webrtc.SDPTypeOffer, c.incoming)
 	if err != nil {
 		return fmt.Errorf("parsing: %w", err)
 	}
 	if err := pc.SetRemoteDescription(offer); err != nil {
 		return fmt.Errorf("applying: %w", err)
 	}
+	c.mu.Lock()
+	c.remoteContents = merged
+	c.mu.Unlock()
 	c.markRemoteSet()
 
 	answer, err := pc.CreateAnswer()
@@ -1899,11 +1903,12 @@ func (c *callSession) acceptTransportReplace(ctx context.Context, jingle xmpp.Ji
 func (c *callSession) applyTransportAccept(jingle xmpp.JingleIQ) {
 	c.mu.Lock()
 	pc := c.pc
+	merged, group := withTransport(c.remoteContents, jingle.Contents), c.remoteGroup
 	c.mu.Unlock()
 	if pc == nil {
 		return
 	}
-	answer, err := sdpFromJingleContents(jingle.Contents, webrtc.SDPTypeAnswer, c.incoming)
+	answer, err := sdpFromJingle(merged, group, webrtc.SDPTypeAnswer, c.incoming)
 	if err != nil {
 		slog.Warn("parsing transport-accept", "sid", c.sid, "err", err)
 		return
@@ -1913,6 +1918,7 @@ func (c *callSession) applyTransportAccept(jingle xmpp.JingleIQ) {
 		return
 	}
 	c.mu.Lock()
+	c.remoteContents = merged
 	c.restarting = false
 	c.mu.Unlock()
 }

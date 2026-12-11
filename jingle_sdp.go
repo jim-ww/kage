@@ -685,3 +685,33 @@ func contentNames(contents []xmpp.JingleContent) []string {
 	}
 	return names
 }
+
+// withTransport is contents with the transport update carries: a
+// transport-replace's or transport-accept's, which has a <transport/> and
+// no <description/> (XEP-0166 §7.2.15/16). Contents are bundled, so every
+// one takes it, keeping its DTLS fingerprint if update carries none. An
+// update whose contents are described in full is taken as it is.
+func withTransport(contents, update []xmpp.JingleContent) []xmpp.JingleContent {
+	if len(contentsWithMedia(update)) > 0 {
+		return update
+	}
+	var t *xmpp.ICEUDPTransport
+	for _, u := range update {
+		if u.Transport != nil {
+			t = u.Transport
+			break
+		}
+	}
+	out := append([]xmpp.JingleContent(nil), contents...)
+	if t == nil {
+		return out
+	}
+	for i := range out {
+		nt := *t
+		if nt.Fingerprint == nil && out[i].Transport != nil {
+			nt.Fingerprint = out[i].Transport.Fingerprint
+		}
+		out[i].Transport = &nt
+	}
+	return out
+}

@@ -617,3 +617,32 @@ func TestTelephoneEventRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestWithTransportRestart(t *testing.T) {
+	contents, err := jingleContentsFromSDP(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: pionOfferSDP}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A transport-replace as XEP-0166 has it: one content, a transport, no
+	// description, here no fingerprint either.
+	update := []xmpp.JingleContent{{Creator: "initiator", Name: "0", Transport: &xmpp.ICEUDPTransport{Ufrag: "newufrag", Pwd: "newpwdnewpwdnewpwdnewpwd"}}}
+	merged := withTransport(contents, update)
+	if len(merged) != len(contents) || merged[0].Description == nil {
+		t.Fatalf("merged %+v", merged)
+	}
+	if merged[0].Transport.Fingerprint == nil {
+		t.Error("lost the DTLS fingerprint")
+	}
+	offer, err := sdpFromJingle(merged, nil, webrtc.SDPTypeOffer, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"a=ice-ufrag:newufrag", "a=rtpmap:111 opus/48000/2", "a=fingerprint:sha-256 F5:3C"} {
+		if !strings.Contains(offer.SDP, want) {
+			t.Errorf("restart offer lacks %q:\n%s", want, offer.SDP)
+		}
+	}
+	if contents[0].Transport.Ufrag == "newufrag" {
+		t.Error("changed the contents it was given")
+	}
+}
