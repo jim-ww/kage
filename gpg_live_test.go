@@ -6,6 +6,7 @@ import (
 	"context"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -178,5 +179,49 @@ func TestOpenPGPForgedAndBlocked(t *testing.T) {
 	}
 	if _, err := a.send(ctx, 1, "alice@localhost", "to nobody", ui.SendOptions{}); err == nil || !strings.Contains(err.Error(), "no OpenPGP key") {
 		t.Fatalf("bob sending to alice's blocked key: %v, want refused", err)
+	}
+}
+
+// TestOpenPGPKeyEnforcement: our key, taken off the announced ones by
+// another client, is announced again (XEP-0373 §6.3), and a contact's
+// key change reaches us as a push (§4.5).
+func TestOpenPGPKeyEnforcement(t *testing.T) {
+	ctx := context.Background()
+	_, alice, bob := openPGPPair(ctx, t)
+	if _, _, err := openPGPRecipients(ctx, bob, "alice@localhost"); err != nil {
+		t.Fatal(err)
+	}
+
+	other, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if err := other.WithdrawOpenPGPKey(ctx, alice.account.GPGKeyID); err != nil {
+		t.Fatal(err)
+	}
+
+	announced := func() bool {
+		keys, err := other.FetchOpenPGPKeyMetadata(ctx, "alice@localhost")
+		return err == nil && slices.ContainsFunc(keys, func(k xmpp.OpenPGPKeyMetadata) bool { return k.Fingerprint == alice.account.GPGKeyID })
+	}
+	unannounced := func() bool {
+		rows, _ := bob.db.ListOpenPGPKeys(ctx, storage.ListOpenPGPKeysParams{AccountJid: "bob@localhost", Jid: "alice@localhost"})
+		return len(rows) == 1 && !rows[0].Announced
+	}
+	sawWithdrawn, reannounced := false, false
+	deadline := time.After(15 * time.Second)
+	for !(sawWithdrawn && reannounced) {
+		select {
+		case ev := <-alice.client.Load().Events():
+			dispatchEvent(ctx, nil, 0, alice, ev)
+		case ev := <-bob.client.Load().Events():
+			dispatchEvent(ctx, nil, 1, bob, ev)
+		case <-time.After(200 * time.Millisecond):
+		case <-deadline:
+			t.Fatalf("bob saw the key withdrawn: %v; alice announced it again: %v", sawWithdrawn, reannounced)
+		}
+		sawWithdrawn = sawWithdrawn || unannounced()
+		reannounced = reannounced || sawWithdrawn && announced()
 	}
 }

@@ -279,3 +279,35 @@ func (a *adapter) openPGPRecipientsFor(ctx context.Context, accountIdx int, s *a
 	}
 	return keys, nil
 }
+
+// openPGPKeysChanged acts on jid announcing other keys (XEP-0373 §4.5): a
+// contact we have keys of has them fetched again; our own account has our
+// key announced again if it was taken off (§6.3).
+func openPGPKeysChanged(ctx context.Context, s *accountSession, jid string) {
+	if jid != bareJID(s.account.JID) {
+		rows, err := s.db.ListOpenPGPKeys(ctx, storage.ListOpenPGPKeysParams{AccountJid: s.account.JID, Jid: jid})
+		if err != nil || len(rows) == 0 {
+			return // not someone we write to with OpenPGP
+		}
+		if err := syncOpenPGPKeys(ctx, s, jid); err != nil {
+			slog.Info("fetching changed OpenPGP keys", "jid", jid, "err", err)
+		}
+		return
+	}
+	if s.account.GPGKeyID == "" {
+		return
+	}
+	client, err := s.liveClient()
+	if err != nil {
+		return
+	}
+	announced, err := client.FetchOpenPGPKeyMetadata(ctx, jid)
+	if err != nil {
+		slog.Info("fetching our announced OpenPGP keys", "err", err)
+		return
+	}
+	if !slices.ContainsFunc(announced, func(k xmpp.OpenPGPKeyMetadata) bool { return strings.EqualFold(k.Fingerprint, s.account.GPGKeyID) }) {
+		slog.Info("our OpenPGP key was taken off the announced ones; announcing it again", "jid", jid)
+		publishOwnGPGKey(ctx, s)
+	}
+}

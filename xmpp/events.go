@@ -212,6 +212,14 @@ type AvatarChangedEvent struct {
 
 func (AvatarChangedEvent) isEvent() {}
 
+// OpenPGPKeysChangedEvent is a PEP push: the keys From announces changed,
+// to fetch again (XEP-0373 §4.5); the push may not carry them.
+type OpenPGPKeysChangedEvent struct {
+	From string
+}
+
+func (OpenPGPKeysChangedEvent) isEvent() {}
+
 // Events returns the channel of incoming events, populated for the lifetime
 // of the connection (from Dial until Close). The channel closes once the
 // session ends.
@@ -328,6 +336,9 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 				return
 			case avatarMetadataNode:
 				c.enqueue(AvatarChangedEvent{From: c.pubsubFrom(msg.From)})
+				return
+			case pepMetadataNode:
+				c.enqueue(OpenPGPKeysChangedEvent{From: c.pubsubFrom(msg.From)})
 				return
 			case bookmarks.NS:
 				// Only ours are of any use to us.

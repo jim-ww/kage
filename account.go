@@ -1220,6 +1220,10 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 		slog.Debug("received avatar PEP push", "from", from, "jid", s.account.JID)
 		// Not syncAvatarOnce: the avatar changed.
 		go s.syncAvatar(ctx, srv, accountIdx, from)
+	case xmpp.OpenPGPKeysChangedEvent:
+		if from := bareJID(ev.From); from != "" && s.useGPG {
+			go openPGPKeysChanged(ctx, s, from)
+		}
 	case xmpp.DeviceListChangedEvent:
 		from := bareJID(ev.From)
 		// Our own JID must not be skipped: it's how our other clients'
