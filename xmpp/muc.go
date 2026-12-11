@@ -351,6 +351,32 @@ func (i RoomInfo) IsZero() bool { return reflect.DeepEqual(i, RoomInfo{}) }
 // Private reports whether OMEMO can be used in the room.
 func (i RoomInfo) Private() bool { return i.MembersOnly && i.NonAnonymous }
 
+// ReservedNick is the nick room has reserved for us, "" for none
+// (XEP-0045 §7.12).
+func (c *Client) ReservedNick(ctx context.Context, room string) (string, error) {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	j, err := jid.Parse(room)
+	if err != nil {
+		return "", fmt.Errorf("parsing room %q: %w", room, err)
+	}
+	info, err := disco.GetInfo(ctx, "x-roomuser-item", j.Bare(), c.session)
+	if err != nil {
+		return "", err
+	}
+	return reservedNickOf(info), nil
+}
+
+// reservedNickOf is the nick a room's x-roomuser-item node gives.
+func reservedNickOf(info disco.Info) string {
+	for _, id := range info.Identity {
+		if id.Category == "conference" && id.Name != "" {
+			return id.Name
+		}
+	}
+	return ""
+}
+
 // RoomInfo asks room what it is.
 func (c *Client) RoomInfo(ctx context.Context, room string) (RoomInfo, error) {
 	ctx, cancel := c.bound(ctx)

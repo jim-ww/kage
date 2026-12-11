@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"mellium.im/xmlstream"
+	"mellium.im/xmpp/disco"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/stanza"
 )
@@ -452,5 +453,22 @@ func TestHistoryElem(t *testing.T) {
 				t.Errorf("got %q, want %q", b.String(), tc.want)
 			}
 		})
+	}
+}
+
+// TestReservedNickOf checks the nick a room reserved for us is read from
+// its x-roomuser-item node (XEP-0045 §7.12).
+func TestReservedNickOf(t *testing.T) {
+	for raw, want := range map[string]string{
+		`<query xmlns="http://jabber.org/protocol/disco#info" node="x-roomuser-item"><identity category="conference" name="thirdwitch" type="text"/></query>`: "thirdwitch",
+		`<query xmlns="http://jabber.org/protocol/disco#info" node="x-roomuser-item"/>`:                                                                       "",
+	} {
+		var info disco.Info
+		if err := xml.Unmarshal([]byte(raw), &info); err != nil {
+			t.Fatal(err)
+		}
+		if got := reservedNickOf(info); got != want {
+			t.Errorf("reservedNickOf(%s) = %q, want %q", raw, got, want)
+		}
 	}
 }

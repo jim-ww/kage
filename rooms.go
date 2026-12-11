@@ -1316,6 +1316,15 @@ func (a *adapter) joinRoom(accountIdx int, room, name, nick, password string, cr
 	}
 	room = j.Bare().String()
 	nick = cmp.Or(strings.TrimSpace(nick), defaultNick(s.account.JID))
+	// Entering a room the first time as whoever, as the nick it reserved
+	// for us if any (XEP-0045 §7.12).
+	if _, known := s.room(room); !known && nick == defaultNick(s.account.JID) {
+		nickCtx, cancel := context.WithTimeout(context.Background(), roomInfoTimeout)
+		if reserved, err := client.ReservedNick(nickCtx, room); err == nil && reserved != "" {
+			nick = reserved
+		}
+		cancel()
+	}
 	if err := xmpp.ValidRoomNick(room, nick); err != nil {
 		return err
 	}
