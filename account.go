@@ -1613,7 +1613,11 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		return mamItemOutcome{}
 	}
 	if am.ReactionTargetID != "" {
-		if err := replaceReactions(ctx, s, peerJID, am.ReactionTargetID, bareJID(am.From), am.Reactions); err != nil {
+		reactor := bareJID(am.From)
+		if reactor == ownBare {
+			reactor = meReactorJID
+		}
+		if err := replaceReactions(ctx, s, peerJID, am.ReactionTargetID, reactor, am.Reactions); err != nil {
 			slog.Warn("persisting mam reactions", "peer", peerJID, "err", err)
 		}
 		broadcast(srv, ui.MessageReactionsMsg{

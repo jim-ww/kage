@@ -46,8 +46,11 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 	}
 
 	if msgEv.ReactionTargetID != "" {
-		from := peer
-		if err := replaceReactions(ctx, s, from, msgEv.ReactionTargetID, from, msgEv.Reactions); err != nil {
+		from, reactor := peer, peer
+		if msgEv.Outgoing {
+			reactor = meReactorJID // from another of our devices
+		}
+		if err := replaceReactions(ctx, s, from, msgEv.ReactionTargetID, reactor, msgEv.Reactions); err != nil {
 			slog.Warn("persisting reactions", "from", from, "err", err)
 		}
 		broadcast(srv, ui.MessageReactionsMsg{

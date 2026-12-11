@@ -1,0 +1,57 @@
+package main
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/ipc"
+	"github.com/jim-ww/kage/storage"
+	"github.com/jim-ww/kage/xmpp"
+	omemolib "github.com/jim-ww/omemo-go"
+)
+
+// reactionSession is a session over a fresh store, with bob's message
+// "his" in it.
+func reactionSession(t *testing.T) (*accountSession, *ipc.Server) {
+	t.Helper()
+	_, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q}
+	srv := ipc.NewServer()
+	handleIncomingMessage(context.Background(), srv, 0, s, xmpp.MessageEvent{
+		ID: "his", From: "bob@example.com/pc", Body: "what bob said", SentAt: time.Now(),
+	})
+	return s, srv
+}
+
+// TestOwnReactionFromAnotherDevice checks our reaction sent from another
+// of our devices, live or from the archive, is taken as ours, not the
+// contact's (XEP-0444 §4.1).
+func TestOwnReactionFromAnotherDevice(t *testing.T) {
+	ctx := context.Background()
+	t.Run("carbon", func(t *testing.T) {
+		s, srv := reactionSession(t)
+		handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{
+			ID: "r1", From: "me@example.com/phone", To: "bob@example.com", Outgoing: true,
+			ReactionTargetID: "his", Reactions: []string{"👍"}, SentAt: time.Now(),
+		})
+		if got := loadReactionsForMessage(ctx, s, "bob@example.com", "his"); len(got) != 1 || !got[0].Mine {
+			t.Errorf("reactions = %+v, want our 👍", got)
+		}
+	})
+	t.Run("archive", func(t *testing.T) {
+		s, srv := reactionSession(t)
+		s.processMAMItem(ctx, srv, 0, "bob@example.com", "me@example.com", "bob", xmpp.ArchivedMessage{
+			ArchiveID: "a1", ID: "r1", From: "me@example.com/phone", To: "bob@example.com",
+			ReactionTargetID: "his", Reactions: []string{"👍"}, SentAt: time.Now(),
+		}, &mamWalk{healed: map[omemolib.Device]bool{}})
+		if got := loadReactionsForMessage(ctx, s, "bob@example.com", "his"); len(got) != 1 || !got[0].Mine {
+			t.Errorf("reactions = %+v, want our 👍", got)
+		}
+	})
+}

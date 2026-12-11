@@ -17,6 +17,11 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - group chats: 0045, 0249, 0402, 0048, 0049, 0410, 0421, 0004
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
+- XEP-0444:
+  - a reaction naming a correction should apply to the original message
+  - a delayed reaction older than one already taken from the same sender should be ignored
+  - an error answering our reaction should revert it
+  - in a room without trusted occupant-ids, a nick's next holder takes over its previous holder's reactions
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 
 ## Features
