@@ -32,6 +32,10 @@ const (
 	// JingleOutOfOrder: the action can't happen at this point of the
 	// session.
 	JingleOutOfOrder
+	// JingleServiceUnavailable: a session-initiate we won't take from its
+	// sender, refused as if there were no Jingle here (XEP-0166 §6.3.2),
+	// which keeps from telling them we're online.
+	JingleServiceUnavailable
 )
 
 // SetJingleCheck sets what decides how each incoming Jingle IQ is answered,

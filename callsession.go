@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -88,6 +89,13 @@ type callSession struct {
 	// rings all their devices, and a bare-JID <retract/> doesn't reach every
 	// one on every server, so it's also sent to each of these. Guarded by mu.
 	ringingFrom []string
+
+	// plain is set for a call set up with Jingle alone, no XEP-0353 ring
+	// first: what would be a propose's answer, retract or reject is a
+	// Jingle one. pendingInitiate is such an incoming call's
+	// session-initiate, accepted once answered. Set at creation.
+	plain           bool
+	pendingInitiate *xmpp.JingleIQ
 
 	// quiet is set for a call replaced by another (see replaceCall): it
 	// ends without a <finish/>, a log row or telling the TUI, which the
@@ -379,6 +387,19 @@ func (s *accountSession) doStartCall(ctx context.Context, srv *ipc.Server, accou
 	s.call = c
 	s.callMu.Unlock()
 
+	// A peer with no XEP-0353 gets the session-initiate straight away, on
+	// the one device that can take it.
+	if device := s.plainJingleDevice(ctx, client, c.peer); device != "" {
+		c.plain = true
+		c.remoteJID = device
+		c.broadcastState(callProposing, "")
+		c.watchSetup()
+		if err := c.initiateSession(ctx); err != nil {
+			c.end(ctx, "failed", err.Error())
+			return nil, err
+		}
+		return c, nil
+	}
 	if err := client.ProposeCall(ctx, c.peer, c.sid, autoVideo); err != nil {
 		c.end(ctx, "failed", err.Error())
 		return nil, err
@@ -386,6 +407,60 @@ func (s *accountSession) doStartCall(ctx context.Context, srv *ipc.Server, accou
 	c.broadcastState(callProposing, "")
 	c.watchSetup()
 	return c, nil
+}
+
+// featuresTimeout bounds asking a peer's device what it supports, as a
+// call starts.
+const featuresTimeout = 3 * time.Second
+
+// plainJingleDevice is the full JID of the peer's device to call with
+// Jingle alone: "" if any of their online devices does XEP-0353, which
+// then rings them all, or none does calls at all (a propose still reaches
+// devices offline now, through the archive).
+func (s *accountSession) plainJingleDevice(ctx context.Context, client *xmpp.Client, peer string) string {
+	resources := s.onlineResources(peer)
+	if len(resources) == 0 {
+		return ""
+	}
+	type result struct {
+		full     string
+		features []string
+	}
+	results := make(chan result, len(resources))
+	ctx, cancel := context.WithTimeout(ctx, featuresTimeout)
+	defer cancel()
+	for _, res := range resources {
+		full := peer + "/" + res
+		go func() {
+			features, err := client.Features(ctx, full)
+			if err != nil {
+				slog.Debug("asking a call peer's device its features", "jid", full, "err", err)
+			}
+			results <- result{full, features}
+		}()
+	}
+	device := ""
+	for range resources {
+		r := <-results
+		switch {
+		case slices.Contains(r.features, xmpp.JingleMessageNS):
+			return ""
+		case device == "" && callsWithJingle(r.features):
+			device = r.full
+		}
+	}
+	return device
+}
+
+// callsWithJingle is whether features cover a kage call over Jingle alone:
+// RTP audio over ICE-UDP, secured by DTLS-SRTP.
+func callsWithJingle(features []string) bool {
+	for _, f := range []string{"urn:xmpp:jingle:1", "urn:xmpp:jingle:apps:rtp:audio", "urn:xmpp:jingle:transports:ice-udp:1", "urn:xmpp:jingle:apps:dtls:0"} {
+		if !slices.Contains(features, f) {
+			return false
+		}
+	}
+	return true
 }
 
 // --- TUI-driven transitions ---------------------------------------------
@@ -406,11 +481,19 @@ func (s *accountSession) answerCall(ctx context.Context) error {
 		return fmt.Errorf("call is not ringing (state %s)", state)
 	}
 	c.state = callNegotiating
-	c.proceeded = true
+	c.proceeded = !c.plain
 	remote := c.remoteJID
 	c.mu.Unlock()
 	c.stopRing()
 
+	if c.plain {
+		c.broadcastState(callNegotiating, "")
+		if err := c.acceptSession(ctx, *c.pendingInitiate); err != nil {
+			c.end(ctx, "failed", err.Error())
+			return err
+		}
+		return nil
+	}
 	if err := c.client.ProceedCall(ctx, remote, c.sid); err != nil {
 		c.end(ctx, "failed", err.Error())
 		return err
@@ -429,6 +512,12 @@ var declineReason = xmpp.JingleReason{Condition: xmpp.ReasonDecline}
 // our own bare JID and each of our other resources (see ownResources) so
 // they stop ringing: not every server fans a bare-JID message out to all.
 func (c *callSession) rejectAndNotifyOwnDevices(ctx context.Context, remote string) {
+	if c.plain {
+		if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &declineReason); err != nil {
+			slog.Warn("declining call", "sid", c.sid, "err", err)
+		}
+		return
+	}
 	if err := c.client.RejectCall(ctx, remote, c.sid, declineReason); err != nil {
 		slog.Warn("rejecting call", "sid", c.sid, "err", err)
 	}
@@ -453,6 +542,15 @@ func (c *callSession) rejectAndNotifyOwnDevices(ctx context.Context, remote stri
 // and to each resource that rang (see ringingFrom).
 func (c *callSession) retractFromAllRinging(ctx context.Context) {
 	reason := xmpp.JingleReason{Condition: xmpp.ReasonCancel}
+	if c.plain {
+		c.mu.Lock()
+		remote := c.remoteJID
+		c.mu.Unlock()
+		if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &reason); err != nil {
+			slog.Warn("cancelling call", "sid", c.sid, "err", err)
+		}
+		return
+	}
 	if err := c.client.RetractCall(ctx, c.peer, c.sid, reason); err != nil {
 		slog.Warn("retracting call", "sid", c.sid, "err", err)
 	}
@@ -588,26 +686,11 @@ func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Serve
 	case xmpp.JMIRinging:
 		c.mu.Lock()
 		// See ringingFrom.
-		alreadyTracked := false
-		for _, from := range c.ringingFrom {
-			if from == ev.From {
-				alreadyTracked = true
-				break
-			}
-		}
-		if !alreadyTracked {
+		if !slices.Contains(c.ringingFrom, ev.From) {
 			c.ringingFrom = append(c.ringingFrom, ev.From)
 		}
-		wasProposing := c.state == callProposing
-		if wasProposing {
-			c.state = callRingingRemote
-		}
 		c.mu.Unlock()
-		if !wasProposing {
-			return
-		}
-		c.startRing(ringbackFreqsHz, ringbackPattern)
-		c.broadcastState(callRingingRemote, "")
+		c.ringingRemote()
 
 	case xmpp.JMIProceed:
 		// The callee picked a device; everything from here is addressed to
@@ -671,6 +754,22 @@ const reasonAnsweredElsewhere = "answered elsewhere"
 
 // reasonBusy ends an outgoing call the callee rejected as busy.
 const reasonBusy = "busy"
+
+// ringingRemote moves an outgoing call the callee alerts to for: their
+// XEP-0353 <ringing/>, or a XEP-0167 session-info one.
+func (c *callSession) ringingRemote() {
+	c.mu.Lock()
+	wasProposing := !c.incoming && c.state == callProposing
+	if wasProposing {
+		c.state = callRingingRemote
+	}
+	c.mu.Unlock()
+	if !wasProposing {
+		return
+	}
+	c.startRing(ringbackFreqsHz, ringbackPattern)
+	c.broadcastState(callRingingRemote, "")
+}
 
 // endIfStillRinging ends an incoming call that's still ringing here, for
 // what another of our devices did with it. answerCall leaves
@@ -871,12 +970,10 @@ func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, acc
 func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.JingleEvent) {
 	c := s.currentCall()
 	if c == nil || c.sid != ev.Jingle.SID || !c.jingleFromAllowed(ev.From) {
-		// A session-initiate with no matching propose is a caller that
-		// skipped XEP-0353 entirely - terminate rather than silently ignore.
+		// A session-initiate with no propose before it is a caller that
+		// skipped XEP-0353.
 		if ev.Jingle.Action == xmpp.JingleActionSessionInitiate {
-			if client, err := s.liveClient(); err == nil {
-				_ = client.SendSessionTerminate(ctx, ev.From, ev.Jingle.SID, &xmpp.JingleReason{Condition: xmpp.ReasonDecline})
-			}
+			s.handlePlainInitiate(ctx, srv, accountIdx, ev)
 		}
 		return
 	}
@@ -922,10 +1019,59 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 		if ev.Jingle.Mute != nil {
 			c.applyVideoMute(ev.Jingle.Mute.Name)
 		}
+		if ev.Jingle.Ringing != nil {
+			c.ringingRemote()
+		}
 
 	case xmpp.JingleActionSessionTerminate:
 		c.end(ctx, "ended", terminateReason(ev.Jingle.Reason))
 	}
+}
+
+// handlePlainInitiate takes a call started with a session-initiate alone,
+// no XEP-0353 propose first: it rings as one would, its answer being the
+// session-accept, while busy it's terminated as busy. jingleVerdict already
+// refused it if its caller can't see our presence.
+func (s *accountSession) handlePlainInitiate(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.JingleEvent) {
+	client, err := s.liveClient()
+	if err != nil {
+		return
+	}
+	from := bareJID(ev.From)
+	initiate := ev.Jingle
+	c := &callSession{
+		srv: srv, accountIdx: accountIdx, sess: s, client: client,
+		peer: from, remoteJID: ev.From, sid: ev.Jingle.SID, incoming: true, plain: true,
+		pendingInitiate: &initiate,
+		state:           callRingingLocal, contentName: jingleContentName, done: make(chan struct{}),
+	}
+	s.callMu.Lock()
+	busy := s.call != nil
+	if !busy {
+		s.call = c
+	}
+	s.callMu.Unlock()
+	if busy {
+		s.logCall(srv, accountIdx, from, true, "missed", 0, s.now())
+		if err := client.SendSessionTerminate(ctx, ev.From, ev.Jingle.SID, &xmpp.JingleReason{Condition: xmpp.ReasonBusy}); err != nil {
+			slog.Warn("terminating call while busy", "sid", ev.Jingle.SID, "err", err)
+		}
+		broadcast(srv, ui.MissedCallMsg{AccountIdx: accountIdx, From: from, SID: ev.Jingle.SID})
+		return
+	}
+
+	if err := client.SendRinging(ctx, ev.From, c.sid); err != nil {
+		slog.Warn("sending ringing", "sid", c.sid, "err", err)
+	}
+	media := "audio"
+	if _, ok := firstContentOfKind(initiate.Contents, "video"); ok {
+		media = "video"
+	}
+	slog.Debug("incoming call without a propose", "sid", c.sid, "from", ev.From)
+	broadcast(srv, ui.IncomingCallMsg{AccountIdx: accountIdx, From: from, SID: c.sid, Media: media})
+	c.startRing(ringtoneFreqsHz, ringtonePattern)
+	c.broadcastState(callRingingLocal, "")
+	c.watchSetup()
 }
 
 // jingleFromAllowed is whether a Jingle IQ of c's session may come from
@@ -946,6 +1092,9 @@ func (s *accountSession) jingleVerdict(from string, jingle xmpp.JingleIQ) xmpp.J
 	c := s.currentCall()
 	if c == nil || c.sid != jingle.SID {
 		if jingle.Action == xmpp.JingleActionSessionInitiate {
+			if !s.seesOurPresence(bareJID(from)) {
+				return xmpp.JingleServiceUnavailable
+			}
 			return xmpp.JingleOK
 		}
 		return xmpp.JingleUnknownSession
@@ -961,7 +1110,8 @@ func (s *accountSession) jingleVerdict(from string, jingle xmpp.JingleIQ) xmpp.J
 			return xmpp.JingleOutOfOrder
 		}
 	case xmpp.JingleActionSessionAccept:
-		if c.incoming || c.state != callNegotiating {
+		waiting := c.state == callNegotiating || c.plain && (c.state == callProposing || c.state == callRingingRemote)
+		if c.incoming || !waiting {
 			return xmpp.JingleOutOfOrder
 		}
 	}
@@ -1220,7 +1370,15 @@ func (c *callSession) applyAnswer(ctx context.Context, jingle xmpp.JingleIQ) err
 	c.remoteContents = jingle.Contents
 	c.remoteGroup = jingle.Group
 	localFP := c.localFingerprint
+	// A call with no XEP-0353 rang until this answer.
+	answered := c.plain && (c.state == callProposing || c.state == callRingingRemote)
+	if answered {
+		c.state = callNegotiating
+	}
 	c.mu.Unlock()
+	if answered {
+		c.stopRing()
+	}
 	c.checkFingerprints(localFP, firstFingerprint(jingle.Contents))
 	c.broadcastState(c.currentState(), "")
 
@@ -2716,7 +2874,12 @@ func (c *callSession) setupTimedOut(state callState) {
 		c.end(ctx, "ended", "no answer")
 	case callRingingLocal:
 		// Left to ring out at the caller, as a missed call rather than a
-		// decline.
+		// decline - but a call with no XEP-0353 has its session to end.
+		if c.plain {
+			if err := c.client.SendSessionTerminate(ctx, c.remoteJID, c.sid, &xmpp.JingleReason{Condition: xmpp.ReasonTimeout}); err != nil {
+				slog.Warn("terminating unanswered call", "sid", c.sid, "err", err)
+			}
+		}
 		c.end(ctx, "ended", "no answer")
 	default:
 		c.mu.Lock()

@@ -533,11 +533,17 @@ func (s *accountSession) inRoster(bareJID string) bool {
 // rejectAndNotifyOwnDevices address each one: not every server fans a
 // bare-JID message out to all of them.
 func (s *accountSession) ownResources() []string {
+	return s.onlineResources(s.account.JID)
+}
+
+// onlineResources are bareJID's resources online now, as their presence
+// says.
+func (s *accountSession) onlineResources(bareJID string) []string {
 	entries := s.roster.Load()
 	if entries == nil {
 		return nil
 	}
-	e, ok := (*entries)[s.account.JID]
+	e, ok := (*entries)[bareJID]
 	if !ok {
 		return nil
 	}

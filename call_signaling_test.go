@@ -131,7 +131,8 @@ func TestJingleVerdict(t *testing.T) {
 		jingle   xmpp.JingleIQ
 		want     xmpp.JingleVerdict
 	}{
-		{"new session-initiate", true, callNegotiating, bob, xmpp.JingleIQ{Action: xmpp.JingleActionSessionInitiate, SID: "other"}, xmpp.JingleOK},
+		// Bob isn't in this account's roster: see TestPlainInitiateFromStrangerRefused.
+		{"new session-initiate", true, callNegotiating, bob, xmpp.JingleIQ{Action: xmpp.JingleActionSessionInitiate, SID: "other"}, xmpp.JingleServiceUnavailable},
 		{"other sid", true, callConnected, bob, xmpp.JingleIQ{Action: xmpp.JingleActionTransportInfo, SID: "other"}, xmpp.JingleUnknownSession},
 		{"other sender", true, callConnected, "eve@example.test/x", xmpp.JingleIQ{Action: xmpp.JingleActionTransportInfo, SID: "sid1"}, xmpp.JingleUnknownSession},
 		{"transport-info", true, callConnected, bob, xmpp.JingleIQ{Action: xmpp.JingleActionTransportInfo, SID: "sid1"}, xmpp.JingleOK},
@@ -286,5 +287,52 @@ func TestContentCreator(t *testing.T) {
 	callee.mu.Unlock()
 	if got := callee.creator("2"); got != "responder" {
 		t.Errorf("callee's content-add creator = %s, want responder", got)
+	}
+}
+
+func TestPlainInitiateFromStrangerRefused(t *testing.T) {
+	sess := &accountSession{}
+	sess.roster.Store(&map[string]rosterEntry{"bob@example.test": {Subs: "both"}})
+	initiate := xmpp.JingleIQ{Action: xmpp.JingleActionSessionInitiate, SID: "s1"}
+	if got := sess.jingleVerdict("eve@example.test/x", initiate); got != xmpp.JingleServiceUnavailable {
+		t.Errorf("stranger's session-initiate: %v, want service unavailable", got)
+	}
+	if got := sess.jingleVerdict("bob@example.test/phone", initiate); got != xmpp.JingleOK {
+		t.Errorf("contact's session-initiate: %v, want ok", got)
+	}
+}
+
+func TestPlainCallAcceptWhileRinging(t *testing.T) {
+	for _, plain := range []bool{true, false} {
+		sess, c := newSetupTimeoutCall(t, callRingingRemote)
+		c.incoming, c.plain, c.sid, c.remoteJID = false, plain, "sid1", "bob@example.test/phone"
+		got := sess.jingleVerdict("bob@example.test/phone", xmpp.JingleIQ{Action: xmpp.JingleActionSessionAccept, SID: "sid1"})
+		want := xmpp.JingleOutOfOrder
+		if plain {
+			want = xmpp.JingleOK
+		}
+		if got != want {
+			t.Errorf("plain=%v: session-accept while ringing: %v, want %v", plain, got, want)
+		}
+	}
+}
+
+func TestPlainCallRingingInfo(t *testing.T) {
+	sess, c := newSetupTimeoutCall(t, callProposing)
+	c.incoming, c.plain, c.sid, c.remoteJID = false, true, "sid1", "bob@example.test/phone"
+	sess.handleJingle(context.Background(), nil, 0, xmpp.JingleEvent{From: "bob@example.test/phone", Jingle: xmpp.JingleIQ{Action: xmpp.JingleActionSessionInfo, SID: "sid1", Ringing: &struct{}{}}})
+	c.stopRing()
+	if s := c.currentState(); s != callRingingRemote {
+		t.Errorf("state = %s, want ringing-remote", s)
+	}
+}
+
+func TestCallsWithJingle(t *testing.T) {
+	all := []string{"urn:xmpp:jingle:1", "urn:xmpp:jingle:apps:rtp:audio", "urn:xmpp:jingle:transports:ice-udp:1", "urn:xmpp:jingle:apps:dtls:0"}
+	if !callsWithJingle(all) {
+		t.Error("full feature set refused")
+	}
+	if callsWithJingle(all[:3]) {
+		t.Error("accepted without DTLS")
 	}
 }

@@ -26,6 +26,9 @@ const (
 	jingleGroupNS   = "urn:xmpp:jingle:apps:grouping:0"
 )
 
+// JingleMessageNS is the feature of XEP-0353 Jingle Message Initiation.
+const JingleMessageNS = jingleMessageNS
+
 // Jingle actions (XEP-0166 §7.2). Only the ones this slice needs to send are
 // named as constants; others may still round-trip through JingleIQ.Action
 // as a plain string when decoding stanzas we don't originate.
@@ -73,9 +76,11 @@ type JingleIQ struct {
 	Contents []JingleContent `xml:"content"`
 	Reason    *JingleReason   `xml:"reason"`
 
-	// Mute and Unmute are a session-info's XEP-0167 §7.4 messages.
-	Mute   *RTPInfo `xml:"urn:xmpp:jingle:apps:rtp:info:1 mute"`
-	Unmute *RTPInfo `xml:"urn:xmpp:jingle:apps:rtp:info:1 unmute"`
+	// Mute and Unmute are a session-info's XEP-0167 §7.4 messages, Ringing
+	// its §7.1 one: the callee is being alerted.
+	Mute    *RTPInfo  `xml:"urn:xmpp:jingle:apps:rtp:info:1 mute"`
+	Unmute  *RTPInfo  `xml:"urn:xmpp:jingle:apps:rtp:info:1 unmute"`
+	Ringing *struct{} `xml:"urn:xmpp:jingle:apps:rtp:info:1 ringing"`
 
 	// Other is every other child, by name: a session-info's payload we
 	// may not understand. Only read, never sent.
@@ -392,6 +397,12 @@ func (c *Client) SendMute(ctx context.Context, to, sid string, content RTPInfo, 
 	return c.sendJingleIQ(ctx, to, jingle)
 }
 
+// SendRinging sends a XEP-0167 session-info <ringing/>: a session started
+// without XEP-0353 is ringing here.
+func (c *Client) SendRinging(ctx context.Context, to, sid string) error {
+	return c.sendJingleIQ(ctx, to, JingleIQ{Action: JingleActionSessionInfo, SID: sid, Ringing: &struct{}{}})
+}
+
 // jmiIDElem is the shape shared by every XEP-0353 element that carries
 // nothing but the Jingle session ID.
 type jmiIDElem struct {
@@ -602,6 +613,8 @@ func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, star
 	switch verdict := c.jingleVerdict(iq.From.String(), jingle); {
 	case verdict == JingleUnknownSession:
 		refusal = jingleErrorReply(iq, stanza.Cancel, stanza.ItemNotFound, "unknown-session")
+	case verdict == JingleServiceUnavailable:
+		refusal = jingleErrorReply(iq, stanza.Cancel, stanza.ServiceUnavailable, "")
 	case verdict == JingleOutOfOrder:
 		refusal = jingleErrorReply(iq, stanza.Wait, stanza.UnexpectedRequest, "out-of-order")
 	case jingle.Action == JingleActionSessionInfo && unsupportedInfo(jingle):

@@ -244,3 +244,48 @@ func TestCallTieBreakConnectsOneCall(t *testing.T) {
 		}
 	}
 }
+
+// TestCallPlainJingleConnects checks a call started with a session-initiate
+// alone, as from a client without XEP-0353, rings and connects.
+func TestCallPlainJingleConnects(t *testing.T) {
+	skipIfNoCallNetwork(t)
+	useNullCallAudio(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	alice := newCallTestSession(t, ctx, "alice@localhost", "alicepw")
+	bob := newCallTestSession(t, ctx, "bob@localhost", "bobpw")
+	// Bob takes calls without a propose only from who sees his presence.
+	bob.roster.Store(&map[string]rosterEntry{"alice@localhost": {Subs: "both"}})
+
+	go listen(ctx, nil, 0, alice)
+	go listen(ctx, nil, 0, bob)
+
+	c := &callSession{
+		sess: alice, client: alice.client.Load(), peer: "bob@localhost",
+		remoteJID: bob.client.Load().JID.String(), sid: callSID(), state: callProposing,
+		contentName: jingleContentName, done: make(chan struct{}), plain: true,
+	}
+	alice.callMu.Lock()
+	alice.call = c
+	alice.callMu.Unlock()
+	t.Cleanup(func() {
+		if c := alice.currentCall(); c != nil {
+			_ = alice.hangupCall(ctx)
+		}
+		if c := bob.currentCall(); c != nil {
+			_ = bob.hangupCall(ctx)
+		}
+	})
+	if err := c.initiateSession(ctx); err != nil {
+		t.Fatalf("alice: session-initiate: %v", err)
+	}
+
+	waitCallState(t, bob, callRingingLocal, 5*time.Second)
+	waitCallState(t, alice, callRingingRemote, 5*time.Second)
+	if err := bob.answerCall(ctx); err != nil {
+		t.Fatalf("bob: answering call: %v", err)
+	}
+	waitCallPCState(t, alice, webrtc.PeerConnectionStateConnected, 15*time.Second)
+	waitCallPCState(t, bob, webrtc.PeerConnectionStateConnected, 15*time.Second)
+}

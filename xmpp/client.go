@@ -445,6 +445,26 @@ func (c *Client) DeviceName(ctx context.Context, fullJID string) (string, error)
 	return "", nil
 }
 
+// Features lists what the entity fullJID says it supports (XEP-0030
+// disco#info).
+func (c *Client) Features(ctx context.Context, fullJID string) ([]string, error) {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	j, err := jid.Parse(fullJID)
+	if err != nil {
+		return nil, fmt.Errorf("parsing JID %q: %w", fullJID, err)
+	}
+	info, err := disco.GetInfo(ctx, "", j, c.session)
+	if err != nil {
+		return nil, err
+	}
+	features := make([]string, 0, len(info.Features))
+	for _, f := range info.Features {
+		features = append(features, f.Var)
+	}
+	return features, nil
+}
+
 // ResubscribeContact asks addr for their presence again, roster untouched.
 func (c *Client) ResubscribeContact(ctx context.Context, addr string) error {
 	j, err := jid.Parse(addr)
