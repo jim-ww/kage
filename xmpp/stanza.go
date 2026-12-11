@@ -205,6 +205,9 @@ type oobElem struct {
 	URL string `xml:"url"`
 }
 
+// receiptsNS is XEP-0184's namespace.
+const receiptsNS = "urn:xmpp:receipts"
+
 // receiptElem is XEP-0184: acknowledges receipt of the message with this ID.
 type receiptElem struct {
 	ID string `xml:"id,attr"`

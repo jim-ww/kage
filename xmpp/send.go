@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"log/slog"
+	"slices"
 	"unicode/utf8"
 
+	"mellium.im/xmpp/disco/info"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/stanza"
 )
@@ -17,11 +20,27 @@ func (c *Client) Send(ctx context.Context, to, body string, opts SendOptions) (s
 	if err != nil {
 		return "", err
 	}
+	// A device, unlike an account, is asked first whether it acknowledges
+	// at all (XEP-0184 §5.2).
+	if msg.Request != nil && msg.To.Resourcepart() != "" && !c.entitySupports(ctx, msg.To, receiptsNS) {
+		msg.Request = nil
+	}
 	logXML("OUT", c.JID.String(), msg)
 	if err := c.session.Encode(ctx, msg); err != nil {
 		return "", err
 	}
 	return msg.ID, nil
+}
+
+// entitySupports reports whether j says it supports feature; not if it
+// can't be asked.
+func (c *Client) entitySupports(ctx context.Context, j jid.JID, feature string) bool {
+	got, err := c.entityInfo(ctx, j)
+	if err != nil {
+		slog.Debug("asking what an entity supports", "jid", j.String(), "err", err)
+		return false
+	}
+	return slices.ContainsFunc(got.Features, func(f info.Feature) bool { return f.Var == feature })
 }
 
 // newMessage builds the stanza Send sends.

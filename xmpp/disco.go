@@ -38,7 +38,7 @@ var discoFeatures = featureList{
 	"urn:xmpp:eme:0",
 	"urn:xmpp:avatar:metadata+notify",
 	"http://jabber.org/protocol/chatstates",
-	"urn:xmpp:receipts",
+	receiptsNS,
 	"urn:xmpp:message-correct:0",
 	"urn:xmpp:message-retract:1",
 	"urn:xmpp:reactions:0",

@@ -318,7 +318,7 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 			// The receipt, written onto t as mellium's receipts.Handler does.
 			reply := stanza.Message{To: msg.From, Type: msg.Type}
 			_, err := xmlstream.Copy(t, reply.Wrap(xmlstream.Wrap(nil, xml.StartElement{
-				Name: xml.Name{Space: "urn:xmpp:receipts", Local: "received"},
+				Name: xml.Name{Space: receiptsNS, Local: "received"},
 				Attr: []xml.Attr{{Name: xml.Name{Local: "id"}, Value: msg.ID}},
 			})))
 			if err != nil {
