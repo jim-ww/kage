@@ -93,7 +93,7 @@ func init() {
 		wireTypes = append(wireTypes, reflect.TypeOf(ch))
 	}
 	for _, a := range []ui.CallAction{ui.CallStart{}, ui.CallAnswer{}, ui.CallReject{},
-		ui.CallHangup{}, ui.CallMute{}, ui.CallShareVideo{}, ui.CallReopenVideo{}} {
+		ui.CallHangup{}, ui.CallMute{}, ui.CallShareVideo{}, ui.CallReopenVideo{}, ui.CallDTMF{}} {
 		gob.Register(a)
 		wireTypes = append(wireTypes, reflect.TypeOf(a))
 	}

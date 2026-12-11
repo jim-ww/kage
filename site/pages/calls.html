@@ -14,6 +14,9 @@
 <h2>Sound</h2>
 <p>Pick the microphone and speakers from the call menu, under <em>Audio devices</em>; kage remembers them.</p>
 
+<h2>Keypad tones</h2>
+<p>A call that reaches a phone line through a gateway sometimes needs digits pressed, for a voice menu or a PIN. <em>Keypad tones</em> in the call menu sends them: type <code>0</code>-<code>9</code>, <code>*</code>, <code>#</code> (or <code>A</code>-<code>D</code>) and press {{key "select_send"}}.</p>
+
 <h2>When a call doesn't connect</h2>
 <p>Calls go directly between the two of you when they can: the two sides try every route they find. To find routes through home routers, kage asks a STUN server how you're seen from outside. Between two strict networks, such as some mobile or office ones, no direct route works, and the call goes through a relay, a TURN server.</p>
 <p>kage uses the STUN and TURN servers your XMPP server offers (XEP-0215), as other XMPP clients do. Most public servers offer them; if yours doesn't, a call may ring and never connect. You can add your own with {{opt "ice_servers.url"}}, {{opt "ice_servers.username"}} and {{opt "ice_servers.password_cmd"}}, a command printing the password, run as each call starts (or {{opt "ice_servers.password"}}, written in the file):</p>

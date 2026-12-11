@@ -14,7 +14,6 @@
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - record versions of the call XEPs audited without one: 0167, 0176, 0215, 0320, 0338
 - XEP-0167 1.2.3:
-  - §12.1 DTMF: offer audio/telephone-event, send digits typed during a call
 - audit, in order:
   - stream and session: RFC 6120, RFC 6121, 0030, 0115, 0199, 0280, 0297, 0203, 0082
   - archive and ids: 0313, 0059, 0359, 0334

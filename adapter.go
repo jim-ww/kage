@@ -1548,6 +1548,8 @@ func (a *adapter) CallAction(accountIdx int, action ui.CallAction) error {
 		return sess.setScreenShare(c.Sharing, c.UseCamera)
 	case ui.CallReopenVideo:
 		return sess.reopenVideo()
+	case ui.CallDTMF:
+		return sess.sendDTMF(c.Digits)
 	}
 	return fmt.Errorf("unknown call action %T", action)
 }

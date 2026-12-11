@@ -714,6 +714,35 @@ func (s *accountSession) reopenVideo() error {
 	return c.reopenRemoteVideo()
 }
 
+// sendDTMF sends keypad tones on the connected call (XEP-0167 §12.1: RFC
+// 4733 telephone events), in the background: each takes a quarter second.
+func (s *accountSession) sendDTMF(digits string) error {
+	c := s.currentCall()
+	if c == nil {
+		return fmt.Errorf("no call in progress")
+	}
+	digits = strings.ToUpper(strings.Join(strings.Fields(digits), ""))
+	if !call.ValidDTMF(digits) {
+		return fmt.Errorf("keypad tones are 0-9, *, # and A-D")
+	}
+	c.mu.Lock()
+	pc, state := c.pc, c.state
+	c.mu.Unlock()
+	if pc == nil || state != callConnected {
+		return fmt.Errorf("call isn't connected")
+	}
+	if !pc.HasDTMF() {
+		return call.ErrNoDTMF
+	}
+	go recoverAndLog(c.sid, "sendDTMF", func() {
+		if err := pc.SendDTMF(digits); err != nil {
+			slog.Warn("sending keypad tones", "sid", c.sid, "err", err)
+			c.broadcastNotice("keypad tones: " + err.Error())
+		}
+	})
+	return nil
+}
+
 // --- incoming signaling -------------------------------------------------
 
 // handleJingleMessage drives the XEP-0353 half of the flow: the ring-before-

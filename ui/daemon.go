@@ -255,6 +255,9 @@ type (
 	// CallReopenVideo asks for a fresh keyframe of the call's incoming
 	// video, reopening its viewer if it was closed.
 	CallReopenVideo struct{}
+	// CallDTMF sends keypad tones (0-9, *, #, A-D), for menus of phone
+	// systems the call reaches through a gateway.
+	CallDTMF struct{ Digits string }
 )
 
 func (CallStart) callAction() string       { return "start" }
@@ -264,3 +267,4 @@ func (CallHangup) callAction() string      { return "hangup" }
 func (CallMute) callAction() string        { return "mute" }
 func (CallShareVideo) callAction() string  { return "video" }
 func (CallReopenVideo) callAction() string { return "reopen video" }
+func (CallDTMF) callAction() string        { return "keypad" }

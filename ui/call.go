@@ -6,6 +6,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/jim-ww/kage/ui/modal"
 )
 
 // callEndedDisplay is how long an ended call stays shown.
@@ -295,6 +297,7 @@ const (
 	callKeyQuality = 'q'
 	callKeyDevices = 'd'
 	callKeyHangup  = 'h'
+	callKeyKeypad  = 'k'
 )
 
 // callBarButton is one clickable action on the call bar. priority decides
@@ -488,6 +491,7 @@ func (m *Model) callMenuItems() (string, []contextMenuItem) {
 		items = append(items, contextMenuItem{label: label, key: callKeyDesktop, run: (*Model).toggleDesktopAudio}, contextMenuItem{label: fmt.Sprintf("Desktop audio volume (%d%%)", c.desktopVolume), key: callKeyVolume, run: (*Model).openDesktopVolume})
 	}
 	items = append(items, contextMenuItem{label: "Video quality (" + videoQualityLabel(c.videoQuality) + ")", key: callKeyQuality, run: (*Model).openVideoQualityPicker})
+	items = append(items, contextMenuItem{label: "Keypad tones", key: callKeyKeypad, run: (*Model).openKeypadPrompt})
 	if c.remoteVideo && !c.viewerOpen {
 		items = append(items, contextMenuItem{label: "Show their video", key: callKeyVideo, run: func(m *Model) tea.Cmd {
 			return m.callCmd(CallReopenVideo{})
@@ -582,6 +586,21 @@ func videoMenuItem(current, source, start, stop, switchTo string, key rune) cont
 }
 
 // The call menu's and call bar's actions, no-ops without a call.
+
+// openKeypadPrompt asks for keypad tones to send, for a phone menu the call
+// reaches through a gateway.
+func (m *Model) openKeypadPrompt() tea.Cmd {
+	return m.openModal(&modal.Modal[*Model]{
+		Title: "Keypad tones",
+		Body:  m.newInput("", "0-9 * # A-D", "Tones: ", "send"),
+		OnSubmit: func(m *Model, v any) tea.Cmd {
+			if digits := strings.TrimSpace(v.(string)); digits != "" {
+				return m.callCmd(CallDTMF{Digits: digits})
+			}
+			return nil
+		},
+	})
+}
 
 func (m *Model) answerRingingCall() tea.Cmd { return m.callCmd(CallAnswer{}) }
 func (m *Model) rejectRingingCall() tea.Cmd { return m.callCmd(CallReject{}) }

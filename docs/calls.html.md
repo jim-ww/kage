@@ -20,6 +20,10 @@ kage records the screen with [`calls.screen_recorder`](https://jim-ww.github.io/
 
 Pick the microphone and speakers from the call menu, under *Audio devices*; kage remembers them.
 
+## Keypad tones
+
+A call that reaches a phone line through a gateway sometimes needs digits pressed, for a voice menu or a PIN. *Keypad tones* in the call menu sends them: type `0`-`9`, `*`, `#` (or `A`-`D`) and press [`enter`](https://jim-ww.github.io/kage/keys.html.md#select_send).
+
 ## When a call doesn't connect
 
 Calls go directly between the two of you when they can: the two sides try every route they find. To find routes through home routers, kage asks a STUN server how you're seen from outside. Between two strict networks, such as some mobile or office ones, no direct route works, and the call goes through a relay, a TURN server.
