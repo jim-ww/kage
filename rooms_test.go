@@ -676,3 +676,42 @@ func TestRetractionWithinRoomLimit(t *testing.T) {
 		}
 	}
 }
+
+// TestReplyAuthor checks a reply names who sent what it replies to, us
+// included (XEP-0461 §3).
+func TestReplyAuthor(t *testing.T) {
+	ctx := context.Background()
+	s := roomSession(t)
+	s.updateRoom(testRoom, func(st *roomState) { st.privates["bob"] = true })
+	for _, m := range []struct {
+		chat, id, from string
+		sent           bool
+	}{
+		{"bob@example.com", "his", "bob@example.com/phone", false},
+		{"bob@example.com", "ours", "", true},
+		{testRoom, "his", testRoom + "/bob", false},
+		{testRoom, "ours", "", true},
+		{testRoom + "/bob", "his", testRoom + "/bob", false},
+		{testRoom + "/bob", "ours", "", true},
+	} {
+		if _, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
+			AccountJid: s.account.JID, Sent: m.sent, IDAttr: nullString(m.id), FromAttr: nullString(m.from),
+			Body: nullString("hi"), StanzaType: "chat", RosterJid: nullString(m.chat), Delay: 100,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct{ chat, id, want string }{
+		{"bob@example.com", "his", "bob@example.com"},
+		{"bob@example.com", "ours", "me@example.com"},
+		{testRoom, "his", testRoom + "/bob"},
+		{testRoom, "ours", testRoom + "/me"},
+		{testRoom + "/bob", "his", testRoom + "/bob"},
+		{testRoom + "/bob", "ours", testRoom + "/me"},
+		{"bob@example.com", "unknown", ""},
+	} {
+		if got := s.replyAuthor(ctx, tc.chat, tc.id); got != tc.want {
+			t.Errorf("replyAuthor(%s, %s) = %q, want %q", tc.chat, tc.id, got, tc.want)
+		}
+	}
+}

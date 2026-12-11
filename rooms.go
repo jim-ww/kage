@@ -1002,22 +1002,28 @@ func (s *accountSession) repliesToOwn(ctx context.Context, room, id string) bool
 	return err == nil && row.Sent
 }
 
-// roomOccupantOf is the occupant JID of whoever sent the stored message id
-// in room, "" if unknown.
-func (s *accountSession) roomOccupantOf(ctx context.Context, room, id string) string {
+// replyAuthor is who sent the stored message id in chat, for a reply to
+// name (XEP-0461 §3): an occupant JID in a room or a private chat in one,
+// else a bare JID; "" if unknown.
+func (s *accountSession) replyAuthor(ctx context.Context, chat, id string) string {
 	row, err := s.db.GetMessageSenderByIDAttr(ctx, storage.GetMessageSenderByIDAttrParams{
-		AccountJid: s.account.JID, RosterJid: nullString(room), IDAttr: nullString(id),
+		AccountJid: s.account.JID, RosterJid: nullString(chat), IDAttr: nullString(id),
 	})
-	if err != nil {
+	switch {
+	case err != nil:
 		return ""
-	}
-	if row.Sent {
-		if st, ok := s.room(room); ok {
-			return room + "/" + st.nick
+	case !row.Sent && s.isRoom(chat):
+		return row.Fromattr.String
+	case !row.Sent:
+		return chat
+	case s.isRoom(chat) || s.isRoomPrivate(chat):
+		if st, ok := s.room(bareJID(chat)); ok {
+			return bareJID(chat) + "/" + st.nick
 		}
 		return ""
+	default:
+		return s.account.JID
 	}
-	return row.Fromattr.String
 }
 
 // handleRoomMessage stores and broadcasts a message in a room, reporting
