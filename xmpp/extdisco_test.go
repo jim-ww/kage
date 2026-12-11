@@ -16,7 +16,7 @@ func TestExtServicesICE(t *testing.T) {
 	const reply = `<services xmlns='urn:xmpp:extdisco:2'>
 		<service type='stun' host='stun.example.org' port='3478' transport='udp'/>
 		<service type='turn' host='turn.example.org' port='3478' transport='udp' username='u' password='p' restricted='1'/>
-		<service type='turns' host='2001:db8::1' port='5349' transport='tcp' restricted='true'/>
+		<service type='turns' host='2001:db8::1' port='5349' transport='TCP' restricted='true'/>
 		<service type='ftp' host='ftp.example.org' port='21'/>
 		<service type='turn' host='' port='3478'/>
 		<service type='turn' host='bad.example.org' port='x'/>

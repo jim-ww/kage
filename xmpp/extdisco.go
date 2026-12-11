@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
 
 	"mellium.im/xmlstream"
@@ -24,7 +25,8 @@ type ExternalService struct {
 	Host string
 	// Port is 0 when the server doesn't say: the type's default port.
 	Port int
-	// Transport is "udp" or "tcp", "" when the server doesn't say.
+	// Transport is "udp" or "tcp", "" when the server doesn't say. Servers
+	// may write it in capitals ("typically either TCP or UDP").
 	Transport string
 	Username  string
 	Password  string
@@ -95,7 +97,7 @@ func (s extService) iceService() (ExternalService, bool) {
 		Type:      s.Type,
 		Host:      s.Host,
 		Port:      port,
-		Transport: s.Transport,
+		Transport: strings.ToLower(s.Transport),
 		Username:  s.Username,
 		Password:  s.Password,
 	}, true
