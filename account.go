@@ -473,9 +473,10 @@ func (s *accountSession) noteChatStates(peer string, supported bool) {
 // it without asking their client: content messages carry <active/> until
 // peer replies without chat states - that's how they're asked - and
 // typing notifications on their own only go once peer has shown sending
-// chat states too. None at all when chat_states_disabled.
+// chat states too. None at all when chat_states_disabled, nor to anyone
+// who may not see our presence (§9).
 func (s *accountSession) chatStatesTo(peer string) (inMessages, standalone bool) {
-	if !chatStatesEnabled.Load() {
+	if !chatStatesEnabled.Load() || !s.seesPresence(peer) {
 		return false, false
 	}
 	s.chatStatesMu.Lock()
@@ -484,11 +485,11 @@ func (s *accountSession) chatStatesTo(peer string) (inMessages, standalone bool)
 	return !known || supported, known && supported
 }
 
-// receiptsAllowed reports whether bareJID may have delivery receipts from
-// us: a receipt tells its sender we're online, so only someone who may see
-// our presence anyway, or our own account (XEP-0184 §8). Until the roster's
-// loaded, anyone, as before it was asked.
-func (s *accountSession) receiptsAllowed(sender string) bool {
+// seesPresence reports whether sender may see our presence: our own
+// account, or a contact subscribed to it. Delivery receipts (XEP-0184 §8)
+// and chat states (XEP-0085 §9) tell that we're online, so only they get
+// them. Until the roster's loaded, anyone, as before it was asked.
+func (s *accountSession) seesPresence(sender string) bool {
 	if sender == bareJID(s.account.JID) {
 		return true
 	}
@@ -795,7 +796,7 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	slog.Debug("dialed", "jid", sess.account.JID, "elapsed", time.Since(start))
 	sess.tlsConfig = tlsConfig
 	sess.client.Store(client)
-	client.SetReceiptPolicy(sess.receiptsAllowed)
+	client.SetReceiptPolicy(sess.seesPresence)
 	client.SetJingleCheck(sess.jingleVerdict)
 
 	// GPG, OMEMO and the roster fetch are independent, so run concurrently.
@@ -1084,7 +1085,7 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession) {
 			client, err = xmpp.Connect(ctx, s.account.JID, password, s.tlsConfig)
 			if err == nil {
 				s.client.Store(client)
-				client.SetReceiptPolicy(s.receiptsAllowed)
+				client.SetReceiptPolicy(s.seesPresence)
 				client.SetJingleCheck(s.jingleVerdict)
 				// The OMEMO managers' Transport is bound to the dead client.
 				setupOmemo(ctx, s)

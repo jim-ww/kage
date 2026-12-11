@@ -27,6 +27,7 @@ func TestChatStatesNegotiation(t *testing.T) {
 		t.Fatalf("open storage: %v", err)
 	}
 	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q}
+	s.roster.Store(&map[string]rosterEntry{"bob@example.com": {Subs: "both"}, "carol@example.com": {Subs: "both"}, "dave@example.com": {Subs: "both"}})
 	srv := ipc.NewServer()
 	check := func(when string, peer string, wantMessages, wantStandalone bool) {
 		t.Helper()
@@ -48,6 +49,11 @@ func TestChatStatesNegotiation(t *testing.T) {
 	// Our own message from another device says nothing about carol.
 	handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "m3", From: "me@example.com/phone", To: "dave@example.com", Outgoing: true, Body: "hi", SentAt: time.Now()})
 	check("after our own message to dave", "dave@example.com", true, false)
+
+	// None to who may not see our presence (§9).
+	check("a stranger", "eve@example.com", false, false)
+	s.roster.Store(&map[string]rosterEntry{"bob@example.com": {Subs: "to"}})
+	check("bob, no longer seeing our presence", "bob@example.com", false, false)
 
 	chatStatesEnabled.Store(false)
 	check("disabled", "bob@example.com", false, false)

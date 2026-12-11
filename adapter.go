@@ -1263,7 +1263,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 	if !e2eEncrypted {
 		sendOpts.OOBURLs = opts.OOBURLs
 	}
-	sendOpts.ChatStateActive, _ = s.chatStatesTo(to)
+	sendOpts.ChatStateActive, _ = s.chatStatesFor(to)
 
 	id, err = client.Send(ctx, to, wireBody, sendOpts)
 	if err != nil {

@@ -1687,15 +1687,23 @@ func (a *adapter) InviteToRoom(accountIdx int, room, who string) error {
 // whenever chat states are on, as there's no knowing whether everyone in
 // it shows them.
 func (s *accountSession) chatStateOptions(to string) (xmpp.SendOptions, bool) {
+	_, standalone := s.chatStatesFor(to)
+	return xmpp.SendOptions{Groupchat: s.isRoom(to), MUCPrivate: s.isRoomPrivate(to)}, standalone
+}
+
+// chatStatesFor is chatStatesTo for any chat: in a room we're in, or
+// privately with an occupant, both kinds go whenever they're enabled.
+func (s *accountSession) chatStatesFor(to string) (inMessages, standalone bool) {
 	switch {
 	case s.isRoom(to):
 		st, _ := s.room(to)
-		return xmpp.SendOptions{Groupchat: true}, chatStatesEnabled.Load() && st.joined
+		on := chatStatesEnabled.Load() && st.joined
+		return on, on
 	case s.isRoomPrivate(to):
-		return xmpp.SendOptions{MUCPrivate: true}, chatStatesEnabled.Load()
+		on := chatStatesEnabled.Load()
+		return on, on
 	}
-	_, standalone := s.chatStatesTo(to)
-	return xmpp.SendOptions{}, standalone
+	return s.chatStatesTo(to)
 }
 
 // roomTyping broadcasts an occupant's chat state in a room, or in a

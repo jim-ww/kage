@@ -11,7 +11,7 @@ import (
 // roster's known, and to anyone before.
 func TestReceiptsAllowed(t *testing.T) {
 	s := &accountSession{account: config.Account{JID: "me@example.com"}}
-	if !s.receiptsAllowed("stranger@example.com") {
+	if !s.seesPresence("stranger@example.com") {
 		t.Error("refused before the roster's loaded, want answered as before")
 	}
 	s.roster.Store(&map[string]rosterEntry{
@@ -28,8 +28,8 @@ func TestReceiptsAllowed(t *testing.T) {
 		"none@example.com":     false,
 		"stranger@example.com": false,
 	} {
-		if got := s.receiptsAllowed(jid); got != want {
-			t.Errorf("receiptsAllowed(%s) = %v, want %v", jid, got, want)
+		if got := s.seesPresence(jid); got != want {
+			t.Errorf("seesPresence(%s) = %v, want %v", jid, got, want)
 		}
 	}
 }
