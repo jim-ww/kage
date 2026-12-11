@@ -2753,13 +2753,14 @@ func (c *callSession) applyPeerMute(name string, muted bool) {
 }
 
 // applyVideoMute handles the peer's XEP-0167 <mute/> for one of its video
-// contents: it stopped sending, so its window closes like on a
-// content-remove, and reopens once it sends again.
+// contents, or with no name, of everything (§7.3): it stopped sending, so
+// its window closes like on a content-remove, and reopens once it sends
+// again.
 func (c *callSession) applyVideoMute(name string) {
 	c.mu.Lock()
 	video := false
 	for _, rc := range c.remoteContents {
-		if rc.Name == name && rc.Description != nil && rc.Description.Media == "video" {
+		if (name == "" || rc.Name == name) && rc.Description != nil && rc.Description.Media == "video" {
 			video = true
 			break
 		}
