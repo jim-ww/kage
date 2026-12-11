@@ -91,6 +91,7 @@ func EncryptReader(reader io.Reader) (ciphertext []byte, iv []byte, key []byte, 
 // this used to produce, which every other client - Dino, Conversations,
 // etc. - rejects as malformed, showing "File transfer failed"). Both IV and
 // key are hex-encoded and concatenated in the anchor (IV first, then key).
+// Only an https:// URL is converted (XEP-0454 §3).
 func BuildAESGCMURL(httpsURL string, iv []byte, key []byte) (string, error) {
 	if len(iv) != IVSize {
 		return "", fmt.Errorf("invalid IV size: expected %d, got %d", IVSize, len(iv))
@@ -101,10 +102,7 @@ func BuildAESGCMURL(httpsURL string, iv []byte, key []byte) (string, error) {
 
 	rest, ok := strings.CutPrefix(httpsURL, "https://")
 	if !ok {
-		rest, ok = strings.CutPrefix(httpsURL, "http://")
-		if !ok {
-			return "", fmt.Errorf("not an http(s) URL: %q", httpsURL)
-		}
+		return "", fmt.Errorf("not an https URL: %q", httpsURL)
 	}
 
 	ivHex := hex.EncodeToString(iv)

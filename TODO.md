@@ -15,8 +15,10 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - XEP-0384 0.9.1 (OMEMO 2; legacy OMEMO is the other protocol and stays as it is):
   - §6 after building a session from a key exchange, an empty message goes back to its device: needs omemo-go to encrypt a key transport for one device (EncryptKeyTransport builds sessions with every device of the JID)
   - §6 heartbeat when a ratchet's first message has a counter of 53 or more: needs omemo-go to report the counter
+- XEP-0454 0.1.0:
+  - §4 a body of an aesgcm URL and, on the next line, a JPEG data URI is a shared file; the data URI isn't shown as text
 - audit, in order:
-  - encryption: 0384, 0454, 0373, 0163, 0060
+  - encryption: 0373, 0163, 0060
   - messaging: 0085, 0184, 0308, 0424, 0428, 0426, 0444, 0461, 0066, 0363, 0393
   - group chats: 0045, 0249, 0402, 0048, 0049, 0410, 0421, 0004
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147

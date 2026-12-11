@@ -154,3 +154,11 @@ func TestDecryptInvalidKey(t *testing.T) {
 		t.Errorf("Expected error for invalid key size")
 	}
 }
+
+// TestBuildAESGCMURLHTTPSOnly checks a plain http:// URL isn't converted
+// (XEP-0454 §3).
+func TestBuildAESGCMURLHTTPSOnly(t *testing.T) {
+	if u, err := BuildAESGCMURL("http://example.com/file.bin", make([]byte, IVSize), make([]byte, KeySize)); err == nil {
+		t.Fatalf("BuildAESGCMURL(http://...) = %s, want an error", u)
+	}
+}
