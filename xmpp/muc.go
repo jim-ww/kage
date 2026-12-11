@@ -24,7 +24,7 @@ const (
 	mucOwnerNS = "http://jabber.org/protocol/muc#owner"
 )
 
-// XEP-0045 §15.6 status codes kage acts on.
+// XEP-0045 §12 status codes kage acts on.
 const (
 	MUCStatusSelf        = 110 // the presence is our own
 	MUCStatusCreated     = 201 // our join created the room, locked until configured
@@ -59,7 +59,7 @@ type mucUserElem struct {
 	Status []mucStatus `xml:"http://jabber.org/protocol/muc#user status"`
 }
 
-// mucStatus is one of a room's status codes (XEP-0045 §15.6).
+// mucStatus is one of a room's status codes (XEP-0045 §12).
 type mucStatus struct {
 	Code int `xml:"code,attr"`
 }

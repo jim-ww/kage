@@ -401,7 +401,7 @@ func (s *accountSession) resolveDeviceName(ctx context.Context, srv *ipc.Server,
 		}
 	}()
 	// Asked once per device, not on every presence it sends (XEP-0030
-	// §8.1).
+	// §6.1).
 	for _, r := range derefRoster(s.roster.Load())[bareJID].Resources {
 		if r.Resource == resource && r.Name != "" {
 			return

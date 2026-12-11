@@ -50,7 +50,7 @@ type extServices struct {
 }
 
 // servicesName is a XEP-0215 <services/>, which a server also pushes when
-// its services change (§4.2).
+// its services change (§3.2).
 var servicesName = xml.Name{Space: extdiscoNS, Local: "services"}
 
 // handleServicesPush acknowledges our server's push of changed services.

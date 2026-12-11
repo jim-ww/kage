@@ -94,7 +94,7 @@ type callSession struct {
 	// <mute/>). Guarded by mu.
 	peerMuted bool
 
-	// held is set while the peer has the call on hold (XEP-0167 §7.2):
+	// held is set while the peer has the call on hold (XEP-0167 §8.2):
 	// nothing is sent to it, what it sends still plays. Guarded by mu.
 	held bool
 
@@ -166,7 +166,7 @@ type callSession struct {
 	done        chan struct{}
 	closeOnce   sync.Once
 
-	// ICE restart (XEP-0176 §6.1), driven only by the initiator. restarting
+	// ICE restart (XEP-0176 §5.9), driven only by the initiator. restarting
 	// keeps to one attempt at a time; disconnectTimer gives a Disconnected
 	// state, often transient, iceDisconnectGrace to recover first.
 	restarting      bool
@@ -1871,7 +1871,7 @@ func (c *callSession) scheduleDisconnectCheck(ctx context.Context) {
 }
 
 // attemptICERestart sends a transport-replace with fresh ICE credentials
-// (XEP-0176 §6.1), which the peer's transport-accept completes. If it can't
+// (XEP-0176 §5.9), which the peer's transport-accept completes. If it can't
 // be sent, scheduleRestartRetry tries again.
 func (c *callSession) attemptICERestart(ctx context.Context) {
 	c.mu.Lock()
@@ -2424,7 +2424,7 @@ func (c *callSession) startVideoShare(useCamera bool) error {
 // applyContentAdd accepts a peer's new content, typically their video: the
 // full offer (merged onto remoteContents) is applied and answered with
 // content-accept. With no local track, pion answers recvonly. One it can't
-// take gets a content-reject (XEP-0166 §7.2.1).
+// take gets a content-reject (XEP-0166 §7.2.2).
 func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ) {
 	var err error
 	cond := xmpp.ReasonFailedApplication
@@ -2861,7 +2861,7 @@ func (c *callSession) clearRemoteVideoViewer() {
 
 // applyContentRemove handles the peer withdrawing a content: its video window
 // closes and the content is forgotten, so re-adding the mid works. The call
-// goes on unless no content is left, which ends it (XEP-0166 §7.2.8). Our
+// goes on unless no content is left, which ends it (XEP-0166 §7.2.5). Our
 // own video content removed stops our video.
 func (c *callSession) applyContentRemove(ctx context.Context, jingle xmpp.JingleIQ) {
 	for _, req := range jingle.Contents {
@@ -2901,7 +2901,7 @@ func (c *callSession) applyContentRemove(ctx context.Context, jingle xmpp.Jingle
 	empty := len(c.remoteContents) == 0
 	c.mu.Unlock()
 	if empty {
-		// A session with no content is void (XEP-0166 §7.2.8).
+		// A session with no content is void (XEP-0166 §7.2.5).
 		c.terminate(ctx, xmpp.ReasonSuccess)
 		c.end(ctx, "ended", "peer removed every content")
 	}
@@ -2930,7 +2930,7 @@ func (c *callSession) applyPeerMute(name string, muted bool) {
 }
 
 // applyHold takes the peer putting the call on hold or taking it off: held,
-// we send nothing but keep playing what it sends (XEP-0167 §7.2).
+// we send nothing but keep playing what it sends (XEP-0167 §8.2).
 func (c *callSession) applyHold(held bool) {
 	c.mu.Lock()
 	changed := c.held != held
@@ -2942,7 +2942,7 @@ func (c *callSession) applyHold(held bool) {
 }
 
 // applyVideoMute handles the peer's XEP-0167 <mute/> for one of its video
-// contents, or with no name, of everything (§7.3): it stopped sending, so
+// contents, or with no name, of everything (§8.3): it stopped sending, so
 // its window closes like on a content-remove, and reopens once it sends
 // again.
 func (c *callSession) applyVideoMute(name string) {
@@ -3508,7 +3508,7 @@ func (c *callSession) setMuted(muted bool) {
 	}
 	c.mu.Unlock()
 	c.broadcastState(state, "")
-	// The peer is told (XEP-0167 §7.4), once there's a session to tell it
+	// The peer is told (XEP-0167 §8.4), once there's a session to tell it
 	// in.
 	if !changed || remote == "" || c.client == nil || (state != callNegotiating && state != callConnected) {
 		return

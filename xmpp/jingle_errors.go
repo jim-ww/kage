@@ -21,7 +21,7 @@ const rtpInfoNS = "urn:xmpp:jingle:apps:rtp:info:1"
 // carry that we understand (even if all some of them need is an ack).
 var knownRTPInfo = map[string]bool{"active": true, "hold": true, "unhold": true, "mute": true, "unmute": true, "ringing": true}
 
-// JingleVerdict is how an incoming Jingle IQ is answered (XEP-0166 §7.3).
+// JingleVerdict is how an incoming Jingle IQ is answered (XEP-0166 §10).
 type JingleVerdict int
 
 const (

@@ -228,7 +228,7 @@ func (c *Client) FetchArchive(ctx context.Context, peerJID, afterArchiveID strin
 	return c.fetchArchive(ctx, archiveQuery{with: peerJID, after: afterArchiveID, max: max})
 }
 
-// FetchRoomArchive fetches a page of room's own archive (XEP-0313 §5.1.2)
+// FetchRoomArchive fetches a page of room's own archive (XEP-0313 §3.3.2)
 // after afterArchiveID, oldest first, or for "" its latest page.
 func (c *Client) FetchRoomArchive(ctx context.Context, room, afterArchiveID string, max uint64) (ArchivePage, error) {
 	return c.fetchArchive(ctx, archiveQuery{archive: room, after: afterArchiveID, latest: afterArchiveID == "", max: max})

@@ -1865,7 +1865,7 @@ func (s *accountSession) presenceToRooms(ctx context.Context, client *xmpp.Clien
 	}
 }
 
-// Room archive catch-up (XEP-0313 §5.1.2): the latest page on a first
+// Room archive catch-up (XEP-0313 §3.3.2): the latest page on a first
 // join, else everything after the newest message stored, within reason.
 const (
 	roomArchivePage     = 100

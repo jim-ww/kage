@@ -38,26 +38,26 @@ const (
 	JingleActionSessionTerminate = "session-terminate"
 	JingleActionTransportInfo    = "transport-info"
 
-	// ICE restart (XEP-0176 §6.1): transport-replace carries the new
+	// ICE restart (XEP-0176 §5.9): transport-replace carries the new
 	// transport, transport-accept/-reject answers it.
 	JingleActionTransportReplace = "transport-replace"
 	JingleActionTransportAccept  = "transport-accept"
 	JingleActionTransportReject  = "transport-reject"
 
-	// Adding a content, like video, to a session (XEP-0166 §7.2.4/5/6).
+	// Adding a content, like video, to a session (XEP-0166 §7.2.2, §7.2.1, §7.2.4).
 	JingleActionContentAdd    = "content-add"
 	JingleActionContentAccept = "content-accept"
 	JingleActionContentReject = "content-reject"
 
-	// JingleActionContentModify (XEP-0166 §7.2.9) changes a content's
+	// JingleActionContentModify (XEP-0166 §7.2.3) changes a content's
 	// senders. kage can't, and declines it with an IQ error (see
 	// handleJingleIQ).
 	JingleActionContentModify = "content-modify"
 
-	// JingleActionContentRemove (XEP-0166 §7.2.8) withdraws a content.
+	// JingleActionContentRemove (XEP-0166 §7.2.5) withdraws a content.
 	JingleActionContentRemove = "content-remove"
 
-	// JingleActionSessionInfo (XEP-0166 §7.2.13) carries XEP-0167's
+	// JingleActionSessionInfo (XEP-0166 §7.2.9) carries XEP-0167's
 	// informational messages, such as <mute/>.
 	JingleActionSessionInfo = "session-info"
 )
@@ -86,9 +86,9 @@ type JingleIQ struct {
 	Contents []JingleContent `xml:"content"`
 	Reason   *JingleReason   `xml:"reason"`
 
-	// Mute and Unmute are a session-info's XEP-0167 §7.3 messages, Ringing
-	// its §7.4 one: the callee is being alerted. Hold puts the call on
-	// hold (§7.2); Unhold and Active take it off.
+	// Mute and Unmute are a session-info's XEP-0167 §8.3 messages, Ringing
+	// its §8.4 one: the callee is being alerted. Hold puts the call on
+	// hold (§8.2); Unhold and Active take it off.
 	Mute    *RTPInfo  `xml:"urn:xmpp:jingle:apps:rtp:info:1 mute"`
 	Unmute  *RTPInfo  `xml:"urn:xmpp:jingle:apps:rtp:info:1 unmute"`
 	Ringing *struct{} `xml:"urn:xmpp:jingle:apps:rtp:info:1 ringing"`
@@ -207,7 +207,7 @@ type RTPDescription struct {
 	// congestion control's feedback refers to.
 	HeaderExtensions []RTPHeaderExtension `xml:"urn:xmpp:jingle:apps:rtp:rtp-hdrext:0 rtp-hdrext"`
 
-	// ExtmapAllowMixed is SDP's a=extmap-allow-mixed (XEP-0294 §3.1): one-
+	// ExtmapAllowMixed is SDP's a=extmap-allow-mixed (XEP-0294 §3): one-
 	// and two-byte header extensions may be mixed in one packet.
 	ExtmapAllowMixed *struct{} `xml:"urn:xmpp:jingle:apps:rtp:rtp-hdrext:0 extmap-allow-mixed"`
 }
@@ -380,7 +380,7 @@ func (c *Client) SendSessionTerminate(ctx context.Context, to, sid string, reaso
 }
 
 // SendTransportInfo trickles additional ICE candidates for an
-// already-established session (XEP-0176 §4).
+// already-established session (XEP-0176 §5.5).
 func (c *Client) SendTransportInfo(ctx context.Context, to, sid string, content JingleContent) error {
 	return c.sendJingleIQ(ctx, to, JingleIQ{
 		Action:   JingleActionTransportInfo,
@@ -390,7 +390,7 @@ func (c *Client) SendTransportInfo(ctx context.Context, to, sid string, content 
 }
 
 // SendTransportReplace sends an ICE restart's new transport (XEP-0176
-// §6.1); content carries only Transport.
+// §5.9); content carries only Transport.
 func (c *Client) SendTransportReplace(ctx context.Context, to, sid string, content JingleContent) error {
 	return c.sendJingleIQ(ctx, to, JingleIQ{
 		Action:   JingleActionTransportReplace,
@@ -399,9 +399,9 @@ func (c *Client) SendTransportReplace(ctx context.Context, to, sid string, conte
 	})
 }
 
-// SendTransportAccept sends a XEP-0166/0176 §6.1 transport-accept: our
-// answer to a peer's transport-replace, naming our own (possibly
-// also-restarted) transport.
+// SendTransportAccept sends a transport-accept (XEP-0166 §7.2.12): our
+// answer to a peer's transport-replace (XEP-0176 §5.9), naming our own
+// (possibly also-restarted) transport.
 func (c *Client) SendTransportAccept(ctx context.Context, to, sid string, content JingleContent) error {
 	return c.sendJingleIQ(ctx, to, JingleIQ{
 		Action:   JingleActionTransportAccept,
@@ -410,7 +410,7 @@ func (c *Client) SendTransportAccept(ctx context.Context, to, sid string, conten
 	})
 }
 
-// SendTransportReject sends a XEP-0166/0176 §6.1 transport-reject: we can't
+// SendTransportReject sends a transport-reject (XEP-0166 §7.2.14): we can't
 // or won't go along with the peer's proposed transport restart.
 func (c *Client) SendTransportReject(ctx context.Context, to, sid string) error {
 	return c.sendJingleIQ(ctx, to, JingleIQ{
@@ -680,7 +680,7 @@ var jingleIQName = xml.Name{Space: jingleNS, Local: "jingle"}
 
 // handleJingleIQ acknowledges a Jingle IQ, as XEP-0166 requires before
 // acting on it, and emits it as a JingleEvent - unless it gets an error
-// instead (XEP-0166 §7.3): one of a session we don't have with its sender
+// instead (XEP-0166 §10): one of a session we don't have with its sender
 // (SetJingleCheck decides), an action XEP-0166 doesn't define, a malformed
 // session-initiate, one out of order, a session-info we don't understand,
 // or a content-modify, which kage can't do: an error is what peers act on

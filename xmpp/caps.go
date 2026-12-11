@@ -110,7 +110,7 @@ func capsMatch(caps capsElem, info disco.Info) bool {
 	return newHash != nil && info.Hash(newHash()) == caps.Ver
 }
 
-// capsFile is where verified caps are kept across restarts (§8.4), "" for
+// capsFile is where verified caps are kept across restarts (§8.2), "" for
 // nowhere.
 var capsFile struct {
 	sync.Mutex

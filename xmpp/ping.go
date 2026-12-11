@@ -15,7 +15,7 @@ var pingName = xml.Name{Space: "urn:xmpp:ping", Local: "ping"}
 // handlePing answers a XEP-0199 ping: our server and our own account, and
 // those who may see our presence (the receipt policy, see
 // SetReceiptPolicy), get a pong; anyone else service-unavailable, as if
-// we weren't here (§9).
+// we weren't here (§7).
 func (c *Client) handlePing(iq stanza.IQ, t xmlstream.TokenReadEncoder, _ *xml.StartElement) error {
 	reply := iq.Result(nil)
 	from := iq.From
