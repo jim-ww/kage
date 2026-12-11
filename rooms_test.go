@@ -237,8 +237,8 @@ func TestRoomPresence(t *testing.T) {
 	}
 }
 
-// TestRemovalReason checks why a room removed us reads right, with the
-// reason it gave (XEP-0045 §8.2, §10.9).
+// TestRemovalReason checks why a room removed us reads right, a removal
+// for a technical problem not as a kick (XEP-0045 §8.2, §10.9, §11.1).
 func TestRemovalReason(t *testing.T) {
 	for _, tc := range []struct {
 		ev   xmpp.RoomPresenceEvent
@@ -247,11 +247,32 @@ func TestRemovalReason(t *testing.T) {
 		{xmpp.RoomPresenceEvent{}, ""},
 		{xmpp.RoomPresenceEvent{StatusCodes: []int{xmpp.MUCStatusKicked}, Reason: "spam"}, "kicked from the room: spam"},
 		{xmpp.RoomPresenceEvent{StatusCodes: []int{xmpp.MUCStatusBanned}}, "banned from the room"},
+		{xmpp.RoomPresenceEvent{StatusCodes: []int{xmpp.MUCStatusKicked, xmpp.MUCStatusError}}, "disconnected from the room"},
 		{xmpp.RoomPresenceEvent{Destroyed: true, Reason: "moved"}, "the room was destroyed: moved"},
 	} {
 		if got := removalReason(tc.ev); got != tc.want {
 			t.Errorf("removalReason(%+v) = %q, want %q", tc.ev, got, tc.want)
 		}
+	}
+}
+
+// TestRoomRejoinOnError checks a room that removed us for a technical
+// problem is rejoined, but not again right after (XEP-0045 §11.1).
+func TestRoomRejoinOnError(t *testing.T) {
+	ctx := context.Background()
+	srv, _ := attachedClient(t)
+	s := roomSession(t)
+	s.updateRoom(testRoom, func(st *roomState) { st.joined = true })
+	gone := xmpp.RoomPresenceEvent{Room: testRoom, Nick: "me", StatusCodes: []int{xmpp.MUCStatusSelf, xmpp.MUCStatusError}}
+	s.handleRoomPresence(ctx, srv, 0, gone)
+	st, _ := s.room(testRoom)
+	first := st.rejoinedAt
+	if first.IsZero() {
+		t.Fatal("not rejoined")
+	}
+	s.handleRoomPresence(ctx, srv, 0, gone)
+	if st, _ = s.room(testRoom); !st.rejoinedAt.Equal(first) {
+		t.Error("rejoined again right after")
 	}
 }
 

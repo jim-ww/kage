@@ -68,6 +68,10 @@ type roomState struct {
 	// for the room's answer: the new subject, or the message bounced.
 	subjectID     string
 	subjectWaiter chan error
+
+	// rejoinedAt is when we last rejoined on being removed for a technical
+	// problem, so a room doing that on every join isn't rejoined in a loop.
+	rejoinedAt time.Time
 }
 
 // roomSet is an account's rooms by bare JID. Their chats sit beside the
@@ -528,7 +532,7 @@ func (s *accountSession) forgetRoom(ctx context.Context, srv *ipc.Server, accoun
 func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.RoomPresenceEvent) {
 	var waiters []chan error
 	var failure error
-	var created, renamed, unknown, catchUp, private bool
+	var created, renamed, unknown, catchUp, private, rejoin bool
 	var creation *roomCreation
 	ok := s.updateRoom(ev.Room, func(st *roomState) {
 		self := ev.Has(xmpp.MUCStatusSelf) || ev.Nick == st.nick
@@ -577,6 +581,10 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 		}
 		st.joined = false
 		st.joinErr = removalReason(ev)
+		// Not by anyone's doing: back in (XEP-0045 §11.1).
+		if ev.Has(xmpp.MUCStatusError) && !ev.Destroyed && s.now().Sub(st.rejoinedAt) > roomSelfPingInterval {
+			st.rejoinedAt, rejoin = s.now(), true
+		}
 		for nick := range st.occupants {
 			st.left[nick] = s.now()
 		}
@@ -592,6 +600,14 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 	}
 	if renamed {
 		s.persistRoom(ctx, ev.Room)
+	}
+	if rejoin {
+		go func() {
+			if client, err := s.liveClient(); err == nil {
+				slog.Warn("the room dropped us; rejoining", "jid", s.account.JID, "room", ev.Room)
+				s.sendJoin(ctx, srv, accountIdx, client, ev.Room)
+			}
+		}()
 	}
 	if private {
 		go func() {
@@ -784,6 +800,9 @@ func removalReason(ev xmpp.RoomPresenceEvent) string {
 	switch {
 	case ev.Destroyed:
 		why = "the room was destroyed"
+	// A kick (307) with it is no one's doing (XEP-0045 §11.1).
+	case ev.Has(xmpp.MUCStatusError):
+		return "disconnected from the room"
 	case ev.Has(xmpp.MUCStatusBanned):
 		why = "banned from the room"
 	case ev.Has(xmpp.MUCStatusKicked):

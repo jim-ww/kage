@@ -39,6 +39,7 @@ const (
 	MUCStatusRemoved     = 321 // removed on an affiliation change
 	MUCStatusMembersOnly = 322 // removed as the room became members-only
 	MUCStatusShutdown    = 332 // removed as the service is shutting down
+	MUCStatusError       = 333 // removed for a technical problem, not by anyone
 	MUCStatusConfig      = 104 // the room's configuration changed
 )
 
