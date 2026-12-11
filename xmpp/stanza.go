@@ -41,7 +41,7 @@ type messageBody struct {
 
 	// OriginID/StanzaID are XEP-0359 - see their type docs.
 	OriginID *originIDElem `xml:"urn:xmpp:sid:0 origin-id"`
-	StanzaID *stanzaIDElem `xml:"urn:xmpp:sid:0 stanza-id"`
+	StanzaIDs []stanzaIDElem `xml:"urn:xmpp:sid:0 stanza-id"`
 
 	// OOB marks URLs as files rather than links (XEP-0066).
 	OOB []oobElem `xml:"jabber:x:oob x"`
@@ -197,10 +197,29 @@ type originIDElem struct {
 	ID string `xml:"id,attr"`
 }
 
-// stanzaIDElem is XEP-0359's stanza-id, assigned by By. Unused.
+// sidNS is XEP-0359's namespace.
+const sidNS = "urn:xmpp:sid:0"
+
+// stanzaIDElem is XEP-0359's stanza-id, assigned by By.
 type stanzaIDElem struct {
 	ID string `xml:"id,attr"`
 	By string `xml:"by,attr"`
+}
+
+// stanzaIDBy is the id by assigned m (XEP-0359), "" if none, or if more
+// than one claims to be by's, which a stanza may not carry (§3).
+func (m messageBody) stanzaIDBy(by string) string {
+	id := ""
+	for _, s := range m.StanzaIDs {
+		if s.By != by {
+			continue
+		}
+		if id != "" {
+			return ""
+		}
+		id = s.ID
+	}
+	return id
 }
 
 // replaceElem is XEP-0308: this message corrects an earlier one with this ID.

@@ -309,6 +309,10 @@ type RoomInfo struct {
 	OccupantID bool
 	// MAM is set if the room keeps an archive (XEP-0313).
 	MAM bool
+	// StanzaIDs is set if the room says it assigns stanza-ids (XEP-0359
+	// §6), as one with an archive must (XEP-0313 §3.5): only then can an
+	// id it seems to have assigned be told from one a sender made up.
+	StanzaIDs bool
 }
 
 // Private reports whether OMEMO can be used in the room.
@@ -342,7 +346,12 @@ func (c *Client) RoomInfo(ctx context.Context, room string) (RoomInfo, error) {
 			out.OccupantID = true
 		case mamNS:
 			out.MAM = true
+		case sidNS:
+			out.StanzaIDs = true
 		}
+	}
+	if out.MAM {
+		out.StanzaIDs = true
 	}
 	return out, nil
 }

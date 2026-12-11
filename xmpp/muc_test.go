@@ -361,3 +361,14 @@ func TestRoomConfigFormDecodes(t *testing.T) {
 		t.Fatalf("fields = %+v", f)
 	}
 }
+
+func TestStanzaIDBy(t *testing.T) {
+	m := messageBody{StanzaIDs: []stanzaIDElem{{ID: "a", By: "room@muc"}, {ID: "b", By: "me@x"}}}
+	if got := m.stanzaIDBy("room@muc"); got != "a" {
+		t.Errorf("by room: %q", got)
+	}
+	m.StanzaIDs = append(m.StanzaIDs, stanzaIDElem{ID: "c", By: "room@muc"})
+	if got := m.stanzaIDBy("room@muc"); got != "" {
+		t.Errorf("two by the room taken as %q", got)
+	}
+}

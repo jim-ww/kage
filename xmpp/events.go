@@ -73,7 +73,8 @@ type MessageEvent struct {
 	// room: From (To, for an Outgoing one) is the other's occupant JID.
 	MUCPrivate bool
 
-	// RoomStanzaID is the id a room assigned its message (XEP-0359), which
+	// RoomStanzaID is the id a room assigned its message (XEP-0359), to be
+	// trusted only from a room that says it assigns them (RoomInfo), which
 	// replies and reactions in a room refer to it by.
 	RoomStanzaID string
 
@@ -344,8 +345,8 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 		room := func(ev MessageEvent) MessageEvent {
 			ev.Groupchat = groupchat
 			ev.MUCPrivate = !groupchat && msg.MUCUser != nil
-			if groupchat && msg.StanzaID != nil && msg.StanzaID.By == msg.From.Bare().String() {
-				ev.RoomStanzaID = msg.StanzaID.ID
+			if groupchat {
+				ev.RoomStanzaID = msg.stanzaIDBy(msg.From.Bare().String())
 			}
 			if (groupchat || ev.MUCPrivate) && msg.OccupantID != nil {
 				ev.OccupantID = msg.OccupantID.ID

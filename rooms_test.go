@@ -28,6 +28,11 @@ func roomSession(t *testing.T) *accountSession {
 	return s
 }
 
+// assignsStanzaIDs has testRoom say it assigns stanza-ids (XEP-0359).
+func assignsStanzaIDs(s *accountSession) {
+	s.updateRoom(testRoom, func(st *roomState) { st.info.StanzaIDs = true })
+}
+
 func roomHistory(t *testing.T, s *accountSession) []ui.Message {
 	t.Helper()
 	return loadHistory(context.Background(), s, testRoom, "Room")
@@ -136,6 +141,7 @@ func TestRoomEchoDedupes(t *testing.T) {
 	ctx := context.Background()
 	srv, _ := attachedClient(t)
 	s := roomSession(t)
+	assignsStanzaIDs(s)
 	if _, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: s.account.JID, Sent: true, IDAttr: nullString("mine"), Body: nullString("hello"),
 		StanzaType: "groupchat", RosterJid: nullString(testRoom), Delay: 100,
@@ -184,6 +190,7 @@ func TestRoomReactionsByOccupant(t *testing.T) {
 	ctx := context.Background()
 	srv, _ := attachedClient(t)
 	s := roomSession(t)
+	assignsStanzaIDs(s)
 	handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "a", From: testRoom + "/bob", Body: "hi", Groupchat: true, RoomStanzaID: "s1"})
 	for _, from := range []string{"carol", "dave"} {
 		handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{
@@ -503,5 +510,18 @@ func TestRoomEncryptedFileIsAnAttachment(t *testing.T) {
 		case <-deadline:
 			t.Fatal("no private message broadcast")
 		}
+	}
+}
+
+// TestRoomStanzaIDNotTrustedFromRoomWithout checks a stanza-id from a room
+// that doesn't say it assigns them isn't taken as the room's: a sender
+// could have made it up (XEP-0359 §6).
+func TestRoomStanzaIDNotTrustedFromRoomWithout(t *testing.T) {
+	ctx := context.Background()
+	srv, _ := attachedClient(t)
+	s := roomSession(t)
+	handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "a", From: testRoom + "/bob", Body: "hi", Groupchat: true, RoomStanzaID: "forged"})
+	if id := s.roomTargetID(ctx, testRoom, "forged"); id == "a" {
+		t.Error("took a stanza-id from a room that doesn't assign them")
 	}
 }

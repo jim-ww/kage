@@ -936,6 +936,11 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	if !ok {
 		return nil, false
 	}
+	if !archived && !st.info.StanzaIDs {
+		// A room that doesn't say it assigns them could pass on one the
+		// sender made up (XEP-0359 §6).
+		ev.RoomStanzaID = ""
+	}
 	nick := resourcePart(ev.From)
 	own := ev.Groupchat && st.ownInRoom(nick, ev.OccupantID)
 	// A reaction set belongs to a person, not to a nick they may change.
