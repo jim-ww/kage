@@ -103,7 +103,9 @@ func newThrowawayAccount(ctx context.Context, t *testing.T, tlsConfig *tls.Confi
 
 // TestSubscriptionIsReciprocatedAndRosterPushApplied is the end-to-end
 // regression for the two halves of "the peer's presence was never
-// subscribed", against a real server.
+// subscribed", against a real server: once alice allows bob's request, both
+// see each other, bob's side approving alice's request back by itself since
+// he asked first.
 //
 // Approving an inbound request only sends <presence type="subscribed">,
 // which grants the peer our presence and establishes nothing in the other
@@ -130,6 +132,22 @@ func TestSubscriptionIsReciprocatedAndRosterPushApplied(t *testing.T) {
 	bobAdapter := &adapter{sessions: []*accountSession{bob}}
 	if err := bobAdapter.AddContact(0, aliceJID); err != nil {
 		t.Fatalf("bob AddContact(alice): %v", err)
+	}
+
+	// A stranger's request waits on alice (RFC 6121 §3.1.4)...
+	deadline := time.Now().Add(20 * time.Second)
+	for !derefRoster(alice.roster.Load())[bobJID].Requested {
+		if time.Now().After(deadline) {
+			t.Fatal("bob's request never reached alice as one to answer")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if subs := derefRoster(alice.roster.Load())[bobJID].Subs; subs == "from" || subs == "both" {
+		t.Fatalf("bob's request was approved before alice answered it (subscription %q)", subs)
+	}
+	// ...until she lets him see her status.
+	if err := alice.answerSubscription(ctx, nil, 0, alice.client.Load(), bobJID, true); err != nil {
+		t.Fatalf("alice allowing bob: %v", err)
 	}
 
 	// "from" is the lopsided state the whole fix is about - bob can see
@@ -189,5 +207,44 @@ func diagnoseSubs(got string) string {
 		return "an empty state means no roster push was applied at all"
 	default:
 		return "the subscription did not complete in both directions"
+	}
+}
+
+// TestSubscriptionRequestDenied checks a request turned down leaves the one
+// who asked unable to see us.
+func TestSubscriptionRequestDenied(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	aliceJID, alicePW := newThrowawayAccount(ctx, t, tlsConfig)
+	carolJID, carolPW := newThrowawayAccount(ctx, t, tlsConfig)
+	alice := newLiveSession(ctx, t, aliceJID, alicePW, tlsConfig)
+	carol := newLiveSession(ctx, t, carolJID, carolPW, tlsConfig)
+
+	if err := (&adapter{sessions: []*accountSession{carol}}).AddContact(0, aliceJID); err != nil {
+		t.Fatalf("carol AddContact(alice): %v", err)
+	}
+	deadline := time.Now().Add(20 * time.Second)
+	for !derefRoster(alice.roster.Load())[carolJID].Requested {
+		if time.Now().After(deadline) {
+			t.Fatal("carol's request never reached alice")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if err := alice.answerSubscription(ctx, nil, 0, alice.client.Load(), carolJID, false); err != nil {
+		t.Fatalf("alice denying carol: %v", err)
+	}
+	if derefRoster(alice.roster.Load())[carolJID].Requested {
+		t.Error("the request still shows as unanswered")
+	}
+	// Carol's pending request ends without her seeing alice.
+	deadline = time.Now().Add(20 * time.Second)
+	for derefRoster(carol.roster.Load())[aliceJID].Ask {
+		if time.Now().After(deadline) {
+			t.Fatal("carol's request still pending after alice denied it")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if subs := derefRoster(carol.roster.Load())[aliceJID].Subs; subs == "to" || subs == "both" {
+		t.Errorf("carol sees alice (%q) though alice denied her", subs)
 	}
 }

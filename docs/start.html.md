@@ -42,6 +42,8 @@ The mouse works too: click to select or open, right-click for a thing's menu, sc
 
 Add someone from your account's menu, under *Contacts*: give their address (like `friend@example.org`) and they'll be asked to accept you. Their chat appears in the list; open it and write.
 
+When someone asks to see whether you're online, their chat says so; answer from its menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list): *Let them see your status*, which also asks for theirs, or *Don't let them see your status*. Someone you added yourself is let in without asking.
+
 To join a group chat, see [Group chats](https://jim-ww.github.io/kage/groups.html.md).
 
 ## Close it

@@ -1001,7 +1001,8 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 				return m, nil, true
 			}
 			renamed := msg.Chat.Name != "" && chat.Name != msg.Chat.Name
-			resubscribed := chat.Subscription != msg.Chat.Subscription || chat.SubscriptionPending != msg.Chat.SubscriptionPending
+			resubscribed := chat.Subscription != msg.Chat.Subscription || chat.SubscriptionPending != msg.Chat.SubscriptionPending ||
+				chat.SubscriptionRequest != msg.Chat.SubscriptionRequest
 			// A row made ahead of the daemon's (see openChatByAddress)
 			// learns what kind of chat it is.
 			retyped := chat.Room != msg.Chat.Room || chat.PrivateRoom != msg.Chat.PrivateRoom
@@ -1016,7 +1017,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			if renamed {
 				chat.Name = msg.Chat.Name
 			}
-			chat.Subscription, chat.SubscriptionPending = msg.Chat.Subscription, msg.Chat.SubscriptionPending
+			chat.Subscription, chat.SubscriptionPending, chat.SubscriptionRequest = msg.Chat.Subscription, msg.Chat.SubscriptionPending, msg.Chat.SubscriptionRequest
 			m.accounts[msg.AccountIdx].Chats[idx] = chat
 			var cmd tea.Cmd
 			if msg.AccountIdx == m.currentAccount {
@@ -1115,6 +1116,15 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, m.showNotification(doing + msg.Address + ": " + msg.Err.Error()), true
 		}
 		return m, m.showNotification(done + msg.Address), true
+
+	case SubscriptionAnsweredMsg:
+		switch {
+		case msg.Err != nil:
+			return m, m.showNotification("answering " + msg.Address + ": " + msg.Err.Error()), true
+		case msg.Allow:
+			return m, m.showNotification(msg.Address + " can see your status"), true
+		}
+		return m, m.showNotification(msg.Address + " can't see your status"), true
 
 	case ContactResubscribedMsg:
 		if !m.contactResult(msg.AccountIdx, msg.Err) {

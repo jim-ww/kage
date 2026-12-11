@@ -182,11 +182,16 @@ func (m *Model) openAddContact() tea.Cmd {
 	})
 }
 
+// subscriptionRequestLabel says a contact asks to see our presence.
+const subscriptionRequestLabel = "asks to see your status"
+
 // subscriptionLabel says what's missing from a contact's presence
 // subscription, "" when nothing is (both ways) or it's unknown - the
 // difference between "offline" and "can't see whether they're online".
 func subscriptionLabel(c Chat) string {
 	switch {
+	case c.SubscriptionRequest:
+		return subscriptionRequestLabel
 	case c.SubscriptionPending:
 		return "request pending"
 	case c.Subscription == "to":

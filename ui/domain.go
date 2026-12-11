@@ -248,6 +248,9 @@ type Chat struct {
 	// approval.
 	Subscription        string
 	SubscriptionPending bool
+	// SubscriptionRequest is true while they ask to see our presence and
+	// we haven't answered (RFC 6121 §3.1.4).
+	SubscriptionRequest bool
 
 	// Muted marks a chat whose messages raise no notification. They still
 	// count as unread.
@@ -346,6 +349,10 @@ func (c Chat) Description() string {
 	}
 	// No chat list is this wide.
 	text = termText(previewHead(text, 512))
+	if c.SubscriptionRequest {
+		// Until answered, it's what the chat waits on.
+		text = subscriptionRequestLabel
+	}
 	if text == "" && c.Address != "" && c.Address != c.Name {
 		text = c.Address
 	}

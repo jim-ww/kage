@@ -207,7 +207,14 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 			mute = "Unmute notifications"
 		}
 	}
-	return []contextMenuItem{
+	var items []contextMenuItem
+	if chat, ok := m.chats.Items()[idx].(Chat); ok && chat.SubscriptionRequest {
+		items = append(items,
+			contextMenuItem{label: "Let them see your status", key: 'a', run: func(m *Model) tea.Cmd { return m.answerSubscription(chat.Address, true) }},
+			contextMenuItem{label: "Don't let them see your status", key: 'n', run: func(m *Model) tea.Cmd { return m.answerSubscription(chat.Address, false) }},
+		)
+	}
+	return append(items, []contextMenuItem{
 		{label: "Rename", key: 'r', run: (*Model).actionRenameChat},
 		{label: pin, key: 'p', run: (*Model).actionTogglePinChat},
 		{label: mute, key: 'm', run: (*Model).actionToggleMuteChat},
@@ -217,7 +224,14 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 		{label: "Hide chat", key: 'h', run: (*Model).actionHideChat},
 		{label: block, key: 'b', run: (*Model).actionToggleBlockChat},
 		{label: "Info", key: 'i', run: (*Model).actionChatInfo},
-	}
+	}...)
+}
+
+// answerSubscription answers address's request to see our presence, on
+// the current account.
+func (m *Model) answerSubscription(address string, allow bool) tea.Cmd {
+	d, accountIdx := m.daemon, m.currentAccount
+	return func() tea.Msg { return d.AnswerSubscription(accountIdx, address, allow) }
 }
 
 // contactRowContextMenuItems builds the options menu for the contact-manager

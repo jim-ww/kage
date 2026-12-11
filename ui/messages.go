@@ -240,6 +240,14 @@ type ChatResyncedMsg struct {
 	Err        error
 }
 
+// SubscriptionAnsweredMsg reports the result of Daemon.AnswerSubscription.
+type SubscriptionAnsweredMsg struct {
+	AccountIdx int
+	Address    string
+	Allow      bool
+	Err        error
+}
+
 // ContactResubscribedMsg reports the result of Daemon.ResubscribeContact.
 type ContactResubscribedMsg struct {
 	AccountIdx int

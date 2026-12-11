@@ -861,6 +861,16 @@ func (a *adapter) ResyncChat(accountIdx int, address string) (int, error) {
 	return syncArchiveForContact(context.Background(), a.srv, accountIdx, s, client, address, mamCursor{}, true, false), nil
 }
 
+// AnswerSubscription answers address's request to see our presence (RFC
+// 6121 §3.1.4): allowed or denied.
+func (a *adapter) AnswerSubscription(accountIdx int, address string, allow bool) error {
+	s, client, err := a.online(accountIdx)
+	if err != nil {
+		return err
+	}
+	return s.answerSubscription(context.Background(), a.srv, accountIdx, client, address, allow)
+}
+
 // ResubscribeContact re-sends a subscription
 // request for an existing contact, without touching its roster item.
 func (a *adapter) ResubscribeContact(accountIdx int, address string) error {

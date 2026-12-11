@@ -28,6 +28,7 @@ func (stubDaemon) RenameContact(int, string, string) error                      
 func (stubDaemon) AddContact(int, string) tea.Msg                               { return nil }
 func (stubDaemon) RemoveContact(int, string) tea.Msg                            { return nil }
 func (stubDaemon) ResubscribeContact(int, string) tea.Msg                       { return nil }
+func (stubDaemon) AnswerSubscription(int, string, bool) tea.Msg                 { return nil }
 func (stubDaemon) SetBlocked(int, string, bool) tea.Msg                         { return nil }
 func (stubDaemon) JoinRoom(int, string, string, string) tea.Msg                 { return nil }
 func (stubDaemon) SetRoomNick(int, string, string) tea.Msg                      { return nil }

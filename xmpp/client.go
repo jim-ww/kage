@@ -446,6 +446,16 @@ func (c *Client) AddContact(ctx context.Context, addr, name string) error {
 	return c.session.Send(ctx, subscriptionPresence(stanza.SubscribePresence, j))
 }
 
+// DenySubscription turns down addr's request for our presence (RFC 6121
+// §3.2), or takes back presence we granted them.
+func (c *Client) DenySubscription(ctx context.Context, addr string) error {
+	j, err := jid.Parse(addr)
+	if err != nil {
+		return fmt.Errorf("parsing JID %q: %w", addr, err)
+	}
+	return c.session.Send(ctx, subscriptionPresence(stanza.UnsubscribedPresence, j))
+}
+
 // ApproveSubscription responds to an inbound subscription request from addr,
 // granting it permission to see our presence.
 func (c *Client) ApproveSubscription(ctx context.Context, addr string) error {

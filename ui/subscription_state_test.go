@@ -52,3 +52,33 @@ func TestChatAddedUpdatesSubscription(t *testing.T) {
 		t.Fatalf("contact manager row:\n%s", m.contactsOpen().View())
 	}
 }
+
+// TestSubscriptionRequestAnsweredFromChatMenu checks a contact asking to
+// see our status shows it, and the chat's menu answers it.
+func TestSubscriptionRequestAnsweredFromChatMenu(t *testing.T) {
+	m := newTestModelWithSender(&fakeSuccessSender{}, nil)
+	chat := Chat{Name: "Bob", Address: "bob@example.test", SubscriptionRequest: true}
+	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.chats.SetItems(m.accounts[0].Chats)
+
+	if got := subscriptionLabel(chat); got != subscriptionRequestLabel {
+		t.Errorf("label %q", got)
+	}
+	if got := chat.Description(); got != subscriptionRequestLabel {
+		t.Errorf("chat list line %q", got)
+	}
+	var labels []string
+	for _, it := range m.chatItemContextMenuItems(0) {
+		labels = append(labels, it.label)
+	}
+	joined := strings.Join(labels, "|")
+	if !strings.HasPrefix(joined, "Let them see your status|Don't let them see your status|") {
+		t.Errorf("chat menu %s", joined)
+	}
+
+	next, _ := m.Update(ChatAddedMsg{Chat: Chat{Name: "Bob", Address: "bob@example.test"}})
+	m = next.(Model)
+	if m.accounts[0].Chats[0].(Chat).SubscriptionRequest {
+		t.Error("an answered request still shown")
+	}
+}

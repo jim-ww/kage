@@ -131,6 +131,7 @@ func init() {
 	handle(createRoomReq{})
 	handle(saveRoomSettingsReq{})
 	handle(resubscribeContactReq{})
+	handle(answerSubscriptionReq{})
 	handle(resyncChatReq{})
 	handle(setChatFlagReq{})
 	handle(setChatEncryptionReq{})
@@ -500,6 +501,16 @@ type resubscribeContactReq struct {
 
 func (c resubscribeContactReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.ResubscribeContact(c.AccountIdx, c.Address)
+}
+
+type answerSubscriptionReq struct {
+	AccountIdx int
+	Address    string
+	Allow      bool
+}
+
+func (c answerSubscriptionReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.AnswerSubscription(c.AccountIdx, c.Address, c.Allow)
 }
 
 type resyncChatReq struct {

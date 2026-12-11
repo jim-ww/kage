@@ -269,6 +269,11 @@ func (c *ipcClient) ResubscribeContact(accountIdx int, address string) tea.Msg {
 	return ui.ContactResubscribedMsg{AccountIdx: accountIdx, Address: address, Err: err}
 }
 
+func (c *ipcClient) AnswerSubscription(accountIdx int, address string, allow bool) tea.Msg {
+	_, err := do(c.conn, answerSubscriptionReq{AccountIdx: accountIdx, Address: address, Allow: allow})
+	return ui.SubscriptionAnsweredMsg{AccountIdx: accountIdx, Address: address, Allow: allow, Err: err}
+}
+
 func (c *ipcClient) ResyncChat(accountIdx int, address string) tea.Msg {
 	n, err := do(c.conn, resyncChatReq{AccountIdx: accountIdx, Address: address})
 	return ui.ChatResyncedMsg{AccountIdx: accountIdx, Address: address, Recovered: n, Err: err}

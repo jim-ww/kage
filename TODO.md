@@ -12,8 +12,6 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
-- RFC 6121:
-  - §3.1.4 a subscription request is put to the user, not approved by itself; approved on its own only from someone we asked for theirs
 - audit, in order:
   - stream and session: RFC 6120, RFC 6121
   - archive and ids: 0313, 0059, 0359, 0334

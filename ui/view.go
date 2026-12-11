@@ -227,9 +227,9 @@ func (m Model) chatListViewKey() string {
 			fmt.Fprintf(&sb, "?%s\x00", it.FilterValue())
 			continue
 		}
-		fmt.Fprintf(&sb, "%s\x01%s\x01%s\x01%d\x01%d\x01%t\x01%t\x01%t\x01%t\x01%t\x01%s\x00",
+		fmt.Fprintf(&sb, "%s\x01%s\x01%s\x01%d\x01%d\x01%t\x01%t\x01%t\x01%t\x01%t\x01%s\x01%t\x00",
 			chat.Name, chat.Address, chat.LastMessage, chat.Presence, chat.Unread, chat.Pinned, chat.Muted, chat.Blocked,
-			chat.Room, chat.Joined, chat.JoinError)
+			chat.Room, chat.Joined, chat.JoinError, chat.SubscriptionRequest)
 	}
 	return sb.String()
 }
@@ -680,6 +680,13 @@ func (m Model) chatStatusLabel(chat Chat) string {
 	}
 	if chat.Blocked {
 		label += " · blocked"
+	}
+	if chat.SubscriptionRequest {
+		hint := "chat menu"
+		if keys := m.keys.ChatMenu.Keys(); len(keys) > 0 {
+			hint += ": " + keys[0]
+		}
+		label += " · " + subscriptionRequestLabel + " (" + hint + ")"
 	}
 	if chat.Room {
 		label += " · " + roomStatus(chat)

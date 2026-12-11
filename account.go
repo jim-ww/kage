@@ -19,6 +19,7 @@ import (
 	"charm.land/bubbles/v2/list"
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/gpg"
+	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
@@ -343,6 +344,7 @@ type rosterEntry struct {
 	Name      string
 	Subs      string
 	Ask       bool                  // a subscription request we sent is still pending
+	Requested bool                  // they asked for our presence, not answered yet (the server asks again at every login until it is)
 	Presence  ui.Presence           // last known live presence; zero value (PresenceOffline) until a PresenceEvent arrives
 	Resources []ui.ResourcePresence // currently online devices (full-JID resources), sorted by resource name
 }
@@ -1147,7 +1149,7 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 			go s.syncAvatarOnce(ctx, srv, accountIdx, from)
 		}
 	case xmpp.SubscriptionRequestEvent:
-		s.approveAndReciprocate(ctx, bareJID(ev.From))
+		s.handleSubscriptionRequest(ctx, srv, accountIdx, bareJID(ev.From))
 	case xmpp.RosterPushEvent:
 		s.handleRosterPush(ctx, srv, accountIdx, ev)
 	case xmpp.BlocklistPushEvent:
@@ -1806,31 +1808,72 @@ func (s *accountSession) handleBounce(ctx context.Context, srv *ipc.Server, acco
 	})
 }
 
-// approveAndReciprocate approves peer's subscription request and, unless we
-// already have their presence, asks for it in return, as other clients do:
-// approving alone leaves a one-sided subscription="from", where peer looks
-// offline to us. Not asked when we already have it, which would prompt peer
-// for nothing.
-func (s *accountSession) approveAndReciprocate(ctx context.Context, peer string) {
+// handleSubscriptionRequest takes peer asking for our presence (RFC 6121
+// §3.1.4). It's put to the user, in peer's chat, unless we asked for
+// theirs: then sharing ours back is what adding them meant.
+func (s *accountSession) handleSubscriptionRequest(ctx context.Context, srv *ipc.Server, accountIdx int, peer string) {
+	if peer == "" || peer == s.account.JID {
+		return
+	}
+	entry := derefRoster(s.roster.Load())[peer]
+	if entry.Ask || entry.Subs == "to" || entry.Subs == "both" {
+		slog.Debug("approving the subscription request of a contact we asked", "jid", s.account.JID, "from", peer, "subs", entry.Subs)
+		s.approveSubscription(ctx, peer)
+		return
+	}
+	slog.Debug("subscription request put to the user", "jid", s.account.JID, "from", peer)
+	ensureChat(ctx, srv, accountIdx, s, peer)
+	s.mutateRoster(func(entries map[string]rosterEntry) {
+		e := entries[peer]
+		e.Requested = true
+		entries[peer] = e
+	})
+	s.broadcastChat(ctx, srv, accountIdx, peer, derefRoster(s.roster.Load())[peer].Name)
+	if shouldNotify(s.account.JID, peer, false, false) {
+		daemon.Notify(s.rosterName(peer), "asks to see your status")
+	}
+}
+
+// answerSubscription answers peer's request for our presence: allowed,
+// they get it, and we ask for theirs unless we see it already; denied,
+// they're told no (RFC 6121 §3.2).
+func (s *accountSession) answerSubscription(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, peer string, allow bool) error {
+	if allow {
+		if err := s.approveSubscription(ctx, peer); err != nil {
+			return err
+		}
+	} else if err := client.DenySubscription(ctx, peer); err != nil {
+		return err
+	}
+	s.mutateRoster(func(entries map[string]rosterEntry) {
+		if e, ok := entries[peer]; ok {
+			e.Requested = false
+			entries[peer] = e
+		}
+	})
+	s.broadcastChat(ctx, srv, accountIdx, peer, derefRoster(s.roster.Load())[peer].Name)
+	return nil
+}
+
+// approveSubscription lets peer see our presence and, unless we see theirs
+// already or asked, asks for theirs in return.
+func (s *accountSession) approveSubscription(ctx context.Context, peer string) error {
 	client := s.client.Load()
 	if client == nil {
-		return
+		return fmt.Errorf("not connected")
 	}
 	if err := client.ApproveSubscription(ctx, peer); err != nil {
 		slog.Warn("approving subscription request", "from", peer, "jid", s.account.JID, "err", err)
-		return
+		return err
 	}
-
-	subs := derefRoster(s.roster.Load())[peer].Subs
-	if subs == "to" || subs == "both" {
-		slog.Debug("approved subscription request; already subscribed to peer", "from", peer, "jid", s.account.JID, "subs", subs)
-		return
+	e := derefRoster(s.roster.Load())[peer]
+	if e.Ask || e.Subs == "to" || e.Subs == "both" {
+		return nil
 	}
 	if err := client.ResubscribeContact(ctx, peer); err != nil {
 		slog.Warn("requesting peer's presence after approving their request", "from", peer, "jid", s.account.JID, "err", err)
-		return
 	}
-	slog.Debug("approved subscription request and requested peer's presence in return", "from", peer, "jid", s.account.JID, "subs", subs)
+	return nil
 }
 
 // handleRosterPush applies an RFC 6121 §2.1.6 roster push - a roster change
@@ -1883,7 +1926,7 @@ func (s *accountSession) broadcastChat(ctx context.Context, srv *ipc.Server, acc
 	chat, hist, _ := s.newChat(ctx, peer, name, nil)
 	entry := derefRoster(s.roster.Load())[peer]
 	chat.Presence, chat.Resources = entry.Presence, entry.Resources
-	chat.Subscription, chat.SubscriptionPending = entry.Subs, entry.Ask
+	chat.Subscription, chat.SubscriptionPending, chat.SubscriptionRequest = entry.Subs, entry.Ask, entry.Requested
 	if unread, err := s.db.GetChatUnread(ctx, storage.GetChatUnreadParams{
 		AccountJid: s.account.JID, RosterJid: peer,
 	}); err == nil { // no row yet simply means nothing unread
