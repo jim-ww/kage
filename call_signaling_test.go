@@ -336,3 +336,36 @@ func TestCallsWithJingle(t *testing.T) {
 		t.Error("accepted without DTLS")
 	}
 }
+
+func TestPeerMute(t *testing.T) {
+	sess, c := newSetupTimeoutCall(t, callConnected)
+	c.sid, c.remoteJID = "sid1", "bob@example.test/phone"
+	c.remoteContents = []xmpp.JingleContent{
+		{Name: "0", Description: &xmpp.RTPDescription{Media: "audio"}},
+		{Name: "1", Description: &xmpp.RTPDescription{Media: "video"}},
+	}
+	info := func(mute, unmute *xmpp.RTPInfo) {
+		sess.handleJingle(context.Background(), nil, 0, xmpp.JingleEvent{From: "bob@example.test/phone", Jingle: xmpp.JingleIQ{Action: xmpp.JingleActionSessionInfo, SID: "sid1", Mute: mute, Unmute: unmute}})
+	}
+	peerMuted := func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.peerMuted
+	}
+	info(&xmpp.RTPInfo{Name: "1"}, nil)
+	if peerMuted() {
+		t.Error("video mute taken as audio mute")
+	}
+	info(&xmpp.RTPInfo{Name: "0"}, nil)
+	if !peerMuted() {
+		t.Error("audio mute not taken")
+	}
+	info(nil, &xmpp.RTPInfo{Name: "0"})
+	if peerMuted() {
+		t.Error("audio unmute not taken")
+	}
+	info(&xmpp.RTPInfo{}, nil)
+	if !peerMuted() {
+		t.Error("mute of everything not taken")
+	}
+}

@@ -3,9 +3,6 @@
 - group invite auto-accepts invitation?
 - on nixos rebuild, call hangs or something. or one of clients dies
 
-## Calls (XEP compliance)
-- peer's <unmute/> and audio <mute/>: show them
-
 ## Optimization
 - optimization speed up cursor message selection in chat and for scrolling
 - lags on big window scale

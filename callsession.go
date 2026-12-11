@@ -90,6 +90,10 @@ type callSession struct {
 	// one on every server, so it's also sent to each of these. Guarded by mu.
 	ringingFrom []string
 
+	// peerMuted is set while the peer says it muted its audio (XEP-0167
+	// <mute/>). Guarded by mu.
+	peerMuted bool
+
 	// plain is set for a call set up with Jingle alone, no XEP-0353 ring
 	// first: what would be a propose's answer, retract or reject is a
 	// Jingle one. pendingInitiate is such an incoming call's
@@ -1017,7 +1021,11 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 
 	case xmpp.JingleActionSessionInfo:
 		if ev.Jingle.Mute != nil {
+			c.applyPeerMute(ev.Jingle.Mute.Name, true)
 			c.applyVideoMute(ev.Jingle.Mute.Name)
+		}
+		if ev.Jingle.Unmute != nil {
+			c.applyPeerMute(ev.Jingle.Unmute.Name, false)
 		}
 		if ev.Jingle.Ringing != nil {
 			c.ringingRemote()
@@ -2601,6 +2609,28 @@ func (c *callSession) applyContentRemove(jingle xmpp.JingleIQ) {
 	}
 }
 
+// applyPeerMute takes the peer's XEP-0167 <mute/> or <unmute/> of content
+// name: of its audio, or with no name, of everything. A video one is
+// applyVideoMute's.
+func (c *callSession) applyPeerMute(name string, muted bool) {
+	c.mu.Lock()
+	audio := name == ""
+	for _, rc := range c.remoteContents {
+		if rc.Name == name && rc.Description != nil && rc.Description.Media == "audio" {
+			audio = true
+			break
+		}
+	}
+	changed := audio && c.peerMuted != muted
+	if changed {
+		c.peerMuted = muted
+	}
+	c.mu.Unlock()
+	if changed {
+		c.broadcastUpdate()
+	}
+}
+
 // applyVideoMute handles the peer's XEP-0167 <mute/> for one of its video
 // contents: it stopped sending, so its window closes like on a
 // content-remove, and reopens once it sends again.
@@ -3084,7 +3114,7 @@ func (c *callSession) stateEventLocked(state callState, reason string) ui.CallSt
 	}
 	return ui.CallStateMsg{
 		AccountIdx: c.accountIdx, Peer: c.peer, SID: c.sid, State: state.String(), Reason: reason,
-		Muted: c.muted, Quality: c.quality, Sharing: c.sharing,
+		Muted: c.muted, PeerMuted: c.peerMuted, Quality: c.quality, Sharing: c.sharing,
 		Video: video, VideoPending: c.pendingShare,
 		RemoteVideo: c.remoteVideo, ViewerOpen: c.remoteVideoViewer != nil,
 		DesktopAudio: c.desktop != nil, DesktopAudioEnabled: desktopAudioEnabled.Load(), DesktopAudioVolume: int(desktopAudioVolume.Load()),
@@ -3118,10 +3148,28 @@ func (c *callSession) broadcastNotice(notice string) {
 // setMuted mutes or unmutes the mic and broadcasts it.
 func (c *callSession) setMuted(muted bool) {
 	c.mu.Lock()
+	changed := c.muted != muted
 	c.muted = muted
-	state := c.state
+	state, remote := c.state, c.remoteJID
+	// The audio content, which needn't be the bundle-tag contentName.
+	audio := c.contentName
+	for _, rc := range c.remoteContents {
+		if rc.Description != nil && rc.Description.Media == "audio" {
+			audio = rc.Name
+			break
+		}
+	}
 	c.mu.Unlock()
 	c.broadcastState(state, "")
+	// The peer is told (XEP-0167 §7.4), once there's a session to tell it
+	// in.
+	if !changed || remote == "" || c.client == nil || (state != callNegotiating && state != callConnected) {
+		return
+	}
+	info := xmpp.RTPInfo{Creator: c.creator(audio), Name: audio}
+	if err := c.client.SendMute(context.Background(), remote, c.sid, info, muted); err != nil {
+		slog.Warn("sending mute", "sid", c.sid, "muted", muted, "err", err)
+	}
 }
 
 // startQualitySampler samples the connection's quality every

@@ -828,8 +828,11 @@ type CallStateMsg struct {
 	State      string
 	Reason     string
 	Muted      bool
-	Quality    string // "", "good", "fair", "poor"
-	Sharing    bool   // true while we're actively sending our own video
+	// PeerMuted is set while the peer says it muted its microphone
+	// (XEP-0167 <mute/>).
+	PeerMuted bool
+	Quality   string // "", "good", "fair", "poor"
+	Sharing   bool   // true while we're actively sending our own video
 	// Video is what we're sending ("camera"/"screen", "" for nothing) -
 	// already set while VideoPending, i.e. requested but not flowing yet.
 	Video        string

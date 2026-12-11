@@ -22,6 +22,7 @@ type callUIState struct {
 	gen        int
 
 	muted     bool
+	peerMuted bool
 	quality   string    // "", "good", "fair", "poor"
 	startedAt time.Time // set the first time state becomes "connected"
 	ticking   bool      // a callTickMsg chain is redrawing the duration
@@ -153,6 +154,7 @@ func (m Model) handleCallStateMsg(msg CallStateMsg) (Model, tea.Cmd) {
 		reason:     msg.Reason,
 		gen:        gen,
 		muted:      msg.Muted,
+		peerMuted:  msg.PeerMuted,
 		quality:    msg.Quality,
 		startedAt:  startedAt,
 		ticking:    ticking,
@@ -252,6 +254,9 @@ func (m Model) callStatus() string {
 	}
 	if c.state == "connected" {
 		// Mic and what we're sending are the call bar's buttons, not text.
+		if c.peerMuted {
+			parts = append(parts, "they muted")
+		}
 		if c.remoteVideo && !c.viewerOpen {
 			parts = append(parts, "their video hidden")
 		} else if c.remoteVideo {
