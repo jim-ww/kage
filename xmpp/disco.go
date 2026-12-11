@@ -48,6 +48,8 @@ var discoFeatures = featureList{
 	"urn:xmpp:jingle:apps:rtp:rtcp-fb:0",
 	"urn:xmpp:jingle:apps:rtp:rtp-hdrext:0",
 	"urn:xmpp:jingle:transports:ice-udp:1",
+	"urn:xmpp:jingle:apps:grouping:0",
+	"urn:ietf:rfc:5888",
 	"urn:xmpp:jingle-message:0",
 	"http://jabber.org/protocol/muc",
 	"jabber:x:conference",

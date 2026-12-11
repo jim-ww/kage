@@ -103,3 +103,33 @@ func TestJingleMuteEncoded(t *testing.T) {
 		t.Errorf("encoded %s, want no unset elements", out)
 	}
 }
+
+func TestJingleGroupDecoded(t *testing.T) {
+	_, ev := serveJingleIQ(t, `<jingle xmlns="urn:xmpp:jingle:1" action="content-add" sid="s1">
+		<group xmlns="urn:xmpp:jingle:apps:grouping:0" semantics="BUNDLE"><content name="0"/><content name="1"/></group>
+		<content creator="responder" name="1"/>
+	</jingle>`)
+	je, ok := ev.(JingleEvent)
+	if !ok {
+		t.Fatalf("event = %#v", ev)
+	}
+	g := je.Jingle.Group
+	if g == nil || g.Semantics != "BUNDLE" || len(g.Contents) != 2 || g.Contents[1].Name != "1" {
+		t.Errorf("group = %+v", g)
+	}
+	if len(je.Jingle.Contents) != 1 || je.Jingle.Contents[0].Creator != "responder" {
+		t.Errorf("contents = %+v, want the one content, not the group's", je.Jingle.Contents)
+	}
+}
+
+func TestJingleGroupMarshaled(t *testing.T) {
+	b, err := xml.Marshal(jingleStanza{Jingle: JingleIQ{Action: JingleActionSessionInitiate, SID: "s1",
+		Group:    &JingleGroup{Semantics: "BUNDLE", Contents: []JingleGroupContent{{Name: "0"}}},
+		Contents: []JingleContent{{Creator: "initiator", Name: "0"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `<group xmlns="urn:xmpp:jingle:apps:grouping:0" semantics="BUNDLE"><content name="0"></content></group>`) {
+		t.Errorf("marshaled %s", b)
+	}
+}

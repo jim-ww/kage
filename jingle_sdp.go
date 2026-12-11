@@ -256,6 +256,13 @@ func payloadTypesFromSDP(media *sdp.MediaDescription) ([]xmpp.RTPPayloadType, []
 // audio content; the loop is content-agnostic so a second content, e.g.
 // video, needs no changes here).
 func sdpFromJingleContents(contents []xmpp.JingleContent, typ webrtc.SDPType, isInitiator bool) (webrtc.SessionDescription, error) {
+	return sdpFromJingle(contents, nil, typ, isInitiator)
+}
+
+// sdpFromJingle is sdpFromJingleContents with the peer's XEP-0338 group,
+// SDP's a=group. With none, every content is taken as BUNDLEd: pion
+// bundles every m-line, and so do the clients kage calls.
+func sdpFromJingle(contents []xmpp.JingleContent, group *xmpp.JingleGroup, typ webrtc.SDPType, isInitiator bool) (webrtc.SessionDescription, error) {
 	described := contentsWithMedia(contents)
 	if len(described) == 0 {
 		return webrtc.SessionDescription{}, fmt.Errorf("jingle %s has no content with a description and transport", typ)
@@ -385,10 +392,9 @@ func sdpFromJingleContents(contents []xmpp.JingleContent, typ webrtc.SDPType, is
 		},
 		SessionName:      "-",
 		TimeDescriptions: []sdp.TimeDescription{{Timing: sdp.Timing{StartTime: 0, StopTime: 0}}},
-		Attributes: []sdp.Attribute{
-			{Key: "group", Value: "BUNDLE " + strings.Join(mids, " ")},
-			{Key: "msid-semantic", Value: "WMS *"},
-		},
+		Attributes: append(groupAttributes(group, mids),
+			sdp.Attribute{Key: "msid-semantic", Value: "WMS *"},
+		),
 		MediaDescriptions: mediaDescs,
 	}
 
@@ -613,4 +619,63 @@ func sendersToDirection(senders string, isInitiator bool) string {
 		// Empty or unknown: default to sendrecv for compatibility
 		return "sendrecv"
 	}
+}
+
+// groupAttributes is the SDP a=group line of the peer's XEP-0338 group,
+// naming those of its contents among mids; BUNDLE of all mids if it sent
+// none.
+func groupAttributes(group *xmpp.JingleGroup, mids []string) []sdp.Attribute {
+	if group == nil {
+		return []sdp.Attribute{{Key: "group", Value: "BUNDLE " + strings.Join(mids, " ")}}
+	}
+	var names []string
+	for _, c := range group.Contents {
+		if slices.Contains(mids, c.Name) {
+			names = append(names, c.Name)
+		}
+	}
+	if len(names) == 0 || group.Semantics == "" {
+		return nil
+	}
+	return []sdp.Attribute{{Key: "group", Value: group.Semantics + " " + strings.Join(names, " ")}}
+}
+
+// bundleGroup is the XEP-0338 BUNDLE group of the named contents: pion
+// bundles every m-line, so every content of ours is in it.
+func bundleGroup(names []string) *xmpp.JingleGroup {
+	if len(names) == 0 {
+		return nil
+	}
+	g := &xmpp.JingleGroup{Semantics: "BUNDLE"}
+	for _, n := range names {
+		g.Contents = append(g.Contents, xmpp.JingleGroupContent{Name: n})
+	}
+	return g
+}
+
+// groupWith is g with contents added to it, for a content-add or
+// content-accept from a peer that didn't send the whole group again; nil if
+// g is.
+func groupWith(g *xmpp.JingleGroup, contents []xmpp.JingleContent) *xmpp.JingleGroup {
+	if g == nil {
+		return nil
+	}
+	out := &xmpp.JingleGroup{Semantics: g.Semantics, Contents: append([]xmpp.JingleGroupContent(nil), g.Contents...)}
+	for _, c := range contents {
+		if !slices.ContainsFunc(out.Contents, func(gc xmpp.JingleGroupContent) bool { return gc.Name == c.Name }) {
+			out.Contents = append(out.Contents, xmpp.JingleGroupContent{Name: c.Name})
+		}
+	}
+	return out
+}
+
+// contentNames are the names of contents, in order.
+func contentNames(contents []xmpp.JingleContent) []string {
+	names := make([]string, 0, len(contents))
+	for _, c := range contents {
+		if !slices.Contains(names, c.Name) {
+			names = append(names, c.Name)
+		}
+	}
+	return names
 }

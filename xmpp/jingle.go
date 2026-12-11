@@ -23,6 +23,7 @@ const (
 	jingleMessageNS = "urn:xmpp:jingle-message:0"
 	jingleDTLSNS    = "urn:xmpp:jingle:apps:dtls:0"
 	jingleSSMANS    = "urn:xmpp:jingle:apps:rtp:ssma:0"
+	jingleGroupNS   = "urn:xmpp:jingle:apps:grouping:0"
 )
 
 // Jingle actions (XEP-0166 §7.2). Only the ones this slice needs to send are
@@ -65,7 +66,11 @@ type JingleIQ struct {
 	SID       string          `xml:"sid,attr"`
 	Initiator string          `xml:"initiator,attr,omitempty"`
 	Responder string          `xml:"responder,attr,omitempty"`
-	Contents  []JingleContent `xml:"content"`
+	// Group is the XEP-0338 group of contents, e.g. BUNDLE: those sharing
+	// one transport. A content-add and content-accept carry the whole
+	// group, the new content included.
+	Group    *JingleGroup    `xml:"urn:xmpp:jingle:apps:grouping:0 group"`
+	Contents []JingleContent `xml:"content"`
 	Reason    *JingleReason   `xml:"reason"`
 
 	// Mute and Unmute are a session-info's XEP-0167 §7.4 messages.
@@ -80,6 +85,18 @@ type JingleIQ struct {
 // jingleChild is a <jingle/> child element, by name only.
 type jingleChild struct {
 	XMLName xml.Name
+}
+
+// JingleGroup is a XEP-0338 <group/>: contents tied together per
+// Semantics (RFC 5888), BUNDLE for contents sharing one transport.
+type JingleGroup struct {
+	Semantics string               `xml:"semantics,attr"`
+	Contents  []JingleGroupContent `xml:"content"`
+}
+
+// JingleGroupContent names one content of a JingleGroup.
+type JingleGroupContent struct {
+	Name string `xml:"name,attr"`
 }
 
 // RTPInfo names the content a XEP-0167 <mute/> or <unmute/> is about; with
@@ -329,21 +346,26 @@ func (c *Client) SendTransportReject(ctx context.Context, to, sid string) error 
 	})
 }
 
-// SendContentAdd sends a XEP-0166 content-add of one new content.
-func (c *Client) SendContentAdd(ctx context.Context, to, sid string, content JingleContent) error {
+// SendContentAdd sends a XEP-0166 content-add of one new content, with the
+// group (XEP-0338) it joins, if any.
+func (c *Client) SendContentAdd(ctx context.Context, to, sid string, content JingleContent, group *JingleGroup) error {
 	return c.sendJingleIQ(ctx, to, JingleIQ{
 		Action:   JingleActionContentAdd,
 		SID:      sid,
+		Group:    group,
 		Contents: []JingleContent{content},
 	})
 }
 
 // SendContentAccept sends a XEP-0166 content-accept: our answer to a peer's
 // content-add, naming our own description+transport for that content.
-func (c *Client) SendContentAccept(ctx context.Context, to, sid string, content JingleContent) error {
+//
+// group is the whole group (XEP-0338) we accept it into, if any.
+func (c *Client) SendContentAccept(ctx context.Context, to, sid string, content JingleContent, group *JingleGroup) error {
 	return c.sendJingleIQ(ctx, to, JingleIQ{
 		Action:   JingleActionContentAccept,
 		SID:      sid,
+		Group:    group,
 		Contents: []JingleContent{content},
 	})
 }

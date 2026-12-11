@@ -171,6 +171,10 @@ type callSession struct {
 	sharing         bool
 	pendingShare    bool
 	videoNegotiated bool
+	// remoteGroup is the peer's XEP-0338 group of the session's contents,
+	// nil if it sent none. Guarded by mu.
+	remoteGroup *xmpp.JingleGroup
+
 	// addedBy is the creator (XEP-0166: "initiator" or "responder") of
 	// each content added to the session by content-add, by name; the ones
 	// from session-initiate, not in it, are the initiator's. Guarded by mu.
@@ -1105,7 +1109,8 @@ func (c *callSession) initiateSession(ctx context.Context) error {
 	c.mu.Lock()
 	remote := c.remoteJID
 	c.mu.Unlock()
-	if err := c.client.SendSessionInitiate(ctx, remote, xmpp.JingleIQ{SID: c.sid, Contents: contents}); err != nil {
+	group := bundleGroup(contentNames(contents))
+	if err := c.client.SendSessionInitiate(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
 		return err
 	}
 	// Only once session-initiate is sent, see rememberTransport.
@@ -1120,7 +1125,7 @@ func (c *callSession) acceptSession(ctx context.Context, jingle xmpp.JingleIQ) e
 	if err := c.setupPeer(ctx); err != nil {
 		return err
 	}
-	offer, err := sdpFromJingleContents(jingle.Contents, webrtc.SDPTypeOffer, c.incoming)
+	offer, err := sdpFromJingle(jingle.Contents, jingle.Group, webrtc.SDPTypeOffer, c.incoming)
 	if err != nil {
 		return err
 	}
@@ -1165,6 +1170,7 @@ func (c *callSession) acceptSession(ctx context.Context, jingle xmpp.JingleIQ) e
 
 	c.mu.Lock()
 	c.remoteContents = jingle.Contents
+	c.remoteGroup = jingle.Group
 	c.mu.Unlock()
 
 	c.mu.Lock()
@@ -1172,7 +1178,12 @@ func (c *callSession) acceptSession(ctx context.Context, jingle xmpp.JingleIQ) e
 	remote := c.remoteJID
 	c.mu.Unlock()
 
-	if err := c.client.SendSessionAccept(ctx, remote, xmpp.JingleIQ{SID: c.sid, Contents: contents}); err != nil {
+	// A group is only answered to one offered (RFC 9143).
+	var group *xmpp.JingleGroup
+	if jingle.Group != nil {
+		group = bundleGroup(contentNames(contents))
+	}
+	if err := c.client.SendSessionAccept(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
 		return err
 	}
 	// Only once session-accept is sent, see rememberTransport.
@@ -1190,7 +1201,7 @@ func canRespondSend(senders string) bool {
 // applyAnswer is the outgoing path's final signaling step: the callee's
 // session-accept becomes our remote description.
 func (c *callSession) applyAnswer(ctx context.Context, jingle xmpp.JingleIQ) error {
-	answer, err := sdpFromJingleContents(jingle.Contents, webrtc.SDPTypeAnswer, c.incoming)
+	answer, err := sdpFromJingle(jingle.Contents, jingle.Group, webrtc.SDPTypeAnswer, c.incoming)
 	if err != nil {
 		return err
 	}
@@ -1207,6 +1218,7 @@ func (c *callSession) applyAnswer(ctx context.Context, jingle xmpp.JingleIQ) err
 
 	c.mu.Lock()
 	c.remoteContents = jingle.Contents
+	c.remoteGroup = jingle.Group
 	localFP := c.localFingerprint
 	c.mu.Unlock()
 	c.checkFingerprints(localFP, firstFingerprint(jingle.Contents))
@@ -1984,10 +1996,11 @@ func (c *callSession) startVideoShare(useCamera bool) error {
 	c.pendingShare = true
 	c.pendingShareContent = videoContent
 	c.setCreatorLocked(videoContent.Name, videoContent.Creator)
+	group := bundleGroup(contentNames(append(append([]xmpp.JingleContent(nil), c.remoteContents...), videoContent)))
 	c.mu.Unlock()
 	c.broadcastUpdate()
 
-	if err := c.client.SendContentAdd(context.Background(), remote, c.sid, videoContent); err != nil {
+	if err := c.client.SendContentAdd(context.Background(), remote, c.sid, videoContent, group); err != nil {
 		c.mu.Lock()
 		c.pendingShare = false
 		c.mu.Unlock()
@@ -2004,13 +2017,17 @@ func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ)
 	slog.Debug("screen share: received content-add", "sid", c.sid, "contents", len(jingle.Contents))
 	c.mu.Lock()
 	pc, remote, merged := c.pc, c.remoteJID, append(append([]xmpp.JingleContent(nil), c.remoteContents...), jingle.Contents...)
+	group := jingle.Group
+	if group == nil {
+		group = groupWith(c.remoteGroup, jingle.Contents)
+	}
 	c.mu.Unlock()
 	if pc == nil {
 		slog.Warn("screen share: content-add with no peer connection", "sid", c.sid)
 		return
 	}
 
-	offer, err := sdpFromJingleContents(merged, webrtc.SDPTypeOffer, c.incoming)
+	offer, err := sdpFromJingle(merged, group, webrtc.SDPTypeOffer, c.incoming)
 	if err != nil {
 		slog.Warn("parsing content-add", "sid", c.sid, "err", err)
 		return
@@ -2022,6 +2039,7 @@ func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ)
 
 	c.mu.Lock()
 	c.remoteContents = merged
+	c.remoteGroup = group
 	for _, ct := range jingle.Contents {
 		creator := ct.Creator
 		if creator == "" {
@@ -2053,7 +2071,12 @@ func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ)
 		videoAnswer.Name = in.Name
 	}
 	videoAnswer.Creator = c.creator(videoAnswer.Name)
-	if err := c.client.SendContentAccept(ctx, remote, c.sid, videoAnswer); err != nil {
+	// The whole group it joins, as XEP-0338 asks of a content-accept.
+	var acceptGroup *xmpp.JingleGroup
+	if group != nil {
+		acceptGroup = bundleGroup(contentNames(merged))
+	}
+	if err := c.client.SendContentAccept(ctx, remote, c.sid, videoAnswer, acceptGroup); err != nil {
 		slog.Warn("sending content-accept", "sid", c.sid, "err", err)
 		return
 	}
@@ -2124,12 +2147,16 @@ func (c *callSession) applyContentAccept(ctx context.Context, jingle xmpp.Jingle
 		return
 	}
 	pc, merged := c.pc, append(append([]xmpp.JingleContent(nil), c.remoteContents...), jingle.Contents...)
+	group := jingle.Group
+	if group == nil {
+		group = groupWith(c.remoteGroup, jingle.Contents)
+	}
 	c.mu.Unlock()
 	if pc == nil {
 		return
 	}
 
-	answer, err := sdpFromJingleContents(merged, webrtc.SDPTypeAnswer, c.incoming)
+	answer, err := sdpFromJingle(merged, group, webrtc.SDPTypeAnswer, c.incoming)
 	if err != nil {
 		slog.Warn("parsing content-accept", "sid", c.sid, "err", err)
 		return
@@ -2141,6 +2168,7 @@ func (c *callSession) applyContentAccept(ctx context.Context, jingle xmpp.Jingle
 
 	c.mu.Lock()
 	c.remoteContents = merged
+	c.remoteGroup = group
 	c.pendingShare = false
 	c.videoNegotiated = true
 	c.mu.Unlock()
