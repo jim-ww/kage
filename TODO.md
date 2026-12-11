@@ -12,6 +12,17 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
+- XEP-0384 0.9.1 (OMEMO 2; legacy OMEMO is the other protocol and stays as it is):
+  - §5.3.2 bundles are items of one node, urn:xmpp:omemo:2:bundles, item id the device id, max_items max and open access (publish-options, reconfigured if they don't apply); now each has a node of its own, which OMEMO 2 clients don't look for. Old nodes read as a fallback and ours deleted
+  - §5.5.1, §5.6 the payload is a XEP-0420 envelope (content with the body, rpad, from; to in a room), and a received one is read as one, its from checked against the sender; now the bare text is encrypted
+  - §6 a fresh device id is checked against our device list before it's first published
+  - §5.3.1 a push of our own device list without our device re-announces it
+  - §5.6 the bundle is republished once a prekey is used, not at the next connect
+  - §6 after building a session from a key exchange, an empty message goes back to its device
+  - §6 a message from a device not on the sender's list refetches their list
+  - §7 decryption errors don't rebuild sessions by themselves (only a missing session does, §6); a session can be replaced by hand, per chat
+  - §6 heartbeat when a ratchet's first message has a counter of 53 or more: needs omemo-go to report the counter
+  - §5.7 an <opt-out/> is shown
 - audit, in order:
   - encryption: 0384, 0454, 0373, 0163, 0060
   - messaging: 0085, 0184, 0308, 0424, 0428, 0426, 0444, 0461, 0066, 0363, 0393
