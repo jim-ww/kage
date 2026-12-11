@@ -367,8 +367,11 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 			c.enqueue(RoomConfigChangedEvent{Room: msg.From.Bare().String()})
 			return
 		}
+		// One we sent from another device invites someone else.
 		if inv, ok := c.roomInvite(msg); ok {
-			c.enqueue(inv)
+			if !outgoing {
+				c.enqueue(inv)
+			}
 			return
 		}
 		// Stamps what a message in a room carries on every event made of it.

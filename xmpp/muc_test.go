@@ -136,6 +136,21 @@ func TestRoomInvites(t *testing.T) {
 	}
 }
 
+// TestOwnInviteCarbon checks a direct invitation sent from another of our
+// devices isn't taken as one to us.
+func TestOwnInviteCarbon(t *testing.T) {
+	_, events := serveMessage(t, `<message xmlns="jabber:client" from="alice@example.test" to="alice@example.test/laptop">
+		<sent xmlns="urn:xmpp:carbons:2"><forwarded xmlns="urn:xmpp:forward:0">
+			<message xmlns="jabber:client" from="alice@example.test/phone" to="bob@example.test">
+				<x xmlns="jabber:x:conference" jid="room@muc.example.test"/>
+			</message>
+		</forwarded></sent>
+	</message>`)
+	if len(events) != 0 {
+		t.Errorf("events = %+v, want none", events)
+	}
+}
+
 func TestRoomPresence(t *testing.T) {
 	events := servePresence(t, `<presence xmlns="jabber:client" from="room@muc.example.test/alice" to="alice@example.test/laptop">
 		<x xmlns="http://jabber.org/protocol/muc#user">
