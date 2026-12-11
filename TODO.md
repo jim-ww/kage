@@ -18,7 +18,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
 - XEP-0393:
-  - urn:xmpp:styling:0 isn't advertised (§5, MUST)
   - <unstyled/> isn't honoured (§7)
   - block quotes aren't set apart from other text (§6.1.3)
   - a preformatted block must start a line, and without a closing line runs to the end of its parent block, the message or a quote (§6.1.2)

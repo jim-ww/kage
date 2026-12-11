@@ -108,7 +108,7 @@ func TestReceiptsNotForCarbons(t *testing.T) {
 
 // TestMessageFeaturesAdvertised pins the message extensions kage handles
 // coming in, each of whose XEPs has an entity supporting it advertise so
-// (0184 §6, 0308 §2, 0424 §2, 0444 §2.1, 0461 §2, 0066 §4; 0428 §2.1 makes
+// (0184 §6, 0308 §2, 0424 §2, 0444 §2.1, 0461 §2, 0066 §4, 0393 §5; 0428 §2.1 makes
 // it optional): clients that check before sending won't otherwise.
 func TestMessageFeaturesAdvertised(t *testing.T) {
 	for _, want := range []string{
@@ -120,6 +120,7 @@ func TestMessageFeaturesAdvertised(t *testing.T) {
 		"urn:xmpp:reply:0",
 		"urn:xmpp:fallback:0",
 		"jabber:x:oob",
+		"urn:xmpp:styling:0",
 	} {
 		if !slices.Contains(discoFeatures, want) {
 			t.Errorf("discoFeatures is missing %q", want)

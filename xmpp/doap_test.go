@@ -44,6 +44,7 @@ var namespaceSpecs = map[string]string{
 	"urn:xmpp:delay":                                    "0203",
 	"urn:xmpp:extdisco:2":                               "0215",
 	"urn:xmpp:fallback:0":                               "0428",
+	"urn:xmpp:styling:0":                                "0393",
 	"urn:xmpp:forward:0":                                "0297",
 	"urn:xmpp:hints":                                    "0334",
 	"urn:xmpp:invisible:0":                              "0186",
@@ -100,7 +101,6 @@ var namespacelessSpecs = []string{
 	"0163",    // PEP: plain pubsub to our own JID
 	"0199",    // ping, through mellium's ping package
 	"0363",    // HTTP upload, through mellium's upload package
-	"0393",    // message styling, markup in the body
 	"0426",    // character counting
 	"0453",    // kage.doap itself
 	"0454",    // aesgcm:// URLs

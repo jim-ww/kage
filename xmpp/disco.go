@@ -45,6 +45,7 @@ var discoFeatures = featureList{
 	"urn:xmpp:reply:0",
 	"urn:xmpp:fallback:0",
 	"jabber:x:oob",
+	stylingNS,
 	"urn:xmpp:jingle:1",
 	"urn:xmpp:jingle:apps:rtp:1",
 	"urn:xmpp:jingle:apps:rtp:audio",

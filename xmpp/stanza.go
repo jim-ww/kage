@@ -208,6 +208,9 @@ type oobElem struct {
 // retractNS is XEP-0424's namespace.
 const retractNS = "urn:xmpp:message-retract:1"
 
+// stylingNS is XEP-0393's namespace.
+const stylingNS = "urn:xmpp:styling:0"
+
 const replyNS = "urn:xmpp:reply:0"
 
 // reactionRestrictionsNS is the disco#info form saying which reactions an
