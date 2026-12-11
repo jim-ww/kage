@@ -1,6 +1,7 @@
 package xmpp
 
 import (
+	"path/filepath"
 	"testing"
 
 	"mellium.im/xmpp/disco"
@@ -40,5 +41,35 @@ func TestNoteCaps(t *testing.T) {
 	c.noteCaps(bob, false, nil)
 	if _, ok := c.capsOf(bob); ok {
 		t.Error("caps kept after going unavailable")
+	}
+}
+
+func TestCapsKeptAcrossRestarts(t *testing.T) {
+	t.Cleanup(func() {
+		capsFile.Lock()
+		capsFile.path = ""
+		capsFile.Unlock()
+	})
+	path := filepath.Join(t.TempDir(), "caps.json")
+	if err := KeepCapsIn(path); err != nil {
+		t.Fatal(err)
+	}
+	verifiedCaps.Lock()
+	verifiedCaps.m["sha-1 test="] = disco.Info{Identity: []info.Identity{{Category: "client", Type: "phone", Name: "Test"}}, Features: []info.Feature{{Var: "urn:xmpp:jingle:1"}}}
+	verifiedCaps.Unlock()
+	saveCaps()
+
+	verifiedCaps.Lock()
+	delete(verifiedCaps.m, "sha-1 test=")
+	verifiedCaps.Unlock()
+	if err := KeepCapsIn(path); err != nil {
+		t.Fatal(err)
+	}
+	verifiedCaps.Lock()
+	got, ok := verifiedCaps.m["sha-1 test="]
+	delete(verifiedCaps.m, "sha-1 test=")
+	verifiedCaps.Unlock()
+	if !ok || len(got.Identity) != 1 || got.Identity[0].Name != "Test" || len(got.Features) != 1 || got.Features[0].Var != "urn:xmpp:jingle:1" {
+		t.Errorf("read back %+v %v", got, ok)
 	}
 }

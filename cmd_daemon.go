@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/daemon"
@@ -122,9 +123,28 @@ func runDaemonProcess(cfgPath string, debug bool, debugXML bool) error {
 		historyPageSize = cfg.HistoryPageSize
 	}
 	ui.AttachmentsDir = cfg.AttachmentsDir
+	keepEntityCaps()
 	if err := daemon.Run(cfg, newBackend()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 	return nil
+}
+
+// keepEntityCaps keeps contacts' verified entity caps (XEP-0115) in the
+// cache directory, so a restart doesn't ask every contact's client again.
+func keepEntityCaps() {
+	base, err := os.UserCacheDir()
+	if err != nil {
+		slog.Warn("no cache directory for entity caps", "err", err)
+		return
+	}
+	dir := filepath.Join(base, "kage")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		slog.Warn("creating the cache directory", "err", err)
+		return
+	}
+	if err := xmpp.KeepCapsIn(filepath.Join(dir, "caps.json")); err != nil {
+		slog.Warn("reading cached entity caps", "err", err)
+	}
 }

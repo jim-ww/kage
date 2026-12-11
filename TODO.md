@@ -12,8 +12,6 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
-- XEP-0115 1.6.0:
-  - §8.4 caps cached across sessions
 - audit, in order:
   - stream and session: RFC 6120, RFC 6121, 0030, 0115, 0199, 0280, 0297, 0203, 0082
   - archive and ids: 0313, 0059, 0359, 0334
