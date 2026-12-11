@@ -204,6 +204,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			body = content.Body
 			if protocol == omemolib.ProtocolV2 {
 				msgEv.ReplyToID, msgEv.ReplaceID = content.ReplyToID, content.ReplaceID
+				msgEv.Unstyled = msgEv.Unstyled || content.Unstyled
 			}
 			if !msgEv.Outgoing {
 				// Writing encrypted again takes back an opt-out (§5.7).
@@ -240,6 +241,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		} else {
 			body = content.Body
 			msgEv.ReplyToID, msgEv.ReplaceID = content.ReplyToID, content.ReplaceID
+			msgEv.Unstyled = msgEv.Unstyled || content.Unstyled
 		}
 	}
 	body = stripMediaThumbnail(stripReplyQuote(body, msgEv.ReplyToID))
@@ -256,6 +258,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			E2eEncrypted: e2eEncrypted,
 			E2eeMethod:   nullString(e2eeMethod),
 			Edited:       true,
+			Unstyled:     msgEv.Unstyled,
 			IDAttr:       nullString(msgEv.ReplaceID),
 			RosterJid:    nullString(from),
 			Sent:         msgEv.Outgoing,
@@ -280,6 +283,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 				From:       from,
 				ReplaceID:  msgEv.ReplaceID,
 				NewContent: body,
+				Unstyled:   msgEv.Unstyled,
 				Encrypted:  e2eEncrypted,
 				EncMethod:  e2eeMethod,
 			})
@@ -329,6 +333,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		ReplyQuoteAuthor:  nullString(quotedAuthor),
 		ReplyQuotePreview: nullString(quotedPreview),
 		OobUrls:           joinOOBURLs(oobURLs),
+		Unstyled:          msgEv.Unstyled,
 	})
 	if err != nil {
 		// Not broadcast without a stored row.
@@ -358,6 +363,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		DecryptFailed: decryptFailed,
 		QuotedAuthor:  quotedAuthor,
 		QuotedPreview: quotedPreview,
+		Unstyled:      msgEv.Unstyled,
 	}
 	broadcast(srv, ui.IncomingMessageMsg{
 		AccountIdx: accountIdx,

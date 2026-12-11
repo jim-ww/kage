@@ -1365,7 +1365,8 @@ INSERT INTO messages (
 	replyQuoteAuthor,
 	replyQuotePreview,
 	oobURLs,
-	occupantID
+	occupantID,
+	unstyled
 )
 VALUES (
 	?1,
@@ -1389,7 +1390,8 @@ VALUES (
 	?16,
 	?17,
 	?18,
-	?19
+	?19,
+	?20
 )
 ON CONFLICT (accountJID, originID, fromAttr) DO UPDATE
 SET archiveID = excluded.archiveID
@@ -1416,6 +1418,7 @@ type InsertMessageParams struct {
 	ReplyQuotePreview sql.NullString `db:"reply_quote_preview"`
 	OobUrls           sql.NullString `db:"oob_urls"`
 	OccupantID        sql.NullString `db:"occupant_id"`
+	Unstyled          bool           `db:"unstyled"`
 }
 
 func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (int64, error) {
@@ -1439,6 +1442,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (i
 		arg.ReplyQuotePreview,
 		arg.OobUrls,
 		arg.OccupantID,
+		arg.Unstyled,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -2099,7 +2103,7 @@ func (q *Queries) ListMessageQuarterHours(ctx context.Context, arg ListMessageQu
 }
 
 const listMessagesByRoster = `-- name: ListMessagesByRoster :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2156,6 +2160,7 @@ func (q *Queries) ListMessagesByRoster(ctx context.Context, arg ListMessagesByRo
 			&i.Calldurationsecs,
 			&i.Occupantid,
 			&i.Roomstanzaid,
+			&i.Unstyled,
 		); err != nil {
 			return nil, err
 		}
@@ -2171,7 +2176,7 @@ func (q *Queries) ListMessagesByRoster(ctx context.Context, arg ListMessagesByRo
 }
 
 const listMessagesByRosterAtOrAfter = `-- name: ListMessagesByRosterAtOrAfter :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2250,6 +2255,7 @@ func (q *Queries) ListMessagesByRosterAtOrAfter(ctx context.Context, arg ListMes
 			&i.Calldurationsecs,
 			&i.Occupantid,
 			&i.Roomstanzaid,
+			&i.Unstyled,
 		); err != nil {
 			return nil, err
 		}
@@ -2265,7 +2271,7 @@ func (q *Queries) ListMessagesByRosterAtOrAfter(ctx context.Context, arg ListMes
 }
 
 const listMessagesByRosterBefore = `-- name: ListMessagesByRosterBefore :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2347,6 +2353,7 @@ func (q *Queries) ListMessagesByRosterBefore(ctx context.Context, arg ListMessag
 			&i.Calldurationsecs,
 			&i.Occupantid,
 			&i.Roomstanzaid,
+			&i.Unstyled,
 		); err != nil {
 			return nil, err
 		}
@@ -3461,11 +3468,12 @@ SET
 	encrypted = ?2,
 	e2eEncrypted = ?3,
 	e2eeMethod = ?4,
-	edited = ?5
-WHERE accountJID = ?6
-	AND idAttr = ?7
-	AND rosterJID = ?8
-	AND sent = ?9
+	edited = ?5,
+	unstyled = ?6
+WHERE accountJID = ?7
+	AND idAttr = ?8
+	AND rosterJID = ?9
+	AND sent = ?10
 `
 
 type UpdateMessageBodyByIDParams struct {
@@ -3474,6 +3482,7 @@ type UpdateMessageBodyByIDParams struct {
 	E2eEncrypted bool           `db:"e2e_encrypted"`
 	E2eeMethod   sql.NullString `db:"e2ee_method"`
 	Edited       bool           `db:"edited"`
+	Unstyled     bool           `db:"unstyled"`
 	AccountJid   string         `db:"account_jid"`
 	IDAttr       sql.NullString `db:"id_attr"`
 	RosterJid    sql.NullString `db:"roster_jid"`
@@ -3492,6 +3501,7 @@ func (q *Queries) UpdateMessageBodyByID(ctx context.Context, arg UpdateMessageBo
 		arg.E2eEncrypted,
 		arg.E2eeMethod,
 		arg.Edited,
+		arg.Unstyled,
 		arg.AccountJid,
 		arg.IDAttr,
 		arg.RosterJid,

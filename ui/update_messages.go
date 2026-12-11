@@ -727,6 +727,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		msgs[idx].Content = msg.NewContent
+		msgs[idx].Unstyled = msg.Unstyled
 		msgs[idx].Encrypted = msg.Encrypted
 		msgs[idx].EncMethod = msg.EncMethod
 		msgs[idx].Edited = true

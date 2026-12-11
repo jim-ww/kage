@@ -31,6 +31,9 @@ type ArchivedMessage struct {
 	// if any.
 	ReplyToID string
 
+	// Unstyled is MessageEvent's.
+	Unstyled bool
+
 	// Encrypted is non-nil if the archived message is a XEP-0384 OMEMO
 	// message; Body carries no meaningful content and the caller must
 	// decrypt this (crypto/omemo, via DecodeOmemoMessage) to get the text.
@@ -118,6 +121,7 @@ func (c *Client) dispatchArchiveResult(r *mamResultElem, from jid.JID) {
 		From:      msg.From.String(),
 		To:        msg.To.String(),
 		ID:        msg.selfID(),
+		Unstyled:  msg.Unstyled != nil,
 	}
 	if w.archive != "" {
 		if msg.OccupantID != nil {

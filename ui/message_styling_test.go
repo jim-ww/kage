@@ -65,3 +65,18 @@ func TestFormatMessageBodyQuote(t *testing.T) {
 		t.Errorf("FormatMessageBody = %q, want %q", got, want)
 	}
 }
+
+// TestFormatContentUnstyled checks a message whose sender asked for it not
+// to be styled isn't (XEP-0393 §7).
+func TestFormatContentUnstyled(t *testing.T) {
+	const text = "> _ <\n*not bold*"
+	if got := formatContent(Message{Unstyled: true}, text); got != text {
+		t.Errorf("formatContent = %q, want %q", got, text)
+	}
+	if got := stripContent(Message{Unstyled: true}, text); got != text {
+		t.Errorf("stripContent = %q, want %q", got, text)
+	}
+	if got := formatContent(Message{}, text); got == text {
+		t.Errorf("formatContent of a styled message = %q, unstyled", got)
+	}
+}

@@ -123,6 +123,7 @@ type Message struct {
 	Calldurationsecs  sql.NullInt64  `db:"calldurationsecs"`
 	Occupantid        sql.NullString `db:"occupantid"`
 	Roomstanzaid      sql.NullString `db:"roomstanzaid"`
+	Unstyled          bool           `db:"unstyled"`
 }
 
 type Messagereaction struct {

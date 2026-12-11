@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS messages (
 	callDurationSecs INTEGER, -- call log rows only: meaningful when callOutcome = 'answered'
 	occupantID    TEXT, -- XEP-0421 id a room gave this message's sender, which outlives their nick
 	roomStanzaID  TEXT, -- XEP-0359 stanza-id a room (XEP-0045) gave this message, which replies, reactions and retractions in the room refer to it by
+	unstyled      BOOLEAN  NOT NULL DEFAULT FALSE, -- XEP-0393: the sender asked for the body not to be styled
 
 	UNIQUE (accountJID, originID, fromAttr),
 	UNIQUE (accountJID, archiveID)

@@ -60,6 +60,7 @@ var addedColumns = []struct{ table, column, decl string }{
 	{"messages", "occupantID", "TEXT"},
 	{"rosterJIDs", "ask", "BOOLEAN NOT NULL DEFAULT FALSE"},
 	{"appliedCorrections", "replaceID", "TEXT"},
+	{"messages", "unstyled", "BOOLEAN NOT NULL DEFAULT FALSE"},
 }
 
 func addColumns(ctx context.Context, db *sql.DB) error {

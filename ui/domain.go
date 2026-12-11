@@ -63,6 +63,10 @@ type Message struct {
 	// Edited is set when a XEP-0308 correction replaced the body.
 	Edited bool
 
+	// Unstyled is set when the sender asked for Content not to be styled
+	// (XEP-0393 §7).
+	Unstyled bool
+
 	// Delivered is set when the peer acknowledged our message (XEP-0184).
 	Delivered bool
 

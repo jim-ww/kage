@@ -1712,6 +1712,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			body = content.Body
 			if protocol == omemolib.ProtocolV2 {
 				am.ReplyToID, am.ReplaceID = content.ReplyToID, content.ReplaceID
+				am.Unstyled = am.Unstyled || content.Unstyled
 			}
 		}
 	} else if am.OpenPGP != nil {
@@ -1729,6 +1730,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		} else {
 			body = content.Body
 			am.ReplyToID, am.ReplaceID = content.ReplyToID, content.ReplaceID
+			am.Unstyled = am.Unstyled || content.Unstyled
 		}
 	}
 	if decryptFailed && walk.resync {
@@ -1748,6 +1750,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			E2eEncrypted: e2eEncrypted,
 			E2eeMethod:   nullString(e2eeMethod),
 			Edited:       true,
+			Unstyled:     am.Unstyled,
 			IDAttr:       nullString(am.ReplaceID),
 			RosterJid:    nullString(peerJID),
 			Sent:         sent,
@@ -1772,6 +1775,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 				From:       peerJID,
 				ReplaceID:  am.ReplaceID,
 				NewContent: body,
+				Unstyled:   am.Unstyled,
 				Encrypted:  e2eEncrypted,
 				EncMethod:  e2eeMethod,
 			})
@@ -1803,6 +1807,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		ReplyToIDAttr:     nullString(am.ReplyToID),
 		ReplyQuoteAuthor:  nullString(quotedAuthor),
 		ReplyQuotePreview: nullString(quotedPreview),
+		Unstyled:          am.Unstyled,
 	})
 	if err != nil {
 		if strings.Contains(err.Error(), "archiveID") {
@@ -1834,6 +1839,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		ReplyToID:     am.ReplyToID,
 		QuotedAuthor:  quotedAuthor,
 		QuotedPreview: quotedPreview,
+		Unstyled:      am.Unstyled,
 	}}
 }
 

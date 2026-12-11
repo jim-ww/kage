@@ -42,6 +42,7 @@ type payloadElem struct {
 	Reply      *replyElem     `xml:"urn:xmpp:reply:0 reply"`
 	Fallbacks  []fallbackElem `xml:"urn:xmpp:fallback:0 fallback"`
 	Replace    *replaceElem   `xml:"urn:xmpp:message-correct:0 replace"`
+	Unstyled   *struct{}      `xml:"urn:xmpp:styling:0 unstyled"`
 }
 
 // SealSigncrypt is the <signcrypt/> a message to "to" signs and encrypts:
@@ -135,6 +136,7 @@ func OpenSigncrypt(data []byte, check SigncryptCheck) (EnvelopeContent, error) {
 	if p.Replace != nil {
 		content.ReplaceID = p.Replace.ID
 	}
+	content.Unstyled = p.Unstyled != nil
 	return content, nil
 }
 

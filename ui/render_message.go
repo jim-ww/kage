@@ -324,7 +324,7 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 		}
 		var parts []string
 		if text != "" {
-			parts = append(parts, FormatMessageBody(text))
+			parts = append(parts, formatContent(msg, text))
 		}
 		chat, _ := m.currentChat()
 		for _, a := range msg.Attachments {
@@ -341,7 +341,7 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 		bodyContent = strings.Join(parts, "\n")
 	default:
 		content := msg.Content
-		bodyContent = FormatMessageBody(content)
+		bodyContent = formatContent(msg, content)
 		if !msg.Retracted {
 			if card := m.renderLinkPreview(content, totalWidth-prefixWidth); len(card) > 0 {
 				previews = append(previews, strings.Join(card, "\n"))
@@ -676,13 +676,13 @@ func messagePreviewBody(msg Message) string {
 		return callLogText(*msg.CallLog)
 	}
 	if len(msg.Attachments) == 0 {
-		return StripMessageStyling(msg.Content)
+		return stripContent(msg, msg.Content)
 	}
 	text := strings.TrimSpace(msg.Content)
 	if joined := strings.Join(msg.Attachments, "\n"); strings.HasSuffix(text, joined) {
 		text = strings.TrimSpace(strings.TrimSuffix(text, joined))
 	}
-	text = StripMessageStyling(text)
+	text = stripContent(msg, text)
 	names := make([]string, len(msg.Attachments))
 	for i, a := range msg.Attachments {
 		names[i] = attachmentDisplayName(a)

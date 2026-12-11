@@ -61,9 +61,7 @@ const formattedMax = 2048
 func formatMessageBody(content string) string {
 	content = termText(content)
 	return styleBody(content, styler{
-		text: func(s string) string {
-			return urlPattern.ReplaceAllStringFunc(s, func(url string) string { return urlStyle.Render(url) })
-		},
+		text: styleText,
 		span: func(dir byte, inner string) string {
 			switch dir {
 			case '*':
@@ -91,6 +89,29 @@ func formatMessageBody(content string) string {
 			return bar + strings.ReplaceAll(s, "\n", "\n"+bar)
 		},
 	})
+}
+
+// formatContent is FormatMessageBody for text of msg, unless its sender
+// asked for it not to be styled (XEP-0393 §7).
+func formatContent(msg Message, text string) string {
+	if msg.Unstyled {
+		return styleText(termText(text))
+	}
+	return FormatMessageBody(text)
+}
+
+// stripContent is StripMessageStyling for text of msg, unless it isn't
+// styled.
+func stripContent(msg Message, text string) string {
+	if msg.Unstyled {
+		return text
+	}
+	return StripMessageStyling(text)
+}
+
+// styleText marks the links in plain text s.
+func styleText(s string) string {
+	return urlPattern.ReplaceAllStringFunc(s, func(url string) string { return urlStyle.Render(url) })
 }
 
 // StripMessageStyling removes XEP-0393 markup, leaving plain text - for

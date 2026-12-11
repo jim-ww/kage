@@ -68,7 +68,8 @@ INSERT INTO messages (
 	replyQuoteAuthor,
 	replyQuotePreview,
 	oobURLs,
-	occupantID
+	occupantID,
+	unstyled
 )
 VALUES (
 	sqlc.arg(account_jid),
@@ -92,7 +93,8 @@ VALUES (
 	sqlc.arg(reply_quote_author),
 	sqlc.arg(reply_quote_preview),
 	sqlc.arg(oob_urls),
-	sqlc.narg(occupant_id)
+	sqlc.narg(occupant_id),
+	sqlc.arg(unstyled)
 )
 ON CONFLICT (accountJID, originID, fromAttr) DO UPDATE
 SET archiveID = excluded.archiveID
@@ -152,7 +154,8 @@ SET
 	encrypted = sqlc.arg(encrypted),
 	e2eEncrypted = sqlc.arg(e2e_encrypted),
 	e2eeMethod = sqlc.arg(e2ee_method),
-	edited = sqlc.arg(edited)
+	edited = sqlc.arg(edited),
+	unstyled = sqlc.arg(unstyled)
 WHERE accountJID = sqlc.arg(account_jid)
 	AND idAttr = sqlc.arg(id_attr)
 	AND rosterJID = sqlc.arg(roster_jid)

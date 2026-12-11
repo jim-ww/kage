@@ -258,3 +258,22 @@ func TestOmemo2NoFallbackBody(t *testing.T) {
 		t.Errorf("OMEMO 2 message has a body:\n%s", out)
 	}
 }
+
+// TestUnstyled checks a sender asking for a message not to be styled is
+// heard (XEP-0393 §7), on the message or in its envelope.
+func TestUnstyled(t *testing.T) {
+	_, events := serveMessage(t, `<message xmlns="jabber:client" from="bob@example.test/pc" type="chat" id="u1">
+		<body>&gt; _ &lt;</body><unstyled xmlns="urn:xmpp:styling:0"/>
+	</message>`)
+	if msgs := messages(events); len(msgs) != 1 || !msgs[0].Unstyled {
+		t.Errorf("messages = %+v", msgs)
+	}
+	_, events = serveMessage(t, `<message xmlns="jabber:client" from="bob@example.test/pc" type="chat" id="u2"><body>*hi*</body></message>`)
+	if msgs := messages(events); len(msgs) != 1 || msgs[0].Unstyled {
+		t.Errorf("messages = %+v", msgs)
+	}
+	got, err := OpenEnvelope([]byte(`<envelope xmlns="urn:xmpp:sce:1"><content><body xmlns="jabber:client">*hi*</body><unstyled xmlns="urn:xmpp:styling:0"/></content></envelope>`), EnvelopeCheck{From: "a@b", To: "c@d"})
+	if err != nil || !got.Unstyled {
+		t.Errorf("OpenEnvelope = %+v, %v", got, err)
+	}
+}

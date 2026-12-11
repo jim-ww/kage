@@ -30,6 +30,10 @@ type MessageEvent struct {
 	// this ID.
 	ReplyToID string
 
+	// Unstyled is set when the sender asks for Body not to be styled
+	// (XEP-0393 §7); an encrypted message's envelope may ask too.
+	Unstyled bool
+
 	// RetractID is set for a XEP-0424 retraction of that message; then only
 	// ID, From and SentAt mean anything.
 	RetractID string
@@ -369,6 +373,7 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 		}
 		// Stamps what a message in a room carries on every event made of it.
 		room := func(ev MessageEvent) MessageEvent {
+			ev.Unstyled = msg.Unstyled != nil
 			ev.Groupchat = groupchat
 			ev.MUCPrivate = !groupchat && msg.MUCUser != nil
 			if groupchat {

@@ -1161,6 +1161,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		body, decryptFailed = content.Body, failed
 		if ev.Encrypted != nil && !failed {
 			ev.ReplyToID, ev.ReplaceID = content.ReplyToID, content.ReplaceID
+			ev.Unstyled = ev.Unstyled || content.Unstyled
 		}
 	}
 	body = stripMediaThumbnail(stripReplyQuote(body, ev.ReplyToID))
@@ -1173,7 +1174,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		}
 		sealedBody, encrypted := encryptForStorage(s, body)
 		if _, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
-			AccountJid: s.account.JID, Body: sealedBody, Encrypted: encrypted, Edited: true,
+			AccountJid: s.account.JID, Body: sealedBody, Encrypted: encrypted, Edited: true, Unstyled: ev.Unstyled,
 			E2eEncrypted: e2e, E2eeMethod: nullString(e2eeMethod),
 			IDAttr: nullString(ev.ReplaceID), RosterJid: nullString(room), Sent: own,
 		}); err != nil {
@@ -1187,7 +1188,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 				slog.Warn("recording applied room correction", "err", err)
 			}
 		}
-		broadcast(srv, ui.MessageCorrectedMsg{AccountIdx: accountIdx, From: room, ReplaceID: ev.ReplaceID, NewContent: body, Encrypted: e2e, EncMethod: e2eeMethod})
+		broadcast(srv, ui.MessageCorrectedMsg{AccountIdx: accountIdx, From: room, ReplaceID: ev.ReplaceID, NewContent: body, Unstyled: ev.Unstyled, Encrypted: e2e, EncMethod: e2eeMethod})
 		return nil, true
 	}
 
@@ -1221,6 +1222,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		ReplyQuotePreview: nullString(quotedPreview),
 		OobUrls:           joinOOBURLs(ev.OOBURLs),
 		OccupantID:        nullString(occupantID),
+		Unstyled:          ev.Unstyled,
 	})
 	if err != nil {
 		slog.Warn("persisting room message", "room", room, "err", err)
@@ -1247,6 +1249,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		DecryptFailed: decryptFailed,
 		QuotedAuthor:  quotedAuthor,
 		QuotedPreview: quotedPreview,
+		Unstyled:      ev.Unstyled,
 	}
 	msg.ReplyToID = replyTo
 	if archived {
@@ -1568,14 +1571,14 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 		}
 		sealedBody, encrypted := encryptForStorage(s, body)
 		n, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
-			AccountJid: s.account.JID, Body: sealedBody, Encrypted: encrypted, Edited: true,
+			AccountJid: s.account.JID, Body: sealedBody, Encrypted: encrypted, Edited: true, Unstyled: ev.Unstyled,
 			IDAttr: nullString(ev.ReplaceID), RosterJid: nullString(peer), Sent: ev.Outgoing,
 		})
 		if err != nil {
 			slog.Warn("persisting private correction", "err", err)
 		}
 		if n > 0 {
-			broadcast(srv, ui.MessageCorrectedMsg{AccountIdx: accountIdx, From: peer, ReplaceID: ev.ReplaceID, NewContent: body})
+			broadcast(srv, ui.MessageCorrectedMsg{AccountIdx: accountIdx, From: peer, ReplaceID: ev.ReplaceID, NewContent: body, Unstyled: ev.Unstyled})
 		}
 		return true
 	}
@@ -1614,6 +1617,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 		ReplyQuoteAuthor:  nullString(quotedAuthor),
 		ReplyQuotePreview: nullString(quotedPreview),
 		OobUrls:           joinOOBURLs(ev.OOBURLs),
+		Unstyled:          ev.Unstyled,
 	})
 	if err != nil {
 		slog.Warn("persisting private message", "with", peer, "err", err)
@@ -1630,6 +1634,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 		DecryptFailed: decryptFailed,
 		QuotedAuthor:  quotedAuthor,
 		QuotedPreview: quotedPreview,
+		Unstyled:      ev.Unstyled,
 	}
 	broadcast(srv, ui.IncomingMessageMsg{AccountIdx: accountIdx, From: peer, ReplyToID: ev.ReplyToID, Message: msg})
 	countUnread(ctx, srv, s, peer, []ui.Message{msg})
@@ -2088,6 +2093,7 @@ func roomArchiveEvent(am xmpp.ArchivedMessage) xmpp.MessageEvent {
 		SentAt:           am.SentAt,
 		ReplaceID:        am.ReplaceID,
 		ReplyToID:        am.ReplyToID,
+		Unstyled:         am.Unstyled,
 		RetractID:        am.RetractID,
 		ReactionTargetID: am.ReactionTargetID,
 		Reactions:        am.Reactions,

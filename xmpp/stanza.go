@@ -23,6 +23,7 @@ type messageBody struct {
 	Retract     *retractElem          `xml:"urn:xmpp:message-retract:1 retract"`
 	Reactions   *reactionsElem        `xml:"urn:xmpp:reactions:0 reactions"`
 	Fallbacks   []fallbackElem        `xml:"urn:xmpp:fallback:0 fallback"`
+	Unstyled    *struct{}             `xml:"urn:xmpp:styling:0 unstyled"`
 	Encrypted   *OmemoEncryptedElem   `xml:"urn:xmpp:omemo:2 encrypted"`
 	EncryptedV1 *OmemoEncryptedElemV1 `xml:"eu.siacs.conversations.axolotl encrypted"`
 	OpenPGP     *openPGPElem          `xml:"urn:xmpp:openpgp:0 openpgp"`

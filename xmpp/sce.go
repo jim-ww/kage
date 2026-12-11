@@ -36,6 +36,7 @@ type envelopeElem struct {
 		Reply     *replyElem     `xml:"urn:xmpp:reply:0 reply"`
 		Fallbacks []fallbackElem `xml:"urn:xmpp:fallback:0 fallback"`
 		Replace   *replaceElem   `xml:"urn:xmpp:message-correct:0 replace"`
+		Unstyled  *struct{}      `xml:"urn:xmpp:styling:0 unstyled"`
 		OptOut    *optOutElem    `xml:"urn:xmpp:omemo:2 opt-out"`
 	} `xml:"urn:xmpp:sce:1 content"`
 	Rpad string     `xml:"urn:xmpp:sce:1 rpad"`
@@ -69,6 +70,9 @@ type EnvelopeContent struct {
 	ReplyFallback      int
 	// ReplaceID is the message this corrects (XEP-0308).
 	ReplaceID string
+	// Unstyled is set when the sender asks for Body not to be styled
+	// (XEP-0393 §7).
+	Unstyled bool
 	// OptOut is set when the sender asks to get plain text instead of
 	// OMEMO messages, for OptOutReason, maybe empty (XEP-0384 §5.7).
 	OptOut       bool
@@ -169,6 +173,7 @@ func OpenEnvelope(payload []byte, check EnvelopeCheck) (EnvelopeContent, error) 
 	if e.Content.Replace != nil {
 		content.ReplaceID = e.Content.Replace.ID
 	}
+	content.Unstyled = e.Content.Unstyled != nil
 	if o := e.Content.OptOut; o != nil {
 		content.OptOut, content.OptOutReason = true, strings.Join(strings.Fields(o.Reason), " ")
 	}
