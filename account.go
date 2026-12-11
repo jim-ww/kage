@@ -1152,7 +1152,7 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 		presence := mapPresence(ev)
 		slog.Debug("presence received", "jid", s.account.JID, "from", from, "resource", resource, "presence", presence, "available", ev.Available, "show", ev.Show)
 		s.setRosterPresence(from, resource, presence)
-		if !ev.Available && resource != "" {
+		if !ev.Available {
 			s.peerWentOffline(ctx, ev.From)
 		}
 		broadcast(srv, ui.PresenceMsg{

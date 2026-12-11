@@ -363,9 +363,13 @@ func (c Chat) Description() string {
 func (c Chat) FilterValue() string { return c.Name }
 
 // WithResource is resources with resource ("" for none) set to presence,
-// sorted, or removed if offline.
+// sorted, or removed if offline. Offline from no resource, the bare JID,
+// takes every resource offline (RFC 6121 §4.5.4).
 func WithResource(resources []ResourcePresence, resource string, presence Presence) []ResourcePresence {
 	if resource == "" {
+		if presence == PresenceOffline {
+			return nil
+		}
 		return resources
 	}
 	updated := make([]ResourcePresence, 0, len(resources)+1)

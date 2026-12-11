@@ -14,3 +14,13 @@ func TestWithResourceKeepsName(t *testing.T) {
 		t.Errorf("name outlived the device going offline: %+v", rs)
 	}
 }
+
+func TestWithResourceBareOffline(t *testing.T) {
+	rs := []ResourcePresence{{Resource: "phone", Presence: PresenceOnline}, {Resource: "pc", Presence: PresenceAway}}
+	if got := WithResource(rs, "", PresenceOffline); len(got) != 0 {
+		t.Errorf("bare unavailable left %+v", got)
+	}
+	if got := WithResource(rs, "", PresenceOnline); len(got) != 2 {
+		t.Errorf("bare available changed resources: %+v", got)
+	}
+}

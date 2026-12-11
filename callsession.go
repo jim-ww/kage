@@ -602,16 +602,17 @@ func (s *accountSession) hangupCall(ctx context.Context) error {
 	return nil
 }
 
-// peerWentOffline ends the call if fullJID, the peer device it's with, went
-// unavailable: at once while ringing, a session only if nothing more is
-// heard from it for offlineGrace.
+// peerWentOffline ends the call if fullJID, the peer device it's with (or
+// their bare JID: every device), went unavailable: at once while ringing,
+// a session only if nothing more is heard from it for offlineGrace.
 func (s *accountSession) peerWentOffline(ctx context.Context, fullJID string) {
 	c := s.currentCall()
 	if c == nil {
 		return
 	}
 	c.mu.Lock()
-	match := c.remoteJID != "" && c.remoteJID == fullJID
+	// From the bare JID, it's every device of theirs (RFC 6121 §4.5.4).
+	match := c.remoteJID != "" && (c.remoteJID == fullJID || bareJID(c.remoteJID) == fullJID)
 	session := c.session
 	c.mu.Unlock()
 	if !match {
