@@ -3022,6 +3022,37 @@ func (q *Queries) MessagePurgedByIDAttr(ctx context.Context, arg MessagePurgedBy
 	return exists, err
 }
 
+const noteReactionSet = `-- name: NoteReactionSet :execrows
+INSERT INTO messageReactors (accountJID, rosterJID, idAttr, fromJID, sentAt)
+VALUES (?1, ?2, ?3, ?4, ?5)
+ON CONFLICT (accountJID, rosterJID, idAttr, fromJID) DO UPDATE SET sentAt = excluded.sentAt
+WHERE excluded.sentAt >= messageReactors.sentAt
+`
+
+type NoteReactionSetParams struct {
+	AccountJid string `db:"account_jid"`
+	RosterJid  string `db:"roster_jid"`
+	IDAttr     string `db:"id_attr"`
+	FromJid    string `db:"from_jid"`
+	SentAt     int64  `db:"sent_at"`
+}
+
+// Records when from_jid's set on a message was sent, unless a newer one
+// was taken already: no row affected then.
+func (q *Queries) NoteReactionSet(ctx context.Context, arg NoteReactionSetParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, noteReactionSet,
+		arg.AccountJid,
+		arg.RosterJid,
+		arg.IDAttr,
+		arg.FromJid,
+		arg.SentAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const putOmemoRemoteIdentity = `-- name: PutOmemoRemoteIdentity :exec
 INSERT INTO omemoRemoteIdentity (accountJID, protocol, peerJID, deviceID, identityKey)
 VALUES (?1, ?2, ?3, ?4, ?5)

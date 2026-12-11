@@ -1106,7 +1106,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		if err != nil {
 			return "", err
 		}
-		if err := replaceReactions(ctx, s, to, opts.ReactionTargetID, meReactorJID, opts.Reactions); err != nil {
+		if _, err := replaceReactions(ctx, s, to, opts.ReactionTargetID, meReactorJID, opts.Reactions, time.Now()); err != nil {
 			slog.Warn("persisting our own reactions", "err", err)
 		}
 		// Every other attached TUI only learns of our own reaction from this

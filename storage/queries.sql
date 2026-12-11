@@ -394,6 +394,14 @@ WHERE accountJID = sqlc.arg(account_jid)
 	AND fromJID = sqlc.arg(from_jid);
 
 
+-- name: NoteReactionSet :execrows
+-- Records when from_jid's set on a message was sent, unless a newer one
+-- was taken already: no row affected then.
+INSERT INTO messageReactors (accountJID, rosterJID, idAttr, fromJID, sentAt)
+VALUES (sqlc.arg(account_jid), sqlc.arg(roster_jid), sqlc.arg(id_attr), sqlc.arg(from_jid), sqlc.arg(sent_at))
+ON CONFLICT (accountJID, rosterJID, idAttr, fromJID) DO UPDATE SET sentAt = excluded.sentAt
+WHERE excluded.sentAt >= messageReactors.sentAt;
+
 -- name: DeleteReactionsByMessage :exec
 -- Every reactor's rows for one message, as opposed to
 -- DeleteReactionsByReactor's single-reactor replace. Used when a message is

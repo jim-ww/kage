@@ -72,3 +72,25 @@ func TestReactionToCorrection(t *testing.T) {
 		t.Errorf("reactions on the original = %+v, want bob's 👍", got)
 	}
 }
+
+// TestDelayedReactionOlderThanTaken checks a reaction sent before the one
+// already taken from the same sender is ignored, live or from the archive
+// (XEP-0444 §4.1).
+func TestDelayedReactionOlderThanTaken(t *testing.T) {
+	ctx := context.Background()
+	s, srv := reactionSession(t)
+	now := time.Now()
+	handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{
+		ID: "r2", From: "bob@example.com/pc", ReactionTargetID: "his", Reactions: []string{"🎉"}, SentAt: now,
+	})
+	handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{
+		ID: "r1", From: "bob@example.com/pc", ReactionTargetID: "his", Reactions: []string{"👍"}, SentAt: now.Add(-time.Minute),
+	})
+	s.processMAMItem(ctx, srv, 0, "bob@example.com", "me@example.com", "bob", xmpp.ArchivedMessage{
+		ArchiveID: "a0", ID: "r0", From: "bob@example.com/pc", To: "me@example.com",
+		ReactionTargetID: "his", SentAt: now.Add(-time.Hour),
+	}, &mamWalk{healed: map[omemolib.Device]bool{}})
+	if got := loadReactionsForMessage(ctx, s, "bob@example.com", "his"); len(got) != 1 || got[0].Emoji != "🎉" {
+		t.Errorf("reactions = %+v, want bob's latest, 🎉", got)
+	}
+}

@@ -313,21 +313,34 @@ func resolveReplyQuote(ctx context.Context, s *accountSession, chatAddr, chatNam
 // to chatAddr, the conversation the target message belongs to - a stanza id
 // is only unique within one conversation) with emojis, matching XEP-0444
 // semantics (a new reaction stanza always replaces the sender's previous
-// set, never adds to it).
-func replaceReactions(ctx context.Context, s *accountSession, chatAddr, msgID, reactorJID string, emojis []string) error {
+// set, never adds to it). A set sent before the one taken last from
+// reactorJID is ignored (XEP-0444 §4.1), reporting false; a zero sentAt
+// always applies.
+func replaceReactions(ctx context.Context, s *accountSession, chatAddr, msgID, reactorJID string, emojis []string, sentAt time.Time) (bool, error) {
+	if !sentAt.IsZero() {
+		n, err := s.db.NoteReactionSet(ctx, storage.NoteReactionSetParams{
+			AccountJid: s.account.JID, RosterJid: chatAddr, IDAttr: msgID, FromJid: reactorJID, SentAt: sentAt.UnixMilli(),
+		})
+		if err != nil {
+			return false, err
+		}
+		if n == 0 {
+			return false, nil
+		}
+	}
 	if err := s.db.DeleteReactionsByReactor(ctx, storage.DeleteReactionsByReactorParams{
 		AccountJid: s.account.JID, RosterJid: chatAddr, IDAttr: msgID, FromJid: reactorJID,
 	}); err != nil {
-		return err
+		return false, err
 	}
 	for _, e := range emojis {
 		if err := s.db.InsertReaction(ctx, storage.InsertReactionParams{
 			AccountJid: s.account.JID, RosterJid: chatAddr, IDAttr: msgID, FromJid: reactorJID, Emoji: e,
 		}); err != nil {
-			return err
+			return false, err
 		}
 	}
-	return nil
+	return true, nil
 }
 
 // loadReactionsForMessage aggregates all reactors' current sets on msgID

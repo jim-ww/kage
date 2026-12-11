@@ -1051,8 +1051,10 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 
 	if ev.ReactionTargetID != "" {
 		target := s.roomTargetID(ctx, room, s.correctedBy(ctx, room, ev.ReactionTargetID))
-		if err := replaceReactions(ctx, s, room, target, reactor, ev.Reactions); err != nil {
+		if ok, err := replaceReactions(ctx, s, room, target, reactor, ev.Reactions, ev.SentAt); err != nil {
 			slog.Warn("persisting room reactions", "room", room, "err", err)
+		} else if !ok {
+			return nil, true
 		}
 		broadcast(srv, ui.MessageReactionsMsg{
 			AccountIdx: accountIdx, From: room, MessageID: target,
@@ -1493,8 +1495,10 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 			reactor = meReactorJID
 		}
 		ev.ReactionTargetID = s.correctedBy(ctx, peer, ev.ReactionTargetID)
-		if err := replaceReactions(ctx, s, peer, ev.ReactionTargetID, reactor, ev.Reactions); err != nil {
+		if ok, err := replaceReactions(ctx, s, peer, ev.ReactionTargetID, reactor, ev.Reactions, ev.SentAt); err != nil {
 			slog.Warn("persisting private reactions", "with", peer, "err", err)
+		} else if !ok {
+			return true
 		}
 		broadcast(srv, ui.MessageReactionsMsg{
 			AccountIdx: accountIdx, From: peer, MessageID: ev.ReactionTargetID,

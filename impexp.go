@@ -367,7 +367,7 @@ func runImport(cfgPath, inPath string, accountMap map[string]string) error {
 			byReactor[r.From] = append(byReactor[r.From], r.Emoji)
 		}
 		for from, emojis := range byReactor {
-			if err := replaceReactions(ctx, &accountSession{account: config.Account{JID: m.AccountJID}, db: queries}, m.RosterJID, m.ID, from, emojis); err != nil {
+			if _, err := replaceReactions(ctx, &accountSession{account: config.Account{JID: m.AccountJID}, db: queries}, m.RosterJID, m.ID, from, emojis, time.Time{}); err != nil {
 				return fmt.Errorf("importing reactions on %s/%s: %w", m.AccountJID, m.ID, err)
 			}
 		}

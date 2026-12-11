@@ -82,6 +82,18 @@ CREATE TABLE IF NOT EXISTS messageReactions (
 	UNIQUE (accountJID, rosterJID, idAttr, fromJID, emoji)
 );
 
+-- XEP-0444 4.1: when each reactor's latest set on a message was sent, kept
+-- when the set is emptied, so a delayed older one is ignored.
+CREATE TABLE IF NOT EXISTS messageReactors (
+	accountJID TEXT    NOT NULL,
+	rosterJID  TEXT    NOT NULL,
+	idAttr     TEXT    NOT NULL,
+	fromJID    TEXT    NOT NULL,
+	sentAt     INTEGER NOT NULL, -- unix milliseconds
+
+	PRIMARY KEY (accountJID, rosterJID, idAttr, fromJID)
+);
+
 -- XEP-0308: records a correction stanza's own idAttr/archiveID once it's
 -- been applied to its target message's body (see UpdateMessageBodyByID
 -- callers in events.go/account.go). A correction's own id is otherwise never

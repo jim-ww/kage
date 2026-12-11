@@ -134,6 +134,14 @@ type Messagereaction struct {
 	Emoji      string `db:"emoji"`
 }
 
+type Messagereactor struct {
+	Accountjid string `db:"accountjid"`
+	Rosterjid  string `db:"rosterjid"`
+	Idattr     string `db:"idattr"`
+	Fromjid    string `db:"fromjid"`
+	Sentat     int64  `db:"sentat"`
+}
+
 type Omemodevice struct {
 	Accountjid string `db:"accountjid"`
 	Protocol   string `db:"protocol"`
