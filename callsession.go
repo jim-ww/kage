@@ -464,7 +464,7 @@ func (s *accountSession) hangupCall(ctx context.Context) error {
 		c.rejectAndNotifyOwnDevices(ctx, remote)
 	default:
 		if remote != "" {
-			if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Success: &struct{}{}}); err != nil {
+			if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Condition: xmpp.ReasonSuccess}); err != nil {
 				slog.Warn("terminating call", "sid", c.sid, "err", err)
 			}
 		}
@@ -506,7 +506,7 @@ func (s *accountSession) rejectCall(ctx context.Context) error {
 		// Our outgoing call, no session yet: retract, as hangupCall does.
 		c.retractFromAllRinging(ctx)
 	case remote != "":
-		if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Decline: &struct{}{}}); err != nil {
+		if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Condition: xmpp.ReasonDecline}); err != nil {
 			slog.Warn("declining call", "sid", c.sid, "err", err)
 		}
 	}
@@ -746,7 +746,7 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 		// skipped XEP-0353 entirely - terminate rather than silently ignore.
 		if ev.Jingle.Action == xmpp.JingleActionSessionInitiate {
 			if client, err := s.liveClient(); err == nil {
-				_ = client.SendSessionTerminate(ctx, ev.From, ev.Jingle.SID, &xmpp.JingleReason{Decline: &struct{}{}})
+				_ = client.SendSessionTerminate(ctx, ev.From, ev.Jingle.SID, &xmpp.JingleReason{Condition: xmpp.ReasonDecline})
 			}
 		}
 		return
@@ -868,23 +868,40 @@ func (s *accountSession) handleJingleError(ctx context.Context, ev xmpp.JingleEr
 	}
 }
 
+// reasonText is what a XEP-0166 reason the peer gave reads as. "declined"
+// is what callOutcome tells a declined call by.
+var reasonText = map[string]string{
+	xmpp.ReasonAlternativeSession:     "moved to another session",
+	xmpp.ReasonBusy:                   "busy",
+	xmpp.ReasonCancel:                 "cancelled",
+	xmpp.ReasonConnectivityError:      "connection failed",
+	xmpp.ReasonDecline:                "declined",
+	xmpp.ReasonExpired:                "expired",
+	xmpp.ReasonFailedApplication:      "peer's call app failed",
+	xmpp.ReasonFailedTransport:        "connection failed",
+	xmpp.ReasonGeneralError:           "peer error",
+	xmpp.ReasonGone:                   "peer gone",
+	xmpp.ReasonIncompatibleParameters: "incompatible call settings",
+	xmpp.ReasonMediaError:             "media error",
+	xmpp.ReasonSecurityError:          "security error",
+	xmpp.ReasonSuccess:                "terminated",
+	xmpp.ReasonTimeout:                "timed out",
+	xmpp.ReasonUnsupportedApps:        "peer can't do this kind of call",
+	xmpp.ReasonUnsupportedTransports:  "peer can't connect this way",
+}
+
+// terminateReason is why the peer says the call ended, for the TUI.
 func terminateReason(r *xmpp.JingleReason) string {
-	switch {
-	case r == nil:
-		return "terminated"
-	case r.Decline != nil:
-		return "declined"
-	case r.Cancel != nil:
-		return "cancelled"
-	case r.ConnectivityError != nil:
-		return "connectivity error"
-	case r.Timeout != nil:
-		return "timed out"
-	case r.Text != "":
-		return r.Text
-	default:
+	if r == nil {
 		return "terminated"
 	}
+	if text, ok := reasonText[r.Condition]; ok {
+		return text
+	}
+	if r.Text != "" {
+		return r.Text
+	}
+	return "terminated"
 }
 
 // --- media/SDP negotiation ----------------------------------------------
@@ -1291,7 +1308,7 @@ func (c *callSession) armRecoveryDeadline() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if remote != "" {
-			if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{ConnectivityError: &struct{}{}}); err != nil {
+			if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Condition: xmpp.ReasonConnectivityError}); err != nil {
 				slog.Warn("terminating call with lost connection", "sid", c.sid, "err", err)
 			}
 		}
@@ -2509,7 +2526,7 @@ func (c *callSession) setupTimedOut(state callState) {
 		remote := c.remoteJID
 		c.mu.Unlock()
 		if remote != "" {
-			if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Timeout: &struct{}{}}); err != nil {
+			if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Condition: xmpp.ReasonTimeout}); err != nil {
 				slog.Warn("terminating timed-out call", "sid", c.sid, "err", err)
 			}
 		}

@@ -175,3 +175,21 @@ func TestJingleErrorEndsCall(t *testing.T) {
 		})
 	}
 }
+
+func TestTerminateReason(t *testing.T) {
+	for _, tc := range []struct {
+		r    *xmpp.JingleReason
+		want string
+	}{
+		{nil, "terminated"},
+		{&xmpp.JingleReason{Condition: xmpp.ReasonBusy}, "busy"},
+		{&xmpp.JingleReason{Condition: xmpp.ReasonDecline}, "declined"},
+		{&xmpp.JingleReason{Condition: xmpp.ReasonGone, Text: "left"}, "peer gone"},
+		{&xmpp.JingleReason{Condition: "made-up", Text: "custom"}, "custom"},
+		{&xmpp.JingleReason{Condition: "made-up"}, "terminated"},
+	} {
+		if got := terminateReason(tc.r); got != tc.want {
+			t.Errorf("%+v: %q, want %q", tc.r, got, tc.want)
+		}
+	}
+}

@@ -235,17 +235,6 @@ type ICECandidate struct {
 	RelPort int    `xml:"rel-port,attr,omitempty"`
 }
 
-// JingleReason is a session-terminate's <reason/>, a pointer field per
-// reason: encoding/xml matches fixed element names.
-type JingleReason struct {
-	Success           *struct{} `xml:"success"`
-	Decline           *struct{} `xml:"decline"`
-	Cancel            *struct{} `xml:"cancel"`
-	ConnectivityError *struct{} `xml:"connectivity-error"`
-	Timeout           *struct{} `xml:"timeout"`
-	Text              string    `xml:"text,omitempty"`
-}
-
 // jingleStanza wraps JingleIQ in its IQ envelope for send/decode, same
 // embedding shape as messageBody wraps stanza.Message.
 type jingleStanza struct {

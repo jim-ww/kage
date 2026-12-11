@@ -7,7 +7,6 @@
 - send and read XEP-0353 <finish/> after a call ends
 - ignore delayed (offline-stored) proposes older than the ring timeout, log them as missed
 - XEP-0353 tie-breaking when both sides propose at once
-- decode every XEP-0166 reason (busy, gone, general-error, failed-transport, security-error, ...)
 - content creator: "responder" for contents the callee adds (XEP-0166)
 - XEP-0338 BUNDLE <group/>: send it, read it
 - accept plain jingle session-initiate without a XEP-0353 propose; call peers without JMI support with plain jingle
