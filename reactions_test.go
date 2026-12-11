@@ -9,6 +9,7 @@ import (
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
+	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 	omemolib "github.com/jim-ww/omemo-go"
 )
@@ -120,5 +121,32 @@ func TestBouncedReactionReverted(t *testing.T) {
 	bounce("r1")
 	if got := ownReactions(ctx, s, "bob@example.com", "his"); !sameReactions(got, []string{"🎉"}) {
 		t.Errorf("after an earlier one's bounce: %v, want 🎉 kept", got)
+	}
+}
+
+// TestRoomReactionsByRealJID checks a room's reactions are each by the
+// person who sent them, where the room says who: the next holder of a nick
+// doesn't take over the reactions of the one before (XEP-0444 §4.1).
+func TestRoomReactionsByRealJID(t *testing.T) {
+	ctx := context.Background()
+	s := roomSession(t)
+	srv := ipc.NewServer()
+	holds := func(nick, real string) {
+		s.updateRoom(testRoom, func(st *roomState) {
+			st.occupants[nick] = ui.Occupant{Nick: nick}
+			st.realJIDs[nick] = real
+		})
+	}
+	react := func(id, emoji string) {
+		roomMessage(ctx, srv, 0, s, xmpp.MessageEvent{
+			ID: id, From: testRoom + "/bob", Groupchat: true, ReactionTargetID: "m", Reactions: []string{emoji}, SentAt: time.Now(),
+		}, false)
+	}
+	holds("bob", "bob@example.com")
+	react("r1", "👍")
+	holds("bob", "carol@example.com")
+	react("r2", "🎉")
+	if got := loadReactionsForMessage(ctx, s, testRoom, "m"); len(got) != 2 {
+		t.Errorf("reactions = %+v, want bob's 👍 and carol's 🎉", got)
 	}
 }

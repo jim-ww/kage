@@ -1036,13 +1036,20 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	}
 	nick := resourcePart(ev.From)
 	own := ev.Groupchat && st.ownInRoom(nick, ev.OccupantID)
-	// A reaction set belongs to a person, not to a nick they may change.
+	// A reaction set belongs to a person, not to a nick they may change or
+	// hand on (XEP-0444 §4.1). A nick's real JID seen in presence is its
+	// present holder's, an archived message's maybe not.
 	reactor := ev.From
-	if st.trustsOccupantID(ev.OccupantID) {
-		reactor = "occupant:" + ev.OccupantID
-	}
-	if own {
+	_, present := st.occupants[nick]
+	switch {
+	case own:
 		reactor = meReactorJID
+	case st.trustsOccupantID(ev.OccupantID):
+		reactor = "occupant:" + ev.OccupantID
+	case ev.RealJID != "":
+		reactor = bareJID(ev.RealJID)
+	case !archived && present && st.realJIDs[nick] != "":
+		reactor = bareJID(st.realJIDs[nick])
 	}
 	occupantID := ""
 	if st.trustsOccupantID(ev.OccupantID) {
