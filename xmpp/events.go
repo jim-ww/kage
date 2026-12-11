@@ -49,6 +49,11 @@ type MessageEvent struct {
 	// Encrypted otherwise.
 	EncryptedV1 *OmemoEncryptedElemV1
 
+	// OpenPGP is set if this is an OpenPGP for XMPP message: the signed
+	// and encrypted <signcrypt/> (XEP-0373 §3.1), to be verified and
+	// decrypted by the caller. Body is empty.
+	OpenPGP []byte
+
 	// Unreadable is the name of the encryption the message says it's
 	// encrypted with (XEP-0380) when kage can't decrypt it; Body is then
 	// only its fallback.
@@ -437,6 +442,20 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 				Outgoing:    outgoing,
 				To:          msg.To.String(),
 				ChatStates:  chatStates,
+			}))
+			return
+		}
+
+		if data := decodeOpenPGP(msg.OpenPGP); data != nil {
+			// Its <reply/> and <replace/> are in the payload.
+			c.enqueue(room(MessageEvent{
+				ID:         msg.selfID(),
+				From:       msg.From.String(),
+				SentAt:     sentAt(c.Now(), delays),
+				OpenPGP:    data,
+				Outgoing:   outgoing,
+				To:         msg.To.String(),
+				ChatStates: chatStates,
 			}))
 			return
 		}

@@ -2,6 +2,7 @@ package xmpp
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"unicode/utf8"
 
@@ -68,6 +69,12 @@ func newMessage(to, body string, opts SendOptions) (messageBody, error) {
 		if opts.ReplaceID != "" {
 			msg.Replace = &replaceElem{ID: opts.ReplaceID}
 		}
+	case opts.OpenPGP != nil:
+		msg.OpenPGP = &openPGPElem{Data: base64.StdEncoding.EncodeToString(opts.OpenPGP)}
+		msg.Body = openPGPFallbackBody
+		msg.Store = &struct{}{}
+		msg.Encryption = &emeElem{Namespace: openPGPNS}
+		// Its <reply/> and <replace/> are in the payload.
 	case opts.ReactionTargetID != "":
 		msg.Reactions = &reactionsElem{ID: opts.ReactionTargetID, Reactions: opts.Reactions}
 		// No body to get it archived by (XEP-0444 §4).

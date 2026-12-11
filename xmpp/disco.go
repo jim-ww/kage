@@ -34,6 +34,7 @@ var discoFeatures = featureList{
 	"urn:xmpp:omemo:2:devices+notify",
 	"eu.siacs.conversations.axolotl.devicelist+notify",
 	"urn:xmpp:openpgp:0:public-keys+notify",
+	OpenPGPIMFeature,
 	"urn:xmpp:eme:0",
 	"urn:xmpp:avatar:metadata+notify",
 	"http://jabber.org/protocol/chatstates",

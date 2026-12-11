@@ -24,7 +24,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - only the newest announced key is used: all of them must be (0374 §2.3.1)
   - no +notify for key changes, no reannouncing our key when it's dropped from the list (§4.5, §6.3)
   - no way for the user to assign trust to a peer's key (§9): trust-model always
-  - urn:xmpp:openpgp:im:0 not advertised (0374 §2.1)
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 
 ## Features

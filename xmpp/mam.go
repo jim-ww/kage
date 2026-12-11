@@ -41,6 +41,9 @@ type ArchivedMessage struct {
 	// Encrypted otherwise.
 	EncryptedV1 *OmemoEncryptedElemV1
 
+	// OpenPGP is as MessageEvent's.
+	OpenPGP []byte
+
 	// Unreadable is as MessageEvent's.
 	Unreadable string
 
@@ -142,6 +145,9 @@ func (c *Client) dispatchArchiveResult(r *mamResultElem, from jid.JID) {
 		}
 		am.ReactionTargetID = msg.Reactions.ID
 		am.Reactions = reactions
+	case decodeOpenPGP(msg.OpenPGP) != nil:
+		// Its <reply/> and <replace/> are in the payload.
+		am.OpenPGP = decodeOpenPGP(msg.OpenPGP)
 	case msg.Replace != nil && msg.Encrypted == nil:
 		// An OMEMO 2 message's is in its envelope (XEP-0420 §10).
 		am.ReplaceID = msg.Replace.ID

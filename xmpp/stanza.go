@@ -25,6 +25,7 @@ type messageBody struct {
 	Fallback    *fallbackElem         `xml:"urn:xmpp:fallback:0 fallback"`
 	Encrypted   *OmemoEncryptedElem   `xml:"urn:xmpp:omemo:2 encrypted"`
 	EncryptedV1 *OmemoEncryptedElemV1 `xml:"eu.siacs.conversations.axolotl encrypted"`
+	OpenPGP     *openPGPElem          `xml:"urn:xmpp:openpgp:0 openpgp"`
 	// Encryption says what the message is encrypted with (XEP-0380).
 	Encryption  *emeElem         `xml:"urn:xmpp:eme:0 encryption"`
 	MAMResult   *mamResultElem   `xml:"urn:xmpp:mam:2 result"`
@@ -308,6 +309,11 @@ type SendOptions struct {
 	// <encrypted/> element instead of a plaintext body. Mutually exclusive
 	// with the other options above and with Encrypted.
 	EncryptedV1 *OmemoEncryptedElemV1
+
+	// OpenPGP, if set, sends this signed and encrypted <signcrypt/>
+	// (XEP-0373 §3.1) instead of a plaintext body. Mutually exclusive with
+	// the other options above.
+	OpenPGP []byte
 
 	// OOBURLs marks URLs as files (XEP-0066). Never with an encrypted body,
 	// beside which they'd leak.

@@ -78,6 +78,7 @@ var namespaceSpecs = map[string]string{
 	"eu.siacs.conversations.axolotl.bundles":    "0384",
 	"urn:xmpp:openpgp:0":                        "0373",
 	"urn:xmpp:openpgp:0:public-keys":            "0373",
+	"urn:xmpp:openpgp:im:0":                     "0374",
 	"urn:xmpp:reactions:0":                      "0444",
 	"urn:xmpp:receipts":                         "0184",
 	"urn:xmpp:reply:0":                          "0461",
