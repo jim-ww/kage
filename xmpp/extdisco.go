@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"time"
 
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp/jid"
@@ -38,6 +39,8 @@ type extService struct {
 	Username   string `xml:"username,attr"`
 	Password   string `xml:"password,attr"`
 	Restricted string `xml:"restricted,attr"`
+	// Expires is when Username and Password stop working.
+	Expires string `xml:"expires,attr"`
 }
 
 type extServices struct {
@@ -65,6 +68,12 @@ func (c *Client) handleServicesPush(iq stanza.IQ, t xmlstream.TokenReadEncoder, 
 // give.
 func (s extService) restricted() bool {
 	return (s.Restricted == "true" || s.Restricted == "1") && s.Username == ""
+}
+
+// expired reports whether s's credentials have stopped working by now.
+func (s extService) expired(now time.Time) bool {
+	t, ok := parseStamp(s.Expires)
+	return ok && !t.After(now)
 }
 
 // iceService is s as an ExternalService, false when it isn't a STUN or TURN
@@ -104,12 +113,16 @@ func (c *Client) ICEServices(ctx context.Context) ([]ExternalService, error) {
 		return nil, fmt.Errorf("asking %s for STUN/TURN services: %w", c.JID.Domain(), err)
 	}
 	var out []ExternalService
+	now := c.Now()
 	for _, s := range reply.Services {
 		if _, ok := s.iceService(); !ok {
 			continue
 		}
-		if s.restricted() {
+		if s.restricted() || s.expired(now) {
 			cred, err := c.extCredentials(ctx, s)
+			if err == nil && cred.expired(now) {
+				err = fmt.Errorf("credentials expired at %s", cred.Expires)
+			}
 			if err != nil {
 				slog.Warn("no credentials for TURN/STUN service", "host", s.Host, "type", s.Type, "err", err)
 				continue

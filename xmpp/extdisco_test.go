@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/stanza"
@@ -79,6 +80,24 @@ func TestServicesPushAcknowledged(t *testing.T) {
 		enc.Flush()
 		if !strings.Contains(out.String(), tc.want) {
 			t.Errorf("push from %q: reply %s, want %s", tc.from, out.String(), tc.want)
+		}
+	}
+}
+
+func TestExtServiceExpired(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		expires string
+		want    bool
+	}{
+		{"", false},
+		{"2026-01-01T11:59:00Z", true},
+		{"2026-01-01T12:00:00Z", true},
+		{"2026-01-01T13:00:00Z", false},
+		{"garbage", false},
+	} {
+		if got := (extService{Expires: tc.expires}).expired(now); got != tc.want {
+			t.Errorf("expires %q: %v, want %v", tc.expires, got, tc.want)
 		}
 	}
 }
