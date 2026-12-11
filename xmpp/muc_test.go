@@ -12,6 +12,7 @@ import (
 
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp/disco"
+	"mellium.im/xmpp/disco/info"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/stanza"
 )
@@ -148,6 +149,35 @@ func TestOwnInviteCarbon(t *testing.T) {
 	</message>`)
 	if len(events) != 0 {
 		t.Errorf("events = %+v, want none", events)
+	}
+}
+
+// TestTakesDirectInvites checks a direct invitation goes to anyone unless
+// every device of theirs online says it doesn't take one (XEP-0249 §4).
+func TestTakesDirectInvites(t *testing.T) {
+	verifiedCaps.Lock()
+	verifiedCaps.m["sha-1 with="] = disco.Info{Features: []info.Feature{{Var: "jabber:x:conference"}}}
+	verifiedCaps.m["sha-1 without="] = disco.Info{Features: []info.Feature{{Var: "urn:xmpp:jingle:1"}}}
+	verifiedCaps.Unlock()
+	t.Cleanup(func() {
+		verifiedCaps.Lock()
+		delete(verifiedCaps.m, "sha-1 with=")
+		delete(verifiedCaps.m, "sha-1 without=")
+		verifiedCaps.Unlock()
+	})
+	c := &Client{peerCaps: peerCaps{caps: map[string]capsElem{
+		"bob@example.test/old":   {Hash: "sha-1", Node: "n", Ver: "without="},
+		"carol@example.test/old": {Hash: "sha-1", Node: "n", Ver: "without="},
+		"carol@example.test/new": {Hash: "sha-1", Node: "n", Ver: "with="},
+	}}}
+	for who, want := range map[string]bool{
+		"bob@example.test":   false,
+		"carol@example.test": true,
+		"dave@example.test":  true,
+	} {
+		if got := c.TakesDirectInvites(context.Background(), who); got != want {
+			t.Errorf("TakesDirectInvites(%s) = %v, want %v", who, got, want)
+		}
 	}
 }
 

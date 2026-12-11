@@ -1874,7 +1874,8 @@ func (a *adapter) SetRoomSubject(accountIdx int, room, subject string) error {
 
 // InviteToRoom invites who to room. A members-only room lets in only its
 // members: as its admin we make them one, and the room relays the
-// invitation, which may do so itself when we aren't.
+// invitation, which may do so itself when we aren't. Anyone whose devices
+// don't take a direct invitation gets one relayed too.
 func (a *adapter) InviteToRoom(accountIdx int, room, who string) error {
 	s, client, err := a.online(accountIdx)
 	if err != nil {
@@ -1892,7 +1893,10 @@ func (a *adapter) InviteToRoom(accountIdx int, room, who string) error {
 	}
 	ctx := context.Background()
 	if !st.info.MembersOnly {
-		return client.InviteToRoom(ctx, who, room, st.password, "")
+		if client.TakesDirectInvites(ctx, who) {
+			return client.InviteToRoom(ctx, who, room, st.password, "")
+		}
+		return client.InviteThroughRoom(ctx, room, who, "")
 	}
 	if own := st.occupants[st.nick].Affiliation; (own == "owner" || own == "admin") && !st.members[who] {
 		if err := client.SetAffiliation(ctx, room, who, "member"); err != nil {

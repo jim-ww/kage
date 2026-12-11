@@ -696,8 +696,39 @@ func (c *Client) InviteToRoom(ctx context.Context, to, room, password, reason st
 	if reason != "" {
 		attrs = append(attrs, xml.Attr{Name: xml.Name{Local: "reason"}, Value: reason})
 	}
-	payload := xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: "jabber:x:conference", Local: "x"}, Attr: attrs})
+	payload := xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: directInviteNS, Local: "x"}, Attr: attrs})
 	return c.session.Send(ctx, stanza.Message{To: toJID.Bare(), Type: stanza.NormalMessage, ID: randomID()}.Wrap(payload))
+}
+
+// directInviteNS is XEP-0249's namespace.
+const directInviteNS = "jabber:x:conference"
+
+// TakesDirectInvites reports whether who can be sent a direct invitation:
+// not when every device of theirs online with caps says it can't
+// (XEP-0249 §4), which a room can still reach with a mediated one.
+func (c *Client) TakesDirectInvites(ctx context.Context, who string) bool {
+	bare, err := jid.Parse(who)
+	if err != nil {
+		return true
+	}
+	bare = bare.Bare()
+	var devices []jid.JID
+	c.capsMu.Lock()
+	for full := range c.caps {
+		if j, err := jid.Parse(full); err == nil && j.Bare().Equal(bare) && j.Resourcepart() != "" {
+			devices = append(devices, j)
+		}
+	}
+	c.capsMu.Unlock()
+	if len(devices) == 0 {
+		return true
+	}
+	for _, d := range devices {
+		if c.entitySupports(ctx, d, directInviteNS) {
+			return true
+		}
+	}
+	return false
 }
 
 // InviteThroughRoom has room invite to (XEP-0045 §7.8.2): a members-only
