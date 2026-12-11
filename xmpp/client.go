@@ -121,7 +121,7 @@ func Connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 		ctx, j,
 		xmpp.BindResource(),
 		xmpp.StartTLS(tlsConfig),
-		xmpp.SASL("", password, sasl.ScramSha1Plus, sasl.ScramSha1, sasl.Plain),
+		xmpp.SASL("", password, sasl.ScramSha256Plus, sasl.ScramSha256, sasl.ScramSha1Plus, sasl.ScramSha1, sasl.Plain),
 		roster.Versioning(),
 	)
 	if err != nil {
