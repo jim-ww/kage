@@ -87,6 +87,12 @@ type accountSession struct {
 	chatStatesMu sync.Mutex
 	chatStates   map[string]bool
 
+	// chatStatesSent is the chat state each chat was last told, on its own
+	// or as a content message's <active/>; absent is active. Held across
+	// the send, so two never interleave. See sendChatState.
+	chatStatesSentMu sync.Mutex
+	chatStatesSent   map[string]xmpp.ChatState
+
 	// rosterMu serializes roster's copy-modify-store cycles (see
 	// mutateRoster): presence, device names and avatars update it from
 	// separate goroutines, and overlapping cycles would drop updates.

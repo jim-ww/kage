@@ -18,7 +18,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
 - XEP-0085:
-  - §5.3: nothing stops the same standalone state going twice in a row (two TUIs typing, a stop after the message already said active)
   - §5.2: <paused/> is never sent; a draft left alone sends <active/>
   - §5.2: <inactive/> and <gone/> are never sent on leaving a chat
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix

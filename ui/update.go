@@ -425,10 +425,16 @@ func (m *Model) notifyTypingChanged(oldValue string) tea.Cmd {
 	return typingPauseTimer(chat.Address, m.typingGen)
 }
 
+// typingSent forgets we were composing: the message just sent says
+// <active/> itself (XEP-0085 §5.3).
+func (m *Model) typingSent() {
+	m.typingActiveTo = ""
+}
+
 // notifyTypingStopped tells the peer we've stopped composing, if we'd told
 // them otherwise — called wherever the input is cleared programmatically
-// (message actually sent, reaction sent) or the user navigates away from the
-// chat, none of which go through notifyTypingChanged's normal keystroke path.
+// or the user navigates away from the chat, neither of which go through
+// notifyTypingChanged's normal keystroke path.
 func (m *Model) notifyTypingStopped() {
 	if m.typingActiveTo == "" {
 		return

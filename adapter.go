@@ -734,15 +734,11 @@ func (a *adapter) SetTyping(tuiClient ipc.ClientID, accountIdx int, to string, c
 	if err != nil {
 		return err
 	}
-	opts, ok := s.chatStateOptions(to)
-	if !ok {
-		return nil
-	}
 	state := xmpp.ChatStateActive
 	if composing {
 		state = xmpp.ChatStateComposing
 	}
-	if err := client.SendChatState(context.Background(), to, state, opts); err != nil {
+	if err := s.sendChatState(context.Background(), client, to, state); err != nil {
 		return err
 	}
 	a.markTyping(tuiClient, accountIdx, to, composing)
@@ -792,8 +788,7 @@ func (a *adapter) clearTyping(tuiClient ipc.ClientID) {
 		if err != nil {
 			continue
 		}
-		opts, _ := s.chatStateOptions(to)
-		if err := client.SendChatState(context.Background(), to, xmpp.ChatStateActive, opts); err != nil {
+		if err := s.sendChatState(context.Background(), client, to, xmpp.ChatStateActive); err != nil {
 			slog.Warn("adapter: clearing typing state", "account", accountIdx, "to", to, "err", err)
 		}
 	}
@@ -1265,7 +1260,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 	}
 	sendOpts.ChatStateActive, _ = s.chatStatesFor(to)
 
-	id, err = client.Send(ctx, to, wireBody, sendOpts)
+	id, err = s.sendContent(ctx, client, to, wireBody, sendOpts)
 	if err != nil {
 		return "", err
 	}

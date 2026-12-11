@@ -89,7 +89,7 @@ func (m *Model) sendCurrentInput() tea.Cmd {
 		cmds = append(cmds, m.startAttachedSend(chat.Address, sendOpts))
 		m.pendingAttachments = nil
 		m.selectedAttachment = -1
-		m.notifyTypingStopped()
+		m.typingSent()
 		m.restoreStashedDraft()
 		cmds = append(cmds, m.saveChatDraft(m.currentAccount, chatIdx, m.composeValue()))
 		m.updateSizes()
@@ -149,7 +149,7 @@ func (m *Model) sendCurrentInput() tea.Cmd {
 		cmds = append(cmds, m.sendText(text, chat, sendOpts))
 	}
 
-	m.notifyTypingStopped()
+	m.typingSent()
 	m.restoreStashedDraft()
 	// Re-read: the send re-sorted the chat list.
 	if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
