@@ -988,7 +988,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0374](https://xmpp.org/extensions/xep-0374.html) OpenPGP for XMPP Instant Messaging | complete (0.2.0) | GPG chats: <signcrypt/> only, with a fallback body, a store hint and EME; the body, reply and correction in the payload are read. |
 | [XEP-0380](https://xmpp.org/extensions/xep-0380.html) Explicit Message Encryption | complete (0.4.0) | Every OMEMO and OpenPGP message says so; a message encrypted with anything kage can't decrypt is shown as such, not by its fallback body. |
 | [XEP-0384](https://xmpp.org/extensions/xep-0384.html) OMEMO Encryption | complete (0.9.1) | urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl in chats; private rooms are encrypted with the legacy one, which every client in them speaks. |
-| [XEP-0393](https://xmpp.org/extensions/xep-0393.html) Message Styling | partial | Not audited yet. |
+| [XEP-0393](https://xmpp.org/extensions/xep-0393.html) Message Styling | complete (1.1.1) | Received messages are styled: block quotes set apart by a bar, preformatted blocks highlighted, spans shown without their directives. A message whose sender sends <unstyled/> is shown as written. |
 | [XEP-0402](https://xmpp.org/extensions/xep-0402.html) PEP Native Bookmarks | partial | Not audited yet. |
 | [XEP-0410](https://xmpp.org/extensions/xep-0410.html) MUC Self-Ping | partial | Not audited yet. |
 | [XEP-0420](https://xmpp.org/extensions/xep-0420.html) Stanza Content Encryption | partial (0.5.0) | OMEMO 2's profile: the body, and the reply or correction it is, in an envelope with rpad, from and to, which are checked, as is a time; those beside it are ignored. |
