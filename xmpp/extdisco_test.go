@@ -1,9 +1,14 @@
 package xmpp
 
 import (
+	"bytes"
 	"encoding/xml"
 	"reflect"
+	"strings"
 	"testing"
+
+	"mellium.im/xmpp/jid"
+	"mellium.im/xmpp/stanza"
 )
 
 func TestExtServicesICE(t *testing.T) {
@@ -45,5 +50,35 @@ func TestExtServicesICE(t *testing.T) {
 	// one has to ask for them.
 	if !reflect.DeepEqual(restricted, []string{"2001:db8::1"}) {
 		t.Errorf("restricted without credentials = %v, want [2001:db8::1]", restricted)
+	}
+}
+
+func TestServicesPushAcknowledged(t *testing.T) {
+	c := &Client{JID: jid.MustParse("alice@example.test/kage")}
+	for _, tc := range []struct {
+		from string
+		want string
+	}{
+		{"example.test", `type="result"`},
+		{"", `type="result"`},
+		{"alice@example.test", `type="result"`},
+		{"eve@evil.test", "service-unavailable"},
+	} {
+		dec := xml.NewDecoder(strings.NewReader(`<services xmlns="urn:xmpp:extdisco:2"><service action="add" type="turn" host="turn.example.test"/></services>`))
+		tok, _ := dec.Token()
+		start := tok.(xml.StartElement)
+		var out bytes.Buffer
+		enc := xml.NewEncoder(&out)
+		iq := stanza.IQ{ID: "1", Type: stanza.SetIQ}
+		if tc.from != "" {
+			iq.From = jid.MustParse(tc.from)
+		}
+		if err := c.handleServicesPush(iq, iqStream{dec, enc}, &start); err != nil {
+			t.Fatal(err)
+		}
+		enc.Flush()
+		if !strings.Contains(out.String(), tc.want) {
+			t.Errorf("push from %q: reply %s, want %s", tc.from, out.String(), tc.want)
+		}
 	}
 }

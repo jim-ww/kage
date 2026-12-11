@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"mellium.im/xmlstream"
+	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/stanza"
 )
 
@@ -41,6 +42,23 @@ type extService struct {
 
 type extServices struct {
 	Services []extService `xml:"service"`
+}
+
+// servicesName is a XEP-0215 <services/>, which a server also pushes when
+// its services change (§4.2).
+var servicesName = xml.Name{Space: extdiscoNS, Local: "services"}
+
+// handleServicesPush acknowledges our server's push of changed services.
+// Nothing is kept to update: services are asked for per call. From anyone
+// else it's refused as if unknown.
+func (c *Client) handleServicesPush(iq stanza.IQ, t xmlstream.TokenReadEncoder, start *xml.StartElement) error {
+	var reply xml.TokenReader = iq.Result(nil)
+	if from := iq.From; !from.Equal(jid.JID{}) && !from.Equal(c.JID.Domain()) && !from.Equal(c.JID.Bare()) {
+		slog.Warn("ignoring services push from unauthorized sender", "from", from.String())
+		reply = jingleErrorReply(iq, stanza.Cancel, stanza.ServiceUnavailable, "")
+	}
+	_, err := xmlstream.Copy(t, reply)
+	return err
 }
 
 // restricted is whether the service takes credentials the listing didn't
@@ -81,7 +99,7 @@ func (c *Client) ICEServices(ctx context.Context) ([]ExternalService, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
 	var reply extServices
-	query := xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: extdiscoNS, Local: "services"}})
+	query := xmlstream.Wrap(nil, xml.StartElement{Name: servicesName})
 	if err := c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.GetIQ, To: c.JID.Domain()}, &reply); err != nil {
 		return nil, fmt.Errorf("asking %s for STUN/TURN services: %w", c.JID.Domain(), err)
 	}
