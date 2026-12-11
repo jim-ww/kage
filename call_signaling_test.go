@@ -2,8 +2,12 @@ package main
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/xmpp"
 )
 
@@ -222,5 +226,30 @@ func TestBusyRejectLoggedBusy(t *testing.T) {
 	}
 	if got := callOutcome("ended", reasonBusy, false); got != "busy" {
 		t.Errorf("outcome = %q, want busy", got)
+	}
+}
+
+// TestStaleProposeOnlyLogged checks a propose the server held back for
+// longer than a call rings doesn't ring, and is logged as missed.
+func TestStaleProposeOnlyLogged(t *testing.T) {
+	_, db, err := storage.Open(filepath.Join(t.TempDir(), "calls.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess := &accountSession{account: config.Account{JID: "alice@example.test"}, db: db}
+	ctx := context.Background()
+	sess.handleJingleMessage(ctx, nil, 0, xmpp.JingleMessageEvent{
+		From: "bob@example.test/phone", SID: "old", Action: xmpp.JMIPropose, Media: "audio",
+		Delayed: true, SentAt: time.Now().Add(-ringTimeout - time.Minute),
+	})
+	if sess.currentCall() != nil {
+		t.Fatal("a stale propose rings")
+	}
+	rows, err := db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: "alice@example.test", RosterJid: nullString("bob@example.test"), StanzaType: ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Calloutcome.String != "missed" {
+		t.Fatalf("call log = %+v, want one missed call", rows)
 	}
 }

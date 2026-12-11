@@ -698,18 +698,27 @@ func (c *callSession) jmiFromAllowed(ev xmpp.JingleMessageEvent) bool {
 // who sees our presence anyway, and waits for a CallAnswer/CallReject
 // action.
 func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.JingleMessageEvent) {
-	client, err := s.liveClient()
-	if err != nil {
-		return
-	}
 	from := bareJID(ev.From)
 	if from == s.account.JID {
 		return // carbon of a propose one of our own devices sent
+	}
+	// One the server held while we were offline, from longer ago than a
+	// call rings, is long over: it's only logged. A retract or finish that
+	// came after it ends any younger one.
+	if ev.Delayed && s.now().Sub(ev.SentAt) > ringTimeout {
+		slog.Debug("stale call proposal", "sid", ev.SID, "from", from, "sent", ev.SentAt)
+		s.logCall(srv, accountIdx, from, true, "missed", 0, ev.SentAt)
+		return
+	}
+	client, err := s.liveClient()
+	if err != nil {
+		return
 	}
 
 	s.callMu.Lock()
 	if s.call != nil {
 		s.callMu.Unlock()
+		s.logCall(srv, accountIdx, from, true, "missed", 0, s.now())
 		if !s.seesOurPresence(from) {
 			// No busy reply either: that too would say we're online.
 			broadcast(srv, ui.MissedCallMsg{AccountIdx: accountIdx, From: from, SID: ev.SID})
@@ -2672,34 +2681,36 @@ func (c *callSession) logCall(state, reason string) {
 	if outcome == "answered" && !connectedAt.IsZero() {
 		duration = time.Since(connectedAt)
 	}
+	c.sess.logCall(c.srv, c.accountIdx, c.peer, incoming, outcome, duration, c.sess.now())
+}
 
+// logCall stores a call with peer as a call-log row in its chat, at at, and
+// broadcasts it like an incoming message.
+func (s *accountSession) logCall(srv *ipc.Server, accountIdx int, peer string, incoming bool, outcome string, duration time.Duration, at time.Time) {
 	direction := "outgoing"
 	if incoming {
 		direction = "incoming"
 	}
-
-	endedAt := c.sess.now()
-	id, err := c.sess.db.InsertCallLog(context.Background(), storage.InsertCallLogParams{
-		AccountJid:       c.sess.account.JID,
-		Delay:            endedAt.Unix(),
+	id, err := s.db.InsertCallLog(context.Background(), storage.InsertCallLogParams{
+		AccountJid:       s.account.JID,
+		Delay:            at.Unix(),
 		Sent:             !incoming,
-		RosterJid:        nullString(c.peer),
+		RosterJid:        nullString(peer),
 		CallDirection:    nullString(direction),
 		CallOutcome:      nullString(outcome),
 		CallDurationSecs: sql.NullInt64{Int64: int64(duration.Seconds()), Valid: outcome == "answered"},
 	})
 	if err != nil {
-		slog.Warn("persisting call log", "sid", c.sid, "peer", c.peer, "err", err)
+		slog.Warn("persisting call log", "peer", peer, "err", err)
 		return
 	}
-
-	broadcast(c.srv, ui.IncomingMessageMsg{
-		AccountIdx: c.accountIdx,
-		From:       c.peer,
+	broadcast(srv, ui.IncomingMessageMsg{
+		AccountIdx: accountIdx,
+		From:       peer,
 		Message: ui.Message{
 			ID:     fmt.Sprintf("call-%d", id),
-			Author: c.peer,
-			SentAt: endedAt,
+			Author: peer,
+			SentAt: at,
 			IsMe:   !incoming,
 			CallLog: &ui.CallLogInfo{
 				Direction: direction,

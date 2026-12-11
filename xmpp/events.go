@@ -353,6 +353,7 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 		}
 
 		if ev, ok := msg.jmiEvent(); ok {
+			ev.Delayed, ev.SentAt = len(delays) > 0, sentAt(c.Now(), delays)
 			c.enqueue(ev)
 			return
 		}

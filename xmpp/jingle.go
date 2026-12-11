@@ -8,6 +8,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp/jid"
@@ -509,6 +510,10 @@ type JingleMessageEvent struct {
 	Action JMIAction
 	Media  string
 	Reason *JingleReason
+	// Delayed is set when the server held the message back (XEP-0203),
+	// e.g. while we were offline; SentAt is then when it was sent.
+	Delayed bool
+	SentAt  time.Time
 }
 
 func (JingleMessageEvent) isEvent() {}
