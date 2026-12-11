@@ -39,6 +39,8 @@ When a device waiting for approval is left out of a message, kage says so. If no
 
 Messages from any of a contact's devices are always shown: trust only decides who can read what you send.
 
+If messages from or to a device can't be decrypted, the session with it may be broken. kage doesn't replace a session by itself when decrypting fails, as OMEMO asks clients not to. Highlight the device and press `r` (or pick *Reset session* from its menu) to build a new one; the device is told of it.
+
 ## GPG
 
 Instead of OMEMO, a chat can use GPG (XEP-0373), with your usual GPG keys. kage runs your system's `gpg`, so it uses your keyring and gpg-agent. Set your own key with [`accounts.gpg_key_id`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_key_id); your contact's is found from what they publish, or set with [`accounts.gpg_peers`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_peers). When the agent needs your passphrase, kage asks for it in the window.

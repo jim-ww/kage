@@ -46,6 +46,13 @@ var trustKeys = []struct {
 // device's trust.
 type deviceTrustSet struct{ trust DeviceTrust }
 
+// sessionResetKey replaces the session with the highlighted device.
+const sessionResetKey = 'r'
+
+// deviceSessionReset is what the screen acts with to replace the session
+// with the highlighted device.
+type deviceSessionReset struct{}
+
 func (b *deviceTrustBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
 	if b.Busy() {
 		return nil, modal.Continue
@@ -55,6 +62,9 @@ func (b *deviceTrustBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
 			if matchesLetter(k, tk.key) {
 				return nil, modal.Act(deviceTrustSet{tk.trust})
 			}
+		}
+		if matchesLetter(k, sessionResetKey) {
+			return nil, modal.Act(deviceSessionReset{})
 		}
 	}
 	return b.Menu.Update(msg)
@@ -106,6 +116,7 @@ func (b *deviceTrustBody) Hints() []modal.Hint {
 	for _, tk := range trustKeys {
 		hints = append(hints, modal.KeyHint(tea.KeyPressMsg{Code: tk.key, Text: string(tk.key)}, tk.label))
 	}
+	hints = append(hints, modal.KeyHint(tea.KeyPressMsg{Code: sessionResetKey, Text: string(sessionResetKey)}, "reset session"))
 	return hints
 }
 
@@ -156,6 +167,8 @@ func (m *Model) openDeviceTrust(accountIdx int, jid, who string) tea.Cmd {
 				m.openContextMenu(fmt.Sprintf("Device %d", d.ID), m.deviceTrustMenuItems(body, *d))
 			case deviceTrustSet:
 				return m.setDeviceTrust(body, *d, v.trust)
+			case deviceSessionReset:
+				return m.resetSession(body, *d)
 			}
 			return nil
 		},
@@ -185,7 +198,9 @@ func (m *Model) deviceTrustMenuItems(body *deviceTrustBody, d OmemoDevice) []con
 			return m.setDeviceTrust(body, d, tk.trust)
 		}})
 	}
-	return items
+	return append(items, contextMenuItem{label: "Reset session", key: sessionResetKey, run: func(m *Model) tea.Cmd {
+		return m.resetSession(body, d)
+	}})
 }
 
 // fetchDeviceTrust asks the daemon for body's devices.
@@ -211,6 +226,18 @@ func (m *Model) setDeviceTrust(body *deviceTrustBody, d OmemoDevice, trust Devic
 	}
 	detail := "Only if the device itself shows this fingerprint:\n" + strings.Join(fingerprintLines("  ", d.Fingerprint), "\n")
 	return m.confirm(fmt.Sprintf("Verify device %d?", d.ID), detail, set)
+}
+
+// resetSession replaces the OMEMO session with d by a new one, once the
+// user confirms (XEP-0384 §6).
+func (m *Model) resetSession(body *deviceTrustBody, d OmemoDevice) tea.Cmd {
+	return m.confirm(fmt.Sprintf("Reset the session with device %d?", d.ID),
+		"For when messages from or to it can't be decrypted. A new session is built and the device told of it.",
+		func(m *Model) tea.Cmd {
+			body.status, body.err = "resetting…", ""
+			daemon, accountIdx, jid := m.daemon, body.accountIdx, body.jid
+			return func() tea.Msg { return daemon.ResetOmemoSession(accountIdx, jid, d) }
+		})
 }
 
 // deviceTrustOpen is the open device trust screen for jid on accountIdx,
@@ -247,6 +274,17 @@ func (m *Model) deviceTrustUpdate(msg tea.Msg) tea.Cmd {
 	case DeviceTrustChangedMsg:
 		if body := m.deviceTrustOpen(msg.AccountIdx, msg.JID); body != nil {
 			return m.fetchDeviceTrust(body)
+		}
+	case OmemoSessionResetMsg:
+		if body := m.deviceTrustOpen(msg.AccountIdx, msg.JID); body != nil {
+			body.status = ""
+			if msg.Err != nil {
+				body.err = msg.Err.Error()
+				return nil
+			}
+		}
+		if msg.Err == nil {
+			return m.showNotification(fmt.Sprintf("new session with device %d", msg.Device.ID))
 		}
 	}
 	return nil

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -345,10 +346,10 @@ func shouldNotify(accountJID, from string, decryptFailed, outgoing bool) bool {
 // healBrokenSession builds a new OMEMO session with sender, typically
 // after we lost ours while sender still uses it, and tells sender with a
 // key-transport message: it can't learn otherwise. Best-effort.
-func healBrokenSession(ctx context.Context, s *accountSession, mgr *omemolib.Manager, protocol omemolib.Protocol, sender omemolib.Device, peerBareJID string) {
+func healBrokenSession(ctx context.Context, s *accountSession, mgr *omemolib.Manager, protocol omemolib.Protocol, sender omemolib.Device, peerBareJID string) error {
 	if err := mgr.ResetSession(ctx, sender); err != nil {
 		slog.Warn("healing broken omemo session: clearing stale session", "peer", peerBareJID, "device", sender.ID, "err", err)
-		return
+		return err
 	}
 
 	// The key-transport only reaches cached devices: fetch the list first,
@@ -360,7 +361,7 @@ func healBrokenSession(ctx context.Context, s *accountSession, mgr *omemolib.Man
 	enc, deviceErrs, err := mgr.EncryptKeyTransport(ctx, peerBareJID)
 	if err != nil {
 		slog.Warn("healing broken omemo session: rebuilding session failed", "peer", peerBareJID, "device", sender.ID, "err", err)
-		return
+		return err
 	}
 	for _, de := range deviceErrs {
 		slog.Debug("healing broken omemo session: one device failed (others still sent)", "peer", peerBareJID, "device_id", de.Device.ID, "err", de.Err)
@@ -375,6 +376,12 @@ func healBrokenSession(ctx context.Context, s *accountSession, mgr *omemolib.Man
 	if !reachedSender {
 		// The heal missed the one device that needed it.
 		slog.Warn("healing broken omemo session: key-transport reply didn't include the broken device (not in known device list)", "peer", peerBareJID, "device", sender.ID)
+		for _, de := range deviceErrs {
+			if de.Device.ID == sender.ID {
+				return fmt.Errorf("building a session with device %d: %w", sender.ID, de.Err)
+			}
+		}
+		return fmt.Errorf("device %d isn't on %s's device list", sender.ID, peerBareJID)
 	}
 
 	client := s.client.Load()
@@ -387,9 +394,10 @@ func healBrokenSession(ctx context.Context, s *accountSession, mgr *omemolib.Man
 	}
 	if sendErr != nil {
 		slog.Warn("healing broken omemo session: sending key-transport reply failed", "peer", peerBareJID, "device", sender.ID, "err", sendErr)
-		return
+		return sendErr
 	}
 	slog.Debug("healing broken omemo session: rebuilt session and sent key-transport reply", "peer", peerBareJID, "device", sender.ID)
+	return nil
 }
 
 // notifyPreview is body cut to notification length, attachment URLs shown

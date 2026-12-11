@@ -49,6 +49,14 @@ type PeerDevicesMsg struct {
 	Err        error
 }
 
+// OmemoSessionResetMsg reports the result of Daemon.ResetOmemoSession.
+type OmemoSessionResetMsg struct {
+	AccountIdx int
+	JID        string
+	Device     OmemoDevice
+	Err        error
+}
+
 // DeviceTrustSetMsg reports the result of Daemon.SetDeviceTrust.
 type DeviceTrustSetMsg struct {
 	AccountIdx int

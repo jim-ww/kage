@@ -150,6 +150,7 @@ func init() {
 	handle(purgeOwnDeviceListReq{})
 	handle(peerDevicesReq{})
 	handle(setDeviceTrustReq{})
+	handle(resetOmemoSessionReq{})
 	handle(changeStoragePasswordReq{})
 	handle(saveStateReq{})
 	handle(setFocusStateReq{})
@@ -653,6 +654,16 @@ type setDeviceTrustReq struct {
 
 func (c setDeviceTrustReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.SetDeviceTrust(c.AccountIdx, c.JID, c.Device, c.Trust)
+}
+
+type resetOmemoSessionReq struct {
+	AccountIdx int
+	JID        string
+	Device     ui.OmemoDevice
+}
+
+func (c resetOmemoSessionReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.ResetOmemoSession(c.AccountIdx, c.JID, c.Device)
 }
 
 type changeStoragePasswordReq struct{ NewPassword string }

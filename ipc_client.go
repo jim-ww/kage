@@ -376,6 +376,11 @@ func (c *ipcClient) SetDeviceTrust(accountIdx int, jid string, device ui.OmemoDe
 	return ui.DeviceTrustSetMsg{AccountIdx: accountIdx, JID: jid, Err: err}
 }
 
+func (c *ipcClient) ResetOmemoSession(accountIdx int, jid string, device ui.OmemoDevice) tea.Msg {
+	_, err := do(c.conn, resetOmemoSessionReq{AccountIdx: accountIdx, JID: jid, Device: device})
+	return ui.OmemoSessionResetMsg{AccountIdx: accountIdx, JID: jid, Device: device, Err: err}
+}
+
 func (c *ipcClient) PurgeOwnDeviceList(accountIdx int, keep []ui.OmemoDevice) tea.Msg {
 	msg, err := do(c.conn, purgeOwnDeviceListReq{AccountIdx: accountIdx, Keep: keep})
 	if err != nil {

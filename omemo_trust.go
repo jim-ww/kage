@@ -141,6 +141,26 @@ func (a *adapter) PeerDevices(accountIdx int, jid string) (ui.PeerDevicesMsg, er
 	return ui.PeerDevicesMsg{AccountIdx: accountIdx, JID: jid, Devices: devices}, nil
 }
 
+// ResetOmemoSession replaces the session with jid's device d by a new
+// one, telling the device with a key-transport message: the manual reset
+// XEP-0384 §6 asks for, as sessions are never replaced by themselves on a
+// decryption error (§8).
+func (a *adapter) ResetOmemoSession(accountIdx int, jid string, d ui.OmemoDevice) error {
+	s, err := a.session(accountIdx)
+	if err != nil {
+		return errors.New("account is still connecting")
+	}
+	protocol := omemolib.ProtocolV2
+	if d.Protocol == "v1" {
+		protocol = omemolib.ProtocolV1
+	}
+	mgr := s.omemoManagerFor(protocol)
+	if mgr == nil {
+		return fmt.Errorf("omemo (%s) isn't ready", d.Protocol)
+	}
+	return healBrokenSession(context.Background(), s, mgr, protocol, omemolib.Device{JID: jid, ID: omemolib.DeviceID(d.ID)}, jid)
+}
+
 // SetDeviceTrust sets the trust of the key d.Fingerprint shows, the one the
 // user looked at, for jid's device d - refusing if the device's key has
 // changed since. Every TUI hears of it.

@@ -13,10 +13,16 @@ type fakeTrustDaemon struct {
 	stubDaemon
 	devices []OmemoDevice
 	set     []DeviceTrust
+	reset   []uint32
 }
 
 func (f *fakeTrustDaemon) PeerDevices(accountIdx int, jid string) tea.Msg {
 	return PeerDevicesMsg{AccountIdx: accountIdx, JID: jid, Devices: f.devices}
+}
+
+func (f *fakeTrustDaemon) ResetOmemoSession(accountIdx int, jid string, d OmemoDevice) tea.Msg {
+	f.reset = append(f.reset, d.ID)
+	return OmemoSessionResetMsg{AccountIdx: accountIdx, JID: jid, Device: d}
 }
 
 func (f *fakeTrustDaemon) SetDeviceTrust(accountIdx int, jid string, d OmemoDevice, trust DeviceTrust) tea.Msg {
@@ -72,5 +78,32 @@ func TestDeviceTrustScreen(t *testing.T) {
 	_, cmd = m.Update(keyText("y"))
 	if _, ok := findMsg[DeviceTrustSetMsg](cmd); !ok || len(d.set) != 2 || d.set[1] != DeviceVerified {
 		t.Fatalf("confirming set %v, want verified last", d.set)
+	}
+}
+
+// TestDeviceSessionReset: r replaces the session with the highlighted
+// device once confirmed, as its menu's item does (XEP-0384 §6).
+func TestDeviceSessionReset(t *testing.T) {
+	d := &fakeTrustDaemon{devices: []OmemoDevice{{Protocol: "v2", ID: 7, Fingerprint: bobKey, Trust: DeviceTrusted}}}
+	m := openTrust(t, d)
+	hinted := false
+	for _, h := range m.deviceTrustOpen(0, "bob@example.com").Hints() {
+		hinted = hinted || h.Key.Text == "r" && h.Label == "reset session"
+	}
+	if !hinted {
+		t.Error("no hint for r")
+	}
+	m = run(t, m, keyText("r"))
+	if modalTitle(m) != "Reset the session with device 7?" {
+		t.Fatalf("r opened %q, want the question", modalTitle(m))
+	}
+	_, cmd := m.Update(keyText("y"))
+	if _, ok := findMsg[OmemoSessionResetMsg](cmd); !ok || len(d.reset) != 1 || d.reset[0] != 7 {
+		t.Fatalf("confirming reset %v, want device 7", d.reset)
+	}
+
+	items := m.deviceTrustMenuItems(m.deviceTrustOpen(0, "bob@example.com"), d.devices[0])
+	if last := items[len(items)-1]; last.label != "Reset session" || last.key != 'r' {
+		t.Errorf("device menu ends with %q (%c), want Reset session (r)", last.label, last.key)
 	}
 }

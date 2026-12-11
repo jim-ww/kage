@@ -57,6 +57,7 @@ func (stubDaemon) FetchOwnDeviceList(int) tea.Msg                               
 func (stubDaemon) PurgeOwnDeviceList(int, []OmemoDevice) tea.Msg                { return nil }
 func (stubDaemon) PeerDevices(int, string) tea.Msg                              { return nil }
 func (stubDaemon) SetDeviceTrust(int, string, OmemoDevice, DeviceTrust) tea.Msg { return nil }
+func (stubDaemon) ResetOmemoSession(int, string, OmemoDevice) tea.Msg           { return nil }
 func (stubDaemon) ChangeStoragePassword(string) error                           { return nil }
 func (stubDaemon) SaveState(StateChange) error                                  { return nil }
 func (stubDaemon) SetFocusState(string, string, bool) error                     { return nil }

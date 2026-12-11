@@ -157,6 +157,9 @@ type Daemon interface {
 	// every TUI then hears DeviceTrustChangedMsg.
 	PeerDevices(accountIdx int, jid string) tea.Msg
 	SetDeviceTrust(accountIdx int, jid string, device OmemoDevice, trust DeviceTrust) tea.Msg
+	// ResetOmemoSession replaces the OMEMO session with jid's device by a
+	// new one, for when it's broken (OmemoSessionResetMsg).
+	ResetOmemoSession(accountIdx int, jid string, device OmemoDevice) tea.Msg
 	PurgeOwnDeviceList(accountIdx int, keep []OmemoDevice) tea.Msg
 	// ChangeStoragePassword re-encrypts every locally encrypted message and
 	// draft under a new password ("" turns local encryption off).
