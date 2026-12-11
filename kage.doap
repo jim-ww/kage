@@ -42,8 +42,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0030.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Answers disco#info and disco#items about itself; asks peers for their device name, rooms for what they are, our server for its features.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>2.5.0</xmpp:version>
+        <xmpp:note>Answers disco#info and disco#items about itself; asks contacts through their entity caps.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -119,8 +120,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0115.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Our caps are sent; peers' caps are parsed but not used.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.6.0</xmpp:version>
+        <xmpp:note>Our caps on every available presence; contacts' verified and cached across restarts.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

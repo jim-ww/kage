@@ -12,7 +12,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [RFC 6121](https://xmpp.org/rfcs/rfc6121.html) XMPP Instant Messaging and Presence | not audited |  |
 | [RFC 7622](https://xmpp.org/rfcs/rfc7622.html) XMPP Address Format | not audited |  |
 | [XEP-0004](https://xmpp.org/extensions/xep-0004.html) Data Forms | partial | Not audited yet. Room configuration, member lists and publish-options only. |
-| [XEP-0030](https://xmpp.org/extensions/xep-0030.html) Service Discovery | partial | Not audited yet. Answers disco#info and disco#items about itself; asks peers for their device name, rooms for what they are, our server for its features. |
+| [XEP-0030](https://xmpp.org/extensions/xep-0030.html) Service Discovery | complete (2.5.0) | Answers disco#info and disco#items about itself; asks contacts through their entity caps. |
 | [XEP-0045](https://xmpp.org/extensions/xep-0045.html) Multi-User Chat | partial | Not audited yet. Joining, occupants, nick changes, private messages, member lists, invitations received. No moderation, kick/ban or room configuration in the UI. |
 | [XEP-0048](https://xmpp.org/extensions/xep-0048.html) Bookmarks | partial | Not audited yet. Autojoin rooms in legacy bookmarks are added to the XEP-0402 ones. |
 | [XEP-0049](https://xmpp.org/extensions/xep-0049.html) Private XML Storage | partial | Not audited yet. Only for legacy bookmarks. |
@@ -23,7 +23,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0082](https://xmpp.org/extensions/xep-0082.html) XMPP Date and Time Profiles | partial | Not audited yet. |
 | [XEP-0084](https://xmpp.org/extensions/xep-0084.html) User Avatar | partial | Not audited yet. Contacts' avatars fetched; our own published and removed. |
 | [XEP-0085](https://xmpp.org/extensions/xep-0085.html) Chat State Notifications | partial | Not audited yet. active and composing are sent; paused, inactive and gone never are. |
-| [XEP-0115](https://xmpp.org/extensions/xep-0115.html) Entity Capabilities | partial | Not audited yet. Our caps are sent; peers' caps are parsed but not used. |
+| [XEP-0115](https://xmpp.org/extensions/xep-0115.html) Entity Capabilities | complete (1.6.0) | Our caps on every available presence; contacts' verified and cached across restarts. |
 | [XEP-0147](https://xmpp.org/extensions/xep-0147.html) XMPP URI Scheme Query Components | partial | Not audited yet. xmpp: URIs accepted in the join room and add contact forms. |
 | [XEP-0163](https://xmpp.org/extensions/xep-0163.html) Personal Eventing Protocol | partial | Not audited yet. |
 | [XEP-0166](https://xmpp.org/extensions/xep-0166.html) Jingle | partial (1.1.2) | RTP sessions over ICE-UDP only; content-modify is declined with feature-not-implemented; redirects aren't followed. |
