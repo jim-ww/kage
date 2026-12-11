@@ -158,6 +158,9 @@ func TestRoomEchoDedupes(t *testing.T) {
 	if ref := s.roomStanzaRef(ctx, testRoom, "mine"); ref != "s1" {
 		t.Errorf("stanza ref = %q, want s1", ref)
 	}
+	if ref := s.roomStanzaID(ctx, testRoom, "unechoed"); ref != "" {
+		t.Errorf("stanza-id of a message the room gave none = %q", ref)
+	}
 	if id := s.roomTargetID(ctx, testRoom, "s1"); id != "mine" {
 		t.Errorf("target of s1 = %q, want mine", id)
 	}

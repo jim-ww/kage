@@ -862,13 +862,19 @@ func (s *accountSession) handleRoomSubject(ctx context.Context, srv *ipc.Server,
 }
 
 // roomStanzaRef is what to refer to our stored message id in room by:
-// the stanza-id the room gave it (XEP-0444 §3.2, XEP-0461 §3), else id.
+// the stanza-id the room gave it (XEP-0444 §3.2), else id.
 func (s *accountSession) roomStanzaRef(ctx context.Context, room, id string) string {
+	return cmp.Or(s.roomStanzaID(ctx, room, id), id)
+}
+
+// roomStanzaID is the stanza-id room gave our stored message id, "" for
+// none.
+func (s *accountSession) roomStanzaID(ctx context.Context, room, id string) string {
 	ref, err := s.db.GetRoomStanzaIDByIDAttr(ctx, storage.GetRoomStanzaIDByIDAttrParams{
 		AccountJid: s.account.JID, RosterJid: nullString(room), IDAttr: nullString(id),
 	})
-	if err != nil || !ref.Valid || ref.String == "" {
-		return id
+	if err != nil || !ref.Valid {
+		return ""
 	}
 	return ref.String
 }

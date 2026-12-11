@@ -1176,7 +1176,12 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 	}
 	if room && opts.ReplyToID != "" {
 		sendOpts.ReplyToJID = s.roomOccupantOf(ctx, to, opts.ReplyToID)
-		sendOpts.ReplyToID = s.roomStanzaRef(ctx, to, opts.ReplyToID)
+		sendOpts.ReplyToID = s.roomStanzaID(ctx, to, opts.ReplyToID)
+		if sendOpts.ReplyToID == "" {
+			// The room gave it no id to reply to it by, and its own id
+			// mustn't be used (XEP-0461 §4.1): a quote only.
+			wireBody = xmpp.BuildFallbackQuote(opts.QuotedAuthor, opts.QuotedBody) + body
+		}
 	}
 
 	e2eEncrypted := false
