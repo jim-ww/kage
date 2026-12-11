@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	omemolib "github.com/jim-ww/omemo-go"
 
@@ -237,5 +238,61 @@ func TestFreshDeviceIDAvoidsListed(t *testing.T) {
 	}
 	if id, err := freshDeviceID(ctx, "me@example.test", unreadable); err == nil {
 		t.Errorf("freshDeviceID = %d with the list unknown, want an error", id)
+	}
+}
+
+// countingTransport reports each device list fetch on fetched.
+type countingTransport struct {
+	omemolib.Transport
+	fetched chan string
+}
+
+func (t countingTransport) FetchDeviceList(_ context.Context, jid string) (omemolib.DeviceList, error) {
+	t.fetched <- jid
+	return omemolib.DeviceList{JID: jid, Devices: []omemolib.DeviceID{7, 8}}, nil
+}
+
+// TestRefreshUnlistedSender checks a message from a device not on its
+// sender's device list refetches the list, once per device (XEP-0384 §6).
+func TestRefreshUnlistedSender(t *testing.T) {
+	ctx := context.Background()
+	_, q, err := storage.Open(filepath.Join(t.TempDir(), "omemo.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := kageomemo.NewStore(q, "me@example.test", omemolib.ProtocolV2)
+	if err := omemolib.InitIdentity(ctx, store, "me@example.test", 111, omemolib.ProtocolV2); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetDevices(ctx, "bob@example.test", []omemolib.DeviceID{7}); err != nil {
+		t.Fatal(err)
+	}
+	transport := countingTransport{fetched: make(chan string, 4)}
+	mgr, err := omemolib.NewManager(ctx, store, transport, omemolib.ProtocolV2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &accountSession{account: config.Account{JID: "me@example.test"}}
+
+	refreshUnlistedSender(ctx, s, omemolib.ProtocolV2, mgr, omemolib.Device{JID: "bob@example.test", ID: 7})
+	refreshUnlistedSender(ctx, s, omemolib.ProtocolV2, mgr, omemolib.Device{JID: "bob@example.test", ID: 8})
+	select {
+	case jid := <-transport.fetched:
+		if jid != "bob@example.test" {
+			t.Errorf("fetched %s's list", jid)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("an unlisted device didn't refetch the list")
+	}
+	// Not again for the same device, nor for a listed one.
+	if err := store.SetDevices(ctx, "bob@example.test", []omemolib.DeviceID{7}); err != nil {
+		t.Fatal(err)
+	}
+	refreshUnlistedSender(ctx, s, omemolib.ProtocolV2, mgr, omemolib.Device{JID: "bob@example.test", ID: 8})
+	refreshUnlistedSender(ctx, s, omemolib.ProtocolV2, mgr, omemolib.Device{JID: "bob@example.test", ID: 7})
+	select {
+	case <-transport.fetched:
+		t.Error("refetched again")
+	case <-time.After(200 * time.Millisecond):
 	}
 }

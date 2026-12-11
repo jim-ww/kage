@@ -146,6 +146,9 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			s.waitOmemoReady(ctx, omemoSetupGrace)
 			mgr = s.omemoManagerFor(protocol)
 		}
+		if mgr != nil {
+			refreshUnlistedSender(ctx, s, protocol, mgr, enc.Sender)
+		}
 		if mgr == nil {
 			// Stored as undecryptable, not dropped.
 			slog.Warn("received omemo message but omemo isn't ready", "from", msgEv.From, "jid", s.account.JID)

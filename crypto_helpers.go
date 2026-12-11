@@ -546,6 +546,25 @@ func reannounceOwnDevice(ctx context.Context, s *accountSession, protocol omemol
 	slog.Info("our omemo device was left off our device list; re-announced it", "protocol", protocol, "jid", s.account.JID, "device", local)
 }
 
+// refreshUnlistedSender refetches the device list of a message's sender
+// when the device it came from isn't on it (XEP-0384 §6), once per device,
+// in the background.
+func refreshUnlistedSender(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager, sender omemolib.Device) {
+	known, err := mgr.KnownDevices(ctx, sender.JID)
+	if err != nil || slices.Contains(known, sender.ID) {
+		return
+	}
+	key := fmt.Sprint(protocol, " ", sender.JID, " ", sender.ID)
+	if _, seen := s.unlistedSenders.LoadOrStore(key, true); seen {
+		return
+	}
+	go func() {
+		if err := mgr.SyncDevices(ctx, sender.JID); err != nil {
+			slog.Warn("refetching the device list of a message's sender", "protocol", protocol, "jid", sender.JID, "device", sender.ID, "err", err)
+		}
+	}()
+}
+
 // generateDeviceID draws a random device id.
 var generateDeviceID = omemolib.GenerateDeviceID
 

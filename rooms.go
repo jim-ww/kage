@@ -733,6 +733,7 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 	if mgr == nil {
 		return fail("omemo isn't ready")
 	}
+	refreshUnlistedSender(ctx, s, protocol, mgr, enc.Sender)
 	pt, err := mgr.DecryptMessage(ctx, enc)
 	switch {
 	case errors.Is(err, omemolib.ErrOwnDeviceKeyMissing):

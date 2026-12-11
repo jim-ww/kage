@@ -48,6 +48,11 @@ type accountSession struct {
 	omemoMgrV2 atomic.Pointer[omemolib.Manager]
 	omemoMgrV1 atomic.Pointer[omemolib.Manager]
 
+	// unlistedSenders are the devices a message came from that weren't on
+	// their owner's device list, by protocol and device, each refetched
+	// once (see refreshUnlistedSender).
+	unlistedSenders sync.Map
+
 	// omemoReady is closed once setupOmemo first finishes, so an OMEMO message
 	// arriving before that can wait instead of being undecryptable (see
 	// waitOmemoReady). nil skips waiting.
@@ -1622,6 +1627,9 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		} else {
 			mgr, protocol = s.omemoV1(), omemolib.ProtocolV1
 			enc, decodeErr = xmpp.DecodeOmemoMessageV1(am.EncryptedV1, bareJID(am.From))
+		}
+		if mgr != nil && decodeErr == nil {
+			refreshUnlistedSender(ctx, s, protocol, mgr, enc.Sender)
 		}
 		if mgr == nil {
 			slog.Warn("mam: decrypting omemo message failed", "jid", s.account.JID, "peer", peerJID, "archive_id", am.ArchiveID, "from", am.From, "sent_at", am.SentAt, "err", "omemo isn't ready")
