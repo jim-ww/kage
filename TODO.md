@@ -13,7 +13,7 @@
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - audit, in order:
-  - group chats: 0402, 0048, 0049, 0410, 0421, 0004
+  - group chats: 0048, 0049, 0410, 0421, 0004
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
@@ -29,9 +29,11 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - desktop notification previews strip styling from an unstyled message
   - directives are hidden, though the spec recommends showing them (§6.2)
   - a reply from a client that sends proper fallback markup still loses a leading quote of its own text
+- 0402 not done:
+  - a publish refused for the node's config (precondition-not-met) isn't retried after reconfiguring the node (XEP-0223)
+  - a room's name from disco replaces a name another client gave its bookmark
 - noted for later audits:
   - 0084, 0384: publishes don't use publish-options
-  - 0402: PublishBookmark has no conflict fallback
   - 0186: SetInvisible uses a presence; the spec uses an IQ
 
 ## Features

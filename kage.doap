@@ -373,8 +373,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0402.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.2.0</xmpp:version>
+        <xmpp:note>Rooms set to autojoin are joined on connecting and when another client bookmarks them, and left when it unbookmarks them or turns autojoin off. Other clients' extensions are kept. Bookmarks without autojoin aren't shown.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
