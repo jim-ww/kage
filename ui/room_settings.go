@@ -6,9 +6,10 @@ import (
 	"github.com/jim-ww/kage/ui/modal"
 )
 
-// curatedRoomSettings are the room settings offered, in order and by our
-// labels (XEP-0045 §16.5.3), each by the first of its Vars the room's form
-// has, the rest left as they are. Some servers name one their own way.
+// curatedRoomSettings are the room settings offered, by our labels
+// (XEP-0045 §16.5.3), each by the first of its Vars the room's form has,
+// the rest left as they are. Some servers name one their own way. They're
+// shown in the form's order (XEP-0004 §3.3).
 var curatedRoomSettings = []struct {
 	Vars  []string
 	Label string
@@ -51,36 +52,39 @@ func (m *Model) openRoomSettings(accountIdx int, room string, settings []RoomSet
 	for _, s := range settings {
 		byVar[s.Var] = s
 	}
-	var shown []RoomSetting
-	var fields []modal.Field
+	labels := map[string]string{}
 	for _, c := range curatedRoomSettings {
-		var s RoomSetting
-		ok := false
 		for _, v := range c.Vars {
-			if s, ok = byVar[v]; ok {
+			if _, ok := byVar[v]; ok {
+				labels[v] = c.Label
 				break
 			}
 		}
+	}
+	var shown []RoomSetting
+	var fields []modal.Field
+	for _, s := range settings {
+		label, ok := labels[s.Var]
 		if !ok {
 			continue
 		}
 		var field modal.Field
 		switch s.Kind {
 		case "text":
-			field = m.newInput(s.Value, "", c.Label+": ", "")
+			field = m.newInput(s.Value, "", label+": ", "")
 		case "secret":
-			in := m.newPasswordInput(c.Label + ": ")
+			in := m.newPasswordInput(label + ": ")
 			in.Model.SetValue(s.Value)
 			in.Model.Placeholder = "none"
 			field = in
 		case "bool":
-			field = m.newToggle(c.Label, s.Value == "1")
+			field = m.newToggle(label, s.Value == "1")
 		case "choice":
 			options := make([]modal.ChoiceOption, len(s.Options))
 			for i, o := range s.Options {
 				options[i] = modal.ChoiceOption{Value: o.Value, Label: o.Label}
 			}
-			field = m.newChoice(c.Label, s.Value, options...)
+			field = m.newChoice(label, s.Value, options...)
 		default:
 			continue
 		}

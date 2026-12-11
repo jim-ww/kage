@@ -468,20 +468,21 @@ func TestRoomSettings(t *testing.T) {
 	}
 	form := md.Body.(*modal.Form)
 	if len(form.Fields) != 5 {
-		t.Fatalf("fields = %d, want name, password, members only, addresses, invites", len(form.Fields))
+		t.Fatalf("fields = %d, want members only, name, addresses, password, invites", len(form.Fields))
 	}
-	// Name: typed onto; password; members only: on; addresses: anyone.
+	// In the form's order: members only: on; name: typed onto; addresses:
+	// anyone; password.
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
 	for _, r := range "house" {
 		m = press(t, m, letter(r))
 	}
 	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
 	for _, r := range "pw" {
 		m = press(t, m, letter(r))
 	}
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
 	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	want := map[string]string{
 		"muc#roomconfig_roomname":              "Teahouse",
