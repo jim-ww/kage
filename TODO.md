@@ -17,6 +17,22 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
+- 0045 not done:
+  - registering with a room (§7.10)
+  - requesting voice (§7.13)
+  - declining a mediated invitation (§7.8.2)
+  - destroying a room (§10.9)
+  - editing member/admin/owner/ban lists (§9, §10)
+  - a destroyed room still bookmarked is recreated empty on the next join
+- 0393 not done:
+  - a GPG message decrypted later (UpdateMessageBodyByRowID) loses <unstyled/>
+  - desktop notification previews strip styling from an unstyled message
+  - directives are hidden, though the spec recommends showing them (§6.2)
+  - a reply from a client that sends proper fallback markup still loses a leading quote of its own text
+- noted for later audits:
+  - 0084, 0384: publishes don't use publish-options
+  - 0402: PublishBookmark has no conflict fallback
+  - 0186: SetInvisible uses a presence; the spec uses an IQ
 
 ## Features
 - auto adjust video/audio call quality on bad internet connection
