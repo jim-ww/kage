@@ -12,6 +12,9 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
+- XEP-0293 1.0.2 / XEP-0294 1.1.2:
+  - XEP-0293 §4, XEP-0294 §4: session-accept and content-accept carry only the feedback and header extensions offered, as offered; senders only narrowed from both
+  - XEP-0293 §4: an answer that drops all of an offered payload type's feedback keeps its trr-int (0 if none was offered)
 - audit, in order:
   - stream and session: RFC 6120, RFC 6121, 0030, 0115, 0199, 0280, 0297, 0203, 0082
   - archive and ids: 0313, 0059, 0359, 0334
@@ -19,7 +22,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - messaging: 0085, 0184, 0308, 0424, 0428, 0426, 0444, 0461, 0066, 0363, 0393
   - group chats: 0045, 0249, 0402, 0048, 0049, 0410, 0421, 0004
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
-  - calls not covered yet: 0293, 0294, 0339
+  - calls not covered yet: 0339
   - 0453 itself
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 

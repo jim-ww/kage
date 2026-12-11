@@ -14,6 +14,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -192,6 +193,7 @@ func payloadTypesFromSDP(media *sdp.MediaDescription) ([]xmpp.RTPPayloadType, []
 	rtpmaps := map[string]string{}
 	fmtps := map[string]string{}
 	feedback := map[string][]xmpp.RTCPFeedback{}
+	trrInt := map[string]*xmpp.RTCPTrrInt{}
 	for _, a := range media.Attributes {
 		id, rest, ok := strings.Cut(a.Value, " ")
 		if !ok {
@@ -204,6 +206,12 @@ func payloadTypesFromSDP(media *sdp.MediaDescription) ([]xmpp.RTPPayloadType, []
 			fmtps[id] = rest
 		case "rtcp-fb":
 			typ, subtype, _ := strings.Cut(strings.TrimSpace(rest), " ")
+			if typ == "trr-int" {
+				if v, err := strconv.Atoi(strings.TrimSpace(subtype)); err == nil {
+					trrInt[id] = &xmpp.RTCPTrrInt{Value: v}
+				}
+				continue
+			}
 			feedback[id] = append(feedback[id], xmpp.RTCPFeedback{Type: typ, Subtype: strings.TrimSpace(subtype)})
 		}
 	}
@@ -237,6 +245,10 @@ func payloadTypesFromSDP(media *sdp.MediaDescription) ([]xmpp.RTPPayloadType, []
 			pt.Parameters = append(pt.Parameters, xmpp.RTPParameter{Name: k, Value: v})
 		}
 		pt.Feedback = feedback[format]
+		pt.TrrInt = trrInt[format]
+		if pt.TrrInt == nil {
+			pt.TrrInt = trrInt["*"]
+		}
 		out = append(out, pt)
 	}
 	return out, feedback["*"]
@@ -328,6 +340,9 @@ func sdpFromJingle(contents []xmpp.JingleContent, group *xmpp.JingleGroup, typ w
 					value += " " + fb.Subtype
 				}
 				attrs = append(attrs, sdp.Attribute{Key: "rtcp-fb", Value: value})
+			}
+			if trr := cmp.Or(pt.TrrInt, content.Description.TrrInt); trr != nil {
+				attrs = append(attrs, sdp.Attribute{Key: "rtcp-fb", Value: id + " trr-int " + strconv.Itoa(trr.Value)})
 			}
 		}
 		for _, ext := range content.Description.HeaderExtensions {

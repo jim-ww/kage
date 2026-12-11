@@ -646,3 +646,27 @@ func TestWithTransportRestart(t *testing.T) {
 		t.Error("changed the contents it was given")
 	}
 }
+
+func TestTrrIntRoundTrip(t *testing.T) {
+	offer := strings.Replace(pionOfferSDP, "a=ssrc:", "a=rtcp-fb:111 trr-int 100\na=rtcp-fb:111 nack\na=ssrc:", 1)
+	contents, err := jingleContentsFromSDP(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pt := contents[0].Description.PayloadTypes[0]
+	if pt.TrrInt == nil || pt.TrrInt.Value != 100 {
+		t.Errorf("trr-int %+v, want 100", pt.TrrInt)
+	}
+	for _, fb := range pt.Feedback {
+		if fb.Type == "trr-int" {
+			t.Errorf("trr-int taken as a feedback type: %+v", pt.Feedback)
+		}
+	}
+	rebuilt, err := sdpFromJingleContents(contents, webrtc.SDPTypeOffer, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(rebuilt.SDP, "a=rtcp-fb:111 trr-int 100") {
+		t.Errorf("rebuilt sdp lacks trr-int:\n%s", rebuilt.SDP)
+	}
+}

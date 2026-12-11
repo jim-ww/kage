@@ -198,8 +198,9 @@ type RTPDescription struct {
 
 	// Feedback is RTCP feedback (XEP-0293) offered for every payload type
 	// alike, SDP's a=rtcp-fb:* lines; RTPPayloadType.Feedback has each
-	// one's own.
+	// one's own. TrrInt likewise.
 	Feedback []RTCPFeedback `xml:"urn:xmpp:jingle:apps:rtp:rtcp-fb:0 rtcp-fb"`
+	TrrInt   *RTCPTrrInt    `xml:"urn:xmpp:jingle:apps:rtp:rtcp-fb:0 rtcp-fb-trr-int"`
 
 	// HeaderExtensions are the RTP header extensions offered (XEP-0294),
 	// SDP's a=extmap lines - e.g. transport-wide sequence numbers, which
@@ -252,6 +253,14 @@ type RTPPayloadType struct {
 	// Feedback is the RTCP feedback (XEP-0293) offered for this payload
 	// type, SDP's a=rtcp-fb:<id> lines - e.g. nack, or transport-cc.
 	Feedback []RTCPFeedback `xml:"urn:xmpp:jingle:apps:rtp:rtcp-fb:0 rtcp-fb"`
+	// TrrInt is the minimal interval between regular RTCP reports, in ms,
+	// SDP's a=rtcp-fb:<id> trr-int lines (XEP-0293 §3).
+	TrrInt *RTCPTrrInt `xml:"urn:xmpp:jingle:apps:rtp:rtcp-fb:0 rtcp-fb-trr-int"`
+}
+
+// RTCPTrrInt is a XEP-0293 <rtcp-fb-trr-int/>.
+type RTCPTrrInt struct {
+	Value int `xml:"value,attr"`
 }
 
 // RTCPFeedback is one XEP-0293 <rtcp-fb/>: a feedback message type, and
