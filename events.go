@@ -242,10 +242,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			msgEv.ReplyToID, msgEv.ReplaceID = content.ReplyToID, content.ReplaceID
 		}
 	}
-	// An encrypted reply carries its quote in the text, which a <fallback>
-	// can't mark up in ciphertext. Stripped even without a reply element:
-	// some clients send the quote alone.
-	body = stripMediaThumbnail(stripReplyQuote(body))
+	body = stripMediaThumbnail(stripReplyQuote(body, msgEv.ReplyToID))
 	oobURLs = messageAttachments(oobURLs, body)
 
 	from := peer // chats are keyed by bare JID (roster entries); From with a resource never matches
@@ -428,8 +425,14 @@ func notifyPreview(body string, attachments []string) string {
 	return body[:max] + "…"
 }
 
-// stripReplyQuote removes a reply's leading "> " quote block from body.
-func stripReplyQuote(body string) string {
+// stripReplyQuote removes the leading "> " quote block from the body of a
+// reply to replyToID: an encrypted reply carries its quote in the text,
+// which a <fallback> can't mark up in ciphertext. Any other message's
+// quote is the sender's own (XEP-0393 §6.1.3), kept.
+func stripReplyQuote(body, replyToID string) string {
+	if replyToID == "" {
+		return body
+	}
 	lines := strings.Split(body, "\n")
 	i := 0
 	for i < len(lines) && strings.HasPrefix(lines[i], "> ") {

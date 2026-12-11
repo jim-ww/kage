@@ -5,19 +5,22 @@ import (
 	"testing"
 )
 
-func TestStripReplyQuoteRemovesLeadingQuoteBlock(t *testing.T) {
-	body := "> Bob\n> photo.jpg\naesgcm://host/photo.jpg#key"
-	got := stripReplyQuote(body)
-	want := "aesgcm://host/photo.jpg#key"
-	if got != want {
-		t.Fatalf("stripReplyQuote(%q) = %q, want %q", body, got, want)
-	}
-}
-
-func TestStripReplyQuoteLeavesUnquotedBodyUnchanged(t *testing.T) {
-	body := "aesgcm://host/photo.jpg#key"
-	if got := stripReplyQuote(body); got != body {
-		t.Fatalf("stripReplyQuote(%q) = %q, want unchanged", body, got)
+// TestStripReplyQuote checks a leading quote block is dropped only from a
+// reply, where it's the quote of what it replies to; anyone else's is their
+// own text (XEP-0393 §6.1.3).
+func TestStripReplyQuote(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, replyTo, want string
+	}{
+		{"reply", "> Bob\n> photo.jpg\naesgcm://host/photo.jpg#key", "m1", "aesgcm://host/photo.jpg#key"},
+		{"reply without a quote", "aesgcm://host/photo.jpg#key", "m1", "aesgcm://host/photo.jpg#key"},
+		{"not a reply", "> That that is, is.\nSaid the old hermit.", "", "> That that is, is.\nSaid the old hermit."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := stripReplyQuote(tc.body, tc.replyTo); got != tc.want {
+				t.Errorf("stripReplyQuote(%q, %q) = %q, want %q", tc.body, tc.replyTo, got, tc.want)
+			}
+		})
 	}
 }
 

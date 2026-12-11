@@ -1734,8 +1734,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 	if decryptFailed && walk.resync {
 		return mamItemOutcome{}
 	}
-	// The in-band fallback quote some clients add to replies.
-	body = stripMediaThumbnail(stripReplyQuote(body))
+	body = stripMediaThumbnail(stripReplyQuote(body, am.ReplyToID))
 	oobURLs = messageAttachments(oobURLs, body)
 	sent := bareJID(am.From) == ownBare
 	quotedAuthor, quotedPreview := resolveReplyQuote(ctx, s, peerJID, name, am.ReplyToID)
