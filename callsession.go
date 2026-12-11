@@ -808,6 +808,66 @@ func (c *callSession) jingleFromAllowed(from string) bool {
 	return c.remoteJID != "" && c.remoteJID == from
 }
 
+// jingleVerdict decides how an incoming Jingle IQ is answered, before it's
+// acted on (see xmpp.Client.SetJingleCheck): one of no session we have
+// with its sender gets an unknown-session error, a session-initiate or
+// session-accept the session isn't waiting for an out-of-order one. A
+// session-initiate of a new session is handleJingle's to settle.
+func (s *accountSession) jingleVerdict(from string, jingle xmpp.JingleIQ) xmpp.JingleVerdict {
+	c := s.currentCall()
+	if c == nil || c.sid != jingle.SID {
+		if jingle.Action == xmpp.JingleActionSessionInitiate {
+			return xmpp.JingleOK
+		}
+		return xmpp.JingleUnknownSession
+	}
+	if !c.jingleFromAllowed(from) {
+		return xmpp.JingleUnknownSession
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch jingle.Action {
+	case xmpp.JingleActionSessionInitiate:
+		if !c.incoming || c.state != callNegotiating || c.pc != nil {
+			return xmpp.JingleOutOfOrder
+		}
+	case xmpp.JingleActionSessionAccept:
+		if c.incoming || c.state != callNegotiating {
+			return xmpp.JingleOutOfOrder
+		}
+	}
+	return xmpp.JingleOK
+}
+
+// handleJingleError acts on the peer refusing a Jingle IQ we sent: the
+// session's setup or a transport restart refused, or the peer not knowing
+// the session at all, ends the call; a refused content-add is a
+// content-reject. Anything else is only logged.
+func (s *accountSession) handleJingleError(ctx context.Context, ev xmpp.JingleErrorEvent) {
+	c := s.currentCall()
+	if c == nil || c.sid != ev.SID {
+		return
+	}
+	cond := ev.JingleCondition
+	if cond == "" {
+		cond = ev.Condition
+	}
+	switch {
+	case ev.Action == xmpp.JingleActionSessionTerminate:
+	case ev.JingleCondition == "unknown-session", ev.Condition == "item-not-found":
+		c.end(ctx, "failed", "peer lost the call ("+cond+")")
+	case ev.Action == xmpp.JingleActionSessionInitiate,
+		ev.Action == xmpp.JingleActionSessionAccept,
+		ev.Action == xmpp.JingleActionTransportReplace,
+		ev.Action == xmpp.JingleActionTransportAccept:
+		c.end(ctx, "failed", "peer refused "+ev.Action+" ("+cond+")")
+	case ev.Action == xmpp.JingleActionContentAdd:
+		c.applyContentReject()
+	default:
+		slog.Info("peer refused a jingle iq", "sid", c.sid, "action", ev.Action, "condition", cond)
+	}
+}
+
 func terminateReason(r *xmpp.JingleReason) string {
 	switch {
 	case r == nil:

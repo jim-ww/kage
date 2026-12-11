@@ -776,6 +776,7 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	sess.tlsConfig = tlsConfig
 	sess.client.Store(client)
 	client.SetReceiptPolicy(sess.receiptsAllowed)
+	client.SetJingleCheck(sess.jingleVerdict)
 
 	if show != "" {
 		if err := client.SetPresence(ctx, show); err != nil {
@@ -1087,6 +1088,7 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession) {
 				}
 				s.client.Store(client)
 				client.SetReceiptPolicy(s.receiptsAllowed)
+				client.SetJingleCheck(s.jingleVerdict)
 				// The OMEMO managers' Transport is bound to the dead client.
 				setupOmemo(ctx, s)
 				// First: a new stream gets no roster pushes until it asked
@@ -1164,6 +1166,8 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 		s.handleJingleMessage(ctx, srv, accountIdx, ev)
 	case xmpp.JingleEvent:
 		s.handleJingle(ctx, srv, accountIdx, ev)
+	case xmpp.JingleErrorEvent:
+		s.handleJingleError(ctx, ev)
 	case xmpp.MessageBouncedEvent:
 		s.handleBounce(ctx, srv, accountIdx, ev)
 	case xmpp.RoomPresenceEvent:

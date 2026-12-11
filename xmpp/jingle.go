@@ -70,6 +70,15 @@ type JingleIQ struct {
 	// Mute and Unmute are a session-info's XEP-0167 §7.4 messages.
 	Mute   *RTPInfo `xml:"urn:xmpp:jingle:apps:rtp:info:1 mute"`
 	Unmute *RTPInfo `xml:"urn:xmpp:jingle:apps:rtp:info:1 unmute"`
+
+	// Other is every other child, by name: a session-info's payload we
+	// may not understand. Only read, never sent.
+	Other []jingleChild `xml:",any"`
+}
+
+// jingleChild is a <jingle/> child element, by name only.
+type jingleChild struct {
+	XMLName xml.Name
 }
 
 // RTPInfo names the content a XEP-0167 <mute/> or <unmute/> is about; with
@@ -244,7 +253,8 @@ type jingleStanza struct {
 	Jingle JingleIQ `xml:"urn:xmpp:jingle:1 jingle"`
 }
 
-// sendJingleIQ sends a Jingle IQ, without waiting for its answer.
+// sendJingleIQ sends a Jingle IQ, without waiting for its answer: an error
+// one comes as a JingleErrorEvent.
 func (c *Client) sendJingleIQ(ctx context.Context, to string, jingle JingleIQ) error {
 	toJID, err := jid.Parse(to)
 	if err != nil {
@@ -254,6 +264,9 @@ func (c *Client) sendJingleIQ(ctx context.Context, to string, jingle JingleIQ) e
 		IQ:     stanza.IQ{To: toJID, Type: stanza.SetIQ, ID: randomID()},
 		Jingle: jingle,
 	}
+	// Sent without waiting for its answer, which keeps a session's IQs in
+	// order; jingleReply takes the answer when it comes.
+	c.rememberJingle(iq.ID, toJID.String(), jingle)
 	if err := c.session.Encode(ctx, iq); err != nil {
 		return fmt.Errorf("sending jingle %s: %w", jingle.Action, err)
 	}
@@ -494,9 +507,12 @@ func (JingleMessageEvent) isEvent() {}
 var jingleIQName = xml.Name{Space: jingleNS, Local: "jingle"}
 
 // handleJingleIQ acknowledges a Jingle IQ, as XEP-0166 requires before
-// acting on it, and emits it as a JingleEvent. A content-modify is declined
-// with an IQ error instead: that's what peers act on (Conversations then
-// keeps the content as it was), while a result reads as accepted.
+// acting on it, and emits it as a JingleEvent - unless it gets an error
+// instead (XEP-0166 §7.3): one of a session we don't have with its sender
+// (SetJingleCheck decides), one out of order, a session-info we don't
+// understand, or a content-modify, which kage can't do: an error is what
+// peers act on (Conversations then keeps the content as it was), while a
+// result reads as accepted.
 func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, start *xml.StartElement) error {
 	var jingle JingleIQ
 	// Same decode caveat as handleStanza's message path: the stream is
@@ -504,10 +520,21 @@ func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, star
 	// tag as an "unexpected end element" even on a fully successful decode.
 	_ = xml.NewTokenDecoder(t).DecodeElement(&jingle, start)
 
-	if jingle.Action == JingleActionContentModify {
-		decline := iq.Error(stanza.Error{Type: stanza.Cancel, Condition: stanza.FeatureNotImplemented})
-		if _, err := xmlstream.Copy(t, decline); err != nil {
-			slog.Warn("declining jingle content-modify", "err", err)
+	var refusal xml.TokenReader
+	switch verdict := c.jingleVerdict(iq.From.String(), jingle); {
+	case verdict == JingleUnknownSession:
+		refusal = jingleErrorReply(iq, stanza.Cancel, stanza.ItemNotFound, "unknown-session")
+	case verdict == JingleOutOfOrder:
+		refusal = jingleErrorReply(iq, stanza.Wait, stanza.UnexpectedRequest, "out-of-order")
+	case jingle.Action == JingleActionSessionInfo && unsupportedInfo(jingle):
+		refusal = jingleErrorReply(iq, stanza.Modify, stanza.FeatureNotImplemented, "unsupported-info")
+	case jingle.Action == JingleActionContentModify:
+		refusal = jingleErrorReply(iq, stanza.Cancel, stanza.FeatureNotImplemented, "")
+	}
+	if refusal != nil {
+		slog.Info("refusing jingle iq", "action", jingle.Action, "sid", jingle.SID, "from", iq.From.String())
+		if _, err := xmlstream.Copy(t, refusal); err != nil {
+			slog.Warn("refusing jingle iq", "action", jingle.Action, "err", err)
 		}
 		return nil
 	}

@@ -71,6 +71,8 @@ type Client struct {
 	// clockOffset is how far the server's clock is ahead of ours, in
 	// nanoseconds (see Now).
 	clockOffset atomic.Int64
+
+	jingleState
 }
 
 // bound is ctx, also ended when the stream does. mellium waits for an IQ's

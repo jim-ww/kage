@@ -21,7 +21,15 @@ type iqStream struct {
 // and the event it emitted, if any.
 func serveJingleIQ(t *testing.T, payload string) (reply string, ev Event) {
 	t.Helper()
+	return serveCheckedJingleIQ(t, nil, payload)
+}
+
+// serveCheckedJingleIQ is serveJingleIQ with check deciding its verdict
+// (see SetJingleCheck).
+func serveCheckedJingleIQ(t *testing.T, check func(string, JingleIQ) JingleVerdict, payload string) (reply string, ev Event) {
+	t.Helper()
 	c := &Client{events: make(chan Event, 1)}
+	c.SetJingleCheck(check)
 	dec := xml.NewDecoder(strings.NewReader(payload))
 	tok, err := dec.Token()
 	if err != nil {

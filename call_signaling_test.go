@@ -116,3 +116,62 @@ func TestCallOutcomeAnsweredElsewhere(t *testing.T) {
 		t.Errorf("outcome = %q, want elsewhere", got)
 	}
 }
+
+func TestJingleVerdict(t *testing.T) {
+	const bob = "bob@example.test/phone"
+	for _, tc := range []struct {
+		name     string
+		incoming bool
+		state    callState
+		from     string
+		jingle   xmpp.JingleIQ
+		want     xmpp.JingleVerdict
+	}{
+		{"new session-initiate", true, callNegotiating, bob, xmpp.JingleIQ{Action: xmpp.JingleActionSessionInitiate, SID: "other"}, xmpp.JingleOK},
+		{"other sid", true, callConnected, bob, xmpp.JingleIQ{Action: xmpp.JingleActionTransportInfo, SID: "other"}, xmpp.JingleUnknownSession},
+		{"other sender", true, callConnected, "eve@example.test/x", xmpp.JingleIQ{Action: xmpp.JingleActionTransportInfo, SID: "sid1"}, xmpp.JingleUnknownSession},
+		{"transport-info", true, callConnected, bob, xmpp.JingleIQ{Action: xmpp.JingleActionTransportInfo, SID: "sid1"}, xmpp.JingleOK},
+		{"initiate once answered", true, callNegotiating, bob, xmpp.JingleIQ{Action: xmpp.JingleActionSessionInitiate, SID: "sid1"}, xmpp.JingleOK},
+		{"initiate before answer", true, callRingingLocal, bob, xmpp.JingleIQ{Action: xmpp.JingleActionSessionInitiate, SID: "sid1"}, xmpp.JingleOutOfOrder},
+		{"initiate to caller", false, callNegotiating, bob, xmpp.JingleIQ{Action: xmpp.JingleActionSessionInitiate, SID: "sid1"}, xmpp.JingleOutOfOrder},
+		{"accept to caller", false, callNegotiating, bob, xmpp.JingleIQ{Action: xmpp.JingleActionSessionAccept, SID: "sid1"}, xmpp.JingleOK},
+		{"accept to callee", true, callNegotiating, bob, xmpp.JingleIQ{Action: xmpp.JingleActionSessionAccept, SID: "sid1"}, xmpp.JingleOutOfOrder},
+		{"accept once connected", false, callConnected, bob, xmpp.JingleIQ{Action: xmpp.JingleActionSessionAccept, SID: "sid1"}, xmpp.JingleOutOfOrder},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sess, c := newSetupTimeoutCall(t, tc.state)
+			c.incoming, c.sid, c.remoteJID = tc.incoming, "sid1", bob
+			if got := sess.jingleVerdict(tc.from, tc.jingle); got != tc.want {
+				t.Errorf("verdict = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	sess := &accountSession{}
+	if got := sess.jingleVerdict("bob@example.test/phone", xmpp.JingleIQ{Action: xmpp.JingleActionTransportInfo, SID: "s"}); got != xmpp.JingleUnknownSession {
+		t.Errorf("verdict with no call = %v, want unknown session", got)
+	}
+}
+
+func TestJingleErrorEndsCall(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		ev   xmpp.JingleErrorEvent
+		ends bool
+	}{
+		{xmpp.JingleErrorEvent{Action: xmpp.JingleActionSessionInitiate, Condition: "bad-request"}, true},
+		{xmpp.JingleErrorEvent{Action: xmpp.JingleActionSessionAccept, Condition: "not-acceptable"}, true},
+		{xmpp.JingleErrorEvent{Action: xmpp.JingleActionTransportInfo, Condition: "item-not-found", JingleCondition: "unknown-session"}, true},
+		{xmpp.JingleErrorEvent{Action: xmpp.JingleActionTransportInfo, Condition: "bad-request"}, false},
+		{xmpp.JingleErrorEvent{Action: xmpp.JingleActionSessionTerminate, Condition: "item-not-found"}, false},
+	} {
+		t.Run(tc.ev.Action+"/"+tc.ev.Condition, func(t *testing.T) {
+			sess, c := newSetupTimeoutCall(t, callNegotiating)
+			c.sid = "sid1"
+			tc.ev.SID = "sid1"
+			sess.handleJingleError(ctx, tc.ev)
+			if got := ended(c); got != tc.ends {
+				t.Errorf("call ended = %v, want %v", got, tc.ends)
+			}
+		})
+	}
+}

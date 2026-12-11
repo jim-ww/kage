@@ -224,8 +224,12 @@ func (c *Client) pubsubFrom(from jid.JID) string {
 func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElement) {
 	switch start.Name.Local {
 	case "iq":
-		// IQs to us, like disco#info (disco.go); responses to ours don't
-		// get here.
+		// IQs to us, like disco#info (disco.go), and answers to the
+		// Jingle IQs we sent without waiting; answers to the rest don't get
+		// here.
+		if c.jingleReply(t, start) {
+			return
+		}
 		if err := c.discoMux.HandleXMPP(t, start); err != nil {
 			slog.Warn("handling incoming iq", "err", err)
 		}
