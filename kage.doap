@@ -263,8 +263,8 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0320.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Audited for calls, version not recorded.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0.0</xmpp:version>
       </xmpp:SupportedXep>
     </implements>
     <implements>
