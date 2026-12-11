@@ -139,6 +139,22 @@ func (c *Client) makeNodeOpen(ctx context.Context, node string) {
 	slog.Debug("makeNodeOpen: reconfigured to open access", "node", node)
 }
 
+// ErrNoPEP is a publish to our own PEP nodes when the account has none.
+var ErrNoPEP = errors.New("the server offers no PEP (XEP-0163) for the account")
+
+// requirePEP fails with ErrNoPEP unless our account has PEP, which every
+// publish to our own nodes checks first (XEP-0163 §6.1).
+func (c *Client) requirePEP(ctx context.Context) error {
+	account, err := c.ownInfo(ctx)
+	if err != nil {
+		return fmt.Errorf("asking the server whether the account has PEP: %w", err)
+	}
+	if !account.pep {
+		return ErrNoPEP
+	}
+	return nil
+}
+
 // nodeOption is one node configuration field (XEP-0060 §16.4.4) a node
 // is published to with.
 type nodeOption struct{ field, value string }
@@ -151,6 +167,9 @@ type nodeOption struct{ field, value string }
 func (c *Client) publishWithOptions(ctx context.Context, node, id string, payload func() xml.TokenReader, options ...nodeOption) error {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
+	if err := c.requirePEP(ctx); err != nil {
+		return err
+	}
 	publish := func() error {
 		fields := []xml.TokenReader{formField("FORM_TYPE", "http://jabber.org/protocol/pubsub#publish-options", "hidden")}
 		for _, o := range options {

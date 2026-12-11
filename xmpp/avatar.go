@@ -171,6 +171,9 @@ func (c *Client) PublishAvatar(ctx context.Context, data []byte, mediaType strin
 	if len(data) > AvatarMaxBytes {
 		return "", fmt.Errorf("avatar is %d bytes, over the %d limit", len(data), AvatarMaxBytes)
 	}
+	if err := c.requirePEP(ctx); err != nil {
+		return "", err
+	}
 	id := avatarID(data)
 
 	dataElem := xmlstream.Wrap(
@@ -228,6 +231,9 @@ func avatarID(data []byte) string {
 func (c *Client) DeleteAvatar(ctx context.Context) error {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
+	if err := c.requirePEP(ctx); err != nil {
+		return err
+	}
 	empty := xmlstream.Wrap(nil, xml.StartElement{
 		Name: xml.Name{Space: avatarMetadataNS, Local: "metadata"},
 	})

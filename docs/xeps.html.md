@@ -25,7 +25,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0085](https://xmpp.org/extensions/xep-0085.html) Chat State Notifications | partial | Not audited yet. active and composing are sent; paused, inactive and gone never are. |
 | [XEP-0115](https://xmpp.org/extensions/xep-0115.html) Entity Capabilities | complete (1.6.0) | Our caps on every available presence; contacts' verified and cached across restarts. |
 | [XEP-0147](https://xmpp.org/extensions/xep-0147.html) XMPP URI Scheme Query Components | partial | Not audited yet. xmpp: URIs accepted in the join room and add contact forms. |
-| [XEP-0163](https://xmpp.org/extensions/xep-0163.html) Personal Eventing Protocol | partial | Not audited yet. |
+| [XEP-0163](https://xmpp.org/extensions/xep-0163.html) Personal Eventing Protocol | complete (1.2.2) | Subscribes with +notify in entity capabilities; nothing is published unless the account has the pubsub/pep identity, and notifications are acted on only from a bare JID, never inside a carbon. |
 | [XEP-0166](https://xmpp.org/extensions/xep-0166.html) Jingle | partial (1.1.2) | RTP sessions over ICE-UDP only; content-modify is declined with feature-not-implemented; redirects aren't followed. |
 | [XEP-0167](https://xmpp.org/extensions/xep-0167.html) Jingle RTP Sessions | complete (1.2.3) | Audio and video; every session-info message; DTMF as RFC 4733 telephone events. SRTP keyed by DTLS (XEP-0320) only, not SDES. |
 | [XEP-0176](https://xmpp.org/extensions/xep-0176.html) Jingle ICE-UDP Transport Method | complete (1.1.1) | Trickle ICE; restarts by transport-replace (sent and taken) and by transport-info (taken). No raw UDP fallback. |

@@ -190,27 +190,37 @@ func (c *Client) dispatchArchiveResult(r *mamResultElem, from jid.JID) {
 // none.
 var ErrNoArchive = errors.New("the server keeps no message archive")
 
-// ownFeatures is what our bare JID advertises (disco#info, answered by our
+// accountInfo is what our bare JID advertises.
+type accountInfo struct {
+	features map[string]bool
+	// pep is the pubsub/pep identity: the account has PEP (XEP-0163 §6.1).
+	pep bool
+}
+
+// ownInfo is what our bare JID advertises (disco#info, answered by our
 // server for the account), asked once per stream.
-func (c *Client) ownFeatures(ctx context.Context) (map[string]bool, error) {
+func (c *Client) ownInfo(ctx context.Context) (*accountInfo, error) {
 	c.mu.Lock()
-	features := c.accountFeatures
+	account := c.account
 	c.mu.Unlock()
-	if features != nil {
-		return features, nil
+	if account != nil {
+		return account, nil
 	}
 	info, err := disco.GetInfo(ctx, "", c.JID.Bare(), c.session)
 	if err != nil {
 		return nil, err
 	}
-	features = make(map[string]bool, len(info.Features))
+	account = &accountInfo{features: make(map[string]bool, len(info.Features))}
 	for _, f := range info.Features {
-		features[f.Var] = true
+		account.features[f.Var] = true
+	}
+	for _, id := range info.Identity {
+		account.pep = account.pep || id.Category == "pubsub" && id.Type == "pep"
 	}
 	c.mu.Lock()
-	c.accountFeatures = features
+	c.account = account
 	c.mu.Unlock()
-	return features, nil
+	return account, nil
 }
 
 // ArchivePage is one page of XEP-0313 results.
@@ -296,11 +306,11 @@ func (c *Client) fetchArchive(ctx context.Context, q archiveQuery) (ArchivePage,
 	if q.archive == "" {
 		// Asked only of an archive there is (XEP-0313 §7), and without
 		// rooms' messages, which are read from the rooms (§4.1.4).
-		if features, err := c.ownFeatures(ctx); err == nil {
-			if !features[mamNS] {
+		if account, err := c.ownInfo(ctx); err == nil {
+			if !account.features[mamNS] {
 				return ArchivePage{}, ErrNoArchive
 			}
-			if features[mamNS+"#groupchat-field"] {
+			if account.features[mamNS+"#groupchat-field"] {
 				fields = append(fields, form.Boolean("include-groupchat", form.Value("false")))
 			}
 		}

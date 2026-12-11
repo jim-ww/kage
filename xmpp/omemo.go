@@ -73,6 +73,9 @@ func (c *Client) FetchOmemoDeviceList(ctx context.Context, peerJID string) (omem
 func (c *Client) publishOmemoDeviceList(ctx context.Context, w omemoWire, list omemolib.DeviceList) error {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
+	if err := c.requirePEP(ctx); err != nil {
+		return err
+	}
 	children := make([]xml.TokenReader, len(list.Devices))
 	for i, id := range list.Devices {
 		children[i] = xmlstream.Wrap(nil, xml.StartElement{
