@@ -4,7 +4,6 @@
 - on nixos rebuild, call hangs or something. or one of clients dies
 
 ## Calls (XEP compliance)
-- carbon of own <proceed/> from another device = answered elsewhere (XEP-0353 dropped <accept/>)
 - jingle IQs: answer unknown sid with item-not-found+unknown-session, unknown session-info with unsupported-info; read replies to our IQs, end the call on an error to session-initiate/accept
 - send and read XEP-0353 <finish/> after a call ends
 - ignore delayed (offline-stored) proposes older than the ring timeout, log them as missed

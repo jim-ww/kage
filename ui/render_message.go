@@ -110,6 +110,8 @@ func callLogText(info CallLogInfo) string {
 		return "Missed call"
 	case "declined":
 		return "Declined call"
+	case "elsewhere":
+		return "Call answered on another device"
 	case "failed":
 		return "Call failed"
 	case "answered":

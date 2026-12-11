@@ -34,6 +34,9 @@ func TestJMIOnlyFromPeerOrOwnAccount(t *testing.T) {
 		{"reject from caller", true, callRingingLocal, xmpp.JingleMessageEvent{From: "bob@example.test/phone", Action: xmpp.JMIReject}, false},
 		{"accept from stranger", true, callRingingLocal, xmpp.JingleMessageEvent{From: "eve@example.test/x", Action: xmpp.JMIAccept}, false},
 		{"accept from own device", true, callRingingLocal, xmpp.JingleMessageEvent{From: "Alice@example.test/pc", Action: xmpp.JMIAccept}, true},
+		{"proceed carbon from own device", true, callRingingLocal, xmpp.JingleMessageEvent{From: "alice@example.test/pc", Action: xmpp.JMIProceed}, true},
+		{"proceed carbon once answered here", true, callNegotiating, xmpp.JingleMessageEvent{From: "alice@example.test/pc", Action: xmpp.JMIProceed}, false},
+		{"proceed from caller", true, callRingingLocal, xmpp.JingleMessageEvent{From: "bob@example.test/phone", Action: xmpp.JMIProceed}, false},
 		{"reject from callee", false, callRingingRemote, xmpp.JingleMessageEvent{From: "bob@example.test/phone", Action: xmpp.JMIReject}, true},
 		{"reject from stranger", false, callRingingRemote, xmpp.JingleMessageEvent{From: "eve@example.test/x", Action: xmpp.JMIReject}, false},
 		{"reject from own device", false, callRingingRemote, xmpp.JingleMessageEvent{From: "alice@example.test/pc", Action: xmpp.JMIReject}, false},
@@ -105,5 +108,11 @@ func TestSeesOurPresence(t *testing.T) {
 		if got := sess.seesOurPresence(jid); got != want {
 			t.Errorf("%s: %v, want %v", jid, got, want)
 		}
+	}
+}
+
+func TestCallOutcomeAnsweredElsewhere(t *testing.T) {
+	if got := callOutcome("ended", reasonAnsweredElsewhere, false); got != "elsewhere" {
+		t.Errorf("outcome = %q, want elsewhere", got)
 	}
 }

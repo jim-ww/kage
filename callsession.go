@@ -373,8 +373,9 @@ func (s *accountSession) doStartCall(ctx context.Context, srv *ipc.Server, accou
 // --- TUI-driven transitions ---------------------------------------------
 
 // answerCall accepts the ringing incoming call: XEP-0353 <proceed/> tells
-// the caller to start the Jingle exchange with this device specifically, and
-// <accept/> to our own bare JID stops our other devices ringing.
+// the caller to start the Jingle exchange with this device specifically;
+// our other devices stop ringing on its carbon. <accept/> to our own bare
+// JID does that for clients from before XEP-0353 dropped it.
 func (s *accountSession) answerCall(ctx context.Context) error {
 	c := s.currentCall()
 	if c == nil {
@@ -588,8 +589,14 @@ func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Serve
 	case xmpp.JMIProceed:
 		// The callee picked a device; everything from here is addressed to
 		// that full JID, and we're the Jingle initiator.
+		// A callee gets the one another of its devices sent the caller as a
+		// carbon (XEP-0353 §3.4): answered there.
+		if c.incoming {
+			c.endIfStillRinging(ctx, reasonAnsweredElsewhere)
+			return
+		}
 		c.mu.Lock()
-		if c.incoming || (c.state != callProposing && c.state != callRingingRemote) {
+		if c.state != callProposing && c.state != callRingingRemote {
 			c.mu.Unlock()
 			return
 		}
@@ -619,16 +626,26 @@ func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Serve
 		c.end(ctx, "ended", "caller hung up")
 
 	case xmpp.JMIAccept:
-		// <accept/> goes to our own bare JID, so this device gets its own
-		// back too, with no reliable "from" to tell. answerCall leaves
-		// callRingingLocal before sending it, so still ringing means another
-		// device answered.
-		c.mu.Lock()
-		stillRinging := c.incoming && c.state == callRingingLocal
-		c.mu.Unlock()
-		if stillRinging {
-			c.end(ctx, "ended", "answered elsewhere")
-		}
+		// What XEP-0353 before 0.6 told our other devices with; we still
+		// send it for them (see answerCall), and get our own back.
+		c.endIfStillRinging(ctx, reasonAnsweredElsewhere)
+	}
+}
+
+// reasonAnsweredElsewhere ends an incoming call another of our devices
+// answered.
+const reasonAnsweredElsewhere = "answered elsewhere"
+
+// endIfStillRinging ends an incoming call that's still ringing here, for
+// what another of our devices did with it. answerCall leaves
+// callRingingLocal before sending anything, so this device's own answer
+// coming back doesn't end it.
+func (c *callSession) endIfStillRinging(ctx context.Context, reason string) {
+	c.mu.Lock()
+	stillRinging := c.incoming && c.state == callRingingLocal
+	c.mu.Unlock()
+	if stillRinging {
+		c.end(ctx, "ended", reason)
 	}
 }
 
@@ -2499,12 +2516,15 @@ func (c *callSession) end(ctx context.Context, state, reason string) {
 }
 
 // callOutcome is a finished call's log outcome: "answered" if media ever
-// started, else "failed", "declined" or, for anything else that never
-// connected, "missed". reason is what end() was given.
+// started, "elsewhere" if another of our devices answered it, else
+// "failed", "declined" or, for anything else that never connected,
+// "missed". reason is what end() was given.
 func callOutcome(state, reason string, mediaStarted bool) string {
 	switch {
 	case mediaStarted:
 		return "answered"
+	case reason == reasonAnsweredElsewhere:
+		return "elsewhere"
 	case state == "failed":
 		return "failed"
 	case reason == "declined":
