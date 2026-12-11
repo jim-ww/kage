@@ -405,22 +405,13 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 		}
 
 		if msg.Encrypted != nil {
-			// <reply/> and <replace/> are unencrypted beside the ciphertext;
-			// the quote is inside it (see stripReplyQuote).
-			var replyToID, replaceID string
-			if msg.Reply != nil {
-				replyToID = msg.Reply.ID
-			}
-			if msg.Replace != nil {
-				replaceID = msg.Replace.ID
-			}
+			// Its <reply/> and <replace/> are in the envelope; any beside it
+			// are ignored (XEP-0420 §10).
 			c.enqueue(room(MessageEvent{
 				ID:         msg.selfID(),
 				From:       msg.From.String(),
 				SentAt:     sentAt(c.Now(), delays),
 				Encrypted:  msg.Encrypted,
-				ReplyToID:  replyToID,
-				ReplaceID:  replaceID,
 				Outgoing:   outgoing,
 				To:         msg.To.String(),
 				ChatStates: chatStates,

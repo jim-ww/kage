@@ -700,14 +700,17 @@ func (s *accountSession) roomEncryptionMode(ctx context.Context, room string) st
 
 // decryptRoomMessage decrypts an encrypted message in room, from the
 // sender's real JID: their presence says it, or the room's archive. Failing
-// that, the text says why. keyTransport is set for one with no content.
-func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st roomState, ev xmpp.MessageEvent, own bool) (body string, failed, keyTransport bool) {
+// that, the body says why. keyTransport is set for one with no content.
+func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st roomState, ev xmpp.MessageEvent, own bool) (content xmpp.EnvelopeContent, failed, keyTransport bool) {
+	fail := func(why string) (xmpp.EnvelopeContent, bool, bool) {
+		return xmpp.EnvelopeContent{Body: "[message could not be decrypted: " + why + "]"}, true, false
+	}
 	sender := cmp.Or(ev.RealJID, st.realJIDs[resourcePart(ev.From)])
 	if own {
 		sender = bareJID(s.account.JID)
 	}
 	if sender == "" {
-		return "[message could not be decrypted: the room doesn't say who sent it]", true, false
+		return fail("the room doesn't say who sent it")
 	}
 	var mgr *omemolib.Manager
 	var protocol omemolib.Protocol
@@ -721,37 +724,37 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 		enc, err = xmpp.DecodeOmemoMessage(ev.Encrypted, sender)
 	}
 	if err != nil {
-		return "[message could not be decrypted: " + err.Error() + "]", true, false
+		return fail(err.Error())
 	}
 	if mgr = s.omemoManagerFor(protocol); mgr == nil {
 		s.waitOmemoReady(ctx, omemoSetupGrace)
 		mgr = s.omemoManagerFor(protocol)
 	}
 	if mgr == nil {
-		return "[message could not be decrypted: omemo isn't ready]", true, false
+		return fail("omemo isn't ready")
 	}
 	pt, err := mgr.DecryptMessage(ctx, enc)
 	switch {
 	case errors.Is(err, omemolib.ErrOwnDeviceKeyMissing):
-		return "[message could not be decrypted: not encrypted for this device]", true, false
+		return fail("not encrypted for this device")
 	case err != nil:
 		slog.Warn("decrypting room message", "room", room, "from", ev.From, "sender", sender, "err", err)
 		if errors.Is(err, omemolib.ErrUnknownSession) || errors.Is(err, omemolib.ErrPreKeyNotFound) {
 			healBrokenSession(ctx, s, mgr, protocol, enc.Sender, sender)
 		}
-		return "[message could not be decrypted: " + err.Error() + "]", true, false
+		return fail(err.Error())
 	case pt == nil:
-		return "", false, true
+		return xmpp.EnvelopeContent{}, false, true
 	}
-	text, err := omemoText(protocol, pt, xmpp.EnvelopeCheck{From: sender, To: room, Groupchat: true, SentAt: ev.SentAt})
+	content, err = omemoContent(protocol, pt, xmpp.EnvelopeCheck{From: sender, To: room, Groupchat: true, SentAt: ev.SentAt})
 	switch {
 	case err != nil:
 		slog.Warn("room message's envelope refused", "room", room, "from", ev.From, "sender", sender, "err", err)
-		return "[message could not be decrypted: " + err.Error() + "]", true, false
-	case text == "":
-		return "", false, true
+		return fail(err.Error())
+	case content.Body == "":
+		return xmpp.EnvelopeContent{}, false, true
 	}
-	return text, false, false
+	return content, false, false
 }
 
 // presenceFromShow maps a <show/> value to a Presence of someone available.
@@ -1018,7 +1021,8 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		}
 	}
 
-	if ev.ReplaceID != "" && ev.ID != "" {
+	// An OMEMO 2 correction only says it's one once decrypted.
+	if (ev.ReplaceID != "" || ev.Encrypted != nil) && ev.ID != "" {
 		if applied, err := s.db.CorrectionAppliedByIDAttr(ctx, storage.CorrectionAppliedByIDAttrParams{
 			AccountJid: s.account.JID, RosterJid: room, IDAttr: nullString(ev.ID),
 		}); err == nil && applied {
@@ -1041,10 +1045,13 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	if ev.Encrypted != nil || ev.EncryptedV1 != nil {
 		s.omemoMu.Lock()
 		defer s.omemoMu.Unlock()
-		var keyTransport bool
-		body, decryptFailed, keyTransport = s.decryptRoomMessage(ctx, room, st, ev, own)
+		content, failed, keyTransport := s.decryptRoomMessage(ctx, room, st, ev, own)
 		if keyTransport {
 			return nil, true
+		}
+		body, decryptFailed = content.Body, failed
+		if ev.Encrypted != nil && !failed {
+			ev.ReplyToID, ev.ReplaceID = content.ReplyToID, content.ReplaceID
 		}
 	}
 	body = stripReplyQuote(body)

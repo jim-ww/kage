@@ -31,7 +31,10 @@ const (
 type envelopeElem struct {
 	XMLName xml.Name `xml:"urn:xmpp:sce:1 envelope"`
 	Content struct {
-		Body *string `xml:"jabber:client body"`
+		Body     *string       `xml:"jabber:client body"`
+		Reply    *replyElem    `xml:"urn:xmpp:reply:0 reply"`
+		Fallback *fallbackElem `xml:"urn:xmpp:fallback:0 fallback"`
+		Replace  *replaceElem  `xml:"urn:xmpp:message-correct:0 replace"`
 	} `xml:"urn:xmpp:sce:1 content"`
 	Rpad string     `xml:"urn:xmpp:sce:1 rpad"`
 	Time *stampAttr `xml:"urn:xmpp:sce:1 time"`
@@ -47,16 +50,38 @@ type stampAttr struct {
 	Stamp string `xml:"stamp,attr"`
 }
 
-// SealEnvelope is the envelope an OMEMO 2 message with body from from to to
-// encrypts: body as its content, padded with rpad, and from and to as
-// affixes (XEP-0384 §5.5.1). An empty body makes an envelope with empty
-// content.
-func SealEnvelope(body, from, to string) ([]byte, error) {
+// EnvelopeContent is what kage puts in an envelope's content and reads
+// out of it: the body and what's sensitive about it.
+type EnvelopeContent struct {
+	Body string
+	// ReplyToID and ReplyTo are the message this replies to and its
+	// sender (XEP-0461); ReplyFallback is how many code points of Body
+	// quote it.
+	ReplyToID, ReplyTo string
+	ReplyFallback      int
+	// ReplaceID is the message this corrects (XEP-0308).
+	ReplaceID string
+}
+
+// SealEnvelope is the envelope an OMEMO 2 message from from to to
+// encrypts: content, padded with rpad, and from and to as affixes
+// (XEP-0384 §5.5.1). Empty content makes an envelope with empty content.
+func SealEnvelope(content EnvelopeContent, from, to string) ([]byte, error) {
 	var e envelopeElem
-	if body != "" {
-		e.Content.Body = &body
+	if content.Body != "" {
+		e.Content.Body = &content.Body
 	}
-	pad, err := randomPadding(len(body))
+	if content.ReplyToID != "" {
+		e.Content.Reply = &replyElem{To: content.ReplyTo, ID: content.ReplyToID}
+		if content.ReplyFallback > 0 {
+			end := content.ReplyFallback
+			e.Content.Fallback = &fallbackElem{For: "urn:xmpp:reply:0", Body: &fallbackBodyElem{End: &end}}
+		}
+	}
+	if content.ReplaceID != "" {
+		e.Content.Replace = &replaceElem{ID: content.ReplaceID}
+	}
+	pad, err := randomPadding(len(content.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -75,17 +100,18 @@ type EnvelopeCheck struct {
 	SentAt    time.Time
 }
 
-// OpenEnvelope reads the body out of a decrypted OMEMO 2 payload, "" for
-// an envelope without one. An error is a payload that isn't an envelope,
-// or one whose affixes don't agree with check: one sent through a room has
-// to name it in <to/> (XEP-0384 §5.5.1, XEP-0420 §3). Only the body is
-// read of the content, so whatever a server should see (hints, stanza-ids,
+// OpenEnvelope reads a decrypted OMEMO 2 payload's content, its body
+// without a reply's fallback quote, "" for an envelope without one. An
+// error is a payload that isn't an envelope, or one whose affixes don't
+// agree with check: one sent through a room has to name it in <to/>
+// (XEP-0384 §5.5.1, XEP-0420 §4). Only what EnvelopeContent holds is read
+// of the content, so whatever a server should see (hints, stanza-ids,
 // addresses) never comes out of it.
-func OpenEnvelope(payload []byte, check EnvelopeCheck) (string, error) {
+func OpenEnvelope(payload []byte, check EnvelopeCheck) (EnvelopeContent, error) {
 	var e envelopeElem
 	d := xml.NewDecoder(bytes.NewReader(payload))
 	if err := d.Decode(&e); err != nil {
-		return "", fmt.Errorf("not an SCE envelope: %w", err)
+		return EnvelopeContent{}, fmt.Errorf("not an SCE envelope: %w", err)
 	}
 	for {
 		tok, err := d.Token()
@@ -93,34 +119,42 @@ func OpenEnvelope(payload []byte, check EnvelopeCheck) (string, error) {
 			break
 		}
 		if err != nil {
-			return "", fmt.Errorf("not an SCE envelope: %w", err)
+			return EnvelopeContent{}, fmt.Errorf("not an SCE envelope: %w", err)
 		}
 		if cd, ok := tok.(xml.CharData); !ok || len(bytes.TrimSpace(cd)) != 0 {
-			return "", errors.New("not an SCE envelope: something follows it")
+			return EnvelopeContent{}, errors.New("not an SCE envelope: something follows it")
 		}
 	}
 	if e.From != nil && !sameBare(e.From.JID, check.From) {
-		return "", fmt.Errorf("its envelope says it's from %s", e.From.JID)
+		return EnvelopeContent{}, fmt.Errorf("its envelope says it's from %s", e.From.JID)
 	}
 	switch {
 	case e.To != nil && !sameBare(e.To.JID, check.To):
-		return "", fmt.Errorf("its envelope says it's for %s", e.To.JID)
+		return EnvelopeContent{}, fmt.Errorf("its envelope says it's for %s", e.To.JID)
 	case e.To == nil && check.Groupchat:
-		return "", errors.New("its envelope doesn't name the room")
+		return EnvelopeContent{}, errors.New("its envelope doesn't name the room")
 	}
 	if e.Time != nil {
 		stamp, err := time.Parse(time.RFC3339, e.Time.Stamp)
 		if err != nil {
-			return "", fmt.Errorf("its envelope's time %q isn't a time", e.Time.Stamp)
+			return EnvelopeContent{}, fmt.Errorf("its envelope's time %q isn't a time", e.Time.Stamp)
 		}
 		if d := stamp.Sub(check.SentAt); d > envelopeTimeMargin || d < -envelopeTimeMargin {
-			return "", fmt.Errorf("its envelope's time %s isn't when it was sent", stamp.UTC().Format(time.RFC3339))
+			return EnvelopeContent{}, fmt.Errorf("its envelope's time %s isn't when it was sent", stamp.UTC().Format(time.RFC3339))
 		}
 	}
-	if e.Content.Body == nil {
-		return "", nil
+	var content EnvelopeContent
+	if e.Content.Body != nil {
+		content.Body = *e.Content.Body
 	}
-	return *e.Content.Body, nil
+	if r := e.Content.Reply; r != nil && r.ID != "" {
+		content.ReplyToID, content.ReplyTo = r.ID, r.To
+		content.Body = stripReplyFallback(content.Body, e.Content.Fallback)
+	}
+	if e.Content.Replace != nil {
+		content.ReplaceID = e.Content.Replace.ID
+	}
+	return content, nil
 }
 
 // randomPadding is an rpad for content n bytes long.

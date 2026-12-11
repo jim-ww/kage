@@ -57,14 +57,7 @@ func newMessage(to, body string, opts SendOptions) (messageBody, error) {
 		msg.Body = ""
 		msg.Store = &struct{}{}
 		msg.Encryption = &emeElem{Namespace: omemoNS}
-		// For encrypted replies/corrections, also send the <reply/>/<replace/>
-		// element (IDs only, unencrypted) - the ciphertext can't carry them.
-		if opts.ReplyToID != "" {
-			msg.Reply = &replyElem{To: replyTo, ID: opts.ReplyToID}
-		}
-		if opts.ReplaceID != "" {
-			msg.Replace = &replaceElem{ID: opts.ReplaceID}
-		}
+		// Its <reply/> and <replace/> are in the envelope (XEP-0420 §7).
 	case opts.EncryptedV1 != nil:
 		msg.EncryptedV1 = opts.EncryptedV1
 		msg.Body = "This message is encrypted with legacy OMEMO" // fallback for non-OMEMO clients

@@ -5,10 +5,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestEnvelopeRoundTrip(t *testing.T) {
-	sealed, err := SealEnvelope("hi <there> & you", "romeo@montague.lit/phone", "juliet@capulet.lit")
+	sealed, err := SealEnvelope(EnvelopeContent{Body: "hi <there> & you"}, "romeo@montague.lit/phone", "juliet@capulet.lit")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,19 +20,19 @@ func TestEnvelopeRoundTrip(t *testing.T) {
 	if e.From == nil || e.From.JID != "romeo@montague.lit" || e.To == nil || e.To.JID != "juliet@capulet.lit" {
 		t.Errorf("affixes from %+v, to %+v; want the bare JIDs", e.From, e.To)
 	}
-	body, err := OpenEnvelope(sealed, EnvelopeCheck{From: "romeo@montague.lit/phone", To: "juliet@capulet.lit/laptop"})
+	got, err := OpenEnvelope(sealed, EnvelopeCheck{From: "romeo@montague.lit/phone", To: "juliet@capulet.lit/laptop"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if body != "hi <there> & you" {
-		t.Errorf("body = %q", body)
+	if got != (EnvelopeContent{Body: "hi <there> & you"}) {
+		t.Errorf("content = %+v", got)
 	}
 }
 
 func TestEnvelopePadding(t *testing.T) {
 	for _, body := range []string{"x", strings.Repeat("x", 500)} {
 		for range 20 {
-			sealed, err := SealEnvelope(body, "a@b", "c@d")
+			sealed, err := SealEnvelope(EnvelopeContent{Body: body}, "a@b", "c@d")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -48,10 +49,10 @@ func TestEnvelopePadding(t *testing.T) {
 }
 
 func TestEnvelopeEmpty(t *testing.T) {
-	sealed, _ := SealEnvelope("", "a@b", "c@d")
-	body, err := OpenEnvelope(sealed, EnvelopeCheck{From: "a@b", To: "c@d"})
-	if err != nil || body != "" {
-		t.Errorf("OpenEnvelope = %q, %v; want empty", body, err)
+	sealed, _ := SealEnvelope(EnvelopeContent{}, "a@b", "c@d")
+	got, err := OpenEnvelope(sealed, EnvelopeCheck{From: "a@b", To: "c@d"})
+	if err != nil || got != (EnvelopeContent{}) {
+		t.Errorf("OpenEnvelope = %+v, %v; want empty", got, err)
 	}
 }
 
@@ -75,8 +76,8 @@ func TestEnvelopeRejected(t *testing.T) {
 		{"old", `<envelope xmlns="urn:xmpp:sce:1">` + content + `<time stamp="2025-01-02T03:04:05Z"/></envelope>`, check},
 		{"bad time", `<envelope xmlns="urn:xmpp:sce:1">` + content + `<time stamp="yesterday"/></envelope>`, check},
 	} {
-		if body, err := OpenEnvelope([]byte(tc.payload), tc.check); err == nil {
-			t.Errorf("%s: OpenEnvelope = %q, want an error", tc.name, body)
+		if got, err := OpenEnvelope([]byte(tc.payload), tc.check); err == nil {
+			t.Errorf("%s: OpenEnvelope = %+v, want an error", tc.name, got)
 		}
 	}
 }
@@ -93,8 +94,28 @@ func TestEnvelopeAccepted(t *testing.T) {
 		{"time close", `<envelope xmlns="urn:xmpp:sce:1">` + content + `<time stamp="2026-01-02T03:14:05.123Z"/></envelope>`, EnvelopeCheck{From: "a@b", To: "c@d", SentAt: now}},
 		{"trailing space", `<envelope xmlns="urn:xmpp:sce:1">` + content + "</envelope>\n", EnvelopeCheck{From: "a@b", To: "c@d", SentAt: now}},
 	} {
-		if body, err := OpenEnvelope([]byte(tc.payload), tc.check); err != nil || body != "hi" {
-			t.Errorf("%s: OpenEnvelope = %q, %v; want hi", tc.name, body, err)
+		if got, err := OpenEnvelope([]byte(tc.payload), tc.check); err != nil || got.Body != "hi" {
+			t.Errorf("%s: OpenEnvelope = %+v, %v; want hi", tc.name, got, err)
 		}
+	}
+}
+
+// TestEnvelopeReplyAndCorrection checks a reply's and a correction's
+// elements travel in the envelope, the reply's quote marked as fallback
+// and left out when read (XEP-0420 §7).
+func TestEnvelopeReplyAndCorrection(t *testing.T) {
+	quote := "> what’s up\n"
+	want := EnvelopeContent{Body: quote + "not much", ReplyToID: "m1", ReplyTo: "juliet@capulet.lit", ReplyFallback: utf8.RuneCountInString(quote), ReplaceID: "m2"}
+	sealed, err := SealEnvelope(want, "romeo@montague.lit", "juliet@capulet.lit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := OpenEnvelope(sealed, EnvelopeCheck{From: "romeo@montague.lit", To: "juliet@capulet.lit"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want.Body, want.ReplyFallback = "not much", 0
+	if got != want {
+		t.Errorf("content = %+v, want %+v", got, want)
 	}
 }

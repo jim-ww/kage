@@ -142,7 +142,8 @@ func (c *Client) dispatchArchiveResult(r *mamResultElem, from jid.JID) {
 		}
 		am.ReactionTargetID = msg.Reactions.ID
 		am.Reactions = reactions
-	case msg.Replace != nil:
+	case msg.Replace != nil && msg.Encrypted == nil:
+		// An OMEMO 2 message's is in its envelope (XEP-0420 §10).
 		am.ReplaceID = msg.Replace.ID
 		am.Body = msg.Body
 		am.Encrypted = msg.Encrypted
@@ -158,7 +159,7 @@ func (c *Client) dispatchArchiveResult(r *mamResultElem, from jid.JID) {
 		am.Encrypted = msg.Encrypted
 		am.EncryptedV1 = msg.EncryptedV1
 		am.Unreadable = msg.Encryption.unreadable()
-		if msg.Reply != nil {
+		if msg.Reply != nil && msg.Encrypted == nil {
 			am.ReplyToID = msg.Reply.ID
 			am.Body = stripReplyFallback(am.Body, msg.Fallback)
 		}

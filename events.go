@@ -110,8 +110,9 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 				return
 			}
 			// Nor an applied correction, which has no row (see
-			// appliedCorrections in schema.sql).
-			if msgEv.ReplaceID != "" {
+			// appliedCorrections in schema.sql); an OMEMO 2 one only says
+			// it's one once decrypted.
+			if msgEv.ReplaceID != "" || msgEv.Encrypted != nil {
 				if exists, err := s.db.CorrectionAppliedByIDAttr(ctx, storage.CorrectionAppliedByIDAttrParams{
 					AccountJid: s.account.JID,
 					RosterJid:  peer,
@@ -169,16 +170,19 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		} else if pt == nil {
 			slog.Debug("omemo message was key-transport only (no content)", "from", msgEv.From)
 			return // key-transport message: session established/refreshed, no content to show
-		} else if text, err := omemoText(protocol, pt, xmpp.EnvelopeCheck{From: msgEv.From, To: cmp.Or(msgEv.To, s.account.JID), SentAt: msgEv.SentAt}); err != nil {
+		} else if content, err := omemoContent(protocol, pt, xmpp.EnvelopeCheck{From: msgEv.From, To: cmp.Or(msgEv.To, s.account.JID), SentAt: msgEv.SentAt}); err != nil {
 			slog.Warn("omemo message's envelope refused", "from", msgEv.From, "err", err)
 			body = "[message could not be decrypted: " + err.Error() + "]"
 			decryptFailed = true
-		} else if text == "" {
+		} else if content.Body == "" {
 			slog.Debug("omemo message has no content", "from", msgEv.From)
 			return
 		} else {
 			slog.Debug("omemo message decrypted successfully", "from", msgEv.From)
-			body = text
+			body = content.Body
+			if protocol == omemolib.ProtocolV2 {
+				msgEv.ReplyToID, msgEv.ReplaceID = content.ReplyToID, content.ReplaceID
+			}
 		}
 	}
 	gpgLocked := false

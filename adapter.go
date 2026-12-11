@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/hex"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jim-ww/kage/call"
 	"github.com/jim-ww/kage/config"
@@ -1131,6 +1133,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 	}
 
 	plaintext := body
+	quoteLen := 0
 	if opts.ReplyToID != "" {
 		// Build quoted text for encrypted replies - the quoted text is inside the encrypted payload
 		// Don't include author name in encrypted quotes (just the quoted content)
@@ -1140,6 +1143,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		}
 		quote := strings.Join(lines, "\n") + "\n"
 		plaintext = quote + body
+		quoteLen = utf8.RuneCountInString(quote)
 	}
 
 	wireBody := plaintext
@@ -1175,7 +1179,13 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 			// The plain body, no envelope with attachment metadata: other
 			// clients would show it as text.
 			refreshPeerDevicesIfStale(ctx, s, protocol, to, mgr.SyncDevices)
-			payload, err := omemoPayload(protocol, plaintext, s.account.JID, to)
+			payload, err := omemoPayload(protocol, xmpp.EnvelopeContent{
+				Body:          plaintext,
+				ReplyToID:     sendOpts.ReplyToID,
+				ReplyTo:       cmp.Or(sendOpts.ReplyToJID, to),
+				ReplyFallback: quoteLen,
+				ReplaceID:     sendOpts.ReplaceID,
+			}, s.account.JID, to)
 			if err != nil {
 				return "", err
 			}

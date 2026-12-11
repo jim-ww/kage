@@ -536,22 +536,23 @@ func pruneOwnDeviceList(
 	return kept, hasLocal
 }
 
-// omemoPayload is what an OMEMO message with body text from from to to
-// encrypts: for OMEMO 2 an SCE envelope (XEP-0384 §5.5.1), for legacy
-// OMEMO the text itself.
-func omemoPayload(protocol omemolib.Protocol, text, from, to string) ([]byte, error) {
+// omemoPayload is what an OMEMO message from from to to encrypts: for
+// OMEMO 2 an SCE envelope holding content (XEP-0384 §5.5.1), for legacy
+// OMEMO its body alone.
+func omemoPayload(protocol omemolib.Protocol, content xmpp.EnvelopeContent, from, to string) ([]byte, error) {
 	if protocol == omemolib.ProtocolV1 {
-		return []byte(text), nil
+		return []byte(content.Body), nil
 	}
-	return xmpp.SealEnvelope(text, from, to)
+	return xmpp.SealEnvelope(content, from, to)
 }
 
-// omemoText is the text a decrypted OMEMO payload carries, "" for none:
-// OMEMO 2's is an SCE envelope, which has to agree with check (XEP-0384
-// §5.5.1), legacy OMEMO's the text itself.
-func omemoText(protocol omemolib.Protocol, payload []byte, check xmpp.EnvelopeCheck) (string, error) {
+// omemoContent is what a decrypted OMEMO payload carries, an empty body
+// for none: OMEMO 2's is an SCE envelope, which has to agree with check
+// (XEP-0384 §5.5.1), legacy OMEMO's the body itself, which leaves the
+// reply and correction it is to the stanza.
+func omemoContent(protocol omemolib.Protocol, payload []byte, check xmpp.EnvelopeCheck) (xmpp.EnvelopeContent, error) {
 	if protocol == omemolib.ProtocolV1 {
-		return string(payload), nil
+		return xmpp.EnvelopeContent{Body: string(payload)}, nil
 	}
 	return xmpp.OpenEnvelope(payload, check)
 }

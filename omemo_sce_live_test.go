@@ -13,9 +13,10 @@ import (
 	"github.com/jim-ww/kage/xmpp"
 )
 
-// TestOmemo2MessageIsEnvelope sends an OMEMO 2 message the way the daemon
-// does and reads it the way it does: what's encrypted is an SCE envelope
-// (XEP-0384 §5.5.1), and its body is what the receiver gets.
+// TestOmemo2MessageIsEnvelope sends OMEMO 2 messages the way the daemon
+// does and reads them the way it does: what's encrypted is an SCE envelope
+// (XEP-0384 §5.5.1), its body is what the receiver gets, and a correction
+// or reply is one by what the envelope says (XEP-0420 §7).
 func TestOmemo2MessageIsEnvelope(t *testing.T) {
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
@@ -44,7 +45,8 @@ func TestOmemo2MessageIsEnvelope(t *testing.T) {
 	a := &adapter{sessions: []*accountSession{alice}}
 
 	const text = "hello <in> an envelope & all"
-	if _, err := a.send(ctx, 0, "bob@localhost", text, ui.SendOptions{}); err != nil {
+	id, err := a.send(ctx, 0, "bob@localhost", text, ui.SendOptions{})
+	if err != nil {
 		t.Fatalf("send: %v", err)
 	}
 	got, err := receiveOneChatMessage(ctx, t, bob)
@@ -53,5 +55,32 @@ func TestOmemo2MessageIsEnvelope(t *testing.T) {
 	}
 	if got != text {
 		t.Errorf("bob got %q, want %q", got, text)
+	}
+
+	// A correction and a reply say what they are inside the envelope.
+	if _, err := a.send(ctx, 0, "bob@localhost", "corrected", ui.SendOptions{ReplaceID: id}); err != nil {
+		t.Fatalf("send correction: %v", err)
+	}
+	if got, err := receiveOneChatMessage(ctx, t, bob); err != nil || got != "corrected" {
+		t.Errorf("after the correction bob's last message is %q, %v; want corrected", got, err)
+	}
+	if _, err := a.send(ctx, 0, "bob@localhost", "an answer", ui.SendOptions{ReplyToID: id, QuotedBody: "corrected"}); err != nil {
+		t.Fatalf("send reply: %v", err)
+	}
+	if _, err := receiveOneChatMessage(ctx, t, bob); err != nil {
+		t.Fatalf("receive reply: %v", err)
+	}
+	rows, err := bob.db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: "bob@localhost", RosterJid: nullString("alice@localhost")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("bob has %d messages, want the corrected one and the reply", len(rows))
+	}
+	if !rows[0].Edited || rows[0].Body.String != "corrected" {
+		t.Errorf("first message = %q, edited %v; want corrected", rows[0].Body.String, rows[0].Edited)
+	}
+	if rows[1].Body.String != "an answer" || rows[1].Replytoidattr.String != id {
+		t.Errorf("reply = %q to %q; want an answer to %q", rows[1].Body.String, rows[1].Replytoidattr.String, id)
 	}
 }
