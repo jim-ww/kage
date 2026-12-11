@@ -2,23 +2,12 @@ package ui
 
 import (
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
-)
-
-// XEP-0393 (Message Styling) inline spans: *bold*, _emphasis_,
-// ~strikethrough~, `inline code`. Per the spec a marker only opens/closes a
-// span when it sits directly against non-whitespace on the inside, and
-// against whitespace/punctuation/a string edge on the outside - that's what
-// keeps "5 * 3 = 15" or "snake_case_name" from being misread as styling.
-var (
-	boldSpan   = regexp.MustCompile(`(^|[\s([{])\*(\S(?:[^*\n]*\S)?)\*($|[\s)\]}.,!?;:])`)
-	italicSpan = regexp.MustCompile(`(^|[\s([{])_(\S(?:[^_\n]*\S)?)_($|[\s)\]}.,!?;:])`)
-	strikeSpan = regexp.MustCompile(`(^|[\s([{])~(\S(?:[^~\n]*\S)?)~($|[\s)\]}.,!?;:])`)
-	codeSpan   = regexp.MustCompile("(^|[\\s([{])`(\\S(?:[^`\\n]*\\S)?)`($|[\\s)\\]}.,!?;:])")
 )
 
 var (
@@ -69,34 +58,34 @@ const formattedMax = 2048
 
 func formatMessageBody(content string) string {
 	content = termText(content)
-	content = urlPattern.ReplaceAllStringFunc(content, func(url string) string {
-		return urlStyle.Render(url)
+	return styleBody(content, styler{
+		text: func(s string) string {
+			return urlPattern.ReplaceAllStringFunc(s, func(url string) string { return urlStyle.Render(url) })
+		},
+		span: func(dir byte, inner string) string {
+			switch dir {
+			case '*':
+				return boldStyle.Render(inner)
+			case '_':
+				return italicStyle.Render(inner)
+			case '~':
+				return strikeStyle.Render(inner)
+			}
+			// No language tag on an inline span (unlike a block): let
+			// highlightCode guess from content.
+			if h, err := highlightCode("", inner); err == nil {
+				return h
+			}
+			return inner
+		},
+		pre: func(lang, code string) string {
+			if h, err := highlightCode(lang, code); err == nil {
+				return h
+			}
+			return code
+		},
+		quote: quotePrefix,
 	})
-	if !hasStylingMarkers(content) {
-		return content
-	}
-	content, fences := extractFenced(content, func(lang, code string) string {
-		highlighted, err := highlightCode(lang, code)
-		if err != nil {
-			return "```" + lang + "\n" + code + "\n```"
-		}
-		return highlighted
-	})
-	content, codes := extractSpan(content, codeSpan, func(s string) string {
-		// No language tag on an inline span (unlike a fenced block) - let
-		// highlightCode guess from content, same fallback chain as fences.
-		highlighted, err := highlightCode("", s)
-		if err != nil {
-			return s
-		}
-		return highlighted
-	})
-	content = applySpan(content, boldSpan, func(s string) string { return boldStyle.Render(s) })
-	content = applySpan(content, italicSpan, func(s string) string { return italicStyle.Render(s) })
-	content = applySpan(content, strikeSpan, func(s string) string { return strikeStyle.Render(s) })
-	content = restorePlaceholders(content, codes)
-	content = restorePlaceholders(content, fences)
-	return content
 }
 
 // StripMessageStyling removes XEP-0393 markup, leaving plain text - for
@@ -104,83 +93,147 @@ func formatMessageBody(content string) string {
 // last-message preview, reply/delete-confirmation hints (both via
 // MessagePreviewContent), and desktop notifications (notifyPreview).
 func StripMessageStyling(content string) string {
-	if !hasStylingMarkers(content) {
-		return content
-	}
-	content, fences := extractFenced(content, func(_, code string) string { return code })
-	content = applySpan(content, codeSpan, identitySpan)
-	content = applySpan(content, boldSpan, identitySpan)
-	content = applySpan(content, italicSpan, identitySpan)
-	content = applySpan(content, strikeSpan, identitySpan)
-	return restorePlaceholders(content, fences)
-}
-
-func identitySpan(s string) string { return s }
-
-func hasStylingMarkers(content string) bool {
-	return strings.ContainsAny(content, "*_~`")
-}
-
-// extractFenced pulls every ```lang ... ``` block out of content, replacing
-// each with a placeholder so later inline-span passes never scan (and
-// potentially corrupt) code content. render turns each block's language tag
-// and body into the replacement text stored for restorePlaceholders.
-func extractFenced(content string, render func(lang, code string) string) (string, []string) {
-	if !strings.Contains(content, "```") {
-		return content, nil
-	}
-	var extracted []string
-	replaced := fencedCodeBlock.ReplaceAllStringFunc(content, func(block string) string {
-		m := fencedCodeBlock.FindStringSubmatch(block)
-		lang, code := m[1], strings.TrimSpace(m[2])
-		extracted = append(extracted, render(lang, code))
-		return placeholder(len(extracted) - 1)
+	return styleBody(content, styler{
+		text:  func(s string) string { return s },
+		span:  func(_ byte, inner string) string { return inner },
+		pre:   func(_, code string) string { return code },
+		quote: quotePrefix,
 	})
-	return replaced, extracted
 }
 
-// extractSpan is applySpan, but defers rendering: each match is replaced
-// with a placeholder immediately (so it can't be re-matched by a later
-// span pass) and render(body) is stashed for restorePlaceholders.
-func extractSpan(content string, re *regexp.Regexp, render func(string) string) (string, []string) {
-	var extracted []string
-	replaced := applySpan(content, re, func(body string) string {
-		extracted = append(extracted, render(body))
-		return placeholder(len(extracted) - 1)
-	})
-	return replaced, extracted
+// quotePrefix marks every line of a rendered block quote with "> ".
+func quotePrefix(s string) string {
+	return "> " + strings.ReplaceAll(s, "\n", "\n> ")
 }
 
-// applySpan replaces every match of re (one of the *Span patterns above,
-// each shaped as leading-boundary/body/trailing-boundary) with the leading
-// boundary followed by render(body). The trailing boundary is deliberately
-// left unconsumed - re-scanning resumes right at it - so it can double as
-// the leading boundary for an immediately adjacent span ("*a* *b*"), which
-// a naive ReplaceAllStringFunc would miss since it consumes match text
-// left-to-right with no overlap.
-func applySpan(content string, re *regexp.Regexp, render func(string) string) string {
-	var b strings.Builder
-	rest := content
-	for {
-		loc := re.FindStringSubmatchIndex(rest)
-		if loc == nil {
-			b.WriteString(rest)
-			return b.String()
+// styler renders what styleBody finds in a message: plain text, a span's
+// already rendered inside (a preformatted span's literal text), a
+// preformatted block's code with the language its opening line names, and
+// a block quote's rendered child blocks.
+type styler struct {
+	text  func(string) string
+	span  func(dir byte, inner string) string
+	pre   func(lang, code string) string
+	quote func(string) string
+}
+
+// styleBody renders body's XEP-0393 (Message Styling) blocks and spans
+// with st.
+func styleBody(body string, st styler) string {
+	if !strings.ContainsAny(body, styleDirectives+">") {
+		return st.text(body)
+	}
+	return styleBlocks(strings.Split(body, "\n"), st)
+}
+
+// styleBlocks renders lines as blocks (§6.1): a quotation is the lines
+// starting with '>', its child blocks parsed from them with the '>' and
+// one whitespace character after it trimmed; a preformatted block runs
+// from a line starting with "```" to a line of only "```" or the end of
+// the parent block; every other line is a plain block of spans.
+func styleBlocks(lines []string, st styler) string {
+	var out []string
+	for i := 0; i < len(lines); {
+		switch line := lines[i]; {
+		case strings.HasPrefix(line, ">"):
+			var child []string
+			for ; i < len(lines) && strings.HasPrefix(lines[i], ">"); i++ {
+				l := lines[i][1:]
+				if r, size := utf8.DecodeRuneInString(l); unicode.IsSpace(r) {
+					l = l[size:]
+				}
+				child = append(child, l)
+			}
+			out = append(out, st.quote(styleBlocks(child, st)))
+		case strings.HasPrefix(line, "```"):
+			// The opening line names the language; text after that is
+			// the first line of code, as chat input is often typed
+			// without a newline after "```lang".
+			info := line[3:]
+			lang := fenceLang.FindString(info)
+			var code []string
+			if first := strings.TrimSpace(info[len(lang):]); first != "" {
+				code = append(code, first)
+			}
+			for i++; i < len(lines) && strings.TrimRight(lines[i], " \t\r") != "```"; i++ {
+				code = append(code, lines[i])
+			}
+			i++
+			out = append(out, st.pre(lang, strings.Join(code, "\n")))
+		default:
+			out = append(out, styleSpans(line, 0, st))
+			i++
 		}
-		b.WriteString(rest[:loc[0]])
-		b.WriteString(rest[loc[2]:loc[3]])
-		b.WriteString(render(rest[loc[4]:loc[5]]))
-		rest = rest[loc[6]:]
 	}
+	return strings.Join(out, "\n")
 }
 
-func placeholder(i int) string {
-	return "\x00" + strconv.Itoa(i) + "\x00"
+// fenceLang is the language a preformatted block's opening line starts
+// with.
+var fenceLang = regexp.MustCompile(`^[a-zA-Z0-9_+-]*`)
+
+// styleDirectives open and close spans (§6.2): strong, emphasis, strike
+// through and preformatted.
+const styleDirectives = "*_~`"
+
+// styleSpans renders the spans in s, a plain block or the inside of a span
+// opened by parent (0 for a block), as st does (§6.2). Spans match lazily
+// and can't cross lines; a preformatted span's inside is left as it is.
+func styleSpans(s string, parent byte, st styler) string {
+	var b strings.Builder
+	plain := 0
+	for i := 0; i < len(s); i++ {
+		dir := s[i]
+		if strings.IndexByte(styleDirectives, dir) < 0 || !spanOpens(s, i, parent) {
+			continue
+		}
+		j := spanClose(s, i)
+		if j < 0 {
+			continue
+		}
+		b.WriteString(st.text(s[plain:i]))
+		inner := s[i+1 : j]
+		if dir != '`' {
+			inner = styleSpans(inner, dir, st)
+		}
+		b.WriteString(st.span(dir, inner))
+		i, plain = j, j+1
+	}
+	b.WriteString(st.text(s[plain:]))
+	return b.String()
 }
 
-func restorePlaceholders(content string, values []string) string {
-	for i, v := range values {
-		content = strings.Replace(content, placeholder(i), v, 1)
+// spanOpens reports whether the directive at s[i] can open a span: at the
+// start of its parent block, after whitespace or after a different opening
+// directive, and not followed by whitespace.
+func spanOpens(s string, i int, parent byte) bool {
+	if i+1 >= len(s) {
+		return false
 	}
-	return content
+	if next, _ := utf8.DecodeRuneInString(s[i+1:]); unicode.IsSpace(next) {
+		return false
+	}
+	if i == 0 {
+		return parent != s[i]
+	}
+	prev, _ := utf8.DecodeLastRuneInString(s[:i])
+	return unicode.IsSpace(prev)
+}
+
+// spanClose is where the span opened at s[i] closes: the first same
+// directive not after whitespace with text other than it between, or -1.
+func spanClose(s string, i int) int {
+	dir := s[i]
+	for j := i + 2; j < len(s); j++ {
+		if s[j] != dir {
+			continue
+		}
+		if prev, _ := utf8.DecodeLastRuneInString(s[:j]); unicode.IsSpace(prev) {
+			continue
+		}
+		if strings.Trim(s[i+1:j], string(dir)) != "" {
+			return j
+		}
+	}
+	return -1
 }

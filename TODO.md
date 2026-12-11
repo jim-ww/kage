@@ -20,8 +20,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - XEP-0393:
   - <unstyled/> isn't honoured (§7)
   - block quotes aren't set apart from other text (§6.1.3)
-  - a preformatted block must start a line, and without a closing line runs to the end of its parent block, the message or a quote (§6.1.2)
-  - spans: matched lazily, so "*strong*plain*" is styled; an opening directive only at a block's start, after whitespace or after another opening directive, so "*_both_*" nests (§6.2)
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 
 ## Features

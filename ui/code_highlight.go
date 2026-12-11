@@ -2,7 +2,6 @@ package ui
 
 import (
 	"bytes"
-	"regexp"
 	"strings"
 
 	"github.com/alecthomas/chroma/v2"
@@ -10,14 +9,6 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
 )
-
-// fencedCodeBlock matches ```lang ... ``` blocks, capturing the (optional)
-// language tag and the code body. The tag isn't required to be on its own
-// line — chat input is often typed in one go without pausing for a newline
-// right after "```lang" — so the body is just whatever follows the tag up
-// to the closing fence. Used by extractFenced (message_styling.go), the
-// entry point for rendering or stripping fenced blocks.
-var fencedCodeBlock = regexp.MustCompile("(?s)```([a-zA-Z0-9_+-]*)(.*?)```")
 
 // highlightCode renders code as ANSI-colored text using chroma, guessing the
 // language from lang (a fenced-block tag) or, failing that, from the code
