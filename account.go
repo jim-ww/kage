@@ -507,6 +507,17 @@ func (s *accountSession) rosterName(bareJID string) string {
 	return bareJID
 }
 
+// seesOurPresence reports whether bareJID is subscribed to our presence
+// (subscription "from" or "both"): it already knows when we're online.
+func (s *accountSession) seesOurPresence(bareJID string) bool {
+	entries := s.roster.Load()
+	if entries == nil {
+		return false
+	}
+	subs := (*entries)[bareJID].Subs
+	return subs == "from" || subs == "both"
+}
+
 // inRoster reports whether bareJID has a roster entry, i.e. a chat row.
 func (s *accountSession) inRoster(bareJID string) bool {
 	entries := s.roster.Load()

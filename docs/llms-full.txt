@@ -312,6 +312,8 @@ Voice, video and screen sharing.
 
 Voice and video calls work with other XMPP clients that do calls (Conversations, Dino, Monal, ...). Everything for calls is in the call menu, [`ctrl+g`](https://jim-ww.github.io/kage/keys.html.md#call_menu) in a chat: call, answer, mute, camera, share your screen, hang up. While a call is up, a bar at the top shows it, with its keys.
 
+A call from someone who doesn't see your presence still rings, but they aren't told it's ringing, or that you're busy, so the call doesn't give away that you're online. They find out when you answer.
+
 ## Video
 
 The other side's video opens in a window of its own, played by `mpv`. Your camera is read with `ffmpeg`; [`calls.video_quality`](https://jim-ww.github.io/kage/config.html.md#calls.video_quality) sets how much bandwidth your video takes, and can also be changed from the call menu during a call.

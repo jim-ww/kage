@@ -655,8 +655,9 @@ func (c *callSession) jmiFromAllowed(ev xmpp.JingleMessageEvent) bool {
 }
 
 // handlePropose surfaces an incoming call to the TUI. It never auto-answers:
-// it only sends <ringing/> (so the caller sees us alerting) and waits for an
-// CallAnswer/CallReject action.
+// it only sends <ringing/> (so the caller sees us alerting), to a caller
+// who sees our presence anyway, and waits for a CallAnswer/CallReject
+// action.
 func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.JingleMessageEvent) {
 	client, err := s.liveClient()
 	if err != nil {
@@ -670,6 +671,11 @@ func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, acc
 	s.callMu.Lock()
 	if s.call != nil {
 		s.callMu.Unlock()
+		if !s.seesOurPresence(from) {
+			// No busy reply either: that too would say we're online.
+			broadcast(srv, ui.MissedCallMsg{AccountIdx: accountIdx, From: from, SID: ev.SID})
+			return
+		}
 		// Busy: decline, and tell our other devices (see
 		// rejectAndNotifyOwnDevices). The TUI shows it as missed.
 		if err := client.RejectCall(ctx, ev.From, ev.SID); err != nil {
@@ -699,8 +705,12 @@ func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, acc
 	s.call = c
 	s.callMu.Unlock()
 
-	if err := client.RingingCall(ctx, ev.From, ev.SID); err != nil {
-		slog.Warn("sending ringing", "sid", ev.SID, "err", err)
+	// Any answer tells the caller we're online (XEP-0353 §6), so one who
+	// can't see our presence gets none until the call is answered.
+	if s.seesOurPresence(from) {
+		if err := client.RingingCall(ctx, ev.From, ev.SID); err != nil {
+			slog.Warn("sending ringing", "sid", ev.SID, "err", err)
+		}
 	}
 	slog.Debug("incoming call proposed", "sid", ev.SID, "from", from, "accountIdx", accountIdx)
 	broadcast(srv, ui.IncomingCallMsg{

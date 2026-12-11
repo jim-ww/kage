@@ -86,3 +86,24 @@ func TestJingleOnlyFromSessionPeer(t *testing.T) {
 		})
 	}
 }
+
+func TestSeesOurPresence(t *testing.T) {
+	sess := &accountSession{}
+	if sess.seesOurPresence("bob@example.test") {
+		t.Fatal("sees our presence with no roster")
+	}
+	sess.roster.Store(&map[string]rosterEntry{
+		"from@example.test": {Subs: "from"},
+		"both@example.test": {Subs: "both"},
+		"to@example.test":   {Subs: "to"},
+		"none@example.test": {Subs: "none"},
+	})
+	for jid, want := range map[string]bool{
+		"from@example.test": true, "both@example.test": true,
+		"to@example.test": false, "none@example.test": false, "eve@example.test": false,
+	} {
+		if got := sess.seesOurPresence(jid); got != want {
+			t.Errorf("%s: %v, want %v", jid, got, want)
+		}
+	}
+}
