@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"mellium.im/xmlstream"
@@ -317,7 +319,15 @@ type RoomInfo struct {
 	// RetractMaxAge is how old a message the room still takes a
 	// retraction of (XEP-0424 §2), 0 for any.
 	RetractMaxAge time.Duration
+	// MaxReactions is how many reactions on a message the room takes of
+	// each occupant, 0 for any; AllowedReactions the only emoji it takes,
+	// nil for any (XEP-0444 §2.2).
+	MaxReactions     int
+	AllowedReactions []string
 }
+
+// IsZero reports whether i says nothing of its room.
+func (i RoomInfo) IsZero() bool { return reflect.DeepEqual(i, RoomInfo{}) }
 
 // Private reports whether OMEMO can be used in the room.
 func (i RoomInfo) Private() bool { return i.MembersOnly && i.NonAnonymous }
@@ -364,12 +374,25 @@ func roomInfoOf(info disco.Info) RoomInfo {
 	}
 	for i := range info.Form {
 		f := &info.Form[i]
-		if typ, _ := f.GetString("FORM_TYPE"); typ != retractNS {
-			continue
-		}
-		if v, ok := f.GetString("max-age"); ok {
-			if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
-				out.RetractMaxAge = time.Duration(secs) * time.Second
+		switch typ, _ := f.GetString("FORM_TYPE"); typ {
+		case retractNS:
+			if v, ok := f.GetString("max-age"); ok {
+				if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
+					out.RetractMaxAge = time.Duration(secs) * time.Second
+				}
+			}
+		case reactionRestrictionsNS:
+			if v, ok := f.Raw("max_reactions_per_user"); ok && len(v) > 0 {
+				if n, err := strconv.Atoi(strings.TrimSpace(v[0])); err == nil && n > 0 {
+					out.MaxReactions = n
+				}
+			}
+			if v, ok := f.Raw("allowlist"); ok {
+				for _, e := range v {
+					if e = strings.TrimSpace(e); e != "" && !slices.Contains(out.AllowedReactions, e) {
+						out.AllowedReactions = append(out.AllowedReactions, e)
+					}
+				}
 			}
 		}
 	}

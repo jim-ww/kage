@@ -80,6 +80,7 @@ var namespaceSpecs = map[string]string{
 	"urn:xmpp:openpgp:0:public-keys":            "0373",
 	"urn:xmpp:openpgp:im:0":                     "0374",
 	"urn:xmpp:reactions:0":                      "0444",
+	"urn:xmpp:reactions:0:restrictions":         "0444",
 	"urn:xmpp:receipts":                         "0184",
 	"urn:xmpp:reply:0":                          "0461",
 	"urn:xmpp:sid:0":                            "0359",

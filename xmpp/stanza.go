@@ -210,6 +210,10 @@ const retractNS = "urn:xmpp:message-retract:1"
 
 const replyNS = "urn:xmpp:reply:0"
 
+// reactionRestrictionsNS is the disco#info form saying which reactions an
+// entity takes (XEP-0444 §2.2).
+const reactionRestrictionsNS = "urn:xmpp:reactions:0:restrictions"
+
 // receiptsNS is XEP-0184's namespace.
 const receiptsNS = "urn:xmpp:receipts"
 

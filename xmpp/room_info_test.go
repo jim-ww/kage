@@ -2,6 +2,7 @@ package xmpp
 
 import (
 	"encoding/xml"
+	"slices"
 	"testing"
 	"time"
 
@@ -27,6 +28,32 @@ func TestRoomInfoRetractMaxAge(t *testing.T) {
 			}
 			if got := roomInfoOf(info).RetractMaxAge; got != tc.want {
 				t.Errorf("RetractMaxAge = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestRoomInfoReactionRestrictions checks which reactions a room takes is
+// read from its restrictions form (XEP-0444 §2.2).
+func TestRoomInfoReactionRestrictions(t *testing.T) {
+	for _, tc := range []struct {
+		name, forms string
+		max         int
+		allowed     []string
+	}{
+		{"none", ``, 0, nil},
+		{"restricted", `<x xmlns="jabber:x:data" type="result"><field var="FORM_TYPE" type="hidden"><value>urn:xmpp:reactions:0:restrictions</value></field><field var="max_reactions_per_user"><value>1</value></field><field var="allowlist"><value>💘</value><value>❤️</value><value>💜</value></field></x>`, 1, []string{"💘", "❤️", "💜"}},
+		{"another form's", `<x xmlns="jabber:x:data" type="result"><field var="FORM_TYPE" type="hidden"><value>http://jabber.org/protocol/muc#roominfo</value></field><field var="max_reactions_per_user"><value>1</value></field></x>`, 0, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var info disco.Info
+			raw := `<query xmlns="http://jabber.org/protocol/disco#info"><identity category="conference" type="text" name="Room"/>` + tc.forms + `</query>`
+			if err := xml.Unmarshal([]byte(raw), &info); err != nil {
+				t.Fatal(err)
+			}
+			got := roomInfoOf(info)
+			if got.MaxReactions != tc.max || !slices.Equal(got.AllowedReactions, tc.allowed) {
+				t.Errorf("MaxReactions %d, AllowedReactions %q; want %d, %q", got.MaxReactions, got.AllowedReactions, tc.max, tc.allowed)
 			}
 		})
 	}

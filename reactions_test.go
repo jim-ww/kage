@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -176,5 +177,18 @@ func TestRoomReactionsAcrossNickHandover(t *testing.T) {
 	}
 	if want := map[string]int{"👍": 1, "❤️": 1, "🎉": 1, "👀": 1}; !maps.Equal(got, want) {
 		t.Errorf("reactions = %v, want %v", got, want)
+	}
+}
+
+// TestRoomChatCarriesReactionLimits checks a room's chat says which
+// reactions the room takes, for the TUI to offer only those.
+func TestRoomChatCarriesReactionLimits(t *testing.T) {
+	s := roomSession(t)
+	s.updateRoom(testRoom, func(st *roomState) {
+		st.info.MaxReactions, st.info.AllowedReactions = 1, []string{"❤️", "💜"}
+	})
+	chat, _, _ := s.newRoomChat(context.Background(), testRoom)
+	if chat.MaxReactions != 1 || !slices.Equal(chat.AllowedReactions, []string{"❤️", "💜"}) {
+		t.Errorf("MaxReactions %d, AllowedReactions %q; want the room's", chat.MaxReactions, chat.AllowedReactions)
 	}
 }

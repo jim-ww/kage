@@ -300,6 +300,10 @@ type Chat struct {
 	// Private marks a room OMEMO can be used in: members-only, showing
 	// every member's real JID.
 	Private bool
+	// MaxReactions is how many reactions on a message the room takes of
+	// us, 0 for any; AllowedReactions the only emoji it takes, nil for any.
+	MaxReactions     int
+	AllowedReactions []string
 
 	// PrivateRoom marks a private chat with an occupant of that room
 	// (XEP-0045 §7.5), Address being their occupant JID room/nick.

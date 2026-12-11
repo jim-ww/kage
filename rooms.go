@@ -293,6 +293,7 @@ func applyRoomState(chat *ui.Chat, st roomState) {
 	chat.Nick, chat.Subject, chat.Joined, chat.JoinError = st.nick, st.subject, st.joined, st.joinErr
 	chat.Occupants = sortedOccupants(st.occupants)
 	chat.Private = st.info.Private()
+	chat.MaxReactions, chat.AllowedReactions = st.info.MaxReactions, st.info.AllowedReactions
 }
 
 func sortedOccupants(m map[string]ui.Occupant) []ui.Occupant {
@@ -346,7 +347,9 @@ func (s *accountSession) broadcastRoomState(srv *ipc.Server, accountIdx int, add
 			Occupants:  sortedOccupants(st.occupants),
 			Private:    st.info.Private(),
 			// What the room became decides what's sent to it.
-			EncryptionMode: s.roomEncryptionMode(context.Background(), addr),
+			EncryptionMode:   s.roomEncryptionMode(context.Background(), addr),
+			MaxReactions:     st.info.MaxReactions,
+			AllowedReactions: st.info.AllowedReactions,
 		})
 	})
 }
@@ -557,7 +560,7 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 			if !st.joined {
 				st.joined, st.joinErr = true, ""
 				waiters, st.waiters = st.waiters, nil
-				unknown = st.info == (xmpp.RoomInfo{})
+				unknown = st.info.IsZero()
 				catchUp = st.info.MAM
 				private = st.info.Private()
 			}
