@@ -79,3 +79,25 @@ func TestPutRequestHeaders(t *testing.T) {
 		t.Errorf("headers %v, length %d", req.Header, req.ContentLength)
 	}
 }
+
+// TestCheckSlotHTTPS checks a slot is used only over HTTPS (XEP-0363 §4).
+func TestCheckSlotHTTPS(t *testing.T) {
+	for _, tc := range []struct {
+		put, get string
+		ok       bool
+	}{
+		{"https://up.example/p", "https://up.example/g", true},
+		{"http://up.example/p", "https://up.example/g", false},
+		{"https://up.example/p", "http://up.example/g", false},
+		{"", "https://up.example/g", false},
+	} {
+		var slot upload.Slot
+		raw := `<slot xmlns="urn:xmpp:http:upload:0"><put url="` + tc.put + `"/><get url="` + tc.get + `"/></slot>`
+		if err := xml.Unmarshal([]byte(raw), &slot); err != nil {
+			t.Fatal(err)
+		}
+		if err := checkSlot(slot); (err == nil) != tc.ok {
+			t.Errorf("checkSlot(put %q, get %q) = %v", tc.put, tc.get, err)
+		}
+	}
+}

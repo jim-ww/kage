@@ -85,8 +85,8 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 	if err != nil {
 		return "", fmt.Errorf("requesting upload slot: %w", err)
 	}
-	if slot.PutURL == nil || slot.GetURL == nil {
-		return "", fmt.Errorf("upload service returned an incomplete slot")
+	if err := checkSlot(slot); err != nil {
+		return "", err
 	}
 	if onProgress != nil {
 		body = &progressReader{Reader: body, total: size, onProgress: onProgress}
@@ -105,6 +105,18 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 		return "", fmt.Errorf("upload failed: HTTP %d", resp.StatusCode)
 	}
 	return slot.GetURL.String(), nil
+}
+
+// checkSlot refuses a slot without both URLs, or either not HTTPS
+// (XEP-0363 §4): the file would cross the network readable.
+func checkSlot(slot upload.Slot) error {
+	if slot.PutURL == nil || slot.GetURL == nil {
+		return fmt.Errorf("upload service returned an incomplete slot")
+	}
+	if slot.PutURL.Scheme != "https" || slot.GetURL.Scheme != "https" {
+		return fmt.Errorf("upload service offered a slot not over HTTPS")
+	}
+	return nil
 }
 
 // putRequest is the HTTP PUT uploading size bytes of body to slot, with
