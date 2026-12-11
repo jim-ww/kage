@@ -556,17 +556,12 @@ func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Serve
 	}
 
 	c := s.currentCall()
-	if c == nil || c.sid != ev.SID {
+	if c == nil || c.sid != ev.SID || !c.jmiFromAllowed(ev) {
 		return
 	}
 
 	switch ev.Action {
 	case xmpp.JMIRinging:
-		// A callee gets its own <ringing/> back as a carbon (XEP-0280); it
-		// mustn't turn its ringing-local into ringing-remote.
-		if bareJID(ev.From) == s.account.JID {
-			return
-		}
 		c.mu.Lock()
 		// See ringingFrom.
 		alreadyTracked := false
@@ -594,7 +589,7 @@ func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Serve
 		// The callee picked a device; everything from here is addressed to
 		// that full JID, and we're the Jingle initiator.
 		c.mu.Lock()
-		if c.incoming || c.state == callNegotiating || c.state == callConnected {
+		if c.incoming || (c.state != callProposing && c.state != callRingingRemote) {
 			c.mu.Unlock()
 			return
 		}
@@ -635,6 +630,28 @@ func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Serve
 			c.end(ctx, "ended", "answered elsewhere")
 		}
 	}
+}
+
+// jmiFromAllowed is whether ev, about c's session, may come from where it
+// did. A caller hears only from the callee; a callee from the caller, and
+// from its own account's other devices (their answers, as carbons).
+func (c *callSession) jmiFromAllowed(ev xmpp.JingleMessageEvent) bool {
+	fromPeer := strings.EqualFold(bareJID(ev.From), c.peer)
+	fromOwn := strings.EqualFold(bareJID(ev.From), c.sess.account.JID)
+	if !c.incoming {
+		switch ev.Action {
+		case xmpp.JMIRinging, xmpp.JMIProceed, xmpp.JMIReject:
+			return fromPeer
+		}
+		return false
+	}
+	switch ev.Action {
+	case xmpp.JMIRetract:
+		return fromPeer
+	case xmpp.JMIReject, xmpp.JMIAccept, xmpp.JMIProceed:
+		return fromOwn
+	}
+	return false
 }
 
 // handlePropose surfaces an incoming call to the TUI. It never auto-answers:
@@ -697,7 +714,7 @@ func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, acc
 // handleJingle drives the XEP-0166 IQ half of the flow.
 func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.JingleEvent) {
 	c := s.currentCall()
-	if c == nil || c.sid != ev.Jingle.SID {
+	if c == nil || c.sid != ev.Jingle.SID || !c.jingleFromAllowed(ev.From) {
 		// A session-initiate with no matching propose is a caller that
 		// skipped XEP-0353 entirely - terminate rather than silently ignore.
 		if ev.Jingle.Action == xmpp.JingleActionSessionInitiate {
@@ -710,9 +727,6 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 
 	switch ev.Jingle.Action {
 	case xmpp.JingleActionSessionInitiate:
-		c.mu.Lock()
-		c.remoteJID = ev.From
-		c.mu.Unlock()
 		if err := c.acceptSession(ctx, ev.Jingle); err != nil {
 			slog.Warn("accepting jingle session", "sid", c.sid, "err", err)
 			c.end(ctx, "failed", err.Error())
@@ -756,6 +770,15 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 	case xmpp.JingleActionSessionTerminate:
 		c.end(ctx, "ended", terminateReason(ev.Jingle.Reason))
 	}
+}
+
+// jingleFromAllowed is whether a Jingle IQ of c's session may come from
+// from: only the peer device the session is with, the full JID that
+// proposed or proceeded.
+func (c *callSession) jingleFromAllowed(from string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.remoteJID != "" && c.remoteJID == from
 }
 
 func terminateReason(r *xmpp.JingleReason) string {
