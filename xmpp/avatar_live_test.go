@@ -43,6 +43,9 @@ func TestAvatarRemovalSeenByContact(t *testing.T) {
 	if err != nil || !ok || info.ID != id {
 		t.Fatalf("after publishing: info=%+v ok=%v err=%v, want id %s", info, ok, err, id)
 	}
+	if data, err := bob.FetchAvatarData(ctx, "alice@localhost", id); err != nil || !bytes.Equal(data, buf.Bytes()) {
+		t.Fatalf("fetching the data: %d bytes, err %v", len(data), err)
+	}
 
 	if err := alice.DeleteAvatar(ctx); err != nil {
 		t.Fatalf("delete: %v", err)

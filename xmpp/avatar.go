@@ -65,8 +65,23 @@ type metadataElem struct {
 	} `xml:"urn:xmpp:avatar:metadata info"`
 }
 
-type avatarDataElem struct {
-	Data string `xml:",chardata"`
+// avatarDataItems is a data node's items as fetched.
+type avatarDataItems struct {
+	Items []struct {
+		ID   string `xml:"id,attr"`
+		Data string `xml:"urn:xmpp:avatar:data data"`
+	} `xml:"items>item"`
+}
+
+// item is the data of the item id, which a server that doesn't select the
+// item asked for may have sent among others.
+func (r avatarDataItems) item(id string) (string, bool) {
+	for _, it := range r.Items {
+		if it.ID == id {
+			return it.Data, true
+		}
+	}
+	return "", false
 }
 
 // FetchAvatarMetadata reports which avatar peerJID currently publishes.
@@ -124,23 +139,25 @@ func (c *Client) FetchAvatarData(ctx context.Context, peerJID, id string) ([]byt
 		return nil, fmt.Errorf("parsing peer jid %q: %w", peerJID, err)
 	}
 
-	iter := pubsub.FetchIQ(ctx, stanza.IQ{To: peer}, c.session, pubsub.Query{Node: avatarDataNode, Item: id})
-	defer iter.Close()
-
-	if !iter.Next() {
-		if err := iter.Err(); err != nil {
-			return nil, fmt.Errorf("fetching avatar data %s from %s: %w", id, peerJID, err)
-		}
-		return nil, fmt.Errorf("no avatar data %s published by %s", id, peerJID)
+	// pubsub.Query.Item puts the id on <items/>, not on an <item/> in it.
+	query := xmlstream.Wrap(
+		xmlstream.Wrap(
+			xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Local: "item"}, Attr: []xml.Attr{{Name: xml.Name{Local: "id"}, Value: id}}}),
+			xml.StartElement{Name: xml.Name{Local: "items"}, Attr: []xml.Attr{{Name: xml.Name{Local: "node"}, Value: avatarDataNode}}},
+		),
+		xml.StartElement{Name: xml.Name{Space: pubsub.NS, Local: "pubsub"}},
+	)
+	var resp avatarDataItems
+	if err := c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.GetIQ, To: peer}, &resp); err != nil {
+		return nil, fmt.Errorf("fetching avatar data %s from %s: %w", id, peerJID, err)
 	}
-	_, r := iter.Item()
-	var payload avatarDataElem
-	if err := xml.NewTokenDecoder(r).Decode(&payload); err != nil {
-		return nil, fmt.Errorf("decoding avatar data from %s: %w", peerJID, err)
+	payload, ok := resp.item(id)
+	if !ok {
+		return nil, fmt.Errorf("no avatar data %s published by %s", id, peerJID)
 	}
 	// Servers and clients wrap base64 at various widths; the decoder wants
 	// it unbroken.
-	encoded := strings.Join(strings.Fields(payload.Data), "")
+	encoded := strings.Join(strings.Fields(payload), "")
 	if decodedLen := base64.StdEncoding.DecodedLen(len(encoded)); decodedLen > AvatarMaxBytes {
 		return nil, fmt.Errorf("avatar from %s is %d bytes, over the %d limit", peerJID, decodedLen, AvatarMaxBytes)
 	}

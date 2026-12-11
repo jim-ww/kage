@@ -105,23 +105,33 @@ func TestAvatarMetadataDecode(t *testing.T) {
 }
 
 // Publishers wrap the base64 payload at whatever width they like, and the
-// decoder rejects embedded newlines.
+// decoder rejects embedded newlines. A server not selecting the item asked
+// for may send others with it.
 func TestAvatarDataDecodeWrapped(t *testing.T) {
 	raw := []byte("some avatar bytes, pretend they're a png")
 	encoded := base64.StdEncoding.EncodeToString(raw)
 	wrapped := "\n      " + encoded[:8] + "\n      " + encoded[8:] + "\n    "
 
-	var payload avatarDataElem
-	doc := `<data xmlns="urn:xmpp:avatar:data">` + wrapped + `</data>`
-	if err := xml.Unmarshal([]byte(doc), &payload); err != nil {
+	var resp avatarDataItems
+	doc := `<pubsub xmlns="http://jabber.org/protocol/pubsub"><items node="urn:xmpp:avatar:data">` +
+		`<item id="old"><data xmlns="urn:xmpp:avatar:data">b2xk</data></item>` +
+		`<item id="new"><data xmlns="urn:xmpp:avatar:data">` + wrapped + `</data></item></items></pubsub>`
+	if err := xml.Unmarshal([]byte(doc), &resp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	got, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(payload.Data), ""))
+	payload, ok := resp.item("new")
+	if !ok {
+		t.Fatal("item new not found")
+	}
+	got, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(payload), ""))
 	if err != nil {
 		t.Fatalf("decoding unwrapped payload: %v", err)
 	}
 	if string(got) != string(raw) {
 		t.Errorf("got %q, wanted the original bytes back", got)
+	}
+	if _, ok := resp.item("gone"); ok {
+		t.Error("item gone found")
 	}
 }
 
