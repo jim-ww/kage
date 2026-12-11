@@ -586,3 +586,24 @@ func TestCorrectionNotAcrossRejoin(t *testing.T) {
 		t.Errorf("private history = %+v, want it untouched", priv)
 	}
 }
+
+// TestRoomRetractionOfCorrection checks a retraction naming a correction
+// by the room's stanza-id retracts the message it corrected (XEP-0424 §6).
+func TestRoomRetractionOfCorrection(t *testing.T) {
+	ctx := context.Background()
+	srv, _ := attachedClient(t)
+	s := roomSession(t)
+	assignsStanzaIDs(s)
+	bob := testRoom + "/bob"
+	for _, ev := range []xmpp.MessageEvent{
+		{ID: "a", Body: "hi", RoomStanzaID: "sa"},
+		{ID: "c", Body: "hello", ReplaceID: "a", RoomStanzaID: "sc"},
+		{ID: "r", RetractID: "sc", RoomStanzaID: "sr"},
+	} {
+		ev.From, ev.Groupchat, ev.SentAt = bob, true, time.Now()
+		handleIncomingMessage(ctx, srv, 0, s, ev)
+	}
+	if hist := roomHistory(t, s); len(hist) != 1 || !hist[0].Retracted {
+		t.Errorf("history = %+v, want bob's message retracted", hist)
+	}
+}

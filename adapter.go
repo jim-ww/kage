@@ -1273,13 +1273,13 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		return "", err
 	}
 
-	if opts.ReplaceID != "" && room {
-		// The room sends it back: applied already, and not decryptable by
-		// us, who sent it.
+	if opts.ReplaceID != "" {
+		// Applied already, when the room, a carbon or the archive brings it
+		// back, and not decryptable by us, who sent it.
 		if err := s.db.InsertAppliedCorrection(ctx, storage.InsertAppliedCorrectionParams{
-			AccountJid: s.account.JID, RosterJid: to, IDAttr: nullString(id),
+			AccountJid: s.account.JID, RosterJid: to, IDAttr: nullString(id), ReplaceID: nullString(opts.ReplaceID),
 		}); err != nil {
-			slog.Warn("recording our room correction", "err", err)
+			slog.Warn("recording our correction", "err", err)
 		}
 	}
 	if opts.ReplaceID != "" {

@@ -14,6 +14,7 @@ type Appliedcorrection struct {
 	Rosterjid  string         `db:"rosterjid"`
 	Idattr     sql.NullString `db:"idattr"`
 	Archiveid  sql.NullString `db:"archiveid"`
+	Replaceid  sql.NullString `db:"replaceid"`
 }
 
 type Callpeerfingerprint struct {

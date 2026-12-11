@@ -968,9 +968,21 @@ SELECT EXISTS (
 -- (stream resumption or a later MAM resync) can be recognized without
 -- re-running OMEMO decrypt against an already-consumed ratchet key - see
 -- appliedCorrections's doc comment in schema.sql.
-INSERT INTO appliedCorrections (accountJID, rosterJID, idAttr, archiveID)
-VALUES (sqlc.arg(account_jid), sqlc.arg(roster_jid), sqlc.narg(id_attr), sqlc.narg(archive_id))
+INSERT INTO appliedCorrections (accountJID, rosterJID, idAttr, archiveID, replaceID)
+VALUES (sqlc.arg(account_jid), sqlc.arg(roster_jid), sqlc.narg(id_attr), sqlc.narg(archive_id), sqlc.narg(replace_id))
 ON CONFLICT DO NOTHING;
+
+-- name: CorrectedByCorrection :one
+-- The message a correction stored as applied corrected, by the
+-- correction's id or archive id, a room's stanza-id: what a retraction
+-- naming the correction retracts (XEP-0424 6).
+SELECT replaceID
+FROM appliedCorrections
+WHERE accountJID = sqlc.arg(account_jid)
+	AND rosterJID = sqlc.arg(roster_jid)
+	AND (idAttr = sqlc.arg(ref) OR archiveID = sqlc.arg(ref))
+	AND replaceID IS NOT NULL
+LIMIT 1;
 
 -- name: CorrectionAppliedByIDAttr :one
 SELECT EXISTS (

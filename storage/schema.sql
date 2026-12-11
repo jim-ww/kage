@@ -96,7 +96,8 @@ CREATE TABLE IF NOT EXISTS appliedCorrections (
 	accountJID TEXT     NOT NULL,
 	rosterJID  TEXT     NOT NULL,
 	idAttr     TEXT,
-	archiveID  TEXT
+	archiveID  TEXT,
+	replaceID  TEXT -- idAttr of the message it corrected
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS appliedCorrectionsAccountRosterJIDIdAttr

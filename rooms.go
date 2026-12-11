@@ -870,6 +870,20 @@ func (s *accountSession) roomStanzaRef(ctx context.Context, room, id string) str
 	return ref.String
 }
 
+// correctedBy is the message the correction ref in chat corrected, ref
+// itself if it's no correction we applied: a retraction naming a
+// correction retracts the original, and with it every correction
+// (XEP-0424 §6).
+func (s *accountSession) correctedBy(ctx context.Context, chat, ref string) string {
+	id, err := s.db.CorrectedByCorrection(ctx, storage.CorrectedByCorrectionParams{
+		AccountJid: s.account.JID, RosterJid: chat, Ref: nullString(ref),
+	})
+	if err != nil || !id.Valid {
+		return ref
+	}
+	return id.String
+}
+
 // retractRef is what a retraction of our stored message id in chat to
 // names: in a room, the stanza-id it gave the message (XEP-0424 §4).
 func (s *accountSession) retractRef(ctx context.Context, to, id string) string {
@@ -1023,7 +1037,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	}
 
 	if ev.RetractID != "" {
-		target := s.roomTargetID(ctx, room, ev.RetractID)
+		target := s.roomTargetID(ctx, room, s.correctedBy(ctx, room, ev.RetractID))
 		if !s.roomSentBy(ctx, room, target, ev, own) {
 			slog.Warn("dropping a room retraction not from the message's sender", "room", room, "from", ev.From)
 			return nil, true
@@ -1116,6 +1130,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		if ev.ID != "" {
 			if err := s.db.InsertAppliedCorrection(ctx, storage.InsertAppliedCorrectionParams{
 				AccountJid: s.account.JID, RosterJid: room, IDAttr: nullString(ev.ID),
+				ArchiveID: nullString(ev.RoomStanzaID), ReplaceID: nullString(ev.ReplaceID),
 			}); err != nil {
 				slog.Warn("recording applied room correction", "err", err)
 			}
@@ -1462,6 +1477,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 		return true
 	}
 	if ev.RetractID != "" {
+		ev.RetractID = s.correctedBy(ctx, peer, ev.RetractID)
 		if !ev.Outgoing && !s.privateSentBy(ctx, peer, ev.RetractID) {
 			slog.Warn("dropping a private retraction not from the message's sender", "from", peer)
 			return true

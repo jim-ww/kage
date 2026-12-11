@@ -92,6 +92,32 @@ func (q *Queries) ConsumeOmemoPreKey(ctx context.Context, arg ConsumeOmemoPreKey
 	return i, err
 }
 
+const correctedByCorrection = `-- name: CorrectedByCorrection :one
+SELECT replaceID
+FROM appliedCorrections
+WHERE accountJID = ?1
+	AND rosterJID = ?2
+	AND (idAttr = ?3 OR archiveID = ?3)
+	AND replaceID IS NOT NULL
+LIMIT 1
+`
+
+type CorrectedByCorrectionParams struct {
+	AccountJid string         `db:"account_jid"`
+	RosterJid  string         `db:"roster_jid"`
+	Ref        sql.NullString `db:"ref"`
+}
+
+// The message a correction stored as applied corrected, by the
+// correction's id or archive id, a room's stanza-id: what a retraction
+// naming the correction retracts (XEP-0424 6).
+func (q *Queries) CorrectedByCorrection(ctx context.Context, arg CorrectedByCorrectionParams) (sql.NullString, error) {
+	row := q.db.QueryRowContext(ctx, correctedByCorrection, arg.AccountJid, arg.RosterJid, arg.Ref)
+	var replaceid sql.NullString
+	err := row.Scan(&replaceid)
+	return replaceid, err
+}
+
 const correctionAppliedByArchiveID = `-- name: CorrectionAppliedByArchiveID :one
 SELECT EXISTS (
 	SELECT 1 FROM appliedCorrections
@@ -1187,8 +1213,8 @@ func (q *Queries) HasVerifiedOmemoIdentity(ctx context.Context, arg HasVerifiedO
 }
 
 const insertAppliedCorrection = `-- name: InsertAppliedCorrection :exec
-INSERT INTO appliedCorrections (accountJID, rosterJID, idAttr, archiveID)
-VALUES (?1, ?2, ?3, ?4)
+INSERT INTO appliedCorrections (accountJID, rosterJID, idAttr, archiveID, replaceID)
+VALUES (?1, ?2, ?3, ?4, ?5)
 ON CONFLICT DO NOTHING
 `
 
@@ -1197,6 +1223,7 @@ type InsertAppliedCorrectionParams struct {
 	RosterJid  string         `db:"roster_jid"`
 	IDAttr     sql.NullString `db:"id_attr"`
 	ArchiveID  sql.NullString `db:"archive_id"`
+	ReplaceID  sql.NullString `db:"replace_id"`
 }
 
 // Records a XEP-0308 correction stanza's own idAttr/archiveID once its
@@ -1210,6 +1237,7 @@ func (q *Queries) InsertAppliedCorrection(ctx context.Context, arg InsertApplied
 		arg.RosterJid,
 		arg.IDAttr,
 		arg.ArchiveID,
+		arg.ReplaceID,
 	)
 	return err
 }

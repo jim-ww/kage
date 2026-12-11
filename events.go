@@ -61,6 +61,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 
 	if msgEv.RetractID != "" {
 		from := peer
+		msgEv.RetractID = s.correctedBy(ctx, from, msgEv.RetractID)
 		n, err := s.db.MarkMessageRetracted(ctx, storage.MarkMessageRetractedParams{
 			AccountJid: s.account.JID,
 			IDAttr:     nullString(msgEv.RetractID),
@@ -263,6 +264,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 				AccountJid: s.account.JID,
 				RosterJid:  from,
 				IDAttr:     nullString(msgEv.ID),
+				ReplaceID:  nullString(msgEv.ReplaceID),
 			}); err != nil {
 				slog.Warn("recording applied correction", "err", err)
 			}

@@ -99,3 +99,27 @@ func TestForeignChangesNotBroadcast(t *testing.T) {
 		}
 	}
 }
+
+// TestRetractionOfCorrection checks a retraction naming a correction
+// retracts the message it corrected (XEP-0424 §6).
+func TestRetractionOfCorrection(t *testing.T) {
+	ctx := context.Background()
+	_, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
+	if err != nil {
+		t.Fatalf("open storage: %v", err)
+	}
+	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q}
+	srv := ipc.NewServer()
+	for _, ev := range []xmpp.MessageEvent{
+		{ID: "his", Body: "what bob said"},
+		{ID: "c1", ReplaceID: "his", Body: "what bob meant"},
+		{ID: "r1", RetractID: "c1"},
+	} {
+		ev.From, ev.SentAt = "bob@example.com/pc", time.Now()
+		handleIncomingMessage(ctx, srv, 0, s, ev)
+	}
+	hist := loadHistory(ctx, s, "bob@example.com", "Bob")
+	if len(hist) != 1 || !hist[0].Retracted {
+		t.Errorf("history = %+v, want bob's message retracted", hist)
+	}
+}
