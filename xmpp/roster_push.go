@@ -26,6 +26,10 @@ type rosterPushItem struct {
 }
 
 type rosterPushQuery struct {
+	XMLName xml.Name
+	// Ver is the roster's version after this push or result (RFC 6121
+	// §2.6).
+	Ver   string           `xml:"ver,attr"`
 	Items []rosterPushItem `xml:"item"`
 }
 
@@ -67,6 +71,7 @@ func (c *Client) handleRosterPush(iq stanza.IQ, t xmlstream.TokenReadEncoder, st
 			Ask:          item.Ask == "subscribe",
 			Removed:      item.Subscription == "remove",
 			Groups:       item.Groups,
+			Ver:          q.Ver,
 		})
 	}
 	return nil

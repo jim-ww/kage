@@ -46,7 +46,7 @@ func TestRequestEndsWithStream(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := c.Roster(context.Background())
+		_, err := c.FetchRoster(context.Background(), "")
 		done <- err
 	}()
 

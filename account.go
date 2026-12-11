@@ -827,7 +827,7 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 
 	slog.Debug("fetching live roster", "jid", sess.account.JID)
 	start = time.Now()
-	contacts, err := client.Roster(ctx)
+	contacts, _, err := sess.fetchRoster(ctx, client)
 	if err != nil {
 		slog.Debug("roster fetch failed", "jid", sess.account.JID, "elapsed", time.Since(start), "err", err)
 		wg.Wait()
@@ -1836,6 +1836,9 @@ func (s *accountSession) approveAndReciprocate(ctx context.Context, peer string)
 // handleRosterPush applies an RFC 6121 §2.1.6 roster push - a roster change
 // this client didn't make - to the cache, storage and attached TUIs.
 func (s *accountSession) handleRosterPush(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.RosterPushEvent) {
+	// The version of the last push is the one to ask for next (RFC 6121
+	// §2.6.3), once it's applied.
+	defer s.storeRosterVersion(ctx, ev.Ver)
 	peer := bareJID(ev.JID)
 	if peer == s.account.JID {
 		return // our own bare JID is not a contact
@@ -1953,6 +1956,43 @@ func (s *accountSession) waitOmemoReady(ctx context.Context, d time.Duration) {
 	}
 }
 
+// fetchRoster is the account's roster from the server. With roster
+// versioning, only what changed since the version stored is asked for
+// (RFC 6121 §2.6): when the server says nothing did, it's the stored
+// roster, unchanged set, and changes come as pushes.
+func (s *accountSession) fetchRoster(ctx context.Context, client *xmpp.Client) (contacts []xmpp.Contact, unchanged bool, err error) {
+	ver, err := s.db.GetRosterVersion(ctx, s.account.JID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		slog.Warn("reading the stored roster version", "jid", s.account.JID, "err", err)
+	}
+	res, err := client.FetchRoster(ctx, ver)
+	if err != nil {
+		return nil, false, err
+	}
+	if res.Unchanged {
+		for jid, e := range derefRoster(s.roster.Load()) {
+			// Only the server's: local-only chats have no subscription.
+			if e.Subs != "" {
+				contacts = append(contacts, xmpp.Contact{JID: jid, Name: e.Name, Subscription: e.Subs, Ask: e.Ask})
+			}
+		}
+		return contacts, true, nil
+	}
+	s.storeRosterVersion(ctx, res.Ver)
+	return res.Contacts, false, nil
+}
+
+// storeRosterVersion keeps ver as the roster version to ask for next time,
+// unless the server keeps none.
+func (s *accountSession) storeRosterVersion(ctx context.Context, ver string) {
+	if ver == "" {
+		return
+	}
+	if err := s.db.UpsertRosterVersion(ctx, storage.UpsertRosterVersionParams{AccountJid: s.account.JID, Ver: ver}); err != nil {
+		slog.Warn("storing the roster version", "jid", s.account.JID, "err", err)
+	}
+}
+
 // refreshRoster re-fetches the roster on a reconnected stream, reconciling
 // the cache, storage and attached TUIs with the server, contacts it no longer
 // lists included (see staleRosterEntries).
@@ -1960,9 +2000,14 @@ func (s *accountSession) waitOmemoReady(ctx context.Context, d time.Duration) {
 // It's also what gets the new stream roster pushes at all: RFC 6121 only
 // sends them to resources that asked for the roster (§2.1.6, §2.2).
 func refreshRoster(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession, client *xmpp.Client) {
-	contacts, err := client.Roster(ctx)
+	contacts, unchanged, err := s.fetchRoster(ctx, client)
 	if err != nil {
 		slog.Warn("refreshing roster", "jid", s.account.JID, "err", err)
+		return
+	}
+	if unchanged {
+		// What changed comes as roster pushes.
+		slog.Debug("roster unchanged since last time", "jid", s.account.JID)
 		return
 	}
 	slog.Debug("roster refreshed", "jid", s.account.JID, "contacts", len(contacts))

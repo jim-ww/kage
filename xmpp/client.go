@@ -122,6 +122,7 @@ func Connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 		xmpp.BindResource(),
 		xmpp.StartTLS(tlsConfig),
 		xmpp.SASL("", password, sasl.ScramSha1Plus, sasl.ScramSha1, sasl.Plain),
+		roster.Versioning(),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("dialing %s: %w", j, err)
@@ -364,16 +365,43 @@ type Contact struct {
 	Ask bool
 }
 
-// Roster fetches the account's contact list from the server. Decoded here
+// RosterResult is the server's answer to a roster fetch.
+type RosterResult struct {
+	Contacts []Contact
+	// Ver is the roster's version (RFC 6121 §2.6), "" if the server
+	// keeps none.
+	Ver string
+	// Unchanged is set when the server sent no roster: the version asked
+	// for is current, any changes since come as roster pushes.
+	Unchanged bool
+}
+
+// RosterVersioned reports whether the server offers roster versioning
+// (RFC 6121 §2.6.1).
+func (c *Client) RosterVersioned() bool {
+	_, ok := c.session.Feature(roster.NSFeatures)
+	return ok
+}
+
+// FetchRoster fetches the account's contact list from the server: if it
+// does roster versioning, only what changed since version ver ("" for all
+// of it) - the changes come as pushes, and Unchanged is set. Decoded here
 // rather than through mellium's roster.Fetch for the same reason as roster
 // pushes (see rosterPushItem): its Item drops the ask attribute.
-func (c *Client) Roster(ctx context.Context) ([]Contact, error) {
+func (c *Client) FetchRoster(ctx context.Context, ver string) (RosterResult, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
 	var q rosterPushQuery
-	query := xmlstream.Wrap(nil, xml.StartElement{Name: rosterQueryName})
-	if err := c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.GetIQ}, &q); err != nil {
-		return nil, fmt.Errorf("fetching roster: %w", err)
+	start := xml.StartElement{Name: rosterQueryName}
+	// Never without the server's say-so (§2.6.2).
+	if c.RosterVersioned() {
+		start.Attr = []xml.Attr{{Name: xml.Name{Local: "ver"}, Value: ver}}
+	}
+	if err := c.session.UnmarshalIQElement(ctx, xmlstream.Wrap(nil, start), stanza.IQ{Type: stanza.GetIQ}, &q); err != nil {
+		return RosterResult{}, fmt.Errorf("fetching roster: %w", err)
+	}
+	if q.XMLName.Local == "" {
+		return RosterResult{Ver: ver, Unchanged: true}, nil
 	}
 	contacts := make([]Contact, 0, len(q.Items))
 	for _, item := range q.Items {
@@ -388,7 +416,7 @@ func (c *Client) Roster(ctx context.Context) ([]Contact, error) {
 			Ask:          item.Ask == "subscribe",
 		})
 	}
-	return contacts, nil
+	return RosterResult{Contacts: contacts, Ver: q.Ver}, nil
 }
 
 // SetRosterName sets addr's roster name, "" to clear it (RFC 6121).

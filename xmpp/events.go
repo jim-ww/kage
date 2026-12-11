@@ -135,6 +135,10 @@ type RosterPushEvent struct {
 
 	// Groups are the roster groups the item belongs to, if any.
 	Groups []string
+
+	// Ver is the roster's version after this push (RFC 6121 §2.6), ""
+	// if the server keeps none: the one to ask for next time.
+	Ver string
 }
 
 func (RosterPushEvent) isEvent() {}
