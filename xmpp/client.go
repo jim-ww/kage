@@ -309,11 +309,22 @@ func (c *Client) forwardEvents() {
 // Close ends the session, closing Events, and marks it closed on purpose.
 func (c *Client) Close() error {
 	c.closed.Store(true)
+	// Gracefully unavailable first (RFC 6121 §4.5.1): contacts and rooms
+	// get it as sent, not one the server makes up. Best-effort.
+	ctx, cancel := context.WithTimeout(context.Background(), closePresenceTimeout)
+	if err := c.session.Send(ctx, stanza.Presence{Type: stanza.UnavailablePresence}.Wrap(nil)); err != nil {
+		slog.Debug("sending unavailable presence before closing", "jid", c.JID.String(), "err", err)
+	}
+	cancel()
 	if err := c.session.Close(); err != nil {
 		return err
 	}
 	return c.session.Conn().Close()
 }
+
+// closePresenceTimeout bounds how long Close waits to send unavailable
+// presence on a stream that may be stuck.
+const closePresenceTimeout = 2 * time.Second
 
 // Closed reports whether Close was called on this client (as opposed to the
 // connection having dropped unexpectedly).
