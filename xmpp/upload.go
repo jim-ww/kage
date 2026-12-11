@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"mellium.im/xmpp/disco"
@@ -90,25 +91,10 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 	if onProgress != nil {
 		body = &progressReader{Reader: body, total: size, onProgress: onProgress}
 	}
-	req, err := slot.Put(ctx, body)
+	req, err := putRequest(ctx, slot, body, size, contentType)
 	if err != nil {
-		return "", fmt.Errorf("creating upload request: %w", err)
+		return "", err
 	}
-	if contentType != "" {
-		// slot.Put builds req.Header from slot.Header.Clone(); if the upload
-		// service's slot response had no <header/> elements (the common case
-		// — most services only send Authorization/Cookie when required),
-		// slot.Header is nil and Clone() returns nil too, so req.Header must
-		// be initialized before Set is called on it or this panics.
-		if req.Header == nil {
-			req.Header = make(http.Header)
-		}
-		req.Header.Set("Content-Type", contentType)
-	}
-	// NewRequest cannot infer a length from an *os.File. Supplying it avoids
-	// chunked transfer encoding, which a number of XEP-0363 services reject or
-	// wait on indefinitely.
-	req.ContentLength = size
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("uploading file: %w", err)
@@ -119,6 +105,33 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 		return "", fmt.Errorf("upload failed: HTTP %d", resp.StatusCode)
 	}
 	return slot.GetURL.String(), nil
+}
+
+// putRequest is the HTTP PUT uploading size bytes of body to slot, with
+// the headers it allows, newlines stripped (XEP-0363 §4).
+func putRequest(ctx context.Context, slot upload.Slot, body io.Reader, size int64, contentType string) (*http.Request, error) {
+	req, err := slot.Put(ctx, body)
+	if err != nil {
+		return nil, fmt.Errorf("creating upload request: %w", err)
+	}
+	// slot.Put leaves Header nil for a slot without <header/>s.
+	if req.Header == nil {
+		req.Header = make(http.Header)
+	}
+	noNewlines := strings.NewReplacer("\r", "", "\n", "")
+	for _, vs := range req.Header {
+		for i, v := range vs {
+			vs[i] = noNewlines.Replace(v)
+		}
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	// NewRequest cannot infer a length from an *os.File. Supplying it avoids
+	// chunked transfer encoding, which a number of XEP-0363 services reject or
+	// wait on indefinitely.
+	req.ContentLength = size
+	return req, nil
 }
 
 // uploadService returns the JID of the account domain's XEP-0363 HTTP upload

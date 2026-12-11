@@ -1,9 +1,14 @@
 package xmpp
 
 import (
+	"context"
+	"encoding/xml"
 	"io"
+	"slices"
 	"strings"
 	"testing"
+
+	"mellium.im/xmpp/upload"
 )
 
 func TestProgressReaderReportsCumulativeBytes(t *testing.T) {
@@ -45,5 +50,32 @@ func TestProgressReaderReportsCumulativeBytes(t *testing.T) {
 		if calls[i][0] < calls[i-1][0] {
 			t.Fatalf("sent went backwards: %v then %v", calls[i-1], calls[i])
 		}
+	}
+}
+
+// TestPutRequestHeaders checks the PUT carries the slot's allowed headers
+// with newlines stripped, in order, and no others (XEP-0363 §4).
+func TestPutRequestHeaders(t *testing.T) {
+	raw := `<slot xmlns="urn:xmpp:http:upload:0"><put url="https://up.example/put/a.jpg">` +
+		`<header name="Authorization">Basic
+ Zm9vOmJhcg==</header>` +
+		`<header name="Cookie">a=1</header><header name="cookie">b=2</header>` +
+		`<header name="X-Evil">1</header></put><get url="https://up.example/get/a.jpg"/></slot>`
+	var slot upload.Slot
+	if err := xml.Unmarshal([]byte(raw), &slot); err != nil {
+		t.Fatal(err)
+	}
+	req, err := putRequest(context.Background(), slot, strings.NewReader("abc"), 3, "image/jpeg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := req.Header.Get("Authorization"); got != "Basic Zm9vOmJhcg==" {
+		t.Errorf("Authorization = %q", got)
+	}
+	if got := req.Header.Values("Cookie"); !slices.Equal(got, []string{"a=1", "b=2"}) {
+		t.Errorf("Cookie = %q", got)
+	}
+	if req.Header.Get("X-Evil") != "" || req.Header.Get("Content-Type") != "image/jpeg" || req.ContentLength != 3 {
+		t.Errorf("headers %v, length %d", req.Header, req.ContentLength)
 	}
 }
