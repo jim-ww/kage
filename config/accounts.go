@@ -28,11 +28,12 @@ type Account struct {
 	// Password is the password itself, in plain text: prefer password_cmd
 	// or the keyring.
 	Password string `toml:"password,omitempty"`
-	// GPGKeyID is your own GPG key, decrypting messages sent to you in GPG
-	// chats.
+	// GPGKeyID is your own GPG key: messages in GPG chats are signed with
+	// it and encrypted to it too. It needs a User ID xmpp: and your
+	// address.
 	GPGKeyID string `toml:"gpg_key_id,omitempty"`
-	// GPGPeers maps contacts' JIDs to their GPG key fingerprints, for when
-	// the key they publish isn't the one to use.
+	// GPGPeers maps contacts' JIDs to the one GPG key fingerprint to
+	// encrypt to, instead of the keys they announce.
 	GPGPeers map[string]string `toml:"gpg_peers,omitempty"`
 	// OmemoPeers maps contacts' JIDs to the OMEMO version ("v1" or "v2")
 	// to use with them when a chat's version isn't picked.

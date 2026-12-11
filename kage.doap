@@ -340,7 +340,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0380.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.4.0</xmpp:version>
-        <xmpp:note>Every OMEMO message says so; a message encrypted with anything kage can't decrypt is shown as such, not by its fallback body.</xmpp:note>
+        <xmpp:note>Every OMEMO and OpenPGP message says so; a message encrypted with anything kage can't decrypt is shown as such, not by its fallback body.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

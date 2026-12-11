@@ -280,9 +280,11 @@ If messages from or to a device can't be decrypted, the session with it may be b
 
 ## GPG
 
-Instead of OMEMO, a chat can use GPG (XEP-0373), with your usual GPG keys. kage runs your system's `gpg`, so it uses your keyring and gpg-agent. Set your own key with [`accounts.gpg_key_id`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_key_id); your contact's is found from what they publish, or set with [`accounts.gpg_peers`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_peers). When the agent needs your passphrase, kage asks for it in the window.
+Instead of OMEMO, a chat can use GPG: OpenPGP for XMPP (XEP-0373, XEP-0374), with your usual GPG keys. kage runs your system's `gpg`, so it uses your keyring and gpg-agent. Set your own key with [`accounts.gpg_key_id`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_key_id). Contacts' clients only accept it with a User ID of your address, which you add with `gpg --quick-add-uid KEY xmpp:you@example.org`. When the agent needs your passphrase, kage asks for it in the window.
 
-GPG encrypts for one key, not per device, and few clients support it; it suits contacts who already use it. [`encryption.gpg_disabled`](https://jim-ww.github.io/kage/config.html.md#encryption.gpg_disabled) turns it off.
+Every message is signed with your key, and encrypted to every key your contact announces and to yours, so your other clients and your server's archive can be read too. Your contact's keys get messages by the same [`encryption.trust`](https://jim-ww.github.io/kage/config.html.md#encryption.trust) policy as OMEMO devices; [`accounts.gpg_peers`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_peers) pins one key instead. A message is shown only if it's signed by a key its sender announces, with a User ID of their address.
+
+GPG has no forward secrecy: whoever gets hold of a key later can read everything sent to it. Few clients support it; it suits contacts who already use it. [`encryption.gpg_disabled`](https://jim-ww.github.io/kage/config.html.md#encryption.gpg_disabled) turns it off.
 
 ## None
 
@@ -531,13 +533,13 @@ The password itself, in plain text: prefer password_cmd or the keyring.
 
 string
 
-Your own GPG key, decrypting messages sent to you in GPG chats.
+Your own GPG key: messages in GPG chats are signed with it and encrypted to it too. It needs a User ID xmpp: and your address.
 
 ### `gpg_peers`
 
 table of strings
 
-Maps contacts' JIDs to their GPG key fingerprints, for when the key they publish isn't the one to use.
+Maps contacts' JIDs to the one GPG key fingerprint to encrypt to, instead of the keys they announce.
 
 ### `omemo_peers`
 
@@ -755,7 +757,7 @@ Turns GPG encryption off entirely: gpg is never run, and chats can't pick it.
 
 string · default `"btbv"`
 
-Decides which of a contact's OMEMO devices messages are encrypted for: "blind" trusts every device; "btbv" (blind trust before verification) trusts new devices until you verify one of the contact's devices, then waits for you to approve each new one; "manual" waits for you to approve every new device. The same goes for your own other devices.
+Decides which of a contact's OMEMO devices and GPG keys messages are encrypted for: "blind" trusts every one; "btbv" (blind trust before verification) trusts new ones until you verify one of the contact's, then waits for you to approve each new one; "manual" waits for you to approve every new one. The same goes for your own other OMEMO devices.
 
 ## [calls]
 
@@ -982,7 +984,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0363](https://xmpp.org/extensions/xep-0363.html) HTTP File Upload | partial | Not audited yet. |
 | [XEP-0373](https://xmpp.org/extensions/xep-0373.html) OpenPGP for XMPP | partial | Not audited yet. Public key discovery over PEP; messages use the system gpg. |
 | [XEP-0374](https://xmpp.org/extensions/xep-0374.html) OpenPGP for XMPP Instant Messaging | partial | Not audited yet. |
-| [XEP-0380](https://xmpp.org/extensions/xep-0380.html) Explicit Message Encryption | complete (0.4.0) | Every OMEMO message says so; a message encrypted with anything kage can't decrypt is shown as such, not by its fallback body. |
+| [XEP-0380](https://xmpp.org/extensions/xep-0380.html) Explicit Message Encryption | complete (0.4.0) | Every OMEMO and OpenPGP message says so; a message encrypted with anything kage can't decrypt is shown as such, not by its fallback body. |
 | [XEP-0384](https://xmpp.org/extensions/xep-0384.html) OMEMO Encryption | complete (0.9.1) | urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl in chats; private rooms are encrypted with the legacy one, which every client in them speaks. |
 | [XEP-0393](https://xmpp.org/extensions/xep-0393.html) Message Styling | partial | Not audited yet. |
 | [XEP-0402](https://xmpp.org/extensions/xep-0402.html) PEP Native Bookmarks | partial | Not audited yet. |

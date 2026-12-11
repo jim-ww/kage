@@ -4,9 +4,11 @@ package main
 
 import (
 	"context"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/storage"
@@ -46,5 +48,135 @@ func TestGPGChatWithoutKeyRefusesToSend(t *testing.T) {
 	_, err := a.send(ctx, 0, peer, "secret", ui.SendOptions{})
 	if err == nil || !strings.Contains(err.Error(), "no OpenPGP key") {
 		t.Fatalf("send = %v, want refused for want of a key", err)
+	}
+}
+
+// genOpenPGPKey generates a key with User ID uid in the keyring at
+// GNUPGHOME, returning its fingerprint.
+func genOpenPGPKey(t *testing.T, uid string) string {
+	t.Helper()
+	if out, err := exec.Command("gpg", "--batch", "--passphrase", "", "--quick-gen-key", uid, "future-default", "default", "never").CombinedOutput(); err != nil {
+		t.Fatalf("gpg --quick-gen-key: %v\n%s", err, out)
+	}
+	out, err := exec.Command("gpg", "--batch", "--list-keys", "--with-colons", uid).Output()
+	if err != nil {
+		t.Fatalf("gpg --list-keys: %v", err)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if f := strings.Split(line, ":"); len(f) > 9 && f[0] == "fpr" {
+			return f[9]
+		}
+	}
+	t.Fatal("no fingerprint for the generated key")
+	return ""
+}
+
+// openPGPPair is alice and bob, each with a key of their own in one
+// keyring, announced, in a gpg chat with each other.
+func openPGPPair(ctx context.Context, t *testing.T) (a *adapter, alice, bob *accountSession) {
+	t.Helper()
+	t.Setenv("GNUPGHOME", t.TempDir())
+	t.Cleanup(func() { exec.Command("gpgconf", "--kill", "gpg-agent").Run() })
+	alice = newGPGTestSession(ctx, t, "alice@localhost", "alicepw", genOpenPGPKey(t, "xmpp:alice@localhost"))
+	bob = newGPGTestSession(ctx, t, "bob@localhost", "bobpw", genOpenPGPKey(t, "xmpp:bob@localhost"))
+	for _, s := range []*accountSession{alice, bob} {
+		publishOwnGPGKey(ctx, s)
+		t.Cleanup(func() {
+			if err := s.client.Load().WithdrawOpenPGPKey(context.Background(), s.account.GPGKeyID); err != nil {
+				t.Logf("withdrawing %s's key: %v", s.account.JID, err)
+			}
+		})
+	}
+	for _, c := range [][2]*accountSession{{alice, bob}, {bob, alice}} {
+		if err := c[0].db.SetChatEncryptionMode(ctx, storage.SetChatEncryptionModeParams{AccountJid: c[0].account.JID, RosterJid: c[1].account.JID, Mode: "gpg"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return &adapter{sessions: []*accountSession{alice, bob}, useGPG: true}, alice, bob
+}
+
+// TestOpenPGPMessages: messages, a reply and a correction go both ways
+// signed and encrypted, to keys found over PEP (XEP-0373, XEP-0374).
+func TestOpenPGPMessages(t *testing.T) {
+	ctx := context.Background()
+	a, alice, bob := openPGPPair(ctx, t)
+
+	id, err := a.send(ctx, 0, "bob@localhost", "hello bob", ui.SendOptions{})
+	if err != nil {
+		t.Fatalf("alice sending: %v", err)
+	}
+	if got := receiveNthChatMessage(ctx, t, bob, "alice@localhost", 1); got != "hello bob" {
+		t.Fatalf("bob got %q", got)
+	}
+	rows, _ := bob.db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: "bob@localhost", RosterJid: nullString("alice@localhost")})
+	if !rows[0].E2eencrypted || rows[0].E2eemethod.String != "gpg" {
+		t.Errorf("bob's row = %+v, want it encrypted with gpg", rows[0])
+	}
+
+	if _, err := a.send(ctx, 1, "alice@localhost", "hi alice", ui.SendOptions{ReplyToID: id, QuotedBody: "hello bob"}); err != nil {
+		t.Fatalf("bob replying: %v", err)
+	}
+	if got := receiveNthChatMessage(ctx, t, alice, "bob@localhost", 2); got != "hi alice" {
+		t.Fatalf("alice got %q", got)
+	}
+	rows, _ = alice.db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: "alice@localhost", RosterJid: nullString("bob@localhost")})
+	if last := rows[len(rows)-1]; last.Replytoidattr.String != id {
+		t.Errorf("alice's row replies to %q, want %q", last.Replytoidattr.String, id)
+	}
+
+	if _, err := a.send(ctx, 0, "bob@localhost", "hello, bob", ui.SendOptions{ReplaceID: id}); err != nil {
+		t.Fatalf("alice correcting: %v", err)
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		select {
+		case ev := <-bob.client.Load().Events():
+			dispatchEvent(ctx, nil, 0, bob, ev)
+		case <-time.After(time.Second):
+		}
+		rows, _ := bob.db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: "bob@localhost", RosterJid: nullString("alice@localhost")})
+		if len(rows) == 2 && rows[0].Body.String == "hello, bob" && rows[0].Edited {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("bob's rows = %+v, want the message corrected", rows)
+		}
+	}
+}
+
+// TestOpenPGPForgedAndBlocked: a message signed by a key its sender
+// doesn't announce isn't shown, nor one by a key the user blocked, and a
+// contact whose only key is blocked gets nothing (XEP-0373 §3.2, §9).
+func TestOpenPGPForgedAndBlocked(t *testing.T) {
+	ctx := context.Background()
+	a, alice, bob := openPGPPair(ctx, t)
+	mallory := genOpenPGPKey(t, "xmpp:mallory@localhost")
+
+	sealed, err := xmpp.SealSigncrypt(xmpp.EnvelopeContent{Body: "forged"}, "bob@localhost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct, err := alice.gpg.SignEncrypt(sealed, mallory, []string{bob.account.GPGKeyID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := alice.client.Load().Send(ctx, "bob@localhost", "", xmpp.SendOptions{OpenPGP: ct}); err != nil {
+		t.Fatal(err)
+	}
+	if got := receiveNthChatMessage(ctx, t, bob, "alice@localhost", 1); !strings.Contains(got, "doesn't announce") {
+		t.Fatalf("bob got %q, want it refused", got)
+	}
+
+	if _, err := bob.db.SetOpenPGPKeyTrust(ctx, storage.SetOpenPGPKeyTrustParams{AccountJid: "bob@localhost", Jid: "alice@localhost", Fingerprint: alice.account.GPGKeyID, Trust: openPGPBlocked}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.send(ctx, 0, "bob@localhost", "blocked", ui.SendOptions{}); err != nil {
+		t.Fatalf("alice sending: %v", err)
+	}
+	if got := receiveNthChatMessage(ctx, t, bob, "alice@localhost", 2); !strings.Contains(got, "which you blocked") {
+		t.Fatalf("bob got %q, want it refused", got)
+	}
+	if _, err := a.send(ctx, 1, "alice@localhost", "to nobody", ui.SendOptions{}); err == nil || !strings.Contains(err.Error(), "no OpenPGP key") {
+		t.Fatalf("bob sending to alice's blocked key: %v, want refused", err)
 	}
 }

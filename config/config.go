@@ -176,12 +176,12 @@ type EncryptionConfig struct {
 	// GPGDisabled turns GPG encryption off entirely: gpg is never run,
 	// and chats can't pick it.
 	GPGDisabled bool `toml:"gpg_disabled,omitempty"`
-	// Trust decides which of a contact's OMEMO devices messages are
-	// encrypted for: "blind" trusts every device; "btbv" (blind trust
-	// before verification) trusts new devices until you verify one of the
-	// contact's devices, then waits for you to approve each new one;
-	// "manual" waits for you to approve every new device. The same goes
-	// for your own other devices.
+	// Trust decides which of a contact's OMEMO devices and GPG keys
+	// messages are encrypted for: "blind" trusts every one; "btbv" (blind
+	// trust before verification) trusts new ones until you verify one of
+	// the contact's, then waits for you to approve each new one; "manual"
+	// waits for you to approve every new one. The same goes for your own
+	// other OMEMO devices.
 	Trust string `toml:"trust,omitempty"`
 }
 

@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/gpg"
 	"github.com/jim-ww/kage/storage"
+	"github.com/jim-ww/kage/xmpp"
 )
 
 func TestGPGPendingPromptsOncePerInterval(t *testing.T) {
@@ -28,29 +30,34 @@ func TestGPGPendingPromptsOncePerInterval(t *testing.T) {
 	}
 }
 
-// TestRetryGPGDecrypt checks messages that decrypt now are stored and
-// leave the list, and the rest stay for the next retry.
+// TestRetryGPGDecrypt checks messages that are read now are stored and
+// leave the list, those refused too, with why, and the rest stay for the
+// next retry.
 func TestRetryGPGDecrypt(t *testing.T) {
 	s := &accountSession{account: config.Account{JID: "alice@example.test"}}
-	s.gpgPending.add(gpgPendingMsg{storeID: 1, from: "bob@example.test", armored: "ok"}, time.Now())
-	s.gpgPending.add(gpgPendingMsg{storeID: 2, from: "bob@example.test", armored: "locked"}, time.Now())
-	decrypt := func(ct, _ string) (string, error) {
-		if ct == "locked" {
-			return "", errors.New("gpg decrypt: public key decryption failed: Operation cancelled")
-		}
-		return "hello", nil
+	for i, data := range []string{"ok", "locked", "forged"} {
+		s.gpgPending.add(gpgPendingMsg{storeID: int64(i + 1), from: "bob@example.test", msg: openPGPMessage{data: []byte(data)}}, time.Now())
 	}
-	var updated []int64
+	read := func(_ context.Context, m openPGPMessage) (xmpp.EnvelopeContent, error) {
+		switch string(m.data) {
+		case "locked":
+			return xmpp.EnvelopeContent{}, errors.New("gpg decrypt: public key decryption failed: Operation cancelled")
+		case "forged":
+			return xmpp.EnvelopeContent{}, errors.New("signed by key X, which bob@example.test doesn't announce")
+		}
+		return xmpp.EnvelopeContent{Body: "hello"}, nil
+	}
+	updated := map[int64]string{}
 	update := func(_ context.Context, p storage.UpdateMessageBodyByRowIDParams) error {
-		updated = append(updated, p.ID)
+		updated[p.ID] = p.Body.String
 		return nil
 	}
-	err := retryGPGDecrypt(context.Background(), nil, 0, s, decrypt, update)
+	err := retryGPGDecrypt(context.Background(), nil, 0, s, read, update)
 	if err == nil || !gpg.IsLocked(err) {
 		t.Fatalf("err = %v, want the locked message's error", err)
 	}
-	if len(updated) != 1 || updated[0] != 1 {
-		t.Fatalf("updated %v, want [1]", updated)
+	if len(updated) != 2 || updated[1] != "hello" || !strings.Contains(updated[3], "doesn't announce") {
+		t.Fatalf("updated %v, want 1 read and 3 refused", updated)
 	}
 	left := s.gpgPending.take()
 	if len(left) != 1 || left[0].storeID != 2 {

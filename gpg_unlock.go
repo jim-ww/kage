@@ -7,9 +7,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jim-ww/kage/crypto/gpg"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
+	"github.com/jim-ww/kage/xmpp"
 )
 
 // gpgLockedPromptInterval is how often a TUI is asked again to unlock a key
@@ -22,7 +24,7 @@ const gpgLockedPromptInterval = time.Minute
 type gpgPendingMsg struct {
 	storeID int64
 	from    string // bare JID (chat)
-	armored string
+	msg     openPGPMessage
 }
 
 // gpgPending is an account's gpgPendingMsgs.
@@ -76,23 +78,31 @@ func (a *adapter) RetryGPGDecrypt(accountIdx int) error {
 	if err != nil {
 		return err
 	}
-	return retryGPGDecrypt(context.Background(), a.srv, accountIdx, s, s.gpg.Decrypt, s.db.UpdateMessageBodyByRowID)
+	read := func(ctx context.Context, m openPGPMessage) (xmpp.EnvelopeContent, error) {
+		return readOpenPGP(ctx, s, m)
+	}
+	return retryGPGDecrypt(context.Background(), a.srv, accountIdx, s, read, s.db.UpdateMessageBodyByRowID)
 }
 
+// retryGPGDecrypt reads the pending messages with read. One that turns out
+// to be a reply or a correction is shown as a message of its own.
 func retryGPGDecrypt(
 	ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession,
-	decrypt func(ciphertext, sender string) (string, error),
+	read func(context.Context, openPGPMessage) (xmpp.EnvelopeContent, error),
 	update func(context.Context, storage.UpdateMessageBodyByRowIDParams) error,
 ) error {
 	var still []gpgPendingMsg
 	var lastErr error
 	for _, p := range s.gpgPending.take() {
-		pt, err := decrypt(p.armored, "")
-		if err != nil {
+		content, err := read(ctx, p.msg)
+		if gpg.IsLocked(err) {
 			still, lastErr = append(still, p), err
 			continue
 		}
-		body := stripMediaThumbnail(stripReplyQuote(pt))
+		body := stripMediaThumbnail(stripReplyQuote(content.Body))
+		if err != nil {
+			body = "[message could not be decrypted: " + err.Error() + "]"
+		}
 		sealed, encrypted := encryptForStorage(s, body)
 		if err := update(ctx, storage.UpdateMessageBodyByRowIDParams{ID: p.storeID, Body: sealed, Encrypted: encrypted}); err != nil {
 			slog.Warn("storing decrypted gpg message", "jid", s.account.JID, "store_id", p.storeID, "err", err)

@@ -126,14 +126,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS purgedMessagesAccountArchiveID
 	ON purgedMessages (accountJID, archiveID)
 	WHERE archiveID IS NOT NULL;
 
--- XEP-0373: caches a peer's OpenPGP key fingerprint, discovered from their
--- PEP node, so we don't have to query it again on every send.
-CREATE TABLE IF NOT EXISTS pgpPeerKeys (
-	accountJID  TEXT NOT NULL,
-	jid         TEXT NOT NULL,
-	fingerprint TEXT NOT NULL,
+-- XEP-0373: the OpenPGP keys a JID has announced, imported into the gpg
+-- keyring, with the user's trust in each. A key no longer announced is
+-- kept, for its trust and to verify what it signed.
+DROP TABLE IF EXISTS pgpPeerKeys;
+CREATE TABLE IF NOT EXISTS openpgpKeys (
+	accountJID  TEXT    NOT NULL,
+	jid         TEXT    NOT NULL,
+	fingerprint TEXT    NOT NULL,
+	announced   BOOLEAN NOT NULL DEFAULT TRUE,
+	trust       TEXT    NOT NULL DEFAULT 'undecided', -- "undecided" | "trusted" | "verified" | "blocked"
 
-	PRIMARY KEY (accountJID, jid)
+	PRIMARY KEY (accountJID, jid, fingerprint)
 ) WITHOUT ROWID;
 
 -- Trust-on-first-use cache of a call peer's DTLS-SRTP certificate

@@ -115,6 +115,9 @@ func outboxRowToMessage(row storage.Outbox, localKey []byte) ui.Message {
 // publishOwnGPGKey publishes our public key over PEP (XEP-0373) for contacts
 // to find. Best-effort; they can still configure gpg_peers.
 func publishOwnGPGKey(ctx context.Context, s *accountSession) {
+	if err := checkOwnOpenPGPKey(s); err != nil {
+		slog.Warn("own gpg key", "jid", s.account.JID, "err", err)
+	}
 	keyData, err := s.gpg.Export(s.account.GPGKeyID)
 	if err != nil {
 		slog.Warn("exporting own gpg key", "err", err)
@@ -414,51 +417,6 @@ func resolveOmemoManagerForMode(ctx context.Context, s *accountSession, mode, pe
 		protocol = resolveOmemoProtocol(ctx, s, peerJID)
 	}
 	return protocol, s.omemoManagerFor(protocol)
-}
-
-// resolvePeerKey is peerJID's GPG key fingerprint, "" if none: gpg_peers,
-// else the cached one, else found over PEP (XEP-0373) and cached.
-func resolvePeerKey(ctx context.Context, s *accountSession, peerJID string) string {
-	if key := s.account.GPGPeers[peerJID]; key != "" {
-		return key
-	}
-
-	if fpr, err := s.db.GetPGPPeerKey(ctx, storage.GetPGPPeerKeyParams{AccountJid: s.account.JID, Jid: peerJID}); err == nil && fpr != "" {
-		return fpr
-	}
-
-	fpr, err := discoverPeerKey(ctx, s, peerJID)
-	if err != nil {
-		slog.Info("no gpg key found", "peer", peerJID, "err", err)
-		return ""
-	}
-	if err := s.db.UpsertPGPPeerKey(ctx, storage.UpsertPGPPeerKeyParams{AccountJid: s.account.JID, Jid: peerJID, Fingerprint: fpr}); err != nil {
-		slog.Warn("caching discovered gpg key", "peer", peerJID, "err", err)
-	}
-	return fpr
-}
-
-// discoverPeerKey fetches peerJID's most-recently-published OpenPGP key via
-// their PEP nodes (XEP-0373) and imports it into the local keyring.
-func discoverPeerKey(ctx context.Context, s *accountSession, peerJID string) (string, error) {
-	client := s.client.Load()
-	keys, err := client.FetchOpenPGPKeyMetadata(ctx, peerJID)
-	if err != nil {
-		return "", err
-	}
-	if len(keys) == 0 {
-		return "", fmt.Errorf("no key published")
-	}
-	fpr := keys[0].Fingerprint
-
-	keyData, err := client.FetchOpenPGPKey(ctx, peerJID, fpr)
-	if err != nil {
-		return "", err
-	}
-	if err := s.gpg.Import(keyData, fpr); err != nil {
-		return "", err
-	}
-	return fpr, nil
 }
 
 // rotateOutOfRangeDeviceID re-numbers the account's OMEMO device if its ID

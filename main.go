@@ -107,14 +107,15 @@ func primeGPGAgent(ctx context.Context, queries *storage.Queries, accounts []con
 		if used, err := queries.HasGPGChat(ctx, acct.JID); err != nil || !used {
 			continue
 		}
-		slog.Debug("primeGPGAgent: encrypting probe", "jid", acct.JID, "key", acct.GPGKeyID)
+		slog.Debug("primeGPGAgent: signing probe", "jid", acct.JID, "key", acct.GPGKeyID)
 		start := time.Now()
-		ct, err := e.Encrypt("kage startup probe", acct.GPGKeyID)
+		ct, err := e.SignEncrypt([]byte("kage startup probe"), acct.GPGKeyID, nil)
 		if err != nil {
-			slog.Warn("primeGPGAgent: encrypt failed", "jid", acct.JID, "elapsed", time.Since(start), "err", err)
+			slog.Warn("primeGPGAgent: sign failed", "jid", acct.JID, "elapsed", time.Since(start), "err", err)
+			fmt.Fprintf(os.Stderr, "warning: unlocking gpg key for %s: %v\n", acct.JID, err)
 			continue
 		}
-		if _, err := e.Decrypt(ct, ""); err != nil {
+		if _, err := e.DecryptVerify(ct); err != nil {
 			slog.Warn("primeGPGAgent: decrypt failed", "jid", acct.JID, "elapsed", time.Since(start), "err", err)
 			fmt.Fprintf(os.Stderr, "warning: unlocking gpg key for %s: %v\n", acct.JID, err)
 		} else {

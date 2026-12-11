@@ -533,18 +533,34 @@ VALUES (?, ?)
 ON CONFLICT(jid, feat) DO NOTHING;
 
 
--- name: UpsertPGPPeerKey :exec
-INSERT INTO pgpPeerKeys (accountJID, jid, fingerprint)
-VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(fingerprint))
-ON CONFLICT (accountJID, jid) DO UPDATE
-SET fingerprint = excluded.fingerprint;
+-- name: ListOpenPGPKeys :many
+SELECT fingerprint, announced, trust
+FROM openpgpKeys
+WHERE accountJID = sqlc.arg(account_jid)
+	AND jid = sqlc.arg(jid)
+ORDER BY announced DESC, fingerprint;
 
 
--- name: GetPGPPeerKey :one
-SELECT fingerprint
-FROM pgpPeerKeys
+-- name: UnannounceOpenPGPKeys :exec
+UPDATE openpgpKeys
+SET announced = FALSE
 WHERE accountJID = sqlc.arg(account_jid)
 	AND jid = sqlc.arg(jid);
+
+
+-- name: AnnounceOpenPGPKey :exec
+INSERT INTO openpgpKeys (accountJID, jid, fingerprint)
+VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(fingerprint))
+ON CONFLICT (accountJID, jid, fingerprint) DO UPDATE
+SET announced = TRUE;
+
+
+-- name: SetOpenPGPKeyTrust :execrows
+UPDATE openpgpKeys
+SET trust = sqlc.arg(trust)
+WHERE accountJID = sqlc.arg(account_jid)
+	AND jid = sqlc.arg(jid)
+	AND fingerprint = sqlc.arg(fingerprint);
 
 
 -- name: UpsertCallPeerFingerprint :exec

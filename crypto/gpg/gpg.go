@@ -1,5 +1,6 @@
-// Package gpg implements crypto.Encrypter by shelling out to the system gpg
-// binary, reusing the user's existing keyring and gpg-agent for passphrases.
+// Package gpg shells out to the system gpg binary for OpenPGP for XMPP
+// (XEP-0373), reusing the user's existing keyring and gpg-agent for
+// passphrases.
 package gpg
 
 import (
@@ -16,54 +17,17 @@ import (
 	"time"
 )
 
-// Armor is the marker gpg puts at the start of an ASCII-armored message,
-// used to sniff whether an incoming message body is GPG ciphertext.
-const Armor = "-----BEGIN PGP MESSAGE-----"
-
-// Looks reports whether body appears to be an ASCII-armored PGP message.
-func Looks(body string) bool {
-	return strings.Contains(body, Armor)
-}
-
-// Encrypter shells out to gpg for encryption/decryption.
+// Encrypter shells out to gpg for signing, encryption and decryption.
 type Encrypter struct {
 	// Timeout bounds each gpg invocation. Defaults to 10s if zero.
 	Timeout time.Duration
 }
-
-// Name returns the encrypter identifier.
-func (Encrypter) Name() string { return "gpg" }
 
 func (e Encrypter) timeout() time.Duration {
 	if e.Timeout > 0 {
 		return e.Timeout
 	}
 	return 10 * time.Second
-}
-
-// Encrypt armors and encrypts plaintext to recipientKeyID using the local
-// keyring (gpg --encrypt -r <keyID>).
-func (e Encrypter) Encrypt(plaintext string, recipientKeyID string) (string, error) {
-	if recipientKeyID == "" {
-		return "", fmt.Errorf("gpg: no recipient key id configured")
-	}
-	out, err := e.run([]byte(plaintext), "--batch", "--yes", "--armor", "--trust-model", "always", "--encrypt", "-r", recipientKeyID)
-	if err != nil {
-		return "", fmt.Errorf("gpg encrypt: %w", err)
-	}
-	return string(out), nil
-}
-
-// Decrypt decrypts an ASCII-armored ciphertext with the local keyring/agent.
-// senderKeyID is currently unused (gpg determines the right secret key from
-// the message's recipient list itself) but kept for interface symmetry with
-// future Encrypter implementations that need it.
-func (e Encrypter) Decrypt(ciphertext string, _ string) (string, error) {
-	out, err := e.run([]byte(ciphertext), "--batch", "--yes", "--decrypt")
-	if err != nil {
-		return "", fmt.Errorf("gpg decrypt: %w", err)
-	}
-	return string(out), nil
 }
 
 // ErrNotSigned is a message that isn't signed, or isn't encrypted, where
@@ -378,6 +342,19 @@ func (e Encrypter) runStatus(stdin []byte, args ...string) ([]byte, []string, er
 // decryption failed" (no pinentry it could show, a cancelled one, ...).
 func IsLocked(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "public key decryption failed")
+}
+
+// IsSignLocked reports whether err, from SignEncrypt, is gpg-agent failing
+// to unlock our secret key (no pinentry it could show, a cancelled one,
+// ...) rather than the key missing or unusable.
+func IsSignLocked(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "signing failed: ") &&
+		!strings.Contains(msg, "signing failed: No secret key") &&
+		!strings.Contains(msg, "signing failed: Unusable secret key")
 }
 
 // UnlockCommand signs a probe with keyID, for gpg-agent to ask for its

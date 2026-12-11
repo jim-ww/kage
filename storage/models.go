@@ -207,6 +207,14 @@ type Omemotrust struct {
 	State       int64  `db:"state"`
 }
 
+type Openpgpkey struct {
+	Accountjid  string `db:"accountjid"`
+	Jid         string `db:"jid"`
+	Fingerprint string `db:"fingerprint"`
+	Announced   bool   `db:"announced"`
+	Trust       string `db:"trust"`
+}
+
 type Outbox struct {
 	ID               int64          `db:"id"`
 	Accountjid       string         `db:"accountjid"`
@@ -226,12 +234,6 @@ type Outbox struct {
 	Createdat        int64          `db:"createdat"`
 	Failed           bool           `db:"failed"`
 	Errortext        sql.NullString `db:"errortext"`
-}
-
-type Pgppeerkey struct {
-	Accountjid  string `db:"accountjid"`
-	Jid         string `db:"jid"`
-	Fingerprint string `db:"fingerprint"`
 }
 
 type Purgedmessage struct {

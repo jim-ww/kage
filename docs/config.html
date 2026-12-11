@@ -123,14 +123,15 @@ or the keyring.
 </div>
 <div class="opt" id="accounts.gpg_key_id">
 <div class="opt-head"><a href="#accounts.gpg_key_id">gpg_key_id</a><span class="meta">string</span></div>
-<p>Your own GPG key, decrypting messages sent to you in GPG
-chats.
+<p>Your own GPG key: messages in GPG chats are signed with
+it and encrypted to it too. It needs a User ID xmpp: and your
+address.
 
 </div>
 <div class="opt" id="accounts.gpg_peers">
 <div class="opt-head"><a href="#accounts.gpg_peers">gpg_peers</a><span class="meta">table of strings</span></div>
-<p>Maps contacts&apos; JIDs to their GPG key fingerprints, for when
-the key they publish isn&apos;t the one to use.
+<p>Maps contacts&apos; JIDs to the one GPG key fingerprint to
+encrypt to, instead of the keys they announce.
 
 </div>
 <div class="opt" id="accounts.omemo_peers">
@@ -387,12 +388,12 @@ and chats can&apos;t pick it.
 </div>
 <div class="opt" id="encryption.trust">
 <div class="opt-head"><a href="#encryption.trust">trust</a><span class="meta">string · default <code>&#34;btbv&#34;</code></span></div>
-<p>Decides which of a contact&apos;s OMEMO devices messages are
-encrypted for: &quot;blind&quot; trusts every device; &quot;btbv&quot; (blind trust
-before verification) trusts new devices until you verify one of the
-contact&apos;s devices, then waits for you to approve each new one;
-&quot;manual&quot; waits for you to approve every new device. The same goes
-for your own other devices.
+<p>Decides which of a contact&apos;s OMEMO devices and GPG keys
+messages are encrypted for: &quot;blind&quot; trusts every one; &quot;btbv&quot; (blind
+trust before verification) trusts new ones until you verify one of
+the contact&apos;s, then waits for you to approve each new one; &quot;manual&quot;
+waits for you to approve every new one. The same goes for your own
+other OMEMO devices.
 
 </div>
 </div>

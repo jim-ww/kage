@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -80,6 +81,23 @@ func (c *Client) PublishOpenPGPKey(ctx context.Context, fingerprint string, keyD
 		return fmt.Errorf("publishing metadata node: %w", err)
 	}
 	return nil
+}
+
+// WithdrawOpenPGPKey takes fingerprint off the keys our account announces
+// and deletes its key node.
+func (c *Client) WithdrawOpenPGPKey(ctx context.Context, fingerprint string) error {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	fingerprint = strings.ToUpper(fingerprint)
+	announced, err := c.FetchOpenPGPKeyMetadata(ctx, c.JID.Bare().String())
+	if err != nil {
+		return fmt.Errorf("fetching announced keys: %w", err)
+	}
+	keys := slices.DeleteFunc(announced, func(k OpenPGPKeyMetadata) bool { return k.Fingerprint == fingerprint })
+	if err := c.publishWithOptions(ctx, pepMetadataNode, "current", func() xml.TokenReader { return openPGPMetadataTokens(keys) }, openPGPNodeOptions...); err != nil {
+		return fmt.Errorf("publishing metadata node: %w", err)
+	}
+	return c.deleteNode(ctx, pepKeyNodePrefix+fingerprint)
 }
 
 // openPGPMetadataTokens is a <public-keys-list/> announcing keys.

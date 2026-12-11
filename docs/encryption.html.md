@@ -45,9 +45,11 @@ If messages from or to a device can't be decrypted, the session with it may be b
 
 ## GPG
 
-Instead of OMEMO, a chat can use GPG (XEP-0373), with your usual GPG keys. kage runs your system's `gpg`, so it uses your keyring and gpg-agent. Set your own key with [`accounts.gpg_key_id`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_key_id); your contact's is found from what they publish, or set with [`accounts.gpg_peers`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_peers). When the agent needs your passphrase, kage asks for it in the window.
+Instead of OMEMO, a chat can use GPG: OpenPGP for XMPP (XEP-0373, XEP-0374), with your usual GPG keys. kage runs your system's `gpg`, so it uses your keyring and gpg-agent. Set your own key with [`accounts.gpg_key_id`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_key_id). Contacts' clients only accept it with a User ID of your address, which you add with `gpg --quick-add-uid KEY xmpp:you@example.org`. When the agent needs your passphrase, kage asks for it in the window.
 
-GPG encrypts for one key, not per device, and few clients support it; it suits contacts who already use it. [`encryption.gpg_disabled`](https://jim-ww.github.io/kage/config.html.md#encryption.gpg_disabled) turns it off.
+Every message is signed with your key, and encrypted to every key your contact announces and to yours, so your other clients and your server's archive can be read too. Your contact's keys get messages by the same [`encryption.trust`](https://jim-ww.github.io/kage/config.html.md#encryption.trust) policy as OMEMO devices; [`accounts.gpg_peers`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_peers) pins one key instead. A message is shown only if it's signed by a key its sender announces, with a User ID of their address.
+
+GPG has no forward secrecy: whoever gets hold of a key later can read everything sent to it. Few clients support it; it suits contacts who already use it. [`encryption.gpg_disabled`](https://jim-ww.github.io/kage/config.html.md#encryption.gpg_disabled) turns it off.
 
 ## None
 

@@ -1597,23 +1597,24 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		return mamItemOutcome{}
 	}
 
-	if am.Body == "" && am.Encrypted == nil && am.EncryptedV1 == nil && am.ReplaceID == "" && am.Unreadable == "" {
+	if am.Body == "" && am.Encrypted == nil && am.EncryptedV1 == nil && am.OpenPGP == nil && am.ReplaceID == "" && am.Unreadable == "" {
 		return mamItemOutcome{}
 	}
 
 	body := am.Body
 	oobURLs := am.OOBURLs
-	e2eEncrypted := am.Encrypted != nil || am.EncryptedV1 != nil || am.Unreadable != "" || gpg.Looks(body)
+	e2eEncrypted := am.Encrypted != nil || am.EncryptedV1 != nil || am.OpenPGP != nil || am.Unreadable != ""
 	e2eeMethod := ""
 	switch {
 	case am.Encrypted != nil:
 		e2eeMethod = "omemo-v2"
 	case am.EncryptedV1 != nil:
 		e2eeMethod = "omemo-v1"
-	case gpg.Looks(body):
+	case am.OpenPGP != nil:
 		e2eeMethod = "gpg"
 	}
 	decryptFailed := false
+	var gpgLocked *openPGPMessage
 	if am.Unreadable != "" {
 		body, oobURLs, decryptFailed = unreadableBody(am.Unreadable), nil, true
 	} else if am.Encrypted != nil || am.EncryptedV1 != nil {
@@ -1673,9 +1674,21 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 				am.ReplyToID, am.ReplaceID = content.ReplyToID, content.ReplaceID
 			}
 		}
-	} else if s.useGPG && gpg.Looks(body) {
-		if pt, err := s.gpg.Decrypt(body, ""); err == nil {
-			body = pt
+	} else if am.OpenPGP != nil {
+		m := openPGPMessage{data: am.OpenPGP, from: am.From, to: openPGPRecipient(s, am.To, peerJID, bareJID(am.From) == ownBare), sentAt: am.SentAt}
+		if !s.useGPG {
+			body, decryptFailed = "[message could not be decrypted: gpg is disabled]", true
+		} else if content, err := readOpenPGP(ctx, s, m); gpg.IsLocked(err) {
+			// Read once the key is unlocked.
+			body, decryptFailed, gpgLocked = openPGPLockedBody, true, &m
+		} else if err != nil {
+			slog.Warn("mam: reading OpenPGP message", "jid", s.account.JID, "peer", peerJID, "archive_id", am.ArchiveID, "from", am.From, "err", err)
+			body, decryptFailed = "[message could not be decrypted: "+err.Error()+"]", true
+		} else if content.Body == "" {
+			return mamItemOutcome{}
+		} else {
+			body = content.Body
+			am.ReplyToID, am.ReplaceID = content.ReplyToID, content.ReplaceID
 		}
 	}
 	if decryptFailed && walk.resync {
@@ -1755,6 +1768,9 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		}
 		slog.Warn("persisting mam history", "peer", peerJID, "err", err)
 		return mamItemOutcome{}
+	}
+	if gpgLocked != nil {
+		gpgDecryptLocked(srv, accountIdx, s, gpgPendingMsg{storeID: storeID, from: peerJID, msg: *gpgLocked})
 	}
 
 	author := name

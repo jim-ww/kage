@@ -65,13 +65,13 @@ The password itself, in plain text: prefer password_cmd or the keyring.
 
 string
 
-Your own GPG key, decrypting messages sent to you in GPG chats.
+Your own GPG key: messages in GPG chats are signed with it and encrypted to it too. It needs a User ID xmpp: and your address.
 
 ### `gpg_peers`
 
 table of strings
 
-Maps contacts' JIDs to their GPG key fingerprints, for when the key they publish isn't the one to use.
+Maps contacts' JIDs to the one GPG key fingerprint to encrypt to, instead of the keys they announce.
 
 ### `omemo_peers`
 
@@ -289,7 +289,7 @@ Turns GPG encryption off entirely: gpg is never run, and chats can't pick it.
 
 string · default `"btbv"`
 
-Decides which of a contact's OMEMO devices messages are encrypted for: "blind" trusts every device; "btbv" (blind trust before verification) trusts new devices until you verify one of the contact's devices, then waits for you to approve each new one; "manual" waits for you to approve every new device. The same goes for your own other devices.
+Decides which of a contact's OMEMO devices and GPG keys messages are encrypted for: "blind" trusts every one; "btbv" (blind trust before verification) trusts new ones until you verify one of the contact's, then waits for you to approve each new one; "manual" waits for you to approve every new one. The same goes for your own other OMEMO devices.
 
 ## [calls]
 

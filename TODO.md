@@ -19,9 +19,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
 - 0373/0374 (OpenPGP for XMPP and its IM profile), against 0.7.0/0.2.0:
-  - messages are the armored output of gpg --encrypt in the body: must be <signcrypt/> (to, time, rpad, payload), signed, encrypted to the peer's keys and our own, raw bytes in base64 in <openpgp/>, with a fallback body, a store hint and EME (0373 §3.1, 0374 §2.2, §3.2)
-  - received ones aren't verified: signature valid, by one of the sender's keys, which has a User ID xmpp:<sender>; a <to/> matching the message's; time plausible (0373 §3.2)
-  - only the newest announced key is used: all of them must be (0374 §2.3.1)
   - no +notify for key changes, no reannouncing our key when it's dropped from the list (§4.5, §6.3)
   - no way for the user to assign trust to a peer's key (§9): trust-model always
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix

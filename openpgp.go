@@ -1,0 +1,281 @@
+package main
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/crypto/gpg"
+	"github.com/jim-ww/kage/storage"
+	"github.com/jim-ww/kage/ui"
+	"github.com/jim-ww/kage/xmpp"
+)
+
+// OpenPGP for XMPP (XEP-0373, XEP-0374), daemon side: a contact's
+// announced keys, by the user's trust in each, and messages signed and
+// encrypted to them.
+
+// openPGPKeySyncInterval is how long a contact's announced keys are used
+// before they're fetched again on send.
+const openPGPKeySyncInterval = 30 * time.Minute
+
+// openPGPLockedBody stands in for a message that arrived while our key
+// was locked, until it's unlocked (gpg_unlock.go).
+const openPGPLockedBody = "[encrypted with OpenPGP: unlock your gpg key to read it]"
+
+// openPGPKey trusts, as in openpgpKeys.trust; the same as OMEMO devices'.
+const (
+	openPGPUndecided = "undecided"
+	openPGPTrusted   = "trusted"
+	openPGPVerified  = "verified"
+	openPGPBlocked   = "blocked"
+)
+
+// syncOpenPGPKeys fetches the keys jid announces, imports those not in the
+// keyring and records them as announced, the others as no longer.
+func syncOpenPGPKeys(ctx context.Context, s *accountSession, jid string) error {
+	client, err := s.liveClient()
+	if err != nil {
+		return err
+	}
+	s.markOpenPGPSynced(jid)
+	announced, err := client.FetchOpenPGPKeyMetadata(ctx, jid)
+	if err != nil {
+		return err
+	}
+	known, err := s.db.ListOpenPGPKeys(ctx, storage.ListOpenPGPKeysParams{AccountJid: s.account.JID, Jid: jid})
+	if err != nil {
+		return err
+	}
+	var keys []string
+	for _, k := range announced {
+		if !slices.ContainsFunc(known, func(r storage.ListOpenPGPKeysRow) bool { return r.Fingerprint == k.Fingerprint }) {
+			data, err := client.FetchOpenPGPKey(ctx, jid, k.Fingerprint)
+			if err == nil {
+				err = s.gpg.Import(data, k.Fingerprint)
+			}
+			if err != nil {
+				slog.Warn("importing announced OpenPGP key", "jid", jid, "fingerprint", k.Fingerprint, "err", err)
+				continue
+			}
+		}
+		keys = append(keys, k.Fingerprint)
+	}
+	if err := s.db.UnannounceOpenPGPKeys(ctx, storage.UnannounceOpenPGPKeysParams{AccountJid: s.account.JID, Jid: jid}); err != nil {
+		return err
+	}
+	for _, fpr := range keys {
+		if err := s.db.AnnounceOpenPGPKey(ctx, storage.AnnounceOpenPGPKeyParams{AccountJid: s.account.JID, Jid: jid, Fingerprint: fpr}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// markOpenPGPSynced records jid's keys as fetched now.
+func (s *accountSession) markOpenPGPSynced(jid string) {
+	s.peerDeviceSyncMu.Lock()
+	defer s.peerDeviceSyncMu.Unlock()
+	if s.peerDeviceSyncedAt == nil {
+		s.peerDeviceSyncedAt = make(map[string]time.Time)
+	}
+	s.peerDeviceSyncedAt["openpgp\x00"+jid] = time.Now()
+}
+
+// openPGPSyncStale reports whether jid's keys weren't fetched within
+// openPGPKeySyncInterval.
+func (s *accountSession) openPGPSyncStale(jid string) bool {
+	s.peerDeviceSyncMu.Lock()
+	defer s.peerDeviceSyncMu.Unlock()
+	last, ok := s.peerDeviceSyncedAt["openpgp\x00"+jid]
+	return !ok || time.Since(last) >= openPGPKeySyncInterval
+}
+
+// openPGPKeyUsable reports whether a key with trust gets messages, by the
+// trust policy, which goes for OMEMO devices too; anyVerified is whether
+// one of its owner's keys is verified.
+func openPGPKeyUsable(trust string, anyVerified bool) bool {
+	switch trust {
+	case openPGPTrusted, openPGPVerified:
+		return true
+	case openPGPBlocked:
+		return false
+	}
+	switch currentOmemoTrust() {
+	case config.TrustBlind:
+		return true
+	case config.TrustManual:
+		return false
+	}
+	return !anyVerified
+}
+
+// openPGPRecipients are the keys a message to jid is encrypted to: the one
+// gpg_peers pins, else every key jid announces that the trust policy lets
+// have it (XEP-0374 §2.3.1); awaiting counts those it leaves for the user.
+func openPGPRecipients(ctx context.Context, s *accountSession, jid string) (keys []string, awaiting int, err error) {
+	if key := s.account.GPGPeers[jid]; key != "" {
+		return []string{key}, 0, nil
+	}
+	if s.openPGPSyncStale(jid) {
+		if err := syncOpenPGPKeys(ctx, s, jid); err != nil {
+			slog.Info("fetching announced OpenPGP keys", "jid", jid, "err", err)
+		}
+	}
+	rows, err := s.db.ListOpenPGPKeys(ctx, storage.ListOpenPGPKeysParams{AccountJid: s.account.JID, Jid: jid})
+	if err != nil {
+		return nil, 0, err
+	}
+	anyVerified := slices.ContainsFunc(rows, func(r storage.ListOpenPGPKeysRow) bool { return r.Trust == openPGPVerified })
+	for _, r := range rows {
+		switch {
+		case !r.Announced:
+		case openPGPKeyUsable(r.Trust, anyVerified):
+			keys = append(keys, r.Fingerprint)
+		case r.Trust != openPGPBlocked:
+			awaiting++
+		}
+	}
+	return keys, awaiting, nil
+}
+
+// checkOwnOpenPGPKey is why our key can't sign messages contacts accept,
+// nil if it can: it needs a User ID with our address (XEP-0373 §3.2).
+func checkOwnOpenPGPKey(s *accountSession) error {
+	if s.account.GPGKeyID == "" {
+		return errors.New("no gpg key of your own is set (gpg_key_id)")
+	}
+	uids, err := gpg.UserIDs(s.account.GPGKeyID)
+	if err != nil {
+		return err
+	}
+	uid := "xmpp:" + bareJID(s.account.JID)
+	if !slices.Contains(uids, uid) {
+		return fmt.Errorf("your gpg key has no User ID %s, which contacts check: add it with gpg --quick-add-uid %s %s", uid, s.account.GPGKeyID, uid)
+	}
+	return nil
+}
+
+// sealOpenPGP signs content and encrypts it to keys and our own key, for
+// SendOptions.OpenPGP (XEP-0373 §3.1).
+func sealOpenPGP(s *accountSession, content xmpp.EnvelopeContent, to string, keys []string) ([]byte, error) {
+	if err := checkOwnOpenPGPKey(s); err != nil {
+		return nil, err
+	}
+	signcrypt, err := xmpp.SealSigncrypt(content, to)
+	if err != nil {
+		return nil, err
+	}
+	return s.gpg.SignEncrypt(signcrypt, s.account.GPGKeyID, keys)
+}
+
+// openPGPMessage is a received OpenPGP for XMPP message.
+type openPGPMessage struct {
+	// data is its <openpgp/>'s OpenPGP message.
+	data []byte
+	// from and to are its sender and recipient; sentAt when it was sent.
+	from, to string
+	sentAt   time.Time
+}
+
+// readOpenPGP decrypts m and reads its payload, once its signature is
+// verified as one by a key its sender announces, not blocked, with a
+// User ID with their address, and its <signcrypt/> found to be for its
+// recipient (XEP-0373 §3.2). A signer not known yet has the sender's keys
+// fetched again.
+func readOpenPGP(ctx context.Context, s *accountSession, m openPGPMessage) (xmpp.EnvelopeContent, error) {
+	sender := bareJID(m.from)
+	v, err := s.gpg.DecryptVerify(m.data)
+	var unknown *gpg.UnknownSignerError
+	if errors.As(err, &unknown) {
+		if syncErr := syncOpenPGPKeys(ctx, s, sender); syncErr != nil {
+			return xmpp.EnvelopeContent{}, fmt.Errorf("%w; fetching %s's keys: %v", err, sender, syncErr)
+		}
+		v, err = s.gpg.DecryptVerify(m.data)
+	}
+	if err != nil {
+		return xmpp.EnvelopeContent{}, err
+	}
+	if err := checkOpenPGPSigner(ctx, s, sender, v.Signer); err != nil {
+		return xmpp.EnvelopeContent{}, err
+	}
+	return xmpp.OpenSigncrypt(v.Plaintext, xmpp.SigncryptCheck{To: m.to, SentAt: m.sentAt})
+}
+
+// checkOpenPGPSigner is why the key signer can't have signed a message
+// from sender, nil if it can.
+func checkOpenPGPSigner(ctx context.Context, s *accountSession, sender, signer string) error {
+	trust, known := "", sender == bareJID(s.account.JID) && strings.EqualFold(signer, s.account.GPGKeyID) ||
+		strings.EqualFold(signer, s.account.GPGPeers[sender])
+	if !known {
+		find := func() error {
+			rows, err := s.db.ListOpenPGPKeys(ctx, storage.ListOpenPGPKeysParams{AccountJid: s.account.JID, Jid: sender})
+			for _, r := range rows {
+				if strings.EqualFold(r.Fingerprint, signer) {
+					trust, known = r.Trust, true
+				}
+			}
+			return err
+		}
+		if err := find(); err != nil {
+			return err
+		}
+		if !known {
+			if err := syncOpenPGPKeys(ctx, s, sender); err != nil {
+				return fmt.Errorf("signed by key %s, and fetching %s's keys: %w", signer, sender, err)
+			}
+			if err := find(); err != nil {
+				return err
+			}
+		}
+	}
+	switch {
+	case !known:
+		return fmt.Errorf("signed by key %s, which %s doesn't announce", signer, sender)
+	case trust == openPGPBlocked:
+		return fmt.Errorf("signed by key %s, which you blocked", signer)
+	}
+	uids, err := gpg.UserIDs(signer)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(uids, "xmpp:"+sender) {
+		return fmt.Errorf("signed by key %s, which has no User ID xmpp:%s", signer, sender)
+	}
+	return nil
+}
+
+// openPGPRecipient is to on a received message, or who it was for if the
+// stanza didn't say: us, or the chat for our own.
+func openPGPRecipient(s *accountSession, to, chat string, outgoing bool) string {
+	if outgoing {
+		return cmp.Or(to, chat)
+	}
+	return cmp.Or(to, s.account.JID)
+}
+
+// openPGPRecipientsFor is openPGPRecipients, refusing a chat with no key
+// to encrypt to, and telling the TUIs of keys left out (accountIdx -1
+// doesn't).
+func (a *adapter) openPGPRecipientsFor(ctx context.Context, accountIdx int, s *accountSession, to string) ([]string, error) {
+	keys, awaiting, err := openPGPRecipients(ctx, s, to)
+	switch {
+	case err != nil:
+		return nil, err
+	case len(keys) == 0 && awaiting > 0:
+		return nil, fmt.Errorf("none of %s's OpenPGP keys is trusted: approve them in the chat menu's OpenPGP keys; not sent", to)
+	case len(keys) == 0:
+		// Never fall back to plaintext in an encrypted chat.
+		return nil, fmt.Errorf("no OpenPGP key found for %s; not sent", to)
+	}
+	if awaiting > 0 && accountIdx >= 0 {
+		broadcast(a.srv, ui.NoticeMsg{Text: fmt.Sprintf("%d untrusted OpenPGP key(s) of %s didn't get it: see the chat menu's OpenPGP keys", awaiting, to)})
+	}
+	return keys, nil
+}

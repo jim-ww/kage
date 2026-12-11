@@ -21,6 +21,7 @@ import (
 	"github.com/jim-ww/kage/call"
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/aesgcm"
+	"github.com/jim-ww/kage/crypto/gpg"
 	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
@@ -1236,16 +1237,25 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		if !a.useGPG {
 			return "", fmt.Errorf("gpg encryption is disabled (use_gpg is off); message not sent")
 		}
-		peerKey := resolvePeerKey(ctx, s, to)
-		if peerKey == "" {
-			// Never fall back to plaintext in an encrypted chat.
-			return "", fmt.Errorf("no OpenPGP key found for %s; message not sent", to)
-		}
-		ct, err := s.gpg.Encrypt(plaintext, peerKey)
+		keys, err := a.openPGPRecipientsFor(ctx, accountIdx, s, to)
 		if err != nil {
-			return "", fmt.Errorf("encrypting to %s: %w", to, err)
+			return "", err
 		}
-		wireBody = ct
+		sealed, err := sealOpenPGP(s, xmpp.EnvelopeContent{
+			Body:          plaintext,
+			ReplyToID:     sendOpts.ReplyToID,
+			ReplyTo:       cmp.Or(sendOpts.ReplyToJID, to),
+			ReplyFallback: quoteLen,
+			ReplaceID:     sendOpts.ReplaceID,
+		}, to, keys)
+		if err != nil {
+			if gpg.IsSignLocked(err) {
+				broadcast(a.srv, ui.GPGLockedMsg{AccountIdx: accountIdx, KeyID: s.account.GPGKeyID})
+			}
+			return "", fmt.Errorf("encrypting to %s: %w; message not sent", to, err)
+		}
+		sendOpts.OpenPGP = sealed
+		wireBody = ""
 		e2eEncrypted = true
 		e2eeMethod = "gpg"
 	}
@@ -1390,8 +1400,8 @@ func (a *adapter) uploadFile(ctx context.Context, s *accountSession, client *xmp
 		if !a.useGPG {
 			return "", fmt.Errorf("gpg encryption is disabled (use_gpg is off); file not sent")
 		}
-		if resolvePeerKey(ctx, s, to) == "" {
-			return "", fmt.Errorf("no OpenPGP key found for %s; file not sent", to)
+		if _, err := a.openPGPRecipientsFor(ctx, -1, s, to); err != nil {
+			return "", err
 		}
 		encryptFile = true
 	}

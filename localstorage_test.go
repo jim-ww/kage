@@ -131,9 +131,6 @@ func TestEncryptForStorageUsesAESNotGPG(t *testing.T) {
 	if !encrypted {
 		t.Fatal("encryptForStorage returned encrypted=false with a key configured")
 	}
-	if gpg.Looks(sealed.String) {
-		t.Fatal("encryptForStorage produced GPG-armored output, want AES-sealed")
-	}
 	got, err := localstore.Open(key, sealed.String)
 	if err != nil {
 		t.Fatalf("localstore.Open: %v", err)

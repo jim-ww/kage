@@ -10,6 +10,24 @@ import (
 	"database/sql"
 )
 
+const announceOpenPGPKey = `-- name: AnnounceOpenPGPKey :exec
+INSERT INTO openpgpKeys (accountJID, jid, fingerprint)
+VALUES (?1, ?2, ?3)
+ON CONFLICT (accountJID, jid, fingerprint) DO UPDATE
+SET announced = TRUE
+`
+
+type AnnounceOpenPGPKeyParams struct {
+	AccountJid  string `db:"account_jid"`
+	Jid         string `db:"jid"`
+	Fingerprint string `db:"fingerprint"`
+}
+
+func (q *Queries) AnnounceOpenPGPKey(ctx context.Context, arg AnnounceOpenPGPKeyParams) error {
+	_, err := q.db.ExecContext(ctx, announceOpenPGPKey, arg.AccountJid, arg.Jid, arg.Fingerprint)
+	return err
+}
+
 const bumpChatUnread = `-- name: BumpChatUnread :one
 INSERT INTO chatUnread (accountJID, rosterJID, count)
 VALUES (?1, ?2, ?3)
@@ -1053,25 +1071,6 @@ func (q *Queries) GetOmemoTrust(ctx context.Context, arg GetOmemoTrustParams) (i
 	var state int64
 	err := row.Scan(&state)
 	return state, err
-}
-
-const getPGPPeerKey = `-- name: GetPGPPeerKey :one
-SELECT fingerprint
-FROM pgpPeerKeys
-WHERE accountJID = ?1
-	AND jid = ?2
-`
-
-type GetPGPPeerKeyParams struct {
-	AccountJid string `db:"account_jid"`
-	Jid        string `db:"jid"`
-}
-
-func (q *Queries) GetPGPPeerKey(ctx context.Context, arg GetPGPPeerKeyParams) (string, error) {
-	row := q.db.QueryRowContext(ctx, getPGPPeerKey, arg.AccountJid, arg.Jid)
-	var fingerprint string
-	err := row.Scan(&fingerprint)
-	return fingerprint, err
 }
 
 const getRoomStanzaIDByIDAttr = `-- name: GetRoomStanzaIDByIDAttr :one
@@ -2402,6 +2401,48 @@ func (q *Queries) ListOmemoPreKeys(ctx context.Context, arg ListOmemoPreKeysPara
 	return items, nil
 }
 
+const listOpenPGPKeys = `-- name: ListOpenPGPKeys :many
+SELECT fingerprint, announced, trust
+FROM openpgpKeys
+WHERE accountJID = ?1
+	AND jid = ?2
+ORDER BY announced DESC, fingerprint
+`
+
+type ListOpenPGPKeysParams struct {
+	AccountJid string `db:"account_jid"`
+	Jid        string `db:"jid"`
+}
+
+type ListOpenPGPKeysRow struct {
+	Fingerprint string `db:"fingerprint"`
+	Announced   bool   `db:"announced"`
+	Trust       string `db:"trust"`
+}
+
+func (q *Queries) ListOpenPGPKeys(ctx context.Context, arg ListOpenPGPKeysParams) ([]ListOpenPGPKeysRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenPGPKeys, arg.AccountJid, arg.Jid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenPGPKeysRow
+	for rows.Next() {
+		var i ListOpenPGPKeysRow
+		if err := rows.Scan(&i.Fingerprint, &i.Announced, &i.Trust); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutboxByAccount = `-- name: ListOutboxByAccount :many
 SELECT id, accountjid, localid, toattr, body, encrypted, filepath, replaceid, replytoid, quotedauthor, quotedbody, retractid, reactiontargetid, reactions, ooburls, createdat, failed, errortext
 FROM outbox
@@ -3177,6 +3218,34 @@ func (q *Queries) SetOmemoTrust(ctx context.Context, arg SetOmemoTrustParams) er
 	return err
 }
 
+const setOpenPGPKeyTrust = `-- name: SetOpenPGPKeyTrust :execrows
+UPDATE openpgpKeys
+SET trust = ?1
+WHERE accountJID = ?2
+	AND jid = ?3
+	AND fingerprint = ?4
+`
+
+type SetOpenPGPKeyTrustParams struct {
+	Trust       string `db:"trust"`
+	AccountJid  string `db:"account_jid"`
+	Jid         string `db:"jid"`
+	Fingerprint string `db:"fingerprint"`
+}
+
+func (q *Queries) SetOpenPGPKeyTrust(ctx context.Context, arg SetOpenPGPKeyTrustParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setOpenPGPKeyTrust,
+		arg.Trust,
+		arg.AccountJid,
+		arg.Jid,
+		arg.Fingerprint,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setRoomStanzaID = `-- name: SetRoomStanzaID :exec
 UPDATE messages
 SET roomStanzaID = ?1
@@ -3229,6 +3298,23 @@ WHERE accountJID = ?1
 
 func (q *Queries) TruncateRoster(ctx context.Context, accountJid string) error {
 	_, err := q.db.ExecContext(ctx, truncateRoster, accountJid)
+	return err
+}
+
+const unannounceOpenPGPKeys = `-- name: UnannounceOpenPGPKeys :exec
+UPDATE openpgpKeys
+SET announced = FALSE
+WHERE accountJID = ?1
+	AND jid = ?2
+`
+
+type UnannounceOpenPGPKeysParams struct {
+	AccountJid string `db:"account_jid"`
+	Jid        string `db:"jid"`
+}
+
+func (q *Queries) UnannounceOpenPGPKeys(ctx context.Context, arg UnannounceOpenPGPKeysParams) error {
+	_, err := q.db.ExecContext(ctx, unannounceOpenPGPKeys, arg.AccountJid, arg.Jid)
 	return err
 }
 
@@ -3432,24 +3518,6 @@ func (q *Queries) UpsertMamSyncCursor(ctx context.Context, arg UpsertMamSyncCurs
 		arg.ArchiveID,
 		arg.LastSentAt,
 	)
-	return err
-}
-
-const upsertPGPPeerKey = `-- name: UpsertPGPPeerKey :exec
-INSERT INTO pgpPeerKeys (accountJID, jid, fingerprint)
-VALUES (?1, ?2, ?3)
-ON CONFLICT (accountJID, jid) DO UPDATE
-SET fingerprint = excluded.fingerprint
-`
-
-type UpsertPGPPeerKeyParams struct {
-	AccountJid  string `db:"account_jid"`
-	Jid         string `db:"jid"`
-	Fingerprint string `db:"fingerprint"`
-}
-
-func (q *Queries) UpsertPGPPeerKey(ctx context.Context, arg UpsertPGPPeerKeyParams) error {
-	_, err := q.db.ExecContext(ctx, upsertPGPPeerKey, arg.AccountJid, arg.Jid, arg.Fingerprint)
 	return err
 }
 

@@ -57,27 +57,6 @@ func withGNUPGHOME(t *testing.T, dir string) {
 	t.Cleanup(func() { os.Setenv("GNUPGHOME", orig) })
 }
 
-func TestEncryptDecryptRoundTrip(t *testing.T) {
-	withGNUPGHOME(t, t.TempDir())
-	fpr := genTestKey(t, os.Getenv("GNUPGHOME"))
-
-	e := Encrypter{}
-	ct, err := e.Encrypt("hello world", fpr)
-	if err != nil {
-		t.Fatalf("encrypt: %v", err)
-	}
-	if !Looks(ct) {
-		t.Fatalf("ciphertext doesn't look armored: %q", ct)
-	}
-	pt, err := e.Decrypt(ct, fpr)
-	if err != nil {
-		t.Fatalf("decrypt: %v", err)
-	}
-	if pt != "hello world" {
-		t.Fatalf("got %q", pt)
-	}
-}
-
 func TestExportImportRoundTrip(t *testing.T) {
 	srcHome := t.TempDir()
 	withGNUPGHOME(t, srcHome)

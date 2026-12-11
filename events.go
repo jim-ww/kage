@@ -79,14 +79,14 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 
 	body := msgEv.Body
 	oobURLs := msgEv.OOBURLs
-	e2eEncrypted := msgEv.Encrypted != nil || msgEv.EncryptedV1 != nil || msgEv.Unreadable != "" || gpg.Looks(body)
+	e2eEncrypted := msgEv.Encrypted != nil || msgEv.EncryptedV1 != nil || msgEv.OpenPGP != nil || msgEv.Unreadable != ""
 	e2eeMethod := ""
 	switch {
 	case msgEv.Encrypted != nil:
 		e2eeMethod = "omemo-v2"
 	case msgEv.EncryptedV1 != nil:
 		e2eeMethod = "omemo-v1"
-	case gpg.Looks(body):
+	case msgEv.OpenPGP != nil:
 		e2eeMethod = "gpg"
 	}
 	decryptFailed := false
@@ -199,16 +199,35 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			}
 		}
 	}
-	gpgLocked := false
-	if s.useGPG && gpg.Looks(body) {
-		pt, err := s.gpg.Decrypt(body, s.account.GPGPeers[msgEv.From])
-		if err != nil {
-			slog.Warn("decrypting message", "from", msgEv.From, "err", err)
-			// Kept as the ciphertext, read once the key is unlocked.
-			gpgLocked = gpg.IsLocked(err) && msgEv.ReplaceID == ""
-			decryptFailed = decryptFailed || gpgLocked
+	var gpgLocked *openPGPMessage
+	if msgEv.OpenPGP != nil {
+		m := openPGPMessage{data: msgEv.OpenPGP, from: msgEv.From, to: openPGPRecipient(s, msgEv.To, peer, msgEv.Outgoing), sentAt: msgEv.SentAt}
+		if msgEv.ID != "" {
+			// Read already: gpg isn't run, nor a pinentry shown, again.
+			if exists, err := s.db.MessageExistsByIDAttr(ctx, storage.MessageExistsByIDAttrParams{
+				AccountJid: s.account.JID, RosterJid: nullString(peer), IDAttr: nullString(msgEv.ID),
+			}); err == nil && exists {
+				return
+			}
+			if applied, err := s.db.CorrectionAppliedByIDAttr(ctx, storage.CorrectionAppliedByIDAttrParams{
+				AccountJid: s.account.JID, RosterJid: peer, IDAttr: nullString(msgEv.ID),
+			}); err == nil && applied {
+				return
+			}
+		}
+		if !s.useGPG {
+			body, decryptFailed = "[message could not be decrypted: gpg is disabled]", true
+		} else if content, err := readOpenPGP(ctx, s, m); gpg.IsLocked(err) {
+			// Read once the key is unlocked.
+			body, decryptFailed, gpgLocked = openPGPLockedBody, true, &m
+		} else if err != nil {
+			slog.Warn("reading OpenPGP message", "from", msgEv.From, "err", err)
+			body, decryptFailed = "[message could not be decrypted: "+err.Error()+"]", true
+		} else if content.Body == "" {
+			return
 		} else {
-			body = pt
+			body = content.Body
+			msgEv.ReplyToID, msgEv.ReplaceID = content.ReplyToID, content.ReplaceID
 		}
 	}
 	// An encrypted reply carries its quote in the text, which a <fallback>
@@ -302,8 +321,8 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		slog.Warn("persisting received message", "err", err)
 		return
 	}
-	if gpgLocked {
-		defer gpgDecryptLocked(srv, accountIdx, s, gpgPendingMsg{storeID: storeID, from: from, armored: body})
+	if gpgLocked != nil {
+		defer gpgDecryptLocked(srv, accountIdx, s, gpgPendingMsg{storeID: storeID, from: from, msg: *gpgLocked})
 	}
 
 	// Ours from another device (a sent carbon) is "me", as on the MAM and
