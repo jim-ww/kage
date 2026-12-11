@@ -584,6 +584,23 @@ VALUES (sqlc.arg(account_jid), sqlc.arg(roster_jid), sqlc.arg(mode))
 ON CONFLICT (accountJID, rosterJID) DO UPDATE
 SET mode = excluded.mode;
 
+-- name: SetOmemoOptOut :exec
+INSERT INTO omemoOptOut (accountJID, rosterJID, reason)
+VALUES (sqlc.arg(account_jid), sqlc.arg(roster_jid), sqlc.arg(reason))
+ON CONFLICT (accountJID, rosterJID) DO UPDATE
+SET reason = excluded.reason;
+
+-- name: GetOmemoOptOut :one
+SELECT reason
+FROM omemoOptOut
+WHERE accountJID = sqlc.arg(account_jid)
+	AND rosterJID = sqlc.arg(roster_jid);
+
+-- name: ClearOmemoOptOut :exec
+DELETE FROM omemoOptOut
+WHERE accountJID = sqlc.arg(account_jid)
+	AND rosterJID = sqlc.arg(roster_jid);
+
 -- name: HasGPGChat :one
 SELECT EXISTS(
 	SELECT 1 FROM chatEncryption

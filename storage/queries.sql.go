@@ -33,6 +33,22 @@ func (q *Queries) BumpChatUnread(ctx context.Context, arg BumpChatUnreadParams) 
 	return count, err
 }
 
+const clearOmemoOptOut = `-- name: ClearOmemoOptOut :exec
+DELETE FROM omemoOptOut
+WHERE accountJID = ?1
+	AND rosterJID = ?2
+`
+
+type ClearOmemoOptOutParams struct {
+	AccountJid string `db:"account_jid"`
+	RosterJid  string `db:"roster_jid"`
+}
+
+func (q *Queries) ClearOmemoOptOut(ctx context.Context, arg ClearOmemoOptOutParams) error {
+	_, err := q.db.ExecContext(ctx, clearOmemoOptOut, arg.AccountJid, arg.RosterJid)
+	return err
+}
+
 const consumeOmemoPreKey = `-- name: ConsumeOmemoPreKey :one
 DELETE FROM omemoPreKey
 WHERE accountJID = ?1 AND protocol = ?2 AND id = ?3
@@ -895,6 +911,25 @@ func (q *Queries) GetOmemoNextPreKeyID(ctx context.Context, arg GetOmemoNextPreK
 	var nextid int64
 	err := row.Scan(&nextid)
 	return nextid, err
+}
+
+const getOmemoOptOut = `-- name: GetOmemoOptOut :one
+SELECT reason
+FROM omemoOptOut
+WHERE accountJID = ?1
+	AND rosterJID = ?2
+`
+
+type GetOmemoOptOutParams struct {
+	AccountJid string `db:"account_jid"`
+	RosterJid  string `db:"roster_jid"`
+}
+
+func (q *Queries) GetOmemoOptOut(ctx context.Context, arg GetOmemoOptOutParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, getOmemoOptOut, arg.AccountJid, arg.RosterJid)
+	var reason string
+	err := row.Scan(&reason)
+	return reason, err
 }
 
 const getOmemoPeerProtocol = `-- name: GetOmemoPeerProtocol :one
@@ -3073,6 +3108,24 @@ type SetOmemoNextPreKeyIDParams struct {
 
 func (q *Queries) SetOmemoNextPreKeyID(ctx context.Context, arg SetOmemoNextPreKeyIDParams) error {
 	_, err := q.db.ExecContext(ctx, setOmemoNextPreKeyID, arg.AccountJid, arg.Protocol, arg.NextID)
+	return err
+}
+
+const setOmemoOptOut = `-- name: SetOmemoOptOut :exec
+INSERT INTO omemoOptOut (accountJID, rosterJID, reason)
+VALUES (?1, ?2, ?3)
+ON CONFLICT (accountJID, rosterJID) DO UPDATE
+SET reason = excluded.reason
+`
+
+type SetOmemoOptOutParams struct {
+	AccountJid string `db:"account_jid"`
+	RosterJid  string `db:"roster_jid"`
+	Reason     string `db:"reason"`
+}
+
+func (q *Queries) SetOmemoOptOut(ctx context.Context, arg SetOmemoOptOutParams) error {
+	_, err := q.db.ExecContext(ctx, setOmemoOptOut, arg.AccountJid, arg.RosterJid, arg.Reason)
 	return err
 }
 

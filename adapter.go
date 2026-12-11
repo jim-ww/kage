@@ -919,6 +919,8 @@ func (a *adapter) SetChatEncryption(accountIdx int, peerJID, mode string) error 
 	}); err != nil {
 		return err
 	}
+	// Choosing is what lets messages go again after an opt-out.
+	clearOmemoOptOut(context.Background(), s, peerJID)
 	broadcast(a.srv, ui.ChatSettingMsg{AccountJID: s.account.JID, ChatAddress: peerJID, Setting: ui.ChatEncryption, Mode: mode})
 	return nil
 }
@@ -1175,6 +1177,9 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 			a.reportUntrusted(accountIdx, to, deviceErrs)
 			sendOpts.EncryptedV1 = xmpp.EncodeOmemoMessageV1(enc)
 			e2eeMethod, wireBody, e2eEncrypted = "omemo-v1", "", true
+		} else if _, err := s.db.GetOmemoOptOut(ctx, storage.GetOmemoOptOutParams{AccountJid: s.account.JID, RosterJid: to}); err == nil {
+			// Until the user says how to go on (XEP-0384 §5.7).
+			return "", fmt.Errorf("%s asked to get unencrypted messages: choose this chat's encryption to send anyway", to)
 		} else if mgr != nil {
 			// The plain body, no envelope with attachment metadata: other
 			// clients would show it as text.

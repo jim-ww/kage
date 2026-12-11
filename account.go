@@ -1660,6 +1660,8 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			slog.Warn("mam: omemo message's envelope refused", "jid", s.account.JID, "peer", peerJID, "archive_id", am.ArchiveID, "from", am.From, "err", err)
 			body = "[message could not be decrypted: " + err.Error() + "]"
 			decryptFailed = true
+		} else if content.OptOut && bareJID(am.From) != ownBare {
+			body = noteOmemoOptOut(ctx, s, peerJID, content.OptOutReason)
 		} else if content.Body == "" {
 			return mamItemOutcome{}
 		} else {

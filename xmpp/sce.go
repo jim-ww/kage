@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"math/big"
+	"strings"
 	"time"
 
 	"mellium.im/xmpp/jid"
@@ -35,11 +36,18 @@ type envelopeElem struct {
 		Reply    *replyElem    `xml:"urn:xmpp:reply:0 reply"`
 		Fallback *fallbackElem `xml:"urn:xmpp:fallback:0 fallback"`
 		Replace  *replaceElem  `xml:"urn:xmpp:message-correct:0 replace"`
+		OptOut   *optOutElem   `xml:"urn:xmpp:omemo:2 opt-out"`
 	} `xml:"urn:xmpp:sce:1 content"`
 	Rpad string     `xml:"urn:xmpp:sce:1 rpad"`
 	Time *stampAttr `xml:"urn:xmpp:sce:1 time"`
 	From *jidAttr   `xml:"urn:xmpp:sce:1 from"`
 	To   *jidAttr   `xml:"urn:xmpp:sce:1 to"`
+}
+
+// optOutElem is an OMEMO 2 sender asking to get plain text instead
+// (XEP-0384 §5.7).
+type optOutElem struct {
+	Reason string `xml:"urn:xmpp:omemo:2 reason"`
 }
 
 type jidAttr struct {
@@ -61,6 +69,10 @@ type EnvelopeContent struct {
 	ReplyFallback      int
 	// ReplaceID is the message this corrects (XEP-0308).
 	ReplaceID string
+	// OptOut is set when the sender asks to get plain text instead of
+	// OMEMO messages, for OptOutReason, maybe empty (XEP-0384 §5.7).
+	OptOut       bool
+	OptOutReason string
 }
 
 // SealEnvelope is the envelope an OMEMO 2 message from from to to
@@ -80,6 +92,9 @@ func SealEnvelope(content EnvelopeContent, from, to string) ([]byte, error) {
 	}
 	if content.ReplaceID != "" {
 		e.Content.Replace = &replaceElem{ID: content.ReplaceID}
+	}
+	if content.OptOut {
+		e.Content.OptOut = &optOutElem{Reason: content.OptOutReason}
 	}
 	pad, err := randomPadding(len(content.Body))
 	if err != nil {
@@ -153,6 +168,9 @@ func OpenEnvelope(payload []byte, check EnvelopeCheck) (EnvelopeContent, error) 
 	}
 	if e.Content.Replace != nil {
 		content.ReplaceID = e.Content.Replace.ID
+	}
+	if o := e.Content.OptOut; o != nil {
+		content.OptOut, content.OptOutReason = true, strings.Join(strings.Fields(o.Reason), " ")
 	}
 	return content, nil
 }

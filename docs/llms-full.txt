@@ -274,6 +274,8 @@ When a device waiting for approval is left out of a message, kage says so. If no
 
 Messages from any of a contact's devices are always shown: trust only decides who can read what you send.
 
+A contact on OMEMO 2 can ask to get unencrypted messages instead; kage shows it in the chat, and holds back encrypted messages to them until you choose the chat's encryption again, in its menu: *none* to do as they ask, or an OMEMO one to go on encrypting.
+
 If messages from or to a device can't be decrypted, the session with it may be broken. kage doesn't replace a session by itself when decrypting fails, as OMEMO asks clients not to. Highlight the device and press `r` (or pick *Reset session* from its menu) to build a new one; the device is told of it.
 
 ## GPG

@@ -179,6 +179,8 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			slog.Warn("omemo message's envelope refused", "from", msgEv.From, "err", err)
 			body = "[message could not be decrypted: " + err.Error() + "]"
 			decryptFailed = true
+		} else if content.OptOut && !msgEv.Outgoing {
+			body = noteOmemoOptOut(ctx, s, peer, content.OptOutReason)
 		} else if content.Body == "" {
 			slog.Debug("omemo message has no content", "from", msgEv.From)
 			return
@@ -187,6 +189,10 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			body = content.Body
 			if protocol == omemolib.ProtocolV2 {
 				msgEv.ReplyToID, msgEv.ReplaceID = content.ReplyToID, content.ReplaceID
+			}
+			if !msgEv.Outgoing {
+				// Writing encrypted again takes back an opt-out (§5.7).
+				clearOmemoOptOut(ctx, s, peer)
 			}
 		}
 	}

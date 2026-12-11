@@ -78,6 +78,7 @@
 <p>To see and change a contact's devices, open <em>OMEMO devices</em> in their chat's menu (<a class="key" href="keys.html#chat_menu"><kbd>m</kbd></a> in the chat list, then <kbd>d</kbd>); in a group chat, it's in a participant's menu. Your own are under <em>Trust own devices</em> in your account's menu. Highlight a device to see its fingerprint, then press <kbd>v</kbd> to verify it, <kbd>t</kbd> to trust, <kbd>b</kbd> to block or <kbd>u</kbd> to undecide it, or pick it for a menu of the same.</p>
 <p>When a device waiting for approval is left out of a message, kage says so. If no device of the contact is trusted, the message isn't sent at all.</p>
 <p>Messages from any of a contact's devices are always shown: trust only decides who can read what you send.</p>
+<p>A contact on OMEMO 2 can ask to get unencrypted messages instead; kage shows it in the chat, and holds back encrypted messages to them until you choose the chat's encryption again, in its menu: <em>none</em> to do as they ask, or an OMEMO one to go on encrypting.</p>
 <p>If messages from or to a device can't be decrypted, the session with it may be broken. kage doesn't replace a session by itself when decrypting fails, as OMEMO asks clients not to. Highlight the device and press <kbd>r</kbd> (or pick <em>Reset session</em> from its menu) to build a new one; the device is told of it.</p>
 
 <h2 id="gpg">GPG</h2>

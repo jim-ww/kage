@@ -119,3 +119,33 @@ func TestEnvelopeReplyAndCorrection(t *testing.T) {
 		t.Errorf("content = %+v, want %+v", got, want)
 	}
 }
+
+// TestEnvelopeOptOut checks an opt-out, as XEP-0384 §5.7's example has
+// it, is read with its reason.
+func TestEnvelopeOptOut(t *testing.T) {
+	payload := `<envelope xmlns='urn:xmpp:sce:1'>
+  <content>
+    <opt-out xmlns='urn:xmpp:omemo:2'>
+      <reason>
+        Sorry, but for compliance reasons I need a permanent,
+        server-side, record of our conversation.
+      </reason>
+    </opt-out>
+  </content>
+</envelope>`
+	got, err := OpenEnvelope([]byte(payload), EnvelopeCheck{From: "a@b", To: "c@d"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Sorry, but for compliance reasons I need a permanent, server-side, record of our conversation."
+	if !got.OptOut || got.OptOutReason != want || got.Body != "" {
+		t.Errorf("content = %+v, want an opt-out for %q", got, want)
+	}
+	sealed, err := SealEnvelope(EnvelopeContent{OptOut: true}, "a@b", "c@d")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := OpenEnvelope(sealed, EnvelopeCheck{From: "a@b", To: "c@d"}); err != nil || !got.OptOut || got.OptOutReason != "" {
+		t.Errorf("reasonless opt-out read as %+v, %v", got, err)
+	}
+}

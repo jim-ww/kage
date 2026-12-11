@@ -153,6 +153,12 @@ type Omemonextprekeyid struct {
 	Nextid     int64  `db:"nextid"`
 }
 
+type Omemooptout struct {
+	Accountjid string `db:"accountjid"`
+	Rosterjid  string `db:"rosterjid"`
+	Reason     string `db:"reason"`
+}
+
 type Omemopeerprotocol struct {
 	Accountjid string `db:"accountjid"`
 	Peerjid    string `db:"peerjid"`

@@ -170,6 +170,17 @@ CREATE TABLE IF NOT EXISTS chatEncryption (
 	PRIMARY KEY (accountJID, rosterJID)
 ) WITHOUT ROWID;
 
+-- Contacts who asked, inside an OMEMO 2 message, to stop getting encrypted
+-- ones (XEP-0384 §5.7): OMEMO messages to them wait until the user picks
+-- the chat's encryption again. reason is theirs, maybe empty.
+CREATE TABLE IF NOT EXISTS omemoOptOut (
+	accountJID TEXT NOT NULL,
+	rosterJID  TEXT NOT NULL,
+	reason     TEXT NOT NULL,
+
+	PRIMARY KEY (accountJID, rosterJID)
+) WITHOUT ROWID;
+
 -- Local-only unread message count per chat. Never synced to the network —
 -- purely a client-side "have I looked at this chat" cursor, reset to zero
 -- when the chat is opened in the UI. Absent row means zero unread.

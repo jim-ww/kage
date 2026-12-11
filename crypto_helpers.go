@@ -565,6 +565,28 @@ func refreshUnlistedSender(ctx context.Context, s *accountSession, protocol omem
 	}()
 }
 
+// noteOmemoOptOut records that peer asked, for reason, to get plain text
+// instead of OMEMO messages, which kage stops sending them until the user
+// picks the chat's encryption again (XEP-0384 §5.7). It's what shows of
+// the message.
+func noteOmemoOptOut(ctx context.Context, s *accountSession, peer, reason string) string {
+	if err := s.db.SetOmemoOptOut(ctx, storage.SetOmemoOptOutParams{AccountJid: s.account.JID, RosterJid: peer, Reason: reason}); err != nil {
+		slog.Warn("recording an omemo opt-out", "jid", s.account.JID, "peer", peer, "err", err)
+	}
+	text := "[asked to get unencrypted messages instead"
+	if reason != "" {
+		text += ": " + reason
+	}
+	return text + ". Messages to them aren't sent until you choose this chat's encryption again.]"
+}
+
+// clearOmemoOptOut forgets peer's opt-out, if any.
+func clearOmemoOptOut(ctx context.Context, s *accountSession, peer string) {
+	if err := s.db.ClearOmemoOptOut(ctx, storage.ClearOmemoOptOutParams{AccountJid: s.account.JID, RosterJid: peer}); err != nil {
+		slog.Warn("clearing an omemo opt-out", "jid", s.account.JID, "peer", peer, "err", err)
+	}
+}
+
 // generateDeviceID draws a random device id.
 var generateDeviceID = omemolib.GenerateDeviceID
 
