@@ -71,8 +71,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0059.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Paging MAM results.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0</xmpp:version>
+        <xmpp:note>Paging MAM results.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -262,8 +263,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0313.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Our own archive per contact, and rooms' archives.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.1.3</xmpp:version>
+        <xmpp:note>Our own archive per contact, without rooms' messages, and each room's own; results checked against the query and archive asked.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -276,8 +278,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0334.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. store, on reactions, retractions and call messages.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0.0</xmpp:version>
+        <xmpp:note>store on reactions, retractions and call messages.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -306,8 +309,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0359.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>0.7.0</xmpp:version>
+        <xmpp:note>origin-id on every message we send; a room's stanza-id trusted only from a room that says it assigns them.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

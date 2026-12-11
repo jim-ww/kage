@@ -58,7 +58,7 @@
 <tr id="xep-0045"><td><a href="https://xmpp.org/extensions/xep-0045.html">XEP-0045</a> Multi-User Chat</td><td>partial</td><td>Not audited yet. Joining, occupants, nick changes, private messages, member lists, invitations received. No moderation, kick/ban or room configuration in the UI.</td></tr>
 <tr id="xep-0048"><td><a href="https://xmpp.org/extensions/xep-0048.html">XEP-0048</a> Bookmarks</td><td>partial</td><td>Not audited yet. Autojoin rooms in legacy bookmarks are added to the XEP-0402 ones.</td></tr>
 <tr id="xep-0049"><td><a href="https://xmpp.org/extensions/xep-0049.html">XEP-0049</a> Private XML Storage</td><td>partial</td><td>Not audited yet. Only for legacy bookmarks.</td></tr>
-<tr id="xep-0059"><td><a href="https://xmpp.org/extensions/xep-0059.html">XEP-0059</a> Result Set Management</td><td>partial</td><td>Not audited yet. Paging MAM results.</td></tr>
+<tr id="xep-0059"><td><a href="https://xmpp.org/extensions/xep-0059.html">XEP-0059</a> Result Set Management</td><td>complete (1.0)</td><td>Paging MAM results.</td></tr>
 <tr id="xep-0060"><td><a href="https://xmpp.org/extensions/xep-0060.html">XEP-0060</a> Publish-Subscribe</td><td>partial</td><td>Not audited yet. Through PEP only: publish, retract, publish-options, node deletion, event notifications.</td></tr>
 <tr id="xep-0066"><td><a href="https://xmpp.org/extensions/xep-0066.html">XEP-0066</a> Out of Band Data</td><td>partial</td><td>Not audited yet. jabber:x:oob on unencrypted file messages, sent and read.</td></tr>
 <tr id="xep-0077"><td><a href="https://xmpp.org/extensions/xep-0077.html">XEP-0077</a> In-Band Registration</td><td>partial</td><td>Not audited yet. Creating an account only.</td></tr>
@@ -84,13 +84,13 @@
 <tr id="xep-0294"><td><a href="https://xmpp.org/extensions/xep-0294.html">XEP-0294</a> Jingle RTP Header Extensions Negotiation</td><td>complete (1.1.2)</td><td></td></tr>
 <tr id="xep-0297"><td><a href="https://xmpp.org/extensions/xep-0297.html">XEP-0297</a> Stanza Forwarding</td><td>partial (1.0)</td><td>Read inside carbons and MAM results; a message forwarded on its own is shown by its body only.</td></tr>
 <tr id="xep-0308"><td><a href="https://xmpp.org/extensions/xep-0308.html">XEP-0308</a> Last Message Correction</td><td>partial</td><td>Not audited yet.</td></tr>
-<tr id="xep-0313"><td><a href="https://xmpp.org/extensions/xep-0313.html">XEP-0313</a> Message Archive Management</td><td>partial</td><td>Not audited yet. Our own archive per contact, and rooms&#39; archives.</td></tr>
+<tr id="xep-0313"><td><a href="https://xmpp.org/extensions/xep-0313.html">XEP-0313</a> Message Archive Management</td><td>complete (1.1.3)</td><td>Our own archive per contact, without rooms&#39; messages, and each room&#39;s own; results checked against the query and archive asked.</td></tr>
 <tr id="xep-0320"><td><a href="https://xmpp.org/extensions/xep-0320.html">XEP-0320</a> Use of DTLS-SRTP in Jingle Sessions</td><td>complete (1.0.0)</td><td></td></tr>
-<tr id="xep-0334"><td><a href="https://xmpp.org/extensions/xep-0334.html">XEP-0334</a> Message Processing Hints</td><td>partial</td><td>Not audited yet. store, on reactions, retractions and call messages.</td></tr>
+<tr id="xep-0334"><td><a href="https://xmpp.org/extensions/xep-0334.html">XEP-0334</a> Message Processing Hints</td><td>complete (1.0.0)</td><td>store on reactions, retractions and call messages.</td></tr>
 <tr id="xep-0338"><td><a href="https://xmpp.org/extensions/xep-0338.html">XEP-0338</a> Jingle Grouping Framework</td><td>complete (1.1.1)</td><td>BUNDLE; other semantics are carried to SDP as they are.</td></tr>
 <tr id="xep-0339"><td><a href="https://xmpp.org/extensions/xep-0339.html">XEP-0339</a> Source-Specific Media Attributes in Jingle</td><td>complete (1.0.1)</td><td>The primary SSRC and its RTX SSRC (FID group); other sources are dropped, as pion takes one stream per content.</td></tr>
 <tr id="xep-0353"><td><a href="https://xmpp.org/extensions/xep-0353.html">XEP-0353</a> Jingle Message Initiation</td><td>complete (0.8.0)</td><td></td></tr>
-<tr id="xep-0359"><td><a href="https://xmpp.org/extensions/xep-0359.html">XEP-0359</a> Unique and Stable Stanza IDs</td><td>partial</td><td>Not audited yet.</td></tr>
+<tr id="xep-0359"><td><a href="https://xmpp.org/extensions/xep-0359.html">XEP-0359</a> Unique and Stable Stanza IDs</td><td>complete (0.7.0)</td><td>origin-id on every message we send; a room&#39;s stanza-id trusted only from a room that says it assigns them.</td></tr>
 <tr id="xep-0363"><td><a href="https://xmpp.org/extensions/xep-0363.html">XEP-0363</a> HTTP File Upload</td><td>partial</td><td>Not audited yet.</td></tr>
 <tr id="xep-0373"><td><a href="https://xmpp.org/extensions/xep-0373.html">XEP-0373</a> OpenPGP for XMPP</td><td>partial</td><td>Not audited yet. Public key discovery over PEP; messages use the system gpg.</td></tr>
 <tr id="xep-0384"><td><a href="https://xmpp.org/extensions/xep-0384.html">XEP-0384</a> OMEMO Encryption</td><td>partial</td><td>Not audited yet. urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl, in chats and private rooms.</td></tr>
