@@ -1536,7 +1536,9 @@ func (c *callSession) sendCandidate(ctx context.Context, cand xmpp.ICECandidate)
 	if remote == "" {
 		return
 	}
-	if err := c.client.SendTransportInfo(ctx, remote, c.sid, jingleTransportInfoContent(name, ufrag, pwd, cand)); err != nil {
+	content := jingleTransportInfoContent(name, ufrag, pwd, cand)
+	content.Creator = c.creator(name)
+	if err := c.client.SendTransportInfo(ctx, remote, c.sid, content); err != nil {
 		slog.Warn("trickling ice candidate", "sid", c.sid, "err", err)
 	}
 }
@@ -1761,7 +1763,7 @@ func (c *callSession) attemptICERestart(ctx context.Context) {
 	// The bundle-tag content (first m-line, whichever kind it is) - see
 	// rememberTransport's doc for why this can't be hardcoded to "audio".
 	content := contents[0]
-	replaceContent := xmpp.JingleContent{Creator: "initiator", Name: content.Name, Transport: content.Transport}
+	replaceContent := xmpp.JingleContent{Creator: c.creator(content.Name), Name: content.Name, Transport: content.Transport}
 	if err := c.client.SendTransportReplace(ctx, remote, c.sid, replaceContent); err != nil {
 		slog.Warn("sending transport-replace", "sid", c.sid, "attempt", attempt, "err", err)
 		c.scheduleRestartRetry(ctx, attempt)
@@ -1844,7 +1846,7 @@ func (c *callSession) acceptTransportReplace(ctx context.Context, jingle xmpp.Ji
 	// The bundle-tag content (first m-line, whichever kind it is) - see
 	// rememberTransport's doc for why this can't be hardcoded to "audio".
 	content := contents[0]
-	acceptContent := xmpp.JingleContent{Creator: "initiator", Name: content.Name, Transport: content.Transport}
+	acceptContent := xmpp.JingleContent{Creator: c.creator(content.Name), Name: content.Name, Transport: content.Transport}
 	if err := c.client.SendTransportAccept(ctx, remote, c.sid, acceptContent); err != nil {
 		slog.Warn("sending transport-accept", "sid", c.sid, "err", err)
 	}
