@@ -593,17 +593,46 @@ func TestRoomRetractionOfCorrection(t *testing.T) {
 	ctx := context.Background()
 	srv, _ := attachedClient(t)
 	s := roomSession(t)
-	assignsStanzaIDs(s)
+	s.updateRoom(testRoom, func(st *roomState) { st.info.StanzaIDs, st.info.OccupantID = true, true })
 	bob := testRoom + "/bob"
 	for _, ev := range []xmpp.MessageEvent{
 		{ID: "a", Body: "hi", RoomStanzaID: "sa"},
 		{ID: "c", Body: "hello", ReplaceID: "a", RoomStanzaID: "sc"},
 		{ID: "r", RetractID: "sc", RoomStanzaID: "sr"},
 	} {
-		ev.From, ev.Groupchat, ev.SentAt = bob, true, time.Now()
+		ev.From, ev.OccupantID, ev.Groupchat, ev.SentAt = bob, "o-bob", true, time.Now()
 		handleIncomingMessage(ctx, srv, 0, s, ev)
 	}
 	if hist := roomHistory(t, s); len(hist) != 1 || !hist[0].Retracted {
 		t.Errorf("history = %+v, want bob's message retracted", hist)
+	}
+}
+
+// TestRoomRetractionByOccupantID checks a retraction in a room that hides
+// real JIDs is taken only by occupant-id, never by nick alone; in one that
+// shows them, the nick will do (XEP-0424 §6).
+func TestRoomRetractionByOccupantID(t *testing.T) {
+	for _, tc := range []struct {
+		name                     string
+		nonAnonymous, occupantID bool
+		want                     bool
+	}{
+		{"semi-anonymous, by nick", false, false, false},
+		{"semi-anonymous, by occupant-id", false, true, true},
+		{"non-anonymous, by nick", true, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			srv, _ := attachedClient(t)
+			s := roomSession(t)
+			s.updateRoom(testRoom, func(st *roomState) { st.info.NonAnonymous, st.info.OccupantID = tc.nonAnonymous, tc.occupantID })
+			for _, ev := range []xmpp.MessageEvent{{ID: "a", Body: "hi"}, {ID: "r", RetractID: "a"}} {
+				ev.From, ev.OccupantID, ev.Groupchat, ev.SentAt = testRoom+"/bob", "o-bob", true, time.Now()
+				handleIncomingMessage(ctx, srv, 0, s, ev)
+			}
+			if hist := roomHistory(t, s); len(hist) != 1 || hist[0].Retracted != tc.want {
+				t.Errorf("history = %+v, want retracted %v", hist, tc.want)
+			}
+		})
 	}
 }

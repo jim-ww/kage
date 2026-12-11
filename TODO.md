@@ -18,7 +18,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
 - XEP-0424:
-  - in a semi-anonymous room without occupant-ids, retractions and corrections are checked by nick, not occupant-id (§6)
   - a room's advertised max-age isn't respected: retraction of older messages is still offered (§6.2)
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 

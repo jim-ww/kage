@@ -918,8 +918,9 @@ func (st *roomState) nickHeldSince(nick string, sent int64) bool {
 
 // roomSentBy reports whether the stored message id in room was sent by
 // from, or by us when own: in a room anyone could otherwise correct or
-// retract anyone's.
-func (s *accountSession) roomSentBy(ctx context.Context, room, id string, ev xmpp.MessageEvent, own bool) bool {
+// retract anyone's. A retraction in a room that hides real JIDs must be
+// by the same occupant-id, a nick not being enough (XEP-0424 §6).
+func (s *accountSession) roomSentBy(ctx context.Context, room, id string, ev xmpp.MessageEvent, own, retraction bool) bool {
 	row, err := s.db.GetMessageSenderByIDAttr(ctx, storage.GetMessageSenderByIDAttrParams{
 		AccountJid: s.account.JID, RosterJid: nullString(room), IDAttr: nullString(id),
 	})
@@ -933,6 +934,9 @@ func (s *accountSession) roomSentBy(ctx context.Context, room, id string, ev xmp
 	st, _ := s.room(room)
 	if st.trustsOccupantID(ev.OccupantID) && row.Occupantid.Valid {
 		return row.Occupantid.String == ev.OccupantID
+	}
+	if retraction && !st.info.NonAnonymous {
+		return false
 	}
 	return row.Fromattr.String == ev.From && st.nickHeldSince(resourcePart(ev.From), row.Delay)
 }
@@ -1038,7 +1042,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 
 	if ev.RetractID != "" {
 		target := s.roomTargetID(ctx, room, s.correctedBy(ctx, room, ev.RetractID))
-		if !s.roomSentBy(ctx, room, target, ev, own) {
+		if !s.roomSentBy(ctx, room, target, ev, own, true) {
 			slog.Warn("dropping a room retraction not from the message's sender", "room", room, "from", ev.From)
 			return nil, true
 		}
@@ -1115,7 +1119,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	ev.OOBURLs = messageAttachments(ev.OOBURLs, body)
 
 	if ev.ReplaceID != "" {
-		if !s.roomSentBy(ctx, room, ev.ReplaceID, ev, own) {
+		if !s.roomSentBy(ctx, room, ev.ReplaceID, ev, own, false) {
 			slog.Warn("dropping a room correction not from the message's sender", "room", room, "from", ev.From)
 			return nil, true
 		}
