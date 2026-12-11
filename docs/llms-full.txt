@@ -970,7 +970,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0202](https://xmpp.org/extensions/xep-0202.html) Entity Time | partial | Not audited yet. Asks our server for its time; doesn't answer. |
 | [XEP-0203](https://xmpp.org/extensions/xep-0203.html) Delayed Delivery | complete (2.0) | Read on messages, carbons and archive results; the earliest stamp dates a message. |
 | [XEP-0215](https://xmpp.org/extensions/xep-0215.html) External Service Discovery | complete (1.0.0) | STUN and TURN services and their credentials, asked for per call; pushes are acknowledged. |
-| [XEP-0249](https://xmpp.org/extensions/xep-0249.html) Direct MUC Invitations | partial | Not audited yet. Received only. |
+| [XEP-0249](https://xmpp.org/extensions/xep-0249.html) Direct MUC Invitations | complete (1.2) | Sent and received. Anyone whose devices don't take them is invited through the room instead. One invitation per room is shown, none for a room we're in or one we sent from another device. A room continuing a one-to-one chat isn't marked as such. |
 | [XEP-0280](https://xmpp.org/extensions/xep-0280.html) Message Carbons | complete (1.0.1) | Enabled on every stream; carbons taken only from our own account, never answered with receipts. |
 | [XEP-0293](https://xmpp.org/extensions/xep-0293.html) Jingle RTP Feedback Negotiation | complete (1.0.2) |  |
 | [XEP-0294](https://xmpp.org/extensions/xep-0294.html) Jingle RTP Header Extensions Negotiation | complete (1.1.2) |  |

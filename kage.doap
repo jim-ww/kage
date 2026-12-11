@@ -225,8 +225,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0249.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Received only.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.2</xmpp:version>
+        <xmpp:note>Sent and received. Anyone whose devices don't take them is invited through the room instead. One invitation per room is shown, none for a room we're in or one we sent from another device. A room continuing a one-to-one chat isn't marked as such.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
