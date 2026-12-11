@@ -51,7 +51,8 @@
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0045.html"/>
         <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Joining, occupants, nick changes, private messages, member lists, invitations received. No moderation, kick/ban or room configuration in the UI.</xmpp:note>
+        <xmpp:version>1.35.6</xmpp:version>
+        <xmpp:note>Joining (as the nick the room reserved, if any), occupants, nick changes, subjects, private messages, invitations, creating rooms, room settings, kicking, banning and voice. A room that drops us for a technical problem is rejoined; a kick, ban or destroyed room says why. Not done: registering with a room, requesting voice, declining a mediated invitation, destroying a room, editing affiliation lists.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

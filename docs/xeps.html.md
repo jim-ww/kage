@@ -13,7 +13,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [RFC 7622](https://xmpp.org/rfcs/rfc7622.html) XMPP Address Format | implemented |  |
 | [XEP-0004](https://xmpp.org/extensions/xep-0004.html) Data Forms | partial | Not audited yet. Room configuration, member lists and publish-options only. |
 | [XEP-0030](https://xmpp.org/extensions/xep-0030.html) Service Discovery | complete (2.5.0) | Answers disco#info and disco#items about itself; asks contacts through their entity caps. |
-| [XEP-0045](https://xmpp.org/extensions/xep-0045.html) Multi-User Chat | partial | Not audited yet. Joining, occupants, nick changes, private messages, member lists, invitations received. No moderation, kick/ban or room configuration in the UI. |
+| [XEP-0045](https://xmpp.org/extensions/xep-0045.html) Multi-User Chat | partial (1.35.6) | Joining (as the nick the room reserved, if any), occupants, nick changes, subjects, private messages, invitations, creating rooms, room settings, kicking, banning and voice. A room that drops us for a technical problem is rejoined; a kick, ban or destroyed room says why. Not done: registering with a room, requesting voice, declining a mediated invitation, destroying a room, editing affiliation lists. |
 | [XEP-0048](https://xmpp.org/extensions/xep-0048.html) Bookmarks | partial | Not audited yet. Autojoin rooms in legacy bookmarks are added to the XEP-0402 ones. |
 | [XEP-0049](https://xmpp.org/extensions/xep-0049.html) Private XML Storage | partial | Not audited yet. Only for legacy bookmarks. |
 | [XEP-0059](https://xmpp.org/extensions/xep-0059.html) Result Set Management | complete (1.0) | Paging MAM results. |
