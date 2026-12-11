@@ -1803,39 +1803,43 @@ func (c *callSession) scheduleRestartRetry(ctx context.Context, attempt int) {
 // restarts ICE on the offer's new credentials, and we answer with
 // transport-accept, or transport-reject for a malformed replace.
 func (c *callSession) applyTransportReplace(ctx context.Context, jingle xmpp.JingleIQ) {
+	if err := c.acceptTransportReplace(ctx, jingle); err != nil {
+		slog.Warn("rejecting transport-replace", "sid", c.sid, "err", err)
+		c.mu.Lock()
+		remote := c.remoteJID
+		c.mu.Unlock()
+		if err := c.client.SendTransportReject(ctx, remote, c.sid); err != nil {
+			slog.Warn("sending transport-reject", "sid", c.sid, "err", err)
+		}
+	}
+}
+
+// acceptTransportReplace restarts ICE as the peer's transport-replace
+// asks, answering it with a transport-accept.
+func (c *callSession) acceptTransportReplace(ctx context.Context, jingle xmpp.JingleIQ) error {
 	c.mu.Lock()
 	pc, remote, state := c.pc, c.remoteJID, c.state
 	c.mu.Unlock()
 	if pc == nil || state != callConnected {
-		return
+		return fmt.Errorf("no connected call to restart (state %s)", state)
 	}
 
 	offer, err := sdpFromJingleContents(jingle.Contents, webrtc.SDPTypeOffer, c.incoming)
 	if err != nil {
-		slog.Warn("parsing transport-replace", "sid", c.sid, "err", err)
-		if err := c.client.SendTransportReject(ctx, remote, c.sid); err != nil {
-			slog.Warn("sending transport-reject", "sid", c.sid, "err", err)
-		}
-		return
+		return fmt.Errorf("parsing: %w", err)
 	}
 	if err := pc.SetRemoteDescription(offer); err != nil {
-		slog.Warn("applying transport-replace", "sid", c.sid, "err", err)
-		if err := c.client.SendTransportReject(ctx, remote, c.sid); err != nil {
-			slog.Warn("sending transport-reject", "sid", c.sid, "err", err)
-		}
-		return
+		return fmt.Errorf("applying: %w", err)
 	}
 	c.markRemoteSet()
 
 	answer, err := pc.CreateAnswer()
 	if err != nil {
-		slog.Warn("answering transport-replace", "sid", c.sid, "err", err)
-		return
+		return fmt.Errorf("answering: %w", err)
 	}
 	contents, err := jingleContentsFromSDP(answer, !c.incoming)
 	if err != nil || len(contents) == 0 {
-		slog.Warn("building transport-accept from restart answer", "sid", c.sid, "err", err)
-		return
+		return fmt.Errorf("building transport-accept: %v", err)
 	}
 	// The bundle-tag content (first m-line, whichever kind it is) - see
 	// rememberTransport's doc for why this can't be hardcoded to "audio".
@@ -1847,6 +1851,7 @@ func (c *callSession) applyTransportReplace(ctx context.Context, jingle xmpp.Jin
 	// Only once transport-accept is sent, see rememberTransport.
 	c.rememberTransport(contents)
 	c.flushLocalCandidates(ctx)
+	return nil
 }
 
 // applyTransportAccept completes our ICE restart with the peer's answer.
