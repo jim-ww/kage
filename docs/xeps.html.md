@@ -61,7 +61,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0421](https://xmpp.org/extensions/xep-0421.html) Occupant identifiers for semi-anonymous MUCs | partial | Not audited yet. |
 | [XEP-0424](https://xmpp.org/extensions/xep-0424.html) Message Retraction | complete (0.6.0) | A received retraction only flags the message; content is never deleted. Taken only from the original's sender (in a semi-anonymous room by occupant-id), a correction's id retracting the original; room messages retracted by their stanza-id, within the room's max-age. A contact's client isn't asked for a limit; reasons aren't shown. |
 | [XEP-0426](https://xmpp.org/extensions/xep-0426.html) Character counting in message bodies | partial | Not audited yet. |
-| [XEP-0428](https://xmpp.org/extensions/xep-0428.html) Fallback Indication | partial | Not audited yet. For reply quotes and retraction bodies. |
+| [XEP-0428](https://xmpp.org/extensions/xep-0428.html) Fallback Indication | complete (0.2.1) | Marks reply quotes and retraction bodies; every reply fallback range received is hidden, counted in code points. |
 | [XEP-0444](https://xmpp.org/extensions/xep-0444.html) Message Reactions | partial | Not audited yet. |
 | [XEP-0453](https://xmpp.org/extensions/xep-0453.html) DOAP usage in XMPP | partial | Not audited yet. This file. |
 | [XEP-0454](https://xmpp.org/extensions/xep-0454.html) OMEMO Media sharing | complete (0.1.0) | Files sent in encrypted chats, opened and saved decrypted, never as links; a thumbnail sent with one is left out. |

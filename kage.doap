@@ -412,8 +412,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0428.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. For reply quotes and retraction bodies.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>0.2.1</xmpp:version>
+        <xmpp:note>Marks reply quotes and retraction bodies; every reply fallback range received is hidden, counted in code points.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

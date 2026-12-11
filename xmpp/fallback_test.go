@@ -83,7 +83,7 @@ func TestStripReplyFallbackIgnoresUnrelated(t *testing.T) {
 	}{
 		{name: "nil", fb: nil},
 		{name: "other feature", fb: []fallbackElem{{For: "urn:xmpp:message-retract:1", Bodies: []fallbackBodyElem{{End: &zero}}}}},
-		{name: "no body range", fb: []fallbackElem{{For: replyNS}}},
+		{name: "only a subject range", fb: []fallbackElem{{For: replyNS, Subjects: []fallbackBodyElem{{}}}}},
 		{name: "end past body", fb: []fallbackElem{{For: replyNS, Bodies: []fallbackBodyElem{{End: &past}}}}},
 		{name: "negative start", fb: []fallbackElem{{For: replyNS, Bodies: []fallbackBodyElem{{Start: &negative, End: &zero}}}}},
 	} {
@@ -119,6 +119,14 @@ func TestStripReplyFallbackRanges(t *testing.T) {
 	}
 	if got := stripReplyFallback(body, fbs); got != "да\nтоже" {
 		t.Errorf("stripReplyFallback() = %q, want both quotes gone", got)
+	}
+}
+
+// TestStripReplyFallbackNoRanges checks a fallback naming no body or
+// subject marks the whole body (XEP-0428 §3).
+func TestStripReplyFallbackNoRanges(t *testing.T) {
+	if got := stripReplyFallback("> Иван: ты тут?", []fallbackElem{{For: replyNS}}); got != "" {
+		t.Errorf("stripReplyFallback() = %q, want the whole body gone", got)
 	}
 }
 

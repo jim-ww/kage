@@ -264,10 +264,12 @@ type replyElem struct {
 
 // fallbackElem marks the body's fallback text for what For names, replies
 // (XEP-0461) and retractions (XEP-0424) among them, in one or more ranges
-// (XEP-0428). A message may carry one per feature.
+// (XEP-0428). A message may carry one per feature. One with neither bodies
+// nor subjects marks all of the message's body and subject.
 type fallbackElem struct {
-	For    string             `xml:"for,attr"`
-	Bodies []fallbackBodyElem `xml:"urn:xmpp:fallback:0 body"`
+	For      string             `xml:"for,attr"`
+	Bodies   []fallbackBodyElem `xml:"urn:xmpp:fallback:0 body"`
+	Subjects []fallbackBodyElem `xml:"urn:xmpp:fallback:0 subject"`
 }
 
 // Start/End are pointers because they're optional, each defaulting to
@@ -380,7 +382,11 @@ func stripReplyFallback(body string, fbs []fallbackElem) string {
 		if fb.For != replyNS {
 			continue
 		}
-		for _, r := range fb.Bodies {
+		ranges := fb.Bodies
+		if len(ranges) == 0 && len(fb.Subjects) == 0 {
+			ranges = []fallbackBodyElem{{}}
+		}
+		for _, r := range ranges {
 			start, end := 0, n
 			if r.Start != nil {
 				start = *r.Start
