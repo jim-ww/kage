@@ -10,6 +10,7 @@ import (
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
+	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 )
 
@@ -61,5 +62,37 @@ func TestCorrectionsAndRetractionsOnlyBySender(t *testing.T) {
 	}
 	if his := got["his"]; his.Body.String != "what bob meant" {
 		t.Errorf("bob's message: body %q, want his correction", his.Body.String)
+	}
+}
+
+// TestForeignChangesNotBroadcast checks a correction naming a message
+// that isn't its sender's never reaches the TUIs: they'd show it applied.
+func TestForeignChangesNotBroadcast(t *testing.T) {
+	ctx := context.Background()
+	_, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
+	if err != nil {
+		t.Fatalf("open storage: %v", err)
+	}
+	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q}
+	srv, events := attachedClient(t)
+	deliver := func(ev xmpp.MessageEvent) {
+		ev.SentAt = time.Now()
+		handleIncomingMessage(ctx, srv, 0, s, ev)
+	}
+	deliver(xmpp.MessageEvent{ID: "ours", From: "me@example.com/phone", To: "bob@example.com", Outgoing: true, Body: "what I said"})
+	deliver(xmpp.MessageEvent{ID: "c1", From: "bob@example.com/pc", ReplaceID: "ours", Body: "words put in my mouth"})
+	deliver(xmpp.MessageEvent{ID: "c2", From: "bob@example.com/pc", ReplaceID: "unknown", Body: "never said"})
+
+	deadline := time.After(200 * time.Millisecond)
+	for {
+		select {
+		case ev := <-events:
+			switch ev := ev.(type) {
+			case ui.MessageCorrectedMsg:
+				t.Errorf("broadcast %+v", ev)
+			}
+		case <-deadline:
+			return
+		}
 	}
 }

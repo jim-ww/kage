@@ -1726,7 +1726,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 	sealedBody, encrypted := encryptForStorage(s, body)
 
 	if am.ReplaceID != "" {
-		if _, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
+		n, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
 			AccountJid:   s.account.JID,
 			Body:         sealedBody,
 			Encrypted:    encrypted,
@@ -1736,7 +1736,8 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			IDAttr:       nullString(am.ReplaceID),
 			RosterJid:    nullString(peerJID),
 			Sent:         sent,
-		}); err != nil {
+		})
+		if err != nil {
 			slog.Warn("persisting mam correction", "peer", peerJID, "err", err)
 		}
 		if am.ID != "" || am.ArchiveID != "" {
@@ -1749,14 +1750,16 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 				slog.Warn("recording applied mam correction", "peer", peerJID, "err", err)
 			}
 		}
-		broadcast(srv, ui.MessageCorrectedMsg{
-			AccountIdx: accountIdx,
-			From:       peerJID,
-			ReplaceID:  am.ReplaceID,
-			NewContent: body,
-			Encrypted:  e2eEncrypted,
-			EncMethod:  e2eeMethod,
-		})
+		if n > 0 {
+			broadcast(srv, ui.MessageCorrectedMsg{
+				AccountIdx: accountIdx,
+				From:       peerJID,
+				ReplaceID:  am.ReplaceID,
+				NewContent: body,
+				Encrypted:  e2eEncrypted,
+				EncMethod:  e2eeMethod,
+			})
+		}
 		return mamItemOutcome{}
 	}
 

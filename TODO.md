@@ -17,6 +17,12 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - group chats: 0045, 0249, 0402, 0048, 0049, 0410, 0421, 0004
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
+- XEP-0424:
+  - a retraction that matched no message of its sender in storage is still broadcast and flags it on screen; a private one through a room isn't checked across a nick's rejoin (§6)
+  - a room retraction names our message id, not the room's stanza-id (§4)
+  - a retraction naming a correction's id doesn't retract the original (§6)
+  - in a semi-anonymous room without occupant-ids, retractions and corrections are checked by nick, not occupant-id (§6)
+  - a room's advertised max-age isn't respected: retraction of older messages is still offered (§6.2)
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 
 ## Features

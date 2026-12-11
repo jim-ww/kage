@@ -240,7 +240,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 
 	if msgEv.ReplaceID != "" {
 		sealedBody, encrypted := encryptForStorage(s, body)
-		if _, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
+		n, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
 			AccountJid:   s.account.JID,
 			Body:         sealedBody,
 			Encrypted:    encrypted,
@@ -250,7 +250,8 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			IDAttr:       nullString(msgEv.ReplaceID),
 			RosterJid:    nullString(from),
 			Sent:         msgEv.Outgoing,
-		}); err != nil {
+		})
+		if err != nil {
 			slog.Warn("persisting correction", "err", err)
 		}
 		if msgEv.ID != "" {
@@ -262,14 +263,17 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 				slog.Warn("recording applied correction", "err", err)
 			}
 		}
-		broadcast(srv, ui.MessageCorrectedMsg{
-			AccountIdx: accountIdx,
-			From:       from,
-			ReplaceID:  msgEv.ReplaceID,
-			NewContent: body,
-			Encrypted:  e2eEncrypted,
-			EncMethod:  e2eeMethod,
-		})
+		// Only the message's own sender's, as matched in storage.
+		if n > 0 {
+			broadcast(srv, ui.MessageCorrectedMsg{
+				AccountIdx: accountIdx,
+				From:       from,
+				ReplaceID:  msgEv.ReplaceID,
+				NewContent: body,
+				Encrypted:  e2eEncrypted,
+				EncMethod:  e2eeMethod,
+			})
+		}
 		return
 	}
 

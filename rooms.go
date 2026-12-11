@@ -1480,13 +1480,16 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 			return true
 		}
 		sealedBody, encrypted := encryptForStorage(s, body)
-		if _, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
+		n, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
 			AccountJid: s.account.JID, Body: sealedBody, Encrypted: encrypted, Edited: true,
 			IDAttr: nullString(ev.ReplaceID), RosterJid: nullString(peer), Sent: ev.Outgoing,
-		}); err != nil {
+		})
+		if err != nil {
 			slog.Warn("persisting private correction", "err", err)
 		}
-		broadcast(srv, ui.MessageCorrectedMsg{AccountIdx: accountIdx, From: peer, ReplaceID: ev.ReplaceID, NewContent: body})
+		if n > 0 {
+			broadcast(srv, ui.MessageCorrectedMsg{AccountIdx: accountIdx, From: peer, ReplaceID: ev.ReplaceID, NewContent: body})
+		}
 		return true
 	}
 
