@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp"
@@ -78,30 +80,126 @@ func Register(ctx context.Context, address, password string, tlsConfig *tls.Conf
 type registerIQ struct {
 	stanza.IQ
 
-	Query registerQuery `xml:"jabber:iq:register query"`
+	Query registerInfo  `xml:"jabber:iq:register query"`
 	Err   *stanza.Error `xml:"error,omitempty"`
 }
 
-type registerQuery struct {
-	Username string `xml:"username"`
-	Password string `xml:"password"`
+// registerInfo is what the server asks for to register (XEP-0077 §3.1).
+type registerInfo struct {
+	Instructions string        `xml:"instructions"`
+	Form         *registerForm `xml:"jabber:x:data x"`
+	URL          string        `xml:"jabber:x:oob x>url"`
+	Fields       []struct {
+		XMLName xml.Name
+	} `xml:",any"`
 }
 
-func (rq registerQuery) TokenReader() xml.TokenReader {
+type registerForm struct {
+	Fields []struct {
+		Var      string    `xml:"var,attr"`
+		Type     string    `xml:"type,attr"`
+		Values   []string  `xml:"jabber:x:data value"`
+		Required *struct{} `xml:"jabber:x:data required"`
+	} `xml:"jabber:x:data field"`
+}
+
+// errRegisterNeedsMore is a server asking more than a username and a
+// password to register.
+var errRegisterNeedsMore = errors.New("the server asks for more than a username and a password")
+
+// registerSubmission is the registration info answers: its data form
+// filled in where it has one (§8), else its fields. Either may ask only
+// for a username and a password, hidden fields aside.
+func registerSubmission(info registerInfo, username, password string) (xml.TokenReader, error) {
+	needsMore := func() error {
+		err := errRegisterNeedsMore
+		for _, s := range []string{strings.TrimSpace(info.Instructions), info.URL} {
+			if s != "" {
+				err = fmt.Errorf("%w: %s", err, s)
+			}
+		}
+		return err
+	}
+	given := map[string]string{"username": username, "password": password}
+	if info.Form != nil {
+		var fields []xml.TokenReader
+		for _, f := range info.Form.Fields {
+			switch v, ok := given[f.Var]; {
+			case ok:
+				fields = append(fields, formField(f.Var, v, ""))
+			case f.Type == "hidden":
+				fields = append(fields, formFieldValues(f.Var, f.Values))
+			case f.Type == "fixed" || f.Required == nil:
+			default:
+				return nil, needsMore()
+			}
+		}
+		return xmlstream.Wrap(
+			xmlstream.Wrap(xmlstream.MultiReader(fields...), xml.StartElement{
+				Name: xml.Name{Space: "jabber:x:data", Local: "x"},
+				Attr: []xml.Attr{{Name: xml.Name{Local: "type"}, Value: "submit"}},
+			}),
+			xml.StartElement{Name: xml.Name{Space: registerNS, Local: "query"}},
+		), nil
+	}
+	for _, f := range info.Fields {
+		if _, ok := given[f.XMLName.Local]; f.XMLName.Space == registerNS && !ok && f.XMLName.Local != "registered" {
+			return nil, needsMore()
+		}
+	}
 	return xmlstream.Wrap(
 		xmlstream.MultiReader(
-			xmlstream.Wrap(xmlstream.Token(xml.CharData(rq.Username)), xml.StartElement{Name: xml.Name{Local: "username"}}),
-			xmlstream.Wrap(xmlstream.Token(xml.CharData(rq.Password)), xml.StartElement{Name: xml.Name{Local: "password"}}),
+			xmlstream.Wrap(xmlstream.Token(xml.CharData(username)), xml.StartElement{Name: xml.Name{Local: "username"}}),
+			xmlstream.Wrap(xmlstream.Token(xml.CharData(password)), xml.StartElement{Name: xml.Name{Local: "password"}}),
 		),
 		xml.StartElement{Name: xml.Name{Space: registerNS, Local: "query"}},
-	)
+	), nil
 }
 
-func (riq *registerIQ) WriteXML(w xmlstream.TokenWriter) (int, error) {
-	if riq.Err != nil {
-		return xmlstream.Copy(w, riq.Wrap(xmlstream.Wrap(riq.Err.TokenReader(), xml.StartElement{Name: xml.Name{Space: registerNS, Local: "query"}})))
+// formFieldValues is a data form field with values as they came.
+func formFieldValues(name string, values []string) xml.TokenReader {
+	var vs []xml.TokenReader
+	for _, v := range values {
+		vs = append(vs, xmlstream.Wrap(xmlstream.Token(xml.CharData(v)), xml.StartElement{Name: xml.Name{Local: "value"}}))
 	}
-	return xmlstream.Copy(w, riq.Wrap(riq.Query.TokenReader()))
+	return xmlstream.Wrap(xmlstream.MultiReader(vs...), xml.StartElement{
+		Name: xml.Name{Local: "field"},
+		Attr: []xml.Attr{{Name: xml.Name{Local: "var"}, Value: name}},
+	})
+}
+
+// registerRoundTrip sends an IQ of typ with payload over a stream being
+// negotiated, and reads its answer.
+func registerRoundTrip(w xmlstream.TokenWriteFlusher, d *xml.Decoder, typ stanza.IQType, payload xml.TokenReader) (registerInfo, error) {
+	reqID := randomID()
+	iq := stanza.IQ{XMLName: xml.Name{Space: stanza.NSClient, Local: "iq"}, ID: reqID, Type: typ}
+	if _, err := xmlstream.Copy(w, iq.Wrap(payload)); err != nil {
+		return registerInfo{}, err
+	}
+	if err := w.Flush(); err != nil {
+		return registerInfo{}, err
+	}
+	tok, err := d.Token()
+	if err != nil {
+		return registerInfo{}, err
+	}
+	start, ok := tok.(xml.StartElement)
+	if !ok || start.Name != (xml.Name{Space: stanza.NSClient, Local: "iq"}) {
+		return registerInfo{}, fmt.Errorf("registering: %w", stream.BadFormat)
+	}
+	var resp registerIQ
+	if err := d.DecodeElement(&resp, &start); err != nil {
+		return registerInfo{}, err
+	}
+	switch {
+	case resp.ID != reqID:
+		return registerInfo{}, fmt.Errorf("registering: %w", stream.UndefinedCondition)
+	case resp.Type == stanza.ResultIQ:
+		return resp.Query, nil
+	case resp.Type == stanza.ErrorIQ && resp.Err != nil:
+		return registerInfo{}, fmt.Errorf("registering: %w", *resp.Err)
+	}
+	return registerInfo{}, fmt.Errorf("registering: unexpected response type %q", resp.Type)
 }
 
 // requiredStartTLS is StartTLS taken as required whether or not the server
@@ -150,56 +248,15 @@ func registerFeature(username, password string, outErr *error, offered *bool) xm
 			w := session.TokenWriter()
 			defer w.Close()
 
-			reqID := randomID()
-			req := &registerIQ{
-				IQ: stanza.IQ{
-					XMLName: xml.Name{Space: stanza.NSClient, Local: "iq"},
-					ID:      reqID,
-					Type:    stanza.SetIQ,
-				},
-				Query: registerQuery{Username: username, Password: password},
-			}
-			if _, err := req.WriteXML(w); err != nil {
-				*outErr = err
-				return mask, nil, nil
-			}
-			if err := w.Flush(); err != nil {
-				*outErr = err
-				return mask, nil, nil
-			}
-
-			tok, err := d.Token()
-			if err != nil {
-				*outErr = err
-				return mask, nil, nil
-			}
-			start, ok := tok.(xml.StartElement)
-			if !ok {
-				*outErr = fmt.Errorf("registering: %w", stream.BadFormat)
-				return mask, nil, nil
-			}
-			resp := registerIQ{}
-			switch start.Name {
-			case xml.Name{Space: stanza.NSClient, Local: "iq"}:
-				if err := d.DecodeElement(&resp, &start); err != nil {
-					*outErr = err
-					return mask, nil, nil
+			// Asked first what to send (§3.1), then sent it.
+			info, err := registerRoundTrip(w, d, stanza.GetIQ, xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: registerNS, Local: "query"}}))
+			if err == nil {
+				var submit xml.TokenReader
+				if submit, err = registerSubmission(info, username, password); err == nil {
+					_, err = registerRoundTrip(w, d, stanza.SetIQ, submit)
 				}
-			default:
-				*outErr = fmt.Errorf("registering: %w", stream.BadFormat)
-				return mask, nil, nil
 			}
-
-			switch {
-			case resp.ID != reqID:
-				*outErr = fmt.Errorf("registering: %w", stream.UndefinedCondition)
-			case resp.Type == stanza.ResultIQ:
-				// registered
-			case resp.Type == stanza.ErrorIQ && resp.Err != nil:
-				*outErr = fmt.Errorf("registering: %w", *resp.Err)
-			default:
-				*outErr = fmt.Errorf("registering: unexpected response type %q", resp.Type)
-			}
+			*outErr = err
 			// Never negotiate further (no Authn/Ready mask, no stream restart) -
 			// Register closes the session right after this regardless of outcome.
 			return mask, nil, nil

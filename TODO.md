@@ -13,7 +13,7 @@
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - audit, in order:
-  - contacts and account: 0077, 0084, 0202, 0147
+  - contacts and account: 0084, 0202, 0147
   - 0453 itself
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 - 0004 not done:
@@ -29,6 +29,10 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - 0048 not done:
   - the PEP storage:bookmarks node (XEP-0223), what the current version stores in, isn't read
   - on a server without urn:xmpp:bookmarks:1#compat, rooms bookmarked in kage aren't written to private XML storage, so clients using only that don't see them
+- 0077 not done:
+  - a server asking more than a username and a password (email, CAPTCHA) can't be registered with; its instructions and URL are only shown in the error
+  - changing the password (§3.3) and cancelling the account (§3.2)
+  - errors with only an old-style code attribute show no reason
 - 0191 not done:
   - a message refused because we blocked its recipient shows "not acceptable", not that they're blocked (mellium's stanza.Error drops the <blocked/> condition)
   - a blocked domain, or a full JID, isn't shown on the chats it covers

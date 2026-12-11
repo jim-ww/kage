@@ -953,7 +953,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0059](https://xmpp.org/extensions/xep-0059.html) Result Set Management | complete (1.0) | Paging MAM results. |
 | [XEP-0060](https://xmpp.org/extensions/xep-0060.html) Publish-Subscribe | partial (1.30.0) | Through PEP only: publish, publish-options, node configuration, item retraction, node deletion, and notifications of items published, retracted, purged or deleted. No subscriptions to pubsub services. |
 | [XEP-0066](https://xmpp.org/extensions/xep-0066.html) Out of Band Data | complete (1.6) | jabber:x:oob only, on unencrypted file messages, sent and read; only an http(s) or aesgcm URL is taken as a file. jabber:iq:oob is not implemented. |
-| [XEP-0077](https://xmpp.org/extensions/xep-0077.html) In-Band Registration | partial | Not audited yet. Creating an account only. |
+| [XEP-0077](https://xmpp.org/extensions/xep-0077.html) In-Band Registration | partial (2.4) | Creating an account only, where the server asks for no more than a username and a password, in its data form or its fields. |
 | [XEP-0082](https://xmpp.org/extensions/xep-0082.html) XMPP Date and Time Profiles | complete (1.1.1) |  |
 | [XEP-0084](https://xmpp.org/extensions/xep-0084.html) User Avatar | partial | Not audited yet. Contacts' avatars fetched; our own published and removed. |
 | [XEP-0085](https://xmpp.org/extensions/xep-0085.html) Chat State Notifications | complete (2.1) | Discovered implicitly (§5.1), and only with who may see our presence. composing while typing, paused over a draft left alone, inactive then gone for a chat no window shows for 2 and 10 minutes (never gone in a room), never the same state twice running. Threads aren't used. |
