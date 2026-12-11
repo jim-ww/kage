@@ -2685,13 +2685,18 @@ func (c *callSession) clearRemoteVideoViewer() {
 
 // applyContentRemove handles the peer withdrawing a content: its video window
 // closes and the content is forgotten, so re-adding the mid works. The call
-// goes on unless no content is left, which ends it (XEP-0166 §7.2.8).
+// goes on unless no content is left, which ends it (XEP-0166 §7.2.8). Our
+// own video content removed stops our video.
 func (c *callSession) applyContentRemove(ctx context.Context, jingle xmpp.JingleIQ) {
 	for _, req := range jingle.Contents {
 		if req.Name == "" {
 			continue
 		}
 		c.mu.Lock()
+		ours := c.pc != nil && (c.sharing || c.pendingShare) && c.pc.VideoMid() == req.Name
+		if ours {
+			c.pendingShare = false
+		}
 		found, wasVideo := false, false
 		for i, rc := range c.remoteContents {
 			if rc.Name == req.Name {
@@ -2702,6 +2707,11 @@ func (c *callSession) applyContentRemove(ctx context.Context, jingle xmpp.Jingle
 			}
 		}
 		c.mu.Unlock()
+		if ours {
+			// No sending on a removed content.
+			slog.Debug("screen share: peer removed our video content", "sid", c.sid, "content", req.Name)
+			c.stopScreenShare()
+		}
 		if !found {
 			continue
 		}
