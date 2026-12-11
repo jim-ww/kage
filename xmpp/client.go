@@ -53,6 +53,7 @@ type Client struct {
 	uploadSvcErr          error   // cached failure, so a server with no upload service doesn't get re-walked on every send
 	invisibleSupported    bool    // cached result of InvisibleSupported's disco#info check
 	invisibleSupportedSet bool    // true once invisibleSupported has been resolved by a successful disco round trip
+	accountFeatures       map[string]bool // what our bare JID advertises (disco#info), once asked; nil until then
 
 	// discoMux answers incoming disco#info/disco#items queries (see disco.go)
 	// - without it, contacts can't learn we support OMEMO at all.

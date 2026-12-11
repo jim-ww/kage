@@ -3,10 +3,12 @@ package xmpp
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"time"
 
 	"mellium.im/xmlstream"
+	"mellium.im/xmpp/disco"
 	"mellium.im/xmpp/form"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/paging"
@@ -172,6 +174,33 @@ func (c *Client) dispatchArchiveResult(r *mamResultElem, from jid.JID) {
 	}
 }
 
+// ErrNoArchive is a query of our account's archive when the server keeps
+// none.
+var ErrNoArchive = errors.New("the server keeps no message archive")
+
+// ownFeatures is what our bare JID advertises (disco#info, answered by our
+// server for the account), asked once per stream.
+func (c *Client) ownFeatures(ctx context.Context) (map[string]bool, error) {
+	c.mu.Lock()
+	features := c.accountFeatures
+	c.mu.Unlock()
+	if features != nil {
+		return features, nil
+	}
+	info, err := disco.GetInfo(ctx, "", c.JID.Bare(), c.session)
+	if err != nil {
+		return nil, err
+	}
+	features = make(map[string]bool, len(info.Features))
+	for _, f := range info.Features {
+		features[f.Var] = true
+	}
+	c.mu.Lock()
+	c.accountFeatures = features
+	c.mu.Unlock()
+	return features, nil
+}
+
 // ArchivePage is one page of XEP-0313 results.
 type ArchivePage struct {
 	// Items are the archived messages worth showing — the page's raw results
@@ -252,6 +281,18 @@ func (c *Client) fetchArchive(ctx context.Context, q archiveQuery) (ArchivePage,
 	}()
 
 	fields := []form.Field{form.Hidden("FORM_TYPE", form.Value(mamNS))}
+	if q.archive == "" {
+		// Asked only of an archive there is (XEP-0313 §7), and without
+		// rooms' messages, which are read from the rooms (§4.1.4).
+		if features, err := c.ownFeatures(ctx); err == nil {
+			if !features[mamNS] {
+				return ArchivePage{}, ErrNoArchive
+			}
+			if features[mamNS+"#groupchat-field"] {
+				fields = append(fields, form.Boolean("include-groupchat", form.Value("false")))
+			}
+		}
+	}
 	if q.with != "" {
 		fields = append(fields, form.JID("with", form.Value(q.with)))
 	}
