@@ -389,8 +389,12 @@ func TestSelfPingResult(t *testing.T) {
 		{stanza.Error{Condition: stanza.ServiceUnavailable}, StillJoined},
 		{stanza.Error{Condition: stanza.FeatureNotImplemented}, StillJoined},
 		{stanza.Error{Condition: stanza.NotAcceptable}, NotJoined},
-		{stanza.Error{Condition: stanza.ItemNotFound}, NotJoined},
+		// Another of our clients just changed the nick.
+		{stanza.Error{Condition: stanza.ItemNotFound}, StillJoined},
+		{stanza.Error{Condition: stanza.NotAllowed}, NotJoined},
+		{stanza.Error{Condition: stanza.BadRequest}, NotJoined},
 		{stanza.Error{Condition: stanza.RemoteServerNotFound}, PingUnknown},
+		{stanza.Error{Condition: stanza.RemoteServerTimeout}, PingUnknown},
 		{context.DeadlineExceeded, PingUnknown},
 	} {
 		if got := selfPingResult(tc.err); got != tc.want {

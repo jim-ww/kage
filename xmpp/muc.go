@@ -479,13 +479,16 @@ func selfPingResult(err error) SelfPingResult {
 		return PingUnknown
 	}
 	switch se.Condition {
-	// Our own client answered, through the room: we're in it.
-	case stanza.ServiceUnavailable, stanza.FeatureNotImplemented:
+	// Our own client answered, through the room: we're in it. Or another
+	// of them just changed the nick.
+	case stanza.ServiceUnavailable, stanza.FeatureNotImplemented, stanza.ItemNotFound:
 		return StillJoined
-	case stanza.NotAcceptable, stanza.ItemNotFound:
-		return NotJoined
+	// The room's service is unreachable, as good as no answer.
+	case stanza.RemoteServerNotFound, stanza.RemoteServerTimeout:
+		return PingUnknown
 	}
-	return PingUnknown
+	// not-acceptable, or what some services say instead.
+	return NotJoined
 }
 
 // mucAdminNS is XEP-0045's for affiliation lists.
