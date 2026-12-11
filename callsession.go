@@ -117,6 +117,10 @@ type callSession struct {
 	// (XEP-0166 §6.7). Guarded by mu.
 	session, terminated bool
 
+	// lastHeard is when the peer device was last heard from, signalling or
+	// media, in Unix nanoseconds (see heard).
+	lastHeard atomic.Int64
+
 	mu    sync.Mutex
 	state callState
 	pc    *call.PeerConnection
@@ -595,7 +599,8 @@ func (s *accountSession) hangupCall(ctx context.Context) error {
 }
 
 // peerWentOffline ends the call if fullJID, the peer device it's with, went
-// unavailable: it can't send a terminate or retract any more.
+// unavailable: at once while ringing, a session only if nothing more is
+// heard from it for offlineGrace.
 func (s *accountSession) peerWentOffline(ctx context.Context, fullJID string) {
 	c := s.currentCall()
 	if c == nil {
@@ -603,11 +608,51 @@ func (s *accountSession) peerWentOffline(ctx context.Context, fullJID string) {
 	}
 	c.mu.Lock()
 	match := c.remoteJID != "" && c.remoteJID == fullJID
+	session := c.session
 	c.mu.Unlock()
-	if match {
-		slog.Debug("call peer went offline", "sid", c.sid, "peer", fullJID)
-		c.end(ctx, "ended", "peer went offline")
+	if !match {
+		return
 	}
+	slog.Debug("call peer went offline", "sid", c.sid, "peer", fullJID)
+	if !session {
+		c.end(ctx, "ended", "peer went offline")
+		return
+	}
+	// A session ends only if the peer stays silent (XEP-0166 §6.7): its
+	// presence may be all that went, its device still on the call.
+	since := time.Now()
+	time.AfterFunc(offlineGrace, func() {
+		if c.heardSince(since) {
+			slog.Debug("call peer still there after going offline", "sid", c.sid, "peer", fullJID)
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		c.terminate(ctx, xmpp.ReasonConnectivityError)
+		c.end(ctx, "ended", "peer went offline")
+	})
+}
+
+// offlineGrace is how long a call's session outlives its peer going
+// unavailable with nothing more heard from it.
+var offlineGrace = 10 * time.Second
+
+// heard records something from the peer device: signalling or media.
+func (c *callSession) heard() {
+	c.lastHeard.Store(time.Now().UnixNano())
+}
+
+// heardSince reports whether the peer device was heard from after t, or
+// still answers ICE's connectivity checks: a connection pion still holds
+// connected.
+func (c *callSession) heardSince(t time.Time) bool {
+	if c.lastHeard.Load() > t.UnixNano() {
+		return true
+	}
+	c.mu.Lock()
+	pc := c.pc
+	c.mu.Unlock()
+	return pc != nil && pc.ConnectionState() == webrtc.PeerConnectionStateConnected
 }
 
 // rejectCall declines a ringing incoming call.
@@ -976,6 +1021,7 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 		}
 		return
 	}
+	c.heard()
 
 	switch ev.Jingle.Action {
 	case xmpp.JingleActionSessionInitiate:
@@ -2103,6 +2149,7 @@ func (c *callSession) playRemote(track *webrtc.TrackRemote) {
 		if err != nil {
 			return // track ended, or the connection went away
 		}
+		c.heard()
 		if len(packet.Payload) == 0 {
 			continue
 		}

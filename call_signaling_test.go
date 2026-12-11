@@ -408,3 +408,32 @@ func TestTerminateOnce(t *testing.T) {
 		t.Error("terminating a session the peer terminated")
 	}
 }
+
+func TestPeerOfflineGrace(t *testing.T) {
+	old := offlineGrace
+	offlineGrace = 50 * time.Millisecond
+	t.Cleanup(func() { offlineGrace = old })
+
+	// Heard from within the grace: the call stays.
+	sess, c := newSetupTimeoutCall(t, callConnected)
+	c.remoteJID, c.session, c.terminated = "bob@example.test/phone", true, true
+	sess.peerWentOffline(context.Background(), "bob@example.test/phone")
+	time.Sleep(10 * time.Millisecond)
+	c.heard()
+	time.Sleep(100 * time.Millisecond)
+	if c.currentState() == callEnded {
+		t.Fatal("ended a call its peer was still heard on")
+	}
+
+	// Silent through it: ended.
+	sess.peerWentOffline(context.Background(), "bob@example.test/phone")
+	waitCallEnded(t, sess, c)
+
+	// No session yet: ended at once.
+	sess, c = newSetupTimeoutCall(t, callRingingLocal)
+	c.remoteJID = "bob@example.test/phone"
+	sess.peerWentOffline(context.Background(), "bob@example.test/phone")
+	if c.currentState() != callEnded {
+		t.Error("ringing call outlived its caller going offline")
+	}
+}
