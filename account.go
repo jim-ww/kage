@@ -1215,6 +1215,14 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 		})
 	case xmpp.MessageDeliveredEvent:
 		from := bareJID(ev.From)
+		if s.isRoom(from) {
+			// An occupant's receipt is for a private message to them: our
+			// room messages aren't theirs to acknowledge (XEP-0184 §5.3).
+			if !s.isRoomPrivate(ev.From) {
+				return
+			}
+			from = ev.From
+		}
 		if _, err := s.db.MarkMessageDelivered(ctx, storage.MarkMessageDeliveredParams{
 			AccountJid: s.account.JID,
 			IDAttr:     nullString(ev.ID),

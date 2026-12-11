@@ -17,6 +17,8 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - group chats: 0045, 0249, 0402, 0048, 0049, 0410, 0421, 0004
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
+- XEP-0184:
+  - a private message to an occupant (full JID) requests a receipt without checking its client supports them (§5.2)
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 
 ## Features

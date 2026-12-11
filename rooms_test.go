@@ -525,3 +525,24 @@ func TestRoomStanzaIDNotTrustedFromRoomWithout(t *testing.T) {
 		t.Error("took a stanza-id from a room that doesn't assign them")
 	}
 }
+
+// TestRoomReceiptsByOccupant checks a delivery receipt from an occupant
+// marks only the private message we sent them, never our room messages.
+func TestRoomReceiptsByOccupant(t *testing.T) {
+	ctx := context.Background()
+	srv, _ := attachedClient(t)
+	s := roomSession(t)
+	carol := testRoom + "/carol"
+	handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "r", From: testRoom + "/me", Body: "to all", Groupchat: true, SentAt: time.Unix(100, 0)})
+	handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "p", From: s.account.JID + "/phone", To: carol, Outgoing: true, Body: "to carol", MUCPrivate: true, SentAt: time.Unix(101, 0)})
+
+	dispatchEvent(ctx, srv, 0, s, xmpp.MessageDeliveredEvent{ID: "r", From: testRoom + "/bob"})
+	dispatchEvent(ctx, srv, 0, s, xmpp.MessageDeliveredEvent{ID: "p", From: carol})
+
+	if hist := roomHistory(t, s); len(hist) != 1 || hist[0].Delivered {
+		t.Errorf("room history = %+v, want our message not delivered", hist)
+	}
+	if hist := loadHistory(ctx, s, carol, "carol"); len(hist) != 1 || !hist[0].Delivered {
+		t.Errorf("private history = %+v, want our message delivered", hist)
+	}
+}
