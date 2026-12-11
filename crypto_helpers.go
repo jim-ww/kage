@@ -494,6 +494,30 @@ func rotateOutOfRangeDeviceID(
 	return old
 }
 
+// reannounceOwnDevice puts this device back on our device list when the
+// list as just synced leaves it out (XEP-0384 §5.3.1).
+func reannounceOwnDevice(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager) {
+	devices, err := mgr.KnownDevices(ctx, s.account.JID)
+	local := mgr.LocalDevice().ID
+	if err != nil || slices.Contains(devices, local) {
+		return
+	}
+	client := s.client.Load()
+	if client == nil {
+		return
+	}
+	list := omemolib.DeviceList{JID: s.account.JID, Devices: append(devices, local)}
+	publish := client.PublishOmemoDeviceList
+	if protocol == omemolib.ProtocolV1 {
+		publish = client.PublishOmemoDeviceListV1
+	}
+	if err := publish(ctx, list); err != nil {
+		slog.Warn("re-announcing our omemo device", "protocol", protocol, "jid", s.account.JID, "device", local, "err", err)
+		return
+	}
+	slog.Info("our omemo device was left off our device list; re-announced it", "protocol", protocol, "jid", s.account.JID, "device", local)
+}
+
 // generateDeviceID draws a random device id.
 var generateDeviceID = omemolib.GenerateDeviceID
 

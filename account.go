@@ -1238,6 +1238,9 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 				return
 			}
 			slog.Debug("resynced omemo device list after PEP push", "protocol", ev.Protocol, "from", from, "jid", s.account.JID)
+			if from == bareJID(s.account.JID) {
+				reannounceOwnDevice(ctx, s, ev.Protocol, mgr)
+			}
 		}()
 	}
 }

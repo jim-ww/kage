@@ -13,7 +13,6 @@
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - XEP-0384 0.9.1 (OMEMO 2; legacy OMEMO is the other protocol and stays as it is):
-  - §5.3.1 a push of our own device list without our device re-announces it
   - §5.6 the bundle is republished once a prekey is used, not at the next connect
   - §6 after building a session from a key exchange, an empty message goes back to its device
   - §6 a message from a device not on the sender's list refetches their list
