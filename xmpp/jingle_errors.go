@@ -36,6 +36,9 @@ const (
 	// sender, refused as if there were no Jingle here (XEP-0166 §6.3.2),
 	// which keeps from telling them we're online.
 	JingleServiceUnavailable
+	// JingleBadRequest: it contradicts the session, such as a content-add
+	// of a content the session has already (XEP-0338 §2.1).
+	JingleBadRequest
 )
 
 // SetJingleCheck sets what decides how each incoming Jingle IQ is answered,

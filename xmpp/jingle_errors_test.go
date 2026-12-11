@@ -20,6 +20,8 @@ func TestJingleIQVerdictErrors(t *testing.T) {
 			[]string{`type="error"`, `type="cancel"`, "item-not-found", `<unknown-session xmlns="urn:xmpp:jingle:errors:1">`}},
 		{"out of order", transportInfo, JingleOutOfOrder,
 			[]string{`type="error"`, `type="wait"`, "unexpected-request", `<out-of-order xmlns="urn:xmpp:jingle:errors:1">`}},
+		{"bad request", transportInfo, JingleBadRequest,
+			[]string{`type="error"`, `type="modify"`, "bad-request"}},
 		{"unknown action", `<jingle xmlns="urn:xmpp:jingle:1" action="session-frobnicate" sid="s1"/>`, JingleOK,
 			[]string{`type="error"`, `type="modify"`, "bad-request"}},
 		{"unsupported info", `<jingle xmlns="urn:xmpp:jingle:1" action="session-info" sid="s1"><foo xmlns="urn:example:foo"/></jingle>`, JingleOK,

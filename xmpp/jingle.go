@@ -691,7 +691,8 @@ func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, star
 	case verdict == JingleServiceUnavailable:
 		refusal = jingleErrorReply(iq, stanza.Cancel, stanza.ServiceUnavailable, "")
 	case !jingleActions[jingle.Action],
-		jingle.Action == JingleActionSessionInitiate && malformedInitiate(jingle):
+		jingle.Action == JingleActionSessionInitiate && malformedInitiate(jingle),
+		verdict == JingleBadRequest:
 		refusal = jingleErrorReply(iq, stanza.Modify, stanza.BadRequest, "")
 	case verdict == JingleOutOfOrder:
 		refusal = jingleErrorReply(iq, stanza.Wait, stanza.UnexpectedRequest, "out-of-order")

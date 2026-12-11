@@ -537,3 +537,18 @@ func TestContentAcceptOfAnotherContentIgnored(t *testing.T) {
 		t.Error("an answer for another content completed our content-add")
 	}
 }
+
+func TestContentAddOfExistingContentRefused(t *testing.T) {
+	sess, c := newSetupTimeoutCall(t, callConnected)
+	c.sid, c.remoteJID = "sid1", "bob@example.test/phone"
+	c.remoteContents = []xmpp.JingleContent{{Creator: "initiator", Name: "0"}}
+	add := func(name string) xmpp.JingleVerdict {
+		return sess.jingleVerdict("bob@example.test/phone", xmpp.JingleIQ{Action: xmpp.JingleActionContentAdd, SID: "sid1", Contents: []xmpp.JingleContent{{Creator: "responder", Name: name}}})
+	}
+	if got := add("0"); got != xmpp.JingleBadRequest {
+		t.Errorf("content-add of content 0 again: %v, want bad request", got)
+	}
+	if got := add("1"); got != xmpp.JingleOK {
+		t.Errorf("content-add of a new content: %v", got)
+	}
+}

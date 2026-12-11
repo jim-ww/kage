@@ -1235,8 +1235,23 @@ func (s *accountSession) jingleVerdict(from string, jingle xmpp.JingleIQ) xmpp.J
 		if c.incoming || !waiting {
 			return xmpp.JingleOutOfOrder
 		}
+	case xmpp.JingleActionContentAdd:
+		for _, ct := range jingle.Contents {
+			if c.hasContentLocked(ct.Name) {
+				return xmpp.JingleBadRequest
+			}
+		}
 	}
 	return xmpp.JingleOK
+}
+
+// hasContentLocked reports whether the session has a content named name:
+// one the peer described, or ours on offer.
+func (c *callSession) hasContentLocked(name string) bool {
+	if c.pendingShare && c.pendingShareContent.Name == name {
+		return true
+	}
+	return slices.ContainsFunc(c.remoteContents, func(ct xmpp.JingleContent) bool { return ct.Name == name })
 }
 
 // handleJingleError acts on the peer refusing a Jingle IQ we sent: the
