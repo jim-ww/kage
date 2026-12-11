@@ -33,3 +33,33 @@ func TestCapsFeatureAdvertised(t *testing.T) {
 		t.Error("http://jabber.org/protocol/caps not advertised (XEP-0115 §6)")
 	}
 }
+
+func TestDiscoAnswers(t *testing.T) {
+	q := func(ns, node string) string {
+		attr := ""
+		if node != "" {
+			attr = ` node="` + node + `"`
+		}
+		return `<iq xmlns="jabber:client" type="get" id="1" from="bob@example.test/x"><query xmlns="` + ns + `"` + attr + `/></iq>`
+	}
+	const info, items = "http://jabber.org/protocol/disco#info", "http://jabber.org/protocol/disco#items"
+	capsNode := discoCapsNode + "#" + discoCaps().Ver
+	for _, tc := range []struct {
+		name, iq string
+		want     []string
+	}{
+		{"info", q(info, ""), []string{`type="result"`, `category="client"`, `var="urn:xmpp:jingle:1"`}},
+		{"info at our caps node", q(info, capsNode), []string{`type="result"`, `node="` + capsNode + `"`, `category="client"`}},
+		{"info at another node", q(info, "urn:example:nothing"), []string{`type="error"`, "item-not-found"}},
+		{"info at a stale caps node", q(info, discoCapsNode+"#stale"), []string{`type="error"`, "item-not-found"}},
+		{"items", q(items, ""), []string{`type="result"`, items}},
+		{"items at a node", q(items, "urn:example:nothing"), []string{`type="error"`, "item-not-found"}},
+	} {
+		reply := serveMux(t, tc.iq)
+		for _, w := range tc.want {
+			if !strings.Contains(reply, w) {
+				t.Errorf("%s: reply %s lacks %s", tc.name, reply, w)
+			}
+		}
+	}
+}

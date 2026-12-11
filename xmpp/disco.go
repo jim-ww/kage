@@ -2,7 +2,9 @@ package xmpp
 
 import (
 	_ "crypto/sha1" // registers SHA-1 so crypto.SHA1.HashFunc().New() works, per XEP-0115's mandated hash
+	"encoding/xml"
 
+	"mellium.im/xmlstream"
 	"mellium.im/xmpp/crypto"
 	"mellium.im/xmpp/disco"
 	"mellium.im/xmpp/disco/info"
@@ -63,41 +65,11 @@ var discoIdentity = identityList{
 
 type featureList []string
 
-func (fl featureList) ForFeatures(node string, f func(info.Feature) error) error {
-	if node != "" {
-		return nil
-	}
-	for _, v := range fl {
-		if err := f(info.Feature{Var: v}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 type identityList []info.Identity
 
-func (il identityList) ForIdentities(node string, f func(info.Identity) error) error {
-	if node != "" {
-		return nil
-	}
-	for _, id := range il {
-		if err := f(id); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // newDiscoMux builds the ServeMux that answers incoming disco#info/disco#items
-// queries (and, via mux's default fallback, replies with a proper
-// service-unavailable error to any other IQ type we don't otherwise handle,
-// instead of the total silence every incoming <iq/> got before this existed).
-//
-// HandleWithURI (rather than plain Handle) additionally lets a disco#info
-// query addressed to our caps node (discoCapsNode+"#"+ver, as advertised in
-// our presence's <c/> - see discoCaps) resolve to the same base feature/
-// identity list, per XEP-0115.
+// queries (handleDisco) and, via mux's default fallback, replies with a
+// service-unavailable error to any other IQ we don't handle.
 //
 // jingle, rosterPush, blockPush and servicesPush are the client's own
 // handlers for incoming XEP-0166 <jingle/>, RFC 6121 roster-push, XEP-0191
@@ -106,15 +78,41 @@ func (il identityList) ForIdentities(node string, f func(info.Identity) error) e
 // owns it).
 func newDiscoMux(jingle, rosterPush, blockPush, servicesPush mux.IQHandlerFunc) *mux.ServeMux {
 	return mux.New("jabber:client",
-		disco.HandleWithURI(discoCapsNode, crypto.SHA1.HashFunc().New()),
-		mux.Feature(discoFeatures),
-		mux.Ident(discoIdentity),
+		mux.IQFunc(stanza.GetIQ, xml.Name{Space: disco.NSInfo, Local: "query"}, handleDisco),
+		mux.IQFunc(stanza.GetIQ, xml.Name{Space: disco.NSItems, Local: "query"}, handleDisco),
 		mux.IQFunc(stanza.SetIQ, jingleIQName, jingle),
 		mux.IQFunc(stanza.SetIQ, rosterQueryName, rosterPush),
 		mux.IQFunc(stanza.SetIQ, blockName, blockPush),
 		mux.IQFunc(stanza.SetIQ, unblockName, blockPush),
 		mux.IQFunc(stanza.SetIQ, servicesName, servicesPush),
 	)
+}
+
+// handleDisco answers disco#info and disco#items about us (XEP-0030): our
+// identity and features, with no node or our caps node (XEP-0115 §6.2),
+// and no items. A node we don't have gets item-not-found (§3.2, §4.2).
+func handleDisco(iq stanza.IQ, t xmlstream.TokenReadEncoder, start *xml.StartElement) error {
+	var node string
+	for _, a := range start.Attr {
+		if a.Name.Local == "node" {
+			node = a.Value
+		}
+	}
+	var reply xml.TokenReader
+	switch {
+	case start.Name.Space == disco.NSInfo && (node == "" || node == discoCapsNode+"#"+discoCaps().Ver):
+		reply = iq.Result(disco.Info{
+			InfoQuery: disco.InfoQuery{Node: node},
+			Identity:  []info.Identity(discoIdentity),
+			Features:  discoFeatures.asFeatures(),
+		}.TokenReader())
+	case start.Name.Space == disco.NSItems && node == "":
+		reply = iq.Result(xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: disco.NSItems, Local: "query"}}))
+	default:
+		reply = iq.Error(stanza.Error{Type: stanza.Cancel, Condition: stanza.ItemNotFound})
+	}
+	_, err := xmlstream.Copy(t, reply)
+	return err
 }
 
 // discoCaps computes this client's XEP-0115 entity capabilities element, to
