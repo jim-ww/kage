@@ -326,7 +326,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0373.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>0.7.0</xmpp:version>
-        <xmpp:note>Keys announced, followed and announced again over PEP; messages signed and encrypted with the system gpg to every key the contact announces that the trust policy lets have them, and to our own; received ones verified against the sender's announced keys and xmpp: User ID. The secret key backup (§5) isn't offered.</xmpp:note>
+        <xmpp:note>Keys announced, followed and announced again over PEP; messages signed and encrypted with the system gpg to every key the contact announces that the trust policy lets have them, and to our own; received ones verified against the sender's announced keys and xmpp: User ID. The secret key is never backed up to the server (§5).</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
