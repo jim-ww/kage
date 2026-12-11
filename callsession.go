@@ -1384,6 +1384,7 @@ func (c *callSession) initiateSession(ctx context.Context) error {
 	remote := c.remoteJID
 	c.mu.Unlock()
 	group := bundleGroup(contentNames(contents))
+	c.withGathered(contents)
 	if err := c.client.SendSessionInitiate(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
 		return err
 	}
@@ -1460,6 +1461,7 @@ func (c *callSession) acceptSession(ctx context.Context, jingle xmpp.JingleIQ) e
 	if jingle.Group != nil {
 		group = bundleGroup(contentNames(contents))
 	}
+	c.withGathered(contents)
 	if err := c.client.SendSessionAccept(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
 		return err
 	}
@@ -1536,6 +1538,32 @@ func (c *callSession) checkFingerprints(localFP, remoteFP string) {
 	if changed {
 		slog.Warn("call peer's DTLS fingerprint differs from the previously pinned one", "sid", c.sid, "peer", c.peer)
 	}
+}
+
+// gatherWait bounds how long a session-initiate or session-accept waits for
+// candidates to carry.
+var gatherWait = 500 * time.Millisecond
+
+// withGathered puts the candidates gathered so far, waiting up to
+// gatherWait for gathering to finish, in contents' bundle-tag transport
+// (XEP-0176 §5.2, §5.4): fewer round trips than trickling each. The rest
+// trickle once the stanza is sent.
+func (c *callSession) withGathered(contents []xmpp.JingleContent) {
+	if len(contents) == 0 || contents[0].Transport == nil {
+		return
+	}
+	select {
+	case <-c.pc.GatheringDone():
+	case <-time.After(gatherWait):
+	case <-c.done:
+	}
+	c.mu.Lock()
+	gathered := c.pendingLocal
+	c.pendingLocal = nil
+	c.mu.Unlock()
+	t := *contents[0].Transport
+	t.Candidates = append(append([]xmpp.ICECandidate(nil), t.Candidates...), gathered...)
+	contents[0].Transport = &t
 }
 
 // rememberTransport records our ICE credentials and content name for trickled

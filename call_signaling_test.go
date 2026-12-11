@@ -495,3 +495,29 @@ func TestRemoteRestartDetected(t *testing.T) {
 		t.Error("new credentials not taken as a restart")
 	}
 }
+
+func TestWithGathered(t *testing.T) {
+	old := gatherWait
+	gatherWait = 10 * time.Millisecond
+	t.Cleanup(func() { gatherWait = old })
+	pc, err := call.NewPeerConnection(nil)
+	if err != nil {
+		t.Skip("no peer connection here:", err)
+	}
+	defer pc.Close()
+	c := &callSession{pc: pc, done: make(chan struct{})}
+	cand := xmpp.ICECandidate{Foundation: "1", Component: 1, Protocol: "udp", IP: "192.0.2.1", Port: 4000, Type: "host"}
+	c.pendingLocal = []xmpp.ICECandidate{cand}
+	given := &xmpp.ICEUDPTransport{Ufrag: "u", Pwd: "p"}
+	contents := []xmpp.JingleContent{{Name: "0", Transport: given}, {Name: "1", Transport: &xmpp.ICEUDPTransport{}}}
+	c.withGathered(contents)
+	if got := contents[0].Transport.Candidates; len(got) != 1 || got[0] != cand {
+		t.Errorf("bundle-tag candidates %+v", got)
+	}
+	if len(given.Candidates) != 0 || len(contents[1].Transport.Candidates) != 0 {
+		t.Error("candidates put elsewhere")
+	}
+	if len(c.pendingLocal) != 0 {
+		t.Error("gathered candidates still queued to trickle")
+	}
+}

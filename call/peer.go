@@ -561,3 +561,8 @@ func (p *PeerConnection) SendDTMF(digits string) error {
 func (p *PeerConnection) HasDTMF() bool {
 	return p.track.hasDTMF()
 }
+
+// GatheringDone is closed once ICE candidate gathering is complete.
+func (p *PeerConnection) GatheringDone() <-chan struct{} {
+	return webrtc.GatheringCompletePromise(p.pc)
+}
