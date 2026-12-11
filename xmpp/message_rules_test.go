@@ -129,7 +129,7 @@ func TestMessageFeaturesAdvertised(t *testing.T) {
 
 // TestStoreHints checks reactions, retractions and OMEMO 2 messages ask to
 // be archived, a server otherwise free to skip a message with no body
-// (XEP-0444 §4, XEP-0420 §5) or only a fallback one (XEP-0424 §3), and
+// (XEP-0444 §4, XEP-0420 §7) or only a fallback one (XEP-0424 §3), and
 // plain messages don't need to.
 func TestStoreHints(t *testing.T) {
 	for name, tc := range map[string]struct {
@@ -246,7 +246,7 @@ func TestArchiveResultsOnlyFromOwnAccount(t *testing.T) {
 }
 
 // TestOmemo2NoFallbackBody checks an OMEMO 2 message carries no body
-// beside its <encrypted/> (XEP-0420 §5).
+// beside its <encrypted/> (XEP-0420 §7).
 func TestOmemo2NoFallbackBody(t *testing.T) {
 	msg, err := newMessage("bob@example.test", "", SendOptions{Encrypted: &OmemoEncryptedElem{}})
 	if err != nil {

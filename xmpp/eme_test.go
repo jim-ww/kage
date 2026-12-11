@@ -7,7 +7,7 @@ import (
 )
 
 // TestEMEOnOmemoMessages checks every OMEMO message says what it's
-// encrypted with, without a name for the listed ones (XEP-0380 §2).
+// encrypted with, without a name for the listed ones (XEP-0380 §3.2).
 func TestEMEOnOmemoMessages(t *testing.T) {
 	for name, tc := range map[string]struct {
 		opts SendOptions

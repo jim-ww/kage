@@ -53,7 +53,7 @@ func newMessage(to, body string, opts SendOptions) (messageBody, error) {
 	switch {
 	case opts.Encrypted != nil:
 		msg.Encrypted = opts.Encrypted
-		// No fallback body, so nothing to get it archived by (XEP-0420 §5).
+		// No fallback body, so nothing to get it archived by (XEP-0420 §7).
 		msg.Body = ""
 		msg.Store = &struct{}{}
 		msg.Encryption = &emeElem{Namespace: omemoNS}

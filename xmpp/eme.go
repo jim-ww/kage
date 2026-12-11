@@ -4,7 +4,7 @@ package xmpp
 // so a client that can't read it says so instead of showing its fallback.
 const emeNS = "urn:xmpp:eme:0"
 
-// emeNames are the names of the encryptions XEP-0380 §2 lists, which a
+// emeNames are the names of the encryptions XEP-0380 §3.2 lists, which a
 // message's own 'name' doesn't override.
 var emeNames = map[string]string{
 	"urn:xmpp:otr:0":                 "OTR",

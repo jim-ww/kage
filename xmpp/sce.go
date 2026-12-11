@@ -20,7 +20,7 @@ const sceNS = "urn:xmpp:sce:1"
 
 const (
 	// rpadMin is the length content and padding are brought up to before
-	// rpadExtra more random characters at most are added (XEP-0420 §3).
+	// rpadExtra more random characters at most are added (XEP-0420 §4).
 	rpadMin   = 64
 	rpadExtra = 200
 	// envelopeTimeMargin is how far an envelope's <time/> may be from when
