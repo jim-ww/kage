@@ -72,6 +72,9 @@ type roomState struct {
 	// rejoinedAt is when we last rejoined on being removed for a technical
 	// problem, so a room doing that on every join isn't rejoined in a loop.
 	rejoinedAt time.Time
+	// heardAt is when the room last sent us something live: one that
+	// isn't silent needs no self-ping.
+	heardAt time.Time
 }
 
 // roomSet is an account's rooms by bare JID. Their chats sit beside the
@@ -566,6 +569,7 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 	var created, renamed, unknown, catchUp, private, rejoin bool
 	var creation *roomCreation
 	ok := s.updateRoom(ev.Room, func(st *roomState) {
+		st.heardAt = s.now()
 		self := ev.Has(xmpp.MUCStatusSelf) || ev.Nick == st.nick
 		if ev.RealJID != "" {
 			st.realJIDs[ev.Nick] = ev.RealJID
@@ -931,6 +935,7 @@ func joinErrorText(condition, reason string) string {
 // handleRoomSubject stores and broadcasts a room's new subject.
 func (s *accountSession) handleRoomSubject(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.RoomSubjectEvent) {
 	if !s.updateRoom(ev.Room, func(st *roomState) {
+		st.heardAt = s.now()
 		st.subject = ev.Subject
 		if st.subjectWaiter != nil && ev.Nick == st.nick {
 			st.subjectWaiter <- nil
@@ -1114,6 +1119,7 @@ func (s *accountSession) replyAuthor(ctx context.Context, chat, id string) strin
 // whether ev was one in ours. Rooms are plaintext: an encrypted message in
 // one is stored as unreadable.
 func handleRoomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession, ev xmpp.MessageEvent) bool {
+	s.updateRoom(bareJID(ev.From), func(st *roomState) { st.heardAt = s.now() })
 	_, ok := roomMessage(ctx, srv, accountIdx, s, ev, false)
 	return ok
 }
@@ -1776,12 +1782,13 @@ func selfPingRooms(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 	}
 }
 
-// checkRooms self-pings every room we're in, rejoining those that no
-// longer have us.
+// checkRooms self-pings every room we're in that has gone silent,
+// rejoining those that no longer have us. One we asked for a new nick
+// isn't: which nick it has us as is still open (XEP-0410 §4).
 func (s *accountSession) checkRooms(ctx context.Context, ping func(ctx context.Context, room, nick string) xmpp.SelfPingResult, rejoin func(room string)) {
 	for _, room := range s.roomAddrs() {
 		st, ok := s.room(room)
-		if !ok || !st.joined {
+		if !ok || !st.joined || st.pendingNick != "" || s.now().Sub(st.heardAt) < roomSelfPingInterval {
 			continue
 		}
 		if ping(ctx, room, st.nick) != xmpp.NotJoined {

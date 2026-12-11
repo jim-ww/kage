@@ -408,23 +408,34 @@ func TestRoomOwnByOccupantID(t *testing.T) {
 }
 
 // TestRoomSelfPingRejoins checks a room that no longer has us is joined
-// again, and one that does, or can't tell, is left alone.
+// again, and one that does, or can't tell, is left alone. Only silent
+// rooms are asked, and none we asked for a new nick.
 func TestRoomSelfPingRejoins(t *testing.T) {
 	s := roomSession(t)
-	s.putRoom("quiet@muc.example.com", "", "me", "", true)
-	s.putRoom("gone@muc.example.com", "", "me", "", true)
+	for _, room := range []string{"quiet@muc.example.com", "gone@muc.example.com", "busy@muc.example.com", "renaming@muc.example.com"} {
+		s.putRoom(room, "", "me", "", true)
+	}
 	for _, room := range s.roomAddrs() {
 		s.updateRoom(room, func(st *roomState) { st.joined = true })
 	}
+	s.updateRoom("busy@muc.example.com", func(st *roomState) { st.heardAt = time.Now().Add(-time.Minute) })
+	s.updateRoom("renaming@muc.example.com", func(st *roomState) { st.pendingNick = "new" })
 	answers := map[string]xmpp.SelfPingResult{
 		testRoom:                xmpp.StillJoined,
 		"quiet@muc.example.com": xmpp.PingUnknown,
-		"gone@muc.example.com":  xmpp.NotJoined,
 	}
-	var rejoined []string
+	var pinged, rejoined []string
 	s.checkRooms(context.Background(), func(_ context.Context, room, nick string) xmpp.SelfPingResult {
-		return answers[room]
+		pinged = append(pinged, room)
+		if a, ok := answers[room]; ok {
+			return a
+		}
+		return xmpp.NotJoined
 	}, func(room string) { rejoined = append(rejoined, room) })
+	slices.Sort(pinged)
+	if want := []string{"gone@muc.example.com", "quiet@muc.example.com", testRoom}; !slices.Equal(pinged, want) {
+		t.Errorf("pinged %v, want %v", pinged, want)
+	}
 	if len(rejoined) != 1 || rejoined[0] != "gone@muc.example.com" {
 		t.Errorf("rejoined %v", rejoined)
 	}
