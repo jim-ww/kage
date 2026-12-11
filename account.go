@@ -1617,6 +1617,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		if reactor == ownBare {
 			reactor = meReactorJID
 		}
+		am.ReactionTargetID = s.correctedBy(ctx, peerJID, am.ReactionTargetID)
 		if err := replaceReactions(ctx, s, peerJID, am.ReactionTargetID, reactor, am.Reactions); err != nil {
 			slog.Warn("persisting mam reactions", "peer", peerJID, "err", err)
 		}

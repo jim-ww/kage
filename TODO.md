@@ -18,7 +18,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
 - XEP-0444:
-  - a reaction naming a correction should apply to the original message
   - a delayed reaction older than one already taken from the same sender should be ignored
   - an error answering our reaction should revert it
   - in a room without trusted occupant-ids, a nick's next holder takes over its previous holder's reactions

@@ -55,3 +55,20 @@ func TestOwnReactionFromAnotherDevice(t *testing.T) {
 		}
 	})
 }
+
+// TestReactionToCorrection checks a reaction naming a correction is taken
+// as one to the message it corrected (XEP-0444 §4).
+func TestReactionToCorrection(t *testing.T) {
+	ctx := context.Background()
+	s, srv := reactionSession(t)
+	for _, ev := range []xmpp.MessageEvent{
+		{ID: "c1", ReplaceID: "his", Body: "what bob meant"},
+		{ID: "r1", ReactionTargetID: "c1", Reactions: []string{"👍"}},
+	} {
+		ev.From, ev.SentAt = "bob@example.com/pc", time.Now()
+		handleIncomingMessage(ctx, srv, 0, s, ev)
+	}
+	if got := loadReactionsForMessage(ctx, s, "bob@example.com", "his"); len(got) != 1 || got[0].Emoji != "👍" {
+		t.Errorf("reactions on the original = %+v, want bob's 👍", got)
+	}
+}

@@ -50,6 +50,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		if msgEv.Outgoing {
 			reactor = meReactorJID // from another of our devices
 		}
+		msgEv.ReactionTargetID = s.correctedBy(ctx, from, msgEv.ReactionTargetID)
 		if err := replaceReactions(ctx, s, from, msgEv.ReactionTargetID, reactor, msgEv.Reactions); err != nil {
 			slog.Warn("persisting reactions", "from", from, "err", err)
 		}
