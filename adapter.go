@@ -1097,6 +1097,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		if room {
 			target = s.roomStanzaRef(ctx, to, target)
 		}
+		prev := ownReactions(ctx, s, to, opts.ReactionTargetID)
 		id, err := client.Send(ctx, to, "", xmpp.SendOptions{
 			ReactionTargetID: target,
 			Reactions:        opts.Reactions,
@@ -1109,6 +1110,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		if _, err := replaceReactions(ctx, s, to, opts.ReactionTargetID, meReactorJID, opts.Reactions, time.Now()); err != nil {
 			slog.Warn("persisting our own reactions", "err", err)
 		}
+		s.noteSentReaction(id, sentReaction{chat: to, target: opts.ReactionTargetID, prev: prev, sent: opts.Reactions})
 		// Every other attached TUI only learns of our own reaction from this
 		// (see the plain-send broadcast below for why).
 		broadcast(a.srv, ui.MessageReactionsMsg{

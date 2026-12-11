@@ -98,6 +98,11 @@ type accountSession struct {
 	chatsAwayMu sync.Mutex
 	chatsAway   map[string]*chatAway
 
+	// sentReactions are our reactions by stanza id, kept a while in case
+	// one bounces. See revertBouncedReaction.
+	sentReactionsMu sync.Mutex
+	sentReactions   map[string]sentReaction
+
 	// rosterMu serializes roster's copy-modify-store cycles (see
 	// mutateRoster): presence, device names and avatars update it from
 	// separate goroutines, and overlapping cycles would drop updates.
@@ -1872,7 +1877,7 @@ func (s *accountSession) mutateRoster(fn func(entries map[string]rosterEntry)) m
 // chat state, receipt or reaction of ours) has nothing to mark; it's only
 // logged.
 func (s *accountSession) handleBounce(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.MessageBouncedEvent) {
-	if s.roomSubjectBounced(ev) {
+	if s.roomSubjectBounced(ev) || s.revertBouncedReaction(ctx, srv, accountIdx, ev) {
 		return
 	}
 	peer := bareJID(ev.From)

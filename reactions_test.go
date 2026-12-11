@@ -94,3 +94,31 @@ func TestDelayedReactionOlderThanTaken(t *testing.T) {
 		t.Errorf("reactions = %+v, want bob's latest, 🎉", got)
 	}
 }
+
+// TestBouncedReactionReverted checks our reaction an error answers is put
+// back as it was, unless we changed it since (XEP-0444 §3.3).
+func TestBouncedReactionReverted(t *testing.T) {
+	ctx := context.Background()
+	s, srv := reactionSession(t)
+	react := func(id string, emojis ...string) {
+		prev := ownReactions(ctx, s, "bob@example.com", "his")
+		if _, err := replaceReactions(ctx, s, "bob@example.com", "his", meReactorJID, emojis, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		s.noteSentReaction(id, sentReaction{chat: "bob@example.com", target: "his", prev: prev, sent: emojis})
+	}
+	bounce := func(id string) {
+		s.handleBounce(ctx, srv, 0, xmpp.MessageBouncedEvent{ID: id, From: "bob@example.com", Reason: "not-acceptable"})
+	}
+	react("r1", "👍")
+	react("r2", "👍", "❤️")
+	bounce("r2")
+	if got := ownReactions(ctx, s, "bob@example.com", "his"); !sameReactions(got, []string{"👍"}) {
+		t.Errorf("after the bounce: %v, want 👍 back alone", got)
+	}
+	react("r3", "🎉")
+	bounce("r1")
+	if got := ownReactions(ctx, s, "bob@example.com", "his"); !sameReactions(got, []string{"🎉"}) {
+		t.Errorf("after an earlier one's bounce: %v, want 🎉 kept", got)
+	}
+}
