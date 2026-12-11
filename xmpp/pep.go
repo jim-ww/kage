@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -79,6 +80,58 @@ func (c *Client) makeNodeOpen(ctx context.Context, node string) {
 		return
 	}
 	slog.Debug("makeNodeOpen: reconfigured to open access", "node", node)
+}
+
+// nodeOption is one node configuration field (XEP-0060 §16.4.4) a node
+// is published to with.
+type nodeOption struct{ field, value string }
+
+// publishWithOptions publishes the item payload makes as id on our own PEP
+// node, with options as publish-options (XEP-0060 §7.1.5): a node that
+// doesn't exist yet is created with them. One that exists configured
+// otherwise fails the publish (conflict, precondition-not-met); it's then
+// reconfigured with them (§8.2) and published to again.
+func (c *Client) publishWithOptions(ctx context.Context, node, id string, payload func() xml.TokenReader, options ...nodeOption) error {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	publish := func() error {
+		fields := []xml.TokenReader{formField("FORM_TYPE", "http://jabber.org/protocol/pubsub#publish-options", "hidden")}
+		for _, o := range options {
+			fields = append(fields, formField(o.field, o.value, ""))
+		}
+		return c.session.UnmarshalIQElement(ctx, xmlstream.Wrap(
+			xmlstream.MultiReader(
+				xmlstream.Wrap(
+					xmlstream.Wrap(payload(), xml.StartElement{
+						Name: xml.Name{Local: "item"},
+						Attr: []xml.Attr{{Name: xml.Name{Local: "id"}, Value: id}},
+					}),
+					xml.StartElement{Name: xml.Name{Local: "publish"}, Attr: []xml.Attr{{Name: xml.Name{Local: "node"}, Value: node}}},
+				),
+				xmlstream.Wrap(
+					xmlstream.Wrap(xmlstream.MultiReader(fields...), xml.StartElement{
+						Name: xml.Name{Space: "jabber:x:data", Local: "x"},
+						Attr: []xml.Attr{{Name: xml.Name{Local: "type"}, Value: "submit"}},
+					}),
+					xml.StartElement{Name: xml.Name{Local: "publish-options"}},
+				),
+			),
+			xml.StartElement{Name: xml.Name{Space: pubsub.NS, Local: "pubsub"}},
+		), stanza.IQ{Type: stanza.SetIQ}, nil)
+	}
+	err := publish()
+	var se stanza.Error
+	if err == nil || !errors.As(err, &se) || se.Condition != stanza.Conflict {
+		return err
+	}
+	fields := []form.Field{form.Hidden("FORM_TYPE", form.Value("http://jabber.org/protocol/pubsub#node_config"))}
+	for _, o := range options {
+		fields = append(fields, form.Text(o.field, form.Value(o.value)))
+	}
+	if err := pubsub.SetConfig(ctx, c.session, node, form.New(fields...)); err != nil {
+		return fmt.Errorf("reconfiguring %s: %w", node, err)
+	}
+	return publish()
 }
 
 type pubkeyMetadataList struct {

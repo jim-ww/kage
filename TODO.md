@@ -13,7 +13,6 @@
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - XEP-0384 0.9.1 (OMEMO 2; legacy OMEMO is the other protocol and stays as it is):
-  - §5.3.2 bundles are items of one node, urn:xmpp:omemo:2:bundles, item id the device id, max_items max and open access (publish-options, reconfigured if they don't apply); now each has a node of its own, which OMEMO 2 clients don't look for. Old nodes read as a fallback and ours deleted
   - §5.5.1, §5.6 the payload is a XEP-0420 envelope (content with the body, rpad, from; to in a room), and a received one is read as one, its from checked against the sender; now the bare text is encrypted
   - §6 a fresh device id is checked against our device list before it's first published
   - §5.3.1 a push of our own device list without our device re-announces it

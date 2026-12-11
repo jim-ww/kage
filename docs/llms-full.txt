@@ -977,7 +977,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0359](https://xmpp.org/extensions/xep-0359.html) Unique and Stable Stanza IDs | complete (0.7.0) | origin-id on every message we send; a room's stanza-id trusted only from a room that says it assigns them. |
 | [XEP-0363](https://xmpp.org/extensions/xep-0363.html) HTTP File Upload | partial | Not audited yet. |
 | [XEP-0373](https://xmpp.org/extensions/xep-0373.html) OpenPGP for XMPP | partial | Not audited yet. Public key discovery over PEP; messages use the system gpg. |
-| [XEP-0384](https://xmpp.org/extensions/xep-0384.html) OMEMO Encryption | partial | Not audited yet. urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl, in chats and private rooms. |
+| [XEP-0384](https://xmpp.org/extensions/xep-0384.html) OMEMO Encryption | partial (0.9.1) | urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl, in chats and private rooms. OMEMO 2 payloads aren't SCE envelopes (XEP-0420) yet; no device id collision check, heartbeat messages or manual session reset. |
 | [XEP-0393](https://xmpp.org/extensions/xep-0393.html) Message Styling | partial | Not audited yet. |
 | [XEP-0402](https://xmpp.org/extensions/xep-0402.html) PEP Native Bookmarks | partial | Not audited yet. |
 | [XEP-0410](https://xmpp.org/extensions/xep-0410.html) MUC Self-Ping | partial | Not audited yet. |

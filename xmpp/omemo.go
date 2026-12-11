@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -24,10 +25,15 @@ import (
 // this file only does wire format — building/parsing stanzas and PEP items,
 // mirroring pep.go's XEP-0373 pattern.
 const (
-	omemoNS               = "urn:xmpp:omemo:2"
-	omemoDevicesNode      = "urn:xmpp:omemo:2:devices"
-	omemoBundleNodePrefix = "urn:xmpp:omemo:2:bundles:"
-	omemoItemID           = "current"
+	omemoNS          = "urn:xmpp:omemo:2"
+	omemoDevicesNode = "urn:xmpp:omemo:2:devices"
+	// omemoBundlesNode holds every device's bundle, each an item whose id is
+	// the device id (XEP-0384 §5.3.2).
+	omemoBundlesNode = "urn:xmpp:omemo:2:bundles"
+	// omemoOldBundleNodePrefix is where kage used to publish a bundle, one
+	// node per device: read when a peer has nothing at omemoBundlesNode.
+	omemoOldBundleNodePrefix = "urn:xmpp:omemo:2:bundles:"
+	omemoItemID              = "current"
 )
 
 // omemoWire is what tells the two OMEMO protocols' PEP nodes apart.
@@ -36,7 +42,7 @@ type omemoWire struct {
 }
 
 var (
-	omemoWireV2 = omemoWire{omemoNS, omemoDevicesNode, "devices", omemoBundleNodePrefix, omemoItemID, "omemo"}
+	omemoWireV2 = omemoWire{omemoNS, omemoDevicesNode, "devices", omemoOldBundleNodePrefix, omemoItemID, "omemo"}
 	omemoWireV1 = omemoWire{omemoV1NS, omemoV1DevicesNode, "list", omemoV1BundleNodePrefix, omemoV1ItemID, "legacy omemo"}
 )
 
@@ -148,11 +154,24 @@ type omemoBundleElem struct {
 	} `xml:"urn:xmpp:omemo:2 prekeys>pk"`
 }
 
-// PublishOmemoBundle publishes bundle to our own PEP bundle node for its
-// device ID.
+// PublishOmemoBundle publishes bundle as its device's item of our bundles
+// node, which keeps every item and is open to anyone (§5.3.2), and deletes
+// the node kage used to publish it to.
 func (c *Client) PublishOmemoBundle(ctx context.Context, bundle omemolib.Bundle) error {
-	ctx, cancel := c.bound(ctx)
-	defer cancel()
+	id := strconv.FormatUint(uint64(bundle.Device.ID), 10)
+	err := c.publishWithOptions(ctx, omemoBundlesNode, id, func() xml.TokenReader { return omemoBundleTokens(bundle) },
+		nodeOption{"pubsub#max_items", "max"},
+		nodeOption{"pubsub#access_model", "open"},
+	)
+	if err != nil {
+		return fmt.Errorf("publishing omemo bundle: %w", err)
+	}
+	c.deleteOldOmemoBundleNode(ctx, bundle.Device.ID)
+	return nil
+}
+
+// omemoBundleTokens is bundle's <bundle/> element.
+func omemoBundleTokens(bundle omemolib.Bundle) xml.TokenReader {
 	pkElems := make([]xml.TokenReader, len(bundle.PreKeys))
 	for i, pk := range bundle.PreKeys {
 		pkElems[i] = xmlstream.Wrap(
@@ -164,7 +183,7 @@ func (c *Client) PublishOmemoBundle(ctx context.Context, bundle omemolib.Bundle)
 		)
 	}
 
-	elem := xmlstream.Wrap(
+	return xmlstream.Wrap(
 		xmlstream.MultiReader(
 			xmlstream.Wrap(
 				xmlstream.Token(xml.CharData(base64.StdEncoding.EncodeToString(bundle.IdentityKey))),
@@ -188,22 +207,60 @@ func (c *Client) PublishOmemoBundle(ctx context.Context, bundle omemolib.Bundle)
 		),
 		xml.StartElement{Name: xml.Name{Space: omemoNS, Local: "bundle"}},
 	)
-
-	node := omemoWireV2.bundleNode(bundle.Device.ID)
-	if _, err := pubsub.Publish(ctx, c.session, node, omemoItemID, elem); err != nil {
-		return fmt.Errorf("publishing omemo bundle: %w", err)
-	}
-	c.makeNodeOpen(ctx, node)
-	return nil
 }
 
-// FetchOmemoBundle fetches dev's published bundle.
+// deleteOldOmemoBundleNode deletes the node kage used to publish id's
+// bundle to, if it's still there.
+func (c *Client) deleteOldOmemoBundleNode(ctx context.Context, id omemolib.DeviceID) {
+	err := c.deleteNode(ctx, omemoWireV2.bundleNode(id))
+	if err != nil && !errors.Is(err, stanza.Error{Condition: stanza.ItemNotFound}) {
+		slog.Debug("deleting old omemo bundle node", "device", id, "err", err)
+	}
+}
+
+// FetchOmemoBundle fetches dev's published bundle: its item of dev's
+// bundles node or, for a kage that published it before that, the node of
+// its own it's at.
 func (c *Client) FetchOmemoBundle(ctx context.Context, dev omemolib.Device) (omemolib.Bundle, error) {
 	var b omemoBundleElem
-	if err := c.fetchOmemoBundle(ctx, omemoWireV2, dev, &b); err != nil {
+	found, err := c.fetchOmemoBundleItem(ctx, dev, &b)
+	if err != nil {
 		return omemolib.Bundle{}, err
 	}
+	if !found {
+		if err := c.fetchOmemoBundle(ctx, omemoWireV2, dev, &b); err != nil {
+			return omemolib.Bundle{}, err
+		}
+	}
 	return bundleFromElem(dev, b, base64.StdEncoding.DecodeString)
+}
+
+// fetchOmemoBundleItem decodes dev's item of its owner's bundles node into
+// b, reporting whether there was one.
+func (c *Client) fetchOmemoBundleItem(ctx context.Context, dev omemolib.Device, b *omemoBundleElem) (bool, error) {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	peer, err := jid.Parse(dev.JID)
+	if err != nil {
+		return false, fmt.Errorf("parsing peer jid %q: %w", dev.JID, err)
+	}
+	id := strconv.FormatUint(uint64(dev.ID), 10)
+	iter := pubsub.FetchIQ(ctx, stanza.IQ{To: peer}, c.session, pubsub.Query{Node: omemoBundlesNode, Item: id})
+	defer iter.Close()
+	for iter.Next() {
+		itemID, r := iter.Item()
+		if itemID != id {
+			continue
+		}
+		if err := xml.NewTokenDecoder(r).Decode(b); err != nil {
+			return false, fmt.Errorf("decoding omemo bundle from %s: %w", dev.JID, err)
+		}
+		return true, nil
+	}
+	if err := iter.Err(); err != nil && !errors.Is(err, stanza.Error{Condition: stanza.ItemNotFound}) {
+		return false, fmt.Errorf("fetching omemo bundle for %s/%d: %w", dev.JID, dev.ID, err)
+	}
+	return false, nil
 }
 
 // fetchOmemoBundle decodes dev's published bundle into b.
@@ -378,9 +435,17 @@ func (t omemoTransport) PublishBundle(ctx context.Context, bundle omemolib.Bundl
 
 var _ = xmpp.Session{} // keep mellium.im/xmpp import used if the above ever trims down
 
-// DeleteOmemoBundle deletes our own bundle node for deviceID — used when
-// an OMEMO device ID is rotated away from, so the abandoned ID stops
-// advertising a bundle peers could still build a session against.
+// DeleteOmemoBundle retracts deviceID's bundle from our bundles node (and
+// deletes the node kage used to publish it to) — used when an OMEMO device
+// ID is rotated away from, so the abandoned ID stops advertising a bundle
+// peers could still build a session against.
 func (c *Client) DeleteOmemoBundle(ctx context.Context, deviceID omemolib.DeviceID) error {
-	return c.deleteNode(ctx, omemoWireV2.bundleNode(deviceID))
+	c.deleteOldOmemoBundleNode(ctx, deviceID)
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	err := pubsub.Delete(ctx, c.session, omemoBundlesNode, strconv.FormatUint(uint64(deviceID), 10), true)
+	if errors.Is(err, stanza.Error{Condition: stanza.ItemNotFound}) {
+		return nil
+	}
+	return err
 }
