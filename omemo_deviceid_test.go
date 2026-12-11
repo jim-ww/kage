@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -133,7 +134,7 @@ func TestRotateOutOfRangeDeviceID(t *testing.T) {
 	}
 
 	sess := &accountSession{account: config.Account{JID: jid}}
-	rotatedFrom := rotateOutOfRangeDeviceID(ctx, sess, omemolib.ProtocolV1, mgr)
+	rotatedFrom := rotateOutOfRangeDeviceID(ctx, sess, omemolib.ProtocolV1, mgr, noDevices)
 	if rotatedFrom != legacyDeviceID {
 		t.Fatalf("rotatedFrom = %d, want %d", rotatedFrom, legacyDeviceID)
 	}
@@ -180,7 +181,7 @@ func TestRotateOutOfRangeDeviceIDLeavesValidIDAlone(t *testing.T) {
 	}
 
 	sess := &accountSession{account: config.Account{JID: jid}}
-	if rotatedFrom := rotateOutOfRangeDeviceID(ctx, sess, omemolib.ProtocolV1, mgr); rotatedFrom != 0 {
+	if rotatedFrom := rotateOutOfRangeDeviceID(ctx, sess, omemolib.ProtocolV1, mgr, noDevices); rotatedFrom != 0 {
 		t.Fatalf("rotatedFrom = %d, want 0 (nothing to rotate)", rotatedFrom)
 	}
 	if got := mgr.LocalDevice().ID; got != 343125113 {
@@ -206,5 +207,35 @@ func TestSetupOmemoGeneratesAddressableDeviceIDs(t *testing.T) {
 		if err := omemolib.InitIdentity(ctx, store, "me@example.test", id, omemolib.ProtocolV1); err != nil {
 			t.Fatalf("iteration %d: InitIdentity(%d): %v", i, id, err)
 		}
+	}
+}
+
+func noDevices(_ context.Context, jid string) (omemolib.DeviceList, error) {
+	return omemolib.DeviceList{JID: jid}, nil
+}
+
+// TestFreshDeviceIDAvoidsListed checks a new device id is none already on
+// the account's device list, and none is made when the list can't be read
+// (XEP-0384 §6).
+func TestFreshDeviceIDAvoidsListed(t *testing.T) {
+	ctx := context.Background()
+	draws := []omemolib.DeviceID{5, 6, 5, 7}
+	t.Cleanup(func() { generateDeviceID = omemolib.GenerateDeviceID })
+	generateDeviceID = func() (omemolib.DeviceID, error) {
+		id := draws[0]
+		draws = draws[1:]
+		return id, nil
+	}
+	listed := func(_ context.Context, jid string) (omemolib.DeviceList, error) {
+		return omemolib.DeviceList{JID: jid, Devices: []omemolib.DeviceID{5, 6}}, nil
+	}
+	if id, err := freshDeviceID(ctx, "me@example.test", listed); err != nil || id != 7 {
+		t.Errorf("freshDeviceID = %d, %v; want 7", id, err)
+	}
+	unreadable := func(context.Context, string) (omemolib.DeviceList, error) {
+		return omemolib.DeviceList{}, errors.New("timeout")
+	}
+	if id, err := freshDeviceID(ctx, "me@example.test", unreadable); err == nil {
+		t.Errorf("freshDeviceID = %d with the list unknown, want an error", id)
 	}
 }

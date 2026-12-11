@@ -8,6 +8,7 @@ import (
 	"log"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -245,7 +246,7 @@ func setupOmemoProtocol(
 			log.Fatalf("fatal: loading omemo(%s) identity for %s: %v", protocol, s.account.JID, err)
 		}
 
-		id, err := omemolib.GenerateDeviceID()
+		id, err := freshDeviceID(ctx, s.account.JID, fetchDeviceList)
 		if err != nil {
 			slog.Warn("generating omemo device id", "protocol", protocol, "jid", s.account.JID, "err", err)
 			return nil
@@ -265,7 +266,7 @@ func setupOmemoProtocol(
 
 	// Must happen before the bundle publish below, so the publish lands on
 	// the new device's node rather than one we're about to abandon.
-	rotatedFrom := rotateOutOfRangeDeviceID(ctx, s, protocol, mgr)
+	rotatedFrom := rotateOutOfRangeDeviceID(ctx, s, protocol, mgr, fetchDeviceList)
 
 	if err := mgr.PublishBundle(ctx); err != nil {
 		slog.Warn("publishing omemo bundle", "protocol", protocol, "jid", s.account.JID, "err", err)
@@ -472,12 +473,13 @@ func discoverPeerKey(ctx context.Context, s *accountSession, peerJID string) (st
 // kept (see omemolib.RotateDeviceID).
 func rotateOutOfRangeDeviceID(
 	ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager,
+	fetchDeviceList func(context.Context, string) (omemolib.DeviceList, error),
 ) omemolib.DeviceID {
 	old := mgr.LocalDevice().ID
 	if old.Valid() {
 		return 0
 	}
-	next, err := omemolib.GenerateDeviceID()
+	next, err := freshDeviceID(ctx, s.account.JID, fetchDeviceList)
 	if err != nil {
 		slog.Warn("generating replacement omemo device id", "protocol", protocol, "jid", s.account.JID, "err", err)
 		return 0
@@ -490,6 +492,27 @@ func rotateOutOfRangeDeviceID(
 	slog.Warn("rotated omemo device id out of the unaddressable uint32 range; peers will rebuild sessions",
 		"protocol", protocol, "jid", s.account.JID, "old_device", old, "new_device", next)
 	return old
+}
+
+// generateDeviceID draws a random device id.
+var generateDeviceID = omemolib.GenerateDeviceID
+
+// freshDeviceID is a new device id for account, none of those on its
+// device list (XEP-0384 §6): with the list unknown, none.
+func freshDeviceID(ctx context.Context, account string, fetchDeviceList func(context.Context, string) (omemolib.DeviceList, error)) (omemolib.DeviceID, error) {
+	list, err := fetchDeviceList(ctx, account)
+	if err != nil {
+		return 0, fmt.Errorf("fetching the device list to check a new id against: %w", err)
+	}
+	for {
+		id, err := generateDeviceID()
+		if err != nil {
+			return 0, err
+		}
+		if !slices.Contains(list.Devices, id) {
+			return id, nil
+		}
+	}
 }
 
 // deleteOmemoBundle removes the bundle node of a device ID we stopped using.
