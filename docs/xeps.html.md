@@ -51,11 +51,12 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0359](https://xmpp.org/extensions/xep-0359.html) Unique and Stable Stanza IDs | complete (0.7.0) | origin-id on every message we send; a room's stanza-id trusted only from a room that says it assigns them. |
 | [XEP-0363](https://xmpp.org/extensions/xep-0363.html) HTTP File Upload | partial | Not audited yet. |
 | [XEP-0373](https://xmpp.org/extensions/xep-0373.html) OpenPGP for XMPP | partial | Not audited yet. Public key discovery over PEP; messages use the system gpg. |
+| [XEP-0380](https://xmpp.org/extensions/xep-0380.html) Explicit Message Encryption | complete (0.4.0) | Every OMEMO message says so; a message encrypted with anything kage can't decrypt is shown as such, not by its fallback body. |
 | [XEP-0384](https://xmpp.org/extensions/xep-0384.html) OMEMO Encryption | partial (0.9.1) | urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl, in chats and private rooms. No device id collision check, heartbeat messages or manual session reset. |
 | [XEP-0393](https://xmpp.org/extensions/xep-0393.html) Message Styling | partial | Not audited yet. |
 | [XEP-0402](https://xmpp.org/extensions/xep-0402.html) PEP Native Bookmarks | partial | Not audited yet. |
 | [XEP-0410](https://xmpp.org/extensions/xep-0410.html) MUC Self-Ping | partial | Not audited yet. |
-| [XEP-0420](https://xmpp.org/extensions/xep-0420.html) Stanza Content Encryption | partial (0.5.0) | OMEMO 2's profile: the body in an envelope with rpad, from and to, which are checked, as is a time. Replies and corrections are still marked outside it, and messages carry no EME. |
+| [XEP-0420](https://xmpp.org/extensions/xep-0420.html) Stanza Content Encryption | partial (0.5.0) | OMEMO 2's profile: the body in an envelope with rpad, from and to, which are checked, as is a time. Replies and corrections are still marked outside it. |
 | [XEP-0421](https://xmpp.org/extensions/xep-0421.html) Occupant identifiers for semi-anonymous MUCs | partial | Not audited yet. |
 | [XEP-0424](https://xmpp.org/extensions/xep-0424.html) Message Retraction | partial | Not audited yet. A received retraction only flags the message; content is never deleted. |
 | [XEP-0426](https://xmpp.org/extensions/xep-0426.html) Character counting in message bodies | partial | Not audited yet. |

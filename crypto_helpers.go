@@ -555,3 +555,9 @@ func omemoText(protocol omemolib.Protocol, payload []byte, check xmpp.EnvelopeCh
 	}
 	return xmpp.OpenEnvelope(payload, check)
 }
+
+// unreadableBody is what's shown of a message encrypted with name, which
+// kage can't decrypt, in place of its fallback body (XEP-0380 §4).
+func unreadableBody(name string) string {
+	return "[message could not be decrypted: it's encrypted with " + name + ", which kage doesn't support]"
+}

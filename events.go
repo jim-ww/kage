@@ -79,7 +79,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 
 	body := msgEv.Body
 	oobURLs := msgEv.OOBURLs
-	e2eEncrypted := msgEv.Encrypted != nil || msgEv.EncryptedV1 != nil || gpg.Looks(body)
+	e2eEncrypted := msgEv.Encrypted != nil || msgEv.EncryptedV1 != nil || msgEv.Unreadable != "" || gpg.Looks(body)
 	e2eeMethod := ""
 	switch {
 	case msgEv.Encrypted != nil:
@@ -90,6 +90,9 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		e2eeMethod = "gpg"
 	}
 	decryptFailed := false
+	if msgEv.Unreadable != "" {
+		body, oobURLs, decryptFailed = unreadableBody(msgEv.Unreadable), nil, true
+	}
 
 	// From the decrypt to the insert, see accountSession.omemoMu.
 	s.omemoMu.Lock()

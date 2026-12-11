@@ -41,6 +41,9 @@ type ArchivedMessage struct {
 	// Encrypted otherwise.
 	EncryptedV1 *OmemoEncryptedElemV1
 
+	// Unreadable is as MessageEvent's.
+	Unreadable string
+
 	// RetractID is non-empty if this archived item is a XEP-0424 retraction
 	// of an earlier message with this ID. Other fields besides
 	// ArchiveID/From/SentAt carry no meaningful content.
@@ -144,15 +147,17 @@ func (c *Client) dispatchArchiveResult(r *mamResultElem, from jid.JID) {
 		am.Body = msg.Body
 		am.Encrypted = msg.Encrypted
 		am.EncryptedV1 = msg.EncryptedV1
+		am.Unreadable = msg.Encryption.unreadable()
 		for _, x := range msg.OOB {
 			if x.URL != "" {
 				am.OOBURLs = append(am.OOBURLs, x.URL)
 			}
 		}
-	case msg.Body != "" || msg.Encrypted != nil || msg.EncryptedV1 != nil:
+	case msg.Body != "" || msg.Encrypted != nil || msg.EncryptedV1 != nil || msg.Encryption.unreadable() != "":
 		am.Body = msg.Body
 		am.Encrypted = msg.Encrypted
 		am.EncryptedV1 = msg.EncryptedV1
+		am.Unreadable = msg.Encryption.unreadable()
 		if msg.Reply != nil {
 			am.ReplyToID = msg.Reply.ID
 			am.Body = stripReplyFallback(am.Body, msg.Fallback)

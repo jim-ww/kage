@@ -49,6 +49,11 @@ type MessageEvent struct {
 	// Encrypted otherwise.
 	EncryptedV1 *OmemoEncryptedElemV1
 
+	// Unreadable is the name of the encryption the message says it's
+	// encrypted with (XEP-0380) when kage can't decrypt it; Body is then
+	// only its fallback.
+	Unreadable string
+
 	// OOBURLs are the URLs marked as files (XEP-0066); plaintext only.
 	OOBURLs []string
 
@@ -445,7 +450,8 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 			return
 		}
 
-		if msg.Body == "" {
+		unreadable := msg.Encryption.unreadable()
+		if msg.Body == "" && unreadable == "" {
 			return
 		}
 
@@ -478,6 +484,7 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 			Outgoing:   outgoing,
 			To:         msg.To.String(),
 			ChatStates: chatStates,
+			Unreadable: unreadable,
 		}))
 	case "presence":
 		var p presenceBody

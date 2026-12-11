@@ -330,6 +330,14 @@
     </implements>
     <implements>
       <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0380.html"/>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>0.4.0</xmpp:version>
+        <xmpp:note>Every OMEMO message says so; a message encrypted with anything kage can't decrypt is shown as such, not by its fallback body.</xmpp:note>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0384.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>0.9.1</xmpp:version>
@@ -362,7 +370,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0420.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>0.5.0</xmpp:version>
-        <xmpp:note>OMEMO 2's profile: the body in an envelope with rpad, from and to, which are checked, as is a time. Replies and corrections are still marked outside it, and messages carry no EME.</xmpp:note>
+        <xmpp:note>OMEMO 2's profile: the body in an envelope with rpad, from and to, which are checked, as is a time. Replies and corrections are still marked outside it.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

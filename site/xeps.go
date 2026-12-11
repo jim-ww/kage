@@ -59,6 +59,7 @@ var specTitles = map[string]string{
 	"XEP-0359": "Unique and Stable Stanza IDs",
 	"XEP-0363": "HTTP File Upload",
 	"XEP-0373": "OpenPGP for XMPP",
+	"XEP-0380": "Explicit Message Encryption",
 	"XEP-0384": "OMEMO Encryption",
 	"XEP-0393": "Message Styling",
 	"XEP-0402": "PEP Native Bookmarks",

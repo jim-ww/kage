@@ -14,7 +14,6 @@
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - XEP-0384 0.9.1 (OMEMO 2; legacy OMEMO is the other protocol and stays as it is):
   - XEP-0420 §5 replies and corrections (<reply/>, <replace/>, their fallbacks) go inside the envelope's content and are read from there; now they're plaintext beside <encrypted/>
-  - XEP-0420 §5 an EME element (XEP-0380) on every OMEMO message, so clients without it say what it is
   - §6 a fresh device id is checked against our device list before it's first published
   - §5.3.1 a push of our own device list without our device re-announces it
   - §5.6 the bundle is republished once a prekey is used, not at the next connect

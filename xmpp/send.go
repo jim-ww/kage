@@ -56,6 +56,7 @@ func newMessage(to, body string, opts SendOptions) (messageBody, error) {
 		// No fallback body, so nothing to get it archived by (XEP-0420 §5).
 		msg.Body = ""
 		msg.Store = &struct{}{}
+		msg.Encryption = &emeElem{Namespace: omemoNS}
 		// For encrypted replies/corrections, also send the <reply/>/<replace/>
 		// element (IDs only, unencrypted) - the ciphertext can't carry them.
 		if opts.ReplyToID != "" {
@@ -67,6 +68,7 @@ func newMessage(to, body string, opts SendOptions) (messageBody, error) {
 	case opts.EncryptedV1 != nil:
 		msg.EncryptedV1 = opts.EncryptedV1
 		msg.Body = "This message is encrypted with legacy OMEMO" // fallback for non-OMEMO clients
+		msg.Encryption = &emeElem{Namespace: omemoV1NS}
 		if opts.ReplyToID != "" {
 			msg.Reply = &replyElem{To: replyTo, ID: opts.ReplyToID}
 		}

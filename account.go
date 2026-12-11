@@ -1589,13 +1589,13 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		return mamItemOutcome{}
 	}
 
-	if am.Body == "" && am.Encrypted == nil && am.EncryptedV1 == nil && am.ReplaceID == "" {
+	if am.Body == "" && am.Encrypted == nil && am.EncryptedV1 == nil && am.ReplaceID == "" && am.Unreadable == "" {
 		return mamItemOutcome{}
 	}
 
 	body := am.Body
 	oobURLs := am.OOBURLs
-	e2eEncrypted := am.Encrypted != nil || am.EncryptedV1 != nil || gpg.Looks(body)
+	e2eEncrypted := am.Encrypted != nil || am.EncryptedV1 != nil || am.Unreadable != "" || gpg.Looks(body)
 	e2eeMethod := ""
 	switch {
 	case am.Encrypted != nil:
@@ -1606,7 +1606,9 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		e2eeMethod = "gpg"
 	}
 	decryptFailed := false
-	if am.Encrypted != nil || am.EncryptedV1 != nil {
+	if am.Unreadable != "" {
+		body, oobURLs, decryptFailed = unreadableBody(am.Unreadable), nil, true
+	} else if am.Encrypted != nil || am.EncryptedV1 != nil {
 		var mgr *omemolib.Manager
 		var protocol omemolib.Protocol
 		var enc *omemolib.EncryptedMessage

@@ -25,8 +25,10 @@ type messageBody struct {
 	Fallback    *fallbackElem         `xml:"urn:xmpp:fallback:0 fallback"`
 	Encrypted   *OmemoEncryptedElem   `xml:"urn:xmpp:omemo:2 encrypted"`
 	EncryptedV1 *OmemoEncryptedElemV1 `xml:"eu.siacs.conversations.axolotl encrypted"`
-	MAMResult   *mamResultElem        `xml:"urn:xmpp:mam:2 result"`
-	PubsubEvent *pubsubEventElem      `xml:"http://jabber.org/protocol/pubsub#event event"`
+	// Encryption says what the message is encrypted with (XEP-0380).
+	Encryption  *emeElem         `xml:"urn:xmpp:eme:0 encryption"`
+	MAMResult   *mamResultElem   `xml:"urn:xmpp:mam:2 result"`
+	PubsubEvent *pubsubEventElem `xml:"http://jabber.org/protocol/pubsub#event event"`
 
 	// Subject is a room's subject (XEP-0045 §8.1); a pointer, as an empty
 	// one clears it.

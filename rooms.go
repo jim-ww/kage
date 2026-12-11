@@ -1026,7 +1026,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		}
 	}
 
-	e2e := ev.Encrypted != nil || ev.EncryptedV1 != nil
+	e2e := ev.Encrypted != nil || ev.EncryptedV1 != nil || ev.Unreadable != ""
 	e2eeMethod := ""
 	switch {
 	case ev.EncryptedV1 != nil:
@@ -1035,7 +1035,10 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		e2eeMethod = "omemo-v2"
 	}
 	body, decryptFailed := ev.Body, false
-	if e2e {
+	if ev.Unreadable != "" {
+		body, ev.OOBURLs, decryptFailed = unreadableBody(ev.Unreadable), nil, true
+	}
+	if ev.Encrypted != nil || ev.EncryptedV1 != nil {
 		s.omemoMu.Lock()
 		defer s.omemoMu.Unlock()
 		var keyTransport bool
@@ -1420,9 +1423,12 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 
 	body := ev.Body
 	decryptFailed := false
-	if ev.Encrypted != nil || ev.EncryptedV1 != nil {
+	switch {
+	case ev.Encrypted != nil || ev.EncryptedV1 != nil:
 		body = "[message could not be decrypted: encrypted private messages in rooms aren't supported]"
 		decryptFailed = true
+	case ev.Unreadable != "":
+		body, ev.OOBURLs, decryptFailed = unreadableBody(ev.Unreadable), nil, true
 	}
 	body = stripReplyQuote(body)
 	ev.OOBURLs = messageAttachments(ev.OOBURLs, body)
