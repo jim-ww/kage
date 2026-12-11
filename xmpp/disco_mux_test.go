@@ -11,8 +11,13 @@ import (
 // serveMux runs the client's mux on iq, returning what it wrote back.
 func serveMux(t *testing.T, iq string) string {
 	t.Helper()
-	c := &Client{events: make(chan Event, 1)}
-	m := newDiscoMux(c.handleJingleIQ, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush)
+	return serveMuxAs(t, &Client{events: make(chan Event, 1)}, iq)
+}
+
+// serveMuxAs is serveMux with c's handlers.
+func serveMuxAs(t *testing.T, c *Client, iq string) string {
+	t.Helper()
+	m := newDiscoMux(c.handleJingleIQ, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush, c.handlePing)
 	dec := xml.NewDecoder(strings.NewReader(iq))
 	tok, err := dec.Token()
 	if err != nil {

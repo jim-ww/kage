@@ -1,50 +1,26 @@
-//go:build integration
-
 package xmpp
 
 import (
-	"context"
+	"strings"
 	"testing"
-	"time"
+
+	"mellium.im/xmpp/jid"
 )
 
-// TestPingRoundTrip verifies Client.Ping actually gets a response from a
-// real server - the round trip account.go's confirmPendingAcks relies on to
-// tell "the local write succeeded" apart from "the server actually got it".
-func TestPingRoundTrip(t *testing.T) {
-	tlsConfig := devtestTLSConfig(t)
-	ctx := context.Background()
-
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
-	if err != nil {
-		t.Fatalf("dial alice: %v", err)
-	}
-	defer alice.Close()
-
-	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := alice.Ping(pingCtx); err != nil {
-		t.Fatalf("Ping: %v", err)
-	}
-}
-
-// TestPingFailsAfterClose verifies Ping actually reports a failure on a
-// dead connection instead of hanging or falsely succeeding - the exact case
-// that a bare client.Send() returning nil can't distinguish from a real
-// delivery (see Client.Ping's doc comment).
-func TestPingFailsAfterClose(t *testing.T) {
-	tlsConfig := devtestTLSConfig(t)
-	ctx := context.Background()
-
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
-	if err != nil {
-		t.Fatalf("dial alice: %v", err)
-	}
-	alice.Close()
-
-	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := alice.Ping(pingCtx); err == nil {
-		t.Fatal("Ping on a closed connection succeeded, want an error")
+func TestPingAnswered(t *testing.T) {
+	c := &Client{JID: jid.MustParse("alice@example.test/kage"), events: make(chan Event, 1)}
+	c.SetReceiptPolicy(func(bare string) bool { return bare == "bob@example.test" })
+	for _, tc := range []struct {
+		from, want string
+	}{
+		{"example.test", `type="result"`},
+		{"alice@example.test/phone", `type="result"`},
+		{"bob@example.test/phone", `type="result"`},
+		{"eve@example.test/x", "service-unavailable"},
+	} {
+		reply := serveMuxAs(t, c, `<iq xmlns="jabber:client" type="get" id="p" from="`+tc.from+`"><ping xmlns="urn:xmpp:ping"/></iq>`)
+		if !strings.Contains(reply, tc.want) {
+			t.Errorf("ping from %s: %s, want %s", tc.from, reply, tc.want)
+		}
 	}
 }

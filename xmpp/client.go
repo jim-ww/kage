@@ -116,7 +116,7 @@ func Dial(ctx context.Context, address, password string, tlsConfig *tls.Config) 
 	c := &Client{JID: j, session: session, events: make(chan Event, 32)}
 	c.life, c.endLife = context.WithCancel(context.Background())
 	c.evCond = sync.NewCond(&c.evMu)
-	c.discoMux = newDiscoMux(c.handleJingleIQ, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush)
+	c.discoMux = newDiscoMux(c.handleJingleIQ, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush, c.handlePing)
 	go c.serve()
 	go c.forwardEvents()
 
@@ -252,8 +252,9 @@ func (c *Client) serve() {
 	c.mu.Unlock()
 }
 
-// SetReceiptPolicy has delivery receipts (XEP-0184) answered only for
-// senders allow lets have them, by bare JID. Until it's set, all are.
+// SetReceiptPolicy has delivery receipts (XEP-0184) and pings (XEP-0199)
+// answered only for senders allow lets have them, by bare JID: both tell
+// that we're online. Until it's set, all are.
 func (c *Client) SetReceiptPolicy(allow func(bareJID string) bool) {
 	c.receiptsFor.Store(&allow)
 }

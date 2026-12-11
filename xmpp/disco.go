@@ -30,6 +30,7 @@ var discoFeatures = featureList{
 	"http://jabber.org/protocol/disco#info",
 	"http://jabber.org/protocol/disco#items",
 	"http://jabber.org/protocol/caps",
+	"urn:xmpp:ping",
 	"urn:xmpp:omemo:2:devices+notify",
 	"eu.siacs.conversations.axolotl.devicelist+notify",
 	"urn:xmpp:openpgp:0:public-keys+notify",
@@ -71,12 +72,12 @@ type identityList []info.Identity
 // queries (handleDisco) and, via mux's default fallback, replies with a
 // service-unavailable error to any other IQ we don't handle.
 //
-// jingle, rosterPush, blockPush and servicesPush are the client's own
+// jingle, rosterPush, blockPush, servicesPush and ping are the client's own
 // handlers for incoming XEP-0166 <jingle/>, RFC 6121 roster-push, XEP-0191
-// blocklist push and XEP-0215 services push IQs (passed in rather than
+// blocklist push, XEP-0215 services push and XEP-0199 ping IQs (passed in rather than
 // looked up, since the mux is built as part of constructing the Client that
 // owns it).
-func newDiscoMux(jingle, rosterPush, blockPush, servicesPush mux.IQHandlerFunc) *mux.ServeMux {
+func newDiscoMux(jingle, rosterPush, blockPush, servicesPush, ping mux.IQHandlerFunc) *mux.ServeMux {
 	return mux.New("jabber:client",
 		mux.IQFunc(stanza.GetIQ, xml.Name{Space: disco.NSInfo, Local: "query"}, handleDisco),
 		mux.IQFunc(stanza.GetIQ, xml.Name{Space: disco.NSItems, Local: "query"}, handleDisco),
@@ -85,6 +86,7 @@ func newDiscoMux(jingle, rosterPush, blockPush, servicesPush mux.IQHandlerFunc) 
 		mux.IQFunc(stanza.SetIQ, blockName, blockPush),
 		mux.IQFunc(stanza.SetIQ, unblockName, blockPush),
 		mux.IQFunc(stanza.SetIQ, servicesName, servicesPush),
+		mux.IQFunc(stanza.GetIQ, pingName, ping),
 	)
 }
 
