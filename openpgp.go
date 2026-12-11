@@ -15,6 +15,7 @@ import (
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
+	"mellium.im/xmpp/jid"
 )
 
 // OpenPGP for XMPP (XEP-0373, XEP-0374), daemon side: a contact's
@@ -156,7 +157,7 @@ func checkOwnOpenPGPKey(s *accountSession) error {
 		return err
 	}
 	uid := "xmpp:" + bareJID(s.account.JID)
-	if !slices.Contains(uids, uid) {
+	if !hasXMPPUserID(uids, s.account.JID) {
 		return fmt.Errorf("your gpg key has no User ID %s, which contacts check: add it with gpg --quick-add-uid %s %s", uid, s.account.GPGKeyID, uid)
 	}
 	return nil
@@ -245,7 +246,7 @@ func checkOpenPGPSigner(ctx context.Context, s *accountSession, sender, signer s
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(uids, "xmpp:"+sender) {
+	if !hasXMPPUserID(uids, sender) {
 		return fmt.Errorf("signed by key %s, which has no User ID xmpp:%s", signer, sender)
 	}
 	return nil
@@ -362,4 +363,23 @@ func (a *adapter) SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, tr
 	}
 	broadcast(a.srv, ui.DeviceTrustChangedMsg{AccountIdx: accountIdx, JID: jid})
 	return nil
+}
+
+// hasXMPPUserID reports whether one of uids is "xmpp:" and addr's bare
+// JID, compared normalized (XEP-0373 §7.3).
+func hasXMPPUserID(uids []string, addr string) bool {
+	want, err := jid.Parse(addr)
+	if err != nil {
+		return false
+	}
+	for _, uid := range uids {
+		rest, ok := strings.CutPrefix(uid, "xmpp:")
+		if !ok {
+			continue
+		}
+		if got, err := jid.Parse(rest); err == nil && got.Bare().Equal(want.Bare()) {
+			return true
+		}
+	}
+	return false
 }
