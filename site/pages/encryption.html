@@ -33,6 +33,7 @@
 <h2 id="gpg">GPG</h2>
 <p>Instead of OMEMO, a chat can use GPG: OpenPGP for XMPP (XEP-0373, XEP-0374), with your usual GPG keys. kage runs your system's <code>gpg</code>, so it uses your keyring and gpg-agent. Set your own key with {{opt "accounts.gpg_key_id"}}. Contacts' clients only accept it with a User ID of your address, which you add with <code>gpg --quick-add-uid KEY xmpp:you@example.org</code>. When the agent needs your passphrase, kage asks for it in the window.</p>
 <p>Every message is signed with your key, and encrypted to every key your contact announces and to yours, so your other clients and your server's archive can be read too. Your contact's keys get messages by the same {{opt "encryption.trust"}} policy as OMEMO devices; {{opt "accounts.gpg_peers"}} pins one key instead. A message is shown only if it's signed by a key its sender announces, with a User ID of their address.</p>
+<p>To see and change your contact's keys, open <em>OpenPGP keys</em> in their chat's menu ({{key "chat_menu"}}, then <kbd>k</kbd>): <kbd>v</kbd> verifies the highlighted key once you've compared its fingerprint with your contact's, <kbd>t</kbd> trusts it, <kbd>b</kbd> blocks it, so it gets no messages and what it signs isn't shown, and <kbd>u</kbd> leaves it to the trust policy.</p>
 <p>GPG has no forward secrecy: whoever gets hold of a key later can read everything sent to it. Few clients support it; it suits contacts who already use it. {{opt "encryption.gpg_disabled"}} turns it off.</p>
 
 <h2 id="none">None</h2>

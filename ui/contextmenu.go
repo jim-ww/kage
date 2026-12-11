@@ -214,12 +214,17 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 			contextMenuItem{label: "Don't let them see your status", key: 'n', run: func(m *Model) tea.Cmd { return m.answerSubscription(chat.Address, false) }},
 		)
 	}
-	return append(items, []contextMenuItem{
+	items = append(items, []contextMenuItem{
 		{label: "Rename", key: 'r', run: (*Model).actionRenameChat},
 		{label: pin, key: 'p', run: (*Model).actionTogglePinChat},
 		{label: mute, key: 'm', run: (*Model).actionToggleMuteChat},
 		{label: "Encryption", key: 'e', run: (*Model).actionOpenEncryptionMenu},
 		{label: "OMEMO devices", key: 'd', run: (*Model).actionChatDevices},
+	}...)
+	if m.useGPG {
+		items = append(items, contextMenuItem{label: "OpenPGP keys", key: 'k', run: (*Model).actionChatOpenPGPKeys})
+	}
+	return append(items, []contextMenuItem{
 		{label: "Re-sync history", key: 's', run: (*Model).actionResyncChat},
 		{label: "Hide chat", key: 'h', run: (*Model).actionHideChat},
 		{label: block, key: 'b', run: (*Model).actionToggleBlockChat},

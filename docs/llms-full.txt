@@ -284,6 +284,8 @@ Instead of OMEMO, a chat can use GPG: OpenPGP for XMPP (XEP-0373, XEP-0374), wit
 
 Every message is signed with your key, and encrypted to every key your contact announces and to yours, so your other clients and your server's archive can be read too. Your contact's keys get messages by the same [`encryption.trust`](https://jim-ww.github.io/kage/config.html.md#encryption.trust) policy as OMEMO devices; [`accounts.gpg_peers`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_peers) pins one key instead. A message is shown only if it's signed by a key its sender announces, with a User ID of their address.
 
+To see and change your contact's keys, open *OpenPGP keys* in their chat's menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu), then `k`): `v` verifies the highlighted key once you've compared its fingerprint with your contact's, `t` trusts it, `b` blocks it, so it gets no messages and what it signs isn't shown, and `u` leaves it to the trust policy.
+
 GPG has no forward secrecy: whoever gets hold of a key later can read everything sent to it. Few clients support it; it suits contacts who already use it. [`encryption.gpg_disabled`](https://jim-ww.github.io/kage/config.html.md#encryption.gpg_disabled) turns it off.
 
 ## None

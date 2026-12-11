@@ -311,3 +311,55 @@ func openPGPKeysChanged(ctx context.Context, s *accountSession, jid string) {
 		publishOwnGPGKey(ctx, s)
 	}
 }
+
+// PeerOpenPGPKeys lists the OpenPGP keys jid announces, fetched again,
+// and those it no longer does, with the user's trust in each.
+func (a *adapter) PeerOpenPGPKeys(accountIdx int, jid string) (ui.PeerOpenPGPKeysMsg, error) {
+	s, err := a.session(accountIdx)
+	if err != nil {
+		return ui.PeerOpenPGPKeysMsg{}, errors.New("account is still connecting")
+	}
+	if !a.useGPG {
+		return ui.PeerOpenPGPKeysMsg{}, errors.New("gpg is disabled")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), peerDevicesTimeout)
+	defer cancel()
+	if err := syncOpenPGPKeys(ctx, s, jid); err != nil {
+		slog.Debug("listing OpenPGP keys: fetching them", "jid", jid, "err", err)
+	}
+	rows, err := s.db.ListOpenPGPKeys(ctx, storage.ListOpenPGPKeysParams{AccountJid: s.account.JID, Jid: jid})
+	if err != nil {
+		return ui.PeerOpenPGPKeysMsg{}, err
+	}
+	keys := make([]ui.OpenPGPKey, len(rows))
+	for i, r := range rows {
+		keys[i] = ui.OpenPGPKey{Fingerprint: r.Fingerprint, Announced: r.Announced, Trust: ui.DeviceTrust(r.Trust)}
+	}
+	return ui.PeerOpenPGPKeysMsg{AccountIdx: accountIdx, JID: jid, Keys: keys}, nil
+}
+
+// SetOpenPGPKeyTrust sets the user's trust in jid's key fingerprint: what
+// lets it get messages, and its signatures be accepted (XEP-0373 §9).
+// Every TUI hears of it.
+func (a *adapter) SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, trust ui.DeviceTrust) error {
+	s, err := a.session(accountIdx)
+	if err != nil {
+		return errors.New("account is still connecting")
+	}
+	switch string(trust) {
+	case openPGPUndecided, openPGPTrusted, openPGPVerified, openPGPBlocked:
+	default:
+		return fmt.Errorf("unknown trust %q", trust)
+	}
+	n, err := s.db.SetOpenPGPKeyTrust(context.Background(), storage.SetOpenPGPKeyTrustParams{
+		AccountJid: s.account.JID, Jid: jid, Fingerprint: fingerprint, Trust: string(trust),
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("%s has no key %s", jid, fingerprint)
+	}
+	broadcast(a.srv, ui.DeviceTrustChangedMsg{AccountIdx: accountIdx, JID: jid})
+	return nil
+}

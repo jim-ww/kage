@@ -376,6 +376,19 @@ func (c *ipcClient) SetDeviceTrust(accountIdx int, jid string, device ui.OmemoDe
 	return ui.DeviceTrustSetMsg{AccountIdx: accountIdx, JID: jid, Err: err}
 }
 
+func (c *ipcClient) PeerOpenPGPKeys(accountIdx int, jid string) tea.Msg {
+	msg, err := do(c.conn, peerOpenPGPKeysReq{AccountIdx: accountIdx, JID: jid})
+	if err != nil {
+		return ui.PeerOpenPGPKeysMsg{AccountIdx: accountIdx, JID: jid, Err: err}
+	}
+	return msg
+}
+
+func (c *ipcClient) SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, trust ui.DeviceTrust) tea.Msg {
+	_, err := do(c.conn, setOpenPGPKeyTrustReq{AccountIdx: accountIdx, JID: jid, Fingerprint: fingerprint, Trust: trust})
+	return ui.OpenPGPKeyTrustSetMsg{AccountIdx: accountIdx, JID: jid, Err: err}
+}
+
 func (c *ipcClient) ResetOmemoSession(accountIdx int, jid string, device ui.OmemoDevice) tea.Msg {
 	_, err := do(c.conn, resetOmemoSessionReq{AccountIdx: accountIdx, JID: jid, Device: device})
 	return ui.OmemoSessionResetMsg{AccountIdx: accountIdx, JID: jid, Device: device, Err: err}

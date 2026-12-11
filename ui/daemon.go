@@ -157,6 +157,11 @@ type Daemon interface {
 	// every TUI then hears DeviceTrustChangedMsg.
 	PeerDevices(accountIdx int, jid string) tea.Msg
 	SetDeviceTrust(accountIdx int, jid string, device OmemoDevice, trust DeviceTrust) tea.Msg
+	// PeerOpenPGPKeys lists the OpenPGP keys jid announces with their
+	// trust (PeerOpenPGPKeysMsg). SetOpenPGPKeyTrust sets one's
+	// (OpenPGPKeyTrustSetMsg); every TUI then hears DeviceTrustChangedMsg.
+	PeerOpenPGPKeys(accountIdx int, jid string) tea.Msg
+	SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, trust DeviceTrust) tea.Msg
 	// ResetOmemoSession replaces the OMEMO session with jid's device by a
 	// new one, for when it's broken (OmemoSessionResetMsg).
 	ResetOmemoSession(accountIdx int, jid string, device OmemoDevice) tea.Msg

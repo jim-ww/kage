@@ -168,7 +168,11 @@ func TestOpenPGPForgedAndBlocked(t *testing.T) {
 		t.Fatalf("bob got %q, want it refused", got)
 	}
 
-	if _, err := bob.db.SetOpenPGPKeyTrust(ctx, storage.SetOpenPGPKeyTrustParams{AccountJid: "bob@localhost", Jid: "alice@localhost", Fingerprint: alice.account.GPGKeyID, Trust: openPGPBlocked}); err != nil {
+	keys, err := a.PeerOpenPGPKeys(1, "alice@localhost")
+	if err != nil || len(keys.Keys) != 1 || keys.Keys[0].Fingerprint != alice.account.GPGKeyID || !keys.Keys[0].Announced {
+		t.Fatalf("bob lists alice's keys as %+v, %v", keys.Keys, err)
+	}
+	if err := a.SetOpenPGPKeyTrust(1, "alice@localhost", alice.account.GPGKeyID, ui.DeviceBlocked); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.send(ctx, 0, "bob@localhost", "blocked", ui.SendOptions{}); err != nil {

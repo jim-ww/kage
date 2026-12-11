@@ -975,8 +975,14 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		}
 		return m, nil, true
 
-	case PeerDevicesMsg, DeviceTrustSetMsg, DeviceTrustChangedMsg, OmemoSessionResetMsg:
+	case PeerDevicesMsg, DeviceTrustSetMsg, OmemoSessionResetMsg:
 		return m, m.deviceTrustUpdate(msg), true
+
+	case DeviceTrustChangedMsg:
+		return m, tea.Batch(m.deviceTrustUpdate(msg), m.openPGPKeysUpdate(msg)), true
+
+	case PeerOpenPGPKeysMsg, OpenPGPKeyTrustSetMsg:
+		return m, m.openPGPKeysUpdate(msg), true
 
 	case OmemoDeviceListMsg:
 		m.deviceListResult(msg.AccountIdx, msg.Local, msg.Devices, msg.Err)

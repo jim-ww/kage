@@ -19,7 +19,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
 - 0373/0374 (OpenPGP for XMPP and its IM profile), against 0.7.0/0.2.0:
-  - no way for the user to assign trust to a peer's key (§9): trust-model always
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 
 ## Features

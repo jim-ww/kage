@@ -150,6 +150,8 @@ func init() {
 	handle(purgeOwnDeviceListReq{})
 	handle(peerDevicesReq{})
 	handle(setDeviceTrustReq{})
+	handle(peerOpenPGPKeysReq{})
+	handle(setOpenPGPKeyTrustReq{})
 	handle(resetOmemoSessionReq{})
 	handle(changeStoragePasswordReq{})
 	handle(saveStateReq{})
@@ -654,6 +656,26 @@ type setDeviceTrustReq struct {
 
 func (c setDeviceTrustReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.SetDeviceTrust(c.AccountIdx, c.JID, c.Device, c.Trust)
+}
+
+type peerOpenPGPKeysReq struct {
+	AccountIdx int
+	JID        string
+}
+
+func (c peerOpenPGPKeysReq) run(d *daemonServer, _ ipc.ClientID) (ui.PeerOpenPGPKeysMsg, error) {
+	return d.a.PeerOpenPGPKeys(c.AccountIdx, c.JID)
+}
+
+type setOpenPGPKeyTrustReq struct {
+	AccountIdx  int
+	JID         string
+	Fingerprint string
+	Trust       ui.DeviceTrust
+}
+
+func (c setOpenPGPKeyTrustReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.SetOpenPGPKeyTrust(c.AccountIdx, c.JID, c.Fingerprint, c.Trust)
 }
 
 type resetOmemoSessionReq struct {
