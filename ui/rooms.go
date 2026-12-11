@@ -685,16 +685,19 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		return m, m.showNotification("left " + msg.Room), true
 
 	case RoomInviteMsg:
-		if msg.AccountIdx != m.currentAccount {
-			return m, m.showNotification(msg.From + " invited you to " + msg.Room), true
+		if msg.AccountIdx < 0 || msg.AccountIdx >= len(m.accounts) {
+			return m, nil, true
 		}
 		detail := msg.From + " invites you to " + msg.Room
+		if msg.AccountIdx != m.currentAccount {
+			detail = msg.From + " invites " + m.accounts[msg.AccountIdx].Name + " to " + msg.Room
+		}
 		if msg.Reason != "" {
 			detail += ": " + msg.Reason
 		}
-		room, password := msg.Room, msg.Password
+		accountIdx, room, password := msg.AccountIdx, msg.Room, msg.Password
 		return m, m.confirm("Join group chat?", detail, func(m *Model) tea.Cmd {
-			return m.openJoinRoom(room, password)
+			return tea.Batch(m.switchAccount(accountIdx), m.openJoinRoom(room, password))
 		}), true
 
 	case ChatStartedMsg:

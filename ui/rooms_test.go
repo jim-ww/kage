@@ -17,6 +17,7 @@ import (
 type fakeRoomDaemon struct {
 	fakeSuccessSender
 	joins    []string
+	joinedAs []int
 	starts   []string
 	nicks    []string
 	subjects []string
@@ -29,6 +30,7 @@ type fakeRoomDaemon struct {
 
 func (f *fakeRoomDaemon) JoinRoom(accountIdx int, room, nick, password string) tea.Msg {
 	f.joins = append(f.joins, strings.TrimSpace(room+" as "+nick+" "+password))
+	f.joinedAs = append(f.joinedAs, accountIdx)
 	return RoomJoinedMsg{AccountIdx: accountIdx, Room: room, Err: f.joinErr}
 }
 
@@ -542,5 +544,27 @@ func TestCreateRoomForm(t *testing.T) {
 	}
 	if chat, ok := m.currentChat(); !ok || chat.Address != "new@muc.example.test" {
 		t.Errorf("current chat = %+v", chat)
+	}
+}
+
+// TestInviteOnOtherAccount checks an invitation to another account can be
+// accepted too, joining from that account.
+func TestInviteOnOtherAccount(t *testing.T) {
+	d := &fakeRoomDaemon{}
+	m := roomModel(t, d)
+	m.accounts = append(m.accounts, Account{Name: "work@example.test", Messages: map[int][]Message{}})
+	next, _ := m.Update(RoomInviteMsg{AccountIdx: 1, Room: "new@muc.example.test", From: "bob@example.test"})
+	m = next.(Model)
+	m = press(t, m, letter('y'))
+	if m.currentAccount != 1 {
+		t.Errorf("current account = %d, want 1", m.currentAccount)
+	}
+	if m.modals.Find(joinRoomModalID) == nil {
+		t.Fatal("join form not open")
+	}
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if len(d.joins) != 1 || !strings.HasPrefix(d.joins[0], "new@muc.example.test as ") || d.joinedAs[0] != 1 {
+		t.Errorf("joins = %v from accounts %v", d.joins, d.joinedAs)
 	}
 }
