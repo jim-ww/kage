@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"time"
 
 	"mellium.im/xmlstream"
@@ -313,6 +314,9 @@ type RoomInfo struct {
 	// §6), as one with an archive must (XEP-0313 §3.5): only then can an
 	// id it seems to have assigned be told from one a sender made up.
 	StanzaIDs bool
+	// RetractMaxAge is how old a message the room still takes a
+	// retraction of (XEP-0424 §2), 0 for any.
+	RetractMaxAge time.Duration
 }
 
 // Private reports whether OMEMO can be used in the room.
@@ -330,6 +334,11 @@ func (c *Client) RoomInfo(ctx context.Context, room string) (RoomInfo, error) {
 	if err != nil {
 		return RoomInfo{}, err
 	}
+	return roomInfoOf(info), nil
+}
+
+// roomInfoOf is what a room's disco#info says of it.
+func roomInfoOf(info disco.Info) RoomInfo {
 	var out RoomInfo
 	for _, id := range info.Identity {
 		if id.Category == "conference" && out.Name == "" {
@@ -353,7 +362,18 @@ func (c *Client) RoomInfo(ctx context.Context, room string) (RoomInfo, error) {
 	if out.MAM {
 		out.StanzaIDs = true
 	}
-	return out, nil
+	for i := range info.Form {
+		f := &info.Form[i]
+		if typ, _ := f.GetString("FORM_TYPE"); typ != retractNS {
+			continue
+		}
+		if v, ok := f.GetString("max-age"); ok {
+			if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
+				out.RetractMaxAge = time.Duration(secs) * time.Second
+			}
+		}
+	}
+	return out
 }
 
 // SelfPingResult is what a self-ping (XEP-0410) says of our place in a

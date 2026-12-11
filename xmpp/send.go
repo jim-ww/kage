@@ -102,7 +102,7 @@ func newMessage(to, body string, opts SendOptions) (messageBody, error) {
 		msg.Retract = &retractElem{ID: opts.RetractID}
 		msg.Body = retractFallbackBody
 		msg.Fallback = &fallbackElem{
-			For:  "urn:xmpp:message-retract:1",
+			For:  retractNS,
 			Body: &fallbackBodyElem{}, // no start/end: the whole body is fallback text
 		}
 		// Its body is fallback only, which a server may well not archive

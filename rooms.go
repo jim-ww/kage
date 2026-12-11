@@ -884,6 +884,27 @@ func (s *accountSession) correctedBy(ctx context.Context, chat, ref string) stri
 	return id.String
 }
 
+// tooOldToRetract reports whether our stored message id in chat to, a
+// room or a private chat through one, is older than the room takes
+// retractions of, and that limit (XEP-0424 §6.2).
+func (s *accountSession) tooOldToRetract(ctx context.Context, to, id string) (time.Duration, bool) {
+	if !s.isRoom(bareJID(to)) {
+		return 0, false
+	}
+	st, _ := s.room(bareJID(to))
+	limit := st.info.RetractMaxAge
+	if limit == 0 {
+		return 0, false
+	}
+	row, err := s.db.GetMessageSenderByIDAttr(ctx, storage.GetMessageSenderByIDAttrParams{
+		AccountJid: s.account.JID, RosterJid: nullString(to), IDAttr: nullString(id),
+	})
+	if err != nil {
+		return 0, false
+	}
+	return limit, s.now().Sub(time.Unix(row.Delay, 0)) > limit
+}
+
 // retractRef is what a retraction of our stored message id in chat to
 // names: in a room, the stanza-id it gave the message (XEP-0424 §4).
 func (s *accountSession) retractRef(ctx context.Context, to, id string) string {

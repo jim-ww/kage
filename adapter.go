@@ -1121,6 +1121,16 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 	}
 
 	if opts.RetractID != "" {
+		if limit, old := s.tooOldToRetract(ctx, to, opts.RetractID); old {
+			// The room wouldn't take it (XEP-0424 §6.2): ours only.
+			if _, err := s.db.MarkMessageRetracted(ctx, storage.MarkMessageRetractedParams{
+				AccountJid: s.account.JID, IDAttr: nullString(opts.RetractID), RosterJid: nullString(to), Sent: true,
+			}); err != nil {
+				return "", err
+			}
+			broadcast(a.srv, ui.MessageRetractedMsg{AccountIdx: accountIdx, From: to, RetractID: opts.RetractID})
+			return "", fmt.Errorf("the room takes back only messages under %s old; deleted only here", limit)
+		}
 		// Nothing to encrypt; our own copy is only flagged.
 		id, err := client.Send(ctx, to, "", xmpp.SendOptions{RetractID: s.retractRef(ctx, to, opts.RetractID), Groupchat: room, MUCPrivate: private})
 		if err != nil {

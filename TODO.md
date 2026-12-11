@@ -13,12 +13,10 @@
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - audit, in order:
-  - messaging: 0424, 0428, 0426, 0444, 0461, 0066, 0363, 0393
+  - messaging: 0428, 0426, 0444, 0461, 0066, 0363, 0393
   - group chats: 0045, 0249, 0402, 0048, 0049, 0410, 0421, 0004
   - contacts and account: 0191, 0186, 0077, 0084, 0202, 0147
   - 0453 itself
-- XEP-0424:
-  - a room's advertised max-age isn't respected: retraction of older messages is still offered (§6.2)
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 
 ## Features

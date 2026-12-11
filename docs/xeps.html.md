@@ -59,7 +59,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0410](https://xmpp.org/extensions/xep-0410.html) MUC Self-Ping | partial | Not audited yet. |
 | [XEP-0420](https://xmpp.org/extensions/xep-0420.html) Stanza Content Encryption | partial (0.5.0) | OMEMO 2's profile: the body, and the reply or correction it is, in an envelope with rpad, from and to, which are checked, as is a time; those beside it are ignored. |
 | [XEP-0421](https://xmpp.org/extensions/xep-0421.html) Occupant identifiers for semi-anonymous MUCs | partial | Not audited yet. |
-| [XEP-0424](https://xmpp.org/extensions/xep-0424.html) Message Retraction | partial | Not audited yet. A received retraction only flags the message; content is never deleted. |
+| [XEP-0424](https://xmpp.org/extensions/xep-0424.html) Message Retraction | complete (0.6.0) | A received retraction only flags the message; content is never deleted. Taken only from the original's sender (in a semi-anonymous room by occupant-id), a correction's id retracting the original; room messages retracted by their stanza-id, within the room's max-age. A contact's client isn't asked for a limit; reasons aren't shown. |
 | [XEP-0426](https://xmpp.org/extensions/xep-0426.html) Character counting in message bodies | partial | Not audited yet. |
 | [XEP-0428](https://xmpp.org/extensions/xep-0428.html) Fallback Indication | partial | Not audited yet. For reply quotes and retraction bodies. |
 | [XEP-0444](https://xmpp.org/extensions/xep-0444.html) Message Reactions | partial | Not audited yet. |

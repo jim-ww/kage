@@ -205,6 +205,9 @@ type oobElem struct {
 	URL string `xml:"url"`
 }
 
+// retractNS is XEP-0424's namespace.
+const retractNS = "urn:xmpp:message-retract:1"
+
 // receiptsNS is XEP-0184's namespace.
 const receiptsNS = "urn:xmpp:receipts"
 

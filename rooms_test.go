@@ -636,3 +636,40 @@ func TestRoomRetractionByOccupantID(t *testing.T) {
 		})
 	}
 }
+
+// TestRetractionWithinRoomLimit checks our message older than the room
+// takes retractions of is told apart, in the room and privately through
+// it (XEP-0424 §6.2).
+func TestRetractionWithinRoomLimit(t *testing.T) {
+	ctx := context.Background()
+	s := roomSession(t)
+	s.updateRoom(testRoom, func(st *roomState) { st.info.RetractMaxAge = time.Hour })
+	for _, m := range []struct {
+		id, chat string
+		age      time.Duration
+	}{
+		{"fresh", testRoom, time.Minute},
+		{"old", testRoom, 2 * time.Hour},
+		{"old-private", testRoom + "/bob", 2 * time.Hour},
+	} {
+		if _, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
+			AccountJid: s.account.JID, Sent: true, IDAttr: nullString(m.id), Body: nullString("hi"),
+			StanzaType: "groupchat", RosterJid: nullString(m.chat), Delay: time.Now().Add(-m.age).Unix(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		chat, id string
+		want     bool
+	}{
+		{testRoom, "fresh", false},
+		{testRoom, "old", true},
+		{testRoom + "/bob", "old-private", true},
+		{"bob@example.com", "old", false},
+	} {
+		if limit, old := s.tooOldToRetract(ctx, tc.chat, tc.id); old != tc.want || (old && limit != time.Hour) {
+			t.Errorf("%s in %s: too old %v (limit %v), want %v", tc.id, tc.chat, old, limit, tc.want)
+		}
+	}
+}

@@ -397,8 +397,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0424.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. A received retraction only flags the message; content is never deleted.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>0.6.0</xmpp:version>
+        <xmpp:note>A received retraction only flags the message; content is never deleted. Taken only from the original's sender (in a semi-anonymous room by occupant-id), a correction's id retracting the original; room messages retracted by their stanza-id, within the room's max-age. A contact's client isn't asked for a limit; reasons aren't shown.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

@@ -40,7 +40,7 @@ var discoFeatures = featureList{
 	"http://jabber.org/protocol/chatstates",
 	receiptsNS,
 	"urn:xmpp:message-correct:0",
-	"urn:xmpp:message-retract:1",
+	retractNS,
 	"urn:xmpp:reactions:0",
 	"urn:xmpp:reply:0",
 	"urn:xmpp:fallback:0",
