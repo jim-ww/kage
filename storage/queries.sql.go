@@ -2597,7 +2597,8 @@ const listRoster = `-- name: ListRoster :many
 SELECT
 	jid,
 	name,
-	subs
+	subs,
+	ask
 FROM rosterJIDs
 WHERE accountJID = ?1
 `
@@ -2606,6 +2607,7 @@ type ListRosterRow struct {
 	Jid  string `db:"jid"`
 	Name string `db:"name"`
 	Subs string `db:"subs"`
+	Ask  bool   `db:"ask"`
 }
 
 func (q *Queries) ListRoster(ctx context.Context, accountJid string) ([]ListRosterRow, error) {
@@ -2617,7 +2619,12 @@ func (q *Queries) ListRoster(ctx context.Context, accountJid string) ([]ListRost
 	var items []ListRosterRow
 	for rows.Next() {
 		var i ListRosterRow
-		if err := rows.Scan(&i.Jid, &i.Name, &i.Subs); err != nil {
+		if err := rows.Scan(
+			&i.Jid,
+			&i.Name,
+			&i.Subs,
+			&i.Ask,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3443,12 +3450,13 @@ func (q *Queries) UpsertRoomPrivate(ctx context.Context, arg UpsertRoomPrivatePa
 }
 
 const upsertRoster = `-- name: UpsertRoster :exec
-INSERT INTO rosterJIDs (accountJID, jid, name, subs)
-VALUES (?1, ?2, ?3, ?4)
+INSERT INTO rosterJIDs (accountJID, jid, name, subs, ask)
+VALUES (?1, ?2, ?3, ?4, ?5)
 ON CONFLICT(accountJID, jid) DO UPDATE
 SET
 	name = excluded.name,
-	subs = excluded.subs
+	subs = excluded.subs,
+	ask = excluded.ask
 `
 
 type UpsertRosterParams struct {
@@ -3456,6 +3464,7 @@ type UpsertRosterParams struct {
 	Jid        string `db:"jid"`
 	Name       string `db:"name"`
 	Subs       string `db:"subs"`
+	Ask        bool   `db:"ask"`
 }
 
 func (q *Queries) UpsertRoster(ctx context.Context, arg UpsertRosterParams) error {
@@ -3464,6 +3473,7 @@ func (q *Queries) UpsertRoster(ctx context.Context, arg UpsertRosterParams) erro
 		arg.Jid,
 		arg.Name,
 		arg.Subs,
+		arg.Ask,
 	)
 	return err
 }

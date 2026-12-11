@@ -118,3 +118,21 @@ func TestMamSyncCursorRoundTrip(t *testing.T) {
 		t.Fatalf("after update: archiveID=%q lastSentAt=%d", got.Archiveid, got.Lastsentat)
 	}
 }
+
+func TestRosterAskKept(t *testing.T) {
+	_, q, err := Open(filepath.Join(t.TempDir(), "kage.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := q.UpsertRoster(ctx, UpsertRosterParams{AccountJid: "me@x", Jid: "bob@x", Subs: "none", Ask: true}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := q.ListRoster(ctx, "me@x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || !rows[0].Ask {
+		t.Errorf("roster %+v, want bob with ask", rows)
+	}
+}

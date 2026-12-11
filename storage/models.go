@@ -264,6 +264,7 @@ type Rosterjid struct {
 	Jid        string `db:"jid"`
 	Name       string `db:"name"`
 	Subs       string `db:"subs"`
+	Ask        bool   `db:"ask"`
 }
 
 type Rosterver struct {

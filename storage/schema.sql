@@ -404,6 +404,7 @@ CREATE TABLE IF NOT EXISTS rosterJIDs (
 	jid        TEXT NOT NULL,
 	name       TEXT NOT NULL DEFAULT '',
 	subs       TEXT NOT NULL,
+	ask        BOOLEAN NOT NULL DEFAULT FALSE, -- a subscription request of ours awaits their approval (RFC 6121 ask="subscribe")
 
 	PRIMARY KEY (accountJID, jid)
 ) WITHOUT ROWID;

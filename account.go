@@ -727,9 +727,9 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 	historyMore := make(map[int]bool, len(rows))
 	entries := make(map[string]rosterEntry, len(rows))
 	for i, r := range rows {
-		entries[r.Jid] = rosterEntry{Name: r.Name, Subs: r.Subs}
+		entries[r.Jid] = rosterEntry{Name: r.Name, Subs: r.Subs, Ask: r.Ask}
 		chat, hist, hasMore := sess.newChat(ctx, r.Jid, r.Name, pendingByPeer[r.Jid])
-		chat.Unread, chat.Draft, chat.Subscription = unread[r.Jid], drafts[r.Jid], r.Subs
+		chat.Unread, chat.Draft, chat.Subscription, chat.SubscriptionPending = unread[r.Jid], drafts[r.Jid], r.Subs, r.Ask
 		if len(hist) > 0 {
 			messages[i] = hist
 		}
@@ -862,7 +862,7 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	for _, c := range contacts {
 		prior, known := snapshot[c.JID]
 		if err := sess.db.UpsertRoster(ctx, storage.UpsertRosterParams{
-			AccountJid: sess.account.JID, Jid: c.JID, Name: c.Name, Subs: c.Subscription,
+			AccountJid: sess.account.JID, Jid: c.JID, Name: c.Name, Subs: c.Subscription, Ask: c.Ask,
 		}); err != nil {
 			slog.Warn("persisting roster entry", "jid", c.JID, "err", err)
 		}
@@ -1861,7 +1861,7 @@ func (s *accountSession) handleRosterPush(ctx context.Context, srv *ipc.Server, 
 		entries[peer] = e
 	})
 	if err := s.db.UpsertRoster(ctx, storage.UpsertRosterParams{
-		AccountJid: s.account.JID, Jid: peer, Name: ev.Name, Subs: ev.Subscription,
+		AccountJid: s.account.JID, Jid: peer, Name: ev.Name, Subs: ev.Subscription, Ask: ev.Ask,
 	}); err != nil {
 		slog.Warn("persisting roster entry after roster push", "contact", peer, "err", err)
 	}
@@ -1992,7 +1992,7 @@ func refreshRoster(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 
 	for _, c := range contacts {
 		if err := s.db.UpsertRoster(ctx, storage.UpsertRosterParams{
-			AccountJid: s.account.JID, Jid: c.JID, Name: c.Name, Subs: c.Subscription,
+			AccountJid: s.account.JID, Jid: c.JID, Name: c.Name, Subs: c.Subscription, Ask: c.Ask,
 		}); err != nil {
 			slog.Warn("persisting refreshed roster entry", "jid", c.JID, "err", err)
 		}

@@ -10,12 +10,13 @@ WHERE accountJID = sqlc.arg(account_jid)
 
 
 -- name: UpsertRoster :exec
-INSERT INTO rosterJIDs (accountJID, jid, name, subs)
-VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(name), sqlc.arg(subs))
+INSERT INTO rosterJIDs (accountJID, jid, name, subs, ask)
+VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(name), sqlc.arg(subs), sqlc.arg(ask))
 ON CONFLICT(accountJID, jid) DO UPDATE
 SET
 	name = excluded.name,
-	subs = excluded.subs;
+	subs = excluded.subs,
+	ask = excluded.ask;
 
 
 -- name: InsertRosterGroup :exec
@@ -41,7 +42,8 @@ WHERE accountJID = sqlc.arg(account_jid);
 SELECT
 	jid,
 	name,
-	subs
+	subs,
+	ask
 FROM rosterJIDs
 WHERE accountJID = sqlc.arg(account_jid);
 

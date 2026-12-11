@@ -808,16 +808,17 @@ func (a *adapter) RenameContact(accountIdx int, address, name string) error {
 	}
 
 	var subs string
+	var ask bool
 	s.mutateRoster(func(entries map[string]rosterEntry) {
 		e := entries[address]
 		// Only the name changes: a rename must not reset the contact's
 		// subscription, presence or online resources.
 		e.Name = name
 		entries[address] = e
-		subs = e.Subs
+		subs, ask = e.Subs, e.Ask
 	})
 	if err := s.db.UpsertRoster(context.Background(), storage.UpsertRosterParams{
-		AccountJid: s.account.JID, Jid: address, Name: name, Subs: subs,
+		AccountJid: s.account.JID, Jid: address, Name: name, Subs: subs, Ask: ask,
 	}); err != nil {
 		slog.Warn("persisting renamed roster entry", "address", address, "err", err)
 	}
