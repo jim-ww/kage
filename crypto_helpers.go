@@ -587,6 +587,39 @@ func clearOmemoOptOut(ctx context.Context, s *accountSession, peer string) {
 	}
 }
 
+// decryptOmemo decrypts enc, answering its sender's device with an empty
+// message when the message built a session with us or its sending chain
+// has run long (XEP-0384 §6).
+func decryptOmemo(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager, enc *omemolib.EncryptedMessage) ([]byte, error) {
+	d, err := mgr.Decrypt(ctx, enc)
+	if err == nil && (d.KeyExchange || d.Heartbeat) {
+		go func() {
+			answer, err := mgr.EncryptKeyTransportFor(ctx, enc.Sender)
+			if err == nil {
+				err = sendKeyTransport(ctx, s, protocol, enc.Sender.JID, answer)
+			}
+			if err != nil {
+				slog.Warn("answering an omemo message with an empty one", "protocol", protocol, "to", enc.Sender.JID, "device", enc.Sender.ID, "key_exchange", d.KeyExchange, "heartbeat", d.Heartbeat, "err", err)
+			}
+		}()
+	}
+	return d.Plaintext, err
+}
+
+// sendKeyTransport sends enc, a key-transport message, to to.
+func sendKeyTransport(ctx context.Context, s *accountSession, protocol omemolib.Protocol, to string, enc *omemolib.EncryptedMessage) error {
+	client := s.client.Load()
+	if client == nil {
+		return errors.New("not connected")
+	}
+	opts := xmpp.SendOptions{Encrypted: xmpp.EncodeOmemoMessage(enc)}
+	if protocol == omemolib.ProtocolV1 {
+		opts = xmpp.SendOptions{EncryptedV1: xmpp.EncodeOmemoMessageV1(enc)}
+	}
+	_, err := client.Send(ctx, to, "", opts)
+	return err
+}
+
 // generateDeviceID draws a random device id.
 var generateDeviceID = omemolib.GenerateDeviceID
 

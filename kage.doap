@@ -339,9 +339,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0384.html"/>
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.9.1</xmpp:version>
-        <xmpp:note>urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl, in chats and private rooms. No heartbeat messages, nor an empty message back after a key exchange.</xmpp:note>
+        <xmpp:note>urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl in chats; private rooms are encrypted with the legacy one, which every client in them speaks.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

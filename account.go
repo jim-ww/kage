@@ -1639,7 +1639,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			slog.Warn("mam: decrypting omemo message failed", "jid", s.account.JID, "peer", peerJID, "archive_id", am.ArchiveID, "from", am.From, "sent_at", am.SentAt, "err", decodeErr)
 			body = "[message could not be decrypted: " + decodeErr.Error() + "]"
 			decryptFailed = true
-		} else if pt, err := mgr.DecryptMessage(ctx, enc); errors.Is(err, omemolib.ErrOwnDeviceKeyMissing) {
+		} else if pt, err := decryptOmemo(ctx, s, protocol, mgr, enc); errors.Is(err, omemolib.ErrOwnDeviceKeyMissing) {
 			// Not for this device; see handleIncomingMessage.
 			slog.Debug("mam: omemo message has no key for this device, skipping", "archive_id", am.ArchiveID, "from", am.From)
 			return mamItemOutcome{}
@@ -1653,6 +1653,9 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 				// As handleIncomingMessage does, once per device per sync.
 				walk.healed[enc.Sender] = true
 				healBrokenSession(ctx, s, mgr, protocol, enc.Sender, bareJID(am.From))
+			}
+			if enc.Payload == nil {
+				return mamItemOutcome{} // key material only: no message missed
 			}
 		} else if pt == nil {
 			return mamItemOutcome{} // key-transport only: session established/refreshed, no content to show

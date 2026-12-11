@@ -12,9 +12,6 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
-- XEP-0384 0.9.1 (OMEMO 2; legacy OMEMO is the other protocol and stays as it is):
-  - §6 after building a session from a key exchange, an empty message goes back to its device: needs omemo-go to encrypt a key transport for one device (EncryptKeyTransport builds sessions with every device of the JID)
-  - §6 heartbeat when a ratchet's first message has a counter of 53 or more: needs omemo-go to report the counter
 - XEP-0454 0.1.0:
   - §4 a body of an aesgcm URL and, on the next line, a JPEG data URI is a shared file; the data URI isn't shown as text
 - audit, in order:

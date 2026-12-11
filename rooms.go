@@ -734,7 +734,7 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 		return fail("omemo isn't ready")
 	}
 	refreshUnlistedSender(ctx, s, protocol, mgr, enc.Sender)
-	pt, err := mgr.DecryptMessage(ctx, enc)
+	pt, err := decryptOmemo(ctx, s, protocol, mgr, enc)
 	switch {
 	case errors.Is(err, omemolib.ErrOwnDeviceKeyMissing):
 		return fail("not encrypted for this device")
@@ -742,6 +742,9 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 		slog.Warn("decrypting room message", "room", room, "from", ev.From, "sender", sender, "err", err)
 		if errors.Is(err, omemolib.ErrUnknownSession) {
 			healBrokenSession(ctx, s, mgr, protocol, enc.Sender, sender)
+		}
+		if enc.Payload == nil {
+			return xmpp.EnvelopeContent{}, false, true // key material only: no message missed
 		}
 		return fail(err.Error())
 	case pt == nil:

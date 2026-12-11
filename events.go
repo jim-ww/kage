@@ -155,7 +155,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			slog.Warn("received omemo message but omemo isn't ready", "from", msgEv.From, "jid", s.account.JID)
 			body = "[message could not be decrypted: omemo isn't ready]"
 			decryptFailed = true
-		} else if pt, err := mgr.DecryptMessage(ctx, enc); errors.Is(err, omemolib.ErrOwnDeviceKeyMissing) {
+		} else if pt, err := decryptOmemo(ctx, s, protocol, mgr, enc); errors.Is(err, omemolib.ErrOwnDeviceKeyMissing) {
 			// Not for this device: nothing lost.
 			slog.Debug("omemo message has no key for this device, skipping", "from", msgEv.From)
 			return
@@ -171,6 +171,10 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 				// a session we don't have: build one (XEP-0384 §6). Any other
 				// failure is left to the user to reset (§8).
 				healBrokenSession(ctx, s, mgr, protocol, enc.Sender, bareJID(msgEv.From))
+			}
+			if enc.Payload == nil {
+				// Key material only: no message was missed (§8).
+				return
 			}
 		} else if pt == nil {
 			slog.Debug("omemo message was key-transport only (no content)", "from", msgEv.From)
@@ -390,15 +394,7 @@ func healBrokenSession(ctx context.Context, s *accountSession, mgr *omemolib.Man
 		return fmt.Errorf("device %d isn't on %s's device list", sender.ID, peerBareJID)
 	}
 
-	client := s.client.Load()
-	var sendErr error
-	// By protocol, not by comparing mgr: a reconnect can swap managers.
-	if protocol == omemolib.ProtocolV1 {
-		_, sendErr = client.Send(ctx, peerBareJID, "", xmpp.SendOptions{EncryptedV1: xmpp.EncodeOmemoMessageV1(enc)})
-	} else {
-		_, sendErr = client.Send(ctx, peerBareJID, "", xmpp.SendOptions{Encrypted: xmpp.EncodeOmemoMessage(enc)})
-	}
-	if sendErr != nil {
+	if sendErr := sendKeyTransport(ctx, s, protocol, peerBareJID, enc); sendErr != nil {
 		slog.Warn("healing broken omemo session: sending key-transport reply failed", "peer", peerBareJID, "device", sender.ID, "err", sendErr)
 		return sendErr
 	}
