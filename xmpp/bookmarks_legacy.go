@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"mellium.im/xmlstream"
@@ -27,6 +28,17 @@ type legacyElem struct {
 	Attrs    []xml.Attr   `xml:",any,attr"`
 	Text     string       `xml:",chardata"`
 	Children []legacyElem `xml:",any"`
+}
+
+// MarshalXML writes e as it came, but for its namespace declarations: the
+// encoder makes its own, and a second xmlns would make it not XML.
+func (e legacyElem) MarshalXML(enc *xml.Encoder, _ xml.StartElement) error {
+	type plain legacyElem
+	p := plain(e)
+	p.Attrs = slices.DeleteFunc(slices.Clone(e.Attrs), func(a xml.Attr) bool {
+		return a.Name.Space == "xmlns" || (a.Name.Space == "" && a.Name.Local == "xmlns")
+	})
+	return enc.Encode(p)
 }
 
 // child is the text of e's child named name.

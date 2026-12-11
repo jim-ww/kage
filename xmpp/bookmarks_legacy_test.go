@@ -43,3 +43,43 @@ func TestLegacyBookmarks(t *testing.T) {
 		t.Errorf("url bookmark lost: %s", raw)
 	}
 }
+
+// TestLegacyForeignElements checks what other clients put in the storage
+// is written back well-formed: no namespace declared twice.
+func TestLegacyForeignElements(t *testing.T) {
+	in := `<storage xmlns='storage:bookmarks'><conference jid='a@b' xml:lang='en'><x xmlns='urn:foo' a='1'>t<y/></x></conference><p:q xmlns:p='urn:bar' p:z='2'/></storage>`
+	var s legacyStorage
+	if err := xml.Unmarshal([]byte(in), &s); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := xml.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := xml.NewDecoder(strings.NewReader(string(raw)))
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			break
+		}
+		start, ok := tok.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		seen := map[xml.Name]bool{}
+		for _, a := range start.Attr {
+			if seen[a.Name] {
+				t.Errorf("%s has %s twice: %s", start.Name.Local, a.Name.Local, raw)
+			}
+			seen[a.Name] = true
+		}
+		if start.Name.Local == "q" && (start.Name.Space != "urn:bar" || len(start.Attr) == 0) {
+			t.Errorf("q lost its namespace or attribute: %s", raw)
+		}
+	}
+	for _, want := range []string{`xml:lang="en"`, `a="1"`, ">t<"} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("%s lost: %s", want, raw)
+		}
+	}
+}
