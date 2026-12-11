@@ -7,8 +7,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"image"
-	_ "image/jpeg"
-	_ "image/png"
+	"image/jpeg"
+	"image/png"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -242,6 +242,19 @@ func (s *accountSession) syncAvatarOnce(ctx context.Context, srv *ipc.Server, ac
 	s.syncAvatar(ctx, srv, accountIdx, bare)
 }
 
+// jpegToPNG re-encodes a JPEG image as PNG.
+func jpegToPNG(data []byte) ([]byte, error) {
+	img, err := jpeg.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
 // SetOwnAvatar publishes a local image file as this account's avatar
 // (XEP-0084) and caches it locally under the account's own JID, so the
 // account bar and any chat with oneself show it without waiting for a
@@ -268,15 +281,21 @@ func (a *adapter) SetOwnAvatar(accountIdx int, path string) error {
 	if err != nil {
 		return fmt.Errorf("reading avatar: not a usable image: %w", err)
 	}
-	var mediaType string
 	switch format {
 	case "png":
-		mediaType = "image/png"
 	case "jpeg":
-		mediaType = "image/jpeg"
+		// Every avatar is published as PNG at least (XEP-0084 §4.2.1).
+		if data, err = jpegToPNG(data); err != nil {
+			return fmt.Errorf("reading avatar: %w", err)
+		}
+		if len(data) > xmpp.AvatarMaxBytes {
+			return fmt.Errorf("avatar is %s as PNG, over the %s limit",
+				humanBytes(len(data)), humanBytes(xmpp.AvatarMaxBytes))
+		}
 	default:
 		return fmt.Errorf("avatar is %s; only PNG and JPEG can be published", format)
 	}
+	const mediaType = "image/png"
 
 	id, err := client.PublishAvatar(context.Background(), data, mediaType, cfg.Width, cfg.Height)
 	if err != nil {

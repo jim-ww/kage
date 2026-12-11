@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
+	"image"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"slices"
@@ -228,5 +231,21 @@ func TestStaleAvatarFiles(t *testing.T) {
 	slices.Sort(got)
 	if want := []string{"gone@x.jpg", "gone@x.png"}; !slices.Equal(got, want) {
 		t.Fatalf("stale = %v, want %v", got, want)
+	}
+}
+
+// A JPEG avatar is published as PNG, which every avatar must be in.
+func TestJPEGToPNG(t *testing.T) {
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 5, 3)), nil); err != nil {
+		t.Fatal(err)
+	}
+	out, err := jpegToPNG(buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(out))
+	if err != nil || format != "png" || cfg.Width != 5 || cfg.Height != 3 {
+		t.Errorf("converted = %s %dx%d, err %v; want png 5x3", format, cfg.Width, cfg.Height, err)
 	}
 }
