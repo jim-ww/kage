@@ -49,6 +49,7 @@ type Client struct {
 	mu                    sync.Mutex
 	err                   error        // set when serve() returns, e.g. on an unexpected disconnect
 	uploadSvc             jid.JID      // cached result of uploadService's disco walk, once found
+	uploadMax             int64        // the upload service's max-file-size, 0 if it gives none
 	uploadSvcSet          bool         // true once uploadSvc has been resolved (even if disco found none — see uploadSvcErr)
 	uploadSvcErr          error        // cached failure, so a server with no upload service doesn't get re-walked on every send
 	invisibleSupported    bool         // cached result of InvisibleSupported's disco#info check

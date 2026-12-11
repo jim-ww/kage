@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -72,9 +73,12 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 	// leave the UI waiting forever before the HTTP transfer even begins.
 	discoveryCtx, cancelDiscovery := context.WithTimeout(ctx, 40*time.Second)
 	defer cancelDiscovery()
-	service, err := c.uploadService(discoveryCtx)
+	service, maxSize, err := c.uploadService(discoveryCtx)
 	if err != nil {
 		return "", err
+	}
+	if maxSize > 0 && size > maxSize {
+		return "", fmt.Errorf("%q is larger than the upload service's limit of %d bytes", name, maxSize)
 	}
 	contentType := mime.TypeByExtension(filepath.Ext(name))
 	slot, err := upload.GetSlot(discoveryCtx, upload.File{
@@ -147,19 +151,19 @@ func putRequest(ctx context.Context, slot upload.Slot, body io.Reader, size int6
 }
 
 // uploadService returns the JID of the account domain's XEP-0363 HTTP upload
-// component, discovered via a disco walk the first time this is called and
+// component and its max-file-size (0 if none), discovered via a disco walk the first time this is called and
 // cached on c afterward — including a cached failure, so a server that just
 // doesn't offer upload isn't re-walked on every single file send.
-func (c *Client) uploadService(ctx context.Context) (jid.JID, error) {
+func (c *Client) uploadService(ctx context.Context) (jid.JID, int64, error) {
 	c.mu.Lock()
 	if c.uploadSvcSet {
-		svc, err := c.uploadSvc, c.uploadSvcErr
+		svc, maxSize, err := c.uploadSvc, c.uploadMax, c.uploadSvcErr
 		c.mu.Unlock()
-		return svc, err
+		return svc, maxSize, err
 	}
 	c.mu.Unlock()
 
-	svc, err := c.discoverUploadService(ctx)
+	svc, maxSize, err := c.discoverUploadService(ctx)
 
 	// A timeout is transient - the service may just have been slow to answer
 	// this once. Only cache a definitive "not advertised" result, so a slow
@@ -167,14 +171,14 @@ func (c *Client) uploadService(ctx context.Context) (jid.JID, error) {
 	// session.
 	if !errors.Is(err, context.DeadlineExceeded) {
 		c.mu.Lock()
-		c.uploadSvc, c.uploadSvcErr, c.uploadSvcSet = svc, err, true
+		c.uploadSvc, c.uploadMax, c.uploadSvcErr, c.uploadSvcSet = svc, maxSize, err, true
 		c.mu.Unlock()
 	}
 
-	return svc, err
+	return svc, maxSize, err
 }
 
-func (c *Client) discoverUploadService(ctx context.Context) (jid.JID, error) {
+func (c *Client) discoverUploadService(ctx context.Context) (jid.JID, int64, error) {
 	root := c.JID.Domain()
 	// XEP-0030 advertises HTTP-upload components as items of the account's
 	// domain. Query items first: asking the domain for its own info before
@@ -187,12 +191,12 @@ func (c *Client) discoverUploadService(ctx context.Context) (jid.JID, error) {
 	}
 	if err := iter.Err(); err != nil {
 		_ = iter.Close()
-		return jid.JID{}, fmt.Errorf("discovering upload service: %w", err)
+		return jid.JID{}, 0, fmt.Errorf("discovering upload service: %w", err)
 	}
 	// A disco item iterator holds the session response open. Mellium requires
 	// it to be closed before starting another IQ request on that session.
 	if err := iter.Close(); err != nil {
-		return jid.JID{}, fmt.Errorf("closing upload-service discovery: %w", err)
+		return jid.JID{}, 0, fmt.Errorf("closing upload-service discovery: %w", err)
 	}
 
 	// Query each item's features in turn. A single unresponsive item (a
@@ -207,7 +211,7 @@ func (c *Client) discoverUploadService(ctx context.Context) (jid.JID, error) {
 		if err != nil {
 			slog.Warn("upload discovery: failed to get info", "service", item.JID, "err", err)
 			if ctx.Err() != nil {
-				return jid.JID{}, fmt.Errorf("upload discovery timed out on %s (checked %d/%d services): %w", root, i, len(services), ctx.Err())
+				return jid.JID{}, 0, fmt.Errorf("upload discovery timed out on %s (checked %d/%d services): %w", root, i, len(services), ctx.Err())
 			}
 			continue
 		}
@@ -217,10 +221,10 @@ func (c *Client) discoverUploadService(ctx context.Context) (jid.JID, error) {
 		}
 		slog.Debug("upload discovery: service features", "service", item.JID, "features", features)
 		if supportsUpload(info) {
-			return item.JID, nil
+			return item.JID, uploadMaxSize(info), nil
 		}
 	}
-	return jid.JID{}, fmt.Errorf("no XEP-0363 HTTP upload service advertised by %s", root)
+	return jid.JID{}, 0, fmt.Errorf("no XEP-0363 HTTP upload service advertised by %s", root)
 }
 
 func supportsUpload(info disco.Info) bool {
@@ -230,4 +234,21 @@ func supportsUpload(info disco.Info) bool {
 		}
 	}
 	return false
+}
+
+// uploadMaxSize is the max-file-size an upload service gives in its
+// disco#info form (XEP-0363 §3), or 0 if it gives none.
+func uploadMaxSize(info disco.Info) int64 {
+	for i := range info.Form {
+		f := &info.Form[i]
+		if typ, _ := f.GetString("FORM_TYPE"); typ != upload.NS {
+			continue
+		}
+		if v, ok := f.GetString("max-file-size"); ok {
+			if n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64); err == nil && n > 0 {
+				return n
+			}
+		}
+	}
+	return 0
 }

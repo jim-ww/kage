@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"mellium.im/xmpp/disco"
 	"mellium.im/xmpp/upload"
 )
 
@@ -99,5 +100,29 @@ func TestCheckSlotHTTPS(t *testing.T) {
 		if err := checkSlot(slot); (err == nil) != tc.ok {
 			t.Errorf("checkSlot(put %q, get %q) = %v", tc.put, tc.get, err)
 		}
+	}
+}
+
+// TestUploadMaxSize checks an upload service's size limit is read from its
+// disco#info form (XEP-0363 §3), and only from that form.
+func TestUploadMaxSize(t *testing.T) {
+	for _, tc := range []struct {
+		name, forms string
+		want        int64
+	}{
+		{"none", ``, 0},
+		{"limit", `<x xmlns="jabber:x:data" type="result"><field var="FORM_TYPE" type="hidden"><value>urn:xmpp:http:upload:0</value></field><field var="max-file-size"><value>5242880</value></field></x>`, 5242880},
+		{"another form's", `<x xmlns="jabber:x:data" type="result"><field var="FORM_TYPE" type="hidden"><value>urn:xmpp:other</value></field><field var="max-file-size"><value>10</value></field></x>`, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var info disco.Info
+			raw := `<query xmlns="http://jabber.org/protocol/disco#info"><identity category="store" type="file"/><feature var="urn:xmpp:http:upload:0"/>` + tc.forms + `</query>`
+			if err := xml.Unmarshal([]byte(raw), &info); err != nil {
+				t.Fatal(err)
+			}
+			if got := uploadMaxSize(info); got != tc.want {
+				t.Errorf("uploadMaxSize = %d, want %d", got, tc.want)
+			}
+		})
 	}
 }
