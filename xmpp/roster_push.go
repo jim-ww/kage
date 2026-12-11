@@ -63,11 +63,26 @@ func (c *Client) handleRosterPush(iq stanza.IQ, t xmlstream.TokenReadEncoder, st
 		c.enqueue(RosterPushEvent{
 			JID:          j.Bare().String(),
 			Name:         item.Name,
-			Subscription: item.Subscription,
+			Subscription: subscriptionValue(item.Subscription, true),
 			Ask:          item.Ask == "subscribe",
 			Removed:      item.Subscription == "remove",
 			Groups:       item.Groups,
 		})
 	}
 	return nil
+}
+
+// subscriptionValue is a roster item's subscription as RFC 6121 §2.1.2.5
+// has a client read it: none, to, from or both, and remove in a push; any
+// other value is ignored, read as none.
+func subscriptionValue(v string, push bool) string {
+	switch v {
+	case "none", "to", "from", "both":
+		return v
+	case "remove":
+		if push {
+			return v
+		}
+	}
+	return "none"
 }

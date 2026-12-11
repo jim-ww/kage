@@ -70,3 +70,21 @@ func TestRosterPushDecodesNameGroupsAndRemoval(t *testing.T) {
 		t.Errorf("Subscription = %q, want remove - a deletion would otherwise read as a plain update", got)
 	}
 }
+
+func TestSubscriptionValue(t *testing.T) {
+	for _, tc := range []struct {
+		v    string
+		push bool
+		want string
+	}{
+		{"both", false, "both"},
+		{"remove", true, "remove"},
+		{"remove", false, "none"},
+		{"pending", true, "none"},
+		{"", false, "none"},
+	} {
+		if got := subscriptionValue(tc.v, tc.push); got != tc.want {
+			t.Errorf("%q push=%v: %q, want %q", tc.v, tc.push, got, tc.want)
+		}
+	}
+}

@@ -366,7 +366,7 @@ func (c *Client) Roster(ctx context.Context) ([]Contact, error) {
 		contacts = append(contacts, Contact{
 			JID:          j.String(),
 			Name:         item.Name,
-			Subscription: item.Subscription,
+			Subscription: subscriptionValue(item.Subscription, false),
 			Ask:          item.Ask == "subscribe",
 		})
 	}
