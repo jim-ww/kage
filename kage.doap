@@ -333,7 +333,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0384.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>0.9.1</xmpp:version>
-        <xmpp:note>urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl, in chats and private rooms. OMEMO 2 payloads aren't SCE envelopes (XEP-0420) yet; no device id collision check, heartbeat messages or manual session reset.</xmpp:note>
+        <xmpp:note>urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl, in chats and private rooms. No device id collision check, heartbeat messages or manual session reset.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -355,6 +355,14 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0410.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:note>Not audited yet.</xmpp:note>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0420.html"/>
+        <xmpp:status>partial</xmpp:status>
+        <xmpp:version>0.5.0</xmpp:version>
+        <xmpp:note>OMEMO 2's profile: the body in an envelope with rpad, from and to, which are checked, as is a time. Replies and corrections are still marked outside it, and messages carry no EME.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

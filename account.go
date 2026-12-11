@@ -1643,8 +1643,14 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			}
 		} else if pt == nil {
 			return mamItemOutcome{} // key-transport only: session established/refreshed, no content to show
+		} else if text, err := omemoText(protocol, pt, xmpp.EnvelopeCheck{From: am.From, To: am.To, SentAt: am.SentAt}); err != nil {
+			slog.Warn("mam: omemo message's envelope refused", "jid", s.account.JID, "peer", peerJID, "archive_id", am.ArchiveID, "from", am.From, "err", err)
+			body = "[message could not be decrypted: " + err.Error() + "]"
+			decryptFailed = true
+		} else if text == "" {
+			return mamItemOutcome{}
 		} else {
-			body = string(pt)
+			body = text
 		}
 	} else if s.useGPG && gpg.Looks(body) {
 		if pt, err := s.gpg.Decrypt(body, ""); err == nil {

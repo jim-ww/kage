@@ -1175,7 +1175,11 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 			// The plain body, no envelope with attachment metadata: other
 			// clients would show it as text.
 			refreshPeerDevicesIfStale(ctx, s, protocol, to, mgr.SyncDevices)
-			enc, deviceErrs, err := mgr.EncryptMessage(ctx, to, []byte(plaintext))
+			payload, err := omemoPayload(protocol, plaintext, s.account.JID, to)
+			if err != nil {
+				return "", err
+			}
+			enc, deviceErrs, err := mgr.EncryptMessage(ctx, to, payload)
 			if err != nil && allUntrusted(deviceErrs) {
 				return "", fmt.Errorf("none of %s's devices is trusted: approve them in the chat menu's OMEMO devices; message not sent", to)
 			}
@@ -1186,7 +1190,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 					slog.Debug("send: omemo device resync failed", "protocol", protocol, "to", to, "err", syncErr)
 					return "", fmt.Errorf("omemo-encrypting to %s: device list resync failed: %w", to, syncErr)
 				}
-				enc, deviceErrs, err = mgr.EncryptMessage(ctx, to, []byte(plaintext))
+				enc, deviceErrs, err = mgr.EncryptMessage(ctx, to, payload)
 				if err != nil {
 					slog.Debug("send: omemo encrypt failed after resync", "protocol", protocol, "jid", s.account.JID, "to", to, "err", err, "device_errs", deviceErrs)
 					return "", fmt.Errorf("omemo-encrypting to %s: %w (device errors: %v)", to, err, deviceErrs)

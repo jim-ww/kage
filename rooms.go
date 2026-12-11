@@ -743,7 +743,15 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 	case pt == nil:
 		return "", false, true
 	}
-	return string(pt), false, false
+	text, err := omemoText(protocol, pt, xmpp.EnvelopeCheck{From: sender, To: room, Groupchat: true, SentAt: ev.SentAt})
+	switch {
+	case err != nil:
+		slog.Warn("room message's envelope refused", "room", room, "from", ev.From, "sender", sender, "err", err)
+		return "[message could not be decrypted: " + err.Error() + "]", true, false
+	case text == "":
+		return "", false, true
+	}
+	return text, false, false
 }
 
 // presenceFromShow maps a <show/> value to a Presence of someone available.

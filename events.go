@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -165,9 +166,16 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		} else if pt == nil {
 			slog.Debug("omemo message was key-transport only (no content)", "from", msgEv.From)
 			return // key-transport message: session established/refreshed, no content to show
+		} else if text, err := omemoText(protocol, pt, xmpp.EnvelopeCheck{From: msgEv.From, To: cmp.Or(msgEv.To, s.account.JID), SentAt: msgEv.SentAt}); err != nil {
+			slog.Warn("omemo message's envelope refused", "from", msgEv.From, "err", err)
+			body = "[message could not be decrypted: " + err.Error() + "]"
+			decryptFailed = true
+		} else if text == "" {
+			slog.Debug("omemo message has no content", "from", msgEv.From)
+			return
 		} else {
 			slog.Debug("omemo message decrypted successfully", "from", msgEv.From)
-			body = string(pt)
+			body = text
 		}
 	}
 	gpgLocked := false

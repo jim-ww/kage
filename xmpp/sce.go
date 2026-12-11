@@ -1,0 +1,156 @@
+package xmpp
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"math/big"
+	"time"
+
+	"mellium.im/xmpp/jid"
+)
+
+// XEP-0420 (Stanza Content Encryption): what OMEMO 2 encrypts is an
+// <envelope/> holding the message's content and affixes that tie it to its
+// sender and recipient (XEP-0384 §5.5.1).
+const sceNS = "urn:xmpp:sce:1"
+
+const (
+	// rpadMin is the length content and padding are brought up to before
+	// rpadExtra more random characters at most are added (XEP-0420 §3).
+	rpadMin   = 64
+	rpadExtra = 200
+	// envelopeTimeMargin is how far an envelope's <time/> may be from when
+	// its message says it was sent, allowing for clocks that are off.
+	envelopeTimeMargin = time.Hour
+)
+
+type envelopeElem struct {
+	XMLName xml.Name `xml:"urn:xmpp:sce:1 envelope"`
+	Content struct {
+		Body *string `xml:"jabber:client body"`
+	} `xml:"urn:xmpp:sce:1 content"`
+	Rpad string     `xml:"urn:xmpp:sce:1 rpad"`
+	Time *stampAttr `xml:"urn:xmpp:sce:1 time"`
+	From *jidAttr   `xml:"urn:xmpp:sce:1 from"`
+	To   *jidAttr   `xml:"urn:xmpp:sce:1 to"`
+}
+
+type jidAttr struct {
+	JID string `xml:"jid,attr"`
+}
+
+type stampAttr struct {
+	Stamp string `xml:"stamp,attr"`
+}
+
+// SealEnvelope is the envelope an OMEMO 2 message with body from from to to
+// encrypts: body as its content, padded with rpad, and from and to as
+// affixes (XEP-0384 §5.5.1). An empty body makes an envelope with empty
+// content.
+func SealEnvelope(body, from, to string) ([]byte, error) {
+	var e envelopeElem
+	if body != "" {
+		e.Content.Body = &body
+	}
+	pad, err := randomPadding(len(body))
+	if err != nil {
+		return nil, err
+	}
+	e.Rpad = pad
+	e.From = &jidAttr{JID: bare(from)}
+	e.To = &jidAttr{JID: bare(to)}
+	return xml.Marshal(e)
+}
+
+// EnvelopeCheck is what a received envelope's affixes must agree with:
+// the message's sender, its recipient, whether it came through a room and
+// when it says it was sent.
+type EnvelopeCheck struct {
+	From, To  string
+	Groupchat bool
+	SentAt    time.Time
+}
+
+// OpenEnvelope reads the body out of a decrypted OMEMO 2 payload, "" for
+// an envelope without one. An error is a payload that isn't an envelope,
+// or one whose affixes don't agree with check: one sent through a room has
+// to name it in <to/> (XEP-0384 §5.5.1, XEP-0420 §3). Only the body is
+// read of the content, so whatever a server should see (hints, stanza-ids,
+// addresses) never comes out of it.
+func OpenEnvelope(payload []byte, check EnvelopeCheck) (string, error) {
+	var e envelopeElem
+	d := xml.NewDecoder(bytes.NewReader(payload))
+	if err := d.Decode(&e); err != nil {
+		return "", fmt.Errorf("not an SCE envelope: %w", err)
+	}
+	for {
+		tok, err := d.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return "", fmt.Errorf("not an SCE envelope: %w", err)
+		}
+		if cd, ok := tok.(xml.CharData); !ok || len(bytes.TrimSpace(cd)) != 0 {
+			return "", errors.New("not an SCE envelope: something follows it")
+		}
+	}
+	if e.From != nil && !sameBare(e.From.JID, check.From) {
+		return "", fmt.Errorf("its envelope says it's from %s", e.From.JID)
+	}
+	switch {
+	case e.To != nil && !sameBare(e.To.JID, check.To):
+		return "", fmt.Errorf("its envelope says it's for %s", e.To.JID)
+	case e.To == nil && check.Groupchat:
+		return "", errors.New("its envelope doesn't name the room")
+	}
+	if e.Time != nil {
+		stamp, err := time.Parse(time.RFC3339, e.Time.Stamp)
+		if err != nil {
+			return "", fmt.Errorf("its envelope's time %q isn't a time", e.Time.Stamp)
+		}
+		if d := stamp.Sub(check.SentAt); d > envelopeTimeMargin || d < -envelopeTimeMargin {
+			return "", fmt.Errorf("its envelope's time %s isn't when it was sent", stamp.UTC().Format(time.RFC3339))
+		}
+	}
+	if e.Content.Body == nil {
+		return "", nil
+	}
+	return *e.Content.Body, nil
+}
+
+// randomPadding is an rpad for content n bytes long.
+func randomPadding(n int) (string, error) {
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+	extra, err := rand.Int(rand.Reader, big.NewInt(rpadExtra+1))
+	if err != nil {
+		return "", err
+	}
+	size := max(rpadMin-n, 0) + int(extra.Int64())
+	raw := make([]byte, size)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	for i, b := range raw {
+		raw[i] = alphabet[int(b)%len(alphabet)]
+	}
+	return string(raw), nil
+}
+
+func bare(s string) string {
+	j, err := jid.Parse(s)
+	if err != nil {
+		return s
+	}
+	return j.Bare().String()
+}
+
+func sameBare(a, b string) bool {
+	ja, errA := jid.Parse(a)
+	jb, errB := jid.Parse(b)
+	return errA == nil && errB == nil && ja.Bare().Equal(jb.Bare())
+}

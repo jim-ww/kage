@@ -62,6 +62,7 @@ var specTitles = map[string]string{
 	"XEP-0384": "OMEMO Encryption",
 	"XEP-0393": "Message Styling",
 	"XEP-0402": "PEP Native Bookmarks",
+	"XEP-0420": "Stanza Content Encryption",
 	"XEP-0410": "MUC Self-Ping",
 	"XEP-0421": "Occupant identifiers for semi-anonymous MUCs",
 	"XEP-0424": "Message Retraction",

@@ -65,6 +65,7 @@ var namespaceSpecs = map[string]string{
 	"urn:xmpp:message-retract:1":                        "0424",
 	"urn:xmpp:occupant-id:0":                            "0421",
 	"urn:xmpp:omemo:2":                                  "0384",
+	"urn:xmpp:sce:1":                                    "0420",
 	"urn:xmpp:omemo:2:devices":                          "0384",
 	"urn:xmpp:omemo:2:bundles":                          "0384",
 	"eu.siacs.conversations.axolotl":                    "0384",
