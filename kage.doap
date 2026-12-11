@@ -323,8 +323,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0363.html"/>
-        <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet.</xmpp:note>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.2.0</xmpp:version>
+        <xmpp:note>The account's server is searched for an upload service; a slot is used only over HTTPS, with the headers it allows, newlines stripped. The service's max-file-size isn't read: an oversized file is refused by the service.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
