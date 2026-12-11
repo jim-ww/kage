@@ -27,3 +27,17 @@ func TestPublishWithoutPEP(t *testing.T) {
 		t.Errorf("avatar: %v, want ErrNoPEP", err)
 	}
 }
+
+// TestPEPNodeDeletedOrPurged: a followed node deleted or purged is a
+// change like any other (XEP-0060 §8.4.2, §8.5.2).
+func TestPEPNodeDeletedOrPurged(t *testing.T) {
+	for _, event := range []string{
+		`<event xmlns="http://jabber.org/protocol/pubsub#event"><delete node="urn:xmpp:omemo:2:devices"/></event>`,
+		`<event xmlns="http://jabber.org/protocol/pubsub#event"><purge node="urn:xmpp:omemo:2:devices"/></event>`,
+	} {
+		_, events := serveMessage(t, `<message xmlns="jabber:client" from="bob@example.test" to="alice@example.test/laptop">`+event+`</message>`)
+		if len(events) != 1 || events[0] != (DeviceListChangedEvent{From: "bob@example.test", Protocol: omemolib.ProtocolV2}) {
+			t.Errorf("%s: events = %+v", event, events)
+		}
+	}
+}

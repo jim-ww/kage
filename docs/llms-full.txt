@@ -951,7 +951,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0048](https://xmpp.org/extensions/xep-0048.html) Bookmarks | partial | Not audited yet. Autojoin rooms in legacy bookmarks are added to the XEP-0402 ones. |
 | [XEP-0049](https://xmpp.org/extensions/xep-0049.html) Private XML Storage | partial | Not audited yet. Only for legacy bookmarks. |
 | [XEP-0059](https://xmpp.org/extensions/xep-0059.html) Result Set Management | complete (1.0) | Paging MAM results. |
-| [XEP-0060](https://xmpp.org/extensions/xep-0060.html) Publish-Subscribe | partial | Not audited yet. Through PEP only: publish, retract, publish-options, node deletion, event notifications. |
+| [XEP-0060](https://xmpp.org/extensions/xep-0060.html) Publish-Subscribe | partial (1.30.0) | Through PEP only: publish, publish-options, node configuration, item retraction, node deletion, and notifications of items published, retracted, purged or deleted. No subscriptions to pubsub services. |
 | [XEP-0066](https://xmpp.org/extensions/xep-0066.html) Out of Band Data | partial | Not audited yet. jabber:x:oob on unencrypted file messages, sent and read. |
 | [XEP-0077](https://xmpp.org/extensions/xep-0077.html) In-Band Registration | partial | Not audited yet. Creating an account only. |
 | [XEP-0082](https://xmpp.org/extensions/xep-0082.html) XMPP Date and Time Profiles | complete (1.1.1) |  |

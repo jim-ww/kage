@@ -165,11 +165,27 @@ type carbonElem struct {
 }
 
 // pubsubEventElem is a PEP push (XEP-0060) for the nodes our caps subscribe
-// to (see disco.go). Only the node is decoded: it's a cue to re-fetch.
+// to (see disco.go): items published or retracted (§7.1.2, §7.2.2), or the
+// node purged (§8.5.2) or deleted (§8.4.2). Only the node is decoded: it's
+// a cue to re-fetch, and a node gone reads as empty.
 type pubsubEventElem struct {
-	Items *struct {
-		Node string `xml:"node,attr"`
-	} `xml:"http://jabber.org/protocol/pubsub#event items"`
+	Items  *pubsubEventNode `xml:"http://jabber.org/protocol/pubsub#event items"`
+	Purge  *pubsubEventNode `xml:"http://jabber.org/protocol/pubsub#event purge"`
+	Delete *pubsubEventNode `xml:"http://jabber.org/protocol/pubsub#event delete"`
+}
+
+type pubsubEventNode struct {
+	Node string `xml:"node,attr"`
+}
+
+// node is the node the event is about, or "" for none of the above.
+func (e *pubsubEventElem) node() string {
+	for _, n := range []*pubsubEventNode{e.Items, e.Purge, e.Delete} {
+		if n != nil {
+			return n.Node
+		}
+	}
+	return ""
 }
 
 // reactionsElem is the sender's whole reaction set on message ID

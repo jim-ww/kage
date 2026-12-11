@@ -331,8 +331,8 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 		if msg.PubsubEvent != nil && (carbon || msg.From.Resourcepart() != "") {
 			return
 		}
-		if msg.PubsubEvent != nil && msg.PubsubEvent.Items != nil {
-			switch msg.PubsubEvent.Items.Node {
+		if msg.PubsubEvent != nil {
+			switch msg.PubsubEvent.node() {
 			case omemoDevicesNode:
 				c.enqueue(DeviceListChangedEvent{From: c.pubsubFrom(msg.From), Protocol: omemolib.ProtocolV2})
 				return
