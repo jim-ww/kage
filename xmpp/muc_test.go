@@ -8,7 +8,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"mellium.im/xmlstream"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/stanza"
 )
@@ -387,5 +389,35 @@ func TestStanzaIDBy(t *testing.T) {
 	m.StanzaIDs = append(m.StanzaIDs, stanzaIDElem{ID: "c", By: "room@muc"})
 	if got := m.stanzaIDBy("room@muc"); got != "" {
 		t.Errorf("two by the room taken as %q", got)
+	}
+}
+
+// TestHistoryElem checks a join asks for no history with maxchars="0", and
+// for what was missed with since (XEP-0045 §7.2.14).
+func TestHistoryElem(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		opts JoinOptions
+		want string
+	}{
+		{"default", JoinOptions{}, ``},
+		{"none", JoinOptions{NoHistory: true, Since: time.Unix(1, 0)}, `<history maxchars="0"></history>`},
+		{"since", JoinOptions{Since: time.Date(2026, 1, 2, 3, 4, 5, 0, time.FixedZone("x", 3600))}, `<history since="2026-01-02T02:04:05Z"></history>`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var b bytes.Buffer
+			enc := xml.NewEncoder(&b)
+			if r := historyElem(tc.opts); r != nil {
+				if _, err := xmlstream.Copy(enc, r); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := enc.Flush(); err != nil {
+				t.Fatal(err)
+			}
+			if b.String() != tc.want {
+				t.Errorf("got %q, want %q", b.String(), tc.want)
+			}
+		})
 	}
 }

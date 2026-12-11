@@ -207,19 +207,7 @@ func (c *Client) JoinRoom(ctx context.Context, room, nick string, opts JoinOptio
 	if err != nil {
 		return err
 	}
-	var children []xml.TokenReader
-	switch {
-	case opts.NoHistory:
-		children = append(children, xmlstream.Wrap(nil, xml.StartElement{
-			Name: xml.Name{Local: "history"},
-			Attr: []xml.Attr{{Name: xml.Name{Local: "maxstanzas"}, Value: "0"}},
-		}))
-	case !opts.Since.IsZero():
-		children = append(children, xmlstream.Wrap(nil, xml.StartElement{
-			Name: xml.Name{Local: "history"},
-			Attr: []xml.Attr{{Name: xml.Name{Local: "since"}, Value: opts.Since.UTC().Format(time.RFC3339)}},
-		}))
-	}
+	children := []xml.TokenReader{historyElem(opts)}
 	if opts.Password != "" {
 		children = append(children, xmlstream.Wrap(xmlstream.Token(xml.CharData(opts.Password)), xml.StartElement{Name: xml.Name{Local: "password"}}))
 	}
@@ -230,6 +218,21 @@ func (c *Client) JoinRoom(ctx context.Context, room, nick string, opts JoinOptio
 			discoCaps().TokenReader(),
 		),
 	))
+}
+
+// historyElem is the <history/> asking for the history opts want, nothing
+// for the room's default (XEP-0045 §7.2.14).
+func historyElem(opts JoinOptions) xml.TokenReader {
+	var attr xml.Attr
+	switch {
+	case opts.NoHistory:
+		attr = xml.Attr{Name: xml.Name{Local: "maxchars"}, Value: "0"}
+	case !opts.Since.IsZero():
+		attr = xml.Attr{Name: xml.Name{Local: "since"}, Value: opts.Since.UTC().Format(time.RFC3339)}
+	default:
+		return nil
+	}
+	return xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Local: "history"}, Attr: []xml.Attr{attr}})
 }
 
 // SetRoomPresence sends our <show/> to the room we're in as nick, or with a
