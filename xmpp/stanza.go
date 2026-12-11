@@ -39,8 +39,8 @@ type messageBody struct {
 	// DirectInvite is a XEP-0249 invitation.
 	DirectInvite *directInviteElem `xml:"jabber:x:conference x"`
 
-	// OriginID/StanzaID are XEP-0359 - see their type docs.
-	OriginID *originIDElem `xml:"urn:xmpp:sid:0 origin-id"`
+	// OriginID/StanzaIDs are XEP-0359 - see their type docs.
+	OriginID  *originIDElem  `xml:"urn:xmpp:sid:0 origin-id"`
 	StanzaIDs []stanzaIDElem `xml:"urn:xmpp:sid:0 stanza-id"`
 
 	// OOB marks URLs as files rather than links (XEP-0066).

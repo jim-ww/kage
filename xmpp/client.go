@@ -47,12 +47,12 @@ type Client struct {
 	evClosed bool
 
 	mu                    sync.Mutex
-	err                   error   // set when serve() returns, e.g. on an unexpected disconnect
-	uploadSvc             jid.JID // cached result of uploadService's disco walk, once found
-	uploadSvcSet          bool    // true once uploadSvc has been resolved (even if disco found none — see uploadSvcErr)
-	uploadSvcErr          error   // cached failure, so a server with no upload service doesn't get re-walked on every send
-	invisibleSupported    bool    // cached result of InvisibleSupported's disco#info check
-	invisibleSupportedSet bool    // true once invisibleSupported has been resolved by a successful disco round trip
+	err                   error           // set when serve() returns, e.g. on an unexpected disconnect
+	uploadSvc             jid.JID         // cached result of uploadService's disco walk, once found
+	uploadSvcSet          bool            // true once uploadSvc has been resolved (even if disco found none — see uploadSvcErr)
+	uploadSvcErr          error           // cached failure, so a server with no upload service doesn't get re-walked on every send
+	invisibleSupported    bool            // cached result of InvisibleSupported's disco#info check
+	invisibleSupportedSet bool            // true once invisibleSupported has been resolved by a successful disco round trip
 	accountFeatures       map[string]bool // what our bare JID advertises (disco#info), once asked; nil until then
 
 	// discoMux answers incoming disco#info/disco#items queries (see disco.go)
