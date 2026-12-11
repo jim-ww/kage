@@ -778,3 +778,25 @@ func TestNickChangeLocked(t *testing.T) {
 		t.Errorf("nick change answered %v", err)
 	}
 }
+
+// TestNewInvite checks an invitation is shown once per room, and not for
+// a room we're in (XEP-0249 §5).
+func TestNewInvite(t *testing.T) {
+	s := &accountSession{}
+	s.rooms.rooms = map[string]*roomState{"in@muc.example.com": {}}
+	now := time.Now()
+	for _, tc := range []struct {
+		room string
+		at   time.Time
+		want bool
+	}{
+		{"in@muc.example.com", now, false},
+		{"new@muc.example.com", now, true},
+		{"new@muc.example.com", now.Add(time.Second), false},
+		{"new@muc.example.com", now.Add(roomInviteRepeat + time.Second), true},
+	} {
+		if got := s.newInvite(tc.room, tc.at); got != tc.want {
+			t.Errorf("newInvite(%s, +%v) = %v, want %v", tc.room, tc.at.Sub(now), got, tc.want)
+		}
+	}
+}

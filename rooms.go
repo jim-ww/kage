@@ -80,6 +80,30 @@ type roomSet struct {
 	mu     sync.Mutex
 	rooms  map[string]*roomState
 	timers map[string]*time.Timer
+	// invited is when each room we're not in last invited us to it.
+	invited map[string]time.Time
+}
+
+// roomInviteRepeat is how long a second invitation to a room goes
+// unshown: a mediated and a direct one often both arrive (XEP-0249 §5).
+const roomInviteRepeat = 10 * time.Minute
+
+// newInvite reports whether an invitation to room arriving at now is worth
+// showing: not to a room we're in, nor one shown not long ago.
+func (s *accountSession) newInvite(room string, now time.Time) bool {
+	s.rooms.mu.Lock()
+	defer s.rooms.mu.Unlock()
+	if _, ok := s.rooms.rooms[room]; ok {
+		return false
+	}
+	if last, ok := s.rooms.invited[room]; ok && now.Sub(last) < roomInviteRepeat {
+		return false
+	}
+	if s.rooms.invited == nil {
+		s.rooms.invited = map[string]time.Time{}
+	}
+	s.rooms.invited[room] = now
+	return true
 }
 
 // roomBroadcastDelay gathers a room's state changes into one broadcast:
