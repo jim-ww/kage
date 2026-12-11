@@ -1,6 +1,7 @@
 package xmpp
 
 import (
+	"cmp"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -58,8 +59,13 @@ type mucUserElem struct {
 		Nick        string `xml:"nick,attr"`
 		Affiliation string `xml:"affiliation,attr"`
 		Role        string `xml:"role,attr"`
+		Reason      string `xml:"http://jabber.org/protocol/muc#user reason"`
 	} `xml:"http://jabber.org/protocol/muc#user item"`
 	Status []mucStatus `xml:"http://jabber.org/protocol/muc#user status"`
+	// Destroy is set on our removal from a room destroyed (XEP-0045 §10.9).
+	Destroy *struct {
+		Reason string `xml:"http://jabber.org/protocol/muc#user reason"`
+	} `xml:"http://jabber.org/protocol/muc#user destroy"`
 }
 
 // mucStatus is one of a room's status codes (XEP-0045 §12).
@@ -97,6 +103,12 @@ type RoomPresenceEvent struct {
 	NewNick string
 
 	StatusCodes []int
+
+	// Destroyed is set on our removal from a room destroyed (XEP-0045
+	// §10.9); Reason is why it was, or why we or the occupant were kicked
+	// or banned.
+	Destroyed bool
+	Reason    string
 }
 
 func (RoomPresenceEvent) isEvent() {}
@@ -177,10 +189,13 @@ func roomPresence(p presenceBody) RoomPresenceEvent {
 		ev.OccupantID = p.OccupantID.ID
 	}
 	if item := p.MUCUser.Item; item != nil {
-		ev.Affiliation, ev.Role, ev.NewNick = item.Affiliation, item.Role, item.Nick
+		ev.Affiliation, ev.Role, ev.NewNick, ev.Reason = item.Affiliation, item.Role, item.Nick, item.Reason
 		if j, err := jid.Parse(item.JID); err == nil && item.JID != "" {
 			ev.RealJID = j.Bare().String()
 		}
+	}
+	if d := p.MUCUser.Destroy; d != nil {
+		ev.Destroyed, ev.Reason = true, cmp.Or(d.Reason, ev.Reason)
 	}
 	for _, s := range p.MUCUser.Status {
 		ev.StatusCodes = append(ev.StatusCodes, s.Code)

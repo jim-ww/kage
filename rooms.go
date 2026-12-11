@@ -777,19 +777,28 @@ func presenceFromShow(show string) ui.Presence {
 	return mapPresence(xmpp.PresenceEvent{Available: true, Show: show})
 }
 
-// removalReason says why the room let us go, "" when we left.
+// removalReason says why the room let us go, with the reason it gave, ""
+// when we left.
 func removalReason(ev xmpp.RoomPresenceEvent) string {
+	var why string
 	switch {
+	case ev.Destroyed:
+		why = "the room was destroyed"
 	case ev.Has(xmpp.MUCStatusBanned):
-		return "banned from the room"
+		why = "banned from the room"
 	case ev.Has(xmpp.MUCStatusKicked):
-		return "kicked from the room"
+		why = "kicked from the room"
 	case ev.Has(xmpp.MUCStatusRemoved), ev.Has(xmpp.MUCStatusMembersOnly):
 		return "no longer a member"
 	case ev.Has(xmpp.MUCStatusShutdown):
 		return "the room's service shut down"
+	default:
+		return ""
 	}
-	return ""
+	if ev.Reason != "" {
+		why += ": " + ev.Reason
+	}
+	return why
 }
 
 // handlePresenceError takes an error presence from a room as its refusal to

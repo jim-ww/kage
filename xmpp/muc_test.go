@@ -164,6 +164,28 @@ func TestRoomPresence(t *testing.T) {
 	}
 }
 
+// TestRoomRemovalReason checks why a room removed us comes out: the reason
+// a kick gives, and a room destroyed (XEP-0045 §8.2, §10.9).
+func TestRoomRemovalReason(t *testing.T) {
+	for _, tc := range []struct {
+		name, x   string
+		destroyed bool
+		reason    string
+	}{
+		{"kick", `<item affiliation="none" role="none"><reason>spam</reason></item><status code="110"/><status code="307"/>`, false, "spam"},
+		{"destroyed", `<item affiliation="none" role="none"/><destroy jid="new@muc.example.test"><reason>moved</reason></destroy>`, true, "moved"},
+		{"destroyed, no reason", `<item affiliation="none" role="none"/><destroy/>`, true, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			events := servePresence(t, `<presence xmlns="jabber:client" from="room@muc.example.test/alice" type="unavailable"><x xmlns="http://jabber.org/protocol/muc#user">`+tc.x+`</x></presence>`)
+			ev, ok := events[0].(RoomPresenceEvent)
+			if !ok || ev.Destroyed != tc.destroyed || ev.Reason != tc.reason {
+				t.Errorf("event = %+v", events[0])
+			}
+		})
+	}
+}
+
 func TestPresenceError(t *testing.T) {
 	events := servePresence(t, `<presence xmlns="jabber:client" from="room@muc.example.test/alice" type="error">
 		<x xmlns="http://jabber.org/protocol/muc"/>

@@ -237,6 +237,24 @@ func TestRoomPresence(t *testing.T) {
 	}
 }
 
+// TestRemovalReason checks why a room removed us reads right, with the
+// reason it gave (XEP-0045 §8.2, §10.9).
+func TestRemovalReason(t *testing.T) {
+	for _, tc := range []struct {
+		ev   xmpp.RoomPresenceEvent
+		want string
+	}{
+		{xmpp.RoomPresenceEvent{}, ""},
+		{xmpp.RoomPresenceEvent{StatusCodes: []int{xmpp.MUCStatusKicked}, Reason: "spam"}, "kicked from the room: spam"},
+		{xmpp.RoomPresenceEvent{StatusCodes: []int{xmpp.MUCStatusBanned}}, "banned from the room"},
+		{xmpp.RoomPresenceEvent{Destroyed: true, Reason: "moved"}, "the room was destroyed: moved"},
+	} {
+		if got := removalReason(tc.ev); got != tc.want {
+			t.Errorf("removalReason(%+v) = %q, want %q", tc.ev, got, tc.want)
+		}
+	}
+}
+
 // TestRoomJoinRefused checks a room's error presence answers the join.
 func TestRoomJoinRefused(t *testing.T) {
 	srv, _ := attachedClient(t)
