@@ -127,8 +127,53 @@ type JingleContent struct {
 	Creator     string           `xml:"creator,attr"`
 	Name        string           `xml:"name,attr"`
 	Senders     string           `xml:"senders,attr,omitempty"`
+	Disposition string           `xml:"disposition,attr,omitempty"`
 	Description *RTPDescription  `xml:"urn:xmpp:jingle:apps:rtp:1 description"`
 	Transport   *ICEUDPTransport `xml:"urn:xmpp:jingle:transports:ice-udp:1 transport"`
+
+	// Other is every other child, by name: a description or transport of
+	// a kind kage doesn't do. Only read, never sent.
+	Other []readOnlyChild `xml:",any"`
+}
+
+// readOnlyChild is a child element, by name only, that marshals to
+// nothing.
+type readOnlyChild struct {
+	XMLName xml.Name
+}
+
+func (readOnlyChild) MarshalXML(*xml.Encoder, xml.StartElement) error { return nil }
+
+// has reports whether c has a child named local, of any namespace.
+func (c JingleContent) has(local string) bool {
+	for _, o := range c.Other {
+		if o.XMLName.Local == local {
+			return true
+		}
+	}
+	return false
+}
+
+// malformedInitiate reports whether a session-initiate breaks XEP-0166's
+// rules for one (§7.2.10, §7.1): no content, a content without a name,
+// creator, description or transport, or none with disposition "session".
+func malformedInitiate(jingle JingleIQ) bool {
+	if len(jingle.Contents) == 0 {
+		return true
+	}
+	session := false
+	for _, ct := range jingle.Contents {
+		if ct.Name == "" || (ct.Creator != "initiator" && ct.Creator != "responder") {
+			return true
+		}
+		if ct.Description == nil && !ct.has("description") || ct.Transport == nil && !ct.has("transport") {
+			return true
+		}
+		if ct.Disposition == "" || ct.Disposition == "session" {
+			session = true
+		}
+	}
+	return !session
 }
 
 // RTPDescription is the XEP-0167 <description/> naming the codec(s) offered
@@ -608,10 +653,11 @@ var jingleIQName = xml.Name{Space: jingleNS, Local: "jingle"}
 // handleJingleIQ acknowledges a Jingle IQ, as XEP-0166 requires before
 // acting on it, and emits it as a JingleEvent - unless it gets an error
 // instead (XEP-0166 §7.3): one of a session we don't have with its sender
-// (SetJingleCheck decides), an action XEP-0166 doesn't define, one out of
-// order, a session-info we don't understand, or a content-modify, which
-// kage can't do: an error is what peers act on (Conversations then keeps
-// the content as it was), while a result reads as accepted.
+// (SetJingleCheck decides), an action XEP-0166 doesn't define, a malformed
+// session-initiate, one out of order, a session-info we don't understand,
+// or a content-modify, which kage can't do: an error is what peers act on
+// (Conversations then keeps the content as it was), while a result reads
+// as accepted.
 func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, start *xml.StartElement) error {
 	var jingle JingleIQ
 	// Same decode caveat as handleStanza's message path: the stream is
@@ -625,7 +671,8 @@ func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, star
 		refusal = jingleErrorReply(iq, stanza.Cancel, stanza.ItemNotFound, "unknown-session")
 	case verdict == JingleServiceUnavailable:
 		refusal = jingleErrorReply(iq, stanza.Cancel, stanza.ServiceUnavailable, "")
-	case !jingleActions[jingle.Action]:
+	case !jingleActions[jingle.Action],
+		jingle.Action == JingleActionSessionInitiate && malformedInitiate(jingle):
 		refusal = jingleErrorReply(iq, stanza.Modify, stanza.BadRequest, "")
 	case verdict == JingleOutOfOrder:
 		refusal = jingleErrorReply(iq, stanza.Wait, stanza.UnexpectedRequest, "out-of-order")

@@ -46,6 +46,53 @@ func TestJingleIQVerdictErrors(t *testing.T) {
 	}
 }
 
+func TestMalformedSessionInitiate(t *testing.T) {
+	const (
+		rtp = `<description xmlns="urn:xmpp:jingle:apps:rtp:1" media="audio"/>`
+		ice = `<transport xmlns="urn:xmpp:jingle:transports:ice-udp:1"/>`
+	)
+	initiate := func(contents string) string {
+		return `<jingle xmlns="urn:xmpp:jingle:1" action="session-initiate" sid="s1">` + contents + `</jingle>`
+	}
+	for _, tc := range []struct {
+		name, payload string
+		bad           bool
+	}{
+		{"no content", initiate(""), true},
+		{"no description", initiate(`<content creator="initiator" name="a">` + ice + `</content>`), true},
+		{"no transport", initiate(`<content creator="initiator" name="a">` + rtp + `</content>`), true},
+		{"no name", initiate(`<content creator="initiator">` + rtp + ice + `</content>`), true},
+		{"bad creator", initiate(`<content creator="me" name="a">` + rtp + ice + `</content>`), true},
+		{"no session disposition", initiate(`<content creator="initiator" name="a" disposition="early-session">` + rtp + ice + `</content>`), true},
+		{"rtp over ice", initiate(`<content creator="initiator" name="a">` + rtp + ice + `</content>`), false},
+		{"disposition session", initiate(`<content creator="initiator" name="a" disposition="session">` + rtp + ice + `</content>`), false},
+		// An application kage doesn't do is well-formed: it's acknowledged,
+		// then terminated as unsupported.
+		{"other application", initiate(`<content creator="initiator" name="a"><description xmlns="urn:xmpp:jingle:apps:file-transfer:5"/><transport xmlns="urn:xmpp:jingle:transports:s5b:1"/></content>`), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reply, ev := serveJingleIQ(t, tc.payload)
+			if got := strings.Contains(reply, "bad-request"); got != tc.bad {
+				t.Errorf("reply %s, bad-request %v, want %v", reply, got, tc.bad)
+			}
+			if tc.bad && ev != nil {
+				t.Errorf("emitted %#v for a malformed initiate", ev)
+			}
+		})
+	}
+}
+
+func TestJingleContentOtherNotSent(t *testing.T) {
+	ct := JingleContent{Creator: "initiator", Name: "a", Other: []readOnlyChild{{XMLName: xml.Name{Space: "urn:example", Local: "description"}}}}
+	out, err := xml.Marshal(ct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "urn:example") {
+		t.Errorf("marshaled %s", out)
+	}
+}
+
 func TestJingleSessionInfoKnownAcknowledged(t *testing.T) {
 	for _, payload := range []string{
 		`<jingle xmlns="urn:xmpp:jingle:1" action="session-info" sid="s1"/>`,
