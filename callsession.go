@@ -1458,6 +1458,7 @@ func (c *callSession) acceptSession(ctx context.Context, jingle xmpp.JingleIQ) e
 			contents[i].Name = in.Name
 		}
 	}
+	contents = answerOffered(contents, jingle.Contents)
 	c.checkFingerprints(firstFingerprint(contents), firstFingerprint(jingle.Contents))
 	c.broadcastState(c.currentState(), "")
 
@@ -2497,6 +2498,7 @@ func (c *callSession) acceptContentAdd(ctx context.Context, jingle xmpp.JingleIQ
 		videoAnswer.Name = in.Name
 	}
 	videoAnswer.Creator = c.creator(videoAnswer.Name)
+	videoAnswer = answerOffered([]xmpp.JingleContent{videoAnswer}, jingle.Contents)[0]
 	// The whole group it joins, as XEP-0338 asks of a content-accept.
 	var acceptGroup *xmpp.JingleGroup
 	if group != nil {

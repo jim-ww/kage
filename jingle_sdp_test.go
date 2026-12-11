@@ -670,3 +670,37 @@ func TestTrrIntRoundTrip(t *testing.T) {
 		t.Errorf("rebuilt sdp lacks trr-int:\n%s", rebuilt.SDP)
 	}
 }
+
+func TestAnswerOffered(t *testing.T) {
+	nack, pli, tcc := xmpp.RTCPFeedback{Type: "nack"}, xmpp.RTCPFeedback{Type: "nack", Subtype: "pli"}, xmpp.RTCPFeedback{Type: "transport-cc"}
+	offer := []xmpp.JingleContent{{Name: "a", Description: &xmpp.RTPDescription{
+		Media: "video",
+		PayloadTypes: []xmpp.RTPPayloadType{
+			{ID: 96, Name: "VP8", Feedback: []xmpp.RTCPFeedback{nack, pli}},
+			{ID: 97, Name: "H264", Feedback: []xmpp.RTCPFeedback{{Type: "goog-remb"}}, TrrInt: &xmpp.RTCPTrrInt{Value: 50}},
+		},
+		HeaderExtensions: []xmpp.RTPHeaderExtension{{ID: 3, URI: "urn:twcc"}, {ID: 4, URI: "urn:abs", Senders: "initiator"}},
+	}}}
+	answer := []xmpp.JingleContent{{Name: "a", Description: &xmpp.RTPDescription{
+		Media: "video",
+		PayloadTypes: []xmpp.RTPPayloadType{
+			{ID: 96, Name: "VP8", Feedback: []xmpp.RTCPFeedback{nack, pli, tcc}},
+			{ID: 97, Name: "H264", Feedback: []xmpp.RTCPFeedback{tcc}},
+		},
+		HeaderExtensions: []xmpp.RTPHeaderExtension{{ID: 3, URI: "urn:twcc", Senders: "responder"}, {ID: 4, URI: "urn:abs"}, {ID: 5, URI: "urn:ours"}},
+	}}}
+	got := answerOffered(answer, offer)[0].Description
+	if fb := got.PayloadTypes[0].Feedback; len(fb) != 2 || slices.Contains(fb, tcc) {
+		t.Errorf("VP8 feedback %+v, want nack and pli only", fb)
+	}
+	if pt := got.PayloadTypes[1]; len(pt.Feedback) != 0 || pt.TrrInt == nil || pt.TrrInt.Value != 50 {
+		t.Errorf("H264 %+v, want no feedback and trr-int 50", pt)
+	}
+	want := []xmpp.RTPHeaderExtension{{ID: 3, URI: "urn:twcc", Senders: "responder"}, {ID: 4, URI: "urn:abs", Senders: "initiator"}}
+	if !slices.Equal(got.HeaderExtensions, want) {
+		t.Errorf("extensions %+v, want %+v", got.HeaderExtensions, want)
+	}
+	if len(answer[0].Description.PayloadTypes[0].Feedback) != 3 {
+		t.Error("changed the answer it was given")
+	}
+}

@@ -745,3 +745,85 @@ func groupWithout(g *xmpp.JingleGroup, name string) *xmpp.JingleGroup {
 	}
 	return out
 }
+
+// answerOffered keeps an answer's contents to the RTCP feedback and RTP
+// header extensions their offer carried, as offered (XEP-0293 §4, XEP-0294
+// §4): pion answers with what it does itself. A payload type whose offered
+// feedback is all dropped keeps its trr-int, 0 if none was offered. An
+// extension's senders may only narrow from both.
+func answerOffered(answer, offer []xmpp.JingleContent) []xmpp.JingleContent {
+	out := append([]xmpp.JingleContent(nil), answer...)
+	for i, a := range out {
+		if a.Description == nil {
+			continue
+		}
+		o, ok := offeredContent(offer, a)
+		if !ok {
+			continue
+		}
+		d := *a.Description
+		d.Feedback = offeredFeedback(d.Feedback, o.Description.Feedback)
+		d.PayloadTypes = append([]xmpp.RTPPayloadType(nil), d.PayloadTypes...)
+		for j, pt := range d.PayloadTypes {
+			var op xmpp.RTPPayloadType
+			for _, p := range o.Description.PayloadTypes {
+				if p.ID == pt.ID {
+					op = p
+				}
+			}
+			offered := slices.Concat(op.Feedback, o.Description.Feedback)
+			pt.Feedback = offeredFeedback(pt.Feedback, offered)
+			pt.TrrInt = nil
+			if len(offered) > 0 && len(pt.Feedback) == 0 {
+				pt.TrrInt = cmp.Or(op.TrrInt, o.Description.TrrInt, &xmpp.RTCPTrrInt{})
+			}
+			d.PayloadTypes[j] = pt
+		}
+		var exts []xmpp.RTPHeaderExtension
+		for _, ext := range d.HeaderExtensions {
+			for _, oe := range o.Description.HeaderExtensions {
+				if oe.URI != ext.URI {
+					continue
+				}
+				if oe.Senders == "" || oe.Senders == "both" {
+					oe.Senders = ext.Senders
+				}
+				exts = append(exts, oe)
+				break
+			}
+		}
+		d.HeaderExtensions = exts
+		if o.Description.ExtmapAllowMixed == nil {
+			d.ExtmapAllowMixed = nil
+		}
+		out[i].Description = &d
+	}
+	return out
+}
+
+// offeredContent is the content of offer that answer answers: the one of
+// its name, else the first of its media.
+func offeredContent(offer []xmpp.JingleContent, answer xmpp.JingleContent) (xmpp.JingleContent, bool) {
+	for _, o := range offer {
+		if o.Description != nil && o.Name == answer.Name {
+			return o, true
+		}
+	}
+	for _, o := range offer {
+		if o.Description != nil && o.Description.Media == answer.Description.Media {
+			return o, true
+		}
+	}
+	return xmpp.JingleContent{}, false
+}
+
+// offeredFeedback is the feedback of answered that offered has.
+func offeredFeedback(answered, offered []xmpp.RTCPFeedback) []xmpp.RTCPFeedback {
+	var out []xmpp.RTCPFeedback
+	for _, fb := range answered {
+		if slices.Contains(offered, fb) {
+			out = append(out, fb)
+		}
+	}
+	return out
+}
