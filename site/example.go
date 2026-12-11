@@ -79,6 +79,8 @@ func exampleValue(o Option) string {
 		return `""`
 	case "table of strings", "table of tables":
 		return "{}"
+	case "array of strings":
+		return "[]"
 	}
 	return o.Default
 }

@@ -84,6 +84,14 @@ type UIConfig struct {
 	// FilePickerFilesFirst lists files before directories in the file
 	// picker.
 	FilePickerFilesFirst bool `toml:"file_picker_files_first,omitempty"`
+	// KeyboardLayouts are your keyboard layouts, as setxkbmap names them
+	// (["us", "ru"], "ru(phonetic)" for a variant). Key bindings work by
+	// key position on every layout, but terminals without the Kitty
+	// keyboard protocol (xterm, GNOME Terminal, Konsole, tmux) only say
+	// which character was typed, so kage looks it up in your layouts to
+	// find the key. Unset, they're asked of the desktop (sway, Hyprland,
+	// GNOME, KDE, X11).
+	KeyboardLayouts []string `toml:"keyboard_layouts,omitempty"`
 	// ContactColors tints contacts' names in the chat list, by bare JID, as
 	// "#rgb" or "#rrggbb".
 	ContactColors map[string]string `toml:"contact_colors,omitempty"`

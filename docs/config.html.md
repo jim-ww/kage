@@ -143,6 +143,12 @@ boolean · default `false`
 
 Lists files before directories in the file picker.
 
+### `keyboard_layouts`
+
+array of strings
+
+Your keyboard layouts, as setxkbmap names them (["us", "ru"], "ru(phonetic)" for a variant). Key bindings work by key position on every layout, but terminals without the Kitty keyboard protocol (xterm, GNOME Terminal, Konsole, tmux) only say which character was typed, so kage looks it up in your layouts to find the key. Unset, they're asked of the desktop (sway, Hyprland, GNOME, KDE, X11).
+
 ### `contact_colors`
 
 table of strings

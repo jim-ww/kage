@@ -19,6 +19,7 @@ import (
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/version"
 	"github.com/spf13/cobra"
 )
@@ -225,6 +226,17 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	}
 	if !cfg.AvatarsDisabled {
 		loadLocalAvatars()
+	}
+	if len(cfg.KeyboardLayouts) > 0 {
+		if unknown := keyname.SetLayouts(cfg.KeyboardLayouts); len(unknown) > 0 {
+			fmt.Fprintf(os.Stderr, "warning: unknown keyboard_layouts %q\n", unknown)
+		}
+	} else {
+		go func() {
+			layouts := keyname.Detect()
+			unknown := keyname.SetLayouts(layouts)
+			slog.Debug("keyboard layouts detected", "layouts", layouts, "unknown", unknown)
+		}()
 	}
 	keyMap, err := cfg.ResolvedKeyMap()
 	if err != nil {

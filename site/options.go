@@ -188,6 +188,10 @@ func typeName(t reflect.Type) string {
 			return "table of strings"
 		}
 		return "table of tables"
+	case reflect.Slice:
+		if t.Elem().Kind() == reflect.String {
+			return "array of strings"
+		}
 	}
 	return t.Kind().String()
 }
