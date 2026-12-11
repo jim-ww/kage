@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -295,7 +294,6 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 	if label != "" {
 		headerLine += " "
 	}
-	hasTextQuoteReply := false
 	hasReply := replyIdx >= 0
 	switch {
 	case replyIdx >= 0:
@@ -343,15 +341,6 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 		bodyContent = strings.Join(parts, "\n")
 	default:
 		content := msg.Content
-		// A real XEP-0461 reply (Message.ReplyToID) always wins over the
-		// text convention below - a message can't be both.
-		if !hasReply {
-			if preview, rest, ok := parseQuoteReply(content); ok {
-				hasTextQuoteReply = true
-				content = rest
-				headerLine += m.styles.renderQuoteReplyFragment(preview, totalWidth-prefixWidth)
-			}
-		}
 		bodyContent = FormatMessageBody(content)
 		if !msg.Retracted {
 			if card := m.renderLinkPreview(content, totalWidth-prefixWidth); len(card) > 0 {
@@ -361,7 +350,7 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 	}
 
 	// The body follows the name, unless a quote takes that place.
-	bodyOnHeaderLine := !hasReply && !hasTextQuoteReply
+	bodyOnHeaderLine := !hasReply
 	wrapWidth := max(totalWidth-prefixWidth, 8)
 	key := msgKey(msg, msgIdx)
 	expanded := m.expandedMsgs[key]
@@ -660,29 +649,6 @@ func (m Model) replyHeaderFragmentFallback(author, preview string, budget int) s
 	fixed := 2 + cells.BlockWidth(displayName) + 3
 	previewRendered := m.styles.messageTime.Render(previewText(preview, min(previewLen, budget-fixed)))
 	return "↑ " + name + " " + sep + " " + previewRendered
-}
-
-// quoteLinePrefix matches a "> "-quoted line, nested or not.
-var quoteLinePrefix = regexp.MustCompile(`^\s*>+\s?`)
-
-// parseQuoteReply splits content starting with quoted lines into a reply
-// preview (the last quoted line) and the rest - a text convention, not a
-// XEP-0461 reply. ok is false without quote, or without text after it.
-func parseQuoteReply(content string) (preview, rest string, ok bool) {
-	lines := strings.Split(content, "\n")
-	i := 0
-	for i < len(lines) && quoteLinePrefix.MatchString(lines[i]) {
-		i++
-	}
-	if i == 0 {
-		return "", content, false
-	}
-	rest = strings.TrimLeft(strings.Join(lines[i:], "\n"), "\n")
-	if rest == "" {
-		return "", content, false
-	}
-	preview = quoteLinePrefix.ReplaceAllString(lines[i-1], "")
-	return preview, rest, true
 }
 
 // previewLen is the shared truncation budget for single-line message

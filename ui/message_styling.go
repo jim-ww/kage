@@ -23,6 +23,8 @@ var (
 	// read the same regardless of which theme is active, the way a browser's
 	// link color doesn't follow the page's palette.
 	urlStyle = lipgloss.NewStyle().Underline(true).Foreground(lipgloss.Color("12"))
+	// quoteStyle is the bar setting a block quote's lines apart.
+	quoteStyle = lipgloss.NewStyle().Faint(true)
 )
 
 // FormatMessageBody renders XEP-0393 message styling markup (fenced code
@@ -84,7 +86,10 @@ func formatMessageBody(content string) string {
 			}
 			return code
 		},
-		quote: quotePrefix,
+		quote: func(s string) string {
+			bar := quoteStyle.Render("│") + " "
+			return bar + strings.ReplaceAll(s, "\n", "\n"+bar)
+		},
 	})
 }
 

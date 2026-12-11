@@ -540,9 +540,3 @@ func (s *uiStyles) renderEditHint(preview string) string {
 func (s *uiStyles) renderReplyHint(author, preview string) string {
 	return s.messageReply.Render(fmt.Sprintf("↩ %s: %s", author, preview))
 }
-
-// renderQuoteReplyFragment renders "↑ preview" for a "> " text quote (see
-// parseQuoteReply), in budget cells.
-func (s *uiStyles) renderQuoteReplyFragment(preview string, budget int) string {
-	return s.messageTime.Render("↑ " + previewText(preview, min(previewLen, budget-2)))
-}

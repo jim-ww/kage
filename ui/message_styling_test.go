@@ -54,3 +54,14 @@ func TestStyleBlocks(t *testing.T) {
 		}
 	}
 }
+
+// TestFormatMessageBodyQuote checks a block quote's every line is set
+// apart (XEP-0393 §6.1.3), the text after it not.
+func TestFormatMessageBodyQuote(t *testing.T) {
+	bar := quoteStyle.Render("│") + " "
+	got := FormatMessageBody(">> That that is, is.\n> Said the old hermit of Prague.\nWho?")
+	want := bar + bar + "That that is, is.\n" + bar + "Said the old hermit of Prague.\nWho?"
+	if got != want {
+		t.Errorf("FormatMessageBody = %q, want %q", got, want)
+	}
+}
