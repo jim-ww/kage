@@ -429,7 +429,7 @@ func resolvePeerKey(ctx context.Context, s *accountSession, peerJID string) stri
 
 	fpr, err := discoverPeerKey(ctx, s, peerJID)
 	if err != nil {
-		slog.Info("no gpg key found; sending unencrypted", "peer", peerJID, "err", err)
+		slog.Info("no gpg key found", "peer", peerJID, "err", err)
 		return ""
 	}
 	if err := s.db.UpsertPGPPeerKey(ctx, storage.UpsertPGPPeerKeyParams{AccountJid: s.account.JID, Jid: peerJID, Fingerprint: fpr}); err != nil {

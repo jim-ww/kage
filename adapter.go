@@ -1236,15 +1236,18 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		if !a.useGPG {
 			return "", fmt.Errorf("gpg encryption is disabled (use_gpg is off); message not sent")
 		}
-		if peerKey := resolvePeerKey(ctx, s, to); peerKey != "" {
-			ct, err := s.gpg.Encrypt(plaintext, peerKey)
-			if err != nil {
-				return "", fmt.Errorf("encrypting to %s: %w", to, err)
-			}
-			wireBody = ct
-			e2eEncrypted = true
-			e2eeMethod = "gpg"
+		peerKey := resolvePeerKey(ctx, s, to)
+		if peerKey == "" {
+			// Never fall back to plaintext in an encrypted chat.
+			return "", fmt.Errorf("no OpenPGP key found for %s; message not sent", to)
 		}
+		ct, err := s.gpg.Encrypt(plaintext, peerKey)
+		if err != nil {
+			return "", fmt.Errorf("encrypting to %s: %w", to, err)
+		}
+		wireBody = ct
+		e2eEncrypted = true
+		e2eeMethod = "gpg"
 	}
 
 	if !e2eEncrypted {
@@ -1383,7 +1386,14 @@ func (a *adapter) uploadFile(ctx context.Context, s *accountSession, client *xmp
 		_, mgr := resolveOmemoManagerForMode(ctx, s, mode, to)
 		encryptFile = mgr != nil
 	case "gpg":
-		encryptFile = a.useGPG && resolvePeerKey(ctx, s, to) != ""
+		// Sending the URL would be refused: don't upload the file in the clear.
+		if !a.useGPG {
+			return "", fmt.Errorf("gpg encryption is disabled (use_gpg is off); file not sent")
+		}
+		if resolvePeerKey(ctx, s, to) == "" {
+			return "", fmt.Errorf("no OpenPGP key found for %s; file not sent", to)
+		}
+		encryptFile = true
 	}
 
 	if !encryptFile {
