@@ -1,13 +1,14 @@
 package xmpp
 
 import (
-	"encoding/xml"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/jim-ww/kage/doap"
 )
 
 // namespaceSpecs maps every XMPP namespace kage's code uses to the spec
@@ -101,25 +102,6 @@ var namespacelessSpecs = []string{
 // literal's end.
 var nsLiteral = regexp.MustCompile(`"((?:urn:xmpp:|http://jabber\.org/protocol/|jabber:(?:iq|x):|storage:|urn:ietf:rfc:|eu\.siacs\.conversations\.axolotl)[^" +]*)`)
 
-type doapProject struct {
-	Implements []struct {
-		Resource string `xml:"http://www.w3.org/1999/02/22-rdf-syntax-ns# resource,attr"`
-		XEP      struct {
-			XEP struct {
-				Resource string `xml:"http://www.w3.org/1999/02/22-rdf-syntax-ns# resource,attr"`
-			} `xml:"https://linkmauve.fr/ns/xmpp-doap# xep"`
-			Status  string `xml:"https://linkmauve.fr/ns/xmpp-doap# status"`
-			Version string `xml:"https://linkmauve.fr/ns/xmpp-doap# version"`
-			Note    string `xml:"https://linkmauve.fr/ns/xmpp-doap# note"`
-		} `xml:"https://linkmauve.fr/ns/xmpp-doap# SupportedXep"`
-	} `xml:"http://usefulinc.com/ns/doap# implements"`
-}
-
-var (
-	doapXEP = regexp.MustCompile(`^https://xmpp\.org/extensions/xep-(\d{4})\.html$`)
-	doapRFC = regexp.MustCompile(`^https://xmpp\.org/rfcs/(rfc\d+)\.html$`)
-)
-
 // doapEntry is one spec kage.doap lists.
 type doapEntry struct{ status, version, note string }
 
@@ -130,28 +112,17 @@ func readDOAP(t *testing.T) map[string]doapEntry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var doc struct {
-		Project doapProject `xml:"http://usefulinc.com/ns/doap# Project"`
-	}
-	if err := xml.Unmarshal(raw, &doc); err != nil {
+	list, err := doap.Parse(raw)
+	if err != nil {
 		t.Fatalf("kage.doap: %v", err)
 	}
 	specs := map[string]doapEntry{}
-	for _, im := range doc.Project.Implements {
-		if m := doapRFC.FindStringSubmatch(im.Resource); m != nil {
-			specs[m[1]] = doapEntry{status: "complete"}
-			continue
+	for _, s := range list {
+		key := s.Number()
+		if !s.IsXEP() {
+			key = "rfc" + key
 		}
-		x := im.XEP
-		m := doapXEP.FindStringSubmatch(x.XEP.Resource)
-		if m == nil {
-			t.Errorf("kage.doap: <implements> is neither an RFC nor a XEP: %+v", im)
-			continue
-		}
-		if _, dup := specs[m[1]]; dup {
-			t.Errorf("kage.doap: XEP-%s listed twice", m[1])
-		}
-		specs[m[1]] = doapEntry{status: x.Status, version: x.Version, note: strings.TrimSpace(x.Note)}
+		specs[key] = doapEntry{status: s.Status, version: s.Version, note: s.Note}
 	}
 	return specs
 }
@@ -212,23 +183,18 @@ func TestDOAPCoversCode(t *testing.T) {
 		}
 	}
 	for spec, e := range specs {
-		implemented := e.status == "complete" || e.status == "partial"
+		implemented := e.status == "complete" || e.status == "partial" || strings.HasPrefix(spec, "rfc")
 		if implemented && !used[spec] {
-			t.Errorf("kage.doap lists %s as %s, but no code uses it", specName(spec), e.status)
+			t.Errorf("kage.doap lists %s, but no code uses it", specName(spec))
 		}
 	}
 }
 
-// TestDOAPEntries checks each kage.doap entry follows its own rules: a
-// known status, and an unaudited one (no version) never claims complete
+// TestDOAPEntries checks each kage.doap entry follows its own rules: an
+// unaudited one (no version) never claims complete
 // and says it isn't audited.
 func TestDOAPEntries(t *testing.T) {
 	for spec, e := range readDOAP(t) {
-		switch e.status {
-		case "complete", "partial", "planned", "deprecated", "removed", "wontfix":
-		default:
-			t.Errorf("%s: unknown status %q", specName(spec), e.status)
-		}
 		if strings.HasPrefix(spec, "rfc") {
 			continue
 		}
