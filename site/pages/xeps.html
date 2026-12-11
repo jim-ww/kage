@@ -7,7 +7,7 @@
 <table>
 <tr><th>Spec</th><th>Status</th><th>Notes</th></tr>
 {{- range .Specs}}
-<tr id="{{slug .ID}}"><td><a href="{{.URL}}">{{.ID}}</a> {{.Title}}</td><td>{{or .Status "not audited"}}{{with .Version}} ({{.}}){{end}}</td><td>{{.Note}}</td></tr>
+<tr id="{{slug .ID}}"><td><a href="{{.URL}}">{{.ID}}</a> {{.Title}}</td><td>{{or .Status "implemented"}}{{with .Version}} ({{.}}){{end}}</td><td>{{.Note}}</td></tr>
 {{- end}}
 </table>
 </div>

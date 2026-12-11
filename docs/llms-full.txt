@@ -934,9 +934,9 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 
 | Spec | Status | Notes |
 | --- | --- | --- |
-| [RFC 6120](https://xmpp.org/rfcs/rfc6120.html) XMPP Core | not audited |  |
-| [RFC 6121](https://xmpp.org/rfcs/rfc6121.html) XMPP Instant Messaging and Presence | not audited |  |
-| [RFC 7622](https://xmpp.org/rfcs/rfc7622.html) XMPP Address Format | not audited |  |
+| [RFC 6120](https://xmpp.org/rfcs/rfc6120.html) XMPP Core | implemented |  |
+| [RFC 6121](https://xmpp.org/rfcs/rfc6121.html) XMPP Instant Messaging and Presence | implemented |  |
+| [RFC 7622](https://xmpp.org/rfcs/rfc7622.html) XMPP Address Format | implemented |  |
 | [XEP-0004](https://xmpp.org/extensions/xep-0004.html) Data Forms | partial | Not audited yet. Room configuration, member lists and publish-options only. |
 | [XEP-0030](https://xmpp.org/extensions/xep-0030.html) Service Discovery | complete (2.5.0) | Answers disco#info and disco#items about itself; asks contacts through their entity caps. |
 | [XEP-0045](https://xmpp.org/extensions/xep-0045.html) Multi-User Chat | partial | Not audited yet. Joining, occupants, nick changes, private messages, member lists, invitations received. No moderation, kick/ban or room configuration in the UI. |
