@@ -984,6 +984,13 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 
 	switch ev.Jingle.Action {
 	case xmpp.JingleActionSessionInitiate:
+		if cond := unsupportedSession(ev.Jingle); cond != "" {
+			if err := c.client.SendSessionTerminate(ctx, ev.From, ev.Jingle.SID, &xmpp.JingleReason{Condition: cond}); err != nil {
+				slog.Warn("terminating unsupported jingle session", "sid", c.sid, "err", err)
+			}
+			c.end(ctx, "failed", "peer offered no audio or video call ("+cond+")")
+			return
+		}
 		if err := c.acceptSession(ctx, ev.Jingle); err != nil {
 			slog.Warn("accepting jingle session", "sid", c.sid, "err", err)
 			c.end(ctx, "failed", err.Error())
@@ -1036,6 +1043,24 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 	}
 }
 
+// unsupportedSession is the reason a session-initiate gets terminated with
+// before anything else (XEP-0166 §6.3.1): unsupported-applications when
+// no content is an RTP session, unsupported-transports when none of those
+// is over ICE-UDP. "" when it's a call kage can take.
+func unsupportedSession(initiate xmpp.JingleIQ) string {
+	cond := xmpp.ReasonUnsupportedApps
+	for _, ct := range initiate.Contents {
+		if ct.Description == nil {
+			continue
+		}
+		if ct.Transport != nil {
+			return ""
+		}
+		cond = xmpp.ReasonUnsupportedTransports
+	}
+	return cond
+}
+
 // handlePlainInitiate takes a call started with a session-initiate alone,
 // no XEP-0353 propose first: it rings as one would, its answer being the
 // session-accept, while busy it's terminated as busy. jingleVerdict already
@@ -1043,6 +1068,13 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 func (s *accountSession) handlePlainInitiate(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.JingleEvent) {
 	client, err := s.liveClient()
 	if err != nil {
+		return
+	}
+	if cond := unsupportedSession(ev.Jingle); cond != "" {
+		slog.Info("terminating jingle session kage can't take", "sid", ev.Jingle.SID, "from", ev.From, "reason", cond)
+		if err := client.SendSessionTerminate(ctx, ev.From, ev.Jingle.SID, &xmpp.JingleReason{Condition: cond}); err != nil {
+			slog.Warn("terminating unsupported jingle session", "sid", ev.Jingle.SID, "err", err)
+		}
 		return
 	}
 	from := bareJID(ev.From)

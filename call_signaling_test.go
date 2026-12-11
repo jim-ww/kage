@@ -369,3 +369,22 @@ func TestPeerMute(t *testing.T) {
 		t.Error("mute of everything not taken")
 	}
 }
+
+func TestUnsupportedSession(t *testing.T) {
+	rtp := &xmpp.RTPDescription{Media: "audio"}
+	ice := &xmpp.ICEUDPTransport{}
+	for _, tc := range []struct {
+		name     string
+		contents []xmpp.JingleContent
+		want     string
+	}{
+		{"rtp over ice", []xmpp.JingleContent{{Description: rtp, Transport: ice}}, ""},
+		{"file transfer", []xmpp.JingleContent{{}}, xmpp.ReasonUnsupportedApps},
+		{"rtp over another transport", []xmpp.JingleContent{{Description: rtp}}, xmpp.ReasonUnsupportedTransports},
+		{"one content we take", []xmpp.JingleContent{{}, {Description: rtp, Transport: ice}}, ""},
+	} {
+		if got := unsupportedSession(xmpp.JingleIQ{Contents: tc.contents}); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
