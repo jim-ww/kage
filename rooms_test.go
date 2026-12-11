@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -762,5 +763,18 @@ func TestFormValues(t *testing.T) {
 	got := formValues(form, map[string]string{"muc#roomconfig_roomname": "Plans", "muc#roomconfig_whois": "anyone"})
 	if len(got) != 1 || got["muc#roomconfig_roomname"] != "Plans" {
 		t.Errorf("formValues = %v", got)
+	}
+}
+
+// TestNickChangeLocked checks a room refusing a nick change as it takes
+// only our reserved nick says so (XEP-0045 §7.6).
+func TestNickChangeLocked(t *testing.T) {
+	srv, _ := attachedClient(t)
+	s := roomSession(t)
+	answer := make(chan error, 1)
+	s.updateRoom(testRoom, func(st *roomState) { st.joined, st.pendingNick, st.nickWaiter = true, "new", answer })
+	s.handlePresenceError(srv, 0, xmpp.PresenceErrorEvent{From: testRoom + "/new", Condition: "not-acceptable"})
+	if err := <-answer; !errors.Is(err, errNickLocked) {
+		t.Errorf("nick change answered %v", err)
 	}
 }

@@ -845,7 +845,11 @@ func (s *accountSession) handlePresenceError(srv *ipc.Server, accountIdx int, ev
 		if st.joined {
 			// A nick change refused.
 			if st.nickWaiter != nil && resourcePart(ev.From) == st.pendingNick {
-				st.nickWaiter <- errors.New(reason)
+				err := errors.New(reason)
+				if ev.Condition == "not-acceptable" {
+					err = errNickLocked
+				}
+				st.nickWaiter <- err
 				st.nickWaiter, st.pendingNick = nil, ""
 			}
 			return
@@ -864,9 +868,15 @@ func (s *accountSession) handlePresenceError(srv *ipc.Server, accountIdx int, ev
 	return true
 }
 
+// errNickLocked is a room refusing any nick but the one it reserved for us
+// (XEP-0045 §7.6).
+var errNickLocked = errors.New("the room only takes the nick reserved for you")
+
 // joinErrorText words a room's refusal (XEP-0045 §7.2.6-7.2.11).
 func joinErrorText(condition, reason string) string {
 	switch condition {
+	case "not-acceptable":
+		return errNickLocked.Error()
 	case "conflict":
 		return "that nick is taken in the room"
 	case "registration-required":
@@ -1786,6 +1796,12 @@ func (a *adapter) SetRoomNick(accountIdx int, room, nick string) error {
 	case <-time.After(roomNickTimeout):
 		s.updateRoom(room, func(st *roomState) { st.pendingNick, st.nickWaiter = "", nil })
 		err = errors.New("the room didn't answer")
+	}
+	if errors.Is(err, errNickLocked) {
+		// Which one it is (XEP-0045 §7.6).
+		if reserved, rerr := client.ReservedNick(ctx, room); rerr == nil && reserved != "" {
+			err = fmt.Errorf("%w: %s", errNickLocked, reserved)
+		}
 	}
 	if err != nil {
 		return err
