@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -63,6 +64,9 @@ func avatarFileName(bare, ext string) string {
 	return safe + ext
 }
 
+// avatarExts are the extensions of the avatar files kept, one per JID.
+var avatarExts = []string{".png", ".jpg", ".gif"}
+
 // avatarExt maps a published media type to the file extension the TUI's
 // image decoder keys off. Anything else is refused: we only render what
 // image.Decode is registered for.
@@ -75,6 +79,8 @@ func avatarExt(mediaType string) (string, bool) {
 		return ".png", true
 	case "image/jpeg", "image/jpg":
 		return ".jpg", true
+	case "image/gif":
+		return ".gif", true
 	default:
 		return "", false
 	}
@@ -84,7 +90,7 @@ func avatarExt(mediaType string) (string, bool) {
 // bare, or "" if we hold none. That hash is exactly the item id XEP-0084
 // publishes, so it can be compared to the metadata directly.
 func cachedAvatarHash(dir, bare string) string {
-	for _, ext := range []string{".png", ".jpg"} {
+	for _, ext := range avatarExts {
 		name := avatarFileName(bare, ext)
 		if name == "" {
 			continue
@@ -192,7 +198,7 @@ func (s *accountSession) fetchAvatar(ctx context.Context, srv *ipc.Server, accou
 	}
 	// A contact who switched image formats leaves the old file behind, and
 	// LoadAvatarDir would load whichever it reached last.
-	for _, other := range []string{".png", ".jpg"} {
+	for _, other := range avatarExts {
 		if other == ext {
 			continue
 		}
@@ -446,7 +452,7 @@ func storeAvatar(bare string, data []byte, mediaType string) error {
 	if err := writeFileAtomic(filepath.Join(dir, name), data); err != nil {
 		return err
 	}
-	for _, other := range []string{".png", ".jpg"} {
+	for _, other := range avatarExts {
 		if other == ext {
 			continue
 		}
@@ -463,7 +469,7 @@ func cachedAvatarPath(bare string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	for _, ext := range []string{".png", ".jpg"} {
+	for _, ext := range avatarExts {
 		name := avatarFileName(bare, ext)
 		if name == "" {
 			continue
@@ -481,7 +487,7 @@ func removeCachedAvatar(bare string) {
 	if err != nil {
 		return
 	}
-	for _, ext := range []string{".png", ".jpg"} {
+	for _, ext := range avatarExts {
 		if name := avatarFileName(bare, ext); name != "" {
 			os.Remove(filepath.Join(dir, name))
 		}
@@ -526,7 +532,7 @@ func staleAvatarFiles(dir string, keep map[string]bool) []string {
 	}
 	kept := make(map[string]bool, 2*len(keep))
 	for bare := range keep {
-		for _, ext := range []string{".png", ".jpg"} {
+		for _, ext := range avatarExts {
 			if name := avatarFileName(bare, ext); name != "" {
 				kept[name] = true
 			}
@@ -538,7 +544,7 @@ func staleAvatarFiles(dir string, keep map[string]bool) []string {
 		if e.IsDir() || strings.HasPrefix(name, ".") || kept[name] {
 			continue
 		}
-		if ext := filepath.Ext(name); ext != ".png" && ext != ".jpg" {
+		if ext := filepath.Ext(name); !slices.Contains(avatarExts, ext) {
 			continue
 		}
 		stale = append(stale, name)

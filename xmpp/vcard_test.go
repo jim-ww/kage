@@ -133,7 +133,10 @@ func TestDecodeVCardPhoto(t *testing.T) {
 	if data, _, err := decodeVCardPhoto(" \n", "bob@example.test"); data != nil || err != nil {
 		t.Errorf("empty BINVAL = %q, %v", data, err)
 	}
+	if _, mediaType, err := decodeVCardPhoto(base64.StdEncoding.EncodeToString([]byte("GIF89a\x01\x00\x01\x00")), "bob@example.test"); err != nil || mediaType != "image/gif" {
+		t.Errorf("GIF = %q, %v", mediaType, err)
+	}
 	if _, _, err := decodeVCardPhoto(base64.StdEncoding.EncodeToString([]byte("<svg/>")), "bob@example.test"); err == nil {
-		t.Error("a photo that isn't a PNG or JPEG was let through")
+		t.Error("a photo that isn't a PNG, JPEG or GIF was let through")
 	}
 }

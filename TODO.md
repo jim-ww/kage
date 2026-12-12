@@ -39,7 +39,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - actions other than join (message with a body, subscribe, ...) aren't acted on: the address is used, the rest ignored
 - 0153 not done:
   - our presence doesn't carry our photo's hash (vcard-temp:x:update)
-  - GIF photos aren't shown
   - room participants' vCard photos, and rooms' own (XEP-0486), aren't fetched
 - 0191 not done:
   - a message refused because we blocked its recipient shows "not acceptable", not that they're blocked (mellium's stanza.Error drops the <blocked/> condition)

@@ -284,7 +284,7 @@ func setVCardValue(n vcardNode, in, value string) (vcardNode, error) {
 
 // FetchVCardPhoto is peer's vCard photo (XEP-0153 §3.1), nil if it has
 // none. The image's own bytes say what type it is, whatever its TYPE says
-// (§5): a PNG or JPEG, else it's none kage shows.
+// (§5): a PNG, JPEG or GIF, else it's none kage shows.
 func (c *Client) FetchVCardPhoto(ctx context.Context, peer jid.JID) (data []byte, mediaType string, err error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
@@ -318,7 +318,7 @@ func decodeVCardPhoto(binval, from string) ([]byte, string, error) {
 	}
 	mediaType := http.DetectContentType(data)
 	switch mediaType {
-	case "image/png", "image/jpeg":
+	case "image/png", "image/jpeg", "image/gif":
 		return data, mediaType, nil
 	}
 	return nil, "", fmt.Errorf("%s's vCard photo is %s, not an image kage shows", from, mediaType)

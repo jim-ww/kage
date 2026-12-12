@@ -62,7 +62,7 @@ func TestAvatarExt(t *testing.T) {
 		{" image/jpeg ", ".jpg", true},
 		{"image/jpg", ".jpg", true},
 		{"", ".png", true}, // unset in the wild; the decoder sniffs anyway
-		{"image/gif", "", false},
+		{"image/gif", ".gif", true},
 		{"image/webp", "", false},
 		{"text/html", "", false},
 	}
@@ -186,7 +186,7 @@ func TestRemoveCachedAvatar(t *testing.T) {
 
 func TestStoreAvatarRejectsUnsupportedType(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	if err := storeAvatar("me@example.com", []byte("gif bytes"), "image/gif"); err == nil {
+	if err := storeAvatar("me@example.com", []byte("webp bytes"), "image/webp"); err == nil {
 		t.Error("storeAvatar accepted an unsupported media type")
 	}
 }

@@ -300,7 +300,7 @@ func LoadAvatarDir(dir string) (int, error) {
 			continue
 		}
 		switch strings.ToLower(filepath.Ext(e.Name())) {
-		case ".png", ".jpg", ".jpeg":
+		case ".png", ".jpg", ".jpeg", ".gif":
 		default:
 			continue
 		}
