@@ -13,25 +13,31 @@ import (
 )
 
 // iceDiscoveryTimeout bounds asking the account's server for its STUN/TURN
-// services as a call is set up; a call without them still tries every
-// other route.
+// services as a call or a file's connection is set up; one without them
+// still tries every other route.
 const iceDiscoveryTimeout = 5 * time.Second
 
-// iceServers is what a call gathers its candidates through: the servers
-// config.toml names, then the STUN/TURN services the account's server
-// offers (XEP-0215). Asked per call, since a TURN service's credentials
-// expire.
+// iceServers is what a call gathers its candidates through (see
+// iceServersOf).
 func (c *callSession) iceServers(ctx context.Context) []webrtc.ICEServer {
+	return iceServersOf(ctx, c.client, "call", c.sid)
+}
+
+// iceServersOf is what a peer connection of session sid, a call or a
+// file's (what), gathers its candidates through: the servers config.toml
+// names, then the STUN/TURN services client's server offers (XEP-0215).
+// Asked per session, since a TURN service's credentials expire.
+func iceServersOf(ctx context.Context, client *xmpp.Client, what, sid string) []webrtc.ICEServer {
 	servers := iceServersFromConfig(configuredICEServers())
 	ctx, cancel := context.WithTimeout(ctx, iceDiscoveryTimeout)
 	defer cancel()
-	svcs, err := c.client.ICEServices(ctx)
+	svcs, err := client.ICEServices(ctx)
 	if err != nil {
-		slog.Info("call: no STUN/TURN services from the server", "sid", c.sid, "err", err)
+		slog.Info(what+": no STUN/TURN services from the server", "sid", sid, "err", err)
 	}
 	servers = append(servers, iceServersFromServices(svcs)...)
 	if len(servers) == 0 {
-		slog.Warn("call: no STUN/TURN servers, offering only this host's addresses", "sid", c.sid)
+		slog.Warn(what+": no STUN/TURN servers, offering only this host's addresses", "sid", sid)
 	}
 	return servers
 }
@@ -43,7 +49,7 @@ func iceServersFromConfig(servers []config.ICEServer) []webrtc.ICEServer {
 	for _, s := range servers {
 		password, err := s.ResolvePassword()
 		if err != nil {
-			slog.Warn("call: leaving out an ICE server", "url", s.URL, "err", err)
+			slog.Warn("leaving out an ICE server", "url", s.URL, "err", err)
 			continue
 		}
 		out = append(out, iceServer(s.URL, s.Username, password))
