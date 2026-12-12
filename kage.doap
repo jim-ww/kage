@@ -17,6 +17,7 @@
     <shortdesc xml:lang="en">Terminal XMPP client with OMEMO, group chats and calls</shortdesc>
     <description xml:lang="en">XMPP client for the terminal, driven by the keyboard with every action also a click away: chats encrypted with OMEMO or OpenPGP, group chats, file sharing, and voice and video calls. A background service keeps accounts connected while no window is open.</description>
     <homepage rdf:resource="https://jim-ww.github.io/kage/"/>
+    <download-page rdf:resource="https://jim-ww.github.io/kage/install.html"/>
     <schema:logo rdf:resource="https://jim-ww.github.io/kage/icon.svg"/>
     <repository>
       <GitRepository>
@@ -28,6 +29,8 @@
     <license rdf:resource="https://www.gnu.org/licenses/gpl-3.0.html"/>
     <programming-language>Go</programming-language>
     <os>Linux</os>
+    <os>macOS</os>
+    <os>Windows</os>
     <category rdf:resource="https://linkmauve.fr/ns/xmpp-doap#category-client"/>
     <category rdf:resource="https://linkmauve.fr/ns/xmpp-doap#category-terminal"/>
 
