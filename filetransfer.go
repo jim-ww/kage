@@ -81,6 +81,7 @@ type fileTransfer struct {
 	peerEnd  *xmpp.JingleReason // set once the peer terminated the session
 	canceled bool               // we cancelled it
 	failure  *xmpp.JingleReason // why it failed on our side, told the peer
+	route    string             // how the file goes, "" until known (ui.Route*)
 
 	// p2p is the data channel the file goes over, nil over an in-band
 	// bytestream. Once p2pOpen, bytes may have gone over it, so it's
@@ -227,14 +228,15 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 	}
 	name := fileName(f.Name)
 	id, err := s.db.InsertFileTransfer(ctx, storage.InsertFileTransferParams{
-		AccountJid: s.account.JID,
-		Sent:       false,
-		RosterJid:  nullString(peer),
-		IDAttr:     nullString(t.msgID),
-		FileName:   nullString(name),
-		FileSize:   sql.NullInt64{Int64: f.Size, Valid: true},
-		FileState:  nullString(t.state),
-		FileReason: nullString(t.reason),
+		AccountJid:    s.account.JID,
+		Sent:          false,
+		RosterJid:     nullString(peer),
+		IDAttr:        nullString(t.msgID),
+		FileName:      nullString(name),
+		FileSize:      sql.NullInt64{Int64: f.Size, Valid: true},
+		FileState:     nullString(t.state),
+		FileReason:    nullString(t.reason),
+		FileEncrypted: key != nil,
 	})
 	if err != nil {
 		slog.Warn("persisting file offer", "sid", t.sid, "err", err)
@@ -244,7 +246,7 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 	t.rowID = id
 	msg := ui.Message{
 		ID: t.msgID, StoreID: id, Author: s.rosterName(peer), SentAt: time.Now(),
-		File: &ui.FileTransferInfo{Name: name, Size: f.Size, State: t.state, Reason: t.reason},
+		File: &ui.FileTransferInfo{Name: name, Size: f.Size, State: t.state, Reason: t.reason, Encrypted: key != nil},
 	}
 	if keyErr != nil {
 		refuse(xmpp.ReasonSecurityError, keyErr.Error())
@@ -302,7 +304,7 @@ func (t *fileTransfer) setState(state, reason, path string) {
 	if path != "" {
 		t.path = path
 	}
-	path = t.path
+	path, route := t.path, t.route
 	t.mu.Unlock()
 	if err := t.sess.db.UpdateFileTransfer(context.Background(), storage.UpdateFileTransferParams{
 		AccountJid: t.sess.account.JID,
@@ -310,15 +312,28 @@ func (t *fileTransfer) setState(state, reason, path string) {
 		FileState:  nullString(state),
 		FilePath:   nullString(path),
 		FileReason: nullString(reason),
+		FileRoute:  nullString(route),
 	}); err != nil {
 		slog.Warn("persisting file transfer", "sid", t.sid, "err", err)
 	}
-	info := ui.FileTransferInfo{Name: t.name(), Size: t.offer.FileTransfer.File.Size, State: state, Reason: reason}
+	info := ui.FileTransferInfo{
+		Name: t.name(), Size: t.offer.FileTransfer.File.Size, State: state, Reason: reason,
+		Encrypted: t.key != nil, Route: route,
+	}
 	var attachments []string
 	if state == "received" || state == "sent" {
 		attachments = []string{path}
 	}
 	broadcast(t.srv, ui.FileTransferUpdatedMsg{AccountIdx: t.accountIdx, Chat: t.peer, ID: t.msgID, File: info, Attachments: attachments})
+}
+
+// setRoute records how the file goes, and tells every TUI.
+func (t *fileTransfer) setRoute(route string) {
+	t.mu.Lock()
+	t.route = route
+	state, reason := t.state, t.reason
+	t.mu.Unlock()
+	t.setState(state, reason, "")
 }
 
 func (t *fileTransfer) name() string { return fileName(t.offer.FileTransfer.File.Name) }
@@ -485,7 +500,7 @@ func (t *fileTransfer) accept() error {
 		}
 	}
 	t.mu.Lock()
-	t.ibb = ibb
+	t.ibb, t.route = ibb, ui.RouteInBand
 	t.done = t.client.AcceptIBB(t.remoteJID, ibb.SID, ibb.BlockSize, w)
 	t.mu.Unlock()
 	go recoverAndLog(t.sess.account.JID, "file transfer", func() { t.receive(ctx) })
@@ -780,6 +795,7 @@ func (t *fileTransfer) handleJingle(ctx context.Context, ev xmpp.JingleEvent) {
 				taken := t.ibb
 				t.mu.Unlock()
 				ibb = &taken
+				t.setRoute(ui.RouteInBand)
 			}
 		} else if ibb != nil {
 			t.mu.Lock()
@@ -855,6 +871,7 @@ func fileTransferMessage(row storage.Message, chatName string) ui.Message {
 		File: &ui.FileTransferInfo{
 			Name: row.Filename.String, Size: row.Filesize.Int64,
 			State: row.Filestate.String, Reason: row.Filereason.String,
+			Encrypted: row.Fileencrypted, Route: row.Fileroute.String,
 		},
 	}
 	if row.Sent {
@@ -989,14 +1006,15 @@ func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, ac
 		t.offer.Security = xmpp.NewOmemoSecurity(fileOfferName, key.enc)
 	}
 	id, err := s.db.InsertFileTransfer(ctx, storage.InsertFileTransferParams{
-		AccountJid: s.account.JID,
-		Sent:       true,
-		RosterJid:  nullString(to),
-		IDAttr:     nullString(t.msgID),
-		FileName:   nullString(name),
-		FileSize:   sql.NullInt64{Int64: info.Size(), Valid: true},
-		FileState:  nullString(t.state),
-		FilePath:   nullString(path),
+		AccountJid:    s.account.JID,
+		Sent:          true,
+		RosterJid:     nullString(to),
+		IDAttr:        nullString(t.msgID),
+		FileName:      nullString(name),
+		FileSize:      sql.NullInt64{Int64: info.Size(), Valid: true},
+		FileState:     nullString(t.state),
+		FilePath:      nullString(path),
+		FileEncrypted: key != nil,
 	})
 	if err != nil {
 		return "", err
@@ -1025,7 +1043,7 @@ func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, ac
 	slog.Info("file offered", "sid", sid, "to", device, "size", info.Size(), "encrypted", key != nil, "direct", t.p2p != nil)
 	broadcast(srv, ui.IncomingMessageMsg{AccountIdx: accountIdx, From: to, Message: ui.Message{
 		ID: t.msgID, StoreID: id, Author: "me", IsMe: true, SentAt: time.Now(),
-		File: &ui.FileTransferInfo{Name: name, Size: info.Size(), State: t.state},
+		File: &ui.FileTransferInfo{Name: name, Size: info.Size(), State: t.state, Encrypted: key != nil},
 	}})
 	return "", nil
 }
@@ -1125,6 +1143,7 @@ func (t *fileTransfer) send(ctx context.Context, ibb xmpp.IBBTransport) {
 		case p != nil:
 			err = t.sendP2P(ctx, p, r, t.progress("sending "+t.name(), size))
 		default:
+			t.setRoute(ui.RouteInBand)
 			err = t.client.SendIBB(ctx, t.remoteJID, ibb.SID, ibb.BlockSize, r, t.progress("sending "+t.name(), size))
 		}
 		f.Close()

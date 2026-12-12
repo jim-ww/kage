@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/crypto/aesgcm"
+	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 )
 
@@ -141,7 +142,9 @@ func (t *fileTransfer) receiveP2P(ctx context.Context, p *dataChannelPeer, w io.
 		}
 		return
 	}
-	slog.Info("file transfer: receiving over a data channel", "sid", t.sid)
+	route := p.route()
+	t.setRoute(route)
+	slog.Info("file transfer: receiving over a data channel", "sid", t.sid, "route", route)
 	done <- p.receive(ch, w, t.expectedBytes())
 }
 
@@ -162,7 +165,7 @@ func (t *fileTransfer) takeIBBReplace(ibb xmpp.IBBTransport) bool {
 		ibb.BlockSize = xmpp.IBBBlockSize
 	}
 	ibb.BlockSize = min(ibb.BlockSize, maxIBBBlockSize)
-	t.ibb = ibb
+	t.ibb, t.route = ibb, ui.RouteInBand
 	t.done = t.client.AcceptIBB(t.remoteJID, ibb.SID, ibb.BlockSize, t.w)
 	close(t.replaced)
 	go t.p2p.close()
@@ -178,7 +181,9 @@ func (t *fileTransfer) sendP2P(ctx context.Context, p *dataChannelPeer, r io.Rea
 		t.mu.Lock()
 		t.p2pOpen = true
 		t.mu.Unlock()
-		slog.Info("file transfer: sending over a data channel", "sid", t.sid)
+		route := p.route()
+		t.setRoute(route)
+		slog.Info("file transfer: sending over a data channel", "sid", t.sid, "route", route)
 		return p.send(ctx, ch, r, progress)
 	}
 	if ctx.Err() != nil {
@@ -190,6 +195,7 @@ func (t *fileTransfer) sendP2P(ctx context.Context, p *dataChannelPeer, r io.Rea
 	if err != nil {
 		return err
 	}
+	t.setRoute(ui.RouteInBand)
 	return t.client.SendIBB(ctx, t.remoteJID, ibb.SID, ibb.BlockSize, r, progress)
 }
 

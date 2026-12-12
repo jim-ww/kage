@@ -45,8 +45,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - stanzas the server hadn't acknowledged when a stream broke and couldn't be resumed aren't resent (§4)
 - 0234 not done:
   - requesting a file (§6.2), several files in one session, ranged transfers
-- encrypted p2p file transfer, plan (one commit each):
-  3. UI: say on a file's message how it went (encrypted or not; direct, relayed, in-band)
 - 0202 not done:
   - others' requests for our time aren't answered
 - 0453 not done:

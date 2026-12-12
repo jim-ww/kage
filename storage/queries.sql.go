@@ -1357,7 +1357,8 @@ INSERT INTO messages (
 	fileSize,
 	fileState,
 	filePath,
-	fileReason
+	fileReason,
+	fileEncrypted
 )
 VALUES (
 	?1,
@@ -1370,21 +1371,23 @@ VALUES (
 	?6,
 	?7,
 	?8,
-	?9
+	?9,
+	?10
 )
 RETURNING id
 `
 
 type InsertFileTransferParams struct {
-	AccountJid string         `db:"account_jid"`
-	Sent       bool           `db:"sent"`
-	RosterJid  sql.NullString `db:"roster_jid"`
-	IDAttr     sql.NullString `db:"id_attr"`
-	FileName   sql.NullString `db:"file_name"`
-	FileSize   sql.NullInt64  `db:"file_size"`
-	FileState  sql.NullString `db:"file_state"`
-	FilePath   sql.NullString `db:"file_path"`
-	FileReason sql.NullString `db:"file_reason"`
+	AccountJid    string         `db:"account_jid"`
+	Sent          bool           `db:"sent"`
+	RosterJid     sql.NullString `db:"roster_jid"`
+	IDAttr        sql.NullString `db:"id_attr"`
+	FileName      sql.NullString `db:"file_name"`
+	FileSize      sql.NullInt64  `db:"file_size"`
+	FileState     sql.NullString `db:"file_state"`
+	FilePath      sql.NullString `db:"file_path"`
+	FileReason    sql.NullString `db:"file_reason"`
+	FileEncrypted bool           `db:"file_encrypted"`
 }
 
 // A local-only row for a file sent or offered over Jingle (XEP-0234),
@@ -1400,6 +1403,7 @@ func (q *Queries) InsertFileTransfer(ctx context.Context, arg InsertFileTransfer
 		arg.FileState,
 		arg.FilePath,
 		arg.FileReason,
+		arg.FileEncrypted,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -2178,7 +2182,7 @@ func (q *Queries) ListMessageQuarterHours(ctx context.Context, arg ListMessageQu
 }
 
 const listMessagesByRoster = `-- name: ListMessagesByRoster :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2241,6 +2245,8 @@ func (q *Queries) ListMessagesByRoster(ctx context.Context, arg ListMessagesByRo
 			&i.Filestate,
 			&i.Filepath,
 			&i.Filereason,
+			&i.Fileencrypted,
+			&i.Fileroute,
 		); err != nil {
 			return nil, err
 		}
@@ -2256,7 +2262,7 @@ func (q *Queries) ListMessagesByRoster(ctx context.Context, arg ListMessagesByRo
 }
 
 const listMessagesByRosterAtOrAfter = `-- name: ListMessagesByRosterAtOrAfter :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2341,6 +2347,8 @@ func (q *Queries) ListMessagesByRosterAtOrAfter(ctx context.Context, arg ListMes
 			&i.Filestate,
 			&i.Filepath,
 			&i.Filereason,
+			&i.Fileencrypted,
+			&i.Fileroute,
 		); err != nil {
 			return nil, err
 		}
@@ -2356,7 +2364,7 @@ func (q *Queries) ListMessagesByRosterAtOrAfter(ctx context.Context, arg ListMes
 }
 
 const listMessagesByRosterBefore = `-- name: ListMessagesByRosterBefore :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2444,6 +2452,8 @@ func (q *Queries) ListMessagesByRosterBefore(ctx context.Context, arg ListMessag
 			&i.Filestate,
 			&i.Filepath,
 			&i.Filereason,
+			&i.Fileencrypted,
+			&i.Fileroute,
 		); err != nil {
 			return nil, err
 		}
@@ -3555,14 +3565,16 @@ const updateFileTransfer = `-- name: UpdateFileTransfer :exec
 UPDATE messages
 SET fileState = ?1,
 	filePath = ?2,
-	fileReason = ?3
-WHERE accountJID = ?4 AND id = ?5 AND stanzaType = 'file'
+	fileReason = ?3,
+	fileRoute = ?4
+WHERE accountJID = ?5 AND id = ?6 AND stanzaType = 'file'
 `
 
 type UpdateFileTransferParams struct {
 	FileState  sql.NullString `db:"file_state"`
 	FilePath   sql.NullString `db:"file_path"`
 	FileReason sql.NullString `db:"file_reason"`
+	FileRoute  sql.NullString `db:"file_route"`
 	AccountJid string         `db:"account_jid"`
 	ID         int64          `db:"id"`
 }
@@ -3572,6 +3584,7 @@ func (q *Queries) UpdateFileTransfer(ctx context.Context, arg UpdateFileTransfer
 		arg.FileState,
 		arg.FilePath,
 		arg.FileReason,
+		arg.FileRoute,
 		arg.AccountJid,
 		arg.ID,
 	)

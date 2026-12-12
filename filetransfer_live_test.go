@@ -8,9 +8,11 @@ import (
 	"crypto/rand"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 	omemolib "github.com/jim-ww/omemo-go"
@@ -294,15 +296,36 @@ func TestSendFileDirect(t *testing.T) {
 	wentDirect(t, sent, got, true)
 }
 
-// wentDirect checks the file went over a data channel, or didn't.
+// wentDirect checks the file went over a data channel, or didn't, and
+// that its message says so.
 func wentDirect(t *testing.T, sent, got *fileTransfer, want bool) {
 	t.Helper()
+	wantRoute := ui.RouteInBand
+	if want {
+		wantRoute = ui.RouteDirect // over loopback
+	}
 	for _, tr := range []*fileTransfer{sent, got} {
 		tr.mu.Lock()
-		direct := tr.p2pOpen
+		direct, route := tr.p2pOpen, tr.route
 		tr.mu.Unlock()
 		if direct != want {
 			t.Errorf("incoming %v: over a data channel %v, want %v", tr.incoming, direct, want)
+		}
+		if route != wantRoute {
+			t.Errorf("incoming %v: route %q, want %q", tr.incoming, route, wantRoute)
+		}
+		rows, err := tr.sess.db.ListMessagesByRoster(context.Background(), storage.ListMessagesByRosterParams{
+			AccountJid: tr.sess.account.JID, RosterJid: nullString(tr.peer), StanzaType: "file",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(rows, func(r storage.Message) bool { return r.ID == tr.rowID })
+		if i < 0 {
+			t.Fatalf("incoming %v: no stored row", tr.incoming)
+		}
+		if msg := fileTransferMessage(rows[i], ""); msg.File.Route != wantRoute || msg.File.Encrypted != (tr.key != nil) {
+			t.Errorf("incoming %v: stored as %+v", tr.incoming, *msg.File)
 		}
 	}
 }

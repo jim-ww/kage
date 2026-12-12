@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 	"github.com/pion/webrtc/v4"
 )
@@ -327,6 +328,16 @@ func (p *dataChannelPeer) receive(ch openChannel, w io.Writer, expected int64) e
 		}
 	}
 	return nil
+}
+
+// route is how the connection goes: through a TURN server if either
+// end of the candidate pair in use is a relay, else directly.
+func (p *dataChannelPeer) route() string {
+	pair, err := p.pc.SCTP().Transport().ICETransport().GetSelectedCandidatePair()
+	if err == nil && pair != nil && (pair.Local.Typ == webrtc.ICECandidateTypeRelay || pair.Remote.Typ == webrtc.ICECandidateTypeRelay) {
+		return ui.RouteRelayed
+	}
+	return ui.RouteDirect
 }
 
 // lost is the error a channel's read or write failing with err is: the

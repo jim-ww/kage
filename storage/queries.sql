@@ -145,7 +145,8 @@ INSERT INTO messages (
 	fileSize,
 	fileState,
 	filePath,
-	fileReason
+	fileReason,
+	fileEncrypted
 )
 VALUES (
 	sqlc.arg(account_jid),
@@ -158,7 +159,8 @@ VALUES (
 	sqlc.arg(file_size),
 	sqlc.arg(file_state),
 	sqlc.arg(file_path),
-	sqlc.arg(file_reason)
+	sqlc.arg(file_reason),
+	sqlc.arg(file_encrypted)
 )
 RETURNING id;
 
@@ -167,7 +169,8 @@ RETURNING id;
 UPDATE messages
 SET fileState = sqlc.arg(file_state),
 	filePath = sqlc.arg(file_path),
-	fileReason = sqlc.arg(file_reason)
+	fileReason = sqlc.arg(file_reason),
+	fileRoute = sqlc.arg(file_route)
 WHERE accountJID = sqlc.arg(account_jid) AND id = sqlc.arg(id) AND stanzaType = 'file';
 
 

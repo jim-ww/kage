@@ -100,7 +100,19 @@ type FileTransferInfo struct {
 	State string
 	// Reason is why it failed or was cancelled, if known.
 	Reason string
+	// Encrypted is set when its bytestream is end-to-end encrypted.
+	Encrypted bool
+	// Route is how it went, "" until known: RouteDirect, RouteRelayed or
+	// RouteInBand.
+	Route string
 }
+
+// A file transfer's routes.
+const (
+	RouteDirect  = "direct"  // straight between the two devices
+	RouteRelayed = "relayed" // through a TURN server
+	RouteInBand  = "in-band" // through both XMPP servers
+)
 
 // Active reports whether the transfer is still going or awaiting an
 // answer.

@@ -37,6 +37,26 @@ func TestFileOfferShownWithItsKeys(t *testing.T) {
 	}
 }
 
+// TestFileTransferSaysHowItWent: a file's line says whether it's
+// encrypted, and its route once known.
+func TestFileTransferSaysHowItWent(t *testing.T) {
+	for _, tc := range []struct {
+		file FileTransferInfo
+		want string
+	}{
+		{FileTransferInfo{Name: "a.jpg", State: "offered", Encrypted: true}, "encrypted"},
+		{FileTransferInfo{Name: "a.jpg", State: "sent", Encrypted: true, Route: RouteDirect}, "encrypted, direct"},
+		{FileTransferInfo{Name: "a.jpg", State: "received", Encrypted: true, Route: RouteRelayed}, "encrypted, relayed"},
+		{FileTransferInfo{Name: "a.jpg", State: "received", Route: RouteInBand}, "not encrypted, in-band"},
+	} {
+		file := tc.file
+		m := newTestModelWithMessages([]Message{{ID: "jingle-ft:s1", Author: "bob", File: &file}}, &fileTransferDaemon{})
+		if view := renderedChat(&m); !strings.Contains(view, tc.want) || tc.want == "encrypted" && strings.Contains(view, "not encrypted") {
+			t.Errorf("%+v: view lacks %q:\n%s", tc.file, tc.want, view)
+		}
+	}
+}
+
 // TestFileOfferAcceptedAndDeclined: open accepts a file offered, delete
 // declines it, and the menu has both.
 func TestFileOfferAcceptedAndDeclined(t *testing.T) {

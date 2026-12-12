@@ -110,7 +110,7 @@ func (m Model) fileTransferBody(msg Message) string {
 	if f.Size > 0 {
 		line += " · " + humanFileSize(f.Size)
 	}
-	line += " · " + fileTransferStatus(msg)
+	line += " · " + fileTransferStatus(msg) + " · " + fileTransferHow(*f)
 	key := func(b key.Binding) string { return caretKey(shortestKey(b)) }
 	switch {
 	case f.State == "offered" && !msg.IsMe:
@@ -150,6 +150,19 @@ func fileTransferStatus(msg Message) string {
 		status += ": " + f.Reason
 	}
 	return status
+}
+
+// fileTransferHow is how a Jingle file transfer goes: encrypted or not,
+// and its route once known.
+func fileTransferHow(f FileTransferInfo) string {
+	how := "not encrypted"
+	if f.Encrypted {
+		how = "encrypted"
+	}
+	if f.Route != "" {
+		how += ", " + f.Route
+	}
+	return how
 }
 
 // callLogText renders a call log's outcome as a short human-readable label,

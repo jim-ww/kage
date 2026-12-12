@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS messages (
 	fileState     TEXT, -- file transfer rows only: 'offered', 'receiving', 'received', 'sending', 'sent', 'declined', 'cancelled' or 'failed'
 	filePath      TEXT, -- file transfer rows only: where the file was saved to, or sent from
 	fileReason    TEXT, -- file transfer rows only: why it failed or was cancelled, if known
+	fileEncrypted BOOLEAN  NOT NULL DEFAULT FALSE, -- file transfer rows only: its bytestream is end-to-end encrypted (XEP-0391)
+	fileRoute     TEXT, -- file transfer rows only: how it went, once known: 'direct', 'relayed' (through a TURN server) or 'in-band' (through both servers)
 
 	UNIQUE (accountJID, originID, fromAttr),
 	UNIQUE (accountJID, archiveID)

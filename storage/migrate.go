@@ -66,6 +66,8 @@ var addedColumns = []struct{ table, column, decl string }{
 	{"messages", "fileState", "TEXT"},
 	{"messages", "filePath", "TEXT"},
 	{"messages", "fileReason", "TEXT"},
+	{"messages", "fileEncrypted", "BOOLEAN NOT NULL DEFAULT FALSE"},
+	{"messages", "fileRoute", "TEXT"},
 }
 
 func addColumns(ctx context.Context, db *sql.DB) error {
