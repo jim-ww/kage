@@ -18,6 +18,7 @@ var namespaceSpecs = map[string]string{
 	"http://jabber.org/protocol/chatstates":             "0085",
 	"http://jabber.org/protocol/disco#info":             "0030",
 	"http://jabber.org/protocol/disco#items":            "0030",
+	"http://jabber.org/protocol/ibb":                    "0047",
 	"http://jabber.org/protocol/muc":                    "0045",
 	"http://jabber.org/protocol/muc#admin":              "0045",
 	"http://jabber.org/protocol/muc#owner":              "0045",

@@ -87,6 +87,7 @@ type Client struct {
 	clockOffset atomic.Int64
 
 	jingleState
+	ibbState
 	peerCaps
 }
 
@@ -169,7 +170,7 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 	c.session = session
 	c.life, c.endLife = context.WithCancel(context.Background())
 	c.evCond = sync.NewCond(&c.evMu)
-	c.discoMux = newDiscoMux(c.handleJingleIQ, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush, c.handlePing)
+	c.discoMux = newDiscoMux(c.handleJingleIQ, c.handleIBB, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush, c.handlePing)
 	go c.serve()
 	go c.forwardEvents()
 

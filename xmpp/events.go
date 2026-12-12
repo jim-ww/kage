@@ -265,9 +265,9 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 	switch start.Name.Local {
 	case "iq":
 		// IQs to us, like disco#info (disco.go), and answers to the
-		// Jingle IQs we sent without waiting; answers to the rest don't get
-		// here.
-		if c.jingleReply(t, start) {
+		// Jingle IQs and bytestream blocks we sent without waiting;
+		// answers to the rest don't get here.
+		if c.jingleReply(t, start) || c.ibbReply(t, start) {
 			return
 		}
 		if err := c.discoMux.HandleXMPP(t, start); err != nil {

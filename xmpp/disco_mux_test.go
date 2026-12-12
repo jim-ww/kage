@@ -17,7 +17,7 @@ func serveMux(t *testing.T, iq string) string {
 // serveMuxAs is serveMux with c's handlers.
 func serveMuxAs(t *testing.T, c *Client, iq string) string {
 	t.Helper()
-	m := newDiscoMux(c.handleJingleIQ, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush, c.handlePing)
+	m := newDiscoMux(c.handleJingleIQ, c.handleIBB, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush, c.handlePing)
 	dec := xml.NewDecoder(strings.NewReader(iq))
 	tok, err := dec.Token()
 	if err != nil {

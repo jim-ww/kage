@@ -23,6 +23,7 @@ var specTitles = map[string]string{
 	"XEP-0004": "Data Forms",
 	"XEP-0030": "Service Discovery",
 	"XEP-0045": "Multi-User Chat",
+	"XEP-0047": "In-Band Bytestreams",
 	"XEP-0048": "Bookmarks",
 	"XEP-0049": "Private XML Storage",
 	"XEP-0054": "vcard-temp",
