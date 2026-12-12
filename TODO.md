@@ -1,4 +1,5 @@
 ## Bugs
+- groups: cannot leave
 - non-admin participants cannot leave?
 - group invite auto-accepts invitation?
 - on nixos rebuild, call hangs or something. or one of clients dies
