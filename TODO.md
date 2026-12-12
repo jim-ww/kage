@@ -12,7 +12,10 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
-- check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
+- XEP-0479 (Compliance Suites 2023) levels reached: Core Advanced Client, A/V Calling Advanced Client. Missing:
+  - IM Client: /me (0245), vcard-temp (0054)
+  - IM Advanced Client: also vCard avatars (0153/0398), stream management (0198), Jingle file transfer (0234/0261)
+  - Mobile Client: stream management (0198), client state indication (0352)
 - 0004 not done:
   - a room setting's <desc/> and <required/> aren't shown
   - forms sent in messages (e.g. by bots) aren't shown
