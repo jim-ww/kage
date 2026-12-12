@@ -426,9 +426,9 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 				}
 				cmd, ok := m.showFailedAttachmentPlaceholder(msg)
 				if !ok {
-					return m, m.showNotification(notification), true
+					return m, tea.Batch(m.showNotification(notification), m.offerDirectSend(msg)), true
 				}
-				return m, tea.Batch(m.showNotification(notification), cmd), true
+				return m, tea.Batch(m.showNotification(notification), cmd, m.offerDirectSend(msg)), true
 			}
 			if msg.Queued {
 				// A pending placeholder, as a queued text gets.
@@ -513,7 +513,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			if msg.Err.Error() == uploadCanceledMsg {
 				notification = uploadCanceledMsg
 			}
-			cmds = append(cmds, m.showNotification(notification))
+			cmds = append(cmds, m.showNotification(notification), m.offerDirectSend(msg))
 			if placeholder, ok := failedAttachmentPlaceholder(msg); ok && chatIdx >= 0 {
 				m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
 			}

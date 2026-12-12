@@ -165,13 +165,13 @@ func TestAvatarMenuSetGoesThroughFilePicker(t *testing.T) {
 // next attaches rather than publishing an avatar.
 func TestCancellingAvatarPickerClearsMode(t *testing.T) {
 	m := avatarMenuModel(t, &fakeAvatarPublisher{})
-	m.openFilePicker(true)
+	m.openFilePicker(pickAvatar)
 
 	next := updated(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
 	if pickerOpen(next) {
 		t.Error("esc left the avatar picker open")
 	}
-	next.openFilePicker(false)
+	next.openFilePicker(pickAttach)
 	if modalTitle(next) != "Attach file" {
 		t.Errorf("the next picker opened as %q, want Attach file", modalTitle(next))
 	}

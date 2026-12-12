@@ -1611,6 +1611,9 @@ func (a *adapter) UploadFile(accountIdx int, to, path, text string, opts ui.Send
 		if errors.Is(uploadCtx.Err(), context.Canceled) {
 			err = errUploadCanceled
 		}
+		// It can still go to them directly (filetransfer.go).
+		result.DirectPossible = errors.Is(err, xmpp.ErrUploadUnavailable) && !s.isRoom(to) && !s.isRoomPrivate(to) &&
+			s.fileTransferDevice(ctx, client, to) != ""
 		return result, err
 	}
 	result.URL = url

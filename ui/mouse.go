@@ -697,7 +697,7 @@ func (m Model) handleLeftClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		if m.currentChatIndex() < 0 {
 			return m, m.showNotification("no chat selected")
 		}
-		return m, m.openFilePicker(false)
+		return m, m.openFilePicker(pickAttach)
 	}
 
 	if z := m.zone.Get(zoneInputTextarea); !z.IsZero() && z.InBounds(msg) {

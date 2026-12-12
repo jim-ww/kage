@@ -78,7 +78,7 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 		return "", err
 	}
 	if maxSize > 0 && size > maxSize {
-		return "", fmt.Errorf("%q is larger than the upload service's limit of %d bytes", name, maxSize)
+		return "", fmt.Errorf("%w: %q is larger than the upload service's limit of %d bytes", ErrUploadUnavailable, name, maxSize)
 	}
 	contentType := mime.TypeByExtension(filepath.Ext(name))
 	slot, err := upload.GetSlot(discoveryCtx, upload.File{
@@ -224,8 +224,12 @@ func (c *Client) discoverUploadService(ctx context.Context) (jid.JID, int64, err
 			return item.JID, uploadMaxSize(info), nil
 		}
 	}
-	return jid.JID{}, 0, fmt.Errorf("no XEP-0363 HTTP upload service advertised by %s", root)
+	return jid.JID{}, 0, fmt.Errorf("%w: no XEP-0363 HTTP upload service advertised by %s", ErrUploadUnavailable, root)
 }
+
+// ErrUploadUnavailable is why a file can't be uploaded at all: the server
+// has no upload service, or the file is over its limit.
+var ErrUploadUnavailable = errors.New("the server doesn't take this file")
 
 func supportsUpload(info disco.Info) bool {
 	for _, feature := range info.Features {

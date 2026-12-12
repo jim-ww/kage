@@ -22,6 +22,8 @@ In an encrypted chat, OMEMO or GPG alike, kage encrypts the file before uploadin
 
 In a chat without encryption, the file is uploaded as it is, and anyone who gets hold of the link can download it.
 
+A file can also go straight to a contact, without being uploaded: the chat menu's *Send a file directly*, or the answer to kage asking when your server won't take a file. It's sent through both your servers, to one of their devices online, and only once they accept it. Nothing is stored on a server, but the servers can read it as it passes: it isn't end-to-end encrypted, which kage says before sending it from an encrypted chat. A file sent to you this way shows in the chat, waiting: [`ctrl+o`](https://jim-ww.github.io/kage/keys.html.md#open) accepts it and saves it into your downloads directory, [`ctrl+shift+d`](https://jim-ww.github.io/kage/keys.html.md#delete) declines it, or cancels it while it comes.
+
 Pictures and videos people send are downloaded as they arrive and previewed in the chat; [`ctrl+o`](https://jim-ww.github.io/kage/keys.html.md#open) opens a message's attachments and links, and [`ctrl+s`](https://jim-ww.github.io/kage/keys.html.md#save) saves them. [[media]](https://jim-ww.github.io/kage/config.html.md#media) sets how large a file kage downloads by itself, or turns that off.
 
 ## Searching

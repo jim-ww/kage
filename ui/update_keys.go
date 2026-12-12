@@ -138,7 +138,7 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 				cmds = append(cmds, m.showNotification("no chat selected"))
 				return m, tea.Batch(cmds...), true
 			}
-			return m, m.openFilePicker(false), true
+			return m, m.openFilePicker(pickAttach), true
 		}
 
 	case matchesKey(msg, m.keys.PasteImage):

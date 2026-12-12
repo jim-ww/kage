@@ -126,7 +126,7 @@ func TestFilePickerReceivesAsyncDirectoryRead(t *testing.T) {
 	m := newTestModel(nil)
 	m.filePicker.CurrentDirectory = dir
 	m.filePicker.SetHeight(8)
-	m.openFilePicker(false)
+	m.openFilePicker(pickAttach)
 	cmd := m.filePicker.Init()
 	next, _ := m.Update(cmd())
 	m = next.(Model)
@@ -159,7 +159,7 @@ func TestFilePickerEnterStagesAttachmentWithoutUploading(t *testing.T) {
 	}
 	m.filePicker.CurrentDirectory = dir
 	m.filePicker.SetHeight(8)
-	m.openFilePicker(false)
+	m.openFilePicker(pickAttach)
 	next, _ := m.Update(m.filePicker.Init()())
 	m = next.(Model)
 
@@ -222,7 +222,7 @@ func TestFilePickerPopupShrinksWhenAttachmentsRowAppears(t *testing.T) {
 		_ = cmd()
 	}
 	m.filePicker.CurrentDirectory = dir
-	m.openFilePicker(false)
+	m.openFilePicker(pickAttach)
 	next, _ := m.Update(m.filePicker.Init()())
 	m = next.(Model)
 

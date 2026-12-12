@@ -107,6 +107,11 @@ func (c *ipcClient) FileTransferAction(accountIdx int, chat, id string, action u
 	return err
 }
 
+func (c *ipcClient) SendFileDirect(accountIdx int, to, path string) error {
+	_, err := do(c.conn, sendFileDirectReq{AccountIdx: accountIdx, To: to, Path: path})
+	return err
+}
+
 func (c *ipcClient) PurgeMessage(accountIdx int, to, id string) error {
 	_, err := do(c.conn, purgeMessageReq{AccountIdx: accountIdx, To: to, ID: id})
 	return err

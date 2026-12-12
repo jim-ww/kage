@@ -109,6 +109,7 @@ func init() {
 	handle(deleteQueuedReq{})
 	handle(purgeMessageReq{})
 	handle(fileTransferActionReq{})
+	handle(sendFileDirectReq{})
 	handle(setTypingReq{})
 	handle(sendFileReq{})
 	handle(uploadFileReq{})
@@ -273,6 +274,15 @@ func (c fileTransferActionReq) run(d *daemonServer, _ ipc.ClientID) (none, error
 	return none{}, d.a.FileTransferAction(c.AccountIdx, c.Chat, c.ID, c.Action)
 }
 
+type sendFileDirectReq struct {
+	AccountIdx int
+	To, Path   string
+}
+
+func (c sendFileDirectReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.SendFileDirect(c.AccountIdx, c.To, c.Path)
+}
+
 type deleteQueuedReq struct {
 	AccountIdx int
 	LocalID    string
@@ -320,7 +330,13 @@ type uploadFileReq struct {
 }
 
 func (c uploadFileReq) run(d *daemonServer, _ ipc.ClientID) (ui.FileUploadResultMsg, error) {
-	return d.a.UploadFile(c.AccountIdx, c.To, c.Path, c.Text, c.Opts)
+	res, err := d.a.UploadFile(c.AccountIdx, c.To, c.Path, c.Text, c.Opts)
+	if err != nil && res.DirectPossible {
+		// The result says what else can be done.
+		res.Err = wireError(err.Error())
+		return res, nil
+	}
+	return res, err
 }
 
 type cancelUploadReq struct{ Path string }

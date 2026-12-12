@@ -176,14 +176,28 @@ func (b *filePickerBody) Hints() []modal.Hint {
 	}
 }
 
-// openFilePicker opens the file picker: to attach files to the message
-// being written (staged, the picker staying open for more), or with avatar
-// set, to pick the account's avatar (shown in a preview first, see
-// startAvatarPreview).
-func (m *Model) openFilePicker(avatar bool) tea.Cmd {
+// pickPurpose is what a file picked in the file picker is for.
+type pickPurpose int
+
+const (
+	// pickAttach attaches it to the message being written (staged, the
+	// picker staying open for more).
+	pickAttach pickPurpose = iota
+	// pickAvatar makes it the account's avatar, shown in a preview first
+	// (see startAvatarPreview).
+	pickAvatar
+	// pickDirect sends it directly to the chat's peer (sendFileDirect).
+	pickDirect
+)
+
+// openFilePicker opens the file picker, for purpose.
+func (m *Model) openFilePicker(purpose pickPurpose) tea.Cmd {
 	title := "Attach file"
-	if avatar {
+	switch purpose {
+	case pickAvatar:
 		title = "Choose an avatar"
+	case pickDirect:
+		title = "Send a file directly"
 	}
 	body := &filePickerBody{picker: m.filePicker, keys: m.keys, colors: m.styles.colors, lastRow: -1}
 	cmd := m.openModal(&modal.Modal[*Model]{
@@ -193,8 +207,12 @@ func (m *Model) openFilePicker(avatar bool) tea.Cmd {
 		OnAct: func(m *Model, v any) tea.Cmd {
 			switch v := v.(type) {
 			case filePicked:
-				if avatar {
+				switch purpose {
+				case pickAvatar:
 					return m.startAvatarPreview(m.currentAccount, string(v))
+				case pickDirect:
+					m.modals.Remove(filePickerModalID)
+					return m.confirmSendFileDirect([]string{string(v)}, "", nil)
 				}
 				// Staged, not uploaded: nothing touches the network until
 				// the message is sent (see sendCurrentInput/startAttachedSend).

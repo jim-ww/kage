@@ -24,7 +24,7 @@ func (m *Model) openAvatarMenu() tea.Cmd {
 		{label: "Set from file…", run: func(m *Model) tea.Cmd {
 			// The file picker already used for attachments, rather than
 			// a second one.
-			return m.openFilePicker(true)
+			return m.openFilePicker(pickAvatar)
 		}},
 		{label: "Remove avatar", run: func(m *Model) tea.Cmd {
 			return m.removeOwnAvatarCmd(accountIdx)

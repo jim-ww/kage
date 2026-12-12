@@ -219,6 +219,7 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 		{label: mute, key: 'm', run: (*Model).actionToggleMuteChat},
 		{label: "Encryption", key: 'e', run: (*Model).actionOpenEncryptionMenu},
 		{label: "OMEMO devices", key: 'd', run: (*Model).actionChatDevices},
+		{label: "Send a file directly", key: 'f', run: (*Model).actionSendFileDirect},
 	}...)
 	if m.useGPG {
 		items = append(items, contextMenuItem{label: "OpenPGP keys", key: 'k', run: (*Model).actionChatOpenPGPKeys})

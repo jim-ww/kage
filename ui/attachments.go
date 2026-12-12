@@ -200,6 +200,7 @@ func (m *Model) sendAttachments(to string, reply SendOptions, paths []string, re
 			if upload.Err != nil {
 				result.Err = fmt.Errorf("uploading %s: %w", filepath.Base(path), upload.Err)
 				result.FailedLocalID, result.FailedPaths = sendOpts.LocalID, paths[i:]
+				result.DirectPossible = upload.DirectPossible
 				return result
 			}
 

@@ -105,7 +105,7 @@ func writePNGFile(t *testing.T, path string, img image.Image) {
 func TestAvatarPreviewStagesWithoutPublishing(t *testing.T) {
 	pub := &fakeAvatarPublisher{}
 	m := avatarPreviewModel(t, pub)
-	m.openFilePicker(true)
+	m.openFilePicker(pickAvatar)
 
 	cmd := m.startAvatarPreview(0, writeTestPNG(t, 32))
 	if cmd == nil {
@@ -154,7 +154,7 @@ func TestAvatarPreviewLoadDecodesTheFile(t *testing.T) {
 func TestAvatarPreviewConfirmPublishes(t *testing.T) {
 	pub := &fakeAvatarPublisher{}
 	m := avatarPreviewModel(t, pub)
-	m.openFilePicker(true)
+	m.openFilePicker(pickAvatar)
 	path := writeTestPNG(t, 32)
 	cmd := m.startAvatarPreview(0, path)
 	m = updated(t, m, loadedFrom(t, cmd))
@@ -182,7 +182,7 @@ func TestAvatarPreviewConfirmPublishes(t *testing.T) {
 func TestAvatarPreviewRejectKeepsThePickerOpen(t *testing.T) {
 	pub := &fakeAvatarPublisher{}
 	m := avatarPreviewModel(t, pub)
-	m.openFilePicker(true)
+	m.openFilePicker(pickAvatar)
 	cmd := m.startAvatarPreview(0, writeTestPNG(t, 32))
 	m = updated(t, m, loadedFrom(t, cmd))
 
@@ -293,7 +293,7 @@ func TestAvatarPreviewRendersThePicture(t *testing.T) {
 // opened from.
 func TestAvatarPreviewIsWhatTheChatAreaShows(t *testing.T) {
 	m := avatarPreviewModel(t, &fakeAvatarPublisher{})
-	m.openFilePicker(true)
+	m.openFilePicker(pickAvatar)
 	cmd := m.startAvatarPreview(0, writeTestPNG(t, 32))
 	m = updated(t, m, loadedFrom(t, cmd))
 

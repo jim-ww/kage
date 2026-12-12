@@ -11,7 +11,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"mime"
 	"os"
 	"path/filepath"
 	"slices"
@@ -62,6 +64,10 @@ type fileTransfer struct {
 	peerEnd  *xmpp.JingleReason // set once the peer terminated the session
 	canceled bool               // we cancelled it
 	failure  *xmpp.JingleReason // why it failed on our side, told the peer
+
+	// ended is closed once the peer terminated the session.
+	ended   chan struct{}
+	endOnce sync.Once
 }
 
 // fileMessageID is a transfer's message ID: its session's, which outlives
@@ -117,8 +123,15 @@ func (t *fileTransfer) verdict(from string, jingle xmpp.JingleIQ) xmpp.JingleVer
 	if from != t.remoteJID {
 		return xmpp.JingleUnknownSession
 	}
-	if jingle.Action == xmpp.JingleActionSessionInitiate {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	switch jingle.Action {
+	case xmpp.JingleActionSessionInitiate:
 		return xmpp.JingleOutOfOrder
+	case xmpp.JingleActionSessionAccept:
+		if t.incoming || t.state != "offered" {
+			return xmpp.JingleOutOfOrder
+		}
 	}
 	return xmpp.JingleOK
 }
@@ -158,6 +171,7 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 		srv: srv, accountIdx: accountIdx, sess: s, client: client,
 		sid: ev.Jingle.SID, peer: peer, remoteJID: ev.From, incoming: true, offer: ct,
 		msgID: fileMessageID(ev.Jingle.SID), checksum: make(chan []xmpp.Hash, 1), state: "offered",
+		ended: make(chan struct{}),
 	}
 	name := fileName(f.Name)
 	id, err := s.db.InsertFileTransfer(ctx, storage.InsertFileTransferParams{
@@ -289,6 +303,13 @@ func (t *fileTransfer) cancel() error {
 	t.mu.Unlock()
 	if state == "offered" && t.incoming {
 		return t.decline()
+	}
+	if state == "offered" {
+		// Withdrawn before they answered.
+		t.sess.transfers.Delete(t.sid)
+		t.terminate(xmpp.ReasonCancel, "")
+		t.setState("cancelled", "", "")
+		return nil
 	}
 	if stop == nil {
 		return errors.New("that file transfer is over")
@@ -423,30 +444,7 @@ func (t *fileTransfer) receive(ctx context.Context) {
 	}
 	if err != nil {
 		os.Remove(part)
-		t.mu.Lock()
-		peerEnd, canceled, failure := t.peerEnd, t.canceled, t.failure
-		t.mu.Unlock()
-		switch {
-		case failure != nil:
-			t.terminate(failure.Condition, failure.Text)
-			t.setState("failed", failure.Text, "")
-		case canceled:
-			t.terminate(xmpp.ReasonCancel, "")
-			t.setState("cancelled", "", "")
-		case peerEnd != nil:
-			state, reason := "failed", terminateReason(peerEnd)
-			if peerEnd.Condition == xmpp.ReasonCancel {
-				state, reason = "cancelled", ""
-			}
-			t.setState(state, reason, "")
-		default:
-			cond := xmpp.ReasonFailedTransport
-			if errors.Is(err, errFileCorrupted) {
-				cond = xmpp.ReasonMediaError
-			}
-			t.terminate(cond, err.Error())
-			t.setState("failed", err.Error(), "")
-		}
+		t.settleFailure(err)
 		slog.Info("file not received", "sid", t.sid, "err", err)
 		return
 	}
@@ -467,6 +465,45 @@ func (t *fileTransfer) receive(ctx context.Context) {
 }
 
 var errFileCorrupted = errors.New("the file arrived damaged")
+
+// settleFailure ends a transfer err stopped: as we failed it, cancelled
+// it, or the peer ended it, whichever came first.
+func (t *fileTransfer) settleFailure(err error) {
+	t.mu.Lock()
+	peerEnd, canceled, failure := t.peerEnd, t.canceled, t.failure
+	t.mu.Unlock()
+	switch {
+	case failure != nil:
+		t.terminate(failure.Condition, failure.Text)
+		t.setState("failed", failure.Text, "")
+	case canceled:
+		t.terminate(xmpp.ReasonCancel, "")
+		t.setState("cancelled", "", "")
+	case peerEnd != nil:
+		t.setState(peerEndState(peerEnd))
+	default:
+		cond := xmpp.ReasonFailedTransport
+		if errors.Is(err, errFileCorrupted) {
+			cond = xmpp.ReasonMediaError
+		}
+		t.terminate(cond, err.Error())
+		t.setState("failed", err.Error(), "")
+	}
+}
+
+// peerEndState is the state, reason and path a transfer the peer
+// terminated with reason is left in.
+func peerEndState(reason *xmpp.JingleReason) (state, text, path string) {
+	switch reason.Condition {
+	case xmpp.ReasonCancel:
+		return "cancelled", "", ""
+	case xmpp.ReasonDecline:
+		return "declined", "", ""
+	case xmpp.ReasonMediaError:
+		return "failed", errFileCorrupted.Error(), ""
+	}
+	return "failed", terminateReason(reason), ""
+}
 
 // verify checks what arrived is the file offered: its size, and its hash
 // when the sender gave one, in the offer or a <checksum/> after it.
@@ -543,15 +580,23 @@ func (t *fileTransfer) handleJingle(ctx context.Context, ev xmpp.JingleEvent) {
 		t.peerEnd = reason
 		state, stop := t.state, t.stop
 		t.mu.Unlock()
+		t.endOnce.Do(func() { close(t.ended) })
 		if stop != nil {
 			stop()
 			return
 		}
 		t.sess.transfers.Delete(t.sid)
-		if state == "offered" {
+		switch {
+		case state != "offered":
+		case t.incoming:
 			// They withdrew it before it was answered.
 			t.setState("cancelled", "", "")
+		default:
+			t.setState(peerEndState(reason))
 		}
+
+	case xmpp.JingleActionSessionAccept:
+		t.startSending(ev.Jingle)
 
 	case xmpp.JingleActionTransportAccept:
 		// Our transport-replace, accepted: the session can be now.
@@ -569,9 +614,22 @@ func (t *fileTransfer) handleJingle(ctx context.Context, ev xmpp.JingleEvent) {
 		t.failWith(xmpp.ReasonUnsupportedTransports, "the sender can't send it through the server")
 
 	case xmpp.JingleActionTransportReplace:
-		// Only to an in-band bytestream, which is what we're on already.
-		if err := t.client.SendTransportReject(ctx, t.remoteJID, t.sid); err != nil {
-			slog.Warn("rejecting transport-replace", "sid", t.sid, "err", err)
+		// To another in-band bytestream, before ours is opened, is fine;
+		// anything else isn't.
+		t.mu.Lock()
+		ok := !t.incoming && t.state == "offered" && len(ev.Jingle.Contents) == 1 && ev.Jingle.Contents[0].IBB != nil
+		if ok {
+			t.ibb = *ev.Jingle.Contents[0].IBB
+		}
+		t.mu.Unlock()
+		var err error
+		if ok {
+			err = t.client.SendTransportAccept(ctx, t.remoteJID, t.sid, xmpp.JingleContent{Creator: t.offer.Creator, Name: t.offer.Name, IBB: ev.Jingle.Contents[0].IBB})
+		} else {
+			err = t.client.SendTransportReject(ctx, t.remoteJID, t.sid)
+		}
+		if err != nil {
+			slog.Warn("answering transport-replace", "sid", t.sid, "err", err)
 		}
 
 	case xmpp.JingleActionSessionInfo:
@@ -636,4 +694,188 @@ func fileTransferMessage(row storage.Message, chatName string) ui.Message {
 		msg.Attachments = []string{row.Filepath.String}
 	}
 	return msg
+}
+
+// fileOfferName is the content name of a file we offer.
+const fileOfferName = "a-file-offer"
+
+// receivesFiles is whether features cover taking a file over Jingle as
+// kage sends it.
+func receivesFiles(features []string) bool {
+	for _, f := range []string{"urn:xmpp:jingle:1", xmpp.JingleFileTransferFeature, xmpp.JingleIBBFeature} {
+		if !slices.Contains(features, f) {
+			return false
+		}
+	}
+	return true
+}
+
+// fileTransferDevice is the full JID of peer's first online device that
+// takes files over Jingle, "" if none does.
+func (s *accountSession) fileTransferDevice(ctx context.Context, client *xmpp.Client, peer string) string {
+	ctx, cancel := context.WithTimeout(ctx, featuresTimeout)
+	defer cancel()
+	for _, res := range s.onlineResources(peer) {
+		full := peer + "/" + res
+		features, err := client.Features(ctx, full)
+		if err != nil {
+			slog.Debug("asking a device its features", "jid", full, "err", err)
+			continue
+		}
+		if receivesFiles(features) {
+			return full
+		}
+	}
+	return ""
+}
+
+// errNoFileDevice is why a file can't be sent directly.
+var errNoFileDevice = errors.New("none of their devices online takes files sent directly")
+
+// SendFileDirect offers path to "to" over Jingle, sent through the servers
+// once they accept it; its message in the chat follows the transfer.
+func (a *adapter) SendFileDirect(accountIdx int, to, path string) error {
+	s, client, err := a.online(accountIdx)
+	if err != nil {
+		return err
+	}
+	return s.sendFileDirect(context.Background(), a.srv, accountIdx, client, to, path)
+}
+
+func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, to, path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a regular file", filepath.Base(path))
+	}
+	device := s.fileTransferDevice(ctx, client, to)
+	if device == "" {
+		return errNoFileDevice
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	h := xmpp.NewFileHash()
+	_, err = io.Copy(h, f)
+	f.Close()
+	if err != nil {
+		return err
+	}
+
+	name := filepath.Base(path)
+	mediaType := mime.TypeByExtension(filepath.Ext(name))
+	if i := strings.IndexByte(mediaType, ';'); i >= 0 {
+		mediaType = mediaType[:i]
+	}
+	sid := newTransferSID()
+	t := &fileTransfer{
+		srv: srv, accountIdx: accountIdx, sess: s, client: client,
+		sid: sid, peer: to, remoteJID: device, msgID: fileMessageID(sid),
+		offer: xmpp.JingleContent{
+			Creator: "initiator", Name: fileOfferName, Senders: "initiator",
+			FileTransfer: &xmpp.FileTransferDescription{File: xmpp.JingleFile{
+				Date:      info.ModTime().UTC().Format(time.RFC3339),
+				MediaType: mediaType,
+				Name:      name,
+				Size:      info.Size(),
+				Hashes:    []xmpp.Hash{xmpp.FileHash(h)},
+			}},
+		},
+		checksum: make(chan []xmpp.Hash, 1), ended: make(chan struct{}),
+		state: "offered", path: path,
+		ibb: xmpp.IBBTransport{BlockSize: xmpp.IBBBlockSize, SID: newTransferSID()},
+	}
+	id, err := s.db.InsertFileTransfer(ctx, storage.InsertFileTransferParams{
+		AccountJid: s.account.JID,
+		Sent:       true,
+		RosterJid:  nullString(to),
+		IDAttr:     nullString(t.msgID),
+		FileName:   nullString(name),
+		FileSize:   sql.NullInt64{Int64: info.Size(), Valid: true},
+		FileState:  nullString(t.state),
+		FilePath:   nullString(path),
+	})
+	if err != nil {
+		return err
+	}
+	t.rowID = id
+	s.transfers.Store(sid, t)
+
+	offer := t.offer
+	ibb := t.ibb
+	offer.IBB = &ibb
+	if err := client.SendSessionInitiate(ctx, device, xmpp.JingleIQ{SID: sid, Contents: []xmpp.JingleContent{offer}}); err != nil {
+		s.transfers.Delete(sid)
+		t.setState("failed", err.Error(), "")
+		return err
+	}
+	slog.Info("file offered", "sid", sid, "to", device, "size", info.Size())
+	broadcast(srv, ui.IncomingMessageMsg{AccountIdx: accountIdx, From: to, Message: ui.Message{
+		ID: t.msgID, StoreID: id, Author: "me", IsMe: true, SentAt: time.Now(),
+		File: &ui.FileTransferInfo{Name: name, Size: info.Size(), State: t.state},
+	}})
+	return nil
+}
+
+// sentWait is how long a file sent waits for the receiver to end the
+// session, as it should once the file is whole (XEP-0234 §6.6), before
+// ending it itself.
+const sentWait = 30 * time.Second
+
+// startSending sends the file once the peer accepted it.
+func (t *fileTransfer) startSending(accept xmpp.JingleIQ) {
+	var ibb xmpp.IBBTransport
+	t.mu.Lock()
+	ibb = t.ibb
+	if len(accept.Contents) == 1 && accept.Contents[0].IBB != nil {
+		if b := accept.Contents[0].IBB.BlockSize; b > 0 && b < ibb.BlockSize {
+			ibb.BlockSize = b
+		}
+		if sid := accept.Contents[0].IBB.SID; sid != "" {
+			ibb.SID = sid
+		}
+	}
+	t.ibb = ibb
+	ctx, stop := context.WithCancel(context.Background())
+	t.stop = stop
+	t.mu.Unlock()
+	t.setState("sending", "", "")
+	go recoverAndLog(t.sess.account.JID, "file transfer", func() { t.send(ctx, ibb) })
+}
+
+// send sends the file over ibb, and settles the transfer.
+func (t *fileTransfer) send(ctx context.Context, ibb xmpp.IBBTransport) {
+	defer broadcast(t.srv, ui.FileTransferDoneMsg{ID: t.msgID})
+	defer t.sess.transfers.Delete(t.sid)
+	f, err := os.Open(t.destPath())
+	if err == nil {
+		err = t.client.SendIBB(ctx, t.remoteJID, ibb.SID, ibb.BlockSize, f, t.progress("sending "+t.name(), t.offer.FileTransfer.File.Size))
+		f.Close()
+	}
+	if err == nil {
+		select {
+		case <-t.ended:
+		case <-time.After(sentWait):
+			t.terminate(xmpp.ReasonSuccess, "")
+		}
+	}
+	t.mu.Lock()
+	peerEnd := t.peerEnd
+	t.mu.Unlock()
+	if peerEnd != nil && peerEnd.Condition == xmpp.ReasonSuccess {
+		// Theirs whole, even if the last acknowledgements didn't make it.
+		err = nil
+	} else if err == nil && peerEnd != nil {
+		err = errors.New(terminateReason(peerEnd))
+	}
+	if err != nil {
+		slog.Info("file not sent", "sid", t.sid, "err", err)
+		t.settleFailure(err)
+		return
+	}
+	slog.Info("file sent", "sid", t.sid)
+	t.setState("sent", "", "")
 }

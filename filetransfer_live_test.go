@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 )
 
@@ -208,4 +209,118 @@ func TestCancelFileOffered(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.waitState(tr, "cancelled")
+}
+
+// waitTransfer waits for s to have transfer sid on offer to it.
+func waitTransfer(t *testing.T, s *accountSession, sid string) *fileTransfer {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if tr := s.transfer(sid); tr != nil {
+			return tr
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no file on offer")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// directSendTest is alice's daemon sending bob's a file.
+func directSendTest(t *testing.T) (ctx context.Context, alice, bob *accountSession, path string, data []byte) {
+	t.Setenv("XDG_DOWNLOAD_DIR", t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	t.Cleanup(cancel)
+	alice = newCallTestSession(t, ctx, "alice@localhost", "alicepw")
+	bob = newCallTestSession(t, ctx, "bob@localhost", "bobpw")
+	go listen(ctx, nil, 0, alice)
+	go listen(ctx, nil, 0, bob)
+	bobJID := bob.client.Load().FullJID()
+	alice.setRosterPresence("bob@localhost", bobJID[len("bob@localhost/"):], ui.PresenceOnline)
+	data = make([]byte, 30*xmpp.IBBBlockSize+5)
+	rand.Read(data)
+	path = filepath.Join(t.TempDir(), "notes.txt")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return ctx, alice, bob, path, data
+}
+
+// onlyTransfer is s's one transfer.
+func onlyTransfer(t *testing.T, s *accountSession) *fileTransfer {
+	t.Helper()
+	var found *fileTransfer
+	s.transfers.Range(func(_, v any) bool {
+		found = v.(*fileTransfer)
+		return false
+	})
+	if found == nil {
+		t.Fatal("no transfer")
+	}
+	return found
+}
+
+// TestSendFileDirect: a file one kage sends another directly arrives
+// whole, and both sides end up done with it.
+func TestSendFileDirect(t *testing.T) {
+	ctx, alice, bob, path, data := directSendTest(t)
+	if err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path); err != nil {
+		t.Fatal(err)
+	}
+	sent := onlyTransfer(t, alice)
+	got := waitTransfer(t, bob, sent.sid)
+	if got.offer.FileTransfer.File.MediaType != "text/plain" || got.offer.FileTransfer.File.Size != int64(len(data)) {
+		t.Errorf("offered %+v", got.offer.FileTransfer.File)
+	}
+	if err := got.accept(); err != nil {
+		t.Fatal(err)
+	}
+	f := &fileOfferTest{t: t}
+	f.waitState(got, "received")
+	f.waitState(sent, "sent")
+	saved, err := os.ReadFile(got.destPath())
+	if err != nil || !bytes.Equal(saved, data) {
+		t.Fatalf("saved %d bytes, %v", len(saved), err)
+	}
+}
+
+// TestSendFileDirectDeclined: a file declined shows as declined to its
+// sender, and one withdrawn as cancelled to its receiver.
+func TestSendFileDirectDeclined(t *testing.T) {
+	ctx, alice, bob, path, _ := directSendTest(t)
+	f := &fileOfferTest{t: t}
+	if err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path); err != nil {
+		t.Fatal(err)
+	}
+	sent := onlyTransfer(t, alice)
+	if err := waitTransfer(t, bob, sent.sid).decline(); err != nil {
+		t.Fatal(err)
+	}
+	f.waitState(sent, "declined")
+
+	if err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path); err != nil {
+		t.Fatal(err)
+	}
+	sent = onlyTransfer(t, alice)
+	got := waitTransfer(t, bob, sent.sid)
+	if err := sent.cancel(); err != nil {
+		t.Fatal(err)
+	}
+	f.waitState(got, "cancelled")
+	f.waitState(sent, "cancelled")
+}
+
+// TestSendFileDirectNoDevice: with no device of theirs taking files
+// directly, nothing is sent.
+func TestSendFileDirectNoDevice(t *testing.T) {
+	ctx, alice, _, path, _ := directSendTest(t)
+	alice.setRosterPresence("bob@localhost", "nowhere", ui.PresenceOnline)
+	alice.mutateRoster(func(entries map[string]rosterEntry) {
+		e := entries["bob@localhost"]
+		e.Resources = nil
+		entries["bob@localhost"] = e
+	})
+	if err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path); err != errNoFileDevice {
+		t.Errorf("err = %v, want %v", err, errNoFileDevice)
+	}
 }

@@ -305,6 +305,9 @@ type FileUploadResultMsg struct {
 	URL      string
 	Queued   bool // true: account was offline, upload+send was queued instead of attempted - URL/Err are both zero
 	Err      error
+	// DirectPossible is set when the server won't take the file but the
+	// chat's peer can take it sent directly (SendFileDirect).
+	DirectPossible bool
 }
 
 // ComposedSendResultMsg reports startAttachedSend's result. Messages is every
@@ -329,6 +332,9 @@ type ComposedSendResultMsg struct {
 	// as a retryable failed placeholder.
 	FailedLocalID string
 	FailedPaths   []string
+	// DirectPossible is set when the server wouldn't take the first of
+	// FailedPaths, but the peer can take them sent directly.
+	DirectPossible bool
 
 	Err error
 }

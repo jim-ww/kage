@@ -47,7 +47,7 @@ func TestFilePickerRowsFitSmallTerminal(t *testing.T) {
 			}
 			m := newMouseSweepBenchModel(30, 150)
 			m.filePicker.CurrentDirectory = dir
-			m.openFilePicker(false)
+			m.openFilePicker(pickAttach)
 			next, _ := m.Update(m.filePicker.Init()())
 			next, _ = next.(Model).Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
 			m = next.(Model)

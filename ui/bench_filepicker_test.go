@@ -24,7 +24,7 @@ func newFilePickerBenchModel(b testing.TB, nFiles int) Model {
 	}
 	m := newMouseSweepBenchModel(30, 150)
 	m.filePicker.CurrentDirectory = dir
-	m.openFilePicker(false)
+	m.openFilePicker(pickAttach)
 	next, _ := m.Update(m.filePicker.Init()())
 	return next.(Model)
 }

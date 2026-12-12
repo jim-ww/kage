@@ -12,8 +12,7 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
-- XEP-0479 (Compliance Suites 2023) levels reached: Core Advanced Client, IM Client, Mobile Client, A/V Calling Advanced Client. Missing:
-  - IM Advanced Client: Jingle file transfer (0234/0261)
+- XEP-0479 (Compliance Suites 2023) levels reached: Core Advanced Client, IM Advanced Client, Mobile Client, A/V Calling Advanced Client
 - 0004 not done:
   - a room setting's <desc/> and <required/> aren't shown
   - forms sent in messages (e.g. by bots) aren't shown
@@ -45,7 +44,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - 0198 not done:
   - stanzas the server hadn't acknowledged when a stream broke and couldn't be resumed aren't resent (§4)
 - 0234 not done:
-  - sending files
   - requesting a file (§6.2), several files in one session, ranged transfers, encrypted transfers (XEP-0391)
 - 0202 not done:
   - others' requests for our time aren't answered
