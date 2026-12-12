@@ -210,7 +210,8 @@
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0202.html"/>
         <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. Asks our server for its time; doesn't answer.</xmpp:note>
+        <xmpp:version>2.0</xmpp:version>
+        <xmpp:note>Asks our server for its time on connecting, so messages kage dates sort with the ones the server stamps. Doesn't answer others asking for ours, which would give away our time zone.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
