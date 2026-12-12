@@ -88,6 +88,7 @@ var namespaceSpecs = map[string]string{
 	"urn:xmpp:time":                             "0202",
 	"urn:xmpp:csi:0":                            "0352",
 	"urn:xmpp:ping":                             "0199",
+	"urn:xmpp:sm:3":                             "0198",
 }
 
 // namespacelessSpecs are what kage.doap lists that no namespace in kage's

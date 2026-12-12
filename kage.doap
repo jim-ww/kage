@@ -222,7 +222,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0198.html"/>
-        <xmpp:status>planned</xmpp:status>
+        <xmpp:status>partial</xmpp:status>
+        <xmpp:version>1.6.3</xmpp:version>
+        <xmpp:note>Stanzas are acknowledged both ways. Streams aren't resumed, and what the server hadn't acknowledged when a stream broke isn't resent.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

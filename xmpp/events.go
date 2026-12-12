@@ -256,6 +256,12 @@ func (c *Client) pubsubFrom(from jid.JID) string {
 }
 
 func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElement) {
+	if start.Name.Space == smNS {
+		if c.sm != nil {
+			c.handleStreamMgmt(t, start)
+		}
+		return
+	}
 	switch start.Name.Local {
 	case "iq":
 		// IQs to us, like disco#info (disco.go), and answers to the

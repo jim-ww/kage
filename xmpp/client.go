@@ -16,6 +16,7 @@ import (
 	"mellium.im/sasl"
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp"
+	"mellium.im/xmpp/dial"
 	"mellium.im/xmpp/disco"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/mux"
@@ -30,6 +31,10 @@ type Client struct {
 	JID     jid.JID
 	session *xmpp.Session
 	events  chan Event
+
+	// sm counts stanzas for Stream Management (XEP-0198); nil for a Client
+	// not from Dial.
+	sm *streamMgmt
 
 	closed atomic.Bool // set by Close; distinguishes intentional shutdown from a dropped connection
 
@@ -126,24 +131,36 @@ func Connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 	if tlsConfig == nil {
 		tlsConfig = &tls.Config{ServerName: j.Domain().String()}
 	}
-	session, err := xmpp.DialClientSession(
-		ctx, j,
+	c := &Client{JID: j, events: make(chan Event, 32)}
+	c.sm = newStreamMgmt(c.requestAck)
+	conn, err := dial.Client(ctx, "tcp", j)
+	if err != nil {
+		return nil, fmt.Errorf("dialing %s: %w", j, err)
+	}
+	features := []xmpp.StreamFeature{
 		xmpp.BindResource(),
 		xmpp.StartTLS(tlsConfig),
 		xmpp.SASL("", password, sasl.ScramSha256Plus, sasl.ScramSha256, sasl.ScramSha1Plus, sasl.ScramSha1, sasl.Plain),
 		roster.Versioning(),
 		csiFeature,
-	)
+	}
+	session, err := xmpp.NewSession(ctx, j.Domain(), j, conn, 0, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
+		return xmpp.StreamConfig{Features: features, TeeIn: c.sm.inTee(), TeeOut: c.sm.outTee()}
+	}))
 	if err != nil {
+		conn.Close()
 		return nil, fmt.Errorf("dialing %s: %w", j, err)
 	}
-
-	c := &Client{JID: j, session: session, events: make(chan Event, 32)}
+	c.session = session
 	c.life, c.endLife = context.WithCancel(context.Background())
 	c.evCond = sync.NewCond(&c.evMu)
 	c.discoMux = newDiscoMux(c.handleJingleIQ, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush, c.handlePing)
 	go c.serve()
 	go c.forwardEvents()
+
+	if err := c.enableStreamMgmt(ctx); err != nil {
+		slog.Debug("enabling stream management", "jid", j.String(), "err", err)
+	}
 
 	// Before presence, so the offline messages it brings on are timed by it.
 	// Best-effort: without it, Now is the local clock.
@@ -371,6 +388,9 @@ func (c *Client) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), closePresenceTimeout)
 	if err := c.session.Send(ctx, stanza.Presence{Type: stanza.UnavailablePresence}.Wrap(nil)); err != nil {
 		slog.Debug("sending unavailable presence before closing", "jid", c.JID.String(), "err", err)
+	}
+	if c.sm != nil {
+		c.sendFinalAck(ctx)
 	}
 	cancel()
 	if err := c.session.Close(); err != nil {
