@@ -976,7 +976,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0215](https://xmpp.org/extensions/xep-0215.html) External Service Discovery | complete (1.0.0) | STUN and TURN services and their credentials, asked for per call; pushes are acknowledged. |
 | [XEP-0223](https://xmpp.org/extensions/xep-0223.html) Persistent Storage of Private Data via PubSub | complete (1.1.1) | For bookmarks, the only private data kage keeps on the server: stored only where it honours publish-options, on a node kept and visible only to us. |
 | [XEP-0234](https://xmpp.org/extensions/xep-0234.html) Jingle File Transfer | planned |  |
-| [XEP-0245](https://xmpp.org/extensions/xep-0245.html) The /me Command | planned |  |
+| [XEP-0245](https://xmpp.org/extensions/xep-0245.html) The /me Command | complete (1.0) | A message starting with "/me " is shown as an asterisk, the sender's name and the rest, in italics. |
 | [XEP-0249](https://xmpp.org/extensions/xep-0249.html) Direct MUC Invitations | complete (1.2) | Sent and received. Anyone whose devices don't take them is invited through the room instead. One invitation per room is shown, none for a room we're in or one we sent from another device. A room continuing a one-to-one chat isn't marked as such. |
 | [XEP-0261](https://xmpp.org/extensions/xep-0261.html) Jingle In-Band Bytestreams Transport Method | planned |  |
 | [XEP-0280](https://xmpp.org/extensions/xep-0280.html) Message Carbons | complete (1.0.1) | Enabled on every stream; carbons taken only from our own account, never answered with receipts. |

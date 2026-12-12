@@ -270,7 +270,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0245.html"/>
-        <xmpp:status>planned</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0</xmpp:version>
+        <xmpp:note>A message starting with "/me " is shown as an asterisk, the sender's name and the rest, in italics.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

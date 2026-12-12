@@ -424,6 +424,10 @@ func notifyPreview(body string, attachments []string) string {
 		return "📎 " + strings.Join(names, ", ")
 	}
 	const max = 120
+	// A /me message (XEP-0245): the notification's title names who.
+	if action, ok := strings.CutPrefix(body, "/me "); ok {
+		body = "* " + action
+	}
 	body = ui.StripMessageStyling(strings.TrimSpace(body))
 	if len(body) <= max {
 		return body

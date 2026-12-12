@@ -84,3 +84,14 @@ func TestStripMediaThumbnail(t *testing.T) {
 		t.Errorf("attachments = %v, want the URL", got)
 	}
 }
+
+// TestNotifyPreviewMeCommand checks a /me message's notification reads as
+// an action (XEP-0245), the title naming who did it.
+func TestNotifyPreviewMeCommand(t *testing.T) {
+	if got := notifyPreview("/me waves", nil); got != "* waves" {
+		t.Errorf("notifyPreview(/me waves) = %q, want \"* waves\"", got)
+	}
+	if got := notifyPreview("/meh", nil); got != "/meh" {
+		t.Errorf("notifyPreview(/meh) = %q", got)
+	}
+}

@@ -101,6 +101,7 @@ var namespacelessSpecs = []string{
 	"0147",    // xmpp: URIs
 	"0163",    // PEP: plain pubsub to our own JID
 	"0199",    // ping, through mellium's ping package
+	"0245",    // /me, read from the body
 	"0223",    // private PEP nodes: bookmarks' publish-options
 	"0363",    // HTTP upload, through mellium's upload package
 	"0368",    // direct TLS, through mellium's dialer

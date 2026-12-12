@@ -306,6 +306,7 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 	}
 
 	var bodyContent string
+	isAction := false // a /me message (XEP-0245), shown in italics
 	// previews are attachments' pictures and link cards, drawn after the
 	// body: they neither wrap nor count toward collapsing it.
 	var previews []string
@@ -342,6 +343,10 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 	default:
 		content := msg.Content
 		bodyContent = formatContent(msg, content)
+		if action, ok := meAction(content); ok {
+			isAction = true
+			bodyContent = "* " + name + " " + formatContent(msg, action)
+		}
 		if !msg.Retracted {
 			if card := m.renderLinkPreview(content, totalWidth-prefixWidth); len(card) > 0 {
 				previews = append(previews, strings.Join(card, "\n"))
@@ -377,9 +382,12 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 	var lines []string
 	for i, line := range bodyLines {
 		var styled string
-		if msg.Retracted {
+		switch {
+		case msg.Retracted:
 			styled = m.styles.messageDeleted.Render(line)
-		} else {
+		case isAction:
+			styled = italicize(line)
+		default:
 			styled = m.styles.plainTextLine(line)
 		}
 		switch {
@@ -676,6 +684,9 @@ func messagePreviewBody(msg Message) string {
 		return callLogText(*msg.CallLog)
 	}
 	if len(msg.Attachments) == 0 {
+		if action, ok := meAction(msg.Content); ok {
+			return "* " + senderDisplayName(msg.Author) + " " + stripContent(msg, action)
+		}
 		return stripContent(msg, msg.Content)
 	}
 	text := strings.TrimSpace(msg.Content)
@@ -721,4 +732,19 @@ func sameDay(a, b time.Time) bool {
 	ay, am, ad := a.Local().Date()
 	by, bm, bd := b.Local().Date()
 	return ay == by && am == bm && ad == bd
+}
+
+// meAction is what a /me message (XEP-0245) says its sender does: the body
+// after a leading "/me ", exactly those four characters.
+func meAction(body string) (string, bool) {
+	return strings.CutPrefix(body, "/me ")
+}
+
+// italicize is line in italics, kept through the resets of the styling
+// already in it.
+func italicize(line string) string {
+	const italic = "\x1b[3m"
+	line = strings.ReplaceAll(line, ansi.ResetStyle, ansi.ResetStyle+italic)
+	line = strings.ReplaceAll(line, "\x1b[0m", "\x1b[0m"+italic)
+	return italic + line + ansi.ResetStyle
 }
