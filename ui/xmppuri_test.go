@@ -7,6 +7,7 @@ func TestParseAddress(t *testing.T) {
 		"room@conference.example.org":                          {addr: "room@conference.example.org"},
 		"  xmpp:room@conference.example.org?join ":             {addr: "room@conference.example.org", action: "join"},
 		"xmpp:room@conference.example.org?join;password=s%3Bp": {addr: "room@conference.example.org", action: "join", params: map[string]string{"password": "s;p"}},
+		"xmpp:room@conference.example.org?join;password=a+b":   {addr: "room@conference.example.org", action: "join", params: map[string]string{"password": "a+b"}},
 		"XMPP:bob@example.org":                                 {addr: "bob@example.org"},
 		"xmpp:bob@example.org?message;body=hi":                 {addr: "bob@example.org", action: "message", params: map[string]string{"body": "hi"}},
 		"xmpp://me@example.org/bob@example.org?roster":         {addr: "bob@example.org", action: "roster"},

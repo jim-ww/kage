@@ -47,7 +47,8 @@ func parseAddress(s string) xmppURI {
 	u.action = parts[0]
 	for _, p := range parts[1:] {
 		k, v, _ := strings.Cut(p, "=")
-		if uv, err := url.QueryUnescape(v); err == nil {
+		// Only percent-encoded: "+" is a plus, not a space as in a form.
+		if uv, err := url.PathUnescape(v); err == nil {
 			v = uv
 		}
 		u.params[k] = v
