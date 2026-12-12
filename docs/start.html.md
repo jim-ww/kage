@@ -44,6 +44,8 @@ Add someone from your account's menu, under *Contacts*: give their address (like
 
 When someone asks to see whether you're online, their chat says so; answer from its menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list): *Let them see your status*, which also asks for theirs, or *Don't let them see your status*. Someone you added yourself is let in without asking.
 
+A chat's *Info*, in its menu, shows what the contact says about themselves in their profile: name, email, links. Yours is under *Profile* in your account's menu; anyone can read it.
+
 To join a group chat, see [Group chats](https://jim-ww.github.io/kage/groups.html.md).
 
 ## Close it

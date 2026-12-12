@@ -298,6 +298,10 @@ func (m *Model) accountRowContextMenuItems(idx int) []contextMenuItem {
 			m.switchAccount(idx)
 			return m.openAvatarMenu()
 		}},
+		{label: "Profile", run: func(m *Model) tea.Cmd {
+			m.switchAccount(idx)
+			return m.openProfile(idx)
+		}},
 		{label: "Contacts", run: func(m *Model) tea.Cmd {
 			m.switchAccount(idx)
 			return m.openContactManager()

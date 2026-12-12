@@ -79,9 +79,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0054.html"/>
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.3.0</xmpp:version>
-        <xmpp:note>A contact's vCard is shown on their info screen.</xmpp:note>
+        <xmpp:note>A contact's vCard is shown on their info screen; your own is edited under Profile, what kage doesn't show of it kept as it was.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

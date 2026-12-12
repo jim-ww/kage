@@ -1,10 +1,13 @@
 package xmpp
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"mellium.im/xmlstream"
@@ -123,4 +126,156 @@ func (c *Client) FetchVCard(ctx context.Context, peer jid.JID) (VCard, error) {
 		return VCard{}, fmt.Errorf("fetching %s's vCard: %w", peer.Bare(), err)
 	}
 	return reply.card(), nil
+}
+
+// vcardNode is one element of a vCard, kept as it came: a vCard is replaced
+// whole (§3.2), so what kage doesn't edit (a PHOTO, an address, an
+// email's type) has to be sent back as it was.
+type vcardNode struct {
+	XMLName xml.Name
+	Attrs   []xml.Attr `xml:",any,attr"`
+	Inner   []byte     `xml:",innerxml"`
+}
+
+// write writes n back out in the namespace it's in, its parent's: its
+// attributes but for namespaced ones, which it can't declare (xml:lang
+// needs none).
+func (n vcardNode) write(b *bytes.Buffer) {
+	b.WriteString("<" + n.XMLName.Local)
+	for _, a := range n.Attrs {
+		name := a.Name.Local
+		switch a.Name.Space {
+		case "":
+			if name == "xmlns" {
+				continue
+			}
+		case "http://www.w3.org/XML/1998/namespace":
+			name = "xml:" + name
+		default:
+			continue
+		}
+		b.WriteString(" " + name + `="`)
+		_ = xml.EscapeText(b, []byte(a.Value))
+		b.WriteString(`"`)
+	}
+	b.WriteString(">")
+	b.Write(n.Inner)
+	b.WriteString("</" + n.XMLName.Local + ">")
+}
+
+type vcardNodes struct {
+	XMLName  xml.Name    `xml:"vcard-temp vCard"`
+	Children []vcardNode `xml:",any"`
+}
+
+// vcardValueIn is, for the elements kage edits, the child that holds an
+// element's value: an EMAIL's in USERID, a TEL's in NUMBER (§3.1); "" for
+// those holding it as text.
+var vcardValueIn = map[string]string{
+	"FN": "", "NICKNAME": "", "BDAY": "", "URL": "", "TITLE": "", "ROLE": "", "TZ": "", "DESC": "",
+	"EMAIL": "USERID", "TEL": "NUMBER",
+}
+
+// UpdateVCard changes the account's own vCard (§3.2): each of changes, by
+// element name (FN, NICKNAME, EMAIL, ...), sets the first such element's
+// value, adds one when there's none, or removes it when set to "". The rest
+// of the vCard is sent back as the server has it.
+func (c *Client) UpdateVCard(ctx context.Context, changes map[string]string) error {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	var current vcardNodes
+	query := xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: vcardNS, Local: "vCard"}})
+	err := c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.GetIQ}, &current)
+	var se stanza.Error
+	if err != nil && !(errors.As(err, &se) && (se.Condition == stanza.ServiceUnavailable || se.Condition == stanza.ItemNotFound)) {
+		return fmt.Errorf("reading our vCard: %w", err)
+	}
+	updated, err := editVCard(current.Children, changes)
+	if err != nil {
+		return err
+	}
+	if err := c.session.UnmarshalIQElement(ctx, xml.NewDecoder(bytes.NewReader(vcardXMLOf(updated))), stanza.IQ{Type: stanza.SetIQ}, nil); err != nil {
+		return fmt.Errorf("saving our vCard: %w", err)
+	}
+	return nil
+}
+
+// vcardXMLOf is a vCard of nodes.
+func vcardXMLOf(nodes []vcardNode) []byte {
+	var b bytes.Buffer
+	b.WriteString(`<vCard xmlns="vcard-temp">`)
+	for _, n := range nodes {
+		n.write(&b)
+	}
+	b.WriteString("</vCard>")
+	return b.Bytes()
+}
+
+// editVCard applies changes (see UpdateVCard) to a vCard's elements.
+func editVCard(nodes []vcardNode, changes map[string]string) ([]vcardNode, error) {
+	out := make([]vcardNode, 0, len(nodes)+len(changes))
+	done := map[string]bool{}
+	for _, n := range nodes {
+		name := n.XMLName.Local
+		value, change := changes[name]
+		if !change || done[name] {
+			out = append(out, n)
+			continue
+		}
+		done[name] = true
+		if value == "" {
+			continue
+		}
+		edited, err := setVCardValue(n, vcardValueIn[name], value)
+		if err != nil {
+			return nil, fmt.Errorf("editing our vCard's %s: %w", name, err)
+		}
+		out = append(out, edited)
+	}
+	for _, name := range slices.Sorted(maps.Keys(changes)) {
+		value := changes[name]
+		in, known := vcardValueIn[name]
+		if !known {
+			return nil, fmt.Errorf("vCard element %s isn't one kage edits", name)
+		}
+		if done[name] || value == "" {
+			continue
+		}
+		n, err := setVCardValue(vcardNode{XMLName: xml.Name{Local: name}}, in, value)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+// setVCardValue is n holding value: as its text, or in its child named in,
+// the rest of its children kept.
+func setVCardValue(n vcardNode, in, value string) (vcardNode, error) {
+	var text bytes.Buffer
+	if err := xml.EscapeText(&text, []byte(value)); err != nil {
+		return n, err
+	}
+	if in == "" {
+		n.Inner = text.Bytes()
+		return n, nil
+	}
+	var children vcardNodes
+	if err := xml.Unmarshal(append(append([]byte("<vCard xmlns='vcard-temp'>"), n.Inner...), "</vCard>"...), &children); err != nil {
+		return n, err
+	}
+	var inner bytes.Buffer
+	set := false
+	for _, ch := range children.Children {
+		if ch.XMLName.Local == in && !set {
+			ch.Inner, set = text.Bytes(), true
+		}
+		ch.write(&inner)
+	}
+	if !set {
+		inner.WriteString("<" + in + ">" + text.String() + "</" + in + ">")
+	}
+	n.Inner = inner.Bytes()
+	return n, nil
 }

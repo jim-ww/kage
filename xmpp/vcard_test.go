@@ -61,3 +61,46 @@ is on my personal website.</DESC>
 		}
 	}
 }
+
+func TestEditVCard(t *testing.T) {
+	const in = `<vCard xmlns="vcard-temp">
+		<FN>Old Name</FN>
+		<PHOTO><TYPE>image/png</TYPE><BINVAL>aGk=</BINVAL></PHOTO>
+		<EMAIL><HOME/><USERID>old@example.org</USERID></EMAIL>
+		<EMAIL><WORK/><USERID>work@example.org</USERID></EMAIL>
+		<NICKNAME>nick</NICKNAME>
+		<TEL xmlns="vcard-temp" xml:lang="en"><CELL/><NUMBER>123</NUMBER></TEL>
+	</vCard>`
+	var current vcardNodes
+	if err := xml.Unmarshal([]byte(in), &current); err != nil {
+		t.Fatal(err)
+	}
+	edited, err := editVCard(current.Children, map[string]string{
+		"FN":       "New <Name>",
+		"EMAIL":    "new@example.org",
+		"NICKNAME": "",
+		"TEL":      "123",
+		"URL":      "https://example.org/",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := vcardXMLOf(edited)
+	want := `<vCard xmlns="vcard-temp"><FN>New &lt;Name&gt;</FN><PHOTO><TYPE>image/png</TYPE><BINVAL>aGk=</BINVAL></PHOTO>` +
+		`<EMAIL><HOME></HOME><USERID>new@example.org</USERID></EMAIL><EMAIL><WORK/><USERID>work@example.org</USERID></EMAIL>` +
+		`<TEL xml:lang="en"><CELL></CELL><NUMBER>123</NUMBER></TEL><URL>https://example.org/</URL></vCard>`
+	if string(raw) != want {
+		t.Errorf("edited vCard =\n%s\nwant\n%s", raw, want)
+	}
+	var back vcardXML
+	if err := xml.Unmarshal(raw, &back); err != nil {
+		t.Fatal(err)
+	}
+	if got := back.card(); got.FullName != "New <Name>" || got.Nickname != "" || len(got.Emails) != 2 {
+		t.Errorf("edited vCard reads back as %+v", got)
+	}
+
+	if _, err := editVCard(nil, map[string]string{"PHOTO": "x"}); err == nil {
+		t.Error("editing a PHOTO was let through")
+	}
+}

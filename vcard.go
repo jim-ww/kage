@@ -30,3 +30,14 @@ func (a *adapter) ContactVCard(accountIdx int, peer string) (ui.VCardMsg, error)
 	}
 	return ui.VCardMsg{AccountIdx: accountIdx, JID: peer, Card: ui.VCard(card)}, nil
 }
+
+// SaveVCard changes the account's own vCard (see xmpp.Client.UpdateVCard).
+func (a *adapter) SaveVCard(accountIdx int, changes map[string]string) error {
+	_, client, err := a.online(accountIdx)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), vcardTimeout)
+	defer cancel()
+	return client.UpdateVCard(ctx, changes)
+}

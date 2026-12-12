@@ -31,6 +31,12 @@ type VCardMsg struct {
 	Err        error
 }
 
+// VCardSavedMsg reports the result of Daemon.SaveVCard.
+type VCardSavedMsg struct {
+	AccountIdx int
+	Err        error
+}
+
 // vcardLines are the info screen lines for card; emails, phones and links
 // copy themselves.
 func vcardLines(card VCard) []modal.Line {

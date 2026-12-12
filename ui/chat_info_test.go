@@ -2,11 +2,15 @@ package ui
 
 import (
 	"image/color"
+	"maps"
 	"strings"
 	"testing"
 
 	"charm.land/bubbles/v2/list"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/jim-ww/kage/ui/modal"
 )
 
 // TestChatInfoFromStatusBarAndMenu: clicking the chat's name in the status
@@ -100,5 +104,51 @@ func TestChatInfoShowsVCard(t *testing.T) {
 	}
 	if strings.Contains(view, "carol") {
 		t.Errorf("another chat's vCard shown:\n%s", view)
+	}
+}
+
+// recordingVCardDaemon records the vCard changes saved.
+type recordingVCardDaemon struct {
+	stubDaemon
+	saved map[string]string
+}
+
+func (d *recordingVCardDaemon) SaveVCard(_ int, changes map[string]string) tea.Msg {
+	d.saved = changes
+	return VCardSavedMsg{}
+}
+
+// TestProfileSavesChanges: the profile screen is filled with the account's
+// vCard and saves only the fields changed.
+func TestProfileSavesChanges(t *testing.T) {
+	m := newTestModelWithManyMessages(1)
+	d := &recordingVCardDaemon{}
+	m.daemon = d
+	m.width, m.termHeight = 100, 30
+	m.updateSizes()
+	m.openProfile(0)
+	body := m.profileOpen(0)
+	if body == nil || !body.Busy() {
+		t.Fatal("profile isn't open loading")
+	}
+	m.applyProfileVCard(VCardMsg{AccountIdx: 0, JID: m.accounts[0].Name, Card: VCard{FullName: "Me", Emails: []string{"a@b.test", "c@d.test"}, Description: "two\nlines"}})
+	if body.Busy() || body.Fields[0].Value() != "Me" || body.Fields[2].Value() != "a@b.test" {
+		t.Fatalf("profile after load: busy %v, values %q", body.Busy(), body.Values())
+	}
+	body.Fields[1].(*modal.Input).Model.SetValue(" me ")
+	body.Fields[0].(*modal.Input).Model.SetValue("")
+	md := m.modals.Find(profileModalID)
+	cmd := md.OnAct(&m, body.Values())
+	if cmd == nil {
+		t.Fatal("saving sent nothing")
+	}
+	msg := cmd()
+	want := map[string]string{"FN": "", "NICKNAME": "me"}
+	if !maps.Equal(d.saved, want) {
+		t.Errorf("saved %v, want %v", d.saved, want)
+	}
+	m.profileSaved(msg.(VCardSavedMsg))
+	if m.profileOpen(0) != nil {
+		t.Error("profile still open once saved")
 	}
 }

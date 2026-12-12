@@ -384,6 +384,11 @@ func (c *ipcClient) ContactVCard(accountIdx int, jid string) tea.Msg {
 	return msg
 }
 
+func (c *ipcClient) SaveVCard(accountIdx int, changes map[string]string) tea.Msg {
+	_, err := do(c.conn, saveVCardReq{AccountIdx: accountIdx, Changes: changes})
+	return ui.VCardSavedMsg{AccountIdx: accountIdx, Err: err}
+}
+
 func (c *ipcClient) PeerOpenPGPKeys(accountIdx int, jid string) tea.Msg {
 	msg, err := do(c.conn, peerOpenPGPKeysReq{AccountIdx: accountIdx, JID: jid})
 	if err != nil {

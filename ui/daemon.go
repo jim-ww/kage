@@ -163,8 +163,11 @@ type Daemon interface {
 	// (OpenPGPKeyTrustSetMsg); every TUI then hears DeviceTrustChangedMsg.
 	PeerOpenPGPKeys(accountIdx int, jid string) tea.Msg
 	SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, trust DeviceTrust) tea.Msg
-	// ContactVCard fetches jid's vCard (VCardMsg).
+	// ContactVCard fetches jid's vCard (VCardMsg). SaveVCard changes the
+	// account's own: changes set elements (FN, EMAIL, ...) by name, ""
+	// removing one (VCardSavedMsg).
 	ContactVCard(accountIdx int, jid string) tea.Msg
+	SaveVCard(accountIdx int, changes map[string]string) tea.Msg
 	// ResetOmemoSession replaces the OMEMO session with jid's device by a
 	// new one, for when it's broken (OmemoSessionResetMsg).
 	ResetOmemoSession(accountIdx int, jid string, device OmemoDevice) tea.Msg

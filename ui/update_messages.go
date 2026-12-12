@@ -978,7 +978,11 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 
 	case VCardMsg:
 		m.applyVCard(msg)
+		m.applyProfileVCard(msg)
 		return m, nil, true
+
+	case VCardSavedMsg:
+		return m, m.profileSaved(msg), true
 
 	case PeerDevicesMsg, DeviceTrustSetMsg, OmemoSessionResetMsg:
 		return m, m.deviceTrustUpdate(msg), true
