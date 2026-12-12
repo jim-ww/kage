@@ -262,10 +262,18 @@ func onlyTransfer(t *testing.T, s *accountSession) *fileTransfer {
 }
 
 // TestSendFileDirect: a file one kage sends another directly arrives
-// whole, and both sides end up done with it.
+// whole, and both sides end up done with it. With no OMEMO, it's only
+// sent once asked to go unencrypted.
 func TestSendFileDirect(t *testing.T) {
 	ctx, alice, bob, path, data := directSendTest(t)
-	if err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path); err != nil {
+	if why, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, false); why == "" || err != nil {
+		t.Fatalf("encrypted without OMEMO: why %q, err %v", why, err)
+	}
+	alice.transfers.Range(func(any, any) bool {
+		t.Fatal("a transfer started though it couldn't be encrypted")
+		return false
+	})
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true); err != nil {
 		t.Fatal(err)
 	}
 	sent := onlyTransfer(t, alice)
@@ -290,7 +298,7 @@ func TestSendFileDirect(t *testing.T) {
 func TestSendFileDirectDeclined(t *testing.T) {
 	ctx, alice, bob, path, _ := directSendTest(t)
 	f := &fileOfferTest{t: t}
-	if err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path); err != nil {
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true); err != nil {
 		t.Fatal(err)
 	}
 	sent := onlyTransfer(t, alice)
@@ -299,7 +307,7 @@ func TestSendFileDirectDeclined(t *testing.T) {
 	}
 	f.waitState(sent, "declined")
 
-	if err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path); err != nil {
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true); err != nil {
 		t.Fatal(err)
 	}
 	sent = onlyTransfer(t, alice)
@@ -321,7 +329,7 @@ func TestSendFileDirectNoDevice(t *testing.T) {
 		e.Resources = nil
 		entries["bob@localhost"] = e
 	})
-	if err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path); err != errNoFileDevice {
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true); err != errNoFileDevice {
 		t.Errorf("err = %v, want %v", err, errNoFileDevice)
 	}
 }
@@ -348,5 +356,34 @@ func TestReceiveFileKeyUnreadable(t *testing.T) {
 	}
 	if f.bob.transfer(f.sid) != nil {
 		t.Error("unreadable offer kept")
+	}
+}
+
+// TestSendFileDirectEncrypted: with OMEMO on both sides, a file sent
+// directly goes encrypted, and arrives whole.
+func TestSendFileDirectEncrypted(t *testing.T) {
+	ctx, alice, bob, path, data := directSendTest(t)
+	setupOmemo(ctx, alice)
+	setupOmemo(ctx, bob)
+	if alice.omemoV1() == nil || bob.omemoV1() == nil {
+		t.Fatal("no legacy OMEMO")
+	}
+	if why, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, false); why != "" || err != nil {
+		t.Fatalf("not sent encrypted: why %q, err %v", why, err)
+	}
+	sent := onlyTransfer(t, alice)
+	got := waitTransfer(t, bob, sent.sid)
+	if sent.key == nil || !bytes.Equal(got.key, sent.key) || !bytes.Equal(got.iv, sent.iv) {
+		t.Fatalf("keys: sent %x/%x, got %x/%x", sent.key, sent.iv, got.key, got.iv)
+	}
+	if err := got.accept(); err != nil {
+		t.Fatal(err)
+	}
+	f := &fileOfferTest{t: t}
+	f.waitState(got, "received")
+	f.waitState(sent, "sent")
+	saved, err := os.ReadFile(got.destPath())
+	if err != nil || !bytes.Equal(saved, data) {
+		t.Fatalf("saved %d bytes, %v", len(saved), err)
 	}
 }

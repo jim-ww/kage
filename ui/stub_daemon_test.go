@@ -15,7 +15,7 @@ var _ Daemon = stubDaemon{}
 func (stubDaemon) Send(int, string, string, SendOptions) (string, error)            { return "", nil }
 func (stubDaemon) MarkRetracted(int, string, string) error                          { return nil }
 func (stubDaemon) FileTransferAction(int, string, string, FileTransferAction) error { return nil }
-func (stubDaemon) SendFileDirect(int, string, string) error                         { return nil }
+func (stubDaemon) SendFileDirect(int, string, string, bool) (string, error)         { return "", nil }
 func (stubDaemon) SetTyping(int, string, Typing) error                              { return nil }
 func (stubDaemon) DeleteQueued(int, string) error                                   { return nil }
 func (stubDaemon) PurgeMessage(int, string, string) error                           { return nil }

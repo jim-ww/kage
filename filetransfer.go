@@ -763,8 +763,9 @@ func receivesFiles(features []string) bool {
 }
 
 // fileTransferDevice is the full JID of peer's first online device that
-// takes files over Jingle, "" if none does.
-func (s *accountSession) fileTransferDevice(ctx context.Context, client *xmpp.Client, peer string) string {
+// takes files over Jingle encrypted (XEP-0396), else of the first that
+// takes them at all, "" if none does.
+func (s *accountSession) fileTransferDevice(ctx context.Context, client *xmpp.Client, peer string) (device string, encrypted bool) {
 	ctx, cancel := context.WithTimeout(ctx, featuresTimeout)
 	defer cancel()
 	for _, res := range s.onlineResources(peer) {
@@ -774,47 +775,65 @@ func (s *accountSession) fileTransferDevice(ctx context.Context, client *xmpp.Cl
 			slog.Debug("asking a device its features", "jid", full, "err", err)
 			continue
 		}
-		if receivesFiles(features) {
-			return full
+		if !receivesFiles(features) {
+			continue
+		}
+		if !slices.ContainsFunc(xmpp.JETFeatures, func(f string) bool { return !slices.Contains(features, f) }) {
+			return full, true
+		}
+		if device == "" {
+			device = full
 		}
 	}
-	return ""
+	return device, false
 }
 
 // errNoFileDevice is why a file can't be sent directly.
 var errNoFileDevice = errors.New("none of their devices online takes files sent directly")
 
-// SendFileDirect offers path to "to" over Jingle, sent through the servers
-// once they accept it; its message in the chat follows the transfer.
-func (a *adapter) SendFileDirect(accountIdx int, to, path string) error {
+// SendFileDirect offers path to "to" over Jingle, once they accept it; its
+// message in the chat follows the transfer. Its bytestream is encrypted
+// end to end (XEP-0391, XEP-0396), or plain only when plain is set: when
+// it can't be encrypted and plain isn't, nothing is sent and unencrypted
+// says why.
+func (a *adapter) SendFileDirect(accountIdx int, to, path string, plain bool) (unencrypted string, err error) {
 	s, client, err := a.online(accountIdx)
 	if err != nil {
-		return err
+		return "", err
 	}
-	return s.sendFileDirect(context.Background(), a.srv, accountIdx, client, to, path)
+	return s.sendFileDirect(context.Background(), a.srv, accountIdx, client, to, path, plain)
 }
 
-func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, to, path string) error {
+func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, to, path string, plain bool) (unencrypted string, err error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("%s is not a regular file", filepath.Base(path))
+		return "", fmt.Errorf("%s is not a regular file", filepath.Base(path))
 	}
-	device := s.fileTransferDevice(ctx, client, to)
+	device, jet := s.fileTransferDevice(ctx, client, to)
 	if device == "" {
-		return errNoFileDevice
+		return "", errNoFileDevice
+	}
+	var key *transportKey
+	if !plain {
+		if !jet {
+			return "None of their devices online takes files encrypted.", nil
+		}
+		if key, unencrypted = s.newTransportKey(ctx, to); key == nil {
+			return unencrypted, nil
+		}
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return err
+		return "", err
 	}
 	h := xmpp.NewFileHash()
 	_, err = io.Copy(h, f)
 	f.Close()
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	name := filepath.Base(path)
@@ -840,6 +859,10 @@ func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, ac
 		state: "offered", path: path,
 		ibb: xmpp.IBBTransport{BlockSize: xmpp.IBBBlockSize, SID: newTransferSID()},
 	}
+	if key != nil {
+		t.key, t.iv = key.key, key.iv
+		t.offer.Security = xmpp.NewOmemoSecurity(fileOfferName, key.enc)
+	}
 	id, err := s.db.InsertFileTransfer(ctx, storage.InsertFileTransferParams{
 		AccountJid: s.account.JID,
 		Sent:       true,
@@ -851,7 +874,7 @@ func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, ac
 		FilePath:   nullString(path),
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 	t.rowID = id
 	s.transfers.Store(sid, t)
@@ -862,14 +885,45 @@ func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, ac
 	if err := client.SendSessionInitiate(ctx, device, xmpp.JingleIQ{SID: sid, Contents: []xmpp.JingleContent{offer}}); err != nil {
 		s.transfers.Delete(sid)
 		t.setState("failed", err.Error(), "")
-		return err
+		return "", err
 	}
-	slog.Info("file offered", "sid", sid, "to", device, "size", info.Size())
+	slog.Info("file offered", "sid", sid, "to", device, "size", info.Size(), "encrypted", key != nil)
 	broadcast(srv, ui.IncomingMessageMsg{AccountIdx: accountIdx, From: to, Message: ui.Message{
 		ID: t.msgID, StoreID: id, Author: "me", IsMe: true, SentAt: time.Now(),
 		File: &ui.FileTransferInfo{Name: name, Size: info.Size(), State: t.state},
 	}})
-	return nil
+	return "", nil
+}
+
+// transportKey is a file's transport key and IV, and the key transport
+// carrying them to the peer.
+type transportKey struct {
+	key, iv []byte
+	enc     *xmpp.OmemoEncryptedElemV1
+}
+
+// newTransportKey is a fresh transport key for a file to peer, encrypted
+// to each of their legacy OMEMO devices (XEP-0396 §3), or nil and why
+// there's none.
+func (s *accountSession) newTransportKey(ctx context.Context, peer string) (*transportKey, string) {
+	mgr := s.omemoV1()
+	if mgr == nil {
+		return nil, "OMEMO isn't ready."
+	}
+	// The device taking it must have the key: their device list as it is
+	// now, not as last heard.
+	if err := mgr.SyncDevices(ctx, peer); err != nil {
+		slog.Debug("refetching a device list for a file's transport key", "jid", peer, "err", err)
+	}
+	enc, key, devErrs, err := mgr.EncryptTransportKey(ctx, peer)
+	if err != nil {
+		slog.Info("encrypting a file's transport key", "to", peer, "err", err, "device_errors", devErrs)
+		if allUntrusted(devErrs) {
+			return nil, "None of their OMEMO devices is trusted."
+		}
+		return nil, "Their OMEMO devices can't be encrypted to."
+	}
+	return &transportKey{key: key, iv: enc.IV, enc: xmpp.EncodeOmemoMessageV1(enc)}, ""
 }
 
 // sentWait is how long a file sent waits for the receiver to end the
@@ -904,7 +958,15 @@ func (t *fileTransfer) send(ctx context.Context, ibb xmpp.IBBTransport) {
 	defer t.sess.transfers.Delete(t.sid)
 	f, err := os.Open(t.destPath())
 	if err == nil {
-		err = t.client.SendIBB(ctx, t.remoteJID, ibb.SID, ibb.BlockSize, f, t.progress("sending "+t.name(), t.offer.FileTransfer.File.Size))
+		var r io.Reader = f
+		size := t.offer.FileTransfer.File.Size
+		if t.key != nil {
+			r, err = aesgcm.NewSealReader(t.key, t.iv, f)
+			size += aesgcm.TagSize
+		}
+		if err == nil {
+			err = t.client.SendIBB(ctx, t.remoteJID, ibb.SID, ibb.BlockSize, r, t.progress("sending "+t.name(), size))
+		}
 		f.Close()
 	}
 	if err == nil {

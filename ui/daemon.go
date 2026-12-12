@@ -43,9 +43,11 @@ type Daemon interface {
 	// FileTransferAction accepts, declines or cancels the Jingle file
 	// transfer that is message id in chat.
 	FileTransferAction(accountIdx int, chat, id string, action FileTransferAction) error
-	// SendFileDirect offers path to "to" over Jingle, sent through the
-	// servers but not uploaded: its message follows the transfer.
-	SendFileDirect(accountIdx int, to, path string) error
+	// SendFileDirect offers path to "to" over Jingle, not uploaded: its
+	// message follows the transfer. It's encrypted end to end, or plain
+	// only when plain is set: when it can't be encrypted and plain isn't,
+	// nothing is sent and unencrypted says why.
+	SendFileDirect(accountIdx int, to, path string, plain bool) (unencrypted string, err error)
 	// UploadFile uploads a file, applying the chat's encryption, without
 	// sending it - an attachment staged for the next message. text and opts
 	// are that message: offline, the upload and send are queued whole, and

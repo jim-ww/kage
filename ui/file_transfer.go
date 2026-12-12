@@ -92,40 +92,70 @@ func (m *Model) applyFileTransferUpdate(msg FileTransferUpdatedMsg) tea.Cmd {
 func (m *Model) actionSendFileDirect() tea.Cmd { return m.openFilePicker(pickDirect) }
 
 // confirmSendFileDirect sends paths directly to the current chat's peer,
-// once the user agreed that they aren't end-to-end encrypted that way: in
-// a chat that encrypts, or when why ("" if not) says the server wouldn't
-// take them. sending, if not nil, runs as they're sent.
+// encrypted end to end; when why ("" if not) says the server wouldn't
+// take them, once the user agreed to send them so instead. sending, if
+// not nil, runs as they're sent.
 func (m *Model) confirmSendFileDirect(paths []string, why string, sending func(*Model)) tea.Cmd {
 	chat, ok := m.currentChat()
 	if !ok || chat.Address == "" || len(paths) == 0 {
 		return nil
 	}
-	accountIdx, d := m.currentAccount, m.daemon
+	accountIdx := m.currentAccount
 	send := func(m *Model) tea.Cmd {
 		if sending != nil {
 			sending(m)
 		}
-		return func() tea.Msg {
-			for _, path := range paths {
-				if err := d.SendFileDirect(accountIdx, chat.Address, path); err != nil {
-					return NoticeMsg{Text: "not sent directly: " + err.Error()}
-				}
-			}
-			return nil
-		}
+		return m.sendFileDirect(accountIdx, chat, paths, false)
 	}
-	names := filepath.Base(paths[0])
-	if len(paths) > 1 {
-		names = fmt.Sprintf("%d files", len(paths))
-	}
-	detail := names + " goes to " + chat.Name + " through both servers, which can read it: it isn't end-to-end encrypted."
 	if why != "" {
-		return m.confirm("Send directly instead?", why+"\n"+detail, send)
+		detail := why + "\n" + fileNames(paths) + " goes to " + chat.Name + " once they accept it, end-to-end encrypted."
+		return m.confirm("Send directly instead?", detail, send)
 	}
-	if chat.EncryptionMode == "none" {
-		return send(m)
+	return send(m)
+}
+
+// fileNames names paths for a question about them.
+func fileNames(paths []string) string {
+	if len(paths) > 1 {
+		return fmt.Sprintf("%d files", len(paths))
 	}
-	return m.confirm("Send directly?", detail, send)
+	return filepath.Base(paths[0])
+}
+
+// sendFileDirect sends paths to chat directly, plain only if plain is set.
+// The first that can't go encrypted, and those after it, are put to the
+// user to send unencrypted (directUnencryptedMsg).
+func (m *Model) sendFileDirect(accountIdx int, chat Chat, paths []string, plain bool) tea.Cmd {
+	d := m.daemon
+	return func() tea.Msg {
+		for i, path := range paths {
+			why, err := d.SendFileDirect(accountIdx, chat.Address, path, plain)
+			if err != nil {
+				return NoticeMsg{Text: "not sent directly: " + err.Error()}
+			}
+			if why != "" {
+				return directUnencryptedMsg{accountIdx: accountIdx, chat: chat, paths: paths[i:], why: why}
+			}
+		}
+		return nil
+	}
+}
+
+// directUnencryptedMsg is files that can't be sent directly encrypted,
+// and why: they're only sent unencrypted once the user agrees.
+type directUnencryptedMsg struct {
+	accountIdx int
+	chat       Chat
+	paths      []string
+	why        string
+}
+
+// askSendUnencrypted asks whether to send msg's files unencrypted.
+func (m *Model) askSendUnencrypted(msg directUnencryptedMsg) tea.Cmd {
+	detail := msg.why + "\n" + fileNames(msg.paths) + " would go to " + msg.chat.Name + " unencrypted: both servers can read it."
+	return m.confirm("Send unencrypted?", detail, func(m *Model) tea.Cmd {
+		return m.sendFileDirect(msg.accountIdx, msg.chat, msg.paths, true)
+	})
 }
 
 // offerDirectSend asks whether to send the files the server wouldn't take

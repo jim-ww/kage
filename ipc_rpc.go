@@ -277,10 +277,11 @@ func (c fileTransferActionReq) run(d *daemonServer, _ ipc.ClientID) (none, error
 type sendFileDirectReq struct {
 	AccountIdx int
 	To, Path   string
+	Plain      bool
 }
 
-func (c sendFileDirectReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
-	return none{}, d.a.SendFileDirect(c.AccountIdx, c.To, c.Path)
+func (c sendFileDirectReq) run(d *daemonServer, _ ipc.ClientID) (string, error) {
+	return d.a.SendFileDirect(c.AccountIdx, c.To, c.Path, c.Plain)
 }
 
 type deleteQueuedReq struct {

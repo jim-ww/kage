@@ -93,15 +93,24 @@ func renderedChat(m *Model) string {
 	return ansi.Strip(content)
 }
 
-// directDaemon records the files sent directly.
+// directDaemon records the files sent directly; with noEncrypt set, as
+// why they can't be encrypted, only those sent plain.
 type directDaemon struct {
 	stubDaemon
-	sent []string
+	sent      []string
+	noEncrypt string
 }
 
-func (d *directDaemon) SendFileDirect(_ int, to, path string) error {
-	d.sent = append(d.sent, to+" "+path)
-	return nil
+func (d *directDaemon) SendFileDirect(_ int, to, path string, plain bool) (string, error) {
+	if d.noEncrypt != "" && !plain {
+		return d.noEncrypt, nil
+	}
+	sent := to + " " + path
+	if plain {
+		sent += " plain"
+	}
+	d.sent = append(d.sent, sent)
+	return "", nil
 }
 
 // pressYes answers the confirmation on top yes.
@@ -112,27 +121,42 @@ func pressYes(t *testing.T, m Model) Model {
 	return next.(Model)
 }
 
-// TestSendFileDirectWarns: in a chat that encrypts, a file is sent
-// directly only once the user agreed it isn't end-to-end encrypted that
-// way; in one that doesn't, right away.
-func TestSendFileDirectWarns(t *testing.T) {
+// TestSendFileDirectEncrypted: a file is sent directly encrypted, unasked;
+// one that can't be is sent unencrypted only once the user agreed, in a
+// chat that doesn't encrypt too.
+func TestSendFileDirectEncrypted(t *testing.T) {
 	d := &directDaemon{}
 	m := newTestModelWithMessages(nil, d)
 	runCmd(m.confirmSendFileDirect([]string{"/tmp/a.txt"}, "", nil))
-	if len(d.sent) != 0 || !strings.Contains(modalTitle(m), "directly") {
-		t.Fatalf("sent %v, modal %q: want a confirmation first", d.sent, modalTitle(m))
-	}
-	m = pressYes(t, m)
-	if len(d.sent) != 1 || d.sent[0] != "bob@example.test /tmp/a.txt" {
-		t.Fatalf("sent %v", d.sent)
+	if len(d.sent) != 1 || d.sent[0] != "bob@example.test /tmp/a.txt" || m.modals.Open() {
+		t.Fatalf("sent %v, modal open %v: want sent encrypted, unasked", d.sent, m.modals.Open())
 	}
 
+	d.noEncrypt = "None of their devices online takes files encrypted."
 	chat := m.chats.Items()[0].(Chat)
 	chat.EncryptionMode = "none"
 	m.chats.SetItem(0, chat)
-	runCmd(m.confirmSendFileDirect([]string{"/tmp/b.txt"}, "", nil))
-	if len(d.sent) != 2 || m.modals.Open() {
-		t.Errorf("sent %v, modal open %v: want sent unasked", d.sent, m.modals.Open())
+	ask := func() Model {
+		t.Helper()
+		msg, ok := findMsg[directUnencryptedMsg](m.confirmSendFileDirect([]string{"/tmp/b.txt"}, "", nil))
+		if !ok {
+			t.Fatal("not asked to send it unencrypted")
+		}
+		next, _ := m.Update(msg)
+		m := next.(Model)
+		if modalTitle(m) != "Send unencrypted?" || !strings.Contains(strings.Join(strings.Fields(ansi.Strip(m.modals.Top().Body.View())), " "), "servers can read it") {
+			t.Fatalf("modal %q", modalTitle(m))
+		}
+		return m
+	}
+	m = ask()
+	next, _ := m.Update(tea.KeyPressMsg{Code: 'n', Text: "n"})
+	if m = next.(Model); len(d.sent) != 1 || m.modals.Open() {
+		t.Fatalf("no: sent %v, modal open %v", d.sent, m.modals.Open())
+	}
+	m = pressYes(t, ask())
+	if len(d.sent) != 2 || d.sent[1] != "bob@example.test /tmp/b.txt plain" {
+		t.Fatalf("yes: sent %v, want b.txt plain", d.sent)
 	}
 }
 
