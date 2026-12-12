@@ -211,6 +211,12 @@ boolean · default `false`
 
 Hides the avatar panel and stops fetching avatars.
 
+### `avatars_animated`
+
+boolean · default `false`
+
+Plays animated (GIF) avatars instead of showing their first frame.
+
 ### `previews_disabled`
 
 boolean · default `false`

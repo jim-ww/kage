@@ -1,0 +1,197 @@
+package ui
+
+import (
+	"image"
+	"image/draw"
+	"image/gif"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+)
+
+// avatarsAnimated applies the config's AvatarsAnimated: an animated GIF
+// avatar plays instead of showing its first frame.
+var avatarsAnimated atomic.Bool
+
+func setAvatarsAnimated(on bool) { avatarsAnimated.Store(on) }
+
+const (
+	// avatarMaxFrames bounds what one avatar keeps in memory: frames are
+	// stored downscaled (avatarStoredSize), 16 KB each.
+	avatarMaxFrames = 200
+	// avatarMinFrameDelay is what a GIF frame with a shorter delay is shown
+	// for, as browsers do: 0 and 1 hundredths mean "as fast as you can".
+	avatarMinFrameDelay = 100 * time.Millisecond
+)
+
+// avatarAnim is an animated avatar's frames, downscaled, and how long each
+// is shown; the frame on screen follows the wall clock from start.
+type avatarAnim struct {
+	frames []image.Image
+	delays []time.Duration
+	total  time.Duration
+	start  time.Time
+	shown  int
+}
+
+// avatarAnims are the animated ones of avatarPictures, under avatarMu.
+var avatarAnims = map[string]*avatarAnim{}
+
+// decodeAvatarFile is the image at path, with every frame of an animated
+// GIF (nil frames for anything else).
+func decodeAvatarFile(path string) (image.Image, []image.Image, []time.Duration, error) {
+	if !strings.EqualFold(filepath.Ext(path), ".gif") {
+		img, err := decodeImageFile(path)
+		return img, nil, nil, err
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	defer f.Close()
+	g, err := gif.DecodeAll(f)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	frames, delays := gifFrames(g)
+	if len(frames) == 0 {
+		return nil, nil, nil, image.ErrFormat
+	}
+	if len(frames) == 1 {
+		return frames[0], nil, nil, nil
+	}
+	return frames[0], frames, delays, nil
+}
+
+// gifFrames is g's frames as they're seen, each drawn over what the ones
+// before left (per their disposal), and how long each stays.
+func gifFrames(g *gif.GIF) ([]image.Image, []time.Duration) {
+	bounds := image.Rect(0, 0, g.Config.Width, g.Config.Height)
+	if bounds.Empty() && len(g.Image) > 0 {
+		bounds = g.Image[0].Bounds()
+	}
+	canvas := image.NewRGBA(bounds)
+	var frames []image.Image
+	var delays []time.Duration
+	for i, p := range g.Image {
+		if i == avatarMaxFrames {
+			break
+		}
+		var previous *image.RGBA
+		disposal := byte(0)
+		if i < len(g.Disposal) {
+			disposal = g.Disposal[i]
+		}
+		if disposal == gif.DisposalPrevious {
+			previous = image.NewRGBA(bounds)
+			draw.Draw(previous, bounds, canvas, bounds.Min, draw.Src)
+		}
+		draw.Draw(canvas, p.Bounds(), p, p.Bounds().Min, draw.Over)
+		frames = append(frames, downscale(canvas, avatarStoredSize))
+		delay := avatarMinFrameDelay
+		if i < len(g.Delay) {
+			delay = max(time.Duration(g.Delay[i])*10*time.Millisecond, avatarMinFrameDelay)
+		}
+		delays = append(delays, delay)
+		switch disposal {
+		case gif.DisposalBackground:
+			draw.Draw(canvas, p.Bounds(), image.Transparent, image.Point{}, draw.Src)
+		case gif.DisposalPrevious:
+			canvas = previous
+		}
+	}
+	return frames, delays
+}
+
+// setAvatarFrames records an animated avatar: its first frame as the
+// picture, the rest to play.
+func setAvatarFrames(jid string, frames []image.Image, delays []time.Duration) {
+	key := strings.ToLower(jid)
+	a := &avatarAnim{frames: frames, delays: delays, start: time.Now()}
+	for _, d := range delays {
+		a.total += d
+	}
+	avatarMu.Lock()
+	defer avatarMu.Unlock()
+	avatarPictures[key] = frames[0]
+	avatarAnims[key] = a
+	avatarGen++
+}
+
+// advanceAvatars shows the frame due now of each of addresses' animated
+// avatars, and says how long until the next one is due; false when none of
+// them is animated.
+func advanceAvatars(addresses []string, now time.Time) (time.Duration, bool) {
+	avatarMu.Lock()
+	defer avatarMu.Unlock()
+	var next time.Duration
+	animating := false
+	for _, address := range addresses {
+		key := strings.ToLower(address)
+		a, ok := avatarAnims[key]
+		if !ok || a.total <= 0 {
+			continue
+		}
+		at := now.Sub(a.start) % a.total
+		i := 0
+		for ; at >= a.delays[i]; i++ {
+			at -= a.delays[i]
+		}
+		if i != a.shown {
+			a.shown = i
+			avatarPictures[key] = a.frames[i]
+			avatarGen++
+		}
+		if left := a.delays[i] - at; !animating || left < next {
+			next = left
+		}
+		animating = true
+	}
+	return next, animating
+}
+
+// avatarFrameMsg is the tick showing animated avatars' next frames.
+type avatarFrameMsg struct{}
+
+// shownAvatars are whose avatars are on screen: the sidebar panel's, the
+// open info screen's and the avatar menu's.
+func (m Model) shownAvatars() []string {
+	var shown []string
+	if avatarsEnabled() && m.sidebarWidth() > 0 && !m.narrow() {
+		if chat, ok := m.avatarPanelChat(); ok {
+			shown = append(shown, chat.Address)
+		}
+	}
+	if md := m.modals.Find(chatInfoModalID); md != nil {
+		if b, ok := md.Body.(*chatInfoBody); ok {
+			shown = append(shown, b.address)
+		}
+	}
+	if md := m.modals.Find(menuModalID); md != nil {
+		if b, ok := md.Body.(*contextMenuBody); ok {
+			if h, ok := b.header.(*ownAvatarHeader); ok {
+				shown = append(shown, h.jid)
+			}
+		}
+	}
+	return shown
+}
+
+// animateAvatars shows the avatars on screen at their current frames and
+// keeps one tick pending while any of them plays; nothing plays while
+// nobody's looking (idle, or the terminal without focus).
+func (m *Model) animateAvatars() tea.Cmd {
+	if m.avatarTicking || !avatarsAnimated.Load() || !m.focused || m.idle {
+		return nil
+	}
+	next, animating := advanceAvatars(m.shownAvatars(), time.Now())
+	if !animating {
+		return nil
+	}
+	m.avatarTicking = true
+	return tea.Tick(next, func(time.Time) tea.Msg { return avatarFrameMsg{} })
+}

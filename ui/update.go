@@ -218,6 +218,21 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 		}
 	}
 
+	if _, ok := msg.(avatarFrameMsg); ok {
+		m.avatarTicking = false
+	}
+	// After every update: what's on screen (and so which avatars play) may
+	// have changed.
+	defer func() {
+		rm, ok := retModel.(Model)
+		if !ok {
+			return
+		}
+		if cmd := rm.animateAvatars(); cmd != nil {
+			retModel, retCmd = rm, tea.Batch(retCmd, cmd)
+		}
+	}()
+
 	defer func() {
 		rm, ok := retModel.(Model)
 		if !ok {

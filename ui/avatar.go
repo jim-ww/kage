@@ -66,6 +66,7 @@ func SetAvatarImage(jid string, img image.Image) {
 	avatarMu.Lock()
 	defer avatarMu.Unlock()
 	avatarPictures[key] = scaled
+	delete(avatarAnims, key)
 	avatarGen++
 }
 
@@ -74,6 +75,7 @@ func ClearAvatarImages() {
 	avatarMu.Lock()
 	defer avatarMu.Unlock()
 	avatarPictures = map[string]image.Image{}
+	avatarAnims = map[string]*avatarAnim{}
 	avatarGen++
 	avatarBlockCache = avatarBlockKey{}
 }
@@ -283,7 +285,7 @@ const upperHalfBlock = "\u2580"
 
 func rgbHex(c color.RGBA) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }
 
-// LoadAvatarDir loads every PNG/JPEG in dir as the avatar of the JID it's
+// LoadAvatarDir loads every PNG/JPEG/GIF in dir as the avatar of the JID it's
 // named for, returning how many; "default" is the fallback for the rest. A
 // missing dir is fine.
 func LoadAvatarDir(dir string) (int, error) {
@@ -305,11 +307,9 @@ func LoadAvatarDir(dir string) (int, error) {
 			continue
 		}
 		jid := strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))
-		img, err := decodeImageFile(filepath.Join(dir, e.Name()))
-		if err != nil {
+		if err := LoadAvatarFile(jid, filepath.Join(dir, e.Name())); err != nil {
 			return loaded, fmt.Errorf("reading avatar %s: %w", e.Name(), err)
 		}
-		SetAvatarImage(jid, img)
 		loaded++
 	}
 	return loaded, nil
@@ -441,9 +441,13 @@ func avatarGeneration() uint64 {
 
 // LoadAvatarFile loads a contact's avatar from the file the daemon cached.
 func LoadAvatarFile(jid, path string) error {
-	img, err := decodeImageFile(path)
+	img, frames, delays, err := decodeAvatarFile(path)
 	if err != nil {
 		return err
+	}
+	if frames != nil {
+		setAvatarFrames(jid, frames, delays)
+		return nil
 	}
 	SetAvatarImage(jid, img)
 	return nil
@@ -457,5 +461,6 @@ func RemoveAvatarImage(jid string) {
 	avatarMu.Lock()
 	defer avatarMu.Unlock()
 	delete(avatarPictures, key)
+	delete(avatarAnims, key)
 	avatarGen++
 }

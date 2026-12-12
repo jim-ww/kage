@@ -205,9 +205,11 @@ type Model struct {
 	// idle is set after notifyIdleTimeout without input, so a chat left on
 	// screen still gets notified. lastActivity is the last input's time;
 	// idleArmed says an idle timer is pending (one at most, see idleMsg).
-	idle         bool
-	lastActivity time.Time
-	idleArmed    bool
+	idle bool
+	// avatarTicking says an avatarFrameMsg is pending (one at most).
+	avatarTicking bool
+	lastActivity  time.Time
+	idleArmed     bool
 
 	// loadingHistoryWindow marks chats with a history load in flight.
 	loadingHistoryWindow map[int]bool
@@ -262,6 +264,8 @@ type DisplayOptions struct {
 	// AvatarsDisabled hides the sidebar's avatar panel; negative so the zero
 	// value is the default.
 	AvatarsDisabled bool
+	// AvatarsAnimated plays animated avatars; off by default.
+	AvatarsAnimated bool
 	// MediaPreviewsDisabled stops drawing image and video attachments in
 	// the chat.
 	MediaPreviewsDisabled bool
@@ -294,6 +298,7 @@ type DisplayOptions struct {
 // progress when the TUI attaches.
 func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon Daemon, mouseEnabled bool, initialSidebarWidth int, initialSidebarHidden bool, openLastChatAddress string, initialInputHeight int, initialReactionEmojiUsage map[string]int, display DisplayOptions, initialCallState *CallStateMsg) Model {
 	setAvatarsEnabled(!display.AvatarsDisabled)
+	setAvatarsAnimated(display.AvatarsAnimated)
 	setMediaPreviewsEnabled(!display.MediaPreviewsDisabled)
 	setMediaPreviewHeight(display.MediaPreviewHeight)
 	mediaPreviewNamesShown.Store(display.MediaPreviewNamesShown)

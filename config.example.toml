@@ -131,6 +131,9 @@ password_cmd = "pass show xmpp/user"
 # Hides the avatar panel and stops fetching avatars.
 # avatars_disabled = false
 
+# Plays animated (GIF) avatars instead of showing their first frame.
+# avatars_animated = false
+
 # Stops drawing image and video attachments in the chat. Only downloaded
 # attachments are ever previewed.
 # previews_disabled = false

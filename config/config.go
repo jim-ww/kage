@@ -130,6 +130,9 @@ type ChatsConfig struct {
 type MediaConfig struct {
 	// AvatarsDisabled hides the avatar panel and stops fetching avatars.
 	AvatarsDisabled bool `toml:"avatars_disabled,omitempty"`
+	// AvatarsAnimated plays animated (GIF) avatars instead of showing
+	// their first frame.
+	AvatarsAnimated bool `toml:"avatars_animated,omitempty"`
 	// MediaPreviewsDisabled stops drawing image and video attachments in
 	// the chat. Only downloaded attachments are ever previewed.
 	MediaPreviewsDisabled bool `toml:"previews_disabled,omitempty"`

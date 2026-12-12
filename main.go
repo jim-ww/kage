@@ -256,6 +256,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		FilePickerSortField:     cfg.State.FilePickerSortField,
 		FilePickerSortAscending: cfg.State.FilePickerSortAscending,
 		AvatarsDisabled:         cfg.AvatarsDisabled,
+		AvatarsAnimated:         cfg.AvatarsAnimated,
 		MediaPreviewsDisabled:   cfg.MediaPreviewsDisabled,
 		MediaPreviewHeight:      cfg.MediaPreviewHeight,
 		MediaPreviewNamesShown:  cfg.MediaPreviewNamesShown,
