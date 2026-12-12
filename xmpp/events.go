@@ -3,6 +3,7 @@ package xmpp
 import (
 	"encoding/xml"
 	"log/slog"
+	"strings"
 	"time"
 
 	omemolib "github.com/jim-ww/omemo-go"
@@ -117,6 +118,12 @@ type PresenceEvent struct {
 	// Caps is the XEP-0115 entity capabilities element carried on this
 	// presence, if any - nil if the sender didn't include one.
 	Caps *capsElem
+
+	// VCardPhoto is the SHA-1 of the sender's vCard photo, "" for none,
+	// when VCardPhotoKnown (XEP-0153 §3.2); the sender didn't say
+	// otherwise.
+	VCardPhoto      string
+	VCardPhotoKnown bool
 }
 
 func (PresenceEvent) isEvent() {}
@@ -541,12 +548,16 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 			// would misrepresent the contact as offline.
 		default:
 			c.noteCaps(p.From, p.Type == stanza.AvailablePresence, p.Caps)
-			c.enqueue(PresenceEvent{
+			ev := PresenceEvent{
 				From:      p.From.String(),
 				Available: p.Type == stanza.AvailablePresence,
 				Show:      p.Show,
 				Caps:      p.Caps,
-			})
+			}
+			if p.VCard != nil && p.VCard.Photo != nil {
+				ev.VCardPhoto, ev.VCardPhotoKnown = strings.ToLower(strings.TrimSpace(*p.VCard.Photo)), true
+			}
+			c.enqueue(ev)
 		}
 	}
 }

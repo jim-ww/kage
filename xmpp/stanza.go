@@ -293,11 +293,18 @@ type fallbackBodyElem struct {
 // XEP-0115 entity capabilities.
 type presenceBody struct {
 	stanza.Presence
-	Show       string          `xml:"show"`
-	Caps       *capsElem       `xml:"http://jabber.org/protocol/caps c"`
-	Error      *stanza.Error   `xml:"jabber:client error"`
-	MUCUser    *mucUserElem    `xml:"http://jabber.org/protocol/muc#user x"`
-	OccupantID *occupantIDElem `xml:"urn:xmpp:occupant-id:0 occupant-id"`
+	Show       string           `xml:"show"`
+	Caps       *capsElem        `xml:"http://jabber.org/protocol/caps c"`
+	Error      *stanza.Error    `xml:"jabber:client error"`
+	MUCUser    *mucUserElem     `xml:"http://jabber.org/protocol/muc#user x"`
+	OccupantID *occupantIDElem  `xml:"urn:xmpp:occupant-id:0 occupant-id"`
+	VCard      *vcardUpdateElem `xml:"vcard-temp:x:update x"`
+}
+
+// vcardUpdateElem is XEP-0153's <x/>: the SHA-1 of the sender's vCard
+// photo, an empty <photo/> for none, no <photo/> for not saying.
+type vcardUpdateElem struct {
+	Photo *string `xml:"photo"`
 }
 
 // capsElem is XEP-0115's <c/> entity capabilities element.

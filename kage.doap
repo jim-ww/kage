@@ -158,7 +158,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0153.html"/>
-        <xmpp:status>planned</xmpp:status>
+        <xmpp:status>partial</xmpp:status>
+        <xmpp:version>1.1.1</xmpp:version>
+        <xmpp:note>Read only: a contact's vCard photo is their avatar where they publish none over PEP.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -457,7 +459,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0398.html"/>
-        <xmpp:status>planned</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0.0</xmpp:version>
+        <xmpp:note>Your avatar is published over PEP only; vCard photos are only read.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

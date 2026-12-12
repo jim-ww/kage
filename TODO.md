@@ -13,7 +13,7 @@
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - XEP-0479 (Compliance Suites 2023) levels reached: Core Advanced Client, IM Client, A/V Calling Advanced Client. Missing:
-  - IM Advanced Client: vCard avatars (0153/0398), stream management (0198), Jingle file transfer (0234/0261)
+  - IM Advanced Client: stream management (0198), Jingle file transfer (0234/0261)
   - Mobile Client: stream management (0198)
 - 0004 not done:
   - a room setting's <desc/> and <required/> aren't shown
@@ -37,6 +37,10 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - 0147 not done:
   - links opened from other apps aren't handled (see Features)
   - actions other than join (message with a body, subscribe, ...) aren't acted on: the address is used, the rest ignored
+- 0153 not done:
+  - our presence doesn't carry our photo's hash (vcard-temp:x:update)
+  - GIF photos aren't shown
+  - room participants' vCard photos, and rooms' own (XEP-0486), aren't fetched
 - 0191 not done:
   - a message refused because we blocked its recipient shows "not acceptable", not that they're blocked (mellium's stanza.Error drops the <blocked/> condition)
   - a blocked domain, or a full JID, isn't shown on the chats it covers

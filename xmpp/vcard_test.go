@@ -1,6 +1,7 @@
 package xmpp
 
 import (
+	"encoding/base64"
 	"encoding/xml"
 	"reflect"
 	"testing"
@@ -102,5 +103,37 @@ func TestEditVCard(t *testing.T) {
 
 	if _, err := editVCard(nil, map[string]string{"PHOTO": "x"}); err == nil {
 		t.Error("editing a PHOTO was let through")
+	}
+}
+
+// TestPresenceVCardPhoto: a presence's vCard photo hash is read, an empty
+// <photo/> as none, and an <x/> without one as not saying (XEP-0153 §3.2).
+func TestPresenceVCardPhoto(t *testing.T) {
+	for x, want := range map[string]PresenceEvent{
+		``:                                 {},
+		`<x xmlns="vcard-temp:x:update"/>`: {},
+		`<x xmlns="vcard-temp:x:update"><photo/></x>`:                                                  {VCardPhotoKnown: true},
+		`<x xmlns="vcard-temp:x:update"><photo> 01B87FCD030B72895FF8E88DB57EC525450F000D </photo></x>`: {VCardPhoto: "01b87fcd030b72895ff8e88db57ec525450f000d", VCardPhotoKnown: true},
+	} {
+		events := servePresence(t, `<presence xmlns="jabber:client" from="bob@example.test/phone">`+x+`</presence>`)
+		ev, ok := events[0].(PresenceEvent)
+		if !ok || ev.VCardPhoto != want.VCardPhoto || ev.VCardPhotoKnown != want.VCardPhotoKnown {
+			t.Errorf("%s: event = %+v", x, events[0])
+		}
+	}
+}
+
+func TestDecodeVCardPhoto(t *testing.T) {
+	png := "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+	encoded := base64.StdEncoding.EncodeToString([]byte(png))
+	data, mediaType, err := decodeVCardPhoto(encoded[:8]+"\n  "+encoded[8:], "bob@example.test")
+	if err != nil || string(data) != png || mediaType != "image/png" {
+		t.Errorf("wrapped PNG = %q, %q, %v", data, mediaType, err)
+	}
+	if data, _, err := decodeVCardPhoto(" \n", "bob@example.test"); data != nil || err != nil {
+		t.Errorf("empty BINVAL = %q, %v", data, err)
+	}
+	if _, _, err := decodeVCardPhoto(base64.StdEncoding.EncodeToString([]byte("<svg/>")), "bob@example.test"); err == nil {
+		t.Error("a photo that isn't a PNG or JPEG was let through")
 	}
 }

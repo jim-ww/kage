@@ -3,10 +3,12 @@ package xmpp
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -278,4 +280,46 @@ func setVCardValue(n vcardNode, in, value string) (vcardNode, error) {
 	}
 	n.Inner = inner.Bytes()
 	return n, nil
+}
+
+// FetchVCardPhoto is peer's vCard photo (XEP-0153 §3.1), nil if it has
+// none. The image's own bytes say what type it is, whatever its TYPE says
+// (§5): a PNG or JPEG, else it's none kage shows.
+func (c *Client) FetchVCardPhoto(ctx context.Context, peer jid.JID) (data []byte, mediaType string, err error) {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	var reply struct {
+		BinVal string `xml:"PHOTO>BINVAL"`
+	}
+	query := xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: vcardNS, Local: "vCard"}})
+	err = c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.GetIQ, To: peer.Bare()}, &reply)
+	var se stanza.Error
+	if errors.As(err, &se) && (se.Condition == stanza.ServiceUnavailable || se.Condition == stanza.ItemNotFound) {
+		return nil, "", nil
+	}
+	if err != nil {
+		return nil, "", fmt.Errorf("fetching %s's vCard: %w", peer.Bare(), err)
+	}
+	return decodeVCardPhoto(reply.BinVal, peer.Bare().String())
+}
+
+// decodeVCardPhoto is a PHOTO's BINVAL decoded, whitespace ignored (§5).
+func decodeVCardPhoto(binval, from string) ([]byte, string, error) {
+	encoded := strings.Join(strings.Fields(binval), "")
+	if encoded == "" {
+		return nil, "", nil
+	}
+	if n := base64.StdEncoding.DecodedLen(len(encoded)); n > AvatarMaxBytes {
+		return nil, "", fmt.Errorf("vCard photo from %s is %d bytes, over the %d limit", from, n, AvatarMaxBytes)
+	}
+	data, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return nil, "", fmt.Errorf("decoding %s's vCard photo: %w", from, err)
+	}
+	mediaType := http.DetectContentType(data)
+	switch mediaType {
+	case "image/png", "image/jpeg":
+		return data, mediaType, nil
+	}
+	return nil, "", fmt.Errorf("%s's vCard photo is %s, not an image kage shows", from, mediaType)
 }

@@ -249,3 +249,23 @@ func TestJPEGToPNG(t *testing.T) {
 		t.Errorf("converted = %s %dx%d, err %v; want png 5x3", format, cfg.Width, cfg.Height, err)
 	}
 }
+
+// TestNoteVCardPhoto: only a vCard photo hash not seen from a contact
+// before means fetching their avatar again.
+func TestNoteVCardPhoto(t *testing.T) {
+	var s accountSession
+	for i, tc := range []struct {
+		hash string
+		new  bool
+	}{{"aa", true}, {"aa", false}, {"", true}, {"", false}, {"bb", true}} {
+		if got := s.noteVCardPhoto("bob@example.test", tc.hash); got != tc.new {
+			t.Errorf("%d: noteVCardPhoto(%q) = %v, want %v", i, tc.hash, got, tc.new)
+		}
+	}
+	if hash, known := s.vcardPhoto("bob@example.test"); hash != "bb" || !known {
+		t.Errorf("vcardPhoto = %q, %v", hash, known)
+	}
+	if _, known := s.vcardPhoto("carol@example.test"); known {
+		t.Error("a contact who never said has a known vCard photo")
+	}
+}

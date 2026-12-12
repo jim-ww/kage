@@ -21,6 +21,7 @@ import (
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
+	"mellium.im/xmpp/jid"
 )
 
 // Contact avatars (XEP-0084), daemon side. The daemon owns the fetching,
@@ -131,9 +132,16 @@ func (s *accountSession) fetchAvatar(ctx context.Context, srv *ipc.Server, accou
 		// The overwhelmingly common case is a contact who publishes no
 		// avatar node at all, which the server reports as an error.
 		slog.Debug("fetching avatar metadata", "jid", s.account.JID, "from", bare, "err", err)
+		if hash, known := s.vcardPhoto(bare); known {
+			s.useVCardPhoto(ctx, srv, accountIdx, client, dir, bare, hash)
+		}
 		return
 	}
 	if !ok || info.ID == "" {
+		if hash, known := s.vcardPhoto(bare); known {
+			s.useVCardPhoto(ctx, srv, accountIdx, client, dir, bare, hash)
+			return
+		}
 		slog.Debug("no avatar published", "jid", s.account.JID, "from", bare)
 		// They publish no avatar (anymore): drop the one we still hold,
 		// or it would stay on screen forever.
@@ -194,6 +202,65 @@ func (s *accountSession) fetchAvatar(ctx context.Context, srv *ipc.Server, accou
 	}
 
 	slog.Debug("cached avatar", "jid", s.account.JID, "from", bare, "id", info.ID, "bytes", len(data))
+	broadcast(srv, ui.AvatarUpdatedMsg{AccountIdx: accountIdx, JID: bare, Path: path})
+}
+
+// noteVCardPhoto records the vCard photo hash bare's presence carries,
+// reporting whether it's one not seen from them before.
+func (s *accountSession) noteVCardPhoto(bare, hash string) bool {
+	old, seen := s.vcardPhotos.Swap(bare, hash)
+	return !seen || old.(string) != hash
+}
+
+// vcardPhoto is the vCard photo hash bare last said they have, "" for
+// none; known is false if they never said.
+func (s *accountSession) vcardPhoto(bare string) (hash string, known bool) {
+	v, ok := s.vcardPhotos.Load(bare)
+	if !ok {
+		return "", false
+	}
+	return v.(string), true
+}
+
+// useVCardPhoto makes bare's vCard photo, of hash, their avatar, for when
+// they publish none over PEP (XEP-0398 §5): a vCard without one, or
+// whose photo isn't what they said, drops the avatar we hold.
+func (s *accountSession) useVCardPhoto(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, dir, bare, hash string) {
+	cached := cachedAvatarHash(dir, bare)
+	if hash != "" && cached == hash {
+		return
+	}
+	drop := func() {
+		if cached != "" {
+			removeCachedAvatar(bare)
+			broadcast(srv, ui.AvatarUpdatedMsg{AccountIdx: accountIdx, JID: bare, Path: ""})
+		}
+	}
+	if hash == "" {
+		drop()
+		return
+	}
+	peer, err := jid.Parse(bare)
+	if err != nil {
+		return
+	}
+	data, mediaType, err := client.FetchVCardPhoto(ctx, peer)
+	if err != nil {
+		slog.Debug("fetching vCard photo", "jid", s.account.JID, "from", bare, "err", err)
+		return
+	}
+	sum := sha1.Sum(data)
+	if data == nil || hex.EncodeToString(sum[:]) != hash {
+		slog.Debug("vCard photo isn't the one advertised", "jid", s.account.JID, "from", bare, "advertised", hash)
+		drop()
+		return
+	}
+	if err := storeAvatar(bare, data, mediaType); err != nil {
+		slog.Warn("writing avatar cache", "from", bare, "err", err)
+		return
+	}
+	path, _ := cachedAvatarPath(bare)
+	slog.Debug("cached vCard avatar", "jid", s.account.JID, "from", bare, "id", hash, "bytes", len(data))
 	broadcast(srv, ui.AvatarUpdatedMsg{AccountIdx: accountIdx, JID: bare, Path: path})
 }
 

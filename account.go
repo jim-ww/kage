@@ -48,6 +48,11 @@ type accountSession struct {
 	omemoMgrV2 atomic.Pointer[omemolib.Manager]
 	omemoMgrV1 atomic.Pointer[omemolib.Manager]
 
+	// vcardPhotos is, by bare JID, the hash of the vCard photo each contact
+	// last said they have in presence (XEP-0153), "" for none: their avatar
+	// where they publish none over PEP.
+	vcardPhotos sync.Map
+
 	// unlistedSenders are the devices a message came from that weren't on
 	// their owner's device list, by protocol and device, each refetched
 	// once (see refreshUnlistedSender).
@@ -1169,8 +1174,13 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 		if presence != ui.PresenceOffline && resource != "" {
 			go s.resolveDeviceName(ctx, srv, accountIdx, from, resource)
 			// Avatars are fetched as contacts come online, rather than
-			// for the whole roster on connect.
-			go s.syncAvatarOnce(ctx, srv, accountIdx, from)
+			// for the whole roster on connect, and again when the vCard
+			// photo they say they have changes.
+			if ev.VCardPhotoKnown && s.noteVCardPhoto(from, ev.VCardPhoto) {
+				go s.syncAvatar(ctx, srv, accountIdx, from)
+			} else {
+				go s.syncAvatarOnce(ctx, srv, accountIdx, from)
+			}
 		}
 	case xmpp.SubscriptionRequestEvent:
 		s.handleSubscriptionRequest(ctx, srv, accountIdx, bareJID(ev.From))

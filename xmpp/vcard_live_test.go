@@ -3,13 +3,18 @@
 package xmpp
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/xml"
 	"slices"
+	"strings"
 	"testing"
 
 	"mellium.im/xmpp/jid"
+	"mellium.im/xmpp/stanza"
 )
 
 // TestVCardLive saves our vCard and reads it back, as ourselves and as
@@ -58,5 +63,19 @@ func TestVCardLive(t *testing.T) {
 	}
 	if card.FullName != "Kage Test" || card.Nickname != "kt" || !slices.Equal(card.Emails, []string{"kage@example.org"}) {
 		t.Errorf("vCard read back = %+v", card)
+	}
+
+	// A photo, as a client that sets one would; our edits keep it.
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+	photo := `<vCard xmlns="vcard-temp"><FN>Kage Test</FN><PHOTO><TYPE>image/png</TYPE><BINVAL>` + base64.StdEncoding.EncodeToString(png) + `</BINVAL></PHOTO></vCard>`
+	if err := c.session.UnmarshalIQElement(ctx, xml.NewDecoder(strings.NewReader(photo)), stanza.IQ{Type: stanza.SetIQ}, nil); err != nil {
+		t.Fatalf("saving a photo: %v", err)
+	}
+	if err := c.UpdateVCard(ctx, map[string]string{"NICKNAME": "kt2"}); err != nil {
+		t.Fatalf("saving after the photo: %v", err)
+	}
+	data, mediaType, err := other.FetchVCardPhoto(ctx, me)
+	if err != nil || !bytes.Equal(data, png) || mediaType != "image/png" {
+		t.Errorf("photo read back = %q, %q, %v", data, mediaType, err)
 	}
 }

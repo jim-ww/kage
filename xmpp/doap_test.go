@@ -100,6 +100,8 @@ var namespacelessSpecs = []string{
 	"0410",    // MUC self-ping, through mellium's ping package
 	"0054",    // vcard-temp, a namespace without a prefix nsLiteral knows
 	"0082",    // date and time formats
+	"0153",    // vCard avatars: vcard-temp:x:update, a prefix nsLiteral doesn't know
+	"0398",    // avatar conversion: the server's, kage only reads vCard photos
 	"0147",    // xmpp: URIs
 	"0163",    // PEP: plain pubsub to our own JID
 	"0199",    // ping, through mellium's ping package
