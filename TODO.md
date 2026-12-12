@@ -44,7 +44,11 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - 0198 not done:
   - stanzas the server hadn't acknowledged when a stream broke and couldn't be resumed aren't resent (§4)
 - 0234 not done:
-  - requesting a file (§6.2), several files in one session, ranged transfers, encrypted transfers (XEP-0391)
+  - requesting a file (§6.2), several files in one session, ranged transfers
+- encrypted p2p file transfer, plan (one commit each):
+  1. XEP-0391 + XEP-0396 (JET-OMEMO, over OMEMO v1 `urn:xmpp:omemo:2`): send and receive offers with <security/>, the transport key in an OMEMO message to the peer's trusted devices; the bytes AES-GCM sealed, over in-band too
+  2. XEP-0343 (WebRTC data channels, `dtls-sctp:1`): pion ICE (STUN/TURN from XEP-0215) + DTLS + SCTP as the Jingle transport, offered first, in-band as transport-replace fallback
+  3. UI: no "servers can read it" warning when JET is used; say how the file went (direct, relayed, in-band)
 - 0202 not done:
   - others' requests for our time aren't answered
 - 0453 not done:
