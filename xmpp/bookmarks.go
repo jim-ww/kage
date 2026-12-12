@@ -73,33 +73,16 @@ func (c *Client) PublishBookmark(ctx context.Context, b Bookmark) error {
 	}
 	item := bookmarks.Channel{JID: room.Bare(), Name: b.Name, Nick: b.Nick, Password: b.Password, Autojoin: b.Autojoin,
 		Extensions: c.bookmarkExtensions(ctx, room.Bare())}
-	publish := xmlstream.Wrap(
-		xmlstream.Wrap(item.TokenReader(), xml.StartElement{
-			Name: xml.Name{Local: "item"},
-			Attr: []xml.Attr{{Name: xml.Name{Local: "id"}, Value: room.Bare().String()}},
-		}),
-		xml.StartElement{Name: xml.Name{Local: "publish"}, Attr: []xml.Attr{{Name: xml.Name{Local: "node"}, Value: bookmarks.NS}}},
-	)
-	options := xmlstream.Wrap(
-		xmlstream.Wrap(
-			xmlstream.MultiReader(
-				formField("FORM_TYPE", "http://jabber.org/protocol/pubsub#publish-options", "hidden"),
-				formField("pubsub#persist_items", "true", ""),
-				formField("pubsub#max_items", "max", ""),
-				formField("pubsub#send_last_published_item", "never", ""),
-				formField("pubsub#access_model", "whitelist", ""),
-			),
-			xml.StartElement{
-				Name: xml.Name{Space: "jabber:x:data", Local: "x"},
-				Attr: []xml.Attr{{Name: xml.Name{Local: "type"}, Value: "submit"}},
-			},
-		),
-		xml.StartElement{Name: xml.Name{Local: "publish-options"}},
-	)
-	return c.session.UnmarshalIQElement(ctx, xmlstream.Wrap(
-		xmlstream.MultiReader(publish, options),
-		xml.StartElement{Name: xml.Name{Space: pubsub.NS, Local: "pubsub"}},
-	), stanza.IQ{Type: stanza.SetIQ}, nil)
+	return c.publishWithOptions(ctx, bookmarks.NS, room.Bare().String(), item.TokenReader, bookmarkNodeOptions...)
+}
+
+// bookmarkNodeOptions is how the bookmarks node is configured (XEP-0402
+// §3.2): kept, every room an item, and visible only to us.
+var bookmarkNodeOptions = []nodeOption{
+	{"pubsub#persist_items", "true"},
+	{"pubsub#max_items", "max"},
+	{"pubsub#send_last_published_item", "never"},
+	{"pubsub#access_model", "whitelist"},
 }
 
 // bookmarkExtensions is what room's bookmark has in <extensions/>, nil

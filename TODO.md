@@ -48,7 +48,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - directives are hidden, though the spec recommends showing them (§6.2)
   - a reply from a client that sends proper fallback markup still loses a leading quote of its own text
 - 0402 not done:
-  - a publish refused for the node's config (precondition-not-met) isn't retried after reconfiguring the node (XEP-0223)
   - a room's name from disco replaces a name another client gave its bookmark
 - noted for later audits:
   - 0384: device list publishes don't use publish-options

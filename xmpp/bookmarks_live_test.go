@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"mellium.im/xmpp/bookmarks"
+	"mellium.im/xmpp/form"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/pubsub"
 )
@@ -49,6 +50,43 @@ func TestBookmarkExtensionsKeptLive(t *testing.T) {
 	}
 	got, err := c.Bookmarks(ctx)
 	if err != nil || len(got) != 1 || got[0].Nick != "new" {
+		t.Errorf("bookmarks = %+v, %v", got, err)
+	}
+}
+
+// TestBookmarkNodeReconfiguredLive checks a bookmark is published even when
+// another client left the node configured otherwise (XEP-0402 §3.2): the
+// node is set back to private and the publish retried.
+func TestBookmarkNodeReconfiguredLive(t *testing.T) {
+	ctx := context.Background()
+	tlsConfig := devtestTLSConfig(t)
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	addr := "kagetest-" + hex.EncodeToString(b[:]) + "@localhost"
+	if err := Register(ctx, addr, "pw", tlsConfig); err != nil {
+		t.Skipf("registering %s: %v", addr, err)
+	}
+	c, err := Dial(ctx, addr, "pw", tlsConfig)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer c.Close()
+
+	if err := c.PublishBookmark(ctx, Bookmark{Room: "a@conference.localhost", Autojoin: true}); err != nil {
+		t.Fatalf("publishing: %v", err)
+	}
+	open := form.New(
+		form.Hidden("FORM_TYPE", form.Value("http://jabber.org/protocol/pubsub#node_config")),
+		form.Text("pubsub#access_model", form.Value("presence")),
+	)
+	if err := pubsub.SetConfig(ctx, c.session, bookmarks.NS, open); err != nil {
+		t.Fatalf("reconfiguring as another client: %v", err)
+	}
+	if err := c.PublishBookmark(ctx, Bookmark{Room: "b@conference.localhost", Autojoin: true}); err != nil {
+		t.Fatalf("publishing to the reconfigured node: %v", err)
+	}
+	got, err := c.Bookmarks(ctx)
+	if err != nil || len(got) != 2 {
 		t.Errorf("bookmarks = %+v, %v", got, err)
 	}
 }
