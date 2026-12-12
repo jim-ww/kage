@@ -155,6 +155,30 @@ func (c *Client) requirePEP(ctx context.Context) error {
 	return nil
 }
 
+// ErrNoPrivatePEP is storing private data in our PEP when the server
+// doesn't say it honours publish-options, which would keep it private.
+var ErrNoPrivatePEP = errors.New("the server can't keep data in PEP private: it has no publish-options (XEP-0223)")
+
+// publishOptionsFeature is publish-options support (XEP-0060 §7.1.5).
+const publishOptionsFeature = "http://jabber.org/protocol/pubsub#publish-options"
+
+// requirePrivatePEP is requirePEP for private data: the account must also
+// have publish-options, or the node's access model could be left open
+// (XEP-0223 §3).
+func (c *Client) requirePrivatePEP(ctx context.Context) error {
+	if err := c.requirePEP(ctx); err != nil {
+		return err
+	}
+	account, err := c.ownInfo(ctx)
+	if err != nil {
+		return err
+	}
+	if !account.features[publishOptionsFeature] {
+		return ErrNoPrivatePEP
+	}
+	return nil
+}
+
 // nodeOption is one node configuration field (XEP-0060 §16.4.4) a node
 // is published to with.
 type nodeOption struct{ field, value string }
@@ -171,7 +195,7 @@ func (c *Client) publishWithOptions(ctx context.Context, node, id string, payloa
 		return err
 	}
 	publish := func() error {
-		fields := []xml.TokenReader{formField("FORM_TYPE", "http://jabber.org/protocol/pubsub#publish-options", "hidden")}
+		fields := []xml.TokenReader{formField("FORM_TYPE", publishOptionsFeature, "hidden")}
 		for _, o := range options {
 			fields = append(fields, formField(o.field, o.value, ""))
 		}

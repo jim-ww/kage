@@ -49,6 +49,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - a reply from a client that sends proper fallback markup still loses a leading quote of its own text
 - 0402 not done:
   - a room's name from disco replaces a name another client gave its bookmark
+  - on a server without publish-options, rooms aren't bookmarked at all: private XML storage isn't written instead
 - noted for later audits:
   - 0384: device list publishes don't use publish-options
 

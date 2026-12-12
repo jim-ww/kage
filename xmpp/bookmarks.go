@@ -68,7 +68,7 @@ func (c *Client) PublishBookmark(ctx context.Context, b Bookmark) error {
 	if err != nil {
 		return fmt.Errorf("parsing room %q: %w", b.Room, err)
 	}
-	if err := c.requirePEP(ctx); err != nil {
+	if err := c.requirePrivatePEP(ctx); err != nil {
 		return err
 	}
 	item := bookmarks.Channel{JID: room.Bare(), Name: b.Name, Nick: b.Nick, Password: b.Password, Autojoin: b.Autojoin,

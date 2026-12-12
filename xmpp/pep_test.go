@@ -28,6 +28,15 @@ func TestPublishWithoutPEP(t *testing.T) {
 	}
 }
 
+// TestBookmarkNeedsPublishOptions: bookmarks aren't stored in PEP when
+// the server doesn't say it honours publish-options (XEP-0223 §3).
+func TestBookmarkNeedsPublishOptions(t *testing.T) {
+	c := &Client{account: &accountInfo{pep: true, features: map[string]bool{}}}
+	if err := c.PublishBookmark(t.Context(), Bookmark{Room: "room@muc.example.test"}); !errors.Is(err, ErrNoPrivatePEP) {
+		t.Errorf("PublishBookmark = %v, want ErrNoPrivatePEP", err)
+	}
+}
+
 // TestPEPNodeDeletedOrPurged: a followed node deleted or purged is a
 // change like any other (XEP-0060 §8.4.2, §8.5.2).
 func TestPEPNodeDeletedOrPurged(t *testing.T) {
