@@ -369,7 +369,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0352.html"/>
-        <xmpp:status>planned</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0.0</xmpp:version>
+        <xmpp:note>Inactive while no kage window has focus.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

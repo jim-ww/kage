@@ -15,7 +15,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - XEP-0479 (Compliance Suites 2023) levels reached: Core Advanced Client, A/V Calling Advanced Client. Missing:
   - IM Client: vcard-temp (0054)
   - IM Advanced Client: also vCard avatars (0153/0398), stream management (0198), Jingle file transfer (0234/0261)
-  - Mobile Client: stream management (0198), client state indication (0352)
+  - Mobile Client: stream management (0198)
 - 0004 not done:
   - a room setting's <desc/> and <required/> aren't shown
   - forms sent in messages (e.g. by bots) aren't shown

@@ -1306,6 +1306,13 @@ func accountStatus(name string) ui.Presence {
 // says, invisible included: after the roster is fetched, so the presence
 // the server sends back in return finds it (RFC 6121 §2.2).
 func (s *accountSession) sendInitialPresence(ctx context.Context, client *xmpp.Client) {
+	// A new stream starts active (XEP-0352 §3): with no window focused,
+	// the server can hold back what isn't urgent from the start.
+	if !clientFocus.anyFocused() {
+		if err := client.SetActive(ctx, false); err != nil {
+			slog.Debug("telling the server we're inactive", "jid", s.account.JID, "err", err)
+		}
+	}
 	status := accountStatus(s.account.Status)
 	if status == ui.PresenceInvisible && client.InvisibleSupported(ctx) {
 		if err := client.SetInvisible(ctx, true); err != nil {

@@ -86,6 +86,7 @@ var namespaceSpecs = map[string]string{
 	"urn:xmpp:reply:0":                          "0461",
 	"urn:xmpp:sid:0":                            "0359",
 	"urn:xmpp:time":                             "0202",
+	"urn:xmpp:csi:0":                            "0352",
 	"urn:xmpp:ping":                             "0199",
 }
 

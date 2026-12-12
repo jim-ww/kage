@@ -33,6 +33,11 @@ type Client struct {
 
 	closed atomic.Bool // set by Close; distinguishes intentional shutdown from a dropped connection
 
+	// csiMu guards csiInactive, the state last sent to the server
+	// (XEP-0352; see SetActive).
+	csiMu       sync.Mutex
+	csiInactive bool
+
 	// receiptsFor, if set, says who may have delivery receipts from us (see
 	// SetReceiptPolicy).
 	receiptsFor atomic.Pointer[func(bareJID string) bool]
@@ -127,6 +132,7 @@ func Connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 		xmpp.StartTLS(tlsConfig),
 		xmpp.SASL("", password, sasl.ScramSha256Plus, sasl.ScramSha256, sasl.ScramSha1Plus, sasl.ScramSha1, sasl.Plain),
 		roster.Versioning(),
+		csiFeature,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("dialing %s: %w", j, err)

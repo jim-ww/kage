@@ -37,15 +37,17 @@ type adapter struct {
 	mu sync.Mutex
 	// addAccountMu serializes AddAccount.
 	addAccountMu sync.Mutex
-	sessions     []*accountSession
-	cfgAccounts  []config.Account // mirrors sessions, but populated for an index before that account finishes connecting - see daemonServer.listAccounts
-	cfgPath      string
-	srv          *ipc.Server
-	db           *sql.DB // raw handle alongside queries, needed for the transaction ChangeStoragePassword runs
-	queries      *storage.Queries
-	localKey     []byte
-	useGPG       bool
-	useKeyring   bool
+	// activityMu serializes reportActivity's runs.
+	activityMu  sync.Mutex
+	sessions    []*accountSession
+	cfgAccounts []config.Account // mirrors sessions, but populated for an index before that account finishes connecting - see daemonServer.listAccounts
+	cfgPath     string
+	srv         *ipc.Server
+	db          *sql.DB // raw handle alongside queries, needed for the transaction ChangeStoragePassword runs
+	queries     *storage.Queries
+	localKey    []byte
+	useGPG      bool
+	useKeyring  bool
 
 	uploadCancelsMu sync.Mutex
 	uploadCancels   map[string]context.CancelFunc // keyed by local file path, see SendFile/UploadFile/CancelUpload
@@ -368,8 +370,38 @@ func (a *adapter) SetFocusState(tuiClient ipc.ClientID, accountJID, chatAddress 
 	if key != prev {
 		a.chatFocusChanged(key)
 	}
+	a.reportActivity()
 	return nil
 }
+
+// reportActivity tells every account's server whether anyone is looking
+// at kage (XEP-0352), in the background. Each run reads the focus as it is
+// then, so the last one leaves the servers told the latest.
+func (a *adapter) reportActivity() {
+	go func() {
+		a.activityMu.Lock()
+		defer a.activityMu.Unlock()
+		active := clientFocus.anyFocused()
+		a.mu.Lock()
+		sessions := slices.Clone(a.sessions)
+		a.mu.Unlock()
+		for _, sess := range sessions {
+			if sess == nil {
+				continue
+			}
+			if client := sess.client.Load(); client != nil {
+				ctx, cancel := context.WithTimeout(context.Background(), activityReportTimeout)
+				if err := client.SetActive(ctx, active); err != nil {
+					slog.Debug("telling the server whether we're active", "jid", sess.account.JID, "active", active, "err", err)
+				}
+				cancel()
+			}
+		}
+	}()
+}
+
+// activityReportTimeout bounds telling one server whether we're active.
+const activityReportTimeout = 5 * time.Second
 
 // ResetChatUnread clears a chat's unread count, in every TUI.
 func (a *adapter) ResetChatUnread(accountJID, chatAddress string) error {

@@ -276,6 +276,19 @@ func (r *focusRegistry) chatVisible(key string) bool {
 	return false
 }
 
+// anyFocused reports whether some attached client's window has focus:
+// someone is looking at kage.
+func (r *focusRegistry) anyFocused() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, st := range r.states {
+		if st.focused {
+			return true
+		}
+	}
+	return false
+}
+
 // describe renders the registry for logging.
 func (r *focusRegistry) describe() string {
 	r.mu.Lock()
@@ -370,6 +383,7 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 		// indicator it never got around to clearing.
 		a.clearTyping(client)
 		a.chatFocusChanged(clientFocus.forget(client))
+		a.reportActivity()
 	}
 	ds := &daemonServer{a: a, srv: srv}
 
