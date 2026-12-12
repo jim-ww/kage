@@ -65,6 +65,7 @@ var specTitles = map[string]string{
 	"XEP-0334": "Message Processing Hints",
 	"XEP-0338": "Jingle Grouping Framework",
 	"XEP-0339": "Source-Specific Media Attributes in Jingle",
+	"XEP-0343": "Signaling WebRTC datachannels in Jingle",
 	"XEP-0352": "Client State Indication",
 	"XEP-0353": "Jingle Message Initiation",
 	"XEP-0357": "Push Notifications",

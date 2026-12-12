@@ -311,6 +311,9 @@ type ICEUDPTransport struct {
 	// Fingerprint is the DTLS-SRTP fingerprint (XEP-0320), required by
 	// WebRTC.
 	Fingerprint *DTLSFingerprint `xml:"urn:xmpp:jingle:apps:dtls:0 fingerprint"`
+
+	// SCTPMap is the SCTP port of a file's data channel (XEP-0343).
+	SCTPMap *SCTPMap `xml:"urn:xmpp:jingle:transports:dtls-sctp:1 sctpmap"`
 }
 
 // DTLSFingerprint is the XEP-0320 <fingerprint/>: the hash of our DTLS

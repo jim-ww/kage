@@ -164,3 +164,33 @@ func TestFileOfferSecurity(t *testing.T) {
 		t.Errorf("got %s\nwant it to contain %s", out, want)
 	}
 }
+
+// TestFileOfferDataChannel: an offer over a WebRTC data channel, as
+// XEP-0343's example has it, is read, and written back so.
+func TestFileOfferDataChannel(t *testing.T) {
+	reply, ev := serveJingleIQ(t, `<jingle xmlns="urn:xmpp:jingle:1" action="session-initiate" initiator="peer@example.test/phone" sid="s1">
+		<content creator="initiator" name="file-552da749930852c69ae5d2141d3766b1">
+			<description xmlns="urn:xmpp:jingle:apps:file-transfer:5"><file><name>test.txt</name><size>1022</size></file></description>
+			<transport xmlns="urn:xmpp:jingle:transports:ice-udp:1" pwd="asd88fgpdd777uzjYhagZg" ufrag="8hhy">
+				<sctpmap xmlns="urn:xmpp:jingle:transports:dtls-sctp:1" number="5000" protocol="webrtc-datachannel" streams="1024"/>
+				<fingerprint xmlns="urn:xmpp:jingle:apps:dtls:0" hash="sha-256" setup="actpass">02:1A:CC:54:27:AB:EB:9C:53:3F:3E:4B:65:2E:7D:46:3F:54:42:CD:54:F1:7A:03:A2:7D:F9:B0:7F:46:19:B2</fingerprint>
+				<candidate component="1" foundation="1" generation="0" id="el0747fg11" ip="10.0.1.1" network="1" port="8998" priority="2130706431" protocol="udp" type="host"/>
+			</transport>
+		</content>
+	</jingle>`)
+	if !strings.Contains(reply, `type="result"`) {
+		t.Fatalf("reply = %s", reply)
+	}
+	tr := ev.(JingleEvent).Jingle.Contents[0].Transport
+	if tr == nil || tr.SCTPMap == nil || *tr.SCTPMap != (SCTPMap{Number: 5000, Protocol: SCTPProtocolDataChannel, Streams: 1024}) ||
+		tr.Fingerprint == nil || len(tr.Candidates) != 1 {
+		t.Fatalf("transport = %+v", tr)
+	}
+	out, err := xml.Marshal(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `<sctpmap xmlns="urn:xmpp:jingle:transports:dtls-sctp:1" number="5000" protocol="webrtc-datachannel" streams="1024"></sctpmap>`; !strings.Contains(string(out), want) {
+		t.Errorf("got %s\nwant it to contain %s", out, want)
+	}
+}

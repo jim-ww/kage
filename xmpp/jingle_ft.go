@@ -21,6 +21,7 @@ const (
 	jingleFTNS  = "urn:xmpp:jingle:apps:file-transfer:5"
 	jingleIBBNS = "urn:xmpp:jingle:transports:ibb:1"
 	hashesNS    = "urn:xmpp:hashes:2"
+	dtlsSCTPNS  = "urn:xmpp:jingle:transports:dtls-sctp:1"
 )
 
 // Features a peer has when it takes files over Jingle as kage sends them.
@@ -28,6 +29,24 @@ const (
 	JingleFileTransferFeature = jingleFTNS
 	JingleIBBFeature          = jingleIBBNS
 )
+
+// DataChannelFeatures are what a peer has when it takes files over a WebRTC
+// data channel (XEP-0343): ICE-UDP, and the transport's namespace, standing
+// in for the feature XEP-0343 doesn't name, as other Jingle transports'
+// namespaces are their features.
+var DataChannelFeatures = []string{"urn:xmpp:jingle:transports:ice-udp:1", dtlsSCTPNS}
+
+// SCTPProtocolDataChannel is what an <sctpmap/>'s port carries: WebRTC
+// data channels.
+const SCTPProtocolDataChannel = "webrtc-datachannel"
+
+// SCTPMap is XEP-0343's <sctpmap/>: the SCTP port of an ICE-UDP
+// transport's data channels, and what they carry (SDP's a=sctp-port).
+type SCTPMap struct {
+	Number   int    `xml:"number,attr"`
+	Protocol string `xml:"protocol,attr"`
+	Streams  int    `xml:"streams,attr,omitempty"`
+}
 
 // FileTransferDescription is XEP-0234's <description/>: the one file a
 // content is about.

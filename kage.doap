@@ -394,6 +394,14 @@
     </implements>
     <implements>
       <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0343.html"/>
+        <xmpp:status>planned</xmpp:status>
+        <xmpp:version>0.3.1</xmpp:version>
+        <xmpp:note>A file's transport, its data channel reliable and ordered, opened in-band (DCEP).</xmpp:note>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0352.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.0</xmpp:version>

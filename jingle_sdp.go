@@ -829,3 +829,85 @@ func offeredFeedback(answered, offered []xmpp.RTCPFeedback) []xmpp.RTCPFeedback 
 	}
 	return out
 }
+
+// dataChannelTransportFromSDP is a local data-channel-only description
+// (a file's, XEP-0343) as its Jingle ICE-UDP transport, with the mid of
+// its m-line. Its candidates are left out: every one trickles.
+func dataChannelTransportFromSDP(desc webrtc.SessionDescription) (string, *xmpp.ICEUDPTransport, error) {
+	var parsed sdp.SessionDescription
+	if err := parsed.UnmarshalString(desc.SDP); err != nil {
+		return "", nil, fmt.Errorf("parsing local sdp: %w", err)
+	}
+	for _, media := range parsed.MediaDescriptions {
+		if media.MediaName.Media != "application" {
+			continue
+		}
+		port, err := strconv.Atoi(attrOr(media, &parsed, "sctp-port", "5000"))
+		if err != nil {
+			return "", nil, fmt.Errorf("local sdp's sctp-port: %w", err)
+		}
+		tr := &xmpp.ICEUDPTransport{
+			Ufrag:   attrOr(media, &parsed, "ice-ufrag", ""),
+			Pwd:     attrOr(media, &parsed, "ice-pwd", ""),
+			SCTPMap: &xmpp.SCTPMap{Number: port, Protocol: xmpp.SCTPProtocolDataChannel},
+		}
+		hash, value, ok := strings.Cut(attrOr(media, &parsed, "fingerprint", ""), " ")
+		if !ok {
+			return "", nil, fmt.Errorf("local sdp carries no DTLS fingerprint")
+		}
+		tr.Fingerprint = &xmpp.DTLSFingerprint{Hash: hash, Setup: attrOr(media, &parsed, "setup", "actpass"), Value: value}
+		return attrOr(media, &parsed, "mid", "0"), tr, nil
+	}
+	return "", nil, fmt.Errorf("no data channel in local sdp")
+}
+
+// sdpFromDataChannelTransport is a peer's Jingle data channel transport
+// (XEP-0343) as the SDP of typ, its m-line's mid ours.
+func sdpFromDataChannelTransport(mid string, tr *xmpp.ICEUDPTransport, typ webrtc.SDPType) (webrtc.SessionDescription, error) {
+	switch {
+	case tr == nil || tr.SCTPMap == nil:
+		return webrtc.SessionDescription{}, fmt.Errorf("jingle %s carries no SCTP port", typ)
+	case tr.SCTPMap.Protocol != xmpp.SCTPProtocolDataChannel:
+		return webrtc.SessionDescription{}, fmt.Errorf("jingle %s's SCTP carries %q, not data channels", typ, tr.SCTPMap.Protocol)
+	case tr.Fingerprint == nil:
+		return webrtc.SessionDescription{}, fmt.Errorf("jingle %s carries no DTLS fingerprint", typ)
+	}
+	attrs := []sdp.Attribute{
+		{Key: "mid", Value: mid},
+		{Key: "ice-ufrag", Value: tr.Ufrag},
+		{Key: "ice-pwd", Value: tr.Pwd},
+		{Key: "ice-options", Value: "trickle"},
+		{Key: "fingerprint", Value: tr.Fingerprint.Hash + " " + strings.TrimSpace(tr.Fingerprint.Value)},
+		{Key: "setup", Value: setupOrDefault(tr.Fingerprint.Setup, typ)},
+		{Key: "sctp-port", Value: strconv.Itoa(tr.SCTPMap.Number)},
+	}
+	for _, c := range tr.Candidates {
+		attrs = append(attrs, sdp.Attribute{Key: "candidate", Value: sdpCandidateLine(c)})
+	}
+	desc := sdp.SessionDescription{
+		Origin: sdp.Origin{
+			Username: "-", SessionID: rand.Uint64(), SessionVersion: 2,
+			NetworkType: "IN", AddressType: "IP4", UnicastAddress: "127.0.0.1",
+		},
+		SessionName:      "-",
+		TimeDescriptions: []sdp.TimeDescription{{}},
+		Attributes:       []sdp.Attribute{{Key: "group", Value: "BUNDLE " + mid}},
+		MediaDescriptions: []*sdp.MediaDescription{{
+			MediaName: sdp.MediaName{
+				Media:   "application",
+				Port:    sdp.RangedPort{Value: 9},
+				Protos:  []string{"UDP", "DTLS", "SCTP"},
+				Formats: []string{xmpp.SCTPProtocolDataChannel},
+			},
+			ConnectionInformation: &sdp.ConnectionInformation{
+				NetworkType: "IN", AddressType: "IP4", Address: &sdp.Address{Address: "0.0.0.0"},
+			},
+			Attributes: attrs,
+		}},
+	}
+	raw, err := desc.Marshal()
+	if err != nil {
+		return webrtc.SessionDescription{}, fmt.Errorf("marshaling sdp from jingle %s: %w", typ, err)
+	}
+	return webrtc.SessionDescription{Type: typ, SDP: string(raw)}, nil
+}

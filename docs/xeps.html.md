@@ -57,6 +57,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0334](https://xmpp.org/extensions/xep-0334.html) Message Processing Hints | complete (1.0.0) | store on reactions, retractions and call messages. |
 | [XEP-0338](https://xmpp.org/extensions/xep-0338.html) Jingle Grouping Framework | complete (1.1.1) | BUNDLE; other semantics are carried to SDP as they are. |
 | [XEP-0339](https://xmpp.org/extensions/xep-0339.html) Source-Specific Media Attributes in Jingle | complete (1.0.1) | The primary SSRC and its RTX SSRC (FID group); other sources are dropped, as pion takes one stream per content. |
+| [XEP-0343](https://xmpp.org/extensions/xep-0343.html) Signaling WebRTC datachannels in Jingle | planned (0.3.1) | A file's transport, its data channel reliable and ordered, opened in-band (DCEP). |
 | [XEP-0352](https://xmpp.org/extensions/xep-0352.html) Client State Indication | complete (1.0.0) | Inactive while no kage window has focus. |
 | [XEP-0353](https://xmpp.org/extensions/xep-0353.html) Jingle Message Initiation | complete (0.8.0) |  |
 | [XEP-0357](https://xmpp.org/extensions/xep-0357.html) Push Notifications | wontfix | kage's background service stays connected, so it needs no push service to wake it. |

@@ -67,6 +67,7 @@ var namespaceSpecs = map[string]string{
 	"urn:xmpp:jingle:apps:rtp:rtcp-fb:0":                "0293",
 	"urn:xmpp:jingle:apps:rtp:rtp-hdrext:0":             "0294",
 	"urn:xmpp:jingle:apps:rtp:ssma:0":                   "0339",
+	"urn:xmpp:jingle:transports:dtls-sctp:1":            "0343",
 	"urn:xmpp:jingle:transports:ibb:1":                  "0261",
 	"urn:xmpp:jingle:transports:ice-udp:1":              "0176",
 	"urn:xmpp:jingle-message:0":                         "0353",
