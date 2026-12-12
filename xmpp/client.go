@@ -123,6 +123,16 @@ func Dial(ctx context.Context, address, password string, tlsConfig *tls.Config) 
 // roster first, then sends initial presence (RFC 6121 §2.2). A nil
 // tlsConfig verifies against the system roots.
 func Connect(ctx context.Context, address, password string, tlsConfig *tls.Config) (*Client, error) {
+	return connect(ctx, address, password, tlsConfig, nil)
+}
+
+// Reconnect is Connect after prev's stream broke, resuming it if the server
+// still can (XEP-0198 §5; see Resumed).
+func Reconnect(ctx context.Context, prev *Client, password string, tlsConfig *tls.Config) (*Client, error) {
+	return connect(ctx, prev.JID.String(), password, tlsConfig, prev)
+}
+
+func connect(ctx context.Context, address, password string, tlsConfig *tls.Config, prev *Client) (*Client, error) {
 	j, err := jid.Parse(address)
 	if err != nil {
 		return nil, fmt.Errorf("parsing jid %q: %w", address, err)
@@ -132,13 +142,18 @@ func Connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 		tlsConfig = &tls.Config{ServerName: j.Domain().String()}
 	}
 	c := &Client{JID: j, events: make(chan Event, 32)}
-	c.sm = newStreamMgmt(c.requestAck)
+	var prevSM *streamMgmt
+	if prev != nil {
+		prevSM = prev.sm
+	}
+	c.sm = newStreamMgmt(c.requestAck, prevSM)
 	conn, err := dial.Client(ctx, "tcp", j)
 	if err != nil {
 		return nil, fmt.Errorf("dialing %s: %w", j, err)
 	}
 	features := []xmpp.StreamFeature{
-		xmpp.BindResource(),
+		bindFeature(),
+		resumeFeature(c.sm),
 		xmpp.StartTLS(tlsConfig),
 		xmpp.SASL("", password, sasl.ScramSha256Plus, sasl.ScramSha256, sasl.ScramSha1Plus, sasl.ScramSha1, sasl.Plain),
 		roster.Versioning(),
@@ -157,6 +172,19 @@ func Connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 	c.discoMux = newDiscoMux(c.handleJingleIQ, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush, c.handlePing)
 	go c.serve()
 	go c.forwardEvents()
+
+	if c.Resumed() {
+		// The server kept what this stream had set up.
+		c.clockOffset.Store(prev.clockOffset.Load())
+		prev.csiMu.Lock()
+		c.csiInactive = prev.csiInactive
+		prev.csiMu.Unlock()
+		prev.mu.Lock()
+		c.invisible = prev.invisible
+		prev.mu.Unlock()
+		slog.Debug("stream resumed", "jid", j.String())
+		return c, nil
+	}
 
 	if err := c.enableStreamMgmt(ctx); err != nil {
 		slog.Debug("enabling stream management", "jid", j.String(), "err", err)

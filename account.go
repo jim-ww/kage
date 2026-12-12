@@ -1000,26 +1000,32 @@ func connectAccount(ctx context.Context, acct config.Account, queries *storage.Q
 func superviseAccount(ctx context.Context, srv *ipc.Server, a *adapter, accountIdx int, s *accountSession) {
 	go keepAlive(ctx, s, keepAliveInterval)
 
+	resumed := false
 	for {
-		// Every new stream has to enter its rooms again.
-		go enterRooms(ctx, srv, accountIdx, s)
+		// Every new stream has to enter its rooms again; a resumed one is
+		// still in them.
+		if !resumed {
+			go enterRooms(ctx, srv, accountIdx, s)
+		}
 		go selfPingRooms(ctx, srv, accountIdx, s, s.client.Load())
 		listen(ctx, srv, accountIdx, s)
-		s.roomsOffline(srv, accountIdx)
 
 		client := s.client.Load()
 		if client.Closed() || ctx.Err() != nil {
+			s.roomsOffline(srv, accountIdx)
 			return
 		}
 		slog.Warn("account disconnected; reconnecting", "jid", s.account.JID, "err", client.Err())
-		s.forgetPresence(srv, accountIdx)
-		reconnectWithBackoff(ctx, a, s)
+		resumed = reconnectWithBackoff(ctx, a, s, client)
 		if ctx.Err() != nil {
 			return
 		}
 
-		// What was sent while disconnected is only in the archive.
-		triggerArchiveSync(ctx, srv, accountIdx, s)
+		// What was sent while disconnected is only in the archive, unless
+		// the server kept it for the resumed stream.
+		if !resumed {
+			triggerArchiveSync(ctx, srv, accountIdx, s)
+		}
 	}
 }
 
@@ -1088,28 +1094,49 @@ func keepAlive(ctx context.Context, s *accountSession, interval time.Duration) {
 	}
 }
 
-// reconnectWithBackoff retries Dial with exponential backoff (capped at 60s)
-// until it succeeds or ctx is done, then stores the new client on s and
-// flushes any messages queued while it was offline.
-func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession) {
+// reconnectWithBackoff retries connecting with exponential backoff (capped
+// at 60s) after prev's stream broke, until it succeeds or ctx is done, then
+// stores the new client on s and flushes any messages queued while it was
+// offline. It reports whether prev's stream was resumed (XEP-0198), which
+// keeps the roster, presence and rooms as they were; until it's known not
+// to be, they're left showing as they were.
+func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession, prev *xmpp.Client) bool {
 	const maxBackoff = 60 * time.Second
 	backoff := time.Second
 
+	forgotten := false
+	forget := func() {
+		if !forgotten {
+			s.roomsOffline(a.srv, s.accountIdx)
+			s.forgetPresence(a.srv, s.accountIdx)
+			forgotten = true
+		}
+	}
+	if !prev.Resumable() {
+		forget()
+	}
+
 	for {
 		if ctx.Err() != nil {
-			return
+			return false
 		}
 
 		password, err := s.account.ResolvePassword(s.useKeyring)
 		if err == nil {
 			var client *xmpp.Client
-			client, err = xmpp.Connect(ctx, s.account.JID, password, s.tlsConfig)
+			client, err = xmpp.Reconnect(ctx, prev, password, s.tlsConfig)
 			if err == nil {
 				s.client.Store(client)
 				client.SetReceiptPolicy(s.seesPresence)
 				client.SetJingleCheck(s.jingleVerdict)
 				// The OMEMO managers' Transport is bound to the dead client.
 				setupOmemo(ctx, s)
+				if client.Resumed() {
+					slog.Debug("account stream resumed", "jid", s.account.JID)
+					a.flushOutbox(ctx, s)
+					return true
+				}
+				forget()
 				// First: a new stream gets no roster pushes until it asked
 				// for the roster (see refreshRoster).
 				refreshRoster(ctx, a.srv, s.accountIdx, s, client)
@@ -1118,15 +1145,16 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession) {
 				resyncPeerDeviceLists(ctx, s, derefRoster(s.roster.Load()))
 				slog.Debug("account reconnected", "jid", s.account.JID)
 				a.flushOutbox(ctx, s)
-				return
+				return false
 			}
 		}
+		forget()
 
 		slog.Warn("reconnecting failed; retrying", "jid", s.account.JID, "err", err, "backoff", backoff)
 		select {
 		case <-time.After(backoff):
 		case <-ctx.Done():
-			return
+			return false
 		}
 		backoff *= 2
 		if backoff > maxBackoff {

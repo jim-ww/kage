@@ -4,11 +4,15 @@ import (
 	"context"
 	"encoding/xml"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"strconv"
 	"sync"
 
 	"mellium.im/xmlstream"
+	"mellium.im/xmpp"
+	"mellium.im/xmpp/jid"
 )
 
 // smNS is Stream Management's (XEP-0198).
@@ -39,13 +43,30 @@ type streamMgmt struct {
 	acked   uint32
 	unacked [][]byte
 
+	// id is the stream's SM-ID if the server lets it be resumed (§5), and
+	// bound the address it was bound to; resumed is set once a stream was.
+	id      string
+	bound   jid.JID
+	resumed bool
+
 	// requestAck asks the server to acknowledge what we sent; called after
 	// we send a message, outside the write that sent it.
 	requestAck func()
 }
 
-func newStreamMgmt(requestAck func()) *streamMgmt {
+// newStreamMgmt starts counting a new stream, which resumes prev's if it can
+// be resumed.
+func newStreamMgmt(requestAck func(), prev *streamMgmt) *streamMgmt {
 	sm := &streamMgmt{requestAck: requestAck}
+	if prev != nil {
+		prev.mu.Lock()
+		if prev.id != "" {
+			sm.id, sm.bound = prev.id, prev.bound
+			sm.inOn, sm.received = true, prev.received
+			sm.outOn, sm.acked, sm.unacked = true, prev.acked, prev.unacked
+		}
+		prev.mu.Unlock()
+	}
 	sm.in.element = sm.read
 	sm.out.element = sm.wrote
 	sm.out.capture = true
@@ -82,7 +103,7 @@ func (sm *streamMgmt) read(name string, _ []byte) {
 	case "enabled":
 		sm.inOn, sm.received, sm.atRequest = true, 0, nil
 	case "failed":
-		sm.inOn, sm.outOn, sm.unacked = false, false, nil
+		sm.inOn, sm.outOn, sm.unacked, sm.id = false, false, nil, ""
 	}
 }
 
@@ -159,7 +180,23 @@ func (c *Client) handleStreamMgmt(t xmlstream.TokenReadEncoder, start *xml.Start
 			go c.Kill()
 		}
 	case "enabled":
-		slog.Debug("stream management enabled", "jid", c.JID.String())
+		var id string
+		resume := false
+		for _, at := range start.Attr {
+			switch at.Name.Local {
+			case "id":
+				id = at.Value
+			case "resume":
+				resume = at.Value == "true" || at.Value == "1"
+			}
+		}
+		if !resume {
+			id = ""
+		}
+		c.sm.mu.Lock()
+		c.sm.id, c.sm.bound = id, c.session.LocalAddr()
+		c.sm.mu.Unlock()
+		slog.Debug("stream management enabled", "jid", c.JID.String(), "resumable", id != "")
 	case "failed":
 		slog.Debug("enabling stream management failed", "jid", c.JID.String())
 	}
@@ -182,7 +219,135 @@ func (c *Client) enableStreamMgmt(ctx context.Context) error {
 	if _, ok := c.session.Feature(smNS); !ok {
 		return nil
 	}
-	return c.session.Send(ctx, smElement("enable", nil))
+	return c.session.Send(ctx, smElement("enable", []xml.Attr{{Name: xml.Name{Local: "resume"}, Value: "true"}}))
+}
+
+// Resumable reports whether the server would let this stream be resumed
+// after it breaks (XEP-0198 §5).
+func (c *Client) Resumable() bool {
+	if c.sm == nil {
+		return false
+	}
+	c.sm.mu.Lock()
+	defer c.sm.mu.Unlock()
+	return c.sm.id != ""
+}
+
+// Resumed reports whether this stream carries on a broken one (XEP-0198 §5):
+// the server kept its roster, presence and rooms, and resent what it hadn't
+// had acknowledged, as kage did.
+func (c *Client) Resumed() bool {
+	if c.sm == nil {
+		return false
+	}
+	c.sm.mu.Lock()
+	defer c.sm.mu.Unlock()
+	return c.sm.resumed
+}
+
+// resumeFeature resumes the stream sm carries on (§5), in place of binding
+// a resource: it's negotiated first, being optional, and then bindFeature
+// finds the stream ready.
+func resumeFeature(sm *streamMgmt) xmpp.StreamFeature {
+	return xmpp.StreamFeature{
+		Name:      xml.Name{Space: smNS, Local: "sm"},
+		Necessary: xmpp.Authn,
+		Parse: func(_ context.Context, d *xml.Decoder, _ *xml.StartElement) (bool, any, error) {
+			return false, nil, d.Skip()
+		},
+		Negotiate: func(ctx context.Context, s *xmpp.Session, _ any) (xmpp.SessionState, io.ReadWriter, error) {
+			sm.mu.Lock()
+			id, h, bound := sm.id, sm.received, sm.bound
+			sm.mu.Unlock()
+			if id == "" {
+				return 0, nil, nil
+			}
+			w := s.TokenWriter()
+			_, err := xmlstream.Copy(w, smElement("resume", []xml.Attr{
+				{Name: xml.Name{Local: "previd"}, Value: id},
+				{Name: xml.Name{Local: "h"}, Value: strconv.FormatUint(uint64(h), 10)},
+			}))
+			if err == nil {
+				err = w.Close()
+			}
+			if err != nil {
+				return 0, nil, err
+			}
+			start, err := nextStart(s)
+			if err != nil {
+				return 0, nil, err
+			}
+			switch {
+			case start.Name.Space == smNS && start.Name.Local == "resumed":
+				h, err := ackCount(&start)
+				if err != nil {
+					return 0, nil, fmt.Errorf("reading <resumed/>: %w", err)
+				}
+				resend, ok := sm.resume(h)
+				if !ok {
+					return 0, nil, fmt.Errorf("server resumed with %d of our stanzas handled, more than were sent", h)
+				}
+				s.UpdateAddr(bound)
+				// Ours it didn't get, in order, counted anew as they go.
+				for _, raw := range resend {
+					if _, err := s.Conn().Write(raw); err != nil {
+						return 0, nil, err
+					}
+				}
+				return xmpp.Ready, nil, nil
+			case start.Name.Space == smNS && start.Name.Local == "failed":
+				slog.Debug("stream not resumed", "jid", bound.String())
+				return 0, nil, nil
+			}
+			return 0, nil, fmt.Errorf("unexpected %s answering <resume/>", start.Name.Local)
+		},
+	}
+}
+
+// nextStart is the next element the server sends during negotiation, read
+// whole.
+func nextStart(s *xmpp.Session) (xml.StartElement, error) {
+	r := s.TokenReader()
+	defer r.Close()
+	d := xml.NewTokenDecoder(r)
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return xml.StartElement{}, err
+		}
+		if start, ok := tok.(xml.StartElement); ok {
+			return start, d.Skip()
+		}
+	}
+}
+
+// resume takes the server's count of our stanzas it handled before the
+// stream broke, and returns the rest to resend; false if it's more than
+// we sent.
+func (sm *streamMgmt) resume(h uint32) ([][]byte, bool) {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
+	n := h - sm.acked
+	if n > uint32(len(sm.unacked)) {
+		sm.id = ""
+		return nil, false
+	}
+	resend := sm.unacked[n:]
+	sm.acked, sm.unacked, sm.resumed = h, nil, true
+	return resend, true
+}
+
+// bindFeature binds a resource unless the stream was resumed.
+func bindFeature() xmpp.StreamFeature {
+	f := xmpp.BindResource()
+	bind := f.Negotiate
+	f.Negotiate = func(ctx context.Context, s *xmpp.Session, data any) (xmpp.SessionState, io.ReadWriter, error) {
+		if s.State()&xmpp.Ready != 0 {
+			return 0, nil, nil
+		}
+		return bind(ctx, s, data)
+	}
+	return f
 }
 
 // requestAck sends an <r/> (§4).

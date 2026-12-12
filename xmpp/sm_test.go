@@ -64,7 +64,7 @@ const smStream = `<stream:stream xmlns='jabber:client' xmlns:stream='http://ethe
 // handled, and an <a/> drops what it acknowledges.
 func TestStreamMgmtCounts(t *testing.T) {
 	requests := make(chan struct{}, 8)
-	sm := newStreamMgmt(func() { requests <- struct{}{} })
+	sm := newStreamMgmt(func() { requests <- struct{}{} }, nil)
 	readAll(sm, smStream+`<message id='early'/>`)
 	wroteAll(sm, smStream+`<presence/><enable xmlns='urn:xmpp:sm:3'/>`)
 	if _, ok := sm.handled(); ok {
@@ -106,10 +106,37 @@ func TestStreamMgmtCounts(t *testing.T) {
 
 // TestStreamMgmtWraps: counts wrap at 2^32 (XEP-0198 §4).
 func TestStreamMgmtWraps(t *testing.T) {
-	sm := newStreamMgmt(nil)
+	sm := newStreamMgmt(nil, nil)
 	wroteAll(sm, smStream+`<enable xmlns='urn:xmpp:sm:3'/><iq/><iq/><iq/>`)
 	sm.acked = 1<<32 - 2
 	if !sm.ack(0) || len(sm.unacked) != 1 {
 		t.Errorf("ack across the wrap: unacked = %d, want 1", len(sm.unacked))
+	}
+}
+
+// TestStreamMgmtResume: a stream resuming another carries on its counts,
+// and what the server says it didn't get of ours is resent.
+func TestStreamMgmtResume(t *testing.T) {
+	prev := newStreamMgmt(nil, nil)
+	wroteAll(prev, smStream+`<enable xmlns='urn:xmpp:sm:3' resume='true'/><iq id='1'/><iq id='2'/><iq id='3'/>`)
+	readAll(prev, smStream+`<enabled xmlns='urn:xmpp:sm:3' id='s1' resume='true'/><message/><message/>`)
+	prev.id = "s1"
+	prev.ack(1)
+
+	sm := newStreamMgmt(nil, prev)
+	if sm.id != "s1" || sm.received != 2 {
+		t.Fatalf("carried on id %q, received %d", sm.id, sm.received)
+	}
+	if _, ok := sm.resume(4); ok {
+		t.Error("resumed with more handled than was sent")
+	}
+	sm = newStreamMgmt(nil, prev)
+	resend, ok := sm.resume(2)
+	if !ok || len(resend) != 1 || string(resend[0]) != "<iq id='3'/>" || !sm.resumed {
+		t.Errorf("resume(2) = %q, %v", resend, ok)
+	}
+
+	if fresh := newStreamMgmt(nil, newStreamMgmt(nil, nil)); fresh.id != "" || fresh.outOn {
+		t.Error("a stream that can't be resumed was carried on")
 	}
 }
