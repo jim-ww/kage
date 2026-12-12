@@ -78,6 +78,10 @@ password_cmd = "pass show xmpp/user"
 # chat pane.
 # edit_max_height = 0
 
+# Leaves parts out of a file transfer's progress line: any of "bar",
+# "percent", "speed" and "time_left".
+# transfer_progress_hidden = []
+
 # Lists files before directories in the file picker.
 # file_picker_files_first = false
 

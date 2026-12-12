@@ -168,6 +168,8 @@ type Model struct {
 	noticeDuration         time.Duration                      // how long a notification toast stays visible before auto-dismissing
 	transferOrder          []string                           // insertion order of transfers keys, for stable multi-line rendering
 	transfers              map[string]FileTransferProgressMsg // active uploads/downloads, keyed by ID (local path for an upload, URL for a download); removed once the transfer's terminal result msg arrives
+	transferRates          map[string]*transferRate           // each active transfer's speed, keyed as transfers
+	transferHidden         map[TransferPart]bool              // progress line parts left out (config's transfer_progress_hidden)
 	finishedTransfers      map[string]bool                    // IDs whose terminal result msg already arrived, so a progress msg racing in afterward (e.g. a final 100% event arriving after the result) doesn't resurrect the entry
 	downloadsInFlight      map[string]bool                    // URLs currently being downloaded (open or save), so mashing the open/save key doesn't start a duplicate download of the same file; cleared once the terminal openResultMsg/saveResultMsg for that URL arrives
 	attachmentSizes        map[string]int64                   // attachment target -> size fetched via fetchAttachmentSizeCmd (on-demand, see actionInfoMessage) or measured from a local copy
@@ -292,6 +294,9 @@ type DisplayOptions struct {
 	ScrollbarDisabled bool
 	// Autofocus is whose new messages get selected and scrolled to.
 	Autofocus Autofocus
+	// TransferProgressHidden are the parts of a transfer's progress line
+	// left out.
+	TransferProgressHidden []TransferPart
 }
 
 // New builds the initial Model. initialCallState is a call already in
@@ -387,6 +392,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		autoUnhideDisabled:     display.AutoUnhideDisabled,
 		hoverSelectDisabled:    display.HoverSelectDisabled,
 		scrollbarDisabled:      display.ScrollbarDisabled,
+		transferHidden:         transferHiddenSet(display.TransferProgressHidden),
 		autofocus:              display.Autofocus,
 		currentAccount:         startAccount,
 		chats:                  &l,

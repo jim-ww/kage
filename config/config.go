@@ -84,6 +84,9 @@ type UIConfig struct {
 	// EditMaxHeight caps the message box's rows while editing a message;
 	// 0 is about half the chat pane.
 	EditMaxHeight int `toml:"edit_max_height,omitempty"`
+	// TransferProgressHidden leaves parts out of a file transfer's progress
+	// line: any of "bar", "percent", "speed" and "time_left".
+	TransferProgressHidden []ui.TransferPart `toml:"transfer_progress_hidden,omitempty"`
 	// FilePickerFilesFirst lists files before directories in the file
 	// picker.
 	FilePickerFilesFirst bool `toml:"file_picker_files_first,omitempty"`
@@ -459,6 +462,11 @@ func loadConfigFile(path string) (cfg Config, found bool, err error) {
 	case TrustBlind, TrustBTBV, TrustManual:
 	default:
 		return cfg, false, fmt.Errorf("config %q: encryption.trust = %q, want %q, %q or %q", path, cfg.Trust, TrustBlind, TrustBTBV, TrustManual)
+	}
+	for _, p := range cfg.TransferProgressHidden {
+		if !p.Valid() {
+			return cfg, false, fmt.Errorf("config %q: transfer_progress_hidden has %q, want \"bar\", \"percent\", \"speed\" or \"time_left\"", path, p)
+		}
 	}
 	if !cfg.Autofocus.Valid() {
 		return cfg, false, fmt.Errorf("config %q: autofocus = %q, want \"own\", \"others\" or \"all\"", path, cfg.Autofocus)

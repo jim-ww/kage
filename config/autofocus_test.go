@@ -29,3 +29,20 @@ func TestAutofocusValues(t *testing.T) {
 		t.Fatalf("autofocus = \"self\": err = %v, want one naming the valid values", err)
 	}
 }
+
+func TestTransferProgressHiddenValues(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("[ui]\ntransfer_progress_hidden = [\"speed\", \"time_left\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := loadConfigFile(path)
+	if err != nil || len(cfg.TransferProgressHidden) != 2 || cfg.TransferProgressHidden[1] != ui.TransferTimeLeft {
+		t.Fatalf("got %v, err %v", cfg.TransferProgressHidden, err)
+	}
+	if err := os.WriteFile(path, []byte("[ui]\ntransfer_progress_hidden = [\"eta\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := loadConfigFile(path); err == nil || !strings.Contains(err.Error(), `"time_left"`) {
+		t.Fatalf("eta: err = %v, want one naming the valid values", err)
+	}
+}

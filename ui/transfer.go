@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -172,6 +173,15 @@ func (m *Model) setTransferProgress(msg FileTransferProgressMsg) {
 		m.transferOrder = append(m.transferOrder, msg.ID)
 	}
 	m.transfers[msg.ID] = msg
+	if m.transferRates == nil {
+		m.transferRates = make(map[string]*transferRate)
+	}
+	r := m.transferRates[msg.ID]
+	if r == nil {
+		r = &transferRate{}
+		m.transferRates[msg.ID] = r
+	}
+	r.add(time.Now(), msg.Sent)
 }
 
 // clearTransfer removes a finished transfer (its terminal result message
@@ -182,6 +192,7 @@ func (m *Model) clearTransfer(id string) {
 		m.finishedTransfers = make(map[string]bool)
 	}
 	m.finishedTransfers[id] = true
+	delete(m.transferRates, id)
 	if _, ok := m.transfers[id]; !ok {
 		return
 	}
@@ -211,6 +222,27 @@ func (m *Model) mostRecentUploadTransfer() (id string, ok bool) {
 	return "", false
 }
 
+// TransferPart is a part of a transfer's progress line, hideable in
+// config.
+type TransferPart string
+
+// TransferPart values.
+const (
+	TransferBar      TransferPart = "bar"
+	TransferPercent  TransferPart = "percent"
+	TransferSpeed    TransferPart = "speed"
+	TransferTimeLeft TransferPart = "time_left"
+)
+
+// Valid reports whether p is one of the TransferPart values.
+func (p TransferPart) Valid() bool {
+	switch p {
+	case TransferBar, TransferPercent, TransferSpeed, TransferTimeLeft:
+		return true
+	}
+	return false
+}
+
 // transferBarWidth is the fixed width (in characters) of the "[####----]"
 // portion of a rendered transfer line.
 const transferBarWidth = 16
@@ -227,23 +259,87 @@ func (m Model) renderTransferLines() []string {
 		if !ok {
 			continue
 		}
-		lines = append(lines, formatTransferLine(tp))
+		var rate float64
+		if r := m.transferRates[id]; r != nil {
+			rate = r.speed()
+		}
+		lines = append(lines, formatTransferLine(tp, rate, m.transferHidden))
 	}
 	return lines
 }
 
-// formatTransferLine renders one transfer as "<label> [####----] NN%", or
-// "<label>... <bytes>" while the total size isn't known yet (e.g. a
-// download before the response headers arrive).
-func formatTransferLine(tp FileTransferProgressMsg) string {
+// formatTransferLine renders one transfer as "<label> [####----] NN% ·
+// <speed> · <time> left", or "<label>... <bytes> · <speed>" while the
+// total size isn't known yet (e.g. a download before the response headers
+// arrive). rate is bytes a second, 0 while unknown; the parts in hidden
+// are left out.
+func formatTransferLine(tp FileTransferProgressMsg, rate float64, hidden map[TransferPart]bool) string {
+	line := tp.Label
 	if tp.Total <= 0 {
-		return fmt.Sprintf("%s... %s", tp.Label, humanBytes(tp.Sent))
+		line += "... " + humanBytes(tp.Sent)
+	} else {
+		percent := min(int(tp.Sent*100/tp.Total), 100)
+		if !hidden[TransferBar] {
+			line += " " + renderProgressBar(percent, transferBarWidth)
+		}
+		if !hidden[TransferPercent] {
+			line += fmt.Sprintf(" %3d%%", percent)
+		}
 	}
-	percent := int(tp.Sent * 100 / tp.Total)
-	if percent > 100 {
-		percent = 100
+	if rate <= 0 {
+		return line
 	}
-	return fmt.Sprintf("%s %s %3d%%", tp.Label, renderProgressBar(percent, transferBarWidth), percent)
+	if !hidden[TransferSpeed] {
+		line += " · " + humanBytes(int64(rate)) + "/s"
+	}
+	if left := tp.Total - tp.Sent; tp.Total > 0 && left > 0 && !hidden[TransferTimeLeft] {
+		line += " · " + formatTimeLeft(time.Duration(float64(left)/rate*float64(time.Second))) + " left"
+	}
+	return line
+}
+
+// formatTimeLeft is d as "m:ss", or "h:mm:ss" from an hour up.
+func formatTimeLeft(d time.Duration) string {
+	secs := int64(d.Round(time.Second) / time.Second)
+	if secs >= 3600 {
+		return fmt.Sprintf("%d:%02d:%02d", secs/3600, secs/60%60, secs%60)
+	}
+	return fmt.Sprintf("%d:%02d", secs/60, secs%60)
+}
+
+// rateWindow is how far back a transfer's speed is measured over.
+const rateWindow = 5 * time.Second
+
+// transferRate measures a transfer's speed from its progress reports.
+type transferRate struct {
+	samples []rateSample
+}
+
+type rateSample struct {
+	at   time.Time
+	sent int64
+}
+
+// add records sent bytes at, dropping reports older than rateWindow but
+// the newest of those, which the window is measured from.
+func (r *transferRate) add(at time.Time, sent int64) {
+	r.samples = append(r.samples, rateSample{at, sent})
+	for len(r.samples) > 2 && at.Sub(r.samples[1].at) >= rateWindow {
+		r.samples = r.samples[1:]
+	}
+}
+
+// speed is bytes a second over the window, 0 until it spans a second.
+func (r *transferRate) speed() float64 {
+	if len(r.samples) < 2 {
+		return 0
+	}
+	first, last := r.samples[0], r.samples[len(r.samples)-1]
+	dt := last.at.Sub(first.at)
+	if dt < time.Second || last.sent < first.sent {
+		return 0
+	}
+	return float64(last.sent-first.sent) / dt.Seconds()
 }
 
 // renderProgressBar draws a "[####----]" bar, ASCII-only so it renders
@@ -274,4 +370,13 @@ func humanBytes(n int64) string {
 		exp++
 	}
 	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
+}
+
+// transferHiddenSet is parts, as a set.
+func transferHiddenSet(parts []TransferPart) map[TransferPart]bool {
+	set := make(map[TransferPart]bool, len(parts))
+	for _, p := range parts {
+		set[p] = true
+	}
+	return set
 }

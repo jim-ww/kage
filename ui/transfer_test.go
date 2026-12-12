@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -27,14 +28,58 @@ func TestRenderProgressBarFillsProportionally(t *testing.T) {
 }
 
 func TestFormatTransferLineShowsPercentWhenTotalKnown(t *testing.T) {
-	line := formatTransferLine(FileTransferProgressMsg{Label: "uploading a.jpg", Sent: 50, Total: 100})
+	line := formatTransferLine(FileTransferProgressMsg{Label: "uploading a.jpg", Sent: 50, Total: 100}, 0, nil)
 	if !strings.Contains(line, "uploading a.jpg") || !strings.Contains(line, "50%") {
 		t.Fatalf("formatTransferLine = %q, want label and 50%%", line)
 	}
 }
 
+// TestFormatTransferLineSpeedAndTimeLeft: with a speed known, the line
+// has it and the time left, and each part named hidden is left out.
+func TestFormatTransferLineSpeedAndTimeLeft(t *testing.T) {
+	tp := FileTransferProgressMsg{Label: "sending a.jpg", Sent: 1 << 20, Total: 3 << 20}
+	line := formatTransferLine(tp, 1<<20, nil)
+	for _, want := range []string{"[#####", " 33%", "1.0 MiB/s", "0:02 left"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("line %q lacks %q", line, want)
+		}
+	}
+	hidden := map[TransferPart]bool{TransferBar: true, TransferPercent: true, TransferSpeed: true, TransferTimeLeft: true}
+	if line := formatTransferLine(tp, 1<<20, hidden); line != "sending a.jpg" {
+		t.Errorf("all hidden: %q", line)
+	}
+	if line := formatTransferLine(FileTransferProgressMsg{Label: "downloading b.png", Sent: 2048}, 1024, nil); !strings.HasSuffix(line, "2.0 KiB · 1.0 KiB/s") {
+		t.Errorf("total unknown: %q, want the speed and no time left", line)
+	}
+	if got := formatTimeLeft(3*time.Hour + 4*time.Minute + 5*time.Second); got != "3:04:05" {
+		t.Errorf("formatTimeLeft = %q", got)
+	}
+}
+
+// TestTransferRate: speed is measured over the last rateWindow, and
+// unknown until reports span a second.
+func TestTransferRate(t *testing.T) {
+	var r transferRate
+	t0 := time.Now()
+	r.add(t0, 0)
+	r.add(t0.Add(500*time.Millisecond), 500)
+	if s := r.speed(); s != 0 {
+		t.Errorf("speed under a second = %v, want 0", s)
+	}
+	r.add(t0.Add(2*time.Second), 2000)
+	if s := r.speed(); s != 1000 {
+		t.Errorf("speed = %v, want 1000", s)
+	}
+	// Slower lately: the old fast start falls out of the window.
+	r.add(t0.Add(10*time.Second), 2400)
+	r.add(t0.Add(12*time.Second), 2600)
+	if s := r.speed(); s != 60 {
+		t.Errorf("speed = %v, want 60 (600 bytes since 2s)", s)
+	}
+}
+
 func TestFormatTransferLineShowsBytesWhenTotalUnknown(t *testing.T) {
-	line := formatTransferLine(FileTransferProgressMsg{Label: "downloading b.png", Sent: 2048, Total: 0})
+	line := formatTransferLine(FileTransferProgressMsg{Label: "downloading b.png", Sent: 2048, Total: 0}, 0, nil)
 	if !strings.Contains(line, "downloading b.png") || !strings.Contains(line, "2.0 KiB") {
 		t.Fatalf("formatTransferLine = %q, want label and byte count, no percent", line)
 	}

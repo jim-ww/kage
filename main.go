@@ -265,6 +265,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		HoverSelectDisabled:     cfg.HoverSelectDisabled,
 		ScrollbarDisabled:       cfg.ScrollbarDisabled,
 		Autofocus:               cfg.Autofocus,
+		TransferProgressHidden:  cfg.TransferProgressHidden,
 	}
 	// Deliberately constructed with no accounts: fetching them is a round
 	// trip to the daemon that reads and decrypts a page of history per chat

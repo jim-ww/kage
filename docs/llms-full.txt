@@ -611,6 +611,12 @@ integer · default `0`
 
 Caps the message box's rows while editing a message; 0 is about half the chat pane.
 
+### `transfer_progress_hidden`
+
+array of strings
+
+Leaves parts out of a file transfer's progress line: any of "bar", "percent", "speed" and "time_left".
+
 ### `file_picker_files_first`
 
 boolean · default `false`
