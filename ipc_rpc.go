@@ -151,6 +151,7 @@ func init() {
 	handle(peerDevicesReq{})
 	handle(setDeviceTrustReq{})
 	handle(peerOpenPGPKeysReq{})
+	handle(contactVCardReq{})
 	handle(setOpenPGPKeyTrustReq{})
 	handle(resetOmemoSessionReq{})
 	handle(changeStoragePasswordReq{})
@@ -657,6 +658,15 @@ type setDeviceTrustReq struct {
 
 func (c setDeviceTrustReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.SetDeviceTrust(c.AccountIdx, c.JID, c.Device, c.Trust)
+}
+
+type contactVCardReq struct {
+	AccountIdx int
+	JID        string
+}
+
+func (c contactVCardReq) run(d *daemonServer, _ ipc.ClientID) (ui.VCardMsg, error) {
+	return d.a.ContactVCard(c.AccountIdx, c.JID)
 }
 
 type peerOpenPGPKeysReq struct {

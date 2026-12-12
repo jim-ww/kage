@@ -98,6 +98,7 @@ var namespacelessSpecs = []string{
 	"rfc6121", // roster, through mellium's roster package
 	"0191",    // blocking, through mellium's blocklist package
 	"0410",    // MUC self-ping, through mellium's ping package
+	"0054",    // vcard-temp, a namespace without a prefix nsLiteral knows
 	"0082",    // date and time formats
 	"0147",    // xmpp: URIs
 	"0163",    // PEP: plain pubsub to our own JID

@@ -13,7 +13,7 @@
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - XEP-0479 (Compliance Suites 2023) levels reached: Core Advanced Client, A/V Calling Advanced Client. Missing:
-  - IM Client: vcard-temp (0054)
+  - IM Client: editing our own vCard (0054)
   - IM Advanced Client: also vCard avatars (0153/0398), stream management (0198), Jingle file transfer (0234/0261)
   - Mobile Client: stream management (0198)
 - 0004 not done:
@@ -29,6 +29,8 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - 0048 not done:
   - the PEP storage:bookmarks node (XEP-0223), what the current version stores in, isn't read
   - on a server without urn:xmpp:bookmarks:1#compat, rooms bookmarked in kage aren't written to private XML storage, so clients using only that don't see them
+- 0054 not done:
+  - our own vCard can't be seen or edited
 - 0077 not done:
   - a server asking more than a username and a password (email, CAPTCHA) can't be registered with; its instructions and URL are only shown in the error
   - changing the password (§3.3) and cancelling the account (§3.2)

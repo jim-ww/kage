@@ -376,6 +376,14 @@ func (c *ipcClient) SetDeviceTrust(accountIdx int, jid string, device ui.OmemoDe
 	return ui.DeviceTrustSetMsg{AccountIdx: accountIdx, JID: jid, Err: err}
 }
 
+func (c *ipcClient) ContactVCard(accountIdx int, jid string) tea.Msg {
+	msg, err := do(c.conn, contactVCardReq{AccountIdx: accountIdx, JID: jid})
+	if err != nil {
+		return ui.VCardMsg{AccountIdx: accountIdx, JID: jid, Err: err}
+	}
+	return msg
+}
+
 func (c *ipcClient) PeerOpenPGPKeys(accountIdx int, jid string) tea.Msg {
 	msg, err := do(c.conn, peerOpenPGPKeysReq{AccountIdx: accountIdx, JID: jid})
 	if err != nil {

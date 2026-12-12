@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -224,6 +225,7 @@ func (m *Model) actionChatInfo() tea.Cmd {
 		return m.showNotification("no chat selected")
 	}
 	lines := m.chatInfoLines(chat)
+	contact := !chat.Room && chat.PrivateRoom == ""
 	switch {
 	case chat.Room:
 		lines = roomInfoLines(chat)
@@ -236,9 +238,11 @@ func (m *Model) actionChatInfo() tea.Cmd {
 	if title == "" {
 		title = chat.Address
 	}
-	return m.openModal(&modal.Modal[*Model]{
+	body := &chatInfoBody{Text: text, address: chat.Address, accountIdx: m.currentAccount, base: lines}
+	open := m.openModal(&modal.Modal[*Model]{
+		ID:    chatInfoModalID,
 		Title: title,
-		Body:  &chatInfoBody{Text: text, address: chat.Address},
+		Body:  body,
 		OnAct: func(m *Model, v any) tea.Cmd {
 			if err := clipboard.WriteAll(v.(string)); err != nil {
 				return m.showNotification("copy failed")
@@ -246,6 +250,30 @@ func (m *Model) actionChatInfo() tea.Cmd {
 			return m.showNotification("copied " + v.(string))
 		},
 	})
+	if !contact {
+		return open
+	}
+	daemon, accountIdx, address := m.daemon, m.currentAccount, chat.Address
+	return tea.Batch(open, func() tea.Msg { return daemon.ContactVCard(accountIdx, address) })
+}
+
+const chatInfoModalID = "chat-info"
+
+// applyVCard adds a contact's vCard to their info screen, if it's open.
+func (m *Model) applyVCard(msg VCardMsg) {
+	md := m.modals.Find(chatInfoModalID)
+	if md == nil {
+		return
+	}
+	body, ok := md.Body.(*chatInfoBody)
+	if !ok || body.accountIdx != msg.AccountIdx || body.address != msg.JID {
+		return
+	}
+	if msg.Err != nil {
+		body.SetLines(append(slices.Clone(body.base), modal.Line{Text: "Profile: " + msg.Err.Error()})...)
+		return
+	}
+	body.SetLines(append(slices.Clone(body.base), vcardLines(msg.Card)...)...)
 }
 
 // chatInfoLines is the contact info screen's content for chat.
@@ -291,8 +319,10 @@ func (m Model) chatInfoLines(chat Chat) []modal.Line {
 // is one, left of the info lines.
 type chatInfoBody struct {
 	*modal.Text
-	address string
-	height  int // rows the screen has for it, 0 until sized
+	address    string
+	accountIdx int
+	base       []modal.Line // lines before the vCard's
+	height     int          // rows the screen has for it, 0 until sized
 
 	// picture is the avatar rendered at rows, for avatar generation gen.
 	picture string

@@ -74,3 +74,31 @@ func TestChatInfoShowsAvatar(t *testing.T) {
 		t.Fatalf("avatar not drawn left of the info lines; address row %q", row)
 	}
 }
+
+// TestChatInfoShowsVCard: a contact's info screen asks for their vCard and
+// shows what it says once it arrives; one for another chat changes nothing.
+func TestChatInfoShowsVCard(t *testing.T) {
+	m := newTestModelWithManyMessages(1)
+	chat := Chat{Name: "Bob", Address: "bob@example.test"}
+	m.accounts[0].Chats = []list.Item{chat}
+	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.Select(0)
+	m.width, m.termHeight = 100, 30
+	m.updateSizes()
+
+	if cmd := m.actionChatInfo(); cmd == nil {
+		t.Fatal("contact info asked for nothing")
+	}
+	card := VCard{Nickname: "bobby", Emails: []string{"bob@mail.test"}, Description: "line one\nline two"}
+	m.applyVCard(VCardMsg{AccountIdx: 0, JID: "carol@example.test", Card: VCard{Nickname: "carol"}})
+	m.applyVCard(VCardMsg{AccountIdx: 0, JID: chat.Address, Card: card})
+	view := ansi.Strip(m.View().Content)
+	for _, want := range []string{"Address: bob@example.test", "Nickname: bobby", "Email: bob@mail.test", "  line two"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("contact info lacks %q:\n%s", want, view)
+		}
+	}
+	if strings.Contains(view, "carol") {
+		t.Errorf("another chat's vCard shown:\n%s", view)
+	}
+}
