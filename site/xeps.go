@@ -18,6 +18,7 @@ type Spec struct {
 var specTitles = map[string]string{
 	"RFC 6120": "XMPP Core",
 	"RFC 6121": "XMPP Instant Messaging and Presence",
+	"RFC 7590": "Use of TLS in XMPP",
 	"RFC 7622": "XMPP Address Format",
 	"XEP-0004": "Data Forms",
 	"XEP-0030": "Service Discovery",
@@ -58,6 +59,7 @@ var specTitles = map[string]string{
 	"XEP-0353": "Jingle Message Initiation",
 	"XEP-0359": "Unique and Stable Stanza IDs",
 	"XEP-0363": "HTTP File Upload",
+	"XEP-0368": "SRV records for XMPP over TLS",
 	"XEP-0373": "OpenPGP for XMPP",
 	"XEP-0374": "OpenPGP for XMPP Instant Messaging",
 	"XEP-0380": "Explicit Message Encryption",

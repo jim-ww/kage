@@ -33,6 +33,7 @@
 
     <implements rdf:resource="https://xmpp.org/rfcs/rfc6120.html"/>
     <implements rdf:resource="https://xmpp.org/rfcs/rfc6121.html"/>
+    <implements rdf:resource="https://xmpp.org/rfcs/rfc7590.html"/>
     <implements rdf:resource="https://xmpp.org/rfcs/rfc7622.html"/>
 
     <implements>
@@ -340,6 +341,14 @@
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.2.0</xmpp:version>
         <xmpp:note>The account's server is searched for an upload service; a slot is used only over HTTPS, with the headers it allows, newlines stripped. A file over the service's max-file-size isn't sent.</xmpp:note>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0368.html"/>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.1.0</xmpp:version>
+        <xmpp:note>A server's xmpps-client records are tried before its xmpp-client ones, with SNI and ALPN set.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

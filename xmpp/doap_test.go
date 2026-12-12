@@ -93,6 +93,7 @@ var namespaceSpecs = map[string]string{
 // own code shows: they have none, or mellium speaks them for us.
 var namespacelessSpecs = []string{
 	"rfc6120", "rfc7622",
+	"rfc7590", // TLS, through mellium's StartTLS and dialer
 	"rfc6121", // roster, through mellium's roster package
 	"0191",    // blocking, through mellium's blocklist package
 	"0410",    // MUC self-ping, through mellium's ping package
@@ -101,6 +102,7 @@ var namespacelessSpecs = []string{
 	"0163",    // PEP: plain pubsub to our own JID
 	"0199",    // ping, through mellium's ping package
 	"0363",    // HTTP upload, through mellium's upload package
+	"0368",    // direct TLS, through mellium's dialer
 	"0426",    // character counting
 	"0453",    // kage.doap itself
 	"0454",    // aesgcm:// URLs

@@ -10,6 +10,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | --- | --- | --- |
 | [RFC 6120](https://xmpp.org/rfcs/rfc6120.html) XMPP Core | implemented |  |
 | [RFC 6121](https://xmpp.org/rfcs/rfc6121.html) XMPP Instant Messaging and Presence | implemented |  |
+| [RFC 7590](https://xmpp.org/rfcs/rfc7590.html) Use of TLS in XMPP | implemented |  |
 | [RFC 7622](https://xmpp.org/rfcs/rfc7622.html) XMPP Address Format | implemented |  |
 | [XEP-0004](https://xmpp.org/extensions/xep-0004.html) Data Forms | partial (2.13.2) | Only inside other protocols: room configuration, archive queries, publish-options and service discovery. A room's settings kage knows are offered in its form's order; forms in messages and other fields aren't shown. |
 | [XEP-0030](https://xmpp.org/extensions/xep-0030.html) Service Discovery | complete (2.5.0) | Answers disco#info and disco#items about itself; asks contacts through their entity caps. |
@@ -50,6 +51,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0353](https://xmpp.org/extensions/xep-0353.html) Jingle Message Initiation | complete (0.8.0) |  |
 | [XEP-0359](https://xmpp.org/extensions/xep-0359.html) Unique and Stable Stanza IDs | complete (0.7.0) | origin-id on every message we send; a room's stanza-id trusted only from a room that says it assigns them. |
 | [XEP-0363](https://xmpp.org/extensions/xep-0363.html) HTTP File Upload | complete (1.2.0) | The account's server is searched for an upload service; a slot is used only over HTTPS, with the headers it allows, newlines stripped. A file over the service's max-file-size isn't sent. |
+| [XEP-0368](https://xmpp.org/extensions/xep-0368.html) SRV records for XMPP over TLS | complete (1.1.0) | A server's xmpps-client records are tried before its xmpp-client ones, with SNI and ALPN set. |
 | [XEP-0373](https://xmpp.org/extensions/xep-0373.html) OpenPGP for XMPP | partial (0.7.0) | Keys announced, followed and announced again over PEP; messages signed and encrypted with the system gpg to every key the contact announces that the trust policy lets have them, and to our own; received ones verified against the sender's announced keys and xmpp: User ID. The secret key is never backed up to the server (§5). |
 | [XEP-0374](https://xmpp.org/extensions/xep-0374.html) OpenPGP for XMPP Instant Messaging | complete (0.2.0) | GPG chats: <signcrypt/> only, with a fallback body, a store hint and EME; the body, reply and correction in the payload are read. |
 | [XEP-0380](https://xmpp.org/extensions/xep-0380.html) Explicit Message Encryption | complete (0.4.0) | Every OMEMO and OpenPGP message says so; a message encrypted with anything kage can't decrypt is shown as such, not by its fallback body. |
