@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 )
@@ -54,4 +55,24 @@ func parseAddress(s string) xmppURI {
 		u.params[k] = v
 	}
 	return u
+}
+
+// xmppLink is the xmpp: link to addr doing action (RFC 5122), an IRI:
+// letters outside ASCII are kept, ASCII a path can't hold is
+// percent-encoded, so "?", "#" and "%" in a name don't break the link.
+func xmppLink(addr, action string) string {
+	var b strings.Builder
+	b.WriteString("xmpp:")
+	for i := 0; i < len(addr); i++ {
+		c := addr[i]
+		if c >= 0x80 || ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') || ('0' <= c && c <= '9') || strings.IndexByte("-._~!$&'()*+,=:@", c) >= 0 {
+			b.WriteByte(c)
+			continue
+		}
+		fmt.Fprintf(&b, "%%%02X", c)
+	}
+	if action != "" {
+		b.WriteString("?" + action)
+	}
+	return b.String()
 }

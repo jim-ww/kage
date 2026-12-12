@@ -25,3 +25,19 @@ func TestParseAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestXMPPLink(t *testing.T) {
+	for addr, want := range map[string]string{
+		"room@conference.example.org": "xmpp:room@conference.example.org?join",
+		"what?#100%@muc.example.org":  "xmpp:what%3F%23100%25@muc.example.org?join",
+		"café bar@muc.example.org":    "xmpp:café%20bar@muc.example.org?join",
+	} {
+		got := xmppLink(addr, "join")
+		if got != want {
+			t.Errorf("xmppLink(%q) = %q, want %q", addr, got, want)
+		}
+		if back := parseAddress(got); back.addr != addr || back.action != "join" {
+			t.Errorf("parseAddress(%q) = %+v, want %q", got, back, addr)
+		}
+	}
+}
