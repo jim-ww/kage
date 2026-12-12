@@ -45,6 +45,7 @@ var specTitles = map[string]string{
 	"XEP-0202": "Entity Time",
 	"XEP-0203": "Delayed Delivery",
 	"XEP-0215": "External Service Discovery",
+	"XEP-0223": "Persistent Storage of Private Data via PubSub",
 	"XEP-0249": "Direct MUC Invitations",
 	"XEP-0280": "Message Carbons",
 	"XEP-0293": "Jingle RTP Feedback Negotiation",
