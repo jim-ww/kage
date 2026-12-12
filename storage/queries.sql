@@ -144,7 +144,8 @@ INSERT INTO messages (
 	fileName,
 	fileSize,
 	fileState,
-	filePath
+	filePath,
+	fileReason
 )
 VALUES (
 	sqlc.arg(account_jid),
@@ -156,7 +157,8 @@ VALUES (
 	sqlc.arg(file_name),
 	sqlc.arg(file_size),
 	sqlc.arg(file_state),
-	sqlc.arg(file_path)
+	sqlc.arg(file_path),
+	sqlc.arg(file_reason)
 )
 RETURNING id;
 

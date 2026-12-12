@@ -1356,7 +1356,8 @@ INSERT INTO messages (
 	fileName,
 	fileSize,
 	fileState,
-	filePath
+	filePath,
+	fileReason
 )
 VALUES (
 	?1,
@@ -1368,7 +1369,8 @@ VALUES (
 	?5,
 	?6,
 	?7,
-	?8
+	?8,
+	?9
 )
 RETURNING id
 `
@@ -1382,6 +1384,7 @@ type InsertFileTransferParams struct {
 	FileSize   sql.NullInt64  `db:"file_size"`
 	FileState  sql.NullString `db:"file_state"`
 	FilePath   sql.NullString `db:"file_path"`
+	FileReason sql.NullString `db:"file_reason"`
 }
 
 // A local-only row for a file sent or offered over Jingle (XEP-0234),
@@ -1396,6 +1399,7 @@ func (q *Queries) InsertFileTransfer(ctx context.Context, arg InsertFileTransfer
 		arg.FileSize,
 		arg.FileState,
 		arg.FilePath,
+		arg.FileReason,
 	)
 	var id int64
 	err := row.Scan(&id)

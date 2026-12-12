@@ -60,6 +60,8 @@ var discoFeatures = append(featureList{
 	"urn:xmpp:jingle-message:0",
 	jingleFTNS,
 	jingleIBBNS,
+	jetNS,
+	jetOmemoNS,
 	ibbNS,
 	"http://jabber.org/protocol/muc",
 	"jabber:x:conference",

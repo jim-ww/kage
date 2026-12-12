@@ -21,11 +21,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jim-ww/kage/crypto/aesgcm"
 	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
+	omemolib "github.com/jim-ww/omemo-go"
 )
 
 // maxIBBBlockSize is the biggest block taken: XEP-0261's schema holds
@@ -53,12 +55,16 @@ type fileTransfer struct {
 	// checksum gets the sender's <checksum/> hashes (XEP-0234 §8.2).
 	checksum chan []xmpp.Hash
 
+	// key and iv encrypt the bytestream (XEP-0391), nil if it's plain.
+	key, iv []byte
+
 	mu       sync.Mutex
 	state    string
 	reason   string
 	path     string // where the file is saved to (once it's whole), or sent from
 	ibb      xmpp.IBBTransport
 	sink     *receiveSink
+	opener   io.WriteCloser     // decrypts the bytestream into sink, if encrypted
 	done     <-chan error       // the bytestream's end
 	stop     context.CancelFunc // ends the transfer's goroutine
 	peerEnd  *xmpp.JingleReason // set once the peer terminated the session
@@ -159,10 +165,11 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 		// A request for a file of ours (XEP-0234 §6.2).
 		refuse(xmpp.ReasonFailedApplication, "no files to offer")
 		return
-	case ct.Security != nil:
-		// Encrypted (XEP-0391), which kage can't decrypt.
-		refuse(xmpp.ReasonSecurityError, "encrypted file transfer isn't supported")
-		return
+	}
+	var key, iv []byte
+	var keyErr error
+	if ct.Security != nil {
+		key, iv, keyErr = s.transportKey(ctx, ev.From, ct.Security)
 	}
 
 	peer := bareJID(ev.From)
@@ -171,7 +178,11 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 		srv: srv, accountIdx: accountIdx, sess: s, client: client,
 		sid: ev.Jingle.SID, peer: peer, remoteJID: ev.From, incoming: true, offer: ct,
 		msgID: fileMessageID(ev.Jingle.SID), checksum: make(chan []xmpp.Hash, 1), state: "offered",
-		ended: make(chan struct{}),
+		ended: make(chan struct{}), key: key, iv: iv,
+	}
+	if keyErr != nil {
+		// Never taken unencrypted instead (XEP-0391 §7): shown failed.
+		t.state, t.reason = "failed", keyErr.Error()
 	}
 	name := fileName(f.Name)
 	id, err := s.db.InsertFileTransfer(ctx, storage.InsertFileTransferParams{
@@ -182,6 +193,7 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 		FileName:   nullString(name),
 		FileSize:   sql.NullInt64{Int64: f.Size, Valid: true},
 		FileState:  nullString(t.state),
+		FileReason: nullString(t.reason),
 	})
 	if err != nil {
 		slog.Warn("persisting file offer", "sid", t.sid, "err", err)
@@ -189,19 +201,56 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 		return
 	}
 	t.rowID = id
+	msg := ui.Message{
+		ID: t.msgID, StoreID: id, Author: s.rosterName(peer), SentAt: time.Now(),
+		File: &ui.FileTransferInfo{Name: name, Size: f.Size, State: t.state, Reason: t.reason},
+	}
+	if keyErr != nil {
+		refuse(xmpp.ReasonSecurityError, keyErr.Error())
+		broadcast(srv, ui.IncomingMessageMsg{AccountIdx: accountIdx, From: peer, Message: msg})
+		return
+	}
 	if _, loaded := s.transfers.LoadOrStore(t.sid, t); loaded {
 		return
 	}
-	slog.Info("file offered", "sid", t.sid, "from", ev.From, "size", f.Size)
-	msg := ui.Message{
-		ID: t.msgID, StoreID: id, Author: s.rosterName(peer), SentAt: time.Now(),
-		File: &ui.FileTransferInfo{Name: name, Size: f.Size, State: t.state},
-	}
+	slog.Info("file offered", "sid", t.sid, "from", ev.From, "size", f.Size, "encrypted", key != nil)
 	broadcast(srv, ui.IncomingMessageMsg{AccountIdx: accountIdx, From: peer, Message: msg})
 	countUnread(ctx, srv, s, peer, []ui.Message{msg})
 	if shouldNotify(s.account.JID, peer, false, false) {
 		daemon.Notify(s.rosterName(peer), "wants to send you "+name)
 	}
+}
+
+// transportKey decrypts the transport key and IV of a file offered by
+// from with sec (XEP-0396).
+func (s *accountSession) transportKey(ctx context.Context, from string, sec *xmpp.JETSecurity) (key, iv []byte, err error) {
+	elem, ok := sec.OmemoKey()
+	if !ok {
+		return nil, nil, errors.New("it's encrypted in a way kage doesn't support")
+	}
+	mgr := s.omemoV1()
+	if mgr == nil {
+		s.waitOmemoReady(ctx, omemoSetupGrace)
+		if mgr = s.omemoV1(); mgr == nil {
+			return nil, nil, errors.New("couldn't decrypt it: OMEMO isn't ready")
+		}
+	}
+	// The key is only taken from the device of the session's initiator
+	// (XEP-0391 §7): the message's sender is the stanza's.
+	enc, err := xmpp.DecodeOmemoMessageV1(elem, bareJID(from))
+	if err == nil {
+		var d omemolib.Decrypted
+		d, err = decryptOmemoMessage(ctx, s, omemolib.ProtocolV1, mgr, enc)
+		key = d.TransportKey
+	}
+	if err != nil {
+		slog.Warn("decrypting a file's transport key", "from", from, "err", err)
+		return nil, nil, errors.New("couldn't decrypt it")
+	}
+	if len(key) != 16 || len(enc.IV) != aesgcm.StreamIVSize {
+		return nil, nil, errors.New("couldn't decrypt it: its key isn't AES-128-GCM's")
+	}
+	return key, enc.IV, nil
 }
 
 // setState records the transfer's new state and tells every TUI. path, if
@@ -349,6 +398,16 @@ func (t *fileTransfer) accept() error {
 	file := t.offer.FileTransfer.File
 	sink := &receiveSink{f: f, size: file.Size, hash: xmpp.NewHashCheck(append(slices.Clone(file.Hashes), file.HashUsed...))}
 	sink.progress = t.progress("receiving "+t.name(), file.Size)
+	var w io.Writer = sink
+	var opener io.WriteCloser
+	if t.key != nil {
+		if opener, err = aesgcm.NewOpenWriter(t.key, t.iv, sink); err != nil {
+			f.Close()
+			os.Remove(dest + ".part")
+			return fail(err)
+		}
+		w = opener
+	}
 
 	replace := t.offer.IBB == nil
 	ibb := xmpp.IBBTransport{BlockSize: xmpp.IBBBlockSize, SID: newTransferSID()}
@@ -360,8 +419,8 @@ func (t *fileTransfer) accept() error {
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	t.mu.Lock()
-	t.path, t.ibb, t.sink, t.stop = dest, ibb, sink, stop
-	t.done = t.client.AcceptIBB(t.remoteJID, ibb.SID, ibb.BlockSize, sink)
+	t.path, t.ibb, t.sink, t.opener, t.stop = dest, ibb, sink, opener, stop
+	t.done = t.client.AcceptIBB(t.remoteJID, ibb.SID, ibb.BlockSize, w)
 	t.mu.Unlock()
 	go recoverAndLog(t.sess.account.JID, "file transfer", func() { t.receive(ctx) })
 
@@ -407,7 +466,7 @@ func (t *fileTransfer) receive(ctx context.Context) {
 	defer broadcast(t.srv, ui.FileTransferDoneMsg{ID: t.msgID})
 	defer t.sess.transfers.Delete(t.sid)
 	t.mu.Lock()
-	done, sink := t.done, t.sink
+	done, sink, opener := t.done, t.sink, t.opener
 	t.mu.Unlock()
 
 	var err error
@@ -429,6 +488,9 @@ func (t *fileTransfer) receive(ctx context.Context) {
 	}
 	sink.f.Close()
 	part := t.partPath()
+	if err == nil && opener != nil && opener.Close() != nil {
+		err = errFileCorrupted
+	}
 	if err == nil {
 		err = t.verify(ctx, sink)
 	}

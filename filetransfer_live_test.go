@@ -13,6 +13,7 @@ import (
 
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
+	omemolib "github.com/jim-ww/omemo-go"
 )
 
 // fileOfferTest is alice, a bare client, offering bob, a daemon's session,
@@ -322,5 +323,30 @@ func TestSendFileDirectNoDevice(t *testing.T) {
 	})
 	if err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path); err != errNoFileDevice {
 		t.Errorf("err = %v, want %v", err, errNoFileDevice)
+	}
+}
+
+// TestReceiveFileKeyUnreadable: an encrypted offer whose key bob can't
+// decrypt is refused as a security error, never taken unencrypted.
+func TestReceiveFileKeyUnreadable(t *testing.T) {
+	f := newFileOfferTest(t)
+	ct := xmpp.JingleContent{
+		Creator: "initiator", Name: "f", Senders: "initiator",
+		FileTransfer: &xmpp.FileTransferDescription{File: xmpp.JingleFile{Name: "a.bin", Size: int64(len(f.data))}},
+		IBB:          &xmpp.IBBTransport{BlockSize: xmpp.IBBBlockSize, SID: "ibb-1"},
+		Security: xmpp.NewOmemoSecurity("f", xmpp.EncodeOmemoMessageV1(&omemolib.EncryptedMessage{
+			Sender: omemolib.Device{JID: "alice@localhost", ID: 1},
+			Keys:   []omemolib.RecipientKey{{Device: 12345, Data: []byte("not a key")}},
+			IV:     make([]byte, 12),
+		})),
+	}
+	if err := f.alice.SendSessionInitiate(f.ctx, f.bob.client.Load().FullJID(), xmpp.JingleIQ{SID: f.sid, Contents: []xmpp.JingleContent{ct}}); err != nil {
+		t.Fatal(err)
+	}
+	if end := f.next(); end.Action != xmpp.JingleActionSessionTerminate || end.Reason == nil || end.Reason.Condition != xmpp.ReasonSecurityError {
+		t.Fatalf("got %+v, want a session-terminate for security-error", end)
+	}
+	if f.bob.transfer(f.sid) != nil {
+		t.Error("unreadable offer kept")
 	}
 }

@@ -545,10 +545,16 @@ func clearOmemoOptOut(ctx context.Context, s *accountSession, peer string) {
 	}
 }
 
-// decryptOmemo decrypts enc, answering its sender's device with an empty
-// message when the message built a session with us or its sending chain
-// has run long (XEP-0384 §6).
+// decryptOmemo decrypts enc's payload; see decryptOmemoMessage.
 func decryptOmemo(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager, enc *omemolib.EncryptedMessage) ([]byte, error) {
+	d, err := decryptOmemoMessage(ctx, s, protocol, mgr, enc)
+	return d.Plaintext, err
+}
+
+// decryptOmemoMessage decrypts enc, answering its sender's device with an
+// empty message when the message built a session with us or its sending
+// chain has run long (XEP-0384 §6).
+func decryptOmemoMessage(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager, enc *omemolib.EncryptedMessage) (omemolib.Decrypted, error) {
 	d, err := mgr.Decrypt(ctx, enc)
 	if err == nil && (d.KeyExchange || d.Heartbeat) {
 		go func() {
@@ -561,7 +567,7 @@ func decryptOmemo(ctx context.Context, s *accountSession, protocol omemolib.Prot
 			}
 		}()
 	}
-	return d.Plaintext, err
+	return d, err
 }
 
 // sendKeyTransport sends enc, a key-transport message, to to.
