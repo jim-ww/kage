@@ -13,7 +13,6 @@
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - audit, in order:
-  - contacts and account: 0147
   - 0453 itself
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 - 0004 not done:
@@ -35,6 +34,9 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - errors with only an old-style code attribute show no reason
 - 0084 not done:
   - an avatar only hosted over HTTP (an <info/> with a url) isn't fetched
+- 0147 not done:
+  - links opened from other apps aren't handled (see Features)
+  - actions other than join (message with a body, subscribe, ...) aren't acted on: the address is used, the rest ignored
 - 0191 not done:
   - a message refused because we blocked its recipient shows "not acceptable", not that they're blocked (mellium's stanza.Error drops the <blocked/> condition)
   - a blocked domain, or a full JID, isn't shown on the chats it covers

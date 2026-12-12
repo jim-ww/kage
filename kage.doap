@@ -139,7 +139,8 @@
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0147.html"/>
         <xmpp:status>partial</xmpp:status>
-        <xmpp:note>Not audited yet. xmpp: URIs accepted in the join room and add contact forms.</xmpp:note>
+        <xmpp:version>1.2</xmpp:version>
+        <xmpp:note>Links can be pasted where an address is asked for: a join link's password is used when joining. A room's info shows its join link. Links opened from other apps aren't handled.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
