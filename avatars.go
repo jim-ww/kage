@@ -7,7 +7,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"image"
-	"image/jpeg"
+	_ "image/gif"
+	_ "image/jpeg"
 	"image/png"
 	"log/slog"
 	"os"
@@ -86,6 +87,29 @@ func avatarExt(mediaType string) (string, bool) {
 	}
 }
 
+// pickAvatar is which of a contact's avatar renditions to fetch: the
+// animated GIF where they publish one beside the PNG, else the first we can
+// show. None when there's none we can show.
+func pickAvatar(infos []xmpp.AvatarInfo) (xmpp.AvatarInfo, bool) {
+	var first *xmpp.AvatarInfo
+	for i, in := range infos {
+		ext, ok := avatarExt(in.Type)
+		if !ok {
+			continue
+		}
+		if ext == ".gif" {
+			return in, true
+		}
+		if first == nil {
+			first = &infos[i]
+		}
+	}
+	if first == nil {
+		return xmpp.AvatarInfo{}, false
+	}
+	return *first, true
+}
+
 // cachedAvatarHash is the SHA-1 of whatever avatar we already hold for
 // bare, or "" if we hold none. That hash is exactly the item id XEP-0084
 // publishes, so it can be compared to the metadata directly.
@@ -133,7 +157,7 @@ func (s *accountSession) fetchAvatar(ctx context.Context, srv *ipc.Server, accou
 		return
 	}
 
-	info, ok, err := client.FetchAvatarMetadata(ctx, bare)
+	infos, err := client.FetchAvatarMetadata(ctx, bare)
 	if err != nil {
 		// The overwhelmingly common case is a contact who publishes no
 		// avatar node at all, which the server reports as an error.
@@ -143,7 +167,8 @@ func (s *accountSession) fetchAvatar(ctx context.Context, srv *ipc.Server, accou
 		}
 		return
 	}
-	if !ok || info.ID == "" {
+	info, ok := pickAvatar(infos)
+	if !ok {
 		if hash, known := s.vcardPhoto(bare); known {
 			s.useVCardPhoto(ctx, srv, accountIdx, client, dir, bare, hash)
 			return
@@ -166,11 +191,7 @@ func (s *accountSession) fetchAvatar(ctx context.Context, srv *ipc.Server, accou
 		slog.Debug("avatar already cached", "jid", s.account.JID, "from", bare, "id", info.ID)
 		return // already have exactly this one
 	}
-	ext, supported := avatarExt(info.Type)
-	if !supported {
-		slog.Debug("skipping avatar of unsupported type", "from", bare, "type", info.Type)
-		return
-	}
+	ext, _ := avatarExt(info.Type)
 	name := avatarFileName(bare, ext)
 	if name == "" {
 		return
@@ -315,9 +336,9 @@ func (s *accountSession) syncAvatarOnce(ctx context.Context, srv *ipc.Server, ac
 	s.syncAvatar(ctx, srv, accountIdx, bare)
 }
 
-// jpegToPNG re-encodes a JPEG image as PNG.
-func jpegToPNG(data []byte) ([]byte, error) {
-	img, err := jpeg.Decode(bytes.NewReader(data))
+// toPNG re-encodes a JPEG or GIF image (its first frame) as PNG.
+func toPNG(data []byte) ([]byte, error) {
+	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
@@ -354,25 +375,37 @@ func (a *adapter) SetOwnAvatar(accountIdx int, path string) error {
 	if err != nil {
 		return fmt.Errorf("reading avatar: not a usable image: %w", err)
 	}
+	// Every avatar is published as PNG at least (XEP-0084 §4.2.1); a GIF
+	// goes beside its first frame's, for clients that play it.
+	img := xmpp.AvatarImage{Data: data, Type: "image/png", Width: cfg.Width, Height: cfg.Height}
+	var alternates []xmpp.AvatarImage
 	switch format {
 	case "png":
-	case "jpeg":
-		// Every avatar is published as PNG at least (XEP-0084 §4.2.1).
-		if data, err = jpegToPNG(data); err != nil {
+	case "jpeg", "gif":
+		if img.Data, err = toPNG(data); err != nil {
 			return fmt.Errorf("reading avatar: %w", err)
 		}
-		if len(data) > xmpp.AvatarMaxBytes {
+		if len(img.Data) > xmpp.AvatarMaxBytes {
 			return fmt.Errorf("avatar is %s as PNG, over the %s limit",
-				humanBytes(len(data)), humanBytes(xmpp.AvatarMaxBytes))
+				humanBytes(len(img.Data)), humanBytes(xmpp.AvatarMaxBytes))
+		}
+		if format == "gif" {
+			alternates = append(alternates, xmpp.AvatarImage{Data: data, Type: "image/gif", Width: cfg.Width, Height: cfg.Height})
 		}
 	default:
-		return fmt.Errorf("avatar is %s; only PNG and JPEG can be published", format)
+		return fmt.Errorf("avatar is %s; only PNG, JPEG and GIF can be published", format)
 	}
-	const mediaType = "image/png"
 
-	id, err := client.PublishAvatar(context.Background(), data, mediaType, cfg.Width, cfg.Height)
+	id, err := client.PublishAvatar(context.Background(), img, alternates...)
 	if err != nil {
 		return err
+	}
+	// What we cache is what contacts on kage fetch (pickAvatar).
+	mediaType := img.Type
+	if len(alternates) > 0 {
+		data, mediaType = alternates[0].Data, alternates[0].Type
+	} else {
+		data = img.Data
 	}
 
 	bare := bareJID(s.account.JID)

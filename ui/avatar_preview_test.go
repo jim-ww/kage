@@ -3,8 +3,8 @@ package ui
 import (
 	"image"
 	"image/color"
-	"image/gif"
 	"image/png"
+	"io"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -204,16 +204,15 @@ func TestAvatarPreviewRefusesUnpublishableFormats(t *testing.T) {
 	pub := &fakeAvatarPublisher{}
 	m := avatarPreviewModel(t, pub)
 
-	path := filepath.Join(t.TempDir(), "face.gif")
-	f, err := os.Create(path)
-	if err != nil {
+	path := filepath.Join(t.TempDir(), "face.bmp")
+	if err := os.WriteFile(path, []byte("BMfake"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	img := image.NewPaletted(image.Rect(0, 0, 8, 8), color.Palette{color.Black, color.White})
-	if err := gif.Encode(f, img, nil); err != nil {
-		t.Fatal(err)
-	}
-	f.Close()
+	image.RegisterFormat("bmp", "BM", func(io.Reader) (image.Image, error) {
+		return image.NewGray(image.Rect(0, 0, 8, 8)), nil
+	}, func(io.Reader) (image.Config, error) {
+		return image.Config{ColorModel: color.GrayModel, Width: 8, Height: 8}, nil
+	})
 
 	cmd := m.startAvatarPreview(0, path)
 	m = updated(t, m, loadedFrom(t, cmd))
@@ -221,7 +220,7 @@ func TestAvatarPreviewRefusesUnpublishableFormats(t *testing.T) {
 		t.Fatalf("preview = %+v, want a refusal", previewOf(m))
 	}
 	if previewOf(m).img != nil {
-		t.Error("a GIF was staged as publishable")
+		t.Error("a BMP was staged as publishable")
 	}
 
 	next := updated(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
@@ -232,7 +231,7 @@ func TestAvatarPreviewRefusesUnpublishableFormats(t *testing.T) {
 		t.Error("enter dismissed a preview it could not act on")
 	}
 	rendered := ansi.Strip(next.modals.View())
-	if !strings.Contains(rendered, "use PNG or") || !strings.Contains(rendered, "JPEG") {
+	if !strings.Contains(rendered, "use PNG,") || !strings.Contains(rendered, "GIF") {
 		t.Errorf("popup %q does not say why the file was refused", rendered)
 	}
 }

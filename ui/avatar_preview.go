@@ -179,12 +179,11 @@ func loadAvatarPreviewCmd(path string) tea.Cmd {
 		}
 		out.width, out.height = cfg.Width, cfg.Height
 		out.format = format
-		// Only PNG and JPEG can be published (see the daemon's
+		// Only PNG, JPEG and GIF can be published (see the daemon's
 		// SetOwnAvatar), so anything else is refused here rather than
-		// after the user confirms. Both are registered for the decoder by
-		// the imports avatar.go already carries.
-		if format != "png" && format != "jpeg" {
-			out.err = fmt.Errorf("%s images cannot be published; use PNG or JPEG", format)
+		// after the user confirms.
+		if format != "png" && format != "jpeg" && format != "gif" {
+			out.err = fmt.Errorf("%s images cannot be published; use PNG, JPEG or GIF", format)
 			return out
 		}
 		if out.size > AvatarMaxBytes {

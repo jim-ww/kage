@@ -8,6 +8,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -87,16 +88,17 @@ func (r avatarDataItems) item(id string) (string, bool) {
 	return "", false
 }
 
-// FetchAvatarMetadata reports which avatar peerJID currently publishes.
-// Returns ok == false when they publish none — either no node at all, or a
-// metadata item with no <info/>, which is how XEP-0084 says "I removed my
-// avatar" — so a caller can tell that apart from an error.
-func (c *Client) FetchAvatarMetadata(ctx context.Context, peerJID string) (info AvatarInfo, ok bool, err error) {
+// FetchAvatarMetadata reports the renditions of the avatar peerJID
+// currently publishes in PEP (XEP-0084 §4.2: a PNG, and maybe other
+// formats). None, without an error, when they publish none: no node at
+// all, or a metadata item with no <info/>, which is how XEP-0084 says "I
+// removed my avatar".
+func (c *Client) FetchAvatarMetadata(ctx context.Context, peerJID string) ([]AvatarInfo, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
 	peer, err := jid.Parse(peerJID)
 	if err != nil {
-		return AvatarInfo{}, false, fmt.Errorf("parsing peer jid %q: %w", peerJID, err)
+		return nil, fmt.Errorf("parsing peer jid %q: %w", peerJID, err)
 	}
 
 	iter := pubsub.FetchIQ(ctx, stanza.IQ{To: peer}, c.session, pubsub.Query{Node: avatarMetadataNode})
@@ -106,28 +108,29 @@ func (c *Client) FetchAvatarMetadata(ctx context.Context, peerJID string) (info 
 		if err := iter.Err(); err != nil {
 			// No metadata node at all is just "no avatar" - never
 			// published, or deleted - and reported as such, so a cached
-			// copy of one they took down gets dropped (ok false, no
-			// error). Anything else (not subscribed, a timeout) says
-			// nothing about whether they have one.
+			// copy of one they took down gets dropped. Anything else (not
+			// subscribed, a timeout) says nothing about whether they have
+			// one.
 			if errors.Is(err, stanza.Error{Condition: stanza.ItemNotFound}) {
-				return AvatarInfo{}, false, nil
+				return nil, nil
 			}
-			return AvatarInfo{}, false, fmt.Errorf("fetching avatar metadata for %s: %w", peerJID, err)
+			return nil, fmt.Errorf("fetching avatar metadata for %s: %w", peerJID, err)
 		}
-		return AvatarInfo{}, false, nil
+		return nil, nil
 	}
 	_, r := iter.Item()
 	var meta metadataElem
 	if err := xml.NewTokenDecoder(r).Decode(&meta); err != nil {
-		return AvatarInfo{}, false, fmt.Errorf("decoding avatar metadata from %s: %w", peerJID, err)
+		return nil, fmt.Errorf("decoding avatar metadata from %s: %w", peerJID, err)
 	}
+	var infos []AvatarInfo
 	for _, in := range meta.Info {
 		if in.URL != "" || in.ID == "" {
 			continue // published over HTTP, not in the data node
 		}
-		return AvatarInfo{ID: in.ID, Type: in.Type, Bytes: in.Bytes}, true, nil
+		infos = append(infos, AvatarInfo{ID: in.ID, Type: in.Type, Bytes: in.Bytes})
 	}
-	return AvatarInfo{}, false, nil
+	return infos, nil
 }
 
 // FetchAvatarData pulls the image bytes peerJID published under id — the
@@ -174,61 +177,85 @@ func (c *Client) FetchAvatarData(ctx context.Context, peerJID, id string) ([]byt
 	return data, nil
 }
 
-// PublishAvatar publishes data as this account's avatar: the bytes go to
-// the data node under an item id equal to their SHA-1, and the metadata
-// node advertises that same id, so a contact can tell from metadata alone
-// whether what they already cached is current.
+// AvatarImage is one rendition of an avatar to publish.
+type AvatarImage struct {
+	Data          []byte
+	Type          string
+	Width, Height int
+}
+
+// PublishAvatar publishes img, a PNG (XEP-0084 §4.2.1 has every avatar
+// published as PNG at least), as this account's avatar, with alternates in
+// other formats beside it (an animated GIF, say) for contacts whose clients
+// pick those. Each rendition goes to the data node under an item id equal
+// to its SHA-1, and the metadata node lists them all under the PNG's id,
+// so a contact can tell from metadata alone whether what they already
+// cached is current. It returns the PNG's id.
 //
 // Both nodes are published to with open access (publish-options): an
 // avatar nobody can fetch is pointless, and PEP's default access model is
 // not "anyone".
-func (c *Client) PublishAvatar(ctx context.Context, data []byte, mediaType string, width, height int) (string, error) {
+func (c *Client) PublishAvatar(ctx context.Context, img AvatarImage, alternates ...AvatarImage) (string, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
-	if len(data) == 0 {
-		return "", fmt.Errorf("avatar is empty")
-	}
-	if len(data) > AvatarMaxBytes {
-		return "", fmt.Errorf("avatar is %d bytes, over the %d limit", len(data), AvatarMaxBytes)
+	all := append([]AvatarImage{img}, alternates...)
+	for _, r := range all {
+		if len(r.Data) == 0 {
+			return "", fmt.Errorf("avatar is empty")
+		}
+		if len(r.Data) > AvatarMaxBytes {
+			return "", fmt.Errorf("avatar is %d bytes, over the %d limit", len(r.Data), AvatarMaxBytes)
+		}
 	}
 	if err := c.requirePEP(ctx); err != nil {
 		return "", err
 	}
-	id := avatarID(data)
 
-	dataElem := func() xml.TokenReader {
-		return xmlstream.Wrap(
-			xmlstream.Token(xml.CharData(base64.StdEncoding.EncodeToString(data))),
-			xml.StartElement{Name: xml.Name{Space: avatarDataNS, Local: "data"}},
-		)
-	}
-	if err := c.publishWithOptions(ctx, avatarDataNode, id, dataElem, avatarNodeOptions...); err != nil {
-		return "", fmt.Errorf("publishing avatar data: %w", err)
+	// The data node holds every rendition, where PEP's default keeps one.
+	dataOptions := append(slices.Clone(avatarNodeOptions), nodeOption{"pubsub#max_items", strconv.Itoa(len(all))})
+	var infos [][]xml.Attr
+	for _, r := range all {
+		id := avatarID(r.Data)
+		dataElem := func() xml.TokenReader {
+			return xmlstream.Wrap(
+				xmlstream.Token(xml.CharData(base64.StdEncoding.EncodeToString(r.Data))),
+				xml.StartElement{Name: xml.Name{Space: avatarDataNS, Local: "data"}},
+			)
+		}
+		if err := c.publishWithOptions(ctx, avatarDataNode, id, dataElem, dataOptions...); err != nil {
+			return "", fmt.Errorf("publishing avatar data: %w", err)
+		}
+		attrs := []xml.Attr{
+			{Name: xml.Name{Local: "id"}, Value: id},
+			{Name: xml.Name{Local: "bytes"}, Value: strconv.Itoa(len(r.Data))},
+			{Name: xml.Name{Local: "type"}, Value: r.Type},
+		}
+		if r.Width > 0 && r.Height > 0 {
+			attrs = append(attrs,
+				xml.Attr{Name: xml.Name{Local: "width"}, Value: strconv.Itoa(r.Width)},
+				xml.Attr{Name: xml.Name{Local: "height"}, Value: strconv.Itoa(r.Height)},
+			)
+		}
+		infos = append(infos, attrs)
 	}
 
-	attrs := []xml.Attr{
-		{Name: xml.Name{Local: "id"}, Value: id},
-		{Name: xml.Name{Local: "bytes"}, Value: strconv.Itoa(len(data))},
-		{Name: xml.Name{Local: "type"}, Value: mediaType},
-	}
-	if width > 0 && height > 0 {
-		attrs = append(attrs,
-			xml.Attr{Name: xml.Name{Local: "width"}, Value: strconv.Itoa(width)},
-			xml.Attr{Name: xml.Name{Local: "height"}, Value: strconv.Itoa(height)},
-		)
-	}
+	id := avatarID(img.Data)
 	metaElem := func() xml.TokenReader {
-		return xmlstream.Wrap(
-			xmlstream.Wrap(nil, xml.StartElement{
+		var elems []xml.TokenReader
+		for _, attrs := range infos {
+			elems = append(elems, xmlstream.Wrap(nil, xml.StartElement{
 				Name: xml.Name{Space: avatarMetadataNS, Local: "info"},
 				Attr: attrs,
-			}),
+			}))
+		}
+		return xmlstream.Wrap(
+			xmlstream.MultiReader(elems...),
 			xml.StartElement{Name: xml.Name{Space: avatarMetadataNS, Local: "metadata"}},
 		)
 	}
-	// The metadata item carries the same id as the data item: XEP-0084 has
-	// contacts compare that id against what they cached, and an "id" that
-	// varied per publish would make every contact re-download.
+	// The metadata item carries the PNG's id (XEP-0084 §4.2): contacts
+	// compare that id against what they cached, and an "id" that varied
+	// per publish would make every contact re-download.
 	if err := c.publishWithOptions(ctx, avatarMetadataNode, id, metaElem, avatarNodeOptions...); err != nil {
 		return "", fmt.Errorf("publishing avatar metadata: %w", err)
 	}

@@ -7,6 +7,7 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"image/gif"
 	"image/png"
 	"testing"
 )
@@ -35,22 +36,31 @@ func TestAvatarRemovalSeenByContact(t *testing.T) {
 	if err := png.Encode(&buf, img); err != nil {
 		t.Fatal(err)
 	}
-	id, err := alice.PublishAvatar(ctx, buf.Bytes(), "image/png", 4, 4)
+	var anim bytes.Buffer
+	pal := image.NewPaletted(image.Rect(0, 0, 4, 4), color.Palette{color.Black, color.White})
+	if err := gif.EncodeAll(&anim, &gif.GIF{Image: []*image.Paletted{pal, pal}, Delay: []int{10, 10}}); err != nil {
+		t.Fatal(err)
+	}
+	id, err := alice.PublishAvatar(ctx,
+		AvatarImage{Data: buf.Bytes(), Type: "image/png", Width: 4, Height: 4},
+		AvatarImage{Data: anim.Bytes(), Type: "image/gif", Width: 4, Height: 4})
 	if err != nil {
 		t.Fatalf("publish: %v", err)
 	}
-	info, ok, err := bob.FetchAvatarMetadata(ctx, "alice@localhost")
-	if err != nil || !ok || info.ID != id {
-		t.Fatalf("after publishing: info=%+v ok=%v err=%v, want id %s", info, ok, err, id)
+	infos, err := bob.FetchAvatarMetadata(ctx, "alice@localhost")
+	if err != nil || len(infos) != 2 || infos[0].ID != id || infos[0].Type != "image/png" || infos[1].Type != "image/gif" {
+		t.Fatalf("after publishing: infos=%+v err=%v, want PNG %s then GIF", infos, err, id)
 	}
-	if data, err := bob.FetchAvatarData(ctx, "alice@localhost", id); err != nil || !bytes.Equal(data, buf.Bytes()) {
-		t.Fatalf("fetching the data: %d bytes, err %v", len(data), err)
+	for i, want := range [][]byte{buf.Bytes(), anim.Bytes()} {
+		if data, err := bob.FetchAvatarData(ctx, "alice@localhost", infos[i].ID); err != nil || !bytes.Equal(data, want) {
+			t.Fatalf("fetching %s: %d bytes, err %v", infos[i].Type, len(data), err)
+		}
 	}
 
 	if err := alice.DeleteAvatar(ctx); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
-	if info, ok, err = bob.FetchAvatarMetadata(ctx, "alice@localhost"); err != nil || ok {
-		t.Fatalf("after deleting: info=%+v ok=%v err=%v, want no avatar and no error", info, ok, err)
+	if infos, err = bob.FetchAvatarMetadata(ctx, "alice@localhost"); err != nil || len(infos) != 0 {
+		t.Fatalf("after deleting: infos=%+v err=%v, want no avatar and no error", infos, err)
 	}
 }

@@ -240,13 +240,30 @@ func TestJPEGToPNG(t *testing.T) {
 	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 5, 3)), nil); err != nil {
 		t.Fatal(err)
 	}
-	out, err := jpegToPNG(buf.Bytes())
+	out, err := toPNG(buf.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(out))
 	if err != nil || format != "png" || cfg.Width != 5 || cfg.Height != 3 {
 		t.Errorf("converted = %s %dx%d, err %v; want png 5x3", format, cfg.Width, cfg.Height, err)
+	}
+}
+
+// TestPickAvatar: a contact's GIF is taken over the PNG beside it, and a
+// format we can show over one we can't.
+func TestPickAvatar(t *testing.T) {
+	png := xmpp.AvatarInfo{ID: "p", Type: "image/png"}
+	gif := xmpp.AvatarInfo{ID: "g", Type: "image/gif"}
+	webp := xmpp.AvatarInfo{ID: "w", Type: "image/webp"}
+	for _, tc := range []struct {
+		infos []xmpp.AvatarInfo
+		want  string
+	}{{nil, ""}, {[]xmpp.AvatarInfo{webp}, ""}, {[]xmpp.AvatarInfo{png, gif}, "g"}, {[]xmpp.AvatarInfo{webp, png}, "p"}} {
+		got, ok := pickAvatar(tc.infos)
+		if got.ID != tc.want || ok != (tc.want != "") {
+			t.Errorf("pickAvatar(%v) = %q, %v; want %q", tc.infos, got.ID, ok, tc.want)
+		}
 	}
 }
 

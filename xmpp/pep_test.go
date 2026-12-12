@@ -23,7 +23,7 @@ func TestPublishWithoutPEP(t *testing.T) {
 			t.Errorf("%s: %v, want ErrNoPEP", name, err)
 		}
 	}
-	if _, err := c.PublishAvatar(ctx, []byte{1}, "image/png", 1, 1); !errors.Is(err, ErrNoPEP) {
+	if _, err := c.PublishAvatar(ctx, AvatarImage{Data: []byte{1}, Type: "image/png", Width: 1, Height: 1}); !errors.Is(err, ErrNoPEP) {
 		t.Errorf("avatar: %v, want ErrNoPEP", err)
 	}
 }

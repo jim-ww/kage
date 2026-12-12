@@ -8,6 +8,8 @@ import (
 	"image"
 	"image/png"
 	"testing"
+
+	"github.com/jim-ww/kage/xmpp"
 )
 
 // TestSyncAvatarDropsRemovedAvatar checks the daemon's cached copy of a
@@ -27,7 +29,7 @@ func TestSyncAvatarDropsRemovedAvatar(t *testing.T) {
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 3, 3))); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := alice.client.Load().PublishAvatar(ctx, buf.Bytes(), "image/png", 3, 3); err != nil {
+	if _, err := alice.client.Load().PublishAvatar(ctx, xmpp.AvatarImage{Data: buf.Bytes(), Type: "image/png", Width: 3, Height: 3}); err != nil {
 		t.Fatalf("publish: %v", err)
 	}
 	bob.syncAvatar(ctx, nil, 0, "alice@localhost")

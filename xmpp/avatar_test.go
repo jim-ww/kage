@@ -196,10 +196,10 @@ func TestEmptyMetadataMeansNoAvatar(t *testing.T) {
 
 func TestPublishAvatarRejectsUnusableInput(t *testing.T) {
 	var c Client
-	if _, err := c.PublishAvatar(t.Context(), nil, "image/png", 0, 0); err == nil {
+	if _, err := c.PublishAvatar(t.Context(), AvatarImage{Type: "image/png"}); err == nil {
 		t.Error("PublishAvatar accepted empty data")
 	}
-	if _, err := c.PublishAvatar(t.Context(), make([]byte, AvatarMaxBytes+1), "image/png", 0, 0); err == nil {
+	if _, err := c.PublishAvatar(t.Context(), AvatarImage{Data: []byte{1}, Type: "image/png"}, AvatarImage{Data: make([]byte, AvatarMaxBytes+1), Type: "image/gif"}); err == nil {
 		t.Error("PublishAvatar accepted data over the size limit")
 	}
 }
