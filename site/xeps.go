@@ -58,6 +58,7 @@ var specTitles = map[string]string{
 	"XEP-0293": "Jingle RTP Feedback Negotiation",
 	"XEP-0294": "Jingle RTP Header Extensions Negotiation",
 	"XEP-0297": "Stanza Forwarding",
+	"XEP-0300": "Use of Cryptographic Hash Functions in XMPP",
 	"XEP-0308": "Last Message Correction",
 	"XEP-0313": "Message Archive Management",
 	"XEP-0320": "Use of DTLS-SRTP in Jingle Sessions",

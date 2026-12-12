@@ -1,0 +1,113 @@
+package xmpp
+
+import (
+	"encoding/xml"
+	"strings"
+	"testing"
+)
+
+// TestFileOfferDecoded: a file offer's description and in-band transport
+// are read, and it's a well-formed session-initiate.
+func TestFileOfferDecoded(t *testing.T) {
+	reply, ev := serveJingleIQ(t, `<jingle xmlns="urn:xmpp:jingle:1" action="session-initiate" initiator="peer@example.test/phone" sid="s1">
+		<content creator="initiator" name="a-file-offer" senders="initiator">
+			<description xmlns="urn:xmpp:jingle:apps:file-transfer:5">
+				<file>
+					<date>1969-07-21T02:56:15Z</date>
+					<media-type>text/plain</media-type>
+					<name>test.txt</name>
+					<range/>
+					<size>6144</size>
+					<hash xmlns="urn:xmpp:hashes:2" algo="sha-1">w0mcJylzCn+AfvuGdqkty2+KP48=</hash>
+				</file>
+			</description>
+			<transport xmlns="urn:xmpp:jingle:transports:ibb:1" block-size="4096" sid="ch3d9s71"/>
+		</content>
+	</jingle>`)
+	if !strings.Contains(reply, `type="result"`) {
+		t.Fatalf("reply = %s", reply)
+	}
+	ct := ev.(JingleEvent).Jingle.Contents[0]
+	if ct.FileTransfer == nil || ct.IBB == nil || ct.Description != nil {
+		t.Fatalf("content = %+v", ct)
+	}
+	f := ct.FileTransfer.File
+	if f.Name != "test.txt" || f.Size != 6144 || f.MediaType != "text/plain" || f.Range == nil ||
+		len(f.Hashes) != 1 || f.Hashes[0].Algo != "sha-1" || f.Hashes[0].Value != "w0mcJylzCn+AfvuGdqkty2+KP48=" {
+		t.Errorf("file = %+v", f)
+	}
+	if ct.IBB.BlockSize != 4096 || ct.IBB.SID != "ch3d9s71" {
+		t.Errorf("transport = %+v", ct.IBB)
+	}
+}
+
+// TestFileSessionInfo: <received/> and <checksum/> are understood, not
+// refused as unsupported-info.
+func TestFileSessionInfo(t *testing.T) {
+	reply, ev := serveJingleIQ(t, `<jingle xmlns="urn:xmpp:jingle:1" action="session-info" sid="s1">
+		<received xmlns="urn:xmpp:jingle:apps:file-transfer:5" creator="initiator" name="a-file-offer"/>
+	</jingle>`)
+	if !strings.Contains(reply, `type="result"`) {
+		t.Fatalf("reply = %s", reply)
+	}
+	if r := ev.(JingleEvent).Jingle.Received; r == nil || r.Name != "a-file-offer" || r.Creator != "initiator" {
+		t.Errorf("received = %+v", r)
+	}
+	reply, ev = serveJingleIQ(t, `<jingle xmlns="urn:xmpp:jingle:1" action="session-info" sid="s1">
+		<checksum xmlns="urn:xmpp:jingle:apps:file-transfer:5" creator="initiator" name="a-file-offer">
+			<file><hash xmlns="urn:xmpp:hashes:2" algo="sha-256">abc=</hash></file>
+		</checksum>
+	</jingle>`)
+	if !strings.Contains(reply, `type="result"`) {
+		t.Fatalf("reply = %s", reply)
+	}
+	if c := ev.(JingleEvent).Jingle.Checksum; c == nil || len(c.File.Hashes) != 1 || c.File.Hashes[0].Value != "abc=" {
+		t.Errorf("checksum = %+v", c)
+	}
+}
+
+// TestFileOfferEncoded: an offer is written in XEP-0234's namespaces.
+func TestFileOfferEncoded(t *testing.T) {
+	h := NewFileHash()
+	h.Write([]byte("hi"))
+	out, err := xml.Marshal(jingleStanza{Jingle: JingleIQ{Action: JingleActionSessionInitiate, SID: "s1", Contents: []JingleContent{{
+		Creator: "initiator", Name: "f", Senders: "initiator",
+		FileTransfer: &FileTransferDescription{File: JingleFile{Name: "a.txt", Size: 2, Hashes: []Hash{FileHash(h)}}},
+		IBB:          &IBBTransport{BlockSize: IBBBlockSize, SID: "b1"},
+	}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<description xmlns="urn:xmpp:jingle:apps:file-transfer:5"><file><name>a.txt</name><size>2</size><hash xmlns="urn:xmpp:hashes:2" algo="sha-256">j0NDRmSPa5bfid2pAcUXaxCm2Dlh3TwayItZstwyeqQ=</hash></file></description>`,
+		`<transport xmlns="urn:xmpp:jingle:transports:ibb:1" block-size="4096" sid="b1"></transport>`,
+	} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("got %s\nwant it to contain %s", out, want)
+		}
+	}
+	if strings.Contains(string(out), "rtp") || strings.Contains(string(out), "ice-udp") {
+		t.Errorf("call elements in a file offer: %s", out)
+	}
+}
+
+// TestHashCheck: a file is checked against the strongest hash offered that
+// kage computes.
+func TestHashCheck(t *testing.T) {
+	if NewHashCheck([]Hash{{Algo: "md5", Value: "x"}}) != nil {
+		t.Error("checked against a hash kage doesn't compute")
+	}
+	c := NewHashCheck([]Hash{
+		{Algo: "sha-1", Value: "wrong"},
+		{Algo: "sha-256", Value: "j0NDRmSPa5bfid2pAcUXaxCm2Dlh3TwayItZstwyeqQ="},
+	})
+	c.Write([]byte("hi"))
+	if !c.Matches() {
+		t.Error("SHA-256 of what was written doesn't match")
+	}
+	c = NewHashCheck([]Hash{{Algo: "sha-256", Value: "j0NDRmSPa5bfid2pAcUXaxCm2Dlh3TwayItZstwyeqQ="}})
+	c.Write([]byte("ho"))
+	if c.Matches() {
+		t.Error("a different file matched")
+	}
+}

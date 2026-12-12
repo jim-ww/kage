@@ -1,0 +1,147 @@
+package xmpp
+
+// Jingle file transfer (XEP-0234) over in-band bytestreams (XEP-0261),
+// files' hashes per XEP-0300: stanzas only, no transfer state.
+
+import (
+	"context"
+	"crypto/sha1"
+	"crypto/sha256"
+	"crypto/sha3"
+	"crypto/sha512"
+	"encoding/base64"
+	"hash"
+
+	"golang.org/x/crypto/blake2b"
+)
+
+// XML namespaces used by this file.
+const (
+	jingleFTNS  = "urn:xmpp:jingle:apps:file-transfer:5"
+	jingleIBBNS = "urn:xmpp:jingle:transports:ibb:1"
+	hashesNS    = "urn:xmpp:hashes:2"
+)
+
+// Features a peer has when it takes files over Jingle as kage sends them.
+const (
+	JingleFileTransferFeature = jingleFTNS
+	JingleIBBFeature          = jingleIBBNS
+)
+
+// FileTransferDescription is XEP-0234's <description/>: the one file a
+// content is about.
+type FileTransferDescription struct {
+	File JingleFile `xml:"file"`
+}
+
+// JingleFile is XEP-0234's <file/>, as offered or as a checksum names it.
+type JingleFile struct {
+	Date      string     `xml:"date,omitempty"`
+	Desc      string     `xml:"desc,omitempty"`
+	MediaType string     `xml:"media-type,omitempty"`
+	Name      string     `xml:"name,omitempty"`
+	Size      int64      `xml:"size,omitempty"`
+	Range     *FileRange `xml:"range"`
+	Hashes    []Hash     `xml:"urn:xmpp:hashes:2 hash"`
+	HashUsed  []Hash     `xml:"urn:xmpp:hashes:2 hash-used"`
+}
+
+// FileRange is XEP-0234's <range/>: offered, the sender can send part of
+// the file; in a session-accept, the part wanted.
+type FileRange struct {
+	Offset int64 `xml:"offset,attr,omitempty"`
+	Length int64 `xml:"length,attr,omitempty"`
+}
+
+// Hash is a XEP-0300 <hash/>: Value is the base64 digest, empty in a
+// <hash-used/>.
+type Hash struct {
+	Algo  string `xml:"algo,attr"`
+	Value string `xml:",chardata"`
+}
+
+// IBBTransport is XEP-0261's <transport/>: the in-band bytestream a
+// content goes over.
+type IBBTransport struct {
+	BlockSize int    `xml:"block-size,attr"`
+	SID       string `xml:"sid,attr"`
+	Stanza    string `xml:"stanza,attr,omitempty"`
+}
+
+// FileRef names the content a XEP-0234 <received/> is about.
+type FileRef struct {
+	Creator string `xml:"creator,attr"`
+	Name    string `xml:"name,attr"`
+}
+
+// FileChecksum is XEP-0234's <checksum/>: the file's hash, sent once the
+// sender has it.
+type FileChecksum struct {
+	Creator string     `xml:"creator,attr"`
+	Name    string     `xml:"name,attr"`
+	File    JingleFile `xml:"file"`
+}
+
+// SendFileReceived tells the sender a file arrived whole (XEP-0234 §8.1).
+func (c *Client) SendFileReceived(ctx context.Context, to, sid string, file FileRef) error {
+	return c.sendJingleIQ(ctx, to, JingleIQ{Action: JingleActionSessionInfo, SID: sid, Received: &file})
+}
+
+// hashAlgos are the XEP-0300 algorithms kage computes, strongest first.
+var hashAlgos = []struct {
+	name string
+	new  func() hash.Hash
+}{
+	{"blake2b-512", func() hash.Hash { h, _ := blake2b.New512(nil); return h }},
+	{"sha3-512", func() hash.Hash { return sha3.New512() }},
+	{"sha-512", sha512.New},
+	{"sha3-256", func() hash.Hash { return sha3.New256() }},
+	{"blake2b-256", func() hash.Hash { h, _ := blake2b.New256(nil); return h }},
+	{"sha-256", sha256.New},
+	// Weak (XEP-0414), but what older clients send.
+	{"sha-1", sha1.New},
+}
+
+// HashFeatures are the XEP-0300 features of the algorithms kage computes.
+func HashFeatures() []string {
+	features := []string{hashesNS}
+	for _, a := range hashAlgos {
+		features = append(features, "urn:xmpp:hash-function-text-names:"+a.name)
+	}
+	return features
+}
+
+// NewFileHash is what a file is hashed with when offered: SHA-256, which
+// every client has.
+func NewFileHash() hash.Hash { return sha256.New() }
+
+// FileHash is the <hash/> of a digest NewFileHash made.
+func FileHash(h hash.Hash) Hash {
+	return Hash{Algo: "sha-256", Value: base64.StdEncoding.EncodeToString(h.Sum(nil))}
+}
+
+// HashCheck checks a file against the strongest of hashes kage can
+// compute: write the file to it, then Matches tells.
+type HashCheck struct {
+	hash.Hash
+	want string
+}
+
+// NewHashCheck is a HashCheck against the strongest of hashes kage can
+// compute; nil when there's none.
+func NewHashCheck(hashes []Hash) *HashCheck {
+	for _, a := range hashAlgos {
+		for _, h := range hashes {
+			if h.Algo == a.name && h.Value != "" {
+				return &HashCheck{Hash: a.new(), want: h.Value}
+			}
+		}
+	}
+	return nil
+}
+
+// Matches reports whether what was written has the hash wanted.
+func (c *HashCheck) Matches() bool {
+	want, err := base64.StdEncoding.DecodeString(c.want)
+	return err == nil && string(want) == string(c.Sum(nil))
+}

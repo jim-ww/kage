@@ -96,6 +96,11 @@ type JingleIQ struct {
 	Unhold  *struct{} `xml:"urn:xmpp:jingle:apps:rtp:info:1 unhold"`
 	Active  *struct{} `xml:"urn:xmpp:jingle:apps:rtp:info:1 active"`
 
+	// Received and Checksum are a file transfer's session-info messages
+	// (XEP-0234 §8): the file arrived whole, and its hash.
+	Received *FileRef      `xml:"urn:xmpp:jingle:apps:file-transfer:5 received"`
+	Checksum *FileChecksum `xml:"urn:xmpp:jingle:apps:file-transfer:5 checksum"`
+
 	// Other is every other child, by name: a session-info's payload we
 	// may not understand. Only read, never sent.
 	Other []jingleChild `xml:",any"`
@@ -135,6 +140,12 @@ type JingleContent struct {
 	Description *RTPDescription  `xml:"urn:xmpp:jingle:apps:rtp:1 description"`
 	Transport   *ICEUDPTransport `xml:"urn:xmpp:jingle:transports:ice-udp:1 transport"`
 
+	// FileTransfer and IBB are a file transfer's description and
+	// transport (XEP-0234, XEP-0261), in place of Description and
+	// Transport.
+	FileTransfer *FileTransferDescription `xml:"urn:xmpp:jingle:apps:file-transfer:5 description"`
+	IBB          *IBBTransport            `xml:"urn:xmpp:jingle:transports:ibb:1 transport"`
+
 	// Other is every other child, by name: a description or transport of
 	// a kind kage doesn't do. Only read, never sent.
 	Other []readOnlyChild `xml:",any"`
@@ -170,7 +181,9 @@ func malformedInitiate(jingle JingleIQ) bool {
 		if ct.Name == "" || (ct.Creator != "initiator" && ct.Creator != "responder") {
 			return true
 		}
-		if ct.Description == nil && !ct.has("description") || ct.Transport == nil && !ct.has("transport") {
+		noDescription := ct.Description == nil && ct.FileTransfer == nil && !ct.has("description")
+		noTransport := ct.Transport == nil && ct.IBB == nil && !ct.has("transport")
+		if noDescription || noTransport {
 			return true
 		}
 		if ct.Disposition == "" || ct.Disposition == "session" {

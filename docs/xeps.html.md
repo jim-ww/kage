@@ -50,6 +50,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0293](https://xmpp.org/extensions/xep-0293.html) Jingle RTP Feedback Negotiation | complete (1.0.2) |  |
 | [XEP-0294](https://xmpp.org/extensions/xep-0294.html) Jingle RTP Header Extensions Negotiation | complete (1.1.2) |  |
 | [XEP-0297](https://xmpp.org/extensions/xep-0297.html) Stanza Forwarding | partial (1.0) | Read inside carbons and MAM results; a message forwarded on its own is shown by its body only. |
+| [XEP-0300](https://xmpp.org/extensions/xep-0300.html) Use of Cryptographic Hash Functions in XMPP | planned |  |
 | [XEP-0308](https://xmpp.org/extensions/xep-0308.html) Last Message Correction | complete (1.2.1) | Any of our own text messages can be corrected, always against the original's id, a reply re-sent with its reply. Corrections apply only from the original's sender: the same bare JID, or in rooms and their private chats the same occupant-id, else the same nick not seen leaving since. |
 | [XEP-0313](https://xmpp.org/extensions/xep-0313.html) Message Archive Management | complete (1.1.3) | Our own archive per contact, without rooms' messages, and each room's own; results checked against the query and archive asked. |
 | [XEP-0320](https://xmpp.org/extensions/xep-0320.html) Use of DTLS-SRTP in Jingle Sessions | complete (1.0.0) |  |
