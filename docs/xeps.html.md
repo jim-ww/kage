@@ -4,7 +4,7 @@ The XMPP specifications kage implements, and how far.
 
 XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https://xmpp.org/extensions/)). This list is kage's [`kage.doap`](https://github.com/jim-ww/kage/blob/main/kage.doap), the description of the project in the format xmpp.org reads (XEP-0453).
 
-*Complete* means kage does everything the spec asks of a client, *partial* that it does some of it, as the note says. A version is the version of the spec kage was checked against, requirement by requirement; a spec without one hasn't been checked that closely yet.
+*Complete* means kage does everything the spec asks of a client, *partial* that it does some of it, as the note says. *Planned* ones aren't implemented yet; *wontfix* ones won't be, for the reason given. A version is the version of the spec kage was checked against, requirement by requirement; a spec without one hasn't been checked that closely yet.
 
 | Spec | Status | Notes |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0045](https://xmpp.org/extensions/xep-0045.html) Multi-User Chat | partial (1.35.6) | Joining (as the nick the room reserved, if any), occupants, nick changes, subjects, private messages, invitations, creating rooms, room settings, kicking, banning and voice. A room that drops us for a technical problem is rejoined; a kick, ban or destroyed room says why. Not done: registering with a room, requesting voice, declining a mediated invitation, destroying a room, editing affiliation lists. |
 | [XEP-0048](https://xmpp.org/extensions/xep-0048.html) Bookmarks | partial (1.2) | Read from private XML storage only: rooms set to autojoin there are added to the XEP-0402 bookmarks, and dropped from there when unbookmarked. Nothing else is written there. |
 | [XEP-0049](https://xmpp.org/extensions/xep-0049.html) Private XML Storage | complete (1.2) | Only for legacy bookmarks; what other clients stored beside them is kept. |
+| [XEP-0054](https://xmpp.org/extensions/xep-0054.html) vcard-temp | planned |  |
 | [XEP-0059](https://xmpp.org/extensions/xep-0059.html) Result Set Management | complete (1.0) | Paging MAM results. |
 | [XEP-0060](https://xmpp.org/extensions/xep-0060.html) Publish-Subscribe | partial (1.30.0) | Through PEP only: publish, publish-options, node configuration, item retraction, node deletion, and notifications of items published, retracted, purged or deleted. No subscriptions to pubsub services. |
 | [XEP-0066](https://xmpp.org/extensions/xep-0066.html) Out of Band Data | complete (1.6) | jabber:x:oob only, on unencrypted file messages, sent and read; only an http(s) or aesgcm URL is taken as a file. jabber:iq:oob is not implemented. |
@@ -26,6 +27,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0085](https://xmpp.org/extensions/xep-0085.html) Chat State Notifications | complete (2.1) | Discovered implicitly (§5.1), and only with who may see our presence. composing while typing, paused over a draft left alone, inactive then gone for a chat no window shows for 2 and 10 minutes (never gone in a room), never the same state twice running. Threads aren't used. |
 | [XEP-0115](https://xmpp.org/extensions/xep-0115.html) Entity Capabilities | complete (1.6.0) | Our caps on every available presence; contacts' verified and cached across restarts. |
 | [XEP-0147](https://xmpp.org/extensions/xep-0147.html) XMPP URI Scheme Query Components | partial (1.2) | Links can be pasted where an address is asked for: a join link's password is used when joining. A room's info shows its join link. Links opened from other apps aren't handled. |
+| [XEP-0153](https://xmpp.org/extensions/xep-0153.html) vCard-Based Avatars | planned |  |
 | [XEP-0163](https://xmpp.org/extensions/xep-0163.html) Personal Eventing Protocol | complete (1.2.2) | Subscribes with +notify in entity capabilities; nothing is published unless the account has the pubsub/pep identity, and notifications are acted on only from a bare JID, never inside a carbon. |
 | [XEP-0166](https://xmpp.org/extensions/xep-0166.html) Jingle | partial (1.1.2) | RTP sessions over ICE-UDP only; content-modify is declined with feature-not-implemented; redirects aren't followed. |
 | [XEP-0167](https://xmpp.org/extensions/xep-0167.html) Jingle RTP Sessions | complete (1.2.3) | Audio and video; every session-info message; DTMF as RFC 4733 telephone events. SRTP keyed by DTLS (XEP-0320) only, not SDES. |
@@ -33,12 +35,16 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0184](https://xmpp.org/extensions/xep-0184.html) Message Delivery Receipts | complete (1.4.0) | Requested on content messages, never in a room, and of a device only if it says it supports them; answered only to our own account and contacts who see our presence, never for a carbon, archived or room message. |
 | [XEP-0186](https://xmpp.org/extensions/xep-0186.html) Invisible Command | complete (0.14.0) | Offered only where the server has it. Contacts' presence is still seen. Group chats joined while invisible see us there. |
 | [XEP-0191](https://xmpp.org/extensions/xep-0191.html) Blocking Command | complete (1.3) | A contact is blocked or unblocked from their chat; changes made on other devices are shown. Only whole addresses are blocked. |
+| [XEP-0198](https://xmpp.org/extensions/xep-0198.html) Stream Management | planned |  |
 | [XEP-0199](https://xmpp.org/extensions/xep-0199.html) XMPP Ping | complete (2.0.1) | Pings our server; answers our server and contacts who see our presence. |
 | [XEP-0202](https://xmpp.org/extensions/xep-0202.html) Entity Time | partial (2.0) | Asks our server for its time on connecting, so messages kage dates sort with the ones the server stamps. Doesn't answer others asking for ours, which would give away our time zone. |
 | [XEP-0203](https://xmpp.org/extensions/xep-0203.html) Delayed Delivery | complete (2.0) | Read on messages, carbons and archive results; the earliest stamp dates a message. |
 | [XEP-0215](https://xmpp.org/extensions/xep-0215.html) External Service Discovery | complete (1.0.0) | STUN and TURN services and their credentials, asked for per call; pushes are acknowledged. |
 | [XEP-0223](https://xmpp.org/extensions/xep-0223.html) Persistent Storage of Private Data via PubSub | complete (1.1.1) | For bookmarks, the only private data kage keeps on the server: stored only where it honours publish-options, on a node kept and visible only to us. |
+| [XEP-0234](https://xmpp.org/extensions/xep-0234.html) Jingle File Transfer | planned |  |
+| [XEP-0245](https://xmpp.org/extensions/xep-0245.html) The /me Command | planned |  |
 | [XEP-0249](https://xmpp.org/extensions/xep-0249.html) Direct MUC Invitations | complete (1.2) | Sent and received. Anyone whose devices don't take them is invited through the room instead. One invitation per room is shown, none for a room we're in or one we sent from another device. A room continuing a one-to-one chat isn't marked as such. |
+| [XEP-0261](https://xmpp.org/extensions/xep-0261.html) Jingle In-Band Bytestreams Transport Method | planned |  |
 | [XEP-0280](https://xmpp.org/extensions/xep-0280.html) Message Carbons | complete (1.0.1) | Enabled on every stream; carbons taken only from our own account, never answered with receipts. |
 | [XEP-0293](https://xmpp.org/extensions/xep-0293.html) Jingle RTP Feedback Negotiation | complete (1.0.2) |  |
 | [XEP-0294](https://xmpp.org/extensions/xep-0294.html) Jingle RTP Header Extensions Negotiation | complete (1.1.2) |  |
@@ -49,7 +55,9 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0334](https://xmpp.org/extensions/xep-0334.html) Message Processing Hints | complete (1.0.0) | store on reactions, retractions and call messages. |
 | [XEP-0338](https://xmpp.org/extensions/xep-0338.html) Jingle Grouping Framework | complete (1.1.1) | BUNDLE; other semantics are carried to SDP as they are. |
 | [XEP-0339](https://xmpp.org/extensions/xep-0339.html) Source-Specific Media Attributes in Jingle | complete (1.0.1) | The primary SSRC and its RTX SSRC (FID group); other sources are dropped, as pion takes one stream per content. |
+| [XEP-0352](https://xmpp.org/extensions/xep-0352.html) Client State Indication | planned |  |
 | [XEP-0353](https://xmpp.org/extensions/xep-0353.html) Jingle Message Initiation | complete (0.8.0) |  |
+| [XEP-0357](https://xmpp.org/extensions/xep-0357.html) Push Notifications | wontfix | kage's background service stays connected, so it needs no push service to wake it. |
 | [XEP-0359](https://xmpp.org/extensions/xep-0359.html) Unique and Stable Stanza IDs | complete (0.7.0) | origin-id on every message we send; a room's stanza-id trusted only from a room that says it assigns them. |
 | [XEP-0363](https://xmpp.org/extensions/xep-0363.html) HTTP File Upload | complete (1.2.0) | The account's server is searched for an upload service; a slot is used only over HTTPS, with the headers it allows, newlines stripped. A file over the service's max-file-size isn't sent. |
 | [XEP-0368](https://xmpp.org/extensions/xep-0368.html) SRV records for XMPP over TLS | complete (1.1.0) | A server's xmpps-client records are tried before its xmpp-client ones, with SNI and ALPN set. |
@@ -58,6 +66,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0380](https://xmpp.org/extensions/xep-0380.html) Explicit Message Encryption | complete (0.4.0) | Every OMEMO and OpenPGP message says so; a message encrypted with anything kage can't decrypt is shown as such, not by its fallback body. |
 | [XEP-0384](https://xmpp.org/extensions/xep-0384.html) OMEMO Encryption | complete (0.9.1) | urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl in chats; private rooms are encrypted with the legacy one, which every client in them speaks. |
 | [XEP-0393](https://xmpp.org/extensions/xep-0393.html) Message Styling | complete (1.1.1) | Received messages are styled: block quotes set apart by a bar, preformatted blocks highlighted, spans shown without their directives. A message whose sender sends <unstyled/> is shown as written. |
+| [XEP-0398](https://xmpp.org/extensions/xep-0398.html) User Avatar to vCard-Based Avatars Conversion | planned |  |
 | [XEP-0402](https://xmpp.org/extensions/xep-0402.html) PEP Native Bookmarks | complete (1.2.0) | Rooms set to autojoin are joined on connecting and when another client bookmarks them, and left when it unbookmarks them or turns autojoin off. Other clients' extensions are kept. Bookmarks without autojoin aren't shown. |
 | [XEP-0410](https://xmpp.org/extensions/xep-0410.html) MUC Self-Ping | complete (1.1.0) | A room silent for 5 minutes is pinged, and rejoined if it no longer has us. One that doesn't answer is asked again later; that isn't shown. |
 | [XEP-0420](https://xmpp.org/extensions/xep-0420.html) Stanza Content Encryption | partial (0.5.0) | OMEMO 2's profile: the body, and the reply or correction it is, in an envelope with rpad, from and to, which are checked, as is a time; those beside it are ignored. |

@@ -78,6 +78,12 @@
     </implements>
     <implements>
       <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0054.html"/>
+        <xmpp:status>planned</xmpp:status>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0059.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0</xmpp:version>
@@ -149,6 +155,12 @@
     </implements>
     <implements>
       <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0153.html"/>
+        <xmpp:status>planned</xmpp:status>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0163.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.2.2</xmpp:version>
@@ -205,6 +217,12 @@
     </implements>
     <implements>
       <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0198.html"/>
+        <xmpp:status>planned</xmpp:status>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0199.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>2.0.1</xmpp:version>
@@ -245,10 +263,28 @@
     </implements>
     <implements>
       <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0234.html"/>
+        <xmpp:status>planned</xmpp:status>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0245.html"/>
+        <xmpp:status>planned</xmpp:status>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0249.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.2</xmpp:version>
         <xmpp:note>Sent and received. Anyone whose devices don't take them is invited through the room instead. One invitation per room is shown, none for a room we're in or one we sent from another device. A room continuing a one-to-one chat isn't marked as such.</xmpp:note>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0261.html"/>
+        <xmpp:status>planned</xmpp:status>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -330,9 +366,22 @@
     </implements>
     <implements>
       <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0352.html"/>
+        <xmpp:status>planned</xmpp:status>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0353.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.8.0</xmpp:version>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0357.html"/>
+        <xmpp:status>wontfix</xmpp:status>
+        <xmpp:note>kage's background service stays connected, so it needs no push service to wake it.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -397,6 +446,12 @@
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.1</xmpp:version>
         <xmpp:note>Received messages are styled: block quotes set apart by a bar, preformatted blocks highlighted, spans shown without their directives. A message whose sender sends &lt;unstyled/&gt; is shown as written.</xmpp:note>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0398.html"/>
+        <xmpp:status>planned</xmpp:status>
       </xmpp:SupportedXep>
     </implements>
     <implements>
