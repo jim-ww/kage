@@ -85,6 +85,27 @@ type Message struct {
 
 	// CallLog is set when this is a finished call's log entry.
 	CallLog *CallLogInfo
+
+	// File is set when this is a file sent or offered over Jingle
+	// (XEP-0234); Attachments then has the file once it's here.
+	File *FileTransferInfo
+}
+
+// FileTransferInfo is a file sent or offered over Jingle, as a Message.
+type FileTransferInfo struct {
+	Name string
+	Size int64 // 0 if not given
+	// State is "offered", "receiving", "received", "sending", "sent",
+	// "declined", "cancelled" or "failed".
+	State string
+	// Reason is why it failed or was cancelled, if known.
+	Reason string
+}
+
+// Active reports whether the transfer is still going or awaiting an
+// answer.
+func (f FileTransferInfo) Active() bool {
+	return f.State == "offered" || f.State == "receiving" || f.State == "sending"
 }
 
 // CallLogInfo describes a finished voice call recorded into a chat's

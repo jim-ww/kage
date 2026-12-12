@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"charm.land/bubbles/v2/key"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jim-ww/kage/ui/cells"
@@ -98,6 +99,57 @@ func (m Model) callLogLine(msg Message, msgIdx, totalWidth int) string {
 		line = m.styles.rowBackgroundTint(padLinesToWidth(line, totalWidth))
 	}
 	return line
+}
+
+// fileTransferBody is a Jingle file transfer's line: the file, its size,
+// and how the transfer stands, with the keys acting on it while it can
+// be acted on.
+func (m Model) fileTransferBody(msg Message) string {
+	f := msg.File
+	line := attachmentIcon(f.Name, m.icons) + " " + f.Name
+	if f.Size > 0 {
+		line += " · " + humanFileSize(f.Size)
+	}
+	line += " · " + fileTransferStatus(msg)
+	key := func(b key.Binding) string { return caretKey(shortestKey(b)) }
+	switch {
+	case f.State == "offered" && !msg.IsMe:
+		line += fmt.Sprintf(" (%s accept, %s decline)", key(m.keys.OpenMsg), key(m.keys.DeleteMsg))
+	case f.Active():
+		line += fmt.Sprintf(" (%s cancel)", key(m.keys.DeleteMsg))
+	}
+	return line
+}
+
+// fileTransferStatus is how a Jingle file transfer stands, in words.
+func fileTransferStatus(msg Message) string {
+	f := msg.File
+	var status string
+	switch f.State {
+	case "offered":
+		status = "wants to send you this"
+		if msg.IsMe {
+			status = "waiting for them to accept"
+		}
+	case "receiving":
+		status = "receiving"
+	case "sending":
+		status = "sending"
+	case "received":
+		status = "received"
+	case "sent":
+		status = "sent"
+	case "declined":
+		status = "declined"
+	case "cancelled":
+		status = "cancelled"
+	default:
+		status = "failed"
+	}
+	if f.Reason != "" && (f.State == "failed" || f.State == "cancelled") {
+		status += ": " + f.Reason
+	}
+	return status
 }
 
 // callLogText renders a call log's outcome as a short human-readable label,
@@ -316,6 +368,8 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 		// happened. Original content/attachments remain available in the
 		// info popup (ctrl+i); we never actually erase local history.
 		bodyContent = "*deleted*"
+	case msg.File != nil:
+		bodyContent = m.fileTransferBody(msg)
 	case len(msg.Attachments) > 0:
 		// Attachments (XEP-0066) decide; their URLs are stripped from the
 		// text only if it ends with them.
@@ -682,6 +736,9 @@ func MessagePreviewContent(msg Message) string {
 func messagePreviewBody(msg Message) string {
 	if msg.CallLog != nil {
 		return callLogText(*msg.CallLog)
+	}
+	if msg.File != nil {
+		return msg.File.Name + " · " + fileTransferStatus(msg)
 	}
 	if len(msg.Attachments) == 0 {
 		if action, ok := meAction(msg.Content); ok {

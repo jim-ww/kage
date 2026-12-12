@@ -1046,6 +1046,14 @@ func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, acc
 
 // handleJingle drives the XEP-0166 IQ half of the flow.
 func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.JingleEvent) {
+	if t := s.transfer(ev.Jingle.SID); t != nil && t.remoteJID == ev.From {
+		t.handleJingle(ctx, ev)
+		return
+	}
+	if _, ok := fileOffer(ev.Jingle); ok && ev.Jingle.Action == xmpp.JingleActionSessionInitiate {
+		s.handleFileOffer(ctx, srv, accountIdx, ev)
+		return
+	}
 	c := s.currentCall()
 	if c == nil || c.sid != ev.Jingle.SID || !c.jingleFromAllowed(ev.From) {
 		// A session-initiate with no propose before it is a caller that
@@ -1211,6 +1219,9 @@ func (c *callSession) jingleFromAllowed(from string) bool {
 // session-accept the session isn't waiting for an out-of-order one. A
 // session-initiate of a new session is handleJingle's to settle.
 func (s *accountSession) jingleVerdict(from string, jingle xmpp.JingleIQ) xmpp.JingleVerdict {
+	if t := s.transfer(jingle.SID); t != nil {
+		return t.verdict(from, jingle)
+	}
 	c := s.currentCall()
 	if c == nil || c.sid != jingle.SID {
 		if jingle.Action == xmpp.JingleActionSessionInitiate {
@@ -1260,6 +1271,10 @@ func (c *callSession) hasContentLocked(name string) bool {
 // the session at all, ends the call; a refused content-add is a
 // content-reject. Anything else is only logged.
 func (s *accountSession) handleJingleError(ctx context.Context, ev xmpp.JingleErrorEvent) {
+	if t := s.transfer(ev.SID); t != nil && t.remoteJID == ev.From {
+		t.handleJingleError(ev)
+		return
+	}
 	c := s.currentCall()
 	if c == nil || c.sid != ev.SID {
 		return

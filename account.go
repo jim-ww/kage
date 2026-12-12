@@ -125,6 +125,10 @@ type accountSession struct {
 	callMu sync.Mutex
 	call   *callSession
 
+	// transfers are the files being sent or offered over Jingle, by
+	// session ID (filetransfer.go).
+	transfers sync.Map
+
 	// ackMu guards ackPending/ackTimer, see trackForServerAck.
 	ackMu      sync.Mutex
 	ackPending []pendingAck
@@ -699,6 +703,9 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 		gpg:        gpg.Encrypter{},
 		localKey:   localKey,
 		omemoReady: make(chan struct{}),
+	}
+	if err := queries.InterruptFileTransfers(ctx, acct.JID); err != nil {
+		slog.Warn("marking unfinished file transfers", "jid", acct.JID, "err", err)
 	}
 
 	rows, err := queries.ListRoster(ctx, acct.JID)

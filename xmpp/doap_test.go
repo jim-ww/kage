@@ -190,6 +190,9 @@ func TestDOAPCoversCode(t *testing.T) {
 	}
 	for _, f := range discoFeatures {
 		f = strings.TrimSuffix(f, "+notify")
+		if strings.HasPrefix(f, "urn:xmpp:hash-function-text-names:") {
+			f = "urn:xmpp:hash-function-text-names"
+		}
 		if spec, ok := namespaceSpecs[f]; ok {
 			used[spec] = true
 		} else {

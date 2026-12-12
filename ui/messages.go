@@ -270,6 +270,16 @@ type FileTransferProgressMsg struct {
 	Total int64
 }
 
+// FileTransferUpdatedMsg reports a Jingle file transfer's new state, the
+// message ID in the chat Chat.
+type FileTransferUpdatedMsg struct {
+	AccountIdx  int
+	Chat        string
+	ID          string
+	File        FileTransferInfo
+	Attachments []string
+}
+
 // FileTransferDoneMsg reports a transfer finished, so TUIs that only saw its
 // progress clear it.
 type FileTransferDoneMsg struct {

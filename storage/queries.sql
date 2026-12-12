@@ -131,6 +131,53 @@ VALUES (
 RETURNING id;
 
 
+-- name: InsertFileTransfer :one
+-- A local-only row for a file sent or offered over Jingle (XEP-0234),
+-- shown in the chat's timeline; its state is updated as the transfer goes.
+INSERT INTO messages (
+	accountJID,
+	sent,
+	rosterJID,
+	idAttr,
+	stanzaType,
+	delay,
+	fileName,
+	fileSize,
+	fileState,
+	filePath
+)
+VALUES (
+	sqlc.arg(account_jid),
+	sqlc.arg(sent),
+	sqlc.arg(roster_jid),
+	sqlc.arg(id_attr),
+	'file',
+	CAST(strftime('%s', 'now') AS INTEGER),
+	sqlc.arg(file_name),
+	sqlc.arg(file_size),
+	sqlc.arg(file_state),
+	sqlc.arg(file_path)
+)
+RETURNING id;
+
+
+-- name: UpdateFileTransfer :exec
+UPDATE messages
+SET fileState = sqlc.arg(file_state),
+	filePath = sqlc.arg(file_path),
+	fileReason = sqlc.arg(file_reason)
+WHERE accountJID = sqlc.arg(account_jid) AND id = sqlc.arg(id) AND stanzaType = 'file';
+
+
+-- name: InterruptFileTransfers :exec
+-- Transfers a daemon that stopped left unfinished: nothing carries them
+-- on.
+UPDATE messages
+SET fileState = 'failed', fileReason = 'interrupted'
+WHERE accountJID = sqlc.arg(account_jid) AND stanzaType = 'file'
+	AND fileState IN ('offered', 'receiving', 'sending');
+
+
 -- name: MarkMessagesReceived :exec
 UPDATE messages
 SET received = TRUE

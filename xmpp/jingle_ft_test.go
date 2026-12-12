@@ -97,17 +97,28 @@ func TestHashCheck(t *testing.T) {
 	if NewHashCheck([]Hash{{Algo: "md5", Value: "x"}}) != nil {
 		t.Error("checked against a hash kage doesn't compute")
 	}
-	c := NewHashCheck([]Hash{
+	offered := []Hash{
 		{Algo: "sha-1", Value: "wrong"},
 		{Algo: "sha-256", Value: "j0NDRmSPa5bfid2pAcUXaxCm2Dlh3TwayItZstwyeqQ="},
-	})
+	}
+	c := NewHashCheck(offered)
 	c.Write([]byte("hi"))
-	if !c.Matches() {
+	if ok, known := c.Matches(offered); !ok || !known {
 		t.Error("SHA-256 of what was written doesn't match")
 	}
-	c = NewHashCheck([]Hash{{Algo: "sha-256", Value: "j0NDRmSPa5bfid2pAcUXaxCm2Dlh3TwayItZstwyeqQ="}})
+	c = NewHashCheck(offered)
 	c.Write([]byte("ho"))
-	if c.Matches() {
+	if ok, _ := c.Matches(offered); ok {
 		t.Error("a different file matched")
+	}
+
+	// Only named in the offer, the digest coming in a <checksum/>.
+	c = NewHashCheck([]Hash{{Algo: "sha-256"}})
+	c.Write([]byte("hi"))
+	if c.Comparable(nil) {
+		t.Error("comparable with no digest")
+	}
+	if ok, known := c.Matches(offered[1:]); !ok || !known {
+		t.Error("the checksum's digest doesn't match")
 	}
 }

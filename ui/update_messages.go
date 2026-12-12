@@ -768,6 +768,9 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		}
 		return m, cmd, true
 
+	case FileTransferUpdatedMsg:
+		return m, m.applyFileTransferUpdate(msg), true
+
 	case MessageDeliveredMsg:
 		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
 		if chatIdx < 0 {

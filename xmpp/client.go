@@ -645,3 +645,14 @@ func (c *Client) RemoveContact(ctx context.Context, addr string) error {
 func subscriptionPresence(typ stanza.PresenceType, j jid.JID) xml.TokenReader {
 	return stanza.Presence{Type: typ, To: j.Bare(), ID: randomID()}.Wrap(nil)
 }
+
+// FullJID is the address the server bound the stream to, resource and all.
+func (c *Client) FullJID() string { return c.session.LocalAddr().String() }
+
+// Done is closed once the stream has ended.
+func (c *Client) Done() <-chan struct{} {
+	if c.life == nil {
+		return nil
+	}
+	return c.life.Done()
+}

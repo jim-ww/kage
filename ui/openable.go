@@ -479,6 +479,12 @@ func attachmentCachePath(target, jid string) (string, error) {
 	return path, nil
 }
 
+// DownloadsDir is downloadsDir, for the daemon's received files.
+func DownloadsDir() (string, error) { return downloadsDir() }
+
+// UniqueDestPath is uniqueDestPath, for the daemon's received files.
+func UniqueDestPath(dir, base string) string { return uniqueDestPath(dir, base) }
+
 // uniqueDestPath returns dir/base, or dir/base-N (before the extension) for
 // the smallest N that doesn't already exist, so a repeat save never
 // clobbers an earlier download of the same filename.

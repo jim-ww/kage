@@ -40,6 +40,9 @@ type Daemon interface {
 	// SendFile uploads a file (XEP-0363) and sends its URL to a chat. Of
 	// opts only the reply fields mean anything here.
 	SendFile(accountIdx int, to, path string, opts SendOptions) tea.Msg
+	// FileTransferAction accepts, declines or cancels the Jingle file
+	// transfer that is message id in chat.
+	FileTransferAction(accountIdx int, chat, id string, action FileTransferAction) error
 	// UploadFile uploads a file, applying the chat's encryption, without
 	// sending it - an attachment staged for the next message. text and opts
 	// are that message: offline, the upload and send are queued whole, and
@@ -286,3 +289,13 @@ func (CallMute) callAction() string        { return "mute" }
 func (CallShareVideo) callAction() string  { return "video" }
 func (CallReopenVideo) callAction() string { return "reopen video" }
 func (CallDTMF) callAction() string        { return "keypad" }
+
+// FileTransferAction is what FileTransferAction does to a transfer.
+type FileTransferAction string
+
+// FileTransferAction values.
+const (
+	FileTransferAccept  FileTransferAction = "accept"
+	FileTransferDecline FileTransferAction = "decline"
+	FileTransferCancel  FileTransferAction = "cancel"
+)

@@ -278,7 +278,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0234.html"/>
-        <xmpp:status>planned</xmpp:status>
+        <xmpp:status>partial</xmpp:status>
+        <xmpp:version>0.19.1</xmpp:version>
+        <xmpp:note>A file offered is shown in its chat to be accepted or declined, received over an in-band bytestream (asked for in place of any other transport offered), checked against its size and hash, and saved into the downloads directory. Not done: sending files, requesting one (§6.2), several files in one session, ranged transfers, encrypted transfers (XEP-0391).</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -300,7 +302,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0261.html"/>
-        <xmpp:status>planned</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0</xmpp:version>
+        <xmpp:note>Over IQs. A second bytestream in one session isn't taken.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -336,7 +340,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0300.html"/>
-        <xmpp:status>planned</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0.0</xmpp:version>
+        <xmpp:note>A file received is checked against the strongest hash given of SHA-1, SHA-2, SHA-3 and BLAKE2b.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

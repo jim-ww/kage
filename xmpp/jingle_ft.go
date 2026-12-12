@@ -120,28 +120,48 @@ func FileHash(h hash.Hash) Hash {
 	return Hash{Algo: "sha-256", Value: base64.StdEncoding.EncodeToString(h.Sum(nil))}
 }
 
-// HashCheck checks a file against the strongest of hashes kage can
-// compute: write the file to it, then Matches tells.
+// HashCheck hashes a file as it comes with the strongest algorithm
+// offered that kage computes, to check against the hash given for it.
 type HashCheck struct {
 	hash.Hash
-	want string
+	algo string
 }
 
-// NewHashCheck is a HashCheck against the strongest of hashes kage can
-// compute; nil when there's none.
+// NewHashCheck is a HashCheck with the strongest algorithm of hashes (or
+// <hash-used/>s) kage computes; nil when there's none.
 func NewHashCheck(hashes []Hash) *HashCheck {
 	for _, a := range hashAlgos {
 		for _, h := range hashes {
-			if h.Algo == a.name && h.Value != "" {
-				return &HashCheck{Hash: a.new(), want: h.Value}
+			if h.Algo == a.name {
+				return &HashCheck{Hash: a.new(), algo: a.name}
 			}
 		}
 	}
 	return nil
 }
 
-// Matches reports whether what was written has the hash wanted.
-func (c *HashCheck) Matches() bool {
-	want, err := base64.StdEncoding.DecodeString(c.want)
-	return err == nil && string(want) == string(c.Sum(nil))
+// Comparable reports whether hashes have a digest of c's algorithm.
+func (c *HashCheck) Comparable(hashes []Hash) bool {
+	_, ok := c.digest(hashes)
+	return ok
+}
+
+// Matches reports whether what was written has the digest hashes give for
+// c's algorithm; known is false when they give none.
+func (c *HashCheck) Matches(hashes []Hash) (ok, known bool) {
+	want, known := c.digest(hashes)
+	if !known {
+		return false, false
+	}
+	got := base64.StdEncoding.EncodeToString(c.Sum(nil))
+	return want == got, true
+}
+
+func (c *HashCheck) digest(hashes []Hash) (string, bool) {
+	for _, h := range hashes {
+		if h.Algo == c.algo && h.Value != "" {
+			return h.Value, true
+		}
+	}
+	return "", false
 }

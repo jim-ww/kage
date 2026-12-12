@@ -70,6 +70,11 @@ func buildMessages(ctx context.Context, s *accountSession, chatAddr, chatName st
 			replyTo = append(replyTo, "")
 			continue
 		}
+		if row.Stanzatype == "file" {
+			msgs = append(msgs, fileTransferMessage(row, chatName))
+			replyTo = append(replyTo, "")
+			continue
+		}
 		if !row.Body.Valid {
 			continue
 		}

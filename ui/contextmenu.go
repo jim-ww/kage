@@ -140,9 +140,8 @@ func (m *Model) messageContextMenuItems(idx int) []contextMenuItem {
 		return nil
 	}
 
-	items := []contextMenuItem{
-		{label: "Copy", run: (*Model).actionYankMessage},
-	}
+	items := fileTransferMenuItems(msgs[idx])
+	items = append(items, contextMenuItem{label: "Copy", run: (*Model).actionYankMessage})
 	if len(openableItems(msgs[idx])) > 0 {
 		items = append(items,
 			contextMenuItem{label: "Open", run: (*Model).actionOpenMessage},

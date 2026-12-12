@@ -26,7 +26,7 @@ const discoCapsNode = "https://github.com/jim-ww/kage"
 // The "...+notify" feature strings are also what tells a PEP publisher's own
 // contacts to auto-subscribe to that node (device-list updates in
 // particular), per XEP-0163.
-var discoFeatures = featureList{
+var discoFeatures = append(featureList{
 	"http://jabber.org/protocol/disco#info",
 	"http://jabber.org/protocol/disco#items",
 	"http://jabber.org/protocol/caps",
@@ -58,10 +58,13 @@ var discoFeatures = featureList{
 	"urn:xmpp:jingle:apps:grouping:0",
 	"urn:ietf:rfc:5888",
 	"urn:xmpp:jingle-message:0",
+	jingleFTNS,
+	jingleIBBNS,
+	ibbNS,
 	"http://jabber.org/protocol/muc",
 	"jabber:x:conference",
 	"urn:xmpp:bookmarks:1+notify",
-}
+}, HashFeatures()...)
 
 var discoIdentity = identityList{
 	{Category: "client", Type: "pc", Name: "kage"},

@@ -124,6 +124,11 @@ type Message struct {
 	Occupantid        sql.NullString `db:"occupantid"`
 	Roomstanzaid      sql.NullString `db:"roomstanzaid"`
 	Unstyled          bool           `db:"unstyled"`
+	Filename          sql.NullString `db:"filename"`
+	Filesize          sql.NullInt64  `db:"filesize"`
+	Filestate         sql.NullString `db:"filestate"`
+	Filepath          sql.NullString `db:"filepath"`
+	Filereason        sql.NullString `db:"filereason"`
 }
 
 type Messagereaction struct {

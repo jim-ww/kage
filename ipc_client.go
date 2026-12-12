@@ -102,6 +102,11 @@ func (c *ipcClient) MarkRetracted(accountIdx int, to, id string) error {
 	return err
 }
 
+func (c *ipcClient) FileTransferAction(accountIdx int, chat, id string, action ui.FileTransferAction) error {
+	_, err := do(c.conn, fileTransferActionReq{AccountIdx: accountIdx, Chat: chat, ID: id, Action: action})
+	return err
+}
+
 func (c *ipcClient) PurgeMessage(accountIdx int, to, id string) error {
 	_, err := do(c.conn, purgeMessageReq{AccountIdx: accountIdx, To: to, ID: id})
 	return err

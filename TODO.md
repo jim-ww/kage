@@ -44,6 +44,9 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - a blocked domain, or a full JID, isn't shown on the chats it covers
 - 0198 not done:
   - stanzas the server hadn't acknowledged when a stream broke and couldn't be resumed aren't resent (§4)
+- 0234 not done:
+  - sending files
+  - requesting a file (§6.2), several files in one session, ranged transfers, encrypted transfers (XEP-0391)
 - 0202 not done:
   - others' requests for our time aren't answered
 - 0453 not done:
@@ -58,6 +61,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - on a server without publish-options, rooms aren't bookmarked at all: private XML storage isn't written instead
 - noted for later audits:
   - 0384: device list publishes don't use publish-options
+  - 0166: a session-initiate's initiator and a session-accept's responder are our bare JID, not the full one
 
 ## Features
 - auto adjust video/audio call quality on bad internet connection

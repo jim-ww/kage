@@ -290,6 +290,9 @@ func (m *Model) actionDeleteMessage() tea.Cmd {
 		return nil
 	}
 	msg := msgs[m.selectedMsg]
+	if _, ok := m.selectedFileTransfer(); ok {
+		return m.actionStopFile()
+	}
 	if msg.Retracted {
 		// Second delete on an already-retracted message: this one really
 		// erases it, here and in storage. The detail shows the hidden
@@ -670,6 +673,9 @@ func (m *Model) actionOpenMessage() tea.Cmd {
 	msgs := m.currentMessages()
 	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
 		return m.showNotification("no message selected")
+	}
+	if f, ok := m.selectedFileTransfer(); ok && f.File.State == "offered" && !f.IsMe {
+		return m.actionAcceptFile()
 	}
 	items := openableItems(msgs[m.selectedMsg])
 	switch len(items) {

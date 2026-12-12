@@ -69,7 +69,7 @@ var events = []any{
 	ui.MessageDeliveredMsg{}, ui.MessageServerAckedMsg{}, ui.MessageSendFailedMsg{},
 	ui.MessageSendResolvedMsg{}, ui.OutboxDeletedMsg{}, ui.MessagePurgedMsg{},
 	ui.MessageReactionsMsg{}, ui.PresenceMsg{}, ui.DeviceNameMsg{}, ui.TypingMsg{},
-	ui.FileTransferProgressMsg{}, ui.FileTransferDoneMsg{}, ui.ChatAddedMsg{},
+	ui.FileTransferProgressMsg{}, ui.FileTransferDoneMsg{}, ui.FileTransferUpdatedMsg{}, ui.ChatAddedMsg{},
 	ui.ChatRemovedMsg{}, ui.ChatSettingMsg{}, ui.ChatUnreadMsg{}, ui.ChatDraftMsg{}, ui.AvatarUpdatedMsg{},
 	ui.AccountAppearedMsg{}, ui.AccountRemovedMsg{}, ui.AccountConnectedMsg{},
 	ui.AccountLiveMsg{}, ui.AccountConnectErrorMsg{}, ui.AccountStatusChangedMsg{},
@@ -108,6 +108,7 @@ func init() {
 	handle(markRetractedReq{})
 	handle(deleteQueuedReq{})
 	handle(purgeMessageReq{})
+	handle(fileTransferActionReq{})
 	handle(setTypingReq{})
 	handle(sendFileReq{})
 	handle(uploadFileReq{})
@@ -260,6 +261,16 @@ type markRetractedReq struct {
 
 func (c markRetractedReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.MarkRetracted(c.AccountIdx, c.To, c.ID)
+}
+
+type fileTransferActionReq struct {
+	AccountIdx int
+	Chat, ID   string
+	Action     ui.FileTransferAction
+}
+
+func (c fileTransferActionReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.FileTransferAction(c.AccountIdx, c.Chat, c.ID, c.Action)
 }
 
 type deleteQueuedReq struct {

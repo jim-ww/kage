@@ -1345,6 +1345,63 @@ func (q *Queries) InsertEntityCaps(ctx context.Context, arg InsertEntityCapsPara
 	return err
 }
 
+const insertFileTransfer = `-- name: InsertFileTransfer :one
+INSERT INTO messages (
+	accountJID,
+	sent,
+	rosterJID,
+	idAttr,
+	stanzaType,
+	delay,
+	fileName,
+	fileSize,
+	fileState,
+	filePath
+)
+VALUES (
+	?1,
+	?2,
+	?3,
+	?4,
+	'file',
+	CAST(strftime('%s', 'now') AS INTEGER),
+	?5,
+	?6,
+	?7,
+	?8
+)
+RETURNING id
+`
+
+type InsertFileTransferParams struct {
+	AccountJid string         `db:"account_jid"`
+	Sent       bool           `db:"sent"`
+	RosterJid  sql.NullString `db:"roster_jid"`
+	IDAttr     sql.NullString `db:"id_attr"`
+	FileName   sql.NullString `db:"file_name"`
+	FileSize   sql.NullInt64  `db:"file_size"`
+	FileState  sql.NullString `db:"file_state"`
+	FilePath   sql.NullString `db:"file_path"`
+}
+
+// A local-only row for a file sent or offered over Jingle (XEP-0234),
+// shown in the chat's timeline; its state is updated as the transfer goes.
+func (q *Queries) InsertFileTransfer(ctx context.Context, arg InsertFileTransferParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertFileTransfer,
+		arg.AccountJid,
+		arg.Sent,
+		arg.RosterJid,
+		arg.IDAttr,
+		arg.FileName,
+		arg.FileSize,
+		arg.FileState,
+		arg.FilePath,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const insertMessage = `-- name: InsertMessage :one
 INSERT INTO messages (
 	accountJID,
@@ -1666,6 +1723,20 @@ type InsertRosterGroupParams struct {
 
 func (q *Queries) InsertRosterGroup(ctx context.Context, arg InsertRosterGroupParams) error {
 	_, err := q.db.ExecContext(ctx, insertRosterGroup, arg.AccountJid, arg.Jid, arg.Name)
+	return err
+}
+
+const interruptFileTransfers = `-- name: InterruptFileTransfers :exec
+UPDATE messages
+SET fileState = 'failed', fileReason = 'interrupted'
+WHERE accountJID = ?1 AND stanzaType = 'file'
+	AND fileState IN ('offered', 'receiving', 'sending')
+`
+
+// Transfers a daemon that stopped left unfinished: nothing carries them
+// on.
+func (q *Queries) InterruptFileTransfers(ctx context.Context, accountJid string) error {
+	_, err := q.db.ExecContext(ctx, interruptFileTransfers, accountJid)
 	return err
 }
 
@@ -2103,7 +2174,7 @@ func (q *Queries) ListMessageQuarterHours(ctx context.Context, arg ListMessageQu
 }
 
 const listMessagesByRoster = `-- name: ListMessagesByRoster :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2161,6 +2232,11 @@ func (q *Queries) ListMessagesByRoster(ctx context.Context, arg ListMessagesByRo
 			&i.Occupantid,
 			&i.Roomstanzaid,
 			&i.Unstyled,
+			&i.Filename,
+			&i.Filesize,
+			&i.Filestate,
+			&i.Filepath,
+			&i.Filereason,
 		); err != nil {
 			return nil, err
 		}
@@ -2176,7 +2252,7 @@ func (q *Queries) ListMessagesByRoster(ctx context.Context, arg ListMessagesByRo
 }
 
 const listMessagesByRosterAtOrAfter = `-- name: ListMessagesByRosterAtOrAfter :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2256,6 +2332,11 @@ func (q *Queries) ListMessagesByRosterAtOrAfter(ctx context.Context, arg ListMes
 			&i.Occupantid,
 			&i.Roomstanzaid,
 			&i.Unstyled,
+			&i.Filename,
+			&i.Filesize,
+			&i.Filestate,
+			&i.Filepath,
+			&i.Filereason,
 		); err != nil {
 			return nil, err
 		}
@@ -2271,7 +2352,7 @@ func (q *Queries) ListMessagesByRosterAtOrAfter(ctx context.Context, arg ListMes
 }
 
 const listMessagesByRosterBefore = `-- name: ListMessagesByRosterBefore :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2354,6 +2435,11 @@ func (q *Queries) ListMessagesByRosterBefore(ctx context.Context, arg ListMessag
 			&i.Occupantid,
 			&i.Roomstanzaid,
 			&i.Unstyled,
+			&i.Filename,
+			&i.Filesize,
+			&i.Filestate,
+			&i.Filepath,
+			&i.Filereason,
 		); err != nil {
 			return nil, err
 		}
@@ -3458,6 +3544,33 @@ type UnannounceOpenPGPKeysParams struct {
 
 func (q *Queries) UnannounceOpenPGPKeys(ctx context.Context, arg UnannounceOpenPGPKeysParams) error {
 	_, err := q.db.ExecContext(ctx, unannounceOpenPGPKeys, arg.AccountJid, arg.Jid)
+	return err
+}
+
+const updateFileTransfer = `-- name: UpdateFileTransfer :exec
+UPDATE messages
+SET fileState = ?1,
+	filePath = ?2,
+	fileReason = ?3
+WHERE accountJID = ?4 AND id = ?5 AND stanzaType = 'file'
+`
+
+type UpdateFileTransferParams struct {
+	FileState  sql.NullString `db:"file_state"`
+	FilePath   sql.NullString `db:"file_path"`
+	FileReason sql.NullString `db:"file_reason"`
+	AccountJid string         `db:"account_jid"`
+	ID         int64          `db:"id"`
+}
+
+func (q *Queries) UpdateFileTransfer(ctx context.Context, arg UpdateFileTransferParams) error {
+	_, err := q.db.ExecContext(ctx, updateFileTransfer,
+		arg.FileState,
+		arg.FilePath,
+		arg.FileReason,
+		arg.AccountJid,
+		arg.ID,
+	)
 	return err
 }
 
