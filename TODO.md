@@ -13,7 +13,12 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
-- XEP-0479 (Compliance Suites 2023) levels reached: Core Advanced Client, IM Advanced Client, Mobile Client, A/V Calling Advanced Client
+- XEP-0479 (Compliance Suites 2023), goal Advanced Client everywhere. Self-assessed against kage.doap:
+  - Core: Advanced ✓
+  - A/V Calling: Advanced ✓
+  - IM: not even Core yet. For Core, finish 0045's occupant use cases (§7, required by footnote 46): registering (§7.10), requesting voice (§7.13), declining a mediated invitation (§7.8.2). For Advanced, also write bookmarks to private XML storage (XEP-0049) on servers without urn:xmpp:bookmarks:1#compat (footnote 54), and finish 0198
+  - Mobile: Core once 0198 is finished (its resend after a failed resume). Advanced is the same then: push (XEP-0357) is only required "on platforms that disallow long-lasting background connections" (footnote 63), and desktops don't
+  - Web: none. Core and Advanced need the same two things: a WebSocket (RFC 7395) or BOSH (XEP-0206) connection, and finding it with XEP-0156
 - 0004 not done:
   - a room setting's <desc/> and <required/> aren't shown
   - forms sent in messages (e.g. by bots) aren't shown
