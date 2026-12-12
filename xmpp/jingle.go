@@ -146,6 +146,9 @@ type JingleContent struct {
 	FileTransfer *FileTransferDescription `xml:"urn:xmpp:jingle:apps:file-transfer:5 description"`
 	IBB          *IBBTransport            `xml:"urn:xmpp:jingle:transports:ibb:1 transport"`
 
+	// Security is a file transfer's transport key (XEP-0391).
+	Security *JETSecurity `xml:"urn:xmpp:jingle:jet:0 security"`
+
 	// Other is every other child, by name: a description or transport of
 	// a kind kage doesn't do. Only read, never sent.
 	Other []readOnlyChild `xml:",any"`

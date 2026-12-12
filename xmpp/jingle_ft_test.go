@@ -122,3 +122,45 @@ func TestHashCheck(t *testing.T) {
 		t.Error("the checksum's digest doesn't match")
 	}
 }
+
+// TestFileOfferSecurity: an encrypted offer's <security/> is read, its
+// legacy OMEMO key transport taken in any spelling of the cipher, and
+// written back as XEP-0396 has it.
+func TestFileOfferSecurity(t *testing.T) {
+	reply, ev := serveJingleIQ(t, `<jingle xmlns="urn:xmpp:jingle:1" action="session-initiate" initiator="peer@example.test/phone" sid="s1">
+		<content creator="initiator" name="a-file-offer" senders="initiator">
+			<description xmlns="urn:xmpp:jingle:apps:file-transfer:5"><file><name>a.txt</name><size>2</size></file></description>
+			<transport xmlns="urn:xmpp:jingle:transports:ibb:1" block-size="4096" sid="b1"/>
+			<security xmlns="urn:xmpp:jingle:jet:0" name="a-file-offer" cipher="urn:xmpp:ciphers:aes-128-gcm-nopadding" type="eu.siacs.conversations.axolotl">
+				<encrypted xmlns="eu.siacs.conversations.axolotl">
+					<header sid="27183"><key rid="31415">AAAA</key><iv>BBBB</iv></header>
+				</encrypted>
+			</security>
+		</content>
+	</jingle>`)
+	if !strings.Contains(reply, `type="result"`) {
+		t.Fatalf("reply = %s", reply)
+	}
+	sec := ev.(JingleEvent).Jingle.Contents[0].Security
+	enc, ok := sec.OmemoKey()
+	if !ok || enc.Header.IV != "BBBB" || len(enc.Header.Keys) != 1 {
+		t.Fatalf("security = %+v", sec)
+	}
+	for _, cipher := range []string{"urn:xmpp:ciphers:aes-256-gcm-nopadding:0", "aes-128-cbc"} {
+		if _, ok := (&JETSecurity{Cipher: cipher, Type: omemoV1NS, OmemoV1: enc}).OmemoKey(); ok {
+			t.Errorf("cipher %s taken", cipher)
+		}
+	}
+	if _, ok := (&JETSecurity{Cipher: JETCipher, Type: "urn:xmpp:omemo:2", OmemoV1: enc}).OmemoKey(); ok {
+		t.Error("an OMEMO 2 key taken as legacy")
+	}
+
+	out, err := xml.Marshal(JingleContent{Creator: "initiator", Name: "f", Security: NewOmemoSecurity("f", enc)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `<security xmlns="urn:xmpp:jingle:jet:0" name="f" cipher="urn:xmpp:ciphers:aes-128-gcm-nopadding:0" type="eu.siacs.conversations.axolotl"><encrypted xmlns="eu.siacs.conversations.axolotl"><header xmlns="eu.siacs.conversations.axolotl" sid="27183">`
+	if !strings.Contains(string(out), want) {
+		t.Errorf("got %s\nwant it to contain %s", out, want)
+	}
+}

@@ -159,7 +159,7 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 		// A request for a file of ours (XEP-0234 §6.2).
 		refuse(xmpp.ReasonFailedApplication, "no files to offer")
 		return
-	case hasChild(ct, "security"):
+	case ct.Security != nil:
 		// Encrypted (XEP-0391), which kage can't decrypt.
 		refuse(xmpp.ReasonSecurityError, "encrypted file transfer isn't supported")
 		return
@@ -202,16 +202,6 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 	if shouldNotify(s.account.JID, peer, false, false) {
 		daemon.Notify(s.rosterName(peer), "wants to send you "+name)
 	}
-}
-
-// hasChild reports whether ct has a child named local kage doesn't read.
-func hasChild(ct xmpp.JingleContent, local string) bool {
-	for _, o := range ct.Other {
-		if o.XMLName.Local == local {
-			return true
-		}
-	}
-	return false
 }
 
 // setState records the transfer's new state and tells every TUI. path, if

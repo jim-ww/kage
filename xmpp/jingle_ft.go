@@ -11,6 +11,7 @@ import (
 	"crypto/sha512"
 	"encoding/base64"
 	"hash"
+	"strings"
 
 	"golang.org/x/crypto/blake2b"
 )
@@ -164,4 +165,48 @@ func (c *HashCheck) digest(hashes []Hash) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// Jingle Encrypted Transports (XEP-0391) with OMEMO (XEP-0396): a file's
+// bytestream encrypted with a key sent in a legacy OMEMO key transport.
+const (
+	jetNS      = "urn:xmpp:jingle:jet:0"
+	jetOmemoNS = "urn:xmpp:jingle:jet-omemo:0"
+
+	// JETCipher is the only cipher JET-OMEMO has: legacy OMEMO's
+	// AES-128-GCM (XEP-0391 §5, XEP-0396 §3).
+	JETCipher = "urn:xmpp:ciphers:aes-128-gcm-nopadding:0"
+)
+
+// JETFeatures are what a device that takes files encrypted with
+// JET-OMEMO advertises (XEP-0396 §5).
+var JETFeatures = []string{jetNS, jetOmemoNS}
+
+// JETSecurity is a content's <security/> (XEP-0391): the transport key,
+// encrypted to the peer.
+type JETSecurity struct {
+	Name    string                `xml:"name,attr"`
+	Cipher  string                `xml:"cipher,attr"`
+	Type    string                `xml:"type,attr"`
+	OmemoV1 *OmemoEncryptedElemV1 `xml:"eu.siacs.conversations.axolotl encrypted"`
+}
+
+// NewOmemoSecurity is the <security/> of content name, its key in enc, a
+// legacy OMEMO key transport.
+func NewOmemoSecurity(name string, enc *OmemoEncryptedElemV1) *JETSecurity {
+	return &JETSecurity{Name: name, Cipher: JETCipher, Type: omemoV1NS, OmemoV1: enc}
+}
+
+// OmemoKey is s's key transport, if it's one kage decrypts: legacy OMEMO,
+// AES-128-GCM. The cipher is taken as XEP-0391's table and both
+// specs' examples write it.
+func (s *JETSecurity) OmemoKey() (*OmemoEncryptedElemV1, bool) {
+	if s == nil || s.Type != omemoV1NS || s.OmemoV1 == nil {
+		return nil, false
+	}
+	switch strings.TrimPrefix(s.Cipher, "urn:xmpp:ciphers:") {
+	case "aes-128-gcm-nopadding:0", "aes-128-gcm-nopadding":
+		return s.OmemoV1, true
+	}
+	return nil, false
 }
