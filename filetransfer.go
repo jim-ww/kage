@@ -1,8 +1,9 @@
 package main
 
-// Files sent over Jingle (XEP-0234) through in-band bytestreams (XEP-0261):
-// the daemon's side of each transfer, shown in its chat as a message whose
-// state follows the transfer's.
+// Files sent over Jingle (XEP-0234), directly over a WebRTC data channel
+// (XEP-0343) where both ends can, else through in-band bytestreams
+// (XEP-0261): the daemon's side of each transfer, shown in its chat as a
+// message whose state follows the transfer's.
 
 import (
 	"context"
@@ -38,6 +39,15 @@ const maxIBBBlockSize = 32767
 // sender's <checksum/> once it's all here.
 const checksumWait = 10 * time.Second
 
+// p2pConnectTimeout is how long a data channel has to open before its
+// sender asks for an in-band bytestream in its place (XEP-0166 §7.2.15);
+// replaceWait how long, after that, its receiver waits to be asked, and
+// the sender for the answer.
+var (
+	p2pConnectTimeout = 30 * time.Second
+	replaceWait       = 30 * time.Second
+)
+
 // fileTransfer is one file offered to us or by us over Jingle.
 type fileTransfer struct {
 	srv        *ipc.Server
@@ -65,11 +75,26 @@ type fileTransfer struct {
 	ibb      xmpp.IBBTransport
 	sink     *receiveSink
 	opener   io.WriteCloser     // decrypts the bytestream into sink, if encrypted
+	w        io.Writer          // what the bytestream is written to: opener, or sink
 	done     <-chan error       // the bytestream's end
 	stop     context.CancelFunc // ends the transfer's goroutine
 	peerEnd  *xmpp.JingleReason // set once the peer terminated the session
 	canceled bool               // we cancelled it
 	failure  *xmpp.JingleReason // why it failed on our side, told the peer
+
+	// p2p is the data channel the file goes over, nil over an in-band
+	// bytestream. Once p2pOpen, bytes may have gone over it, so it's
+	// never replaced.
+	p2p     *dataChannelPeer
+	p2pOpen bool
+	// early is the sender's candidates trickled before we accepted.
+	early []xmpp.ICECandidate
+	// replaced is closed once the receiver gave the data channel up for
+	// an in-band bytestream, its end then on done.
+	replaced chan struct{}
+	// ibbAccepted gets the receiver's in-band bytestream answering the
+	// sender's transport-replace.
+	ibbAccepted chan xmpp.IBBTransport
 
 	// ended is closed once the peer terminated the session.
 	ended   chan struct{}
@@ -85,6 +110,22 @@ func newTransferSID() string {
 	b := make([]byte, 12)
 	rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// forget drops the transfer, and its data channel if it has one.
+func (t *fileTransfer) forget() {
+	t.sess.transfers.Delete(t.sid)
+	t.closeP2P()
+}
+
+// closeP2P closes the transfer's data channel, if it has one.
+func (t *fileTransfer) closeP2P() {
+	t.mu.Lock()
+	p := t.p2p
+	t.mu.Unlock()
+	if p != nil {
+		p.close()
+	}
 }
 
 // transfer is accountIdx's transfer of session sid, nil if none.
@@ -328,7 +369,7 @@ func (t *fileTransfer) decline() error {
 	if !offered {
 		return errors.New("that file isn't on offer")
 	}
-	t.sess.transfers.Delete(t.sid)
+	t.forget()
 	t.terminate(xmpp.ReasonDecline, "")
 	t.setState("declined", "", "")
 	return nil
@@ -345,7 +386,7 @@ func (t *fileTransfer) cancel() error {
 	}
 	if state == "offered" {
 		// Withdrawn before they answered.
-		t.sess.transfers.Delete(t.sid)
+		t.forget()
 		t.terminate(xmpp.ReasonCancel, "")
 		t.setState("cancelled", "", "")
 		return nil
@@ -359,8 +400,9 @@ func (t *fileTransfer) cancel() error {
 
 // accept takes the file offered: saved as it comes into the downloads
 // directory, under a name of its own until it's whole. Offered over a
-// transport other than in-band bytestreams, that's asked to be replaced
-// first (XEP-0166 §7.2.15).
+// data channel it's taken over one, unless one can't be set up; over
+// another transport than that or an in-band bytestream, an in-band one is
+// asked for in its place first (XEP-0166 §7.2.15).
 func (t *fileTransfer) accept() error {
 	t.mu.Lock()
 	if !t.incoming || t.state != "offered" {
@@ -371,7 +413,7 @@ func (t *fileTransfer) accept() error {
 	t.mu.Unlock()
 
 	fail := func(err error) error {
-		t.sess.transfers.Delete(t.sid)
+		t.forget()
 		t.terminate(xmpp.ReasonGeneralError, "")
 		t.setState("failed", err.Error(), "")
 		return err
@@ -409,6 +451,31 @@ func (t *fileTransfer) accept() error {
 		w = opener
 	}
 
+	ctx, stop := context.WithCancel(context.Background())
+	t.mu.Lock()
+	t.path, t.sink, t.opener, t.w, t.stop = dest, sink, opener, w, stop
+	t.mu.Unlock()
+	sendCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if tr := t.offer.Transport; tr != nil && tr.SCTPMap != nil {
+		answer, err := t.answerDataChannel(sendCtx, ctx)
+		if err == nil {
+			go recoverAndLog(t.sess.account.JID, "file transfer", func() { t.receive(ctx) })
+			if err := t.client.SendSessionAccept(sendCtx, t.remoteJID, xmpp.JingleIQ{SID: t.sid, Contents: []xmpp.JingleContent{{
+				Creator: t.offer.Creator, Name: t.offer.Name, Senders: t.offer.Senders,
+				FileTransfer: t.offer.FileTransfer, Transport: answer,
+			}}}); err != nil {
+				t.failWith(xmpp.ReasonGeneralError, err.Error())
+				return err
+			}
+			t.p2p.sentTransport()
+			t.setState("receiving", "", "")
+			return nil
+		}
+		slog.Info("file transfer: no data channel, asking for an in-band bytestream", "sid", t.sid, "err", err)
+	}
+
 	replace := t.offer.IBB == nil
 	ibb := xmpp.IBBTransport{BlockSize: xmpp.IBBBlockSize, SID: newTransferSID()}
 	if !replace {
@@ -417,15 +484,12 @@ func (t *fileTransfer) accept() error {
 			ibb.BlockSize = min(t.offer.IBB.BlockSize, maxIBBBlockSize)
 		}
 	}
-	ctx, stop := context.WithCancel(context.Background())
 	t.mu.Lock()
-	t.path, t.ibb, t.sink, t.opener, t.stop = dest, ibb, sink, opener, stop
+	t.ibb = ibb
 	t.done = t.client.AcceptIBB(t.remoteJID, ibb.SID, ibb.BlockSize, w)
 	t.mu.Unlock()
 	go recoverAndLog(t.sess.account.JID, "file transfer", func() { t.receive(ctx) })
 
-	sendCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 	content := xmpp.JingleContent{Creator: t.offer.Creator, Name: t.offer.Name, IBB: &ibb}
 	if replace {
 		err = t.client.SendTransportReplace(sendCtx, t.remoteJID, t.sid, content)
@@ -464,23 +528,35 @@ func (t *fileTransfer) progress(label string, total int64) func(int64) {
 // and settles it.
 func (t *fileTransfer) receive(ctx context.Context) {
 	defer broadcast(t.srv, ui.FileTransferDoneMsg{ID: t.msgID})
-	defer t.sess.transfers.Delete(t.sid)
+	defer t.forget()
 	t.mu.Lock()
-	done, sink, opener := t.done, t.sink, t.opener
+	done, replaced, sink, opener := t.done, t.replaced, t.sink, t.opener
 	t.mu.Unlock()
 
 	var err error
-	select {
-	case err = <-done:
-	case <-t.client.Done():
-		err = errors.New("connection lost")
-	case <-ctx.Done():
-		// The bytestream may have closed first: what the sender
-		// terminated after, or we cancelled too late, is here.
+wait:
+	for {
 		select {
 		case err = <-done:
-		default:
-			err = context.Canceled
+			break wait
+		case <-replaced:
+			// In-band now: its end, not the data channel's.
+			t.mu.Lock()
+			done = t.done
+			t.mu.Unlock()
+			replaced = nil
+		case <-t.client.Done():
+			err = errors.New("connection lost")
+			break wait
+		case <-ctx.Done():
+			// The bytestream may have closed first: what the sender
+			// terminated after, or we cancelled too late, is here.
+			select {
+			case err = <-done:
+			default:
+				err = context.Canceled
+			}
+			break wait
 		}
 	}
 	if err != nil {
@@ -637,7 +713,7 @@ func (t *fileTransfer) handleJingle(ctx context.Context, ev xmpp.JingleEvent) {
 			stop()
 			return
 		}
-		t.sess.transfers.Delete(t.sid)
+		t.forget()
 		switch {
 		case state != "offered":
 		case t.incoming:
@@ -650,7 +726,27 @@ func (t *fileTransfer) handleJingle(ctx context.Context, ev xmpp.JingleEvent) {
 	case xmpp.JingleActionSessionAccept:
 		t.startSending(ev.Jingle)
 
+	case xmpp.JingleActionTransportInfo:
+		for _, ct := range ev.Jingle.Contents {
+			if ct.Transport != nil {
+				t.remoteCandidates(ct.Transport.Candidates)
+			}
+		}
+
 	case xmpp.JingleActionTransportAccept:
+		if !t.incoming {
+			// Our in-band bytestream in place of the data channel.
+			t.mu.Lock()
+			accepted := t.ibbAccepted
+			t.mu.Unlock()
+			if accepted != nil && len(ev.Jingle.Contents) > 0 && ev.Jingle.Contents[0].IBB != nil {
+				select {
+				case accepted <- *ev.Jingle.Contents[0].IBB:
+				default:
+				}
+			}
+			return
+		}
 		// Our transport-replace, accepted: the session can be now.
 		t.mu.Lock()
 		ibb := t.ibb
@@ -663,20 +759,42 @@ func (t *fileTransfer) handleJingle(ctx context.Context, ev xmpp.JingleEvent) {
 		}
 
 	case xmpp.JingleActionTransportReject:
+		if !t.incoming {
+			t.failWith(xmpp.ReasonFailedTransport, "couldn't connect directly, and they can't take it through the server")
+			return
+		}
 		t.failWith(xmpp.ReasonUnsupportedTransports, "the sender can't send it through the server")
 
 	case xmpp.JingleActionTransportReplace:
-		// To another in-band bytestream, before ours is opened, is fine;
-		// anything else isn't.
-		t.mu.Lock()
-		ok := !t.incoming && t.state == "offered" && len(ev.Jingle.Contents) == 1 && ev.Jingle.Contents[0].IBB != nil
-		if ok {
-			t.ibb = *ev.Jingle.Contents[0].IBB
+		// To an in-band bytestream before the file's accepted (in place
+		// of ours, or of our data channel), or after, in place of a data
+		// channel that didn't open, is fine; anything else isn't.
+		var ibb *xmpp.IBBTransport
+		if len(ev.Jingle.Contents) == 1 {
+			ibb = ev.Jingle.Contents[0].IBB
 		}
-		t.mu.Unlock()
+		var ok bool
+		if ibb != nil && t.incoming {
+			if ok = t.takeIBBReplace(*ibb); ok {
+				t.mu.Lock()
+				taken := t.ibb
+				t.mu.Unlock()
+				ibb = &taken
+			}
+		} else if ibb != nil {
+			t.mu.Lock()
+			p := t.p2p
+			if ok = t.state == "offered"; ok {
+				t.ibb, t.p2p = *ibb, nil
+			}
+			t.mu.Unlock()
+			if ok && p != nil {
+				p.close()
+			}
+		}
 		var err error
 		if ok {
-			err = t.client.SendTransportAccept(ctx, t.remoteJID, t.sid, xmpp.JingleContent{Creator: t.offer.Creator, Name: t.offer.Name, IBB: ev.Jingle.Contents[0].IBB})
+			err = t.client.SendTransportAccept(ctx, t.remoteJID, t.sid, xmpp.JingleContent{Creator: t.offer.Creator, Name: t.offer.Name, IBB: ibb})
 		} else {
 			err = t.client.SendTransportReject(ctx, t.remoteJID, t.sid)
 		}
@@ -704,7 +822,7 @@ func (t *fileTransfer) failWith(cond, text string) {
 		stop()
 		return
 	}
-	t.sess.transfers.Delete(t.sid)
+	t.forget()
 	t.terminate(cond, text)
 	t.setState("failed", text, "")
 }
@@ -713,7 +831,7 @@ func (t *fileTransfer) failWith(cond, text string) {
 // any but a session-info or session-terminate ends it.
 func (t *fileTransfer) handleJingleError(ev xmpp.JingleErrorEvent) {
 	switch ev.Action {
-	case xmpp.JingleActionSessionInfo, xmpp.JingleActionSessionTerminate:
+	case xmpp.JingleActionSessionInfo, xmpp.JingleActionSessionTerminate, xmpp.JingleActionTransportInfo:
 		return
 	}
 	cond := ev.JingleCondition
@@ -764,8 +882,9 @@ func receivesFiles(features []string) bool {
 
 // fileTransferDevice is the full JID of peer's first online device that
 // takes files over Jingle encrypted (XEP-0396), else of the first that
-// takes them at all, "" if none does.
-func (s *accountSession) fileTransferDevice(ctx context.Context, client *xmpp.Client, peer string) (device string, encrypted bool) {
+// takes them at all, "" if none does; direct is whether it takes them
+// over a data channel (XEP-0343).
+func (s *accountSession) fileTransferDevice(ctx context.Context, client *xmpp.Client, peer string) (device string, encrypted, direct bool) {
 	ctx, cancel := context.WithTimeout(ctx, featuresTimeout)
 	defer cancel()
 	for _, res := range s.onlineResources(peer) {
@@ -778,14 +897,20 @@ func (s *accountSession) fileTransferDevice(ctx context.Context, client *xmpp.Cl
 		if !receivesFiles(features) {
 			continue
 		}
-		if !slices.ContainsFunc(xmpp.JETFeatures, func(f string) bool { return !slices.Contains(features, f) }) {
-			return full, true
+		dc := hasFeatures(features, xmpp.DataChannelFeatures)
+		if hasFeatures(features, xmpp.JETFeatures) {
+			return full, true, dc
 		}
 		if device == "" {
-			device = full
+			device, direct = full, dc
 		}
 	}
-	return device, false
+	return device, false, direct
+}
+
+// hasFeatures is whether features has every one of want.
+func hasFeatures(features, want []string) bool {
+	return !slices.ContainsFunc(want, func(f string) bool { return !slices.Contains(features, f) })
 }
 
 // errNoFileDevice is why a file can't be sent directly.
@@ -812,7 +937,7 @@ func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, ac
 	if !info.Mode().IsRegular() {
 		return "", fmt.Errorf("%s is not a regular file", filepath.Base(path))
 	}
-	device, jet := s.fileTransferDevice(ctx, client, to)
+	device, jet, direct := s.fileTransferDevice(ctx, client, to)
 	if device == "" {
 		return "", errNoFileDevice
 	}
@@ -880,14 +1005,24 @@ func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, ac
 	s.transfers.Store(sid, t)
 
 	offer := t.offer
-	ibb := t.ibb
-	offer.IBB = &ibb
+	if direct {
+		if offer.Transport, err = t.offerDataChannel(ctx); err != nil {
+			slog.Info("file transfer: offering an in-band bytestream, no data channel", "sid", sid, "err", err)
+		}
+	}
+	if offer.Transport == nil {
+		ibb := t.ibb
+		offer.IBB = &ibb
+	}
 	if err := client.SendSessionInitiate(ctx, device, xmpp.JingleIQ{SID: sid, Contents: []xmpp.JingleContent{offer}}); err != nil {
-		s.transfers.Delete(sid)
+		t.forget()
 		t.setState("failed", err.Error(), "")
 		return "", err
 	}
-	slog.Info("file offered", "sid", sid, "to", device, "size", info.Size(), "encrypted", key != nil)
+	if t.p2p != nil {
+		t.p2p.sentTransport()
+	}
+	slog.Info("file offered", "sid", sid, "to", device, "size", info.Size(), "encrypted", key != nil, "direct", t.p2p != nil)
 	broadcast(srv, ui.IncomingMessageMsg{AccountIdx: accountIdx, From: to, Message: ui.Message{
 		ID: t.msgID, StoreID: id, Author: "me", IsMe: true, SentAt: time.Now(),
 		File: &ui.FileTransferInfo{Name: name, Size: info.Size(), State: t.state},
@@ -933,6 +1068,24 @@ const sentWait = 30 * time.Second
 
 // startSending sends the file once the peer accepted it.
 func (t *fileTransfer) startSending(accept xmpp.JingleIQ) {
+	t.mu.Lock()
+	p := t.p2p
+	t.mu.Unlock()
+	if p != nil {
+		if len(accept.Contents) == 1 && accept.Contents[0].Transport != nil {
+			if err := p.accepted(accept.Contents[0].Transport); err != nil {
+				// Not opening, it's replaced by an in-band bytestream.
+				slog.Info("file transfer: data channel's answer refused", "sid", t.sid, "err", err)
+				p.close()
+			}
+		} else {
+			// Accepted over an in-band bytestream after all.
+			t.mu.Lock()
+			t.p2p = nil
+			t.mu.Unlock()
+			p.close()
+		}
+	}
 	var ibb xmpp.IBBTransport
 	t.mu.Lock()
 	ibb = t.ibb
@@ -955,7 +1108,7 @@ func (t *fileTransfer) startSending(accept xmpp.JingleIQ) {
 // send sends the file over ibb, and settles the transfer.
 func (t *fileTransfer) send(ctx context.Context, ibb xmpp.IBBTransport) {
 	defer broadcast(t.srv, ui.FileTransferDoneMsg{ID: t.msgID})
-	defer t.sess.transfers.Delete(t.sid)
+	defer t.forget()
 	f, err := os.Open(t.destPath())
 	if err == nil {
 		var r io.Reader = f
@@ -964,7 +1117,14 @@ func (t *fileTransfer) send(ctx context.Context, ibb xmpp.IBBTransport) {
 			r, err = aesgcm.NewSealReader(t.key, t.iv, f)
 			size += aesgcm.TagSize
 		}
-		if err == nil {
+		t.mu.Lock()
+		p := t.p2p
+		t.mu.Unlock()
+		switch {
+		case err != nil:
+		case p != nil:
+			err = t.sendP2P(ctx, p, r, t.progress("sending "+t.name(), size))
+		default:
 			err = t.client.SendIBB(ctx, t.remoteJID, ibb.SID, ibb.BlockSize, r, t.progress("sending "+t.name(), size))
 		}
 		f.Close()

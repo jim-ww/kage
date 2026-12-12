@@ -291,6 +291,48 @@ func TestSendFileDirect(t *testing.T) {
 	if err != nil || !bytes.Equal(saved, data) {
 		t.Fatalf("saved %d bytes, %v", len(saved), err)
 	}
+	wentDirect(t, sent, got, true)
+}
+
+// wentDirect checks the file went over a data channel, or didn't.
+func wentDirect(t *testing.T, sent, got *fileTransfer, want bool) {
+	t.Helper()
+	for _, tr := range []*fileTransfer{sent, got} {
+		tr.mu.Lock()
+		direct := tr.p2pOpen
+		tr.mu.Unlock()
+		if direct != want {
+			t.Errorf("incoming %v: over a data channel %v, want %v", tr.incoming, direct, want)
+		}
+	}
+}
+
+// TestSendFileDirectFallsBack: a data channel that doesn't open in time
+// is replaced by an in-band bytestream, and the file arrives whole.
+func TestSendFileDirectFallsBack(t *testing.T) {
+	ctx, alice, bob, path, data := directSendTest(t)
+	timeout := p2pConnectTimeout
+	p2pConnectTimeout = time.Millisecond
+	t.Cleanup(func() { p2pConnectTimeout = timeout })
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true); err != nil {
+		t.Fatal(err)
+	}
+	sent := onlyTransfer(t, alice)
+	got := waitTransfer(t, bob, sent.sid)
+	if got.offer.Transport == nil || got.offer.Transport.SCTPMap == nil {
+		t.Fatalf("offered %+v, want a data channel", got.offer)
+	}
+	if err := got.accept(); err != nil {
+		t.Fatal(err)
+	}
+	f := &fileOfferTest{t: t}
+	f.waitState(got, "received")
+	f.waitState(sent, "sent")
+	saved, err := os.ReadFile(got.destPath())
+	if err != nil || !bytes.Equal(saved, data) {
+		t.Fatalf("saved %d bytes, %v", len(saved), err)
+	}
+	wentDirect(t, sent, got, false)
 }
 
 // TestSendFileDirectDeclined: a file declined shows as declined to its
@@ -386,4 +428,5 @@ func TestSendFileDirectEncrypted(t *testing.T) {
 	if err != nil || !bytes.Equal(saved, data) {
 		t.Fatalf("saved %d bytes, %v", len(saved), err)
 	}
+	wentDirect(t, sent, got, true)
 }

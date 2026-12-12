@@ -60,6 +60,7 @@ var discoFeatures = append(featureList{
 	"urn:xmpp:jingle-message:0",
 	jingleFTNS,
 	jingleIBBNS,
+	dtlsSCTPNS,
 	jetNS,
 	jetOmemoNS,
 	ibbNS,

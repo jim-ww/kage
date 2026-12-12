@@ -200,7 +200,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0176.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.1</xmpp:version>
-        <xmpp:note>Trickle ICE; restarts by transport-replace (sent and taken) and by transport-info (taken). No raw UDP fallback.</xmpp:note>
+        <xmpp:note>Calls and files' data channels (XEP-0343). Trickle ICE; a call's restarts by transport-replace (sent and taken) and by transport-info (taken). No raw UDP fallback.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -280,7 +280,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0234.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>0.19.1</xmpp:version>
-        <xmpp:note>A file offered is shown in its chat to be accepted or declined, received over an in-band bytestream (asked for in place of any other transport offered), decrypted if it was sent encrypted (XEP-0391), checked against its size and hash, and saved into the downloads directory. Files are sent from the chat menu, or when the server won't take an upload, to the first of the peer's devices online that takes them, offered with their SHA-256 hash, encrypted (XEP-0391), or unencrypted only once the user agreed. Not done: requesting a file (§6.2), several files in one session, ranged transfers.</xmpp:note>
+        <xmpp:note>A file offered is shown in its chat to be accepted or declined, received over a WebRTC data channel (XEP-0343) or an in-band bytestream (asked for in place of any other transport offered), decrypted if it was sent encrypted (XEP-0391), checked against its size and hash, and saved into the downloads directory. Files are sent from the chat menu, or when the server won't take an upload, to the first of the peer's devices online that takes them, over a data channel if it takes one, offered with their SHA-256 hash, encrypted (XEP-0391), or unencrypted only once the user agreed. Not done: requesting a file (§6.2), several files in one session, ranged transfers.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -366,6 +366,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0320.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.0</xmpp:version>
+        <xmpp:note>Calls' SRTP keys, and files' data channels (XEP-0343).</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -395,9 +396,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0343.html"/>
-        <xmpp:status>planned</xmpp:status>
+        <xmpp:status>partial</xmpp:status>
         <xmpp:version>0.3.1</xmpp:version>
-        <xmpp:note>A file's transport, its data channel reliable and ordered, opened in-band (DCEP).</xmpp:note>
+        <xmpp:note>A file's transport, offered first to a device advertising the transport's namespace, as the spec names no feature: one reliable, ordered data channel named after the content and opened in-band (DCEP), its candidates trickled, gathered through the account's STUN/TURN services (XEP-0215). One that doesn't open within 30 seconds is replaced by an in-band bytestream (XEP-0166 transport-replace), never once bytes may have gone over it. Not done: channels negotiated out of band (&lt;channel/&gt;), more than one channel in a session.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

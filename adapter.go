@@ -1613,7 +1613,7 @@ func (a *adapter) UploadFile(accountIdx int, to, path, text string, opts ui.Send
 		}
 		// It can still go to them directly (filetransfer.go).
 		if errors.Is(err, xmpp.ErrUploadUnavailable) && !s.isRoom(to) && !s.isRoomPrivate(to) {
-			device, _ := s.fileTransferDevice(ctx, client, to)
+			device, _, _ := s.fileTransferDevice(ctx, client, to)
 			result.DirectPossible = device != ""
 		}
 		return result, err
