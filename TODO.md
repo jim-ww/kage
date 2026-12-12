@@ -12,8 +12,6 @@
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
-- audit, in order:
-  - 0453 itself
 - check against XEP-0479 (Compliance Suites 2023) client tables for Core, IM, Mobile, A/V Calling; record the level reached and add missing XEPs as planned or wontfix
 - 0004 not done:
   - a room setting's <desc/> and <required/> aren't shown
@@ -42,6 +40,8 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - a blocked domain, or a full JID, isn't shown on the chats it covers
 - 0202 not done:
   - others' requests for our time aren't answered
+- 0453 not done:
+  - no screenshot (schema:screenshot): the site publishes none yet
 - 0393 not done:
   - a GPG message decrypted later (UpdateMessageBodyByRowID) loses <unstyled/>
   - desktop notification previews strip styling from an unstyled message
