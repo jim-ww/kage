@@ -41,7 +41,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0004.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>2.13.2</xmpp:version>
-        <xmpp:note>Only inside other protocols: room configuration, archive queries, publish-options and service discovery. A room's settings kage knows are offered in its form's order; forms in messages and other fields aren't shown.</xmpp:note>
+        <xmpp:note>Only inside other protocols: forms sent in messages aren't shown.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -49,7 +49,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0030.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>2.5.0</xmpp:version>
-        <xmpp:note>Answers disco#info and disco#items about itself; asks contacts through their entity caps.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -57,7 +56,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0045.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.35.6</xmpp:version>
-        <xmpp:note>Joining (as the nick the room reserved, if any), occupants, nick changes, subjects, private messages, invitations, creating rooms, room settings, kicking, banning and voice. A room that drops us for a technical problem is rejoined; a kick, ban or destroyed room says why. Not done: registering with a room, requesting voice, declining a mediated invitation, destroying a room, editing affiliation lists.</xmpp:note>
+        <xmpp:note>Not done: registering with a room, requesting voice, declining a mediated invitation, destroying a room, editing affiliation lists.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -65,7 +64,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0047.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>2.0.1</xmpp:version>
-        <xmpp:note>Over IQs only, for Jingle file transfer: a bytestream nobody negotiated is refused.</xmpp:note>
+        <xmpp:note>IQs only, for Jingle file transfer.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -73,7 +72,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0048.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.2</xmpp:version>
-        <xmpp:note>Read from private XML storage only: rooms set to autojoin there are added to the XEP-0402 bookmarks, and dropped from there when unbookmarked. Nothing else is written there.</xmpp:note>
+        <xmpp:note>Read only: legacy bookmarks are moved to XEP-0402, nothing is written to private XML storage.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -81,7 +80,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0049.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.2</xmpp:version>
-        <xmpp:note>Only for legacy bookmarks; what other clients stored beside them is kept.</xmpp:note>
+        <xmpp:note>Legacy bookmarks only.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -89,7 +88,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0054.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.3.0</xmpp:version>
-        <xmpp:note>A contact's vCard is shown on their info screen; your own is edited under Profile, what kage doesn't show of it kept as it was.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -97,7 +95,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0059.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0</xmpp:version>
-        <xmpp:note>Paging MAM results.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -105,7 +102,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0060.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.30.0</xmpp:version>
-        <xmpp:note>Through PEP only: publish, publish-options, node configuration, item retraction, node deletion, and notifications of items published, retracted, purged or deleted. No subscriptions to pubsub services.</xmpp:note>
+        <xmpp:note>PEP only: no subscriptions to pubsub services.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -113,7 +110,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0066.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.6</xmpp:version>
-        <xmpp:note>jabber:x:oob only, on unencrypted file messages, sent and read; only an http(s) or aesgcm URL is taken as a file. jabber:iq:oob is not implemented.</xmpp:note>
+        <xmpp:note>jabber:x:oob only; jabber:iq:oob isn't implemented.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -121,7 +118,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0077.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>2.4</xmpp:version>
-        <xmpp:note>Creating an account only, where the server asks for no more than a username and a password, in its data form or its fields.</xmpp:note>
+        <xmpp:note>Account creation only, where the server asks for no more than a username and a password.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -136,7 +133,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0084.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.5</xmpp:version>
-        <xmpp:note>Contacts' avatars fetched when not cached already, an animated GIF preferred over the PNG beside it; our own published (as PNG, and a GIF also as itself, open to anyone) and removed. Avatars hosted over HTTP aren't fetched.</xmpp:note>
+        <xmpp:note>Avatars hosted over HTTP aren't fetched.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -144,7 +141,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0085.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>2.1</xmpp:version>
-        <xmpp:note>Discovered implicitly (§5.1), and only with who may see our presence. composing while typing, paused over a draft left alone, inactive then gone for a chat no window shows for 2 and 10 minutes (never gone in a room), never the same state twice running. Threads aren't used.</xmpp:note>
+        <xmpp:note>Sent only to contacts who may see our presence.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -152,7 +149,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0115.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.6.0</xmpp:version>
-        <xmpp:note>Our caps on every available presence; contacts' verified and cached across restarts.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -160,7 +156,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0147.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.2</xmpp:version>
-        <xmpp:note>Links can be pasted where an address is asked for: a join link's password is used when joining. A room's info shows its join link. Links opened from other apps aren't handled.</xmpp:note>
+        <xmpp:note>Links opened from other apps aren't handled.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -168,7 +164,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0153.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.1.1</xmpp:version>
-        <xmpp:note>Read only: a contact's vCard photo is their avatar where they publish none over PEP.</xmpp:note>
+        <xmpp:note>Read only.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -176,7 +172,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0163.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.2.2</xmpp:version>
-        <xmpp:note>Subscribes with +notify in entity capabilities; nothing is published unless the account has the pubsub/pep identity, and notifications are acted on only from a bare JID, never inside a carbon.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -184,7 +179,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0166.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.1.2</xmpp:version>
-        <xmpp:note>RTP sessions over ICE-UDP only; content-modify is declined with feature-not-implemented; redirects aren't followed.</xmpp:note>
+        <xmpp:note>content-modify is declined; redirects aren't followed.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -192,7 +187,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0167.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.2.3</xmpp:version>
-        <xmpp:note>Audio and video; every session-info message; DTMF as RFC 4733 telephone events. SRTP keyed by DTLS (XEP-0320) only, not SDES.</xmpp:note>
+        <xmpp:note>DTLS-SRTP only, no SDES.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -200,7 +195,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0176.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.1</xmpp:version>
-        <xmpp:note>Calls and files' data channels (XEP-0343). Trickle ICE; a call's restarts by transport-replace (sent and taken) and by transport-info (taken). No raw UDP fallback.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -208,7 +202,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0184.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.4.0</xmpp:version>
-        <xmpp:note>Requested on content messages, never in a room, and of a device only if it says it supports them; answered only to our own account and contacts who see our presence, never for a carbon, archived or room message.</xmpp:note>
+        <xmpp:note>Answered only to contacts who may see our presence.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -216,7 +210,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0186.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.14.0</xmpp:version>
-        <xmpp:note>Offered only where the server has it. Contacts' presence is still seen. Group chats joined while invisible see us there.</xmpp:note>
+        <xmpp:note>Group chats joined while invisible still see us.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -224,7 +218,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0191.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.3</xmpp:version>
-        <xmpp:note>A contact is blocked or unblocked from their chat; changes made on other devices are shown. Only whole addresses are blocked.</xmpp:note>
+        <xmpp:note>Only whole addresses are blocked.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -232,7 +226,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0198.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.6.3</xmpp:version>
-        <xmpp:note>Stanzas are acknowledged both ways, and a broken stream is resumed, resending what the server hadn't acknowledged. When a stream can't be resumed, what wasn't acknowledged isn't resent.</xmpp:note>
+        <xmpp:note>When a stream can't be resumed, what the server hadn't acknowledged isn't resent.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -240,7 +234,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0199.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>2.0.1</xmpp:version>
-        <xmpp:note>Pings our server; answers our server and contacts who see our presence.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -248,7 +241,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0202.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>2.0</xmpp:version>
-        <xmpp:note>Asks our server for its time on connecting, so messages kage dates sort with the ones the server stamps. Doesn't answer others asking for ours, which would give away our time zone.</xmpp:note>
+        <xmpp:note>Our own time isn't given out, as it would reveal our time zone.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -256,7 +249,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0203.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>2.0</xmpp:version>
-        <xmpp:note>Read on messages, carbons and archive results; the earliest stamp dates a message.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -264,7 +256,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0215.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.0</xmpp:version>
-        <xmpp:note>STUN and TURN services and their credentials, asked for per call; pushes are acknowledged.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -272,7 +263,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0223.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.1</xmpp:version>
-        <xmpp:note>For bookmarks, the only private data kage keeps on the server: stored only where it honours publish-options, on a node kept and visible only to us.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -280,7 +270,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0234.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>0.19.1</xmpp:version>
-        <xmpp:note>A file offered is shown in its chat to be accepted or declined, received over a WebRTC data channel (XEP-0343) or an in-band bytestream (asked for in place of any other transport offered), decrypted if it was sent encrypted (XEP-0391), checked against its size and hash, and saved into the downloads directory. Files are sent from the chat menu, or when the server won't take an upload, to the first of the peer's devices online that takes them, over a data channel if it takes one, offered with their SHA-256 hash, encrypted (XEP-0391), or unencrypted only once the user agreed. Not done: requesting a file (§6.2), several files in one session, ranged transfers.</xmpp:note>
+        <xmpp:note>Files go over a WebRTC data channel (XEP-0343) where the two devices can connect, else in-band (XEP-0261), encrypted by default (XEP-0391); sending one unencrypted needs the user's consent. Not done: requesting a file, several files in one session, ranged transfers.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -288,7 +278,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0245.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0</xmpp:version>
-        <xmpp:note>A message starting with "/me " is shown as an asterisk, the sender's name and the rest, in italics.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -296,7 +285,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0249.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.2</xmpp:version>
-        <xmpp:note>Sent and received. Anyone whose devices don't take them is invited through the room instead. One invitation per room is shown, none for a room we're in or one we sent from another device. A room continuing a one-to-one chat isn't marked as such.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -304,7 +292,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0261.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0</xmpp:version>
-        <xmpp:note>Over IQs. A second bytestream in one session isn't taken.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -312,7 +299,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0280.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.1</xmpp:version>
-        <xmpp:note>Enabled on every stream; carbons taken only from our own account, never answered with receipts.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -334,7 +320,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0297.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.0</xmpp:version>
-        <xmpp:note>Read inside carbons and MAM results; a message forwarded on its own is shown by its body only.</xmpp:note>
+        <xmpp:note>Only inside carbons and MAM results.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -342,7 +328,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0300.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.0</xmpp:version>
-        <xmpp:note>A file received is checked against the strongest hash given of SHA-1, SHA-2, SHA-3 and BLAKE2b; one sent is offered with its SHA-256.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -350,7 +335,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0308.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.2.1</xmpp:version>
-        <xmpp:note>Any of our own text messages can be corrected, always against the original's id, a reply re-sent with its reply. Corrections apply only from the original's sender: the same bare JID, or in rooms and their private chats the same occupant-id, else the same nick not seen leaving since.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -358,7 +342,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0313.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.3</xmpp:version>
-        <xmpp:note>Our own archive per contact, without rooms' messages, and each room's own; results checked against the query and archive asked.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -366,7 +349,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0320.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.0</xmpp:version>
-        <xmpp:note>Calls' SRTP keys, and files' data channels (XEP-0343).</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -374,7 +356,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0334.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.0</xmpp:version>
-        <xmpp:note>store on reactions, retractions and call messages.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -382,7 +363,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0338.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.1</xmpp:version>
-        <xmpp:note>BUNDLE; other semantics are carried to SDP as they are.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -390,7 +370,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0339.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.1</xmpp:version>
-        <xmpp:note>The primary SSRC and its RTX SSRC (FID group); other sources are dropped, as pion takes one stream per content.</xmpp:note>
+        <xmpp:note>Only the primary SSRC and its RTX (FID group).</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -398,7 +378,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0343.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>0.3.1</xmpp:version>
-        <xmpp:note>A file's transport, offered first to a device advertising the transport's namespace, as the spec names no feature: one reliable, ordered data channel named after the content and opened in-band (DCEP), its candidates trickled, gathered through the account's STUN/TURN services (XEP-0215). One that doesn't open within 30 seconds is replaced by an in-band bytestream (XEP-0166 transport-replace), never once bytes may have gone over it. Not done: channels negotiated out of band (&lt;channel/&gt;), more than one channel in a session.</xmpp:note>
+        <xmpp:note>For file transfer (XEP-0234). The spec defines no disco feature, so kage advertises urn:xmpp:jingle:transports:dtls-sctp:1. A channel that doesn't open within 30 seconds is replaced by in-band bytestreams (transport-replace). Not done: &lt;channel/&gt; negotiation, several channels in one session.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -406,7 +386,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0352.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.0</xmpp:version>
-        <xmpp:note>Inactive while no kage window has focus.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -428,7 +407,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0359.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.7.0</xmpp:version>
-        <xmpp:note>origin-id on every message we send; a room's stanza-id trusted only from a room that says it assigns them.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -436,7 +414,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0363.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.2.0</xmpp:version>
-        <xmpp:note>The account's server is searched for an upload service; a slot is used only over HTTPS, with the headers it allows, newlines stripped. A file over the service's max-file-size isn't sent.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -444,7 +421,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0368.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.0</xmpp:version>
-        <xmpp:note>A server's xmpps-client records are tried before its xmpp-client ones, with SNI and ALPN set.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -452,7 +428,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0373.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>0.7.0</xmpp:version>
-        <xmpp:note>Keys announced, followed and announced again over PEP; messages signed and encrypted with the system gpg to every key the contact announces that the trust policy lets have them, and to our own; received ones verified against the sender's announced keys and xmpp: User ID. The secret key is never backed up to the server (§5).</xmpp:note>
+        <xmpp:note>Uses the system gpg. The secret key is never backed up to the server (§5).</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -460,7 +436,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0374.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.0</xmpp:version>
-        <xmpp:note>GPG chats: &lt;signcrypt/&gt; only, with a fallback body, a store hint and EME; the body, reply and correction in the payload are read.</xmpp:note>
+        <xmpp:note>&lt;signcrypt/&gt; only.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -468,7 +444,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0380.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.4.0</xmpp:version>
-        <xmpp:note>Every OMEMO and OpenPGP message says so; a message encrypted with anything kage can't decrypt is shown as such, not by its fallback body.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -476,7 +451,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0384.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.9.1</xmpp:version>
-        <xmpp:note>urn:xmpp:omemo:2 and the legacy eu.siacs.conversations.axolotl in chats; private rooms are encrypted with the legacy one, which every client in them speaks.</xmpp:note>
+        <xmpp:note>OMEMO 2 and legacy OMEMO (eu.siacs.conversations.axolotl); group chats use legacy OMEMO, which every client in them speaks.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -484,7 +459,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0391.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.1.2</xmpp:version>
-        <xmpp:note>Files sent directly are encrypted, to a device advertising JET-OMEMO; a file offered encrypted is decrypted as it arrives, with a key in a legacy OMEMO key transport (XEP-0396) and AES-128-GCM over the whole stream, its tag at the end; one whose key can&apos;t be decrypted is refused, never taken unencrypted. The offer&apos;s size and hash are the file&apos;s, not the stream&apos;s.</xmpp:note>
+        <xmpp:note>With legacy OMEMO key transport (XEP-0396), as OMEMO 2&apos;s carries no key, and AES-128-GCM. An offer whose key can&apos;t be decrypted is refused, never taken unencrypted.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -492,7 +467,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0393.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.1</xmpp:version>
-        <xmpp:note>Received messages are styled: block quotes set apart by a bar, preformatted blocks highlighted, spans shown without their directives. A message whose sender sends &lt;unstyled/&gt; is shown as written.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -500,7 +474,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0396.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.0</xmpp:version>
-        <xmpp:note>A file&apos;s key goes in a legacy OMEMO (eu.siacs.conversations.axolotl) key transport, to every trusted device of the peer as their device list is when it&apos;s sent, and is taken only from the device that offered the file: OMEMO 2&apos;s key transports carry no key.</xmpp:note>
+        <xmpp:note>Legacy OMEMO only: OMEMO 2&apos;s key transports carry no key.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -508,7 +482,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0398.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.0</xmpp:version>
-        <xmpp:note>Your avatar is published over PEP only; vCard photos are only read.</xmpp:note>
+        <xmpp:note>Our avatar is published over PEP only; vCard photos are only read.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -516,7 +490,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0402.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.2.0</xmpp:version>
-        <xmpp:note>Rooms set to autojoin are joined on connecting and when another client bookmarks them, and left when it unbookmarks them or turns autojoin off. Other clients' extensions are kept. Bookmarks without autojoin aren't shown.</xmpp:note>
+        <xmpp:note>Bookmarks without autojoin aren't shown.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -524,7 +498,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0410.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.0</xmpp:version>
-        <xmpp:note>A room silent for 5 minutes is pinged, and rejoined if it no longer has us. One that doesn't answer is asked again later; that isn't shown.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -532,7 +505,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0420.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>0.5.0</xmpp:version>
-        <xmpp:note>OMEMO 2's profile: the body, and the reply or correction it is, in an envelope with rpad, from and to, which are checked, as is a time; those beside it are ignored.</xmpp:note>
+        <xmpp:note>OMEMO 2's profile only.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -540,7 +513,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0421.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.1</xmpp:version>
-        <xmpp:note>Trusted only in rooms that say they assign them: recognises our own messages after a nick change, and who may correct or retract a message or owns a reaction.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -548,7 +520,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0424.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.6.0</xmpp:version>
-        <xmpp:note>A received retraction only flags the message; content is never deleted. Taken only from the original's sender (in a semi-anonymous room by occupant-id), a correction's id retracting the original; room messages retracted by their stanza-id, within the room's max-age. A contact's client isn't asked for a limit; reasons aren't shown.</xmpp:note>
+        <xmpp:note>A retraction received hides the message; its content is never deleted.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -556,7 +528,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0426.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.3.0</xmpp:version>
-        <xmpp:note>Fallback ranges sent and received count code points, with no normalization; one inside a grapheme cluster splits it.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -564,7 +535,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0428.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.1</xmpp:version>
-        <xmpp:note>Marks reply quotes and retraction bodies; every reply fallback range received is hidden, counted in code points.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -572,7 +542,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0444.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.1</xmpp:version>
-        <xmpp:note>Sent with a store hint, in a room by its stanza-id; one naming a correction applies to the original, one older than its sender's last is ignored, and ours an error answers is reverted. In a room a reactor is known by occupant-id or real JID, else by nick across its holders as far as seen. Only the reactions a room says it takes are offered and sent; a contact isn't asked for theirs.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -580,7 +549,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0453.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.1.3</xmpp:version>
-        <xmpp:note>This file.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -588,7 +556,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0454.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.1.0</xmpp:version>
-        <xmpp:note>Files sent in encrypted chats, opened and saved decrypted, never as links; a thumbnail sent with one is left out.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -596,7 +563,6 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0461.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.1</xmpp:version>
-        <xmpp:note>A reply names its target's author and quotes it as a marked fallback, which is hidden on receipt. In a room it refers by the room's stanza-id; a message the room gave none is quoted only.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
   </Project>
