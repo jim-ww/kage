@@ -14,6 +14,30 @@ import (
 	"github.com/jim-ww/kage/ui"
 )
 
+// newCapturingIPCClient returns an ipcClient whose events land on the
+// returned channel instead of a tea.Program, in the order handleEvent got them.
+func newCapturingIPCClient(t *testing.T) (*ipcClient, chan any) {
+	client := &ipcClient{events: eventQueue{ready: make(chan struct{}, 1)}}
+	out := make(chan any)
+	done := make(chan struct{})
+	t.Cleanup(func() {
+		close(done)
+		client.events.push(nil) // wakes the pump if it is waiting in take
+	})
+	go func() {
+		for {
+			for _, ev := range client.events.take() {
+				select {
+				case out <- ev:
+				case <-done:
+					return
+				}
+			}
+		}
+	}()
+	return client, out
+}
+
 // TestDaemonIPCRoundTrip spins up the same adapter+daemonServer+ipc.Server
 // the real daemon builds (minus any XMPP dialing, which these calls don't
 // touch), talks to it over a real Unix socket via ipcClient exactly like
@@ -50,8 +74,7 @@ func TestDaemonIPCRoundTrip(t *testing.T) {
 	t.Cleanup(func() { ln.Close() })
 	go srv.Accept(ln, ds.serve)
 
-	events := make(chan any, 8)
-	client := &ipcClient{events: events}
+	client, events := newCapturingIPCClient(t)
 	conn, err := ipc.Dial(sockPath, client.handleEvent)
 	if err != nil {
 		t.Fatalf("dialing socket: %v", err)

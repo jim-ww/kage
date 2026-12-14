@@ -16,14 +16,11 @@ import (
 	"github.com/jim-ww/kage/xmpp"
 )
 
-// attachTestIPCClient dials sockPath and returns an ipcClient wired to
-// capture every broadcast Event verbatim on the returned channel, bypassing
-// the real dispatchLoop/tea.Program plumbing (see ipc_client.go) - this test
-// only needs to inspect what the daemon broadcasts, not run a real TUI.
+// attachTestIPCClient dials sockPath and returns an ipcClient that captures
+// every broadcast Event on the returned channel instead of running a TUI.
 func attachTestIPCClient(t *testing.T, sockPath string) (*ipcClient, chan any) {
 	t.Helper()
-	events := make(chan any, 32)
-	client := &ipcClient{events: events}
+	client, events := newCapturingIPCClient(t)
 	conn, err := ipc.Dial(sockPath, client.handleEvent)
 	if err != nil {
 		t.Fatalf("dialing daemon socket: %v", err)

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"testing"
 	"time"
 
@@ -29,27 +30,65 @@ func (m recordingModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 func (m recordingModel) View() tea.View { return tea.NewView("") }
 
-// TestIPCClientDoesNotDropEventsBeforeProgramReady reproduces the bug where a
-// contact's presence (or any other daemon event) that arrives while this
-// process is still doing its synchronous startup (listAccounts, ui.New) -
-// before tea.NewProgram/setProgram ever runs - used to be silently and
-// permanently dropped by dispatch()'s `if c.program == nil { return }`
-// guard. In practice this showed up as one account's contact staying stuck
-// at PresenceOffline in another account's chat list even though it was
-// actually online, because the presence push raced the UI process's own
-// startup and got thrown away with nothing to ever resync it.
+// stallingModel blocks inside Update on the first PresenceMsg until release
+// is closed, the way the real Update stalls in a synchronous daemon call,
+// and reports the From of every PresenceMsg it receives.
+type stallingModel struct {
+	stalled  chan struct{}
+	release  chan struct{}
+	received chan string
+}
+
+func (m stallingModel) Init() tea.Cmd { return nil }
+func (m stallingModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	pm, ok := msg.(ui.PresenceMsg)
+	if !ok {
+		return m, nil
+	}
+	if pm.From == "0" {
+		close(m.stalled)
+		<-m.release
+	}
+	m.received <- pm.From
+	return m, nil
+}
+func (m stallingModel) View() tea.View { return tea.NewView("") }
+
+func TestIPCClientKeepsEveryEventWhileUpdateIsBusy(t *testing.T) {
+	const n = 300
+	model := stallingModel{stalled: make(chan struct{}), release: make(chan struct{}), received: make(chan string, n+1)}
+	p := tea.NewProgram(model, tea.WithoutRenderer(), tea.WithInput(nil), tea.WithOutput(io.Discard), tea.WithoutSignalHandler())
+	go p.Run()
+	defer p.Quit()
+
+	c := newIPCClient()
+	c.setProgram(p)
+	c.handleEvent(ui.PresenceMsg{From: "0"})
+	<-model.stalled
+	for i := 1; i <= n; i++ {
+		c.handleEvent(ui.PresenceMsg{From: strconv.Itoa(i)})
+	}
+	close(model.release)
+
+	deadline := time.After(5 * time.Second)
+	for want := 0; want <= n; want++ {
+		select {
+		case got := <-model.received:
+			if got != strconv.Itoa(want) {
+				t.Fatalf("event %d arrived as %q: events were dropped or reordered", want, got)
+			}
+		case <-deadline:
+			t.Fatalf("only %d of %d events reached the program", want, n+1)
+		}
+	}
+}
+
+// A daemon event that arrives while the TUI is still starting up (between
+// ipc.Dial and setProgram in main) reaches the program once it exists;
+// nothing would ever resync a presence lost there.
 func TestIPCClientDoesNotDropEventsBeforeProgramReady(t *testing.T) {
 	c := newIPCClient()
-
-	// Simulate the daemon broadcasting a presence event before this
-	// process has gotten around to constructing tea.Program - exactly the
-	// window between newIPCClient()/ipc.Dial and client.setProgram(p) in
-	// main().
 	c.handleEvent(ui.PresenceMsg{AccountIdx: 1, From: "alice@localhost", Presence: ui.PresenceOnline})
-
-	// Give dispatchLoop a moment to have pulled it off c.events and (before
-	// the fix) dropped it.
-	time.Sleep(50 * time.Millisecond)
 
 	// Roomy enough that bubbletea's own startup traffic can't fill the buffer
 	// and get our PresenceMsg dropped by the non-blocking send in Update.

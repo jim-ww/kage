@@ -2,8 +2,8 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -15,76 +15,70 @@ import (
 // over conn (see ipc_rpc.go).
 type ipcClient struct {
 	conn *ipc.Conn
-	// program is only ever read/written from dispatchLoop's own goroutine
-	// (set via programReady, never assigned directly) - the daemon can start
-	// streaming events the moment ipc.Dial returns, well before main has
-	// finished the synchronous listAccounts() call and tea.NewProgram, so
-	// events routinely need to be dispatched before program exists.
-	program *tea.Program
 
-	// events decouples the Conn's read loop from delivery to the program.
-	// program.Send blocks until bubbletea's own Update loop is free to
-	// receive, but Update can itself be blocked inside a synchronous
-	// conn.Call (e.g. Send/SetTyping) waiting on that same read loop to
-	// deliver its Response - calling program.Send directly from the read
-	// loop (as handleEvent used to) deadlocks in that window. The
-	// dispatcher goroutine is the only thing allowed to call program.Send.
-	events chan any
+	// events is unbounded: the read loop must never wait on the program,
+	// because Update may itself be waiting in a synchronous Call for a
+	// Response only that read loop can deliver.
+	events eventQueue
 
-	// programReady hands off the freshly constructed *tea.Program from main
-	// once it exists. Buffered 1: main sends exactly once and never blocks
-	// on dispatchLoop's goroutine scheduling.
+	// programReady hands main's *tea.Program to dispatchLoop; the daemon
+	// streams events from Dial on, long before the program exists.
 	programReady chan *tea.Program
+}
 
-	// pending buffers events that arrived before program was set - e.g. a
-	// contact's PresenceMsg pushed the instant another account finishes
-	// connecting in the daemon, which can easily land before this process
-	// gets through listAccounts() + ui.New(). Previously these were just
-	// dropped (dispatch no-oped on a nil program), which permanently lost
-	// state a client attaching moments later would otherwise have seen:
-	// a contact could show offline indefinitely, until its presence
-	// happened to change again. Only ever touched by dispatchLoop's
-	// goroutine.
-	pending []any
+// eventQueue is a FIFO that never blocks its producer.
+type eventQueue struct {
+	mu    sync.Mutex
+	items []any
+	ready chan struct{}
+}
+
+func (q *eventQueue) push(ev any) {
+	q.mu.Lock()
+	q.items = append(q.items, ev)
+	q.mu.Unlock()
+	select {
+	case q.ready <- struct{}{}:
+	default:
+	}
+}
+
+// take waits until the queue is non-empty and returns everything in it.
+func (q *eventQueue) take() []any {
+	for {
+		q.mu.Lock()
+		items := q.items
+		q.items = nil
+		q.mu.Unlock()
+		if len(items) > 0 {
+			return items
+		}
+		<-q.ready
+	}
 }
 
 // newIPCClient creates a client with its event-dispatch goroutine already
 // running, so it's ready to be passed to ipc.Dial as the onEvent callback.
 func newIPCClient() *ipcClient {
-	c := &ipcClient{events: make(chan any, 256), programReady: make(chan *tea.Program, 1)}
+	c := &ipcClient{
+		events:       eventQueue{ready: make(chan struct{}, 1)},
+		programReady: make(chan *tea.Program, 1),
+	}
 	go c.dispatchLoop()
 	return c
 }
 
 func (c *ipcClient) dispatchLoop() {
+	p := <-c.programReady
 	for {
-		select {
-		case ev, ok := <-c.events:
-			if !ok {
-				return
-			}
-			if c.program == nil {
-				c.pending = append(c.pending, ev)
-				continue
-			}
-			c.dispatch(ev)
-		case p, ok := <-c.programReady:
-			if !ok {
-				continue
-			}
-			c.program = p
-			pending := c.pending
-			c.pending = nil
-			for _, ev := range pending {
-				c.dispatch(ev)
-			}
+		for _, ev := range c.events.take() {
+			dispatch(p, ev)
 		}
 	}
 }
 
-// setProgram hands the running program to dispatchLoop, which flushes any
-// events buffered while program didn't exist yet before processing anything
-// new - see programReady and pending.
+// setProgram hands the running program to dispatchLoop, which then delivers
+// every event queued so far, in order.
 func (c *ipcClient) setProgram(p *tea.Program) {
 	c.programReady <- p
 }
@@ -466,16 +460,12 @@ func (c *ipcClient) ListAudioDevices() tea.Msg {
 // Conn's own read loop, so it must never block - it only enqueues onto
 // events, which dispatchLoop drains on its own goroutine.
 func (c *ipcClient) handleEvent(ev any) {
-	select {
-	case c.events <- ev:
-	default:
-		slog.Warn("ipc event queue full, dropping event", "event", fmt.Sprintf("%T", ev))
-	}
+	c.events.push(ev)
 }
 
 // dispatch forwards one event to the program. Runs only on dispatchLoop's
-// goroutine, and only once c.program is set - see pending.
-func (c *ipcClient) dispatch(ev any) {
+// goroutine.
+func dispatch(p *tea.Program, ev any) {
 	if msg, ok := ev.(ui.AvatarUpdatedMsg); ok {
 		// Decoded here rather than inside Update on the UI's goroutine.
 		if msg.Path == "" {
@@ -485,5 +475,5 @@ func (c *ipcClient) dispatch(ev any) {
 			return
 		}
 	}
-	c.program.Send(ev)
+	p.Send(ev)
 }
