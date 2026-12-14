@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -373,72 +374,104 @@ func downloadAndOpen(target, jid string, ch chan tea.Msg) tea.Msg {
 	if _, err := os.Stat(dest); err == nil {
 		return result(xdgOpen(dest))
 	}
-	data, err := fetchAttachment(target, ch)
+	tmp, err := fetchAttachmentFile(target, filepath.Dir(dest), ch)
 	if err != nil {
 		return result(err)
 	}
-	f, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if os.IsExist(err) {
-		// Lost a race with another concurrent open of the same attachment;
-		// the other one already wrote dest.
-		return result(xdgOpen(dest))
-	}
-	if err != nil {
-		return result(err)
-	}
-	defer f.Close()
-	if _, err := f.Write(data); err != nil {
-		os.Remove(dest)
+	// A concurrent open of the same attachment may have got there first,
+	// with the same bytes.
+	if err := os.Rename(tmp, dest); err != nil {
+		os.Remove(tmp)
 		return result(err)
 	}
 	return result(xdgOpen(dest))
 }
 
-// fetchAttachment downloads target - an http(s):// or aesgcm:// URL, the
-// latter decrypted (XEP-0454) - reporting progress on ch as it goes.
-func fetchAttachment(target string, ch chan tea.Msg) ([]byte, error) {
+// downloadStallTimeout is how long a download may go without a byte before
+// it's given up; a large file on a slow link takes as long as it takes.
+var downloadStallTimeout = time.Minute
+
+// fetchAttachmentFile downloads target - an http(s):// or aesgcm:// URL, the
+// latter decrypted (XEP-0454) - into a new file in dir, readable by the user
+// alone, reporting progress on ch as it goes. The file is whole, and
+// authenticated, once this returns; it's for the caller to move or remove.
+func fetchAttachmentFile(target, dir string, ch chan tea.Msg) (path string, err error) {
 	downloadURL := attachmentDownloadURL(target)
 	if downloadURL == "" {
-		return nil, fmt.Errorf("not a downloadable URL: %s", target)
+		return "", fmt.Errorf("not a downloadable URL: %s", target)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	stall := time.AfterFunc(downloadStallTimeout, cancel)
+	defer stall.Stop()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, err
+		return "", stalled(ctx, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("download failed: HTTP %d", resp.StatusCode)
+		return "", fmt.Errorf("download failed: HTTP %d", resp.StatusCode)
+	}
+
+	f, err := os.CreateTemp(dir, ".download-*")
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		if err != nil {
+			f.Close()
+			os.Remove(f.Name())
+		}
+	}()
+	var w io.Writer = f
+	var opener io.WriteCloser
+	if strings.HasPrefix(target, "aesgcm://") {
+		_, iv, key, err := aesgcm.ParseAESGCMURL(target)
+		if err != nil {
+			return "", fmt.Errorf("parsing aesgcm URL: %w", err)
+		}
+		if opener, err = aesgcm.NewOpenWriter(key, iv, f); err != nil {
+			return "", fmt.Errorf("decrypting file: %w", err)
+		}
+		w = opener
 	}
 	// Wrapped even when ContentLength is unknown (chunked transfer-encoding)
 	// - throttledProgressSender falls back to byte-based throttling then, so
 	// the transfer still shows progress.
 	label := "downloading " + attachmentDisplayName(target)
-	data, err := io.ReadAll(&progressReader{Reader: resp.Body, total: resp.ContentLength, onProgress: throttledProgressSender(ch, target, label)})
-	if err != nil {
-		return nil, fmt.Errorf("reading download: %w", err)
+	progress := throttledProgressSender(ch, target, label)
+	body := &progressReader{Reader: resp.Body, total: resp.ContentLength, onProgress: func(sent, total int64) {
+		stall.Reset(downloadStallTimeout)
+		progress(sent, total)
+	}}
+	if _, err := io.Copy(w, body); err != nil {
+		return "", fmt.Errorf("reading download: %w", stalled(ctx, err))
 	}
-	if !strings.HasPrefix(target, "aesgcm://") {
-		return data, nil
+	if opener != nil {
+		if err := opener.Close(); err != nil {
+			return "", fmt.Errorf("decrypting file: %w", err)
+		}
 	}
-	_, iv, key, err := aesgcm.ParseAESGCMURL(target)
-	if err != nil {
-		return nil, fmt.Errorf("parsing aesgcm URL: %w", err)
+	if err := f.Close(); err != nil {
+		return "", err
 	}
-	data, err = aesgcm.Decrypt(data, iv, key)
-	if err != nil {
-		return nil, fmt.Errorf("decrypting file: %w", err)
+	return f.Name(), nil
+}
+
+// stalled names a download cut off for going quiet as such.
+func stalled(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return fmt.Errorf("no data for %s: %w", downloadStallTimeout, err)
 	}
-	return data, nil
+	return err
 }
 
 // xdgOpen opens path with the desktop's default application for it.
-func xdgOpen(path string) error {
+var xdgOpen = func(path string) error {
 	cmd := exec.Command("xdg-open", path)
 	cmd.SysProcAttr = detachedSysProcAttr()
 	return cmd.Start()
@@ -473,7 +506,8 @@ func attachmentCachePath(target, jid string) (string, error) {
 	if path == "" {
 		return "", fmt.Errorf("not a downloadable URL: %s", target)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	// Decrypted copies of end-to-end encrypted files: the user's alone.
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return "", fmt.Errorf("creating %s: %w", filepath.Dir(path), err)
 	}
 	return path, nil
@@ -530,36 +564,77 @@ func downloadToDest(target, dest, jid string, ch chan tea.Msg) tea.Msg {
 	}
 	// The user typed an explicit path in the "save as" prompt: overwrite it,
 	// as a save-as dialog does, rather than erroring.
-	writeFlags := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	overwrite := dest != ""
 	if dest == "" {
 		dir, err := downloadsDir()
 		if err != nil {
 			return result(err)
 		}
 		dest = uniqueDestPath(dir, attachmentBaseName(downloadURL))
-		writeFlags = os.O_WRONLY | os.O_CREATE | os.O_EXCL
 	} else if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return result(fmt.Errorf("creating %s: %w", filepath.Dir(dest), err))
 	}
 
-	data, err := fetchAttachment(target, ch)
+	tmp, err := fetchAttachmentFile(target, filepath.Dir(dest), ch)
 	if err != nil {
 		return result(err)
 	}
-	f, err := os.OpenFile(dest, writeFlags, 0o644)
-	if err != nil {
-		return result(err)
-	}
-	defer f.Close()
-	if _, err := f.Write(data); err != nil {
-		os.Remove(dest)
-		return result(err)
-	}
+	defer os.Remove(tmp)
 	// Cached too, so opening the file later doesn't download it again.
 	if cached, err := attachmentCachePath(target, jid); err == nil {
 		if _, err := os.Stat(cached); os.IsNotExist(err) {
-			_ = os.WriteFile(cached, data, 0o644)
+			if err := copyFile(tmp, cached); err != nil {
+				slog.Debug("caching a saved attachment", "err", err)
+			}
 		}
 	}
+	// A saved file is the user's to share, unlike the cache.
+	if err := os.Chmod(tmp, 0o644); err != nil {
+		return result(err)
+	}
+	if err := placeFile(tmp, dest, overwrite); err != nil {
+		return result(err)
+	}
 	return saveResultMsg{target: target, path: dest}
+}
+
+// placeFile moves the finished file tmp to dest; unless overwrite, a file
+// already at dest is an error.
+func placeFile(tmp, dest string, overwrite bool) error {
+	if overwrite {
+		return os.Rename(tmp, dest)
+	}
+	err := os.Link(tmp, dest)
+	if err == nil || os.IsExist(err) {
+		return err
+	}
+	// No hard links on this filesystem.
+	if _, statErr := os.Lstat(dest); statErr == nil {
+		return &os.PathError{Op: "save", Path: dest, Err: os.ErrExist}
+	}
+	return os.Rename(tmp, dest)
+}
+
+// copyFile copies src to a new file dest, readable by the user alone.
+func copyFile(src, dest string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.CreateTemp(filepath.Dir(dest), ".download-*")
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(out.Name(), dest)
+	}
+	if err != nil {
+		os.Remove(out.Name())
+	}
+	return err
 }

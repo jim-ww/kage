@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -69,6 +70,191 @@ func TestAttachmentLocalPathUsesCacheDirRegardlessOfEncryption(t *testing.T) {
 	encrypted := attachmentLocalPath("aesgcm://upload.example.com/abc/file.txt#"+anchor, "alice@example.com")
 	if !strings.HasPrefix(encrypted, filepath.Join(dir, "alice@example.com")+string(filepath.Separator)) {
 		t.Fatalf("aesgcm attachment path = %q, want it under %q (AttachmentsDir)", encrypted, filepath.Join(dir, "alice@example.com"))
+	}
+}
+
+// serveTLS serves handler, and is the client and cache downloads use for the
+// test.
+func serveTLS(t *testing.T, handler http.HandlerFunc) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewTLSServer(handler)
+	t.Cleanup(srv.Close)
+	prevClient, prevDir := http.DefaultClient, AttachmentsDir
+	http.DefaultClient, AttachmentsDir = srv.Client(), t.TempDir()
+	t.Cleanup(func() { http.DefaultClient, AttachmentsDir = prevClient, prevDir })
+	return srv
+}
+
+func withStallTimeout(t *testing.T, d time.Duration) {
+	t.Helper()
+	prev := downloadStallTimeout
+	downloadStallTimeout = d
+	t.Cleanup(func() { downloadStallTimeout = prev })
+}
+
+// trickle writes n bytes, one every gap.
+func trickle(w http.ResponseWriter, n int, gap time.Duration) {
+	for range n {
+		w.Write([]byte("x"))
+		w.(http.Flusher).Flush()
+		time.Sleep(gap)
+	}
+}
+
+func TestDownloadOutlastingTheStallTimeoutWhileDataFlows(t *testing.T) {
+	withStallTimeout(t, 150*time.Millisecond)
+	srv := serveTLS(t, func(w http.ResponseWriter, _ *http.Request) { trickle(w, 10, 50*time.Millisecond) })
+
+	dest := filepath.Join(t.TempDir(), "slow.bin")
+	msg := downloadToDest(srv.URL+"/slow.bin", dest, "bob@example.test", make(chan tea.Msg, 64)).(saveResultMsg)
+	if msg.err != nil {
+		t.Fatalf("a slow but steady download failed: %v", msg.err)
+	}
+	if got, _ := os.ReadFile(dest); string(got) != strings.Repeat("x", 10) {
+		t.Fatalf("saved %q", got)
+	}
+}
+
+func TestDownloadGivesUpWhenDataStops(t *testing.T) {
+	withStallTimeout(t, 100*time.Millisecond)
+	srv := serveTLS(t, func(w http.ResponseWriter, r *http.Request) {
+		trickle(w, 2, 0)
+		<-r.Context().Done()
+	})
+
+	dir := t.TempDir()
+	msg := downloadToDest(srv.URL+"/stuck.bin", filepath.Join(dir, "stuck.bin"), "bob@example.test", make(chan tea.Msg, 64)).(saveResultMsg)
+	if msg.err == nil || !strings.Contains(msg.err.Error(), "no data for") {
+		t.Fatalf("err = %v, want it to say the download stalled", msg.err)
+	}
+	assertEmptyDir(t, dir)
+}
+
+func assertEmptyDir(t *testing.T, dir string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("%s holds %v, want nothing left behind", dir, entries)
+	}
+}
+
+func TestDownloadOfTamperedCiphertextLeavesNothing(t *testing.T) {
+	ct, iv, key, err := aesgcm.Encrypt([]byte("attachment body"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct[0] ^= 1
+	srv := serveTLS(t, func(w http.ResponseWriter, _ *http.Request) { w.Write(ct) })
+	target, err := aesgcm.BuildAESGCMURL(srv.URL+"/file.txt", iv, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	msg := downloadToDest(target, filepath.Join(dir, "file.txt"), "bob@example.test", make(chan tea.Msg, 64)).(saveResultMsg)
+	if msg.err == nil {
+		t.Fatal("a tampered file was saved")
+	}
+	assertEmptyDir(t, dir)
+	if _, err := os.Stat(attachmentLocalPath(target, "bob@example.test")); !os.IsNotExist(err) {
+		t.Fatalf("a tampered file was cached: %v", err)
+	}
+}
+
+func TestDecryptedCacheIsTheUsersAlone(t *testing.T) {
+	plain := []byte("attachment body")
+	ct, iv, key, err := aesgcm.Encrypt(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := serveTLS(t, func(w http.ResponseWriter, _ *http.Request) { w.Write(ct) })
+	target, err := aesgcm.BuildAESGCMURL(srv.URL+"/file.txt", iv, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dest := filepath.Join(t.TempDir(), "file.txt")
+	if msg := downloadToDest(target, dest, "bob@example.test", make(chan tea.Msg, 64)).(saveResultMsg); msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	cached := attachmentLocalPath(target, "bob@example.test")
+	for path, want := range map[string]os.FileMode{cached: 0o600, filepath.Dir(cached): 0o700, dest: 0o644} {
+		fi, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fi.Mode().Perm(); got != want {
+			t.Errorf("%s: mode %o, want %o", path, got, want)
+		}
+	}
+
+	// Opening caches it the same way.
+	var opened string
+	prevOpen := xdgOpen
+	xdgOpen = func(path string) error { opened = path; return nil }
+	t.Cleanup(func() { xdgOpen = prevOpen })
+	os.Remove(cached)
+	downloadAndOpen(target, "bob@example.test", make(chan tea.Msg, 64))
+	if opened != cached {
+		t.Fatalf("opened %q, want the cached file", opened)
+	}
+	if fi, err := os.Stat(cached); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("opened file cached as %v (%v), want mode 600", fi, err)
+	}
+	if got, _ := os.ReadFile(cached); string(got) != string(plain) {
+		t.Fatalf("cached %q", got)
+	}
+}
+
+func TestSaveToDownloadsNeverOverwrites(t *testing.T) {
+	srv := serveTLS(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("new")) })
+	downloads := t.TempDir()
+	t.Setenv("XDG_DOWNLOAD_DIR", downloads)
+	existing := filepath.Join(downloads, "file.txt")
+	if err := os.WriteFile(existing, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	msg := downloadToDest(srv.URL+"/file.txt", "", "bob@example.test", make(chan tea.Msg, 64)).(saveResultMsg)
+	if msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	if msg.path == existing {
+		t.Fatal("saved over the existing file")
+	}
+	if got, _ := os.ReadFile(existing); string(got) != "old" {
+		t.Fatalf("existing file now holds %q", got)
+	}
+	if got, _ := os.ReadFile(msg.path); string(got) != "new" {
+		t.Fatalf("saved file holds %q", got)
+	}
+}
+
+func TestPlaceFileRefusesAnExistingFileUnlessOverwriting(t *testing.T) {
+	dir := t.TempDir()
+	dest := filepath.Join(dir, "dest")
+	if err := os.WriteFile(dest, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tmp := filepath.Join(dir, "tmp")
+	if err := os.WriteFile(tmp, []byte("new"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := placeFile(tmp, dest, false); !os.IsExist(err) {
+		t.Fatalf("placeFile over an existing file = %v, want it to exist already", err)
+	}
+	if got, _ := os.ReadFile(dest); string(got) != "old" {
+		t.Fatalf("dest now holds %q", got)
+	}
+	if err := placeFile(tmp, dest, true); err != nil {
+		t.Fatalf("placeFile overwriting: %v", err)
+	}
+	if got, _ := os.ReadFile(dest); string(got) != "new" {
+		t.Fatalf("dest holds %q after overwriting", got)
 	}
 }
 
