@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -184,7 +183,7 @@ func buildExport(ctx context.Context, queries *storage.Queries, localKey []byte,
 		if len(wantJID) > 0 && !wantJID[bareJID(r.Rosterjid.String)] {
 			continue
 		}
-		body, err := openBody(localKey, r.Body.String, r.Encrypted)
+		text, err := storedText{body: r.Body, attachments: r.Ooburls, encrypted: r.Encrypted}.opened(localKey)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "warning: skipping message %s/%s (undecryptable): %v\n", r.Accountjid, r.Idattr.String, err)
 			skipped++
@@ -196,7 +195,7 @@ func buildExport(ctx context.Context, queries *storage.Queries, localKey []byte,
 			To:           r.Toattr.String,
 			From:         r.Fromattr.String,
 			ID:           r.Idattr.String,
-			Body:         body,
+			Body:         text.body.String,
 			E2EEncrypted: r.E2eencrypted,
 			E2EEMethod:   r.E2eemethod.String,
 			OriginID:     r.Originid.String,
@@ -209,7 +208,7 @@ func buildExport(ctx context.Context, queries *storage.Queries, localKey []byte,
 			Retracted:    r.Retracted,
 			Edited:       r.Edited,
 			Reactions:    reactionsByMsg[reactionKey{r.Accountjid, r.Rosterjid.String, r.Idattr.String}],
-			OOBURLs:      splitOOBURLs(r.Ooburls),
+			OOBURLs:      splitOOBURLs(text.attachments),
 		})
 	}
 	return out, skipped, nil
@@ -319,15 +318,15 @@ func runImport(cfgPath, inPath string, accountMap map[string]string) error {
 		if exists {
 			skipped++
 		} else {
-			body, encrypted := sealBody(localKey, m.Body)
-			if _, err := queries.InsertMessage(ctx, storage.InsertMessageParams{
+			text, stored := sealTextForStore(localKey, m.Body, m.OOBURLs, "")
+			_, err := queries.InsertMessage(ctx, storage.InsertMessageParams{
 				AccountJid:    m.AccountJID,
 				Sent:          m.Sent,
 				ToAttr:        nullString(m.To),
 				FromAttr:      nullString(m.From),
 				IDAttr:        nullString(m.ID),
-				Body:          sql.NullString{String: body, Valid: true},
-				Encrypted:     encrypted,
+				Body:          text.body,
+				Encrypted:     text.encrypted,
 				E2eEncrypted:  m.E2EEncrypted,
 				E2eeMethod:    nullString(m.E2EEMethod),
 				StanzaType:    m.StanzaType,
@@ -336,8 +335,10 @@ func runImport(cfgPath, inPath string, accountMap map[string]string) error {
 				RosterJid:     nullString(m.RosterJID),
 				ArchiveID:     nullString(m.ArchiveID),
 				ReplyToIDAttr: nullString(m.ReplyToID),
-				OobUrls:       joinOOBURLs(m.OOBURLs),
-			}); err != nil {
+				OobUrls:       text.attachments,
+			})
+			stored()
+			if err != nil {
 				return fmt.Errorf("importing message %s/%s: %w", m.AccountJID, m.ID, err)
 			}
 			imported++

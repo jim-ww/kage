@@ -1910,7 +1910,7 @@ func (q *Queries) ListAllReactions(ctx context.Context) ([]ListAllReactionsRow, 
 }
 
 const listAttachmentsByRoster = `-- name: ListAttachmentsByRoster :many
-SELECT id, idAttr, delay, sent, oobURLs
+SELECT id, idAttr, delay, sent, oobURLs, encrypted
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -1924,15 +1924,16 @@ type ListAttachmentsByRosterParams struct {
 }
 
 type ListAttachmentsByRosterRow struct {
-	ID      int64          `db:"id"`
-	Idattr  sql.NullString `db:"idattr"`
-	Delay   int64          `db:"delay"`
-	Sent    bool           `db:"sent"`
-	Ooburls sql.NullString `db:"ooburls"`
+	ID        int64          `db:"id"`
+	Idattr    sql.NullString `db:"idattr"`
+	Delay     int64          `db:"delay"`
+	Sent      bool           `db:"sent"`
+	Ooburls   sql.NullString `db:"ooburls"`
+	Encrypted bool           `db:"encrypted"`
 }
 
 // A chat's messages carrying attachments, newest first: only what a files
-// list shows, so nothing needs decrypting.
+// list shows.
 func (q *Queries) ListAttachmentsByRoster(ctx context.Context, arg ListAttachmentsByRosterParams) ([]ListAttachmentsByRosterRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAttachmentsByRoster, arg.AccountJid, arg.RosterJid)
 	if err != nil {
@@ -1948,6 +1949,7 @@ func (q *Queries) ListAttachmentsByRoster(ctx context.Context, arg ListAttachmen
 			&i.Delay,
 			&i.Sent,
 			&i.Ooburls,
+			&i.Encrypted,
 		); err != nil {
 			return nil, err
 		}
@@ -2044,7 +2046,7 @@ type ListEncryptedChatDraftsRow struct {
 }
 
 // Every locally-encrypted draft across every account, used alongside
-// ListEncryptedMessageBodies by the storage-password change flow.
+// ListEncryptedMessageTexts by the storage-password change flow.
 func (q *Queries) ListEncryptedChatDrafts(ctx context.Context) ([]ListEncryptedChatDraftsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listEncryptedChatDrafts)
 	if err != nil {
@@ -2068,32 +2070,30 @@ func (q *Queries) ListEncryptedChatDrafts(ctx context.Context) ([]ListEncryptedC
 	return items, nil
 }
 
-const listEncryptedMessageBodies = `-- name: ListEncryptedMessageBodies :many
-SELECT id, body
+const listEncryptedMessageExtras = `-- name: ListEncryptedMessageExtras :many
+SELECT id, oobURLs, replyQuotePreview
 FROM messages
-WHERE encrypted = TRUE
+WHERE encrypted = TRUE AND (oobURLs != '' OR replyQuotePreview != '')
 `
 
-type ListEncryptedMessageBodiesRow struct {
-	ID   int64          `db:"id"`
-	Body sql.NullString `db:"body"`
+type ListEncryptedMessageExtrasRow struct {
+	ID                int64          `db:"id"`
+	Ooburls           sql.NullString `db:"ooburls"`
+	Replyquotepreview sql.NullString `db:"replyquotepreview"`
 }
 
-// Every locally-encrypted message body across every account, used by the
-// storage-password change flow to decrypt-and-reseal each row inside one
-// transaction. id is the table's rowid, the simplest stable key to update
-// back by (no account/roster scoping needed - the local storage key is one
-// shared secret for the whole database, not per-account).
-func (q *Queries) ListEncryptedMessageBodies(ctx context.Context) ([]ListEncryptedMessageBodiesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listEncryptedMessageBodies)
+// The attachment URLs and quotes of encrypted messages, checked at startup
+// for any stored in the clear.
+func (q *Queries) ListEncryptedMessageExtras(ctx context.Context) ([]ListEncryptedMessageExtrasRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEncryptedMessageExtras)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListEncryptedMessageBodiesRow
+	var items []ListEncryptedMessageExtrasRow
 	for rows.Next() {
-		var i ListEncryptedMessageBodiesRow
-		if err := rows.Scan(&i.ID, &i.Body); err != nil {
+		var i ListEncryptedMessageExtrasRow
+		if err := rows.Scan(&i.ID, &i.Ooburls, &i.Replyquotepreview); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2107,29 +2107,81 @@ func (q *Queries) ListEncryptedMessageBodies(ctx context.Context) ([]ListEncrypt
 	return items, nil
 }
 
-const listEncryptedOutboxBodies = `-- name: ListEncryptedOutboxBodies :many
-SELECT id, body
-FROM outbox
+const listEncryptedMessageTexts = `-- name: ListEncryptedMessageTexts :many
+SELECT id, body, oobURLs, replyQuotePreview
+FROM messages
 WHERE encrypted = TRUE
 `
 
-type ListEncryptedOutboxBodiesRow struct {
-	ID   int64  `db:"id"`
-	Body string `db:"body"`
+type ListEncryptedMessageTextsRow struct {
+	ID                int64          `db:"id"`
+	Body              sql.NullString `db:"body"`
+	Ooburls           sql.NullString `db:"ooburls"`
+	Replyquotepreview sql.NullString `db:"replyquotepreview"`
 }
 
-// Every locally-encrypted queued or failed send, resealed alongside
-// ListEncryptedMessageBodies by the storage-password change flow.
-func (q *Queries) ListEncryptedOutboxBodies(ctx context.Context) ([]ListEncryptedOutboxBodiesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listEncryptedOutboxBodies)
+// Every locally-encrypted message's private text across every account, for
+// the storage-password change flow to reseal inside one transaction. id is
+// the table's rowid: the local storage key is one secret for the whole
+// database, so no account/roster scoping is needed.
+func (q *Queries) ListEncryptedMessageTexts(ctx context.Context) ([]ListEncryptedMessageTextsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEncryptedMessageTexts)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListEncryptedOutboxBodiesRow
+	var items []ListEncryptedMessageTextsRow
 	for rows.Next() {
-		var i ListEncryptedOutboxBodiesRow
-		if err := rows.Scan(&i.ID, &i.Body); err != nil {
+		var i ListEncryptedMessageTextsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Body,
+			&i.Ooburls,
+			&i.Replyquotepreview,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEncryptedOutboxTexts = `-- name: ListEncryptedOutboxTexts :many
+SELECT id, body, oobURLs, quotedBody
+FROM outbox
+WHERE encrypted = TRUE
+`
+
+type ListEncryptedOutboxTextsRow struct {
+	ID         int64          `db:"id"`
+	Body       string         `db:"body"`
+	Ooburls    sql.NullString `db:"ooburls"`
+	Quotedbody sql.NullString `db:"quotedbody"`
+}
+
+// Every locally-encrypted queued or failed send, resealed alongside
+// ListEncryptedMessageTexts by the storage-password change flow.
+func (q *Queries) ListEncryptedOutboxTexts(ctx context.Context) ([]ListEncryptedOutboxTextsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEncryptedOutboxTexts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEncryptedOutboxTextsRow
+	for rows.Next() {
+		var i ListEncryptedOutboxTextsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Body,
+			&i.Ooburls,
+			&i.Quotedbody,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2712,6 +2764,48 @@ func (q *Queries) ListPendingOutboxByAccount(ctx context.Context, accountJid str
 			&i.Createdat,
 			&i.Failed,
 			&i.Errortext,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPlaintextMessageTexts = `-- name: ListPlaintextMessageTexts :many
+SELECT id, body, oobURLs, replyQuotePreview
+FROM messages
+WHERE encrypted = FALSE AND body IS NOT NULL
+`
+
+type ListPlaintextMessageTextsRow struct {
+	ID                int64          `db:"id"`
+	Body              sql.NullString `db:"body"`
+	Ooburls           sql.NullString `db:"ooburls"`
+	Replyquotepreview sql.NullString `db:"replyquotepreview"`
+}
+
+// Every message stored in the clear, sealed at startup once there's a key.
+func (q *Queries) ListPlaintextMessageTexts(ctx context.Context) ([]ListPlaintextMessageTextsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPlaintextMessageTexts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPlaintextMessageTextsRow
+	for rows.Next() {
+		var i ListPlaintextMessageTextsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Body,
+			&i.Ooburls,
+			&i.Replyquotepreview,
 		); err != nil {
 			return nil, err
 		}
@@ -3421,6 +3515,49 @@ func (q *Queries) SetLocalKeySalt(ctx context.Context, salt []byte) error {
 	return err
 }
 
+const setMessageExtrasByRowID = `-- name: SetMessageExtrasByRowID :exec
+UPDATE messages
+SET oobURLs = ?1, replyQuotePreview = ?2
+WHERE id = ?3
+`
+
+type SetMessageExtrasByRowIDParams struct {
+	OobUrls           sql.NullString `db:"oob_urls"`
+	ReplyQuotePreview sql.NullString `db:"reply_quote_preview"`
+	ID                int64          `db:"id"`
+}
+
+func (q *Queries) SetMessageExtrasByRowID(ctx context.Context, arg SetMessageExtrasByRowIDParams) error {
+	_, err := q.db.ExecContext(ctx, setMessageExtrasByRowID, arg.OobUrls, arg.ReplyQuotePreview, arg.ID)
+	return err
+}
+
+const setMessageTextByRowID = `-- name: SetMessageTextByRowID :exec
+UPDATE messages
+SET body = ?1, oobURLs = ?2,
+	replyQuotePreview = ?3, encrypted = ?4
+WHERE id = ?5
+`
+
+type SetMessageTextByRowIDParams struct {
+	Body              sql.NullString `db:"body"`
+	OobUrls           sql.NullString `db:"oob_urls"`
+	ReplyQuotePreview sql.NullString `db:"reply_quote_preview"`
+	Encrypted         bool           `db:"encrypted"`
+	ID                int64          `db:"id"`
+}
+
+func (q *Queries) SetMessageTextByRowID(ctx context.Context, arg SetMessageTextByRowIDParams) error {
+	_, err := q.db.ExecContext(ctx, setMessageTextByRowID,
+		arg.Body,
+		arg.OobUrls,
+		arg.ReplyQuotePreview,
+		arg.Encrypted,
+		arg.ID,
+	)
+	return err
+}
+
 const setOmemoIdentity = `-- name: SetOmemoIdentity :exec
 INSERT INTO omemoIdentity (accountJID, protocol, privateKey, deviceID)
 VALUES (?1, ?2, ?3, ?4)
@@ -3555,6 +3692,32 @@ func (q *Queries) SetOpenPGPKeyTrust(ctx context.Context, arg SetOpenPGPKeyTrust
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setOutboxTextByID = `-- name: SetOutboxTextByID :exec
+UPDATE outbox
+SET body = ?1, oobURLs = ?2,
+	quotedBody = ?3, encrypted = ?4
+WHERE id = ?5
+`
+
+type SetOutboxTextByIDParams struct {
+	Body       string         `db:"body"`
+	OobUrls    sql.NullString `db:"oob_urls"`
+	QuotedBody sql.NullString `db:"quoted_body"`
+	Encrypted  bool           `db:"encrypted"`
+	ID         int64          `db:"id"`
+}
+
+func (q *Queries) SetOutboxTextByID(ctx context.Context, arg SetOutboxTextByIDParams) error {
+	_, err := q.db.ExecContext(ctx, setOutboxTextByID,
+		arg.Body,
+		arg.OobUrls,
+		arg.QuotedBody,
+		arg.Encrypted,
+		arg.ID,
+	)
+	return err
 }
 
 const setRoomStanzaID = `-- name: SetRoomStanzaID :exec
@@ -3725,23 +3888,6 @@ type UpdateMessageBodyByRowIDParams struct {
 
 func (q *Queries) UpdateMessageBodyByRowID(ctx context.Context, arg UpdateMessageBodyByRowIDParams) error {
 	_, err := q.db.ExecContext(ctx, updateMessageBodyByRowID, arg.Body, arg.Encrypted, arg.ID)
-	return err
-}
-
-const updateOutboxBodyByID = `-- name: UpdateOutboxBodyByID :exec
-UPDATE outbox
-SET body = ?1, encrypted = ?2
-WHERE id = ?3
-`
-
-type UpdateOutboxBodyByIDParams struct {
-	Body      string `db:"body"`
-	Encrypted bool   `db:"encrypted"`
-	ID        int64  `db:"id"`
-}
-
-func (q *Queries) UpdateOutboxBodyByID(ctx context.Context, arg UpdateOutboxBodyByIDParams) error {
-	_, err := q.db.ExecContext(ctx, updateOutboxBodyByID, arg.Body, arg.Encrypted, arg.ID)
 	return err
 }
 

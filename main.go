@@ -444,7 +444,92 @@ func loadLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.Qu
 			return nil, fmt.Errorf("persisting local storage salt: %w", err)
 		}
 	}
+	if err := sealStoredInTheClear(ctx, queries, key); err != nil {
+		return nil, fmt.Errorf("encrypting stored history: %w", err)
+	}
 	return key, nil
+}
+
+// sealStoredInTheClear seals what is stored in the clear: messages stored
+// before there was a password, and the attachment URLs and quotes of
+// messages and queued sends whose body alone was sealed. Each row is
+// written on its own, so a run cut short picks up where it stopped.
+func sealStoredInTheClear(ctx context.Context, queries *storage.Queries, key []byte) error {
+	plain, err := queries.ListPlaintextMessageTexts(ctx)
+	if err != nil {
+		return err
+	}
+	for _, m := range plain {
+		text, err := storedText{body: m.Body, attachments: m.Ooburls, quote: m.Replyquotepreview}.sealed(key)
+		if err != nil {
+			return err
+		}
+		if err := queries.SetMessageTextByRowID(ctx, storage.SetMessageTextByRowIDParams{
+			ID: m.ID, Body: text.body, OobUrls: text.attachments, ReplyQuotePreview: text.quote, Encrypted: true,
+		}); err != nil {
+			return err
+		}
+	}
+
+	extras, err := queries.ListEncryptedMessageExtras(ctx)
+	if err != nil {
+		return err
+	}
+	for _, m := range extras {
+		urls, sealedURLs, err := sealIfInTheClear(key, m.Ooburls)
+		if err != nil {
+			return err
+		}
+		quote, sealedQuote, err := sealIfInTheClear(key, m.Replyquotepreview)
+		if err != nil {
+			return err
+		}
+		if !sealedURLs && !sealedQuote {
+			continue
+		}
+		if err := queries.SetMessageExtrasByRowID(ctx, storage.SetMessageExtrasByRowIDParams{
+			ID: m.ID, OobUrls: urls, ReplyQuotePreview: quote,
+		}); err != nil {
+			return err
+		}
+	}
+
+	queued, err := queries.ListEncryptedOutboxTexts(ctx)
+	if err != nil {
+		return err
+	}
+	for _, q := range queued {
+		urls, sealedURLs, err := sealIfInTheClear(key, q.Ooburls)
+		if err != nil {
+			return err
+		}
+		quote, sealedQuote, err := sealIfInTheClear(key, q.Quotedbody)
+		if err != nil {
+			return err
+		}
+		if !sealedURLs && !sealedQuote {
+			continue
+		}
+		if err := queries.SetOutboxTextByID(ctx, storage.SetOutboxTextByIDParams{
+			ID: q.ID, Body: q.Body, OobUrls: urls, QuotedBody: quote, Encrypted: true,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// sealIfInTheClear seals v unless key opens it already: GCM opens nothing
+// that wasn't sealed under the key.
+func sealIfInTheClear(key []byte, v sql.NullString) (sql.NullString, bool, error) {
+	if v.String == "" {
+		return v, false, nil
+	}
+	if _, err := localstore.Open(key, v.String); err == nil {
+		return v, false, nil
+	}
+	sealed, err := sealOptional(key, v)
+	return sealed, err == nil, err
 }
 
 // errWrongStoragePassword is a storage password that opens none of what is
@@ -474,7 +559,7 @@ func checkLocalKey(ctx context.Context, queries *storage.Queries, key []byte) er
 	for _, d := range drafts {
 		sealed = append(sealed, d.Body)
 	}
-	queued, err := queries.ListEncryptedOutboxBodies(ctx)
+	queued, err := queries.ListEncryptedOutboxTexts(ctx)
 	if err != nil {
 		return fmt.Errorf("reading queued messages: %w", err)
 	}

@@ -109,9 +109,8 @@ func TestAdapterSaveDraftNoLocalKeyStoresPlaintext(t *testing.T) {
 // question was about: a draft saved before a storage password existed (or
 // by an adapter/session with no localKey yet) is plaintext in the db;
 // loadDraft, once a key becomes available, both returns the correct text
-// AND opportunistically re-seals the row in place — mirroring
-// readStoredBody's migration behavior for message bodies — so it doesn't
-// sit in plaintext forever once encryption becomes available.
+// AND opportunistically re-seals the row in place, so it doesn't sit in
+// plaintext forever once encryption becomes available.
 func TestLoadDraftMigratesPlaintextOnceKeyAvailable(t *testing.T) {
 	dir := t.TempDir()
 	_, queries, err := storage.Open(filepath.Join(dir, "kage.db"))

@@ -317,14 +317,14 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 	if sentAt.IsZero() {
 		sentAt = s.now()
 	}
-	sealedBody, encrypted, stored := encryptForStorage(s, body)
+	text, stored := sealTextForStore(s.localKey, body, oobURLs, quotedPreview)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              msgEv.Outgoing,
 		FromAttr:          nullString(msgEv.From),
 		IDAttr:            nullString(msgEv.ID),
-		Body:              sealedBody,
-		Encrypted:         encrypted,
+		Body:              text.body,
+		Encrypted:         text.encrypted,
 		E2eEncrypted:      e2eEncrypted,
 		E2eeMethod:        nullString(e2eeMethod),
 		StanzaType:        "chat",
@@ -332,8 +332,8 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		RosterJid:         nullString(from),
 		ReplyToIDAttr:     nullString(msgEv.ReplyToID),
 		ReplyQuoteAuthor:  nullString(quotedAuthor),
-		ReplyQuotePreview: nullString(quotedPreview),
-		OobUrls:           joinOOBURLs(oobURLs),
+		ReplyQuotePreview: text.quote,
+		OobUrls:           text.attachments,
 		Unstyled:          msgEv.Unstyled,
 	})
 	stored()

@@ -1296,14 +1296,14 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		sentAt = s.now()
 	}
 	stanzaType := "groupchat"
-	sealedBody, encrypted, stored := encryptForStorage(s, body)
+	text, stored := sealTextForStore(s.localKey, body, ev.OOBURLs, quotedPreview)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              own,
 		FromAttr:          nullString(ev.From),
 		IDAttr:            nullString(ev.ID),
-		Body:              sealedBody,
-		Encrypted:         encrypted,
+		Body:              text.body,
+		Encrypted:         text.encrypted,
 		StanzaType:        stanzaType,
 		E2eEncrypted:      e2e,
 		E2eeMethod:        nullString(e2eeMethod),
@@ -1311,8 +1311,8 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		RosterJid:         nullString(room),
 		ReplyToIDAttr:     nullString(replyTo),
 		ReplyQuoteAuthor:  nullString(quotedAuthor),
-		ReplyQuotePreview: nullString(quotedPreview),
-		OobUrls:           joinOOBURLs(ev.OOBURLs),
+		ReplyQuotePreview: text.quote,
+		OobUrls:           text.attachments,
 		OccupantID:        nullString(occupantID),
 		Unstyled:          ev.Unstyled,
 	})
@@ -1704,22 +1704,22 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 	if sentAt.IsZero() {
 		sentAt = s.now()
 	}
-	sealedBody, encrypted, stored := encryptForStorage(s, body)
+	text, stored := sealTextForStore(s.localKey, body, ev.OOBURLs, quotedPreview)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              ev.Outgoing,
 		FromAttr:          nullString(ev.From),
 		ToAttr:            nullString(ev.To),
 		IDAttr:            nullString(ev.ID),
-		Body:              sealedBody,
-		Encrypted:         encrypted,
+		Body:              text.body,
+		Encrypted:         text.encrypted,
 		StanzaType:        "chat",
 		Delay:             sentAt.Unix(),
 		RosterJid:         nullString(peer),
 		ReplyToIDAttr:     nullString(ev.ReplyToID),
 		ReplyQuoteAuthor:  nullString(quotedAuthor),
-		ReplyQuotePreview: nullString(quotedPreview),
-		OobUrls:           joinOOBURLs(ev.OOBURLs),
+		ReplyQuotePreview: text.quote,
+		OobUrls:           text.attachments,
 		Unstyled:          ev.Unstyled,
 	})
 	stored()

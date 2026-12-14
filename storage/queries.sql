@@ -281,9 +281,9 @@ WHERE accountJID = sqlc.arg(account_jid)
 
 
 -- A chat's messages carrying attachments, newest first: only what a files
--- list shows, so nothing needs decrypting.
+-- list shows.
 -- name: ListAttachmentsByRoster :many
-SELECT id, idAttr, delay, sent, oobURLs
+SELECT id, idAttr, delay, sent, oobURLs, encrypted
 FROM messages
 WHERE accountJID = sqlc.arg(account_jid)
 	AND rosterJID = sqlc.arg(roster_jid)
@@ -1000,15 +1000,38 @@ SELECT EXISTS (
 		AND archiveID = sqlc.arg(archive_id)
 );
 
--- name: ListEncryptedMessageBodies :many
--- Every locally-encrypted message body across every account, used by the
--- storage-password change flow to decrypt-and-reseal each row inside one
--- transaction. id is the table's rowid, the simplest stable key to update
--- back by (no account/roster scoping needed - the local storage key is one
--- shared secret for the whole database, not per-account).
-SELECT id, body
+-- name: ListEncryptedMessageTexts :many
+-- Every locally-encrypted message's private text across every account, for
+-- the storage-password change flow to reseal inside one transaction. id is
+-- the table's rowid: the local storage key is one secret for the whole
+-- database, so no account/roster scoping is needed.
+SELECT id, body, oobURLs, replyQuotePreview
 FROM messages
 WHERE encrypted = TRUE;
+
+-- name: ListPlaintextMessageTexts :many
+-- Every message stored in the clear, sealed at startup once there's a key.
+SELECT id, body, oobURLs, replyQuotePreview
+FROM messages
+WHERE encrypted = FALSE AND body IS NOT NULL;
+
+-- name: ListEncryptedMessageExtras :many
+-- The attachment URLs and quotes of encrypted messages, checked at startup
+-- for any stored in the clear.
+SELECT id, oobURLs, replyQuotePreview
+FROM messages
+WHERE encrypted = TRUE AND (oobURLs != '' OR replyQuotePreview != '');
+
+-- name: SetMessageExtrasByRowID :exec
+UPDATE messages
+SET oobURLs = sqlc.arg(oob_urls), replyQuotePreview = sqlc.arg(reply_quote_preview)
+WHERE id = sqlc.arg(id);
+
+-- name: SetMessageTextByRowID :exec
+UPDATE messages
+SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
+	replyQuotePreview = sqlc.arg(reply_quote_preview), encrypted = sqlc.arg(encrypted)
+WHERE id = sqlc.arg(id);
 
 -- name: UpdateMessageBodyByRowID :exec
 UPDATE messages
@@ -1018,21 +1041,22 @@ WHERE id = sqlc.arg(id);
 
 -- name: ListEncryptedChatDrafts :many
 -- Every locally-encrypted draft across every account, used alongside
--- ListEncryptedMessageBodies by the storage-password change flow.
+-- ListEncryptedMessageTexts by the storage-password change flow.
 SELECT accountJID, rosterJID, body
 FROM chatDraft
 WHERE encrypted = TRUE;
 
--- name: ListEncryptedOutboxBodies :many
+-- name: ListEncryptedOutboxTexts :many
 -- Every locally-encrypted queued or failed send, resealed alongside
--- ListEncryptedMessageBodies by the storage-password change flow.
-SELECT id, body
+-- ListEncryptedMessageTexts by the storage-password change flow.
+SELECT id, body, oobURLs, quotedBody
 FROM outbox
 WHERE encrypted = TRUE;
 
--- name: UpdateOutboxBodyByID :exec
+-- name: SetOutboxTextByID :exec
 UPDATE outbox
-SET body = sqlc.arg(body), encrypted = sqlc.arg(encrypted)
+SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
+	quotedBody = sqlc.arg(quoted_body), encrypted = sqlc.arg(encrypted)
 WHERE id = sqlc.arg(id);
 
 -- name: NewestEncryptedMessageBodies :many

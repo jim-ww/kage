@@ -91,19 +91,22 @@ func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries,
 		return localstore.Seal(newKey, pt)
 	}
 
-	msgs, err := qtx.ListEncryptedMessageBodies(ctx)
+	msgs, err := qtx.ListEncryptedMessageTexts(ctx)
 	if err != nil {
 		return fmt.Errorf("listing encrypted messages: %w", err)
 	}
 	for _, m := range msgs {
-		body, err := reseal(m.Body.String)
+		text := storedText{body: m.Body, attachments: m.Ooburls, quote: m.Replyquotepreview, encrypted: true}
+		text, err := text.resealed(oldKey, newKey)
 		if err != nil {
 			return fmt.Errorf("re-encrypting message %d: %w", m.ID, err)
 		}
-		if err := qtx.UpdateMessageBodyByRowID(ctx, storage.UpdateMessageBodyByRowIDParams{
-			ID:        m.ID,
-			Body:      sql.NullString{String: body, Valid: true},
-			Encrypted: newKey != nil,
+		if err := qtx.SetMessageTextByRowID(ctx, storage.SetMessageTextByRowIDParams{
+			ID:                m.ID,
+			Body:              text.body,
+			OobUrls:           text.attachments,
+			ReplyQuotePreview: text.quote,
+			Encrypted:         text.encrypted,
 		}); err != nil {
 			return fmt.Errorf("saving re-encrypted message %d: %w", m.ID, err)
 		}
@@ -128,19 +131,22 @@ func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries,
 		}
 	}
 
-	queued, err := qtx.ListEncryptedOutboxBodies(ctx)
+	queued, err := qtx.ListEncryptedOutboxTexts(ctx)
 	if err != nil {
 		return fmt.Errorf("listing encrypted queued messages: %w", err)
 	}
 	for _, q := range queued {
-		body, err := reseal(q.Body)
+		text := storedText{body: sql.NullString{String: q.Body, Valid: true}, attachments: q.Ooburls, quote: q.Quotedbody, encrypted: true}
+		text, err := text.resealed(oldKey, newKey)
 		if err != nil {
 			return fmt.Errorf("re-encrypting queued message %d: %w", q.ID, err)
 		}
-		if err := qtx.UpdateOutboxBodyByID(ctx, storage.UpdateOutboxBodyByIDParams{
-			ID:        q.ID,
-			Body:      body,
-			Encrypted: newKey != nil,
+		if err := qtx.SetOutboxTextByID(ctx, storage.SetOutboxTextByIDParams{
+			ID:         q.ID,
+			Body:       text.body.String,
+			OobUrls:    text.attachments,
+			QuotedBody: text.quote,
+			Encrypted:  text.encrypted,
 		}); err != nil {
 			return fmt.Errorf("saving re-encrypted queued message %d: %w", q.ID, err)
 		}

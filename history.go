@@ -18,35 +18,10 @@ import (
 // account's real JID.
 const meReactorJID = "me"
 
-// readStoredBody returns row's plaintext body, decrypting it if row.Encrypted
-// is set — that fails if no local storage password is configured. A
-// plaintext row read while a password *is* now available gets
-// opportunistically re-sealed and written back, so it only sits unencrypted
-// until the next time it's read.
-func readStoredBody(ctx context.Context, s *accountSession, chatAddr string, row storage.Message) (string, error) {
-	if !row.Encrypted {
-		if s.localKey != nil {
-			sealedBody, encrypted, stored := encryptForStorage(s, row.Body.String)
-			_, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
-				AccountJid:   s.account.JID,
-				Body:         sealedBody,
-				Encrypted:    encrypted,
-				E2eEncrypted: row.E2eencrypted,
-				E2eeMethod:   row.E2eemethod,
-				Edited:       row.Edited,
-				Unstyled:     row.Unstyled,
-				IDAttr:       row.Idattr,
-				RosterJid:    nullString(chatAddr),
-				Sent:         row.Sent,
-			})
-			stored()
-			if err != nil {
-				slog.Warn("encrypting stored message", "err", err)
-			}
-		}
-		return row.Body.String, nil
-	}
-	return openBody(s.localKey, row.Body.String, true)
+// messageText is row's private text in the clear; that fails for a row
+// stored encrypted when no local storage password is available.
+func messageText(s *accountSession, row storage.Message) (storedText, error) {
+	return storedText{body: row.Body, attachments: row.Ooburls, quote: row.Replyquotepreview, encrypted: row.Encrypted}.opened(s.localKey)
 }
 
 // buildMessages decrypts and converts rows (already in chronological, oldest
@@ -80,12 +55,12 @@ func buildMessages(ctx context.Context, s *accountSession, chatAddr, chatName st
 		if !row.Body.Valid {
 			continue
 		}
-		pt, err := readStoredBody(ctx, s, chatAddr, row)
+		text, err := messageText(s, row)
 		if err != nil {
 			slog.Warn("decrypting history", "chat", chatAddr, "err", err)
 			continue
 		}
-		pt = stripMediaThumbnail(pt)
+		pt := stripMediaThumbnail(text.body.String)
 		author := chatName
 		if row.Sent {
 			author = "me"
@@ -96,7 +71,7 @@ func buildMessages(ctx context.Context, s *accountSession, chatAddr, chatName st
 		}
 		// Rows persisted before the oobURLs column existed have it empty
 		// even for a real file.
-		attachments := messageAttachments(splitOOBURLs(row.Ooburls), pt)
+		attachments := messageAttachments(splitOOBURLs(text.attachments), pt)
 		msgs = append(msgs, ui.Message{
 			ID:            row.Idattr.String,
 			StoreID:       row.ID,
@@ -115,7 +90,7 @@ func buildMessages(ctx context.Context, s *accountSession, chatAddr, chatName st
 			Reactions:     loadReactionsForMessage(ctx, s, chatAddr, row.Idattr.String),
 			Attachments:   attachments,
 			QuotedAuthor:  row.Replyquoteauthor.String,
-			QuotedPreview: row.Replyquotepreview.String,
+			QuotedPreview: text.quote.String,
 		})
 		replyTo = append(replyTo, row.Replytoidattr.String)
 	}
@@ -292,9 +267,7 @@ func resolveReplyQuote(ctx context.Context, s *accountSession, chatAddr, chatNam
 	if err != nil {
 		return "", ""
 	}
-	pt, err := readStoredBody(ctx, s, chatAddr, storage.Message{
-		ID: row.ID, Sent: row.Sent, Idattr: row.Idattr, Body: row.Body, Encrypted: row.Encrypted,
-	})
+	pt, err := openBody(s.localKey, row.Body.String, row.Encrypted)
 	if err != nil {
 		return "", ""
 	}

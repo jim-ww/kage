@@ -282,21 +282,21 @@ func TestLoadHistoryHandlesPlaintextAndEncryptedRows(t *testing.T) {
 	}
 	defer db.Close()
 
-	key, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, true, q)
-	if err != nil {
-		t.Fatalf("loadLocalKey: %v", err)
-	}
-	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}, localKey: key}
 	const chatAddr = "peer@example.com"
-
 	// A row written back when no password was configured yet.
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
-		AccountJid: s.account.JID, Sent: true, IDAttr: nullString("plain1"),
+		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("plain1"),
 		Body: nullString("stored in the clear"), Encrypted: false,
 		StanzaType: "chat", RosterJid: nullString(chatAddr),
 	}); err != nil {
 		t.Fatalf("InsertMessage (plaintext): %v", err)
 	}
+
+	key, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, true, q)
+	if err != nil {
+		t.Fatalf("loadLocalKey: %v", err)
+	}
+	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}, localKey: key}
 	// A row written with encryption.
 	sealedBody, encrypted, stored := encryptForStorage(s, "stored sealed")
 	stored()
@@ -320,7 +320,7 @@ func TestLoadHistoryHandlesPlaintextAndEncryptedRows(t *testing.T) {
 		t.Fatalf("unexpected content: %+v", byID)
 	}
 
-	// The plaintext row should now be sealed in storage.
+	// The plaintext row was sealed when the key was loaded.
 	rows, err := q.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{
 		AccountJid: s.account.JID, RosterJid: nullString(chatAddr),
 	})
@@ -329,7 +329,7 @@ func TestLoadHistoryHandlesPlaintextAndEncryptedRows(t *testing.T) {
 	}
 	for _, row := range rows {
 		if row.Idattr.String == "plain1" && !row.Encrypted {
-			t.Fatal("plaintext row was not re-sealed after being read with a key available")
+			t.Fatal("plaintext row was not sealed once a key was loaded")
 		}
 	}
 }
@@ -443,10 +443,10 @@ func TestLoadHistoryWindow(t *testing.T) {
 	})
 }
 
-// TestReadStoredBodyErrorsWithoutKey verifies that an encrypted row can't be
+// TestMessageTextErrorsWithoutKey verifies that an encrypted row can't be
 // silently misread as plaintext — with no local storage key available, it's
 // a hard error, not garbage content.
-func TestReadStoredBodyErrorsWithoutKey(t *testing.T) {
+func TestMessageTextErrorsWithoutKey(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "kage.db")
 	db, q, err := storage.Open(path)
@@ -479,7 +479,7 @@ func TestReadStoredBodyErrorsWithoutKey(t *testing.T) {
 	}
 	r := rows[0]
 	hrow := storage.Message{Sent: r.Sent, Idattr: r.Idattr, Body: r.Body, Encrypted: r.Encrypted, E2eencrypted: r.E2eencrypted, Delay: r.Delay, Replytoidattr: r.Replytoidattr, Retracted: r.Retracted}
-	if _, err := readStoredBody(ctx, unkeyed, chatAddr, hrow); err == nil {
-		t.Fatal("expected readStoredBody to fail decrypting an encrypted row with no key available")
+	if _, err := messageText(unkeyed, hrow); err == nil {
+		t.Fatal("expected messageText to fail decrypting an encrypted row with no key available")
 	}
 }

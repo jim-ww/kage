@@ -289,8 +289,7 @@ func (a *adapter) SearchHistory(accountIdx int, to, query string) (ui.HistorySea
 }
 
 // ChatFiles lists the messages of to's whole history carrying attachments,
-// oldest first: only their IDs, times, directions and URLs, read straight
-// from storage with nothing decrypted.
+// oldest first: only their IDs, times, directions and URLs.
 func (a *adapter) ChatFiles(accountIdx int, to string) (ui.ChatFilesMsg, error) {
 	sess, err := a.session(accountIdx)
 	if err != nil {
@@ -302,15 +301,20 @@ func (a *adapter) ChatFiles(accountIdx int, to string) (ui.ChatFilesMsg, error) 
 	if err != nil {
 		return ui.ChatFilesMsg{}, err
 	}
-	files := make([]ui.Message, len(rows))
-	for i, row := range rows {
-		files[i] = ui.Message{
+	files := make([]ui.Message, 0, len(rows))
+	for _, row := range rows {
+		urls, err := openOptional(sess.localKey, row.Ooburls, row.Encrypted)
+		if err != nil {
+			slog.Warn("decrypting attachment urls", "chat", to, "err", err)
+			continue
+		}
+		files = append(files, ui.Message{
 			ID:          row.Idattr.String,
 			StoreID:     row.ID,
 			SentAt:      time.Unix(row.Delay, 0),
 			IsMe:        row.Sent,
-			Attachments: splitOOBURLs(row.Ooburls),
-		}
+			Attachments: splitOOBURLs(urls),
+		})
 	}
 	return ui.ChatFilesMsg{AccountIdx: accountIdx, From: to, Messages: files}, nil
 }
@@ -1438,23 +1442,23 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		stanzaType = "groupchat"
 	}
 	sentAt := s.now()
-	sealedBody, encrypted, stored := encryptForStorage(s, body)
+	text, stored := sealTextForStore(s.localKey, body, opts.OOBURLs, quotedPreview)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              true,
 		Delay:             sentAt.Unix(),
 		ToAttr:            nullString(to),
 		IDAttr:            nullString(id),
-		Body:              sealedBody,
-		Encrypted:         encrypted,
+		Body:              text.body,
+		Encrypted:         text.encrypted,
 		E2eEncrypted:      e2eEncrypted,
 		E2eeMethod:        nullString(e2eeMethod),
 		StanzaType:        stanzaType,
 		RosterJid:         nullString(to),
 		ReplyToIDAttr:     nullString(opts.ReplyToID),
 		ReplyQuoteAuthor:  nullString(quotedAuthor),
-		ReplyQuotePreview: nullString(quotedPreview),
-		OobUrls:           joinOOBURLs(opts.OOBURLs),
+		ReplyQuotePreview: text.quote,
+		OobUrls:           text.attachments,
 	})
 	stored()
 	if err != nil {

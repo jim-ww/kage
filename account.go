@@ -282,23 +282,23 @@ func (s *accountSession) markOutboxFailed(ctx context.Context, to, body string, 
 }
 
 func (s *accountSession) insertOutboxEntry(ctx context.Context, to, body string, opts ui.SendOptions, filePath string, failed bool, errText string) (storage.Outbox, error) {
-	sealedBody, encrypted, stored := encryptForStorage(s, body)
+	text, stored := sealTextForStore(s.localKey, body, opts.OOBURLs, opts.QuotedBody)
 	defer stored()
 	return s.db.InsertOutboxEntry(ctx, storage.InsertOutboxEntryParams{
 		AccountJid:       s.account.JID,
 		LocalID:          opts.LocalID,
 		ToAttr:           to,
-		Body:             sealedBody.String,
-		Encrypted:        encrypted,
+		Body:             text.body.String,
+		Encrypted:        text.encrypted,
 		FilePath:         nullString(filePath),
 		ReplaceID:        nullString(opts.ReplaceID),
 		ReplyToID:        nullString(opts.ReplyToID),
 		QuotedAuthor:     nullString(opts.QuotedAuthor),
-		QuotedBody:       nullString(opts.QuotedBody),
+		QuotedBody:       text.quote,
 		RetractID:        nullString(opts.RetractID),
 		ReactionTargetID: nullString(opts.ReactionTargetID),
 		Reactions:        joinOOBURLs(opts.Reactions),
-		OobUrls:          joinOOBURLs(opts.OOBURLs),
+		OobUrls:          text.attachments,
 		Failed:           failed,
 		ErrorText:        nullString(errText),
 	})
@@ -332,21 +332,22 @@ func (s *accountSession) loadOutbox(ctx context.Context) ([]queuedSend, error) {
 	}
 	queued := make([]queuedSend, len(rows))
 	for i, r := range rows {
+		text := openOutboxText(r, s.localKey)
 		queued[i] = queuedSend{
 			dbID:     r.ID,
 			to:       r.Toattr,
-			body:     decryptOutboxBody(r, s.localKey),
+			body:     text.body.String,
 			filePath: r.Filepath.String,
 			opts: ui.SendOptions{
 				LocalID:          r.Localid,
 				ReplaceID:        r.Replaceid.String,
 				ReplyToID:        r.Replytoid.String,
 				QuotedAuthor:     r.Quotedauthor.String,
-				QuotedBody:       r.Quotedbody.String,
+				QuotedBody:       text.quote.String,
 				RetractID:        r.Retractid.String,
 				ReactionTargetID: r.Reactiontargetid.String,
 				Reactions:        splitOOBURLs(r.Reactions),
-				OOBURLs:          splitOOBURLs(r.Ooburls),
+				OOBURLs:          splitOOBURLs(text.attachments),
 			},
 		}
 	}
@@ -1863,25 +1864,25 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 	if sentAt.IsZero() {
 		sentAt = s.now()
 	}
-	sealedBody, encrypted, stored := encryptForStorage(s, body)
+	text, stored := sealTextForStore(s.localKey, body, oobURLs, quotedPreview)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              sent,
 		ToAttr:            nullString(am.To),
 		FromAttr:          nullString(am.From),
 		IDAttr:            nullString(am.ID),
-		Body:              sealedBody,
-		Encrypted:         encrypted,
+		Body:              text.body,
+		Encrypted:         text.encrypted,
 		E2eEncrypted:      e2eEncrypted,
 		E2eeMethod:        nullString(e2eeMethod),
 		StanzaType:        "chat",
 		Delay:             sentAt.Unix(),
 		RosterJid:         nullString(peerJID),
 		ArchiveID:         nullString(am.ArchiveID),
-		OobUrls:           joinOOBURLs(oobURLs),
+		OobUrls:           text.attachments,
 		ReplyToIDAttr:     nullString(am.ReplyToID),
 		ReplyQuoteAuthor:  nullString(quotedAuthor),
-		ReplyQuotePreview: nullString(quotedPreview),
+		ReplyQuotePreview: text.quote,
 		Unstyled:          am.Unstyled,
 	})
 	stored()
