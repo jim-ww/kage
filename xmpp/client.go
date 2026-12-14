@@ -9,6 +9,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -347,12 +348,24 @@ func (c *Client) serve() {
 	defer c.closeEventQueue()
 	defer c.endLife()
 	err := c.session.Serve(xmpp.HandlerFunc(func(t xmlstream.TokenReadEncoder, start *xml.StartElement) error {
-		c.handleStanza(t, start)
+		survivePanic(c.JID.String(), start.Name.Local, func() { c.handleStanza(t, start) })
 		return nil
 	}))
 	c.mu.Lock()
 	c.err = err
 	c.mu.Unlock()
+}
+
+// survivePanic runs handle, logging a panic instead of letting it end the
+// process: what anyone sends us is parsed here. mellium skips the rest of
+// the element and answers an unanswered IQ itself, so the stream reads on.
+func survivePanic(account, element string, handle func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("panic handling a stanza", "jid", account, "element", element, "panic", r, "stack", string(debug.Stack()))
+		}
+	}()
+	handle()
 }
 
 // SetReceiptPolicy has delivery receipts (XEP-0184) and pings (XEP-0199)
