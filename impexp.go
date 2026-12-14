@@ -232,14 +232,22 @@ func runExport(cfgPath string, accounts, jids []string, outPath string) error {
 		return err
 	}
 
-	f, err := os.Create(outPath)
+	// The history in the clear: the user's alone, an older export it
+	// replaces included.
+	f, err := os.OpenFile(outPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return fmt.Errorf("creating %s: %w", outPath, err)
 	}
 	defer f.Close()
+	if err := f.Chmod(0o600); err != nil {
+		return fmt.Errorf("restricting %s: %w", outPath, err)
+	}
 	enc := json.NewEncoder(f)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(out); err != nil {
+		return fmt.Errorf("writing %s: %w", outPath, err)
+	}
+	if err := f.Close(); err != nil {
 		return fmt.Errorf("writing %s: %w", outPath, err)
 	}
 
