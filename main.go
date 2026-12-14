@@ -415,39 +415,57 @@ func checkDaemonVersion(conn *ipc.Conn) (notice string, err error) {
 // it's stored in queries and generated once on first run. Returns a nil key
 // (not an error) when no password is configured at all — messages are then
 // stored in plain text; a configured-but-failing password_cmd, or a password
-// that opens nothing stored, is a real error.
+// that opens nothing stored, is a real error. Sealing what is stored in the
+// clear is not: a start that can't write gets the key and retries next time.
 func loadLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.Queries) ([]byte, error) {
-	password, configured, err := config.ResolveStoragePassword(cfg, useKeyring)
-	if err != nil {
-		return nil, fmt.Errorf("resolving local storage password: %w", err)
+	key, unsavedSalt, err := deriveLocalKey(cfg, useKeyring, queries)
+	if err != nil || key == nil {
+		return key, err
 	}
-	if !configured {
-		return nil, nil
-	}
-
 	ctx := context.Background()
-	salt, err := queries.GetLocalKeySalt(ctx)
-	newSalt := errors.Is(err, sql.ErrNoRows)
-	if newSalt {
-		salt, err = localstore.NewSalt()
-	}
-	if err != nil {
-		return nil, fmt.Errorf("reading local storage salt: %w", err)
-	}
-
-	key := localstore.DeriveKey(password, salt)
-	if err := checkLocalKey(ctx, queries, key); err != nil {
-		return nil, err
-	}
-	if newSalt {
-		if err := queries.SetLocalKeySalt(ctx, salt); err != nil {
+	if unsavedSalt != nil {
+		if err := queries.SetLocalKeySalt(ctx, unsavedSalt); err != nil {
 			return nil, fmt.Errorf("persisting local storage salt: %w", err)
 		}
 	}
 	if err := sealStoredInTheClear(ctx, queries, key); err != nil {
-		return nil, fmt.Errorf("encrypting stored history: %w", err)
+		slog.Warn("encrypting what is stored in the clear, retried at the next start", "err", err)
 	}
 	return key, nil
+}
+
+// readLocalKey is loadLocalKey writing nothing to queries, for reading alone.
+func readLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.Queries) ([]byte, error) {
+	key, _, err := deriveLocalKey(cfg, useKeyring, queries)
+	return key, err
+}
+
+// deriveLocalKey is the key loadLocalKey returns, checked against what is
+// stored. unsavedSalt is the salt it was derived from when none is stored yet.
+func deriveLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.Queries) (key, unsavedSalt []byte, err error) {
+	password, configured, err := config.ResolveStoragePassword(cfg, useKeyring)
+	if err != nil {
+		return nil, nil, fmt.Errorf("resolving local storage password: %w", err)
+	}
+	if !configured {
+		return nil, nil, nil
+	}
+
+	ctx := context.Background()
+	salt, err := queries.GetLocalKeySalt(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		salt, err = localstore.NewSalt()
+		unsavedSalt = salt
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("reading local storage salt: %w", err)
+	}
+
+	key = localstore.DeriveKey(password, salt)
+	if err := checkLocalKey(ctx, queries, key); err != nil {
+		return nil, nil, err
+	}
+	return key, unsavedSalt, nil
 }
 
 // sealStoredInTheClear seals what is stored in the clear: messages stored
@@ -535,7 +553,9 @@ func sealIfInTheClear(key []byte, v sql.NullString) (sql.NullString, bool, error
 // errWrongStoragePassword is a storage password that opens none of what is
 // stored encrypted. Going on with it would store new messages under a key
 // the rest of the history isn't under.
-var errWrongStoragePassword = errors.New("the local storage password doesn't open the stored history: check storage.password, storage.password_cmd or the keyring")
+var errWrongStoragePassword = errors.New("the local storage password doesn't open the newest stored messages: " +
+	"start kage with the password it last ran with (storage.password, storage.password_cmd or the keyring), " +
+	"then set the one you want under Storage password in the account menu")
 
 // localKeySamples is how many of the newest encrypted messages key is tried
 // on: any one opening is enough, so a damaged row doesn't lock the history.

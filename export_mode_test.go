@@ -1,12 +1,115 @@
 package main
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/crypto/localstore"
+	"github.com/jim-ww/kage/storage"
 )
+
+// exportSetup is a config with storage password hunter2 and the database
+// runExport will read.
+func exportSetup(t *testing.T) (cfgPath string, db *sql.DB, q *storage.Queries) {
+	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfgPath = filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(cfgPath, []byte("keyring_disabled = true\n[storage]\npassword = \"hunter2\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dbPath, err := config.File("kage.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, q, err = storage.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return cfgPath, db, q
+}
+
+// A message whose body alone is sealed, its file link still in the clear as
+// releases before sealing links left it, exports whole without a migration.
+func TestExportReadsLinksNotYetSealed(t *testing.T) {
+	cfgPath, _, q := exportSetup(t)
+	key, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := localstore.Seal(key, "a cat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const link = "https://upload.example.com/f/cat.jpg"
+	if _, err := q.InsertMessage(context.Background(), storage.InsertMessageParams{
+		AccountJid: "me@example.com", IDAttr: nullString("m1"), Body: nullString(body), Encrypted: true,
+		OobUrls: nullString(link), StanzaType: "chat", RosterJid: nullString("bob@example.com"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	out := filepath.Join(t.TempDir(), "history.json")
+	if err := runExport(cfgPath, nil, nil, out); err != nil {
+		t.Fatalf("runExport: %v", err)
+	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got exportFile
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Messages) != 1 || got.Messages[0].Body != "a cat" || !slices.Equal(got.Messages[0].OOBURLs, []string{link}) {
+		t.Fatalf("exported %+v, want one message with body %q and link %q", got.Messages, "a cat", link)
+	}
+}
+
+// Exporting writes nothing to the database: a message stored before there was
+// a password stays in the clear, and no salt is minted for it.
+func TestExportLeavesTheDatabaseAsItIs(t *testing.T) {
+	cfgPath, db, q := exportSetup(t)
+	ctx := context.Background()
+	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
+		AccountJid: "me@example.com", IDAttr: nullString("m1"), Body: nullString("stored before the password"),
+		StanzaType: "chat", RosterJid: nullString("bob@example.com"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	out := filepath.Join(t.TempDir(), "history.json")
+	if err := runExport(cfgPath, nil, nil, out); err != nil {
+		t.Fatalf("runExport: %v", err)
+	}
+
+	var encrypted bool
+	if err := db.QueryRow("SELECT encrypted FROM messages").Scan(&encrypted); err != nil {
+		t.Fatal(err)
+	}
+	if encrypted {
+		t.Error("export sealed the stored message")
+	}
+	if _, err := q.GetLocalKeySalt(ctx); !errors.Is(err, sql.ErrNoRows) {
+		t.Errorf("GetLocalKeySalt after export = %v, want no salt", err)
+	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "stored before the password") {
+		t.Errorf("export lacks the stored message: %s", data)
+	}
+}
 
 func TestExportIsReadableByTheUserAlone(t *testing.T) {
 	for _, tc := range []struct {

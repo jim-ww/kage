@@ -119,6 +119,38 @@ func TestAQueuedSendsFileAndQuoteAreStoredSealed(t *testing.T) {
 	}
 }
 
+// A database refusing writes (a full disk, a read-only file) still yields the
+// key: what is in the clear stays so until a later start can seal it.
+func TestLoadingTheKeySurvivesSealingThatCannotWrite(t *testing.T) {
+	db, q := openTestDB(t)
+	ctx := context.Background()
+	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
+		AccountJid: "me@example.com", IDAttr: nullString("m1"), Body: nullString("stored before the password"),
+		StanzaType: "chat", RosterJid: nullString("bob@example.com"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TRIGGER refuse_writes BEFORE UPDATE ON messages
+		BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`); err != nil {
+		t.Fatal(err)
+	}
+
+	key, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q)
+	if err != nil {
+		t.Fatalf("loadLocalKey = %v, want the key though sealing could not write", err)
+	}
+	if key == nil {
+		t.Fatal("loadLocalKey returned no key")
+	}
+	var encrypted bool
+	if err := db.QueryRow("SELECT encrypted FROM messages").Scan(&encrypted); err != nil {
+		t.Fatal(err)
+	}
+	if encrypted {
+		t.Error("the refused write went through: the trigger guards nothing")
+	}
+}
+
 func TestLoadingTheKeySealsWhatAnEarlierVersionLeftInTheClear(t *testing.T) {
 	db, q := openTestDB(t)
 	ctx := context.Background()

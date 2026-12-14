@@ -139,12 +139,20 @@ func sealOptional(key []byte, v sql.NullString) (sql.NullString, error) {
 	return sql.NullString{String: ct, Valid: true}, err
 }
 
+// openOptional is sealOptional's reverse. A value of an encrypted row that
+// key doesn't open is in the clear: sealStoredInTheClear hasn't reached it.
 func openOptional(key []byte, v sql.NullString, encrypted bool) (sql.NullString, error) {
-	if v.String == "" {
+	if v.String == "" || !encrypted {
 		return v, nil
 	}
-	pt, err := openBody(key, v.String, encrypted)
-	return sql.NullString{String: pt, Valid: true}, err
+	if key == nil {
+		return v, errors.New("stored encrypted, but no local storage password is available")
+	}
+	pt, err := localstore.Open(key, v.String)
+	if err != nil {
+		return v, nil
+	}
+	return sql.NullString{String: pt, Valid: true}, nil
 }
 
 // sealTextForStore is sealForStore for a whole storedText: in the clear

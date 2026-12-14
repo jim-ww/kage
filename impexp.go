@@ -221,7 +221,7 @@ func buildExport(ctx context.Context, queries *storage.Queries, localKey []byte,
 // jids is non-empty, only messages whose chat peer (RosterJID) is one of
 // those (bare-JID) peers are exported; otherwise every chat is included.
 func runExport(cfgPath string, accounts, jids []string, outPath string) error {
-	_, queries, localKey, closeDB, err := openStorageForCLI(cfgPath)
+	_, queries, localKey, closeDB, err := openStorageForCLI(cfgPath, readLocalKey)
 	if err != nil {
 		return err
 	}
@@ -288,7 +288,7 @@ func runImport(cfgPath, inPath string, accountMap map[string]string) error {
 		return fmt.Errorf("parsing %s: %w", inPath, err)
 	}
 
-	_, queries, localKey, closeDB, err := openStorageForCLI(cfgPath)
+	_, queries, localKey, closeDB, err := openStorageForCLI(cfgPath, loadLocalKey)
 	if err != nil {
 		return err
 	}
@@ -392,8 +392,9 @@ func runImport(cfgPath, inPath string, accountMap map[string]string) error {
 
 // openStorageForCLI loads config and opens the shared message database the
 // same way main() does, for CLI commands that need storage access without
-// starting the TUI or dialing any account.
-func openStorageForCLI(cfgPath string) (cfg config.Config, queries *storage.Queries, localKey []byte, closeDB func(), err error) {
+// starting the TUI or dialing any account. loadKey is loadLocalKey, or
+// readLocalKey for a command that only reads.
+func openStorageForCLI(cfgPath string, loadKey func(config.StorageConfig, bool, *storage.Queries) ([]byte, error)) (cfg config.Config, queries *storage.Queries, localKey []byte, closeDB func(), err error) {
 	cfg, err = config.Load(cfgPath)
 	if err != nil {
 		return config.Config{}, nil, nil, nil, err
@@ -406,7 +407,7 @@ func openStorageForCLI(cfgPath string) (cfg config.Config, queries *storage.Quer
 	if err != nil {
 		return config.Config{}, nil, nil, nil, err
 	}
-	localKey, err = loadLocalKey(cfg.Storage, !cfg.KeyringDisabled, queries)
+	localKey, err = loadKey(cfg.Storage, !cfg.KeyringDisabled, queries)
 	if err != nil {
 		dbConn.Close()
 		return config.Config{}, nil, nil, nil, err
