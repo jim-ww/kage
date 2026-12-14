@@ -19,6 +19,7 @@ type fakeRoomDaemon struct {
 	joins    []string
 	joinedAs []int
 	starts   []string
+	leaves   []string
 	nicks    []string
 	subjects []string
 	invites  []string
@@ -61,6 +62,11 @@ func (f *fakeRoomDaemon) RoomSettings(accountIdx int, room string) tea.Msg {
 func (f *fakeRoomDaemon) SaveRoomSettings(accountIdx int, room string, values map[string]string) tea.Msg {
 	f.saved = append(f.saved, values)
 	return RoomSettingsSavedMsg{AccountIdx: accountIdx, Room: room}
+}
+
+func (f *fakeRoomDaemon) LeaveRoom(accountIdx int, room string) tea.Msg {
+	f.leaves = append(f.leaves, room)
+	return RoomLeftMsg{AccountIdx: accountIdx, Room: room}
 }
 
 func (f *fakeRoomDaemon) StartChat(accountIdx int, address string) tea.Msg {
@@ -422,6 +428,19 @@ func TestModerationItems(t *testing.T) {
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+func TestLeaveRoomFromItsMenu(t *testing.T) {
+	d := &fakeRoomDaemon{}
+	m := press(t, roomModel(t, d), letter('m'))
+	m = press(t, m, letter('l'))
+	if len(d.leaves) != 0 {
+		t.Fatalf("left unconfirmed: %v", d.leaves)
+	}
+	pressAndDeliver(t, m, letter('y'))
+	if !slices.Equal(d.leaves, []string{testRoomAddr}) {
+		t.Errorf("rooms left = %v, want [%s]", d.leaves, testRoomAddr)
 	}
 }
 

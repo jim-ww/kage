@@ -10,6 +10,7 @@ import (
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/gpg"
 	"github.com/jim-ww/kage/storage"
+	"github.com/jim-ww/kage/ui"
 )
 
 // seedAccountHistory fills a store with contacts chats of msgsPerChat
@@ -95,5 +96,34 @@ func TestAccountSnapshotCostIsBounded(t *testing.T) {
 	}
 	if elapsed > 3*time.Second {
 		t.Errorf("building one account's snapshot took %v; a TUI blocks on this before it can draw", elapsed)
+	}
+}
+
+// A room whose address is also on the roster, as a release without group
+// chats put it there from the room's invitation, is listed as the room, so
+// its menu still has Leave.
+func TestSnapshotListsARoomOnTheRosterAsTheRoom(t *testing.T) {
+	ctx := context.Background()
+	_, q := openTestDB(t)
+	const me, room = "me@example.com", "plans@conference.example.com"
+	if err := q.UpsertRoster(ctx, storage.UpsertRosterParams{AccountJid: me, Jid: room, Subs: "none"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.UpsertRoom(ctx, storage.UpsertRoomParams{AccountJid: me, Jid: room, Name: "Plans", Nick: "me"}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, uiAcct, err := connectAccountLocal(ctx, config.Account{JID: me}, q, nil)
+	if err != nil {
+		t.Fatalf("connectAccountLocal: %v", err)
+	}
+	var rows []ui.Chat
+	for _, item := range uiAcct.Chats {
+		if chat := item.(ui.Chat); chat.Address == room {
+			rows = append(rows, chat)
+		}
+	}
+	if len(rows) != 1 || !rows[0].Room {
+		t.Fatalf("chats for %s = %+v, want the room alone", room, rows)
 	}
 }

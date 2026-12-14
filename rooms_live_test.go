@@ -681,6 +681,53 @@ func TestPrivateGroupInviteAndLeave(t *testing.T) {
 	}
 }
 
+// An invited member left alone in a group by the owner who made it can
+// still leave it, for good.
+func TestLeaveGroupTheOwnerLeftFirst(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
+	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
+
+	room, err := aliceA.CreateRoom(0, "Plans", "", false, []string{bob.account.JID})
+	if err != nil {
+		t.Fatalf("creating the group: %v", err)
+	}
+	if err := bobA.JoinRoom(0, room, "", ""); err != nil {
+		t.Fatalf("bob joining: %v", err)
+	}
+	bobNick := func() string { st, _ := bob.room(room); return st.nick }()
+	eventually(t, 5*time.Second, "alice seeing bob in the group", func() bool {
+		st, _ := alice.room(room)
+		_, in := st.occupants[bobNick]
+		return in
+	})
+
+	if err := aliceA.LeaveRoom(0, room); err != nil {
+		t.Fatalf("alice leaving: %v", err)
+	}
+	eventually(t, 5*time.Second, "bob seeing alice leave", func() bool {
+		st, _ := bob.room(room)
+		return len(st.occupants) == 1
+	})
+
+	if err := bobA.LeaveRoom(0, room); err != nil {
+		t.Fatalf("bob leaving: %v", err)
+	}
+	if bob.hasChat(room) {
+		t.Fatal("bob still has the group right after leaving")
+	}
+	time.Sleep(2 * time.Second)
+	if bob.hasChat(room) {
+		t.Fatal("the group came back to bob after he left")
+	}
+	bob.syncBookmarks(ctx, bobA.srv, 0, bob.client.Load())
+	enterRooms(ctx, bobA.srv, 0, bob)
+	if bob.hasChat(room) {
+		t.Error("the group came back to bob from his bookmarks")
+	}
+}
+
 // TestLegacyBookmarkRetractedElsewhere checks a room an older client
 // bookmarked, joined from there, isn't brought back from there once
 // another client unbookmarks it.

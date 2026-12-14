@@ -776,8 +776,13 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 	messages := make(map[int][]ui.Message, len(rows))
 	historyMore := make(map[int]bool, len(rows))
 	entries := make(map[string]rosterEntry, len(rows))
-	for i, r := range rows {
+	for _, r := range rows {
 		entries[r.Jid] = rosterEntry{Name: r.Name, Subs: r.Subs, Ask: r.Ask}
+		// A room's address on the roster is the room we're in, not a contact.
+		if sess.isRoom(r.Jid) {
+			continue
+		}
+		i := len(chats)
 		chat, hist, hasMore := sess.newChat(ctx, r.Jid, r.Name, pendingByPeer[r.Jid])
 		chat.Unread, chat.Draft, chat.Subscription, chat.SubscriptionPending = unread[r.Jid], drafts[r.Jid], r.Subs, r.Ask
 		if len(hist) > 0 {
@@ -787,9 +792,6 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 		historyMore[i] = hasMore
 	}
 	for _, r := range roomRows {
-		if _, contact := entries[r.Jid]; contact {
-			continue
-		}
 		i := len(chats)
 		chat, hist, hasMore := sess.newRoomChat(ctx, r.Jid)
 		chat.Unread, chat.Draft = unread[r.Jid], drafts[r.Jid]
