@@ -161,8 +161,12 @@ func (m *Model) sendAttachments(to string, reply SendOptions, paths []string, re
 	accountIdx := m.currentAccount
 	fileSender := m.daemon
 	sender := m.daemon
+	// The caption, and anything else sent before, goes out (or into the
+	// outbox) first.
+	ready := m.sendQueue().after()
 
 	return func() tea.Msg {
+		<-ready
 		result := ComposedSendResultMsg{AccountIdx: accountIdx, To: to, ReplyToID: reply.ReplyToID, Paths: paths, RetryOfLocalID: retryLocalID}
 		for i, path := range paths {
 			sendOpts := reply

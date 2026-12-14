@@ -840,6 +840,10 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		}
 		return m, cmd, true
 
+	case textSentMsg:
+		cmd := m.applyTextSent(msg)
+		return m, cmd, true
+
 	case MessageSendResolvedMsg:
 		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
 		if chatIdx < 0 {

@@ -222,11 +222,11 @@ func replySendOptions(msgs []Message, replyToID string) SendOptions {
 	return opts
 }
 
-// sendText sends text to chat and echoes it into the chat right away -
+// sendText echoes text into chat right away and sends it in the background -
 // a plain message, or the caption typed alongside staged attachments, which
 // is always its own message, never bundled into an attachment's body.
 // sendOpts carries the reply target (if any), captured by the caller before
-// m.replyTo is cleared.
+// m.replyTo is cleared. The outcome arrives as textSentMsg.
 func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) tea.Cmd {
 	newMsg := Message{
 		Author:    "me",
@@ -237,33 +237,22 @@ func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) tea.Cmd {
 		LocalID:   newLocalID(),
 	}
 	sendOpts.LocalID = newMsg.LocalID
-
-	var cmds []tea.Cmd
-	id, err := m.daemon.Send(m.currentAccount, chat.Address, text, sendOpts)
-	switch {
-	case err == nil:
-		newMsg.ID = id
-		// Send never falls back to plaintext, so the chat's mode is how it
-		// went out.
-		switch mode := m.encryptionModeOrDefault(chat.EncryptionMode); {
-		case mode == "gpg", mode == "omemo-v1", mode == "omemo-v2":
-			newMsg.Encrypted, newMsg.EncMethod = true, mode
-		case mode != "none":
-			// Legacy stored mode (e.g. removed "omemo-auto") - the actual
-			// protocol was resolved by the daemon; unknown here.
-			newMsg.Encrypted, newMsg.EncMethod = true, "omemo"
-		}
-	case errors.Is(err, ErrQueued):
-		// Queued for replay once the account reconnects (see the daemon's
-		// flushOutbox), shown as Pending until MessageSendResolvedMsg
-		// reconciles it by LocalID.
-		newMsg.Pending = true
-		cmds = append(cmds, m.showNotification("offline; message queued"))
-	default:
-		// A real failure - still shown (the text isn't lost) but flagged.
-		newMsg.Failed = true
-		cmds = append(cmds, m.showNotification("send failed: "+err.Error()))
+	// Send never falls back to plaintext, so the chat's mode is how it goes
+	// out.
+	switch mode := m.encryptionModeOrDefault(chat.EncryptionMode); {
+	case mode == "gpg", mode == "omemo-v1", mode == "omemo-v2":
+		newMsg.Encrypted, newMsg.EncMethod = true, mode
+	case mode != "none":
+		// Legacy stored mode (e.g. removed "omemo-auto") - the actual
+		// protocol is resolved by the daemon; unknown here.
+		newMsg.Encrypted, newMsg.EncMethod = true, "omemo"
 	}
+
+	daemon, accountIdx, to := m.daemon, m.currentAccount, chat.Address
+	cmds := []tea.Cmd{m.sendQueue().run(func() tea.Msg {
+		id, err := daemon.Send(accountIdx, to, text, sendOpts)
+		return textSentMsg{accountIdx: accountIdx, to: to, localID: sendOpts.LocalID, id: id, err: err}
+	})}
 
 	msgs := append(m.currentMessages(), newMsg)
 	m.setCurrentMessages(msgs)
@@ -271,6 +260,80 @@ func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) tea.Cmd {
 		cmds = append(cmds, m.setChatLastMessage(m.currentAccount, chatIdx, MessagePreviewContent(newMsg)))
 	}
 	return tea.Batch(cmds...)
+}
+
+func (m *Model) sendQueue() *sendQueue {
+	if m.sends == nil {
+		m.sends = &sendQueue{}
+	}
+	return m.sends
+}
+
+// sending reports whether msg is a sendText echo the daemon hasn't answered
+// for yet: edited, deleted or reacted to now, the change would stay here
+// while the message goes out as it was.
+func (msg Message) sending() bool {
+	return msg.IsMe && msg.LocalID != "" && msg.ID == "" && !msg.Pending && !msg.Failed
+}
+
+const stillSending = "still sending; try again in a moment"
+
+// textSentMsg is the daemon's answer to a sendText.
+type textSentMsg struct {
+	accountIdx int
+	to         string
+	localID    string
+	id         string
+	err        error
+}
+
+// applyTextSent marks the message sendText echoed with how its send went.
+func (m *Model) applyTextSent(msg textSentMsg) tea.Cmd {
+	var cmd tea.Cmd
+	switch {
+	case errors.Is(msg.err, ErrQueued):
+		// Queued for replay once the account reconnects (see the daemon's
+		// flushOutbox), shown as Pending until MessageSendResolvedMsg
+		// reconciles it by LocalID.
+		cmd = m.showNotification("offline; message queued")
+	case msg.err != nil:
+		cmd = m.showNotification("send failed: " + msg.err.Error())
+	}
+	chatIdx := m.chatIndexByAddress(msg.accountIdx, msg.to)
+	if chatIdx < 0 {
+		return cmd
+	}
+	msgs := m.accounts[msg.accountIdx].Messages[chatIdx]
+	idx := messageIndexByLocalID(msgs, msg.localID)
+	if idx < 0 {
+		return cmd
+	}
+	isOpenChat := msg.accountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
+	switch {
+	case msg.err == nil:
+		if dup := messageIndexByID(msgs, msg.id); dup >= 0 && dup != idx {
+			// Its stored copy got here first, in a history window.
+			msgs, selected := removeMessageAt(msgs, idx, m.selectedMsg)
+			m.accounts[msg.accountIdx].Messages[chatIdx] = msgs
+			if isOpenChat {
+				m.selectedMsg = selected
+				m.refreshViewport()
+			}
+			return cmd
+		}
+		msgs[idx].ID = msg.id
+	case errors.Is(msg.err, ErrQueued):
+		msgs[idx].Pending = true
+		msgs[idx].Encrypted, msgs[idx].EncMethod = false, ""
+	default:
+		// Still shown, so the text isn't lost, but flagged.
+		msgs[idx].Failed = true
+		msgs[idx].Encrypted, msgs[idx].EncMethod = false, ""
+	}
+	if isOpenChat {
+		m.refreshViewport()
+	}
+	return cmd
 }
 
 // The action* methods act on the selected message or chat, for keys and
@@ -292,6 +355,9 @@ func (m *Model) actionDeleteMessage() tea.Cmd {
 	msg := msgs[m.selectedMsg]
 	if _, ok := m.selectedFileTransfer(); ok {
 		return m.actionStopFile()
+	}
+	if msg.sending() {
+		return m.showNotification(stillSending)
 	}
 	if msg.Retracted {
 		// Second delete on an already-retracted message: this one really
@@ -563,6 +629,9 @@ func (m *Model) actionEditMessage() tea.Cmd {
 	if len(msgs[idx].Attachments) > 0 {
 		return m.showNotification("can't edit attachments")
 	}
+	if msgs[idx].sending() {
+		return m.showNotification(stillSending)
+	}
 	old := m.selectedMsg
 	m.selectedMsg = idx
 	m.refreshViewportScrollTo(old, idx)
@@ -759,6 +828,9 @@ func (m *Model) actionReactMessage() tea.Cmd {
 		return m.showNotification("no message selected")
 	}
 	idx := m.selectedMsg
+	if msgs[idx].sending() {
+		return m.showNotification(stillSending)
+	}
 	picker := emojipicker.New(rankReactionUsage(m.reactionEmojiUsage))
 	picker.SetPicked(myReactionsEmoji(msgs[idx].Reactions))
 	if chat, ok := m.currentChat(); ok && chat.Room {

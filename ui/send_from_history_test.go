@@ -44,10 +44,17 @@ func TestSendWhileInOlderWindowLoadsTail(t *testing.T) {
 	if loader.calls != 1 {
 		t.Fatalf("LoadHistoryWindow called %d times, want 1", loader.calls)
 	}
+	// The window lands before the send's answer, as it can.
+	results := runCmds(cmd)
 	next := m
-	for _, msg := range collectMsgs(cmd) {
+	for _, msg := range results {
 		if w, ok := msg.(HistoryWindowMsg); ok {
 			next = updated(t, next, w)
+		}
+	}
+	for _, msg := range results {
+		if sent, ok := msg.(textSentMsg); ok {
+			next = updated(t, next, sent)
 		}
 	}
 	msgs := next.currentMessages()

@@ -466,6 +466,8 @@ func (m *Model) deleteSelectedMessage() tea.Cmd {
 	if msgs := m.currentMessages(); m.selectedMsg >= 0 && m.selectedMsg < len(msgs) {
 		target := msgs[m.selectedMsg]
 		switch {
+		case target.sending():
+			cmds = append(cmds, m.showNotification(stillSending))
 		case target.Pending, target.Failed:
 			if target.LocalID != "" {
 				if err := m.daemon.DeleteQueued(m.currentAccount, target.LocalID); err != nil {

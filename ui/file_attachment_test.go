@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
@@ -54,6 +56,71 @@ func (f *fakeFileSender) Send(_ int, _ string, body string, opts SendOptions) (s
 	}
 	return f.sendIDs[(len(f.sendCalls)-1)%len(f.sendIDs)], nil
 }
+
+// heldCaptionSender holds the caption's Send until release is closed and
+// notes whether an upload started meanwhile.
+type heldCaptionSender struct {
+	*fakeFileSender
+	release        chan struct{}
+	uploadedEarly  atomic.Bool
+	captionStarted chan struct{}
+	captionDone    atomic.Bool
+}
+
+func (h *heldCaptionSender) Send(accountIdx int, to, body string, opts SendOptions) (string, error) {
+	if len(opts.OOBURLs) == 0 {
+		close(h.captionStarted)
+		<-h.release
+		defer h.captionDone.Store(true)
+	}
+	return h.fakeFileSender.Send(accountIdx, to, body, opts)
+}
+
+func (h *heldCaptionSender) UploadFile(accountIdx int, to, path, text string, opts SendOptions) tea.Msg {
+	if !h.captionDone.Load() {
+		h.uploadedEarly.Store(true)
+	}
+	return h.fakeFileSender.UploadFile(accountIdx, to, path, text, opts)
+}
+
+// TestAttachmentWaitsForItsCaption: the caption goes out, or into the
+// outbox, before its attachment's upload starts, so it comes first on the
+// wire and in an offline replay.
+func TestAttachmentWaitsForItsCaption(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.jpg")
+	if err := os.WriteFile(path, []byte("contents"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sender := &heldCaptionSender{
+		fakeFileSender: &fakeFileSender{uploadURL: "https://upload.example.test/a.jpg"},
+		release:        make(chan struct{}),
+		captionStarted: make(chan struct{}),
+	}
+	m := newTestModelWithSender(sender, nil)
+	chat := Chat{Name: "Bob", Address: "bob@example.test"}
+	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{0: nil}}}
+	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+		_ = cmd()
+	}
+	m.stageAttachment(path)
+	m.input.SetValue("caption")
+	sendCmd := m.sendCurrentInput()
+
+	done := make(chan struct{})
+	go func() { runCmds(sendCmd); close(done) }()
+	<-sender.captionStarted
+	time.Sleep(50 * time.Millisecond)
+	close(sender.release)
+	<-done
+
+	if sender.uploadedEarly.Load() {
+		t.Fatal("the attachment's upload started before its caption was sent")
+	}
+	if len(sender.sendCalls) != 2 || sender.sendCalls[0].body != "caption" {
+		t.Fatalf("sendCalls = %#v, want the caption, then the attachment", sender.sendCalls)
+	}
+}
+
 func (f *fakeFileSender) SetTyping(int, string, Typing) error     { return nil }
 func (f *fakeFileSender) MarkRetracted(int, string, string) error { return nil }
 func (f *fakeFileSender) PurgeMessage(int, string, string) error  { return nil }
@@ -329,8 +396,8 @@ func TestSendWithAttachmentAndReplySendsCaptionSeparately(t *testing.T) {
 		t.Fatal("upload started before the send command actually ran")
 	}
 
-	// The caption is sent synchronously, inline in sendCurrentInput, so it's
-	// already in history before the async attachment command even runs.
+	// The caption is echoed inline in sendCurrentInput, so it's already in
+	// history before the async attachment command even runs.
 	msgs := m.accounts[0].Messages[0]
 	if len(msgs) != 2 {
 		t.Fatalf("got %d messages after sendCurrentInput, want 2 (original + caption)", len(msgs))
@@ -345,11 +412,17 @@ func TestSendWithAttachmentAndReplySendsCaptionSeparately(t *testing.T) {
 	if caption.ReplyToID != "orig-id" {
 		t.Fatalf("caption message ReplyToID = %q, want %q", caption.ReplyToID, "orig-id")
 	}
-	if len(sender.sendCalls) != 1 || sender.sendCalls[0].body != "check this out" {
-		t.Fatalf("sendCalls = %#v, want exactly one Send call carrying the caption", sender.sendCalls)
-	}
 
-	result := collectComposedSendResult(t, sendCmd)
+	m, others, _ := settleSends(t, m, sendCmd)
+	if len(sender.sendCalls) == 0 || sender.sendCalls[0].body != "check this out" {
+		t.Fatalf("sendCalls = %#v, want the caption sent first", sender.sendCalls)
+	}
+	var result ComposedSendResultMsg
+	for _, msg := range others {
+		if r, ok := msg.(ComposedSendResultMsg); ok {
+			result = r
+		}
+	}
 	if sender.path != path {
 		t.Fatalf("uploaded path = %q, want %q", sender.path, path)
 	}
@@ -417,10 +490,17 @@ func TestMultiAttachmentSendSplitsIntoSeparateMessages(t *testing.T) {
 		t.Fatal("sendCurrentInput returned nil, want the async upload+send command")
 	}
 
-	// The caption is sent synchronously, inline in sendCurrentInput, ahead
-	// of either attachment's (async) upload+send.
-	if len(sender.sendCalls) != 1 {
-		t.Fatalf("got %d Send calls after sendCurrentInput, want 1 (the caption)", len(sender.sendCalls))
+	m, others, _ := settleSends(t, m, sendCmd)
+	var result ComposedSendResultMsg
+	for _, msg := range others {
+		if r, ok := msg.(ComposedSendResultMsg); ok {
+			result = r
+		}
+	}
+
+	// The caption goes out ahead of either attachment's upload+send.
+	if len(sender.sendCalls) == 0 {
+		t.Fatal("no Send calls")
 	}
 	caption := sender.sendCalls[0]
 	if caption.body != "check these out" {
@@ -430,7 +510,6 @@ func TestMultiAttachmentSendSplitsIntoSeparateMessages(t *testing.T) {
 		t.Fatalf("caption Send call OOBURLs = %v, want none", caption.opts.OOBURLs)
 	}
 
-	result := collectComposedSendResult(t, sendCmd)
 	if len(sender.sendCalls) != 3 {
 		t.Fatalf("got %d Send calls, want 3 (caption + one per staged attachment)", len(sender.sendCalls))
 	}
@@ -498,7 +577,7 @@ func TestAttachedSendQueuesWhenOffline(t *testing.T) {
 		t.Fatal("sendCurrentInput returned nil, want the async upload+send command")
 	}
 
-	// The caption was sent (and queued) synchronously, inline.
+	m, others, _ := settleSends(t, m, sendCmd)
 	if len(sender.sendCalls) != 1 || sender.sendCalls[0].body != "check these out" {
 		t.Fatalf("sendCalls = %#v, want exactly one queued caption Send call", sender.sendCalls)
 	}
@@ -507,7 +586,16 @@ func TestAttachedSendQueuesWhenOffline(t *testing.T) {
 		t.Fatalf("got %#v, want 1 Pending placeholder for the queued caption", captionMsgs)
 	}
 
-	result := collectComposedSendResult(t, sendCmd)
+	var result ComposedSendResultMsg
+	found := false
+	for _, msg := range others {
+		if r, ok := msg.(ComposedSendResultMsg); ok {
+			result, found = r, true
+		}
+	}
+	if !found {
+		t.Fatal("no ComposedSendResultMsg among the send command's results")
+	}
 	if !result.Queued {
 		t.Fatal("ComposedSendResultMsg.Queued = false, want true")
 	}

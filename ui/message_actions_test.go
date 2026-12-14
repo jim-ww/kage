@@ -127,7 +127,7 @@ func TestSendCurrentInputMarksQueuedPending(t *testing.T) {
 	m.chats.Select(0)
 	m.input.SetValue("hello")
 
-	m.sendCurrentInput()
+	m, _, _ = settleSends(t, m, m.sendCurrentInput())
 
 	msgs := m.currentMessages()
 	if len(msgs) != 1 {
@@ -245,7 +245,7 @@ func TestSendCurrentInputMarksRealFailure(t *testing.T) {
 	m.chats.Select(0)
 	m.input.SetValue("hello")
 
-	cmd := m.sendCurrentInput()
+	m, _, cmd := settleSends(t, m, m.sendCurrentInput())
 
 	msgs := m.currentMessages()
 	if len(msgs) != 1 {
@@ -297,7 +297,7 @@ func TestSendCurrentInputMarksLocalEchoEncrypted(t *testing.T) {
 			m.chats.Select(0)
 			m.input.SetValue("hello")
 
-			m.sendCurrentInput()
+			m, _, _ = settleSends(t, m, m.sendCurrentInput())
 
 			msgs := m.currentMessages()
 			if len(msgs) != 1 {
