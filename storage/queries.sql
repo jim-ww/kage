@@ -1023,6 +1023,26 @@ SELECT accountJID, rosterJID, body
 FROM chatDraft
 WHERE encrypted = TRUE;
 
+-- name: ListEncryptedOutboxBodies :many
+-- Every locally-encrypted queued or failed send, resealed alongside
+-- ListEncryptedMessageBodies by the storage-password change flow.
+SELECT id, body
+FROM outbox
+WHERE encrypted = TRUE;
+
+-- name: UpdateOutboxBodyByID :exec
+UPDATE outbox
+SET body = sqlc.arg(body), encrypted = sqlc.arg(encrypted)
+WHERE id = sqlc.arg(id);
+
+-- name: NewestEncryptedMessageBodies :many
+-- What the local storage password is checked against at startup.
+SELECT body
+FROM messages
+WHERE encrypted = TRUE
+ORDER BY id DESC
+LIMIT sqlc.arg(n);
+
 
 -- name: GetMessageSnippetByIDAttr :one
 -- Looks up the message a live/MAM reply's <reply/> element points at, so its

@@ -2,6 +2,7 @@ package main
 
 import (
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -24,6 +25,16 @@ var autoDownloadSlots = make(chan struct{}, 2)
 // autoDownloading is the attachments being fetched right now, so a message
 // seen twice (a live copy and its archived one) isn't fetched twice.
 var autoDownloading sync.Map
+
+// fromContacts is what of msgs, in the chat with peer, may be fetched
+// unasked: fetching a link tells its server our address and that we're
+// online, so a stranger's links wait for a click; our own are fine.
+func fromContacts(s *accountSession, peer string, msgs []ui.Message) []ui.Message {
+	if s.isContact(peer) {
+		return msgs
+	}
+	return slices.DeleteFunc(slices.Clone(msgs), func(m ui.Message) bool { return !m.IsMe })
+}
 
 // autoDownloadAttachments fetches the image and video attachments of
 // messages that just arrived in the chat peer - live, or caught up after

@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"testing"
@@ -39,6 +41,93 @@ func TestLoadLocalKeyDeterministicAcrossOpens(t *testing.T) {
 
 	if string(key1) != string(key2) {
 		t.Fatal("loadLocalKey derived a different key across opens with the same password")
+	}
+}
+
+// storeSealed stores body sealed under key the way where says: as a
+// "message", a "draft" or a queued send ("outbox").
+func storeSealed(t *testing.T, q *storage.Queries, key []byte, where, body string) {
+	t.Helper()
+	ctx := context.Background()
+	sealed, err := localstore.Seal(key, body)
+	if err != nil {
+		t.Fatalf("Seal: %v", err)
+	}
+	switch where {
+	case "message":
+		_, err = q.InsertMessage(ctx, storage.InsertMessageParams{
+			AccountJid: "me@example.com", Sent: true, Body: nullString(sealed), Encrypted: true,
+			StanzaType: "chat", RosterJid: nullString("bob@example.com"),
+		})
+	case "draft":
+		err = q.SetChatDraft(ctx, storage.SetChatDraftParams{
+			AccountJid: "me@example.com", RosterJid: "bob@example.com", Body: sealed, Encrypted: true,
+		})
+	case "outbox":
+		_, err = q.InsertOutboxEntry(ctx, storage.InsertOutboxEntryParams{
+			AccountJid: "me@example.com", LocalID: "local-1", ToAttr: "bob@example.com", Body: sealed, Encrypted: true,
+		})
+	}
+	if err != nil {
+		t.Fatalf("storing a sealed %s: %v", where, err)
+	}
+}
+
+func TestLoadLocalKeyRefusesAPasswordThatOpensNothing(t *testing.T) {
+	for _, where := range []string{"message", "draft", "outbox"} {
+		t.Run(where, func(t *testing.T) {
+			db, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			defer db.Close()
+			key, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q)
+			if err != nil {
+				t.Fatalf("loadLocalKey: %v", err)
+			}
+			storeSealed(t, q, key, where, "secret")
+
+			if _, err := loadLocalKey(config.StorageConfig{Password: "hunter3"}, false, q); !errors.Is(err, errWrongStoragePassword) {
+				t.Fatalf("loadLocalKey with the wrong password = %v, want errWrongStoragePassword", err)
+			}
+			if _, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q); err != nil {
+				t.Fatalf("loadLocalKey with the right password: %v", err)
+			}
+		})
+	}
+}
+
+func TestLoadLocalKeyTakesAnyOpeningSample(t *testing.T) {
+	db, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer db.Close()
+	key, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q)
+	if err != nil {
+		t.Fatalf("loadLocalKey: %v", err)
+	}
+	storeSealed(t, q, key, "message", "older, intact")
+	storeSealed(t, q, newTestKey(7), "message", "newest, under another key")
+
+	if _, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q); err != nil {
+		t.Fatalf("loadLocalKey: %v", err)
+	}
+}
+
+func TestLoadLocalKeyMintsNoSaltForAPasswordThatOpensNothing(t *testing.T) {
+	db, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer db.Close()
+	storeSealed(t, q, newTestKey(7), "message", "sealed under a salt that's gone")
+
+	if _, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q); !errors.Is(err, errWrongStoragePassword) {
+		t.Fatalf("loadLocalKey = %v, want errWrongStoragePassword", err)
+	}
+	if _, err := q.GetLocalKeySalt(context.Background()); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("GetLocalKeySalt = %v, want no salt stored", err)
 	}
 }
 
@@ -85,14 +174,16 @@ func TestSharedDBAccountIsolation(t *testing.T) {
 	bob := &accountSession{account: config.Account{JID: "bob@example.com"}, db: q, gpg: gpg.Encrypter{}, localKey: key}
 
 	const sharedContact = "shared@example.com"
-	aliceBody, aliceEncrypted := encryptForStorage(alice, "alice's message")
+	aliceBody, aliceEncrypted, aliceStored := encryptForStorage(alice, "alice's message")
+	aliceStored()
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: alice.account.JID, Sent: true, IDAttr: nullString("m1"),
 		Body: aliceBody, Encrypted: aliceEncrypted, StanzaType: "chat", RosterJid: nullString(sharedContact),
 	}); err != nil {
 		t.Fatalf("InsertMessage(alice): %v", err)
 	}
-	bobBody, bobEncrypted := encryptForStorage(bob, "bob's message")
+	bobBody, bobEncrypted, bobStored := encryptForStorage(bob, "bob's message")
+	bobStored()
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: bob.account.JID, Sent: true, IDAttr: nullString("m1"),
 		Body: bobBody, Encrypted: bobEncrypted, StanzaType: "chat", RosterJid: nullString(sharedContact),
@@ -124,7 +215,8 @@ func TestEncryptForStorageUsesAESNotGPG(t *testing.T) {
 	}
 	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}, localKey: key}
 
-	sealed, encrypted := encryptForStorage(s, "hello")
+	sealed, encrypted, stored := encryptForStorage(s, "hello")
+	stored()
 	if !sealed.Valid {
 		t.Fatal("encryptForStorage returned invalid")
 	}
@@ -166,7 +258,8 @@ func TestLoadLocalKeyNotConfiguredIsNotAnError(t *testing.T) {
 func TestEncryptForStorageNoKeyStoresPlaintext(t *testing.T) {
 	s := &accountSession{account: config.Account{JID: "me@example.com"}, gpg: gpg.Encrypter{}, localKey: nil}
 
-	body, encrypted := encryptForStorage(s, "plain hello")
+	body, encrypted, stored := encryptForStorage(s, "plain hello")
+	stored()
 	if encrypted {
 		t.Fatal("encryptForStorage returned encrypted=true with no key configured")
 	}
@@ -205,7 +298,8 @@ func TestLoadHistoryHandlesPlaintextAndEncryptedRows(t *testing.T) {
 		t.Fatalf("InsertMessage (plaintext): %v", err)
 	}
 	// A row written with encryption.
-	sealedBody, encrypted := encryptForStorage(s, "stored sealed")
+	sealedBody, encrypted, stored := encryptForStorage(s, "stored sealed")
+	stored()
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: s.account.JID, Sent: true, IDAttr: nullString("enc1"),
 		Body: sealedBody, Encrypted: encrypted,
@@ -367,7 +461,8 @@ func TestReadStoredBodyErrorsWithoutKey(t *testing.T) {
 		t.Fatalf("loadLocalKey: %v", err)
 	}
 	const chatAddr = "peer@example.com"
-	sealedBody, encrypted := encryptForStorage(keyed, "secret")
+	sealedBody, encrypted, stored := encryptForStorage(keyed, "secret")
+	stored()
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: keyed.account.JID, Sent: true, IDAttr: nullString("enc1"),
 		Body: sealedBody, Encrypted: encrypted, StanzaType: "chat", RosterJid: nullString(chatAddr),

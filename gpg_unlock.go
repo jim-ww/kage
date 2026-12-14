@@ -103,8 +103,10 @@ func retryGPGDecrypt(
 		if err != nil {
 			body = "[message could not be decrypted: " + err.Error() + "]"
 		}
-		sealed, encrypted := encryptForStorage(s, body)
-		if err := update(ctx, storage.UpdateMessageBodyByRowIDParams{ID: p.storeID, Body: sealed, Encrypted: encrypted}); err != nil {
+		sealed, encrypted, stored := encryptForStorage(s, body)
+		err = update(ctx, storage.UpdateMessageBodyByRowIDParams{ID: p.storeID, Body: sealed, Encrypted: encrypted})
+		stored()
+		if err != nil {
 			slog.Warn("storing decrypted gpg message", "jid", s.account.JID, "store_id", p.storeID, "err", err)
 			still, lastErr = append(still, p), err
 			continue

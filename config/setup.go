@@ -136,31 +136,18 @@ func SetAccountStatus(path, jid, status string) error {
 	})
 }
 
-// SetStoragePlaintextPassword sets (or updates) the [storage] password field
-// in the config file at path, preserving everything else — the plaintext
-// fallback used when the OS keyring is unavailable/disabled (see
-// SetStorageKeyringPassword for the keyring path). Clears PasswordCmd: the
-// two are mutually exclusive ways of resolving the same setting, and leaving
-// a stale password_cmd behind would silently shadow the password just set
-// (ResolveStoragePassword tries PasswordCmd before Password).
-func SetStoragePlaintextPassword(path, password string) error {
-	return updateConfigFile(path, func(cfg *Config) error {
-		cfg.Storage.Password = password
-		cfg.Storage.PasswordCmd = ""
-		return nil
-	})
+// StorageSettings is the [storage] table of the config file at path, as
+// written there.
+func StorageSettings(path string) (StorageConfig, error) {
+	cfg, err := loadOrEmpty(path)
+	return cfg.Storage, err
 }
 
-// ClearStoragePassword removes both storage.password and
-// storage.password_cmd from the config file at path — used when the local
-// storage password is changed to empty, i.e. local storage encryption is
-// being turned off. Since both fields are `omitempty`, zeroing them here
-// drops the keys from config.toml entirely on the next write rather than
-// leaving a `password: ""` behind.
-func ClearStoragePassword(path string) error {
+// SetStorageSettings writes s as the [storage] table of the config file at
+// path.
+func SetStorageSettings(path string, s StorageConfig) error {
 	return updateConfigFile(path, func(cfg *Config) error {
-		cfg.Storage.Password = ""
-		cfg.Storage.PasswordCmd = ""
+		cfg.Storage = s
 		return nil
 	})
 }

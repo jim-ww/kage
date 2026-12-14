@@ -434,24 +434,45 @@ func (a *adapter) ChatUnreadCounts(accountJID string) (map[string]int, error) {
 func (a *adapter) SaveDraft(accountJID, chatAddress, text string) error {
 	var err error
 	if text == "" {
+		if a.draftUnreadable(accountJID, chatAddress) {
+			// Every TUI shows it empty, so this "" isn't the user clearing it.
+			return nil
+		}
 		err = a.queries.DeleteChatDraft(context.Background(), storage.DeleteChatDraftParams{
 			AccountJid: accountJID,
 			RosterJid:  chatAddress,
 		})
 	} else {
-		body, encrypted := sealBody(a.localKey, text)
+		body, encrypted, stored := sealForStore(a.localKey, text)
 		err = a.queries.SetChatDraft(context.Background(), storage.SetChatDraftParams{
 			AccountJid: accountJID,
 			RosterJid:  chatAddress,
 			Body:       body,
 			Encrypted:  encrypted,
 		})
+		stored()
 	}
 	if err != nil {
 		return err
 	}
 	broadcast(a.srv, ui.ChatDraftMsg{AccountJID: accountJID, ChatAddress: chatAddress, Text: text})
 	return nil
+}
+
+// draftUnreadable reports whether chatAddress's stored draft is sealed under
+// a key this daemon doesn't have, as when the keyring didn't answer at start.
+func (a *adapter) draftUnreadable(accountJID, chatAddress string) bool {
+	rows, err := a.queries.ListChatDrafts(context.Background(), accountJID)
+	if err != nil {
+		return false
+	}
+	for _, r := range rows {
+		if r.Rosterjid == chatAddress {
+			_, err := openBody(a.localKey, r.Body, r.Encrypted)
+			return err != nil
+		}
+	}
+	return false
 }
 
 // omemoProtocolLabel matches ui.OmemoDevice.Protocol's "v1"/"v2" convention.
@@ -778,7 +799,9 @@ func (a *adapter) SetTyping(tuiClient ipc.ClientID, accountIdx int, to string, t
 	case ui.TypingPaused:
 		state = xmpp.ChatStatePaused
 	}
-	if err := s.sendChatState(context.Background(), client, to, state); err != nil {
+	ctx, cancel := requestContext()
+	defer cancel()
+	if err := s.sendChatState(ctx, client, to, state); err != nil {
 		return err
 	}
 	a.markTyping(tuiClient, accountIdx, to, typing == ui.TypingComposing)
@@ -841,7 +864,9 @@ func (a *adapter) RenameContact(accountIdx int, address, name string) error {
 	if err != nil {
 		return err
 	}
-	if err := client.SetRosterName(context.Background(), address, name); err != nil {
+	ctx, cancel := requestContext()
+	defer cancel()
+	if err := client.SetRosterName(ctx, address, name); err != nil {
 		return err
 	}
 
@@ -906,7 +931,9 @@ func (a *adapter) AnswerSubscription(accountIdx int, address string, allow bool)
 	if err != nil {
 		return err
 	}
-	return s.answerSubscription(context.Background(), a.srv, accountIdx, client, address, allow)
+	ctx, cancel := requestContext()
+	defer cancel()
+	return s.answerSubscription(ctx, a.srv, accountIdx, client, address, allow)
 }
 
 // ResubscribeContact re-sends a subscription
@@ -916,7 +943,9 @@ func (a *adapter) ResubscribeContact(accountIdx int, address string) error {
 	if err != nil {
 		return err
 	}
-	return client.ResubscribeContact(context.Background(), address)
+	ctx, cancel := requestContext()
+	defer cancel()
+	return client.ResubscribeContact(ctx, address)
 }
 
 // RemoveContact removes address from the roster and unsubscribes.
@@ -925,7 +954,8 @@ func (a *adapter) RemoveContact(accountIdx int, address string) error {
 	if err != nil {
 		return err
 	}
-	ctx := context.Background()
+	ctx, cancel := requestContext()
+	defer cancel()
 	if err := client.RemoveContact(ctx, address); err != nil {
 		return err
 	}
@@ -962,7 +992,18 @@ func (a *adapter) SetChatEncryption(accountIdx int, peerJID, mode string) error 
 }
 
 func (a *adapter) Send(accountIdx int, to, body string, opts ui.SendOptions) (string, error) {
-	return a.send(context.Background(), accountIdx, to, body, opts)
+	ctx, cancel := requestContext()
+	defer cancel()
+	return a.send(ctx, accountIdx, to, body, opts)
+}
+
+// requestTimeout bounds what a TUI's request waits on the network: mellium
+// waits for an IQ's answer until its context ends, so a server or peer that
+// never answers would hold the request, and the TUI, forever.
+const requestTimeout = 30 * time.Second
+
+func requestContext() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), requestTimeout)
 }
 
 // flushOutbox replays the sends queued while s was offline, oldest first,
@@ -1337,8 +1378,8 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 	if opts.ReplaceID != "" {
 		// A correction amends the original message in place; it isn't a new
 		// row in history.
-		sealedBody, encrypted := encryptForStorage(s, body)
-		if _, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
+		sealedBody, encrypted, stored := encryptForStorage(s, body)
+		_, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
 			AccountJid:   s.account.JID,
 			Body:         sealedBody,
 			Encrypted:    encrypted,
@@ -1348,7 +1389,9 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 			IDAttr:       nullString(opts.ReplaceID),
 			RosterJid:    nullString(to),
 			Sent:         true,
-		}); err != nil {
+		})
+		stored()
+		if err != nil {
 			slog.Warn("persisting correction", "err", err)
 		}
 		// For the other TUIs, as below.
@@ -1395,7 +1438,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		stanzaType = "groupchat"
 	}
 	sentAt := s.now()
-	sealedBody, encrypted := encryptForStorage(s, body)
+	sealedBody, encrypted, stored := encryptForStorage(s, body)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              true,
@@ -1413,6 +1456,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		ReplyQuotePreview: nullString(quotedPreview),
 		OobUrls:           joinOOBURLs(opts.OOBURLs),
 	})
+	stored()
 	if err != nil {
 		slog.Warn("persisting sent message", "err", err)
 	}

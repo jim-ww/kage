@@ -282,7 +282,8 @@ func (s *accountSession) markOutboxFailed(ctx context.Context, to, body string, 
 }
 
 func (s *accountSession) insertOutboxEntry(ctx context.Context, to, body string, opts ui.SendOptions, filePath string, failed bool, errText string) (storage.Outbox, error) {
-	sealedBody, encrypted := encryptForStorage(s, body)
+	sealedBody, encrypted, stored := encryptForStorage(s, body)
+	defer stored()
 	return s.db.InsertOutboxEntry(ctx, storage.InsertOutboxEntryParams{
 		AccountJid:       s.account.JID,
 		LocalID:          opts.LocalID,
@@ -566,6 +567,18 @@ func (s *accountSession) inRoster(bareJID string) bool {
 	}
 	_, ok := (*entries)[bareJID]
 	return ok
+}
+
+// isContact reports whether bareJID is a server roster item, one the user
+// added or accepted: a chat a stranger's message opened has a local entry
+// alone (see ensureChat), with no subscription.
+func (s *accountSession) isContact(bareJID string) bool {
+	entries := s.roster.Load()
+	if entries == nil {
+		return false
+	}
+	e, ok := (*entries)[bareJID]
+	return ok && e.Subs != ""
 }
 
 // ownResources is this account's other online devices' resources, known
@@ -1514,7 +1527,7 @@ func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int,
 				// Messages that arrived while offline count as unread, and
 				// are fetched as live ones are.
 				countUnread(ctx, srv, s, peerJID, newMsgs)
-				autoDownloadAttachments(srv, accountIdx, peerJID, newMsgs)
+				autoDownloadAttachments(srv, accountIdx, peerJID, fromContacts(s, peerJID, newMsgs))
 			}
 		}
 		// Resume from where the server says the page ended, not from the last
@@ -1800,9 +1813,9 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 	oobURLs = messageAttachments(oobURLs, body)
 	sent := bareJID(am.From) == ownBare
 	quotedAuthor, quotedPreview := resolveReplyQuote(ctx, s, peerJID, name, am.ReplyToID)
-	sealedBody, encrypted := encryptForStorage(s, body)
 
 	if am.ReplaceID != "" {
+		sealedBody, encrypted, stored := encryptForStorage(s, body)
 		n, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
 			AccountJid:   s.account.JID,
 			Body:         sealedBody,
@@ -1815,6 +1828,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			RosterJid:    nullString(peerJID),
 			Sent:         sent,
 		})
+		stored()
 		if err != nil {
 			slog.Warn("persisting mam correction", "peer", peerJID, "err", err)
 		}
@@ -1849,6 +1863,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 	if sentAt.IsZero() {
 		sentAt = s.now()
 	}
+	sealedBody, encrypted, stored := encryptForStorage(s, body)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              sent,
@@ -1869,6 +1884,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		ReplyQuotePreview: nullString(quotedPreview),
 		Unstyled:          am.Unstyled,
 	})
+	stored()
 	if err != nil {
 		if strings.Contains(err.Error(), "archiveID") {
 			// Already stored, and so is everything after it.

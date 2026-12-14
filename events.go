@@ -250,7 +250,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 	from := peer // chats are keyed by bare JID (roster entries); From with a resource never matches
 
 	if msgEv.ReplaceID != "" {
-		sealedBody, encrypted := encryptForStorage(s, body)
+		sealedBody, encrypted, stored := encryptForStorage(s, body)
 		n, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
 			AccountJid:   s.account.JID,
 			Body:         sealedBody,
@@ -263,6 +263,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			RosterJid:    nullString(from),
 			Sent:         msgEv.Outgoing,
 		})
+		stored()
 		if err != nil {
 			slog.Warn("persisting correction", "err", err)
 		}
@@ -316,7 +317,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 	if sentAt.IsZero() {
 		sentAt = s.now()
 	}
-	sealedBody, encrypted := encryptForStorage(s, body)
+	sealedBody, encrypted, stored := encryptForStorage(s, body)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              msgEv.Outgoing,
@@ -335,6 +336,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		OobUrls:           joinOOBURLs(oobURLs),
 		Unstyled:          msgEv.Unstyled,
 	})
+	stored()
 	if err != nil {
 		// Not broadcast without a stored row.
 		slog.Warn("persisting received message", "err", err)
@@ -372,7 +374,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		Message:    newMsg,
 	})
 	countUnread(ctx, srv, s, from, []ui.Message{newMsg})
-	autoDownloadAttachments(srv, accountIdx, from, []ui.Message{newMsg})
+	autoDownloadAttachments(srv, accountIdx, from, fromContacts(s, from, []ui.Message{newMsg}))
 
 	if shouldNotify(s.account.JID, from, decryptFailed, msgEv.Outgoing) {
 		daemon.Notify(s.rosterName(from), notifyPreview(body, oobURLs))

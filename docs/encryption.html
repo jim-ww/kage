@@ -91,7 +91,7 @@
 <p>Messages go as they are, readable by both servers. Some contacts' clients have no encryption at all; this is what's left for them.</p>
 
 <h2 id="storage">Your own copy</h2>
-<p>History is kept on your computer to show it without asking the server. It can be encrypted there too, under a password from <a href="config.html#storage.password_cmd"><code>storage.password_cmd</code></a>, <a href="config.html#storage.password"><code>storage.password</code></a> or your keyring; change it from your account's menu, under <em>Storage password</em>. Without a password, history is stored as is.</p>
+<p>History is kept on your computer to show it without asking the server. It can be encrypted there too, under a password from <a href="config.html#storage.password_cmd"><code>storage.password_cmd</code></a>, <a href="config.html#storage.password"><code>storage.password</code></a> or your keyring; change it from your account's menu, under <em>Storage password</em>. The new one goes to your keyring, or to <a href="config.html#storage.password"><code>storage.password</code></a> without one, and a <a href="config.html#storage.password_cmd"><code>storage.password_cmd</code></a> is removed, as it would still print the old one; a config.toml written by home-manager can't be changed this way. Without a password, history is stored as is.</p>
 
 </article>
 <nav class="pager"><a class="prev" href="messages.html"><span>Previous</span>Messages</a><a class="next" href="groups.html"><span>Next</span>Group chats</a>

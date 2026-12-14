@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -200,6 +201,9 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	start = time.Now()
 	conn, err := ipc.Dial(sockPath, client.handleEvent)
 	if err != nil {
+		if logPath, logErr := config.File("debug.log"); logErr == nil {
+			return fmt.Errorf("connecting to kage's background service: %w (why it isn't running is in %s)", err, logPath)
+		}
 		return fmt.Errorf("connecting to kage's background service: %w", err)
 	}
 	slog.Debug("runTUI: ipc.Dial done", "elapsed", time.Since(start))
@@ -405,13 +409,13 @@ func checkDaemonVersion(conn *ipc.Conn) (notice string, err error) {
 }
 
 // loadLocalKey resolves the local storage password (config.ResolveStoragePassword:
-// OS keyring, then password_cmd, then plaintext config) and derives the
+// password_cmd, then plaintext config, then OS keyring) and derives the
 // AES-256 key message bodies are sealed under at rest — one key, shared by
 // every account, never itself persisted anywhere. The salt is not secret;
 // it's stored in queries and generated once on first run. Returns a nil key
 // (not an error) when no password is configured at all — messages are then
-// stored in plain text; a configured-but-failing password_cmd is a real
-// error, since that's a broken setup rather than a deliberate choice.
+// stored in plain text; a configured-but-failing password_cmd, or a password
+// that opens nothing stored, is a real error.
 func loadLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.Queries) ([]byte, error) {
 	password, configured, err := config.ResolveStoragePassword(cfg, useKeyring)
 	if err != nil {
@@ -423,17 +427,70 @@ func loadLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.Qu
 
 	ctx := context.Background()
 	salt, err := queries.GetLocalKeySalt(ctx)
-	if err != nil {
+	newSalt := errors.Is(err, sql.ErrNoRows)
+	if newSalt {
 		salt, err = localstore.NewSalt()
-		if err != nil {
-			return nil, err
-		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading local storage salt: %w", err)
+	}
+
+	key := localstore.DeriveKey(password, salt)
+	if err := checkLocalKey(ctx, queries, key); err != nil {
+		return nil, err
+	}
+	if newSalt {
 		if err := queries.SetLocalKeySalt(ctx, salt); err != nil {
 			return nil, fmt.Errorf("persisting local storage salt: %w", err)
 		}
 	}
+	return key, nil
+}
 
-	return localstore.DeriveKey(password, salt), nil
+// errWrongStoragePassword is a storage password that opens none of what is
+// stored encrypted. Going on with it would store new messages under a key
+// the rest of the history isn't under.
+var errWrongStoragePassword = errors.New("the local storage password doesn't open the stored history: check storage.password, storage.password_cmd or the keyring")
+
+// localKeySamples is how many of the newest encrypted messages key is tried
+// on: any one opening is enough, so a damaged row doesn't lock the history.
+const localKeySamples = 8
+
+// checkLocalKey fails with errWrongStoragePassword unless key opens one of
+// the newest encrypted messages, drafts or queued sends, or there are none.
+func checkLocalKey(ctx context.Context, queries *storage.Queries, key []byte) error {
+	var sealed []string
+	msgs, err := queries.NewestEncryptedMessageBodies(ctx, localKeySamples)
+	if err != nil {
+		return fmt.Errorf("reading stored messages: %w", err)
+	}
+	for _, m := range msgs {
+		sealed = append(sealed, m.String)
+	}
+	drafts, err := queries.ListEncryptedChatDrafts(ctx)
+	if err != nil {
+		return fmt.Errorf("reading stored drafts: %w", err)
+	}
+	for _, d := range drafts {
+		sealed = append(sealed, d.Body)
+	}
+	queued, err := queries.ListEncryptedOutboxBodies(ctx)
+	if err != nil {
+		return fmt.Errorf("reading queued messages: %w", err)
+	}
+	for _, q := range queued {
+		sealed = append(sealed, q.Body)
+	}
+
+	if len(sealed) == 0 {
+		return nil
+	}
+	for _, s := range sealed {
+		if _, err := localstore.Open(key, s); err == nil {
+			return nil
+		}
+	}
+	return errWrongStoragePassword
 }
 
 // loadLocalAvatars seeds the avatar store from disk at startup, from two

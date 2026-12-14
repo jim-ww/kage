@@ -53,23 +53,38 @@ func openBody(localKey []byte, body string, encrypted bool) (string, error) {
 	return localstore.Open(localKey, body)
 }
 
-// encryptForStorage is sealBody for a message row's body.
-func encryptForStorage(s *accountSession, plaintext string) (body sql.NullString, encrypted bool) {
-	ct, encrypted := sealBody(s.localKey, plaintext)
-	return sql.NullString{String: ct, Valid: true}, encrypted
+// storageKeyGate is held for reading from sealing a body until it is
+// stored, and for writing by a storage password change: nothing sealed
+// under the old key may land after the rows are resealed under the new one.
+var storageKeyGate sync.RWMutex
+
+// sealForStore is sealBody holding storageKeyGate; stored releases it and
+// must be called once the body is written, or not, but never skipped.
+func sealForStore(localKey []byte, plaintext string) (body string, encrypted bool, stored func()) {
+	storageKeyGate.RLock()
+	body, encrypted = sealBody(localKey, plaintext)
+	return body, encrypted, storageKeyGate.RUnlock
+}
+
+// encryptForStorage is sealForStore for a message row's body.
+func encryptForStorage(s *accountSession, plaintext string) (body sql.NullString, encrypted bool, stored func()) {
+	ct, encrypted, stored := sealForStore(s.localKey, plaintext)
+	return sql.NullString{String: ct, Valid: true}, encrypted, stored
 }
 
 // loadDraft returns row's draft, sealing and storing a plaintext one when
 // there's a key, as readStoredBody does. One that can't be opened is "".
 func loadDraft(ctx context.Context, queries *storage.Queries, accountJID string, row storage.ListChatDraftsRow, localKey []byte) string {
 	if !row.Encrypted {
-		if ct, sealed := sealBody(localKey, row.Body); sealed {
+		ct, sealed, stored := sealForStore(localKey, row.Body)
+		if sealed {
 			if err := queries.SetChatDraft(ctx, storage.SetChatDraftParams{
 				AccountJid: accountJID, RosterJid: row.Rosterjid, Body: ct, Encrypted: true,
 			}); err != nil {
 				slog.Warn("encrypting stored draft", "err", err)
 			}
 		}
+		stored()
 		return row.Body
 	}
 	pt, err := openBody(localKey, row.Body, true)

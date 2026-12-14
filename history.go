@@ -26,8 +26,8 @@ const meReactorJID = "me"
 func readStoredBody(ctx context.Context, s *accountSession, chatAddr string, row storage.Message) (string, error) {
 	if !row.Encrypted {
 		if s.localKey != nil {
-			sealedBody, encrypted := encryptForStorage(s, row.Body.String)
-			if _, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
+			sealedBody, encrypted, stored := encryptForStorage(s, row.Body.String)
+			_, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
 				AccountJid:   s.account.JID,
 				Body:         sealedBody,
 				Encrypted:    encrypted,
@@ -38,7 +38,9 @@ func readStoredBody(ctx context.Context, s *accountSession, chatAddr string, row
 				IDAttr:       row.Idattr,
 				RosterJid:    nullString(chatAddr),
 				Sent:         row.Sent,
-			}); err != nil {
+			})
+			stored()
+			if err != nil {
 				slog.Warn("encrypting stored message", "err", err)
 			}
 		}

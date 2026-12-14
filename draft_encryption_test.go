@@ -48,6 +48,41 @@ func TestSaveDraftSealsUnderLocalKey(t *testing.T) {
 	}
 }
 
+// TestClearingADraftItCantReadKeepsIt: with no key (the keyring didn't
+// answer at start) a sealed draft shows empty, and the TUI saving that empty
+// box must not erase it; one it can read is cleared as asked.
+func TestClearingADraftItCantReadKeepsIt(t *testing.T) {
+	_, queries, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
+	if err != nil {
+		t.Fatalf("opening storage: %v", err)
+	}
+	key := newTestKey(1)
+	if err := (&adapter{queries: queries, localKey: key}).SaveDraft("me@example.com", "you@example.com", "sealed draft"); err != nil {
+		t.Fatalf("SaveDraft: %v", err)
+	}
+	drafts := func() int {
+		rows, err := queries.ListChatDrafts(context.Background(), "me@example.com")
+		if err != nil {
+			t.Fatalf("ListChatDrafts: %v", err)
+		}
+		return len(rows)
+	}
+
+	if err := (&adapter{queries: queries}).SaveDraft("me@example.com", "you@example.com", ""); err != nil {
+		t.Fatalf("SaveDraft without a key: %v", err)
+	}
+	if drafts() != 1 {
+		t.Fatal("an empty box erased a draft it couldn't show")
+	}
+
+	if err := (&adapter{queries: queries, localKey: key}).SaveDraft("me@example.com", "you@example.com", ""); err != nil {
+		t.Fatalf("SaveDraft with the key: %v", err)
+	}
+	if drafts() != 0 {
+		t.Fatal("clearing a readable draft kept it")
+	}
+}
+
 // TestAdapterSaveDraftNoLocalKeyStoresPlaintext checks the no-storage-password
 // case: SaveDraft falls back to storing the body as-is.
 func TestAdapterSaveDraftNoLocalKeyStoresPlaintext(t *testing.T) {

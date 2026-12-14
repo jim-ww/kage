@@ -44,7 +44,8 @@ func seedAccountHistory(t *testing.T, jid string, contacts, msgsPerChat int) (*a
 			t.Fatalf("UpsertRoster: %v", err)
 		}
 		for i := range msgsPerChat {
-			body, encrypted := encryptForStorage(sess, fmt.Sprintf("message %d in chat %d, long enough to be representative of a real chat line", i, c))
+			body, encrypted, stored := encryptForStorage(sess, fmt.Sprintf("message %d in chat %d, long enough to be representative of a real chat line", i, c))
+			stored()
 			if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 				AccountJid: jid, Sent: i%2 == 0,
 				IDAttr: nullString(fmt.Sprintf("m-%03d-%04d", c, i)),

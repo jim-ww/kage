@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -13,34 +14,23 @@ import (
 	"github.com/jim-ww/kage/storage"
 )
 
-// ChangeStoragePassword re-encrypts
-// every locally-encrypted message body and draft under a new password,
-// derived from a freshly generated salt, then persists the new password
-// (keyring if configured, else plaintext in config.toml). An empty
-// newPassword instead turns local storage encryption *off*: every row gets
-// decrypted under the current key and written back as plaintext, and any
-// stored password (keyring and/or config.toml) is cleared rather than set.
-// The ui layer is expected to have already confirmed this with the user —
-// see ui/storage_password.go's confirmDisableStorageEncryption flow.
+// ChangeStoragePassword re-encrypts every locally-encrypted message body,
+// draft and queued send under a new password, derived from a freshly
+// generated salt, and saves the new password where the next launch reads
+// it. An empty newPassword instead turns local storage encryption off: every
+// row is decrypted and written back as plaintext, and the stored password is
+// cleared. The ui layer confirms that with the user first (see
+// ui/storage_password.go's confirmDisableStorageEncryption flow).
 //
-// Safety: the whole re-encryption (every row, plus the new salt) happens
-// inside a single sqlite transaction — either every row ends up sealed under
-// the new key and the new salt is committed together, or (on any error, mid-
-// batch) nothing at all changes and the old password/salt are still valid.
-// The new password is only written to keyring/config *after* that commit
-// succeeds, so a crash or error can never leave the database re-encrypted
-// under a password that was never actually saved anywhere. If persisting the
-// new password itself fails (keyring and config.toml write both fail, which
-// would be unusual), the error says so explicitly rather than silently
-// leaving the database unreadable on next launch.
+// The rows, the new salt and the saved password change together or not at
+// all: the password is saved inside the re-encryption's transaction, before
+// its commit, and put back as it was if the commit fails.
 //
-// The running daemon (and every already-connected account session) still
-// holds the *old* key in memory for the rest of this process's life —
-// rather than hot-swap it live everywhere mid-session, this exits the
-// daemon process shortly after returning success, so the next launch reads
-// the new password/salt from scratch. main.go's TUI client already handles
-// a dropped daemon connection with a "please restart kage" message, so this
-// reuses that existing path instead of adding a second one.
+// Every session keeps the old key in memory, so once the rows are resealed
+// the daemon exits, and the next launch derives the new key. Until then
+// storageKeyGate stays locked: anything sealed now would be under the old key.
+// The TUI already handles a dropped daemon connection with a "please restart
+// kage" message.
 func (a *adapter) ChangeStoragePassword(newPassword string) error {
 	if a.db == nil || a.queries == nil {
 		return fmt.Errorf("storage isn't available")
@@ -57,41 +47,35 @@ func (a *adapter) ChangeStoragePassword(newPassword string) error {
 		newKey = localstore.DeriveKey(newPassword, newSalt)
 	}
 
-	if err := rotateStorageKey(ctx, a.db, a.queries, a.localKey, newKey, newSalt); err != nil {
-		return fmt.Errorf("re-encrypting local storage: %w", err)
+	storageKeyGate.Lock()
+	save := func() (func() error, error) {
+		return persistStoragePassword(a.cfgPath, a.useKeyring, newPassword)
 	}
-
-	if err := persistStoragePassword(a.cfgPath, a.useKeyring, newPassword); err != nil {
-		// The database has already committed under newKey at this point -
-		// this isn't a "nothing happened" failure, it's "re-encrypted but
-		// nobody knows the password now", which is far worse than a normal
-		// error. Say so explicitly.
-		return fmt.Errorf("storage was re-encrypted successfully, but SAVING the new password failed (%w) - "+
-			"set storage.password (or storage.password_cmd) in config.toml to your new password manually, "+
-			"or the database will be unreadable on next launch", err)
+	if err := rotateStorageKey(ctx, a.db, a.queries, a.localKey, newKey, newSalt, save); err != nil {
+		storageKeyGate.Unlock()
+		return err
 	}
 
 	slog.Warn("local storage password changed; shutting down so the next launch uses it")
 	go func() {
-		// Give the RPC response carrying this success back to the TUI a
-		// moment to actually reach the client before the socket drops out
-		// from under it.
+		// Lets the reply carrying this success reach the TUI before the
+		// socket drops.
 		time.Sleep(500 * time.Millisecond)
 		a.db.Close()
-		os.Exit(0)
+		exitProcess(0)
 	}()
 	return nil
 }
 
-// rotateStorageKey does the actual decrypt-under-old/reseal-under-new sweep
-// across every encrypted messages/chatDraft row plus the new salt, all
-// inside one transaction — see ChangeStoragePassword's doc comment for the
-// safety rationale. A nil newKey means "turn encryption off": rows are
-// decrypted and written back as plaintext with encrypted=false instead of
-// being resealed, and the salt (now unused) is left as-is rather than
-// cleared, since it stops being read the moment loadLocalKey sees no
-// password configured.
-func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries, oldKey, newKey, newSalt []byte) error {
+var exitProcess = os.Exit
+
+// rotateStorageKey reseals every encrypted messages, chatDraft and outbox row
+// from oldKey under newKey, and stores newSalt, in one transaction. A nil
+// newKey turns encryption off: rows are written back as plaintext, and the
+// salt, no longer read, is left as it is. save stores the new password; it
+// runs before the commit, which a failed save prevents, and its undo runs if
+// the commit fails.
+func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries, oldKey, newKey, newSalt []byte, save func() (undo func() error, err error)) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("beginning transaction: %w", err)
@@ -99,28 +83,27 @@ func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries,
 	defer tx.Rollback() //nolint:errcheck // no-op once Commit has succeeded
 
 	qtx := queries.WithTx(tx)
-	toPlaintext := newKey == nil
+	reseal := func(sealed string) (string, error) {
+		pt, err := localstore.Open(oldKey, sealed)
+		if err != nil || newKey == nil {
+			return pt, err
+		}
+		return localstore.Seal(newKey, pt)
+	}
 
 	msgs, err := qtx.ListEncryptedMessageBodies(ctx)
 	if err != nil {
 		return fmt.Errorf("listing encrypted messages: %w", err)
 	}
 	for _, m := range msgs {
-		pt, err := localstore.Open(oldKey, m.Body.String)
+		body, err := reseal(m.Body.String)
 		if err != nil {
-			return fmt.Errorf("decrypting message %d under the current password: %w", m.ID, err)
-		}
-		ct := pt
-		if !toPlaintext {
-			ct, err = localstore.Seal(newKey, pt)
-			if err != nil {
-				return fmt.Errorf("re-encrypting message %d: %w", m.ID, err)
-			}
+			return fmt.Errorf("re-encrypting message %d: %w", m.ID, err)
 		}
 		if err := qtx.UpdateMessageBodyByRowID(ctx, storage.UpdateMessageBodyByRowIDParams{
 			ID:        m.ID,
-			Body:      sql.NullString{String: ct, Valid: true},
-			Encrypted: !toPlaintext,
+			Body:      sql.NullString{String: body, Valid: true},
+			Encrypted: newKey != nil,
 		}); err != nil {
 			return fmt.Errorf("saving re-encrypted message %d: %w", m.ID, err)
 		}
@@ -131,62 +114,108 @@ func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries,
 		return fmt.Errorf("listing encrypted drafts: %w", err)
 	}
 	for _, d := range drafts {
-		pt, err := localstore.Open(oldKey, d.Body)
+		body, err := reseal(d.Body)
 		if err != nil {
-			return fmt.Errorf("decrypting draft for %s under the current password: %w", d.Rosterjid, err)
-		}
-		ct := pt
-		if !toPlaintext {
-			ct, err = localstore.Seal(newKey, pt)
-			if err != nil {
-				return fmt.Errorf("re-encrypting draft for %s: %w", d.Rosterjid, err)
-			}
+			return fmt.Errorf("re-encrypting the draft for %s: %w", d.Rosterjid, err)
 		}
 		if err := qtx.SetChatDraft(ctx, storage.SetChatDraftParams{
 			AccountJid: d.Accountjid,
 			RosterJid:  d.Rosterjid,
-			Body:       ct,
-			Encrypted:  !toPlaintext,
+			Body:       body,
+			Encrypted:  newKey != nil,
 		}); err != nil {
-			return fmt.Errorf("saving re-encrypted draft for %s: %w", d.Rosterjid, err)
+			return fmt.Errorf("saving the re-encrypted draft for %s: %w", d.Rosterjid, err)
 		}
 	}
 
-	if !toPlaintext {
+	queued, err := qtx.ListEncryptedOutboxBodies(ctx)
+	if err != nil {
+		return fmt.Errorf("listing encrypted queued messages: %w", err)
+	}
+	for _, q := range queued {
+		body, err := reseal(q.Body)
+		if err != nil {
+			return fmt.Errorf("re-encrypting queued message %d: %w", q.ID, err)
+		}
+		if err := qtx.UpdateOutboxBodyByID(ctx, storage.UpdateOutboxBodyByIDParams{
+			ID:        q.ID,
+			Body:      body,
+			Encrypted: newKey != nil,
+		}); err != nil {
+			return fmt.Errorf("saving re-encrypted queued message %d: %w", q.ID, err)
+		}
+	}
+
+	if newKey != nil {
 		if err := qtx.SetLocalKeySalt(ctx, newSalt); err != nil {
 			return fmt.Errorf("saving new salt: %w", err)
 		}
 	}
 
+	undo, err := save()
+	if err != nil {
+		return fmt.Errorf("saving the new password, nothing changed: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("committing: %w", err)
+		if undoErr := undo(); undoErr != nil {
+			return fmt.Errorf("committing (%w), and putting the old password back failed (%v): the old password still opens the history, set it in config.toml", err, undoErr)
+		}
+		return fmt.Errorf("committing, nothing changed: %w", err)
 	}
 	return nil
 }
 
-// persistStoragePassword saves password wherever ResolveStoragePassword will
-// next look for it: the OS keyring if useKeyring is on, otherwise plaintext
-// in config.toml — same precedence ResolveStoragePassword reads back with.
-// A keyring failure (no Secret Service running, etc.) falls back to the
-// plaintext config write rather than erroring outright, same tolerance
-// Account.ResolvePassword already extends elsewhere in this codebase. An
-// empty password clears both locations instead of writing an empty value to
-// either, so config.toml ends up with no storage.password/password_cmd keys
-// at all rather than a stray `password: ""`.
-func persistStoragePassword(cfgPath string, useKeyring bool, password string) error {
-	if password == "" {
-		if useKeyring {
-			// Best-effort, like the keyring write path below: a missing
-			// Secret Service shouldn't block clearing config.toml.
-			_ = config.ClearStorageKeyringPassword()
+// persistStoragePassword saves password where ResolveStoragePassword reads
+// it next: the OS keyring if useKeyring is on and it works, else
+// config.toml's storage.password. Whatever config.toml set before is cleared,
+// since it is read before the keyring. An empty password clears it
+// everywhere. undo puts back what was there.
+func persistStoragePassword(cfgPath string, useKeyring bool, password string) (undo func() error, err error) {
+	before, err := config.StorageSettings(cfgPath)
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w", cfgPath, err)
+	}
+	var keyringBefore string
+	var keyringHad, keyringChanged, configChanged bool
+	if useKeyring {
+		// Unreadable is as good as absent: ResolveStoragePassword won't
+		// read it either.
+		keyringBefore, keyringHad, _ = config.StorageKeyringPassword()
+	}
+	undo = func() error {
+		var errs []error
+		if keyringChanged {
+			if keyringHad {
+				errs = append(errs, config.SetStorageKeyringPassword(keyringBefore))
+			} else {
+				errs = append(errs, config.ClearStorageKeyringPassword())
+			}
 		}
-		return config.ClearStoragePassword(cfgPath)
+		if configChanged {
+			errs = append(errs, config.SetStorageSettings(cfgPath, before))
+		}
+		return errors.Join(errs...)
 	}
 
-	if useKeyring {
-		if err := config.SetStorageKeyringPassword(password); err == nil {
-			return nil
+	var after config.StorageConfig
+	switch {
+	case password == "":
+		if keyringHad {
+			if err := config.ClearStorageKeyringPassword(); err != nil {
+				return nil, fmt.Errorf("removing the password from the keyring: %w", err)
+			}
+			keyringChanged = true
 		}
+	case useKeyring && config.SetStorageKeyringPassword(password) == nil:
+		keyringChanged = true
+	default:
+		after.Password = password
 	}
-	return config.SetStoragePlaintextPassword(cfgPath, password)
+	if after != before {
+		if err := config.SetStorageSettings(cfgPath, after); err != nil {
+			return nil, errors.Join(fmt.Errorf("writing %s: %w", cfgPath, err), undo())
+		}
+		configChanged = true
+	}
+	return undo, nil
 }

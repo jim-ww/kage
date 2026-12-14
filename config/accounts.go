@@ -112,6 +112,19 @@ func SetStorageKeyringPassword(password string) error {
 	return keyring.Set(keyringService, storageKeyringAccount, password)
 }
 
+// StorageKeyringPassword is the local-storage password in the OS keyring;
+// found is false when there is none.
+func StorageKeyringPassword() (password string, found bool, err error) {
+	password, err = keyring.Get(keyringService, storageKeyringAccount)
+	if errors.Is(err, keyring.ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return password, true, nil
+}
+
 // ClearStorageKeyringPassword removes the local-storage password from the OS
 // keyring, if any is set there. A "not found" error is treated as success —
 // the end state (nothing in the keyring) is the same either way.

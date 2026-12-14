@@ -2107,6 +2107,42 @@ func (q *Queries) ListEncryptedMessageBodies(ctx context.Context) ([]ListEncrypt
 	return items, nil
 }
 
+const listEncryptedOutboxBodies = `-- name: ListEncryptedOutboxBodies :many
+SELECT id, body
+FROM outbox
+WHERE encrypted = TRUE
+`
+
+type ListEncryptedOutboxBodiesRow struct {
+	ID   int64  `db:"id"`
+	Body string `db:"body"`
+}
+
+// Every locally-encrypted queued or failed send, resealed alongside
+// ListEncryptedMessageBodies by the storage-password change flow.
+func (q *Queries) ListEncryptedOutboxBodies(ctx context.Context) ([]ListEncryptedOutboxBodiesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEncryptedOutboxBodies)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEncryptedOutboxBodiesRow
+	for rows.Next() {
+		var i ListEncryptedOutboxBodiesRow
+		if err := rows.Scan(&i.ID, &i.Body); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMamSyncCursors = `-- name: ListMamSyncCursors :many
 SELECT rosterJID, archiveID, lastSentAt
 FROM mamSyncCursor
@@ -3129,6 +3165,38 @@ func (q *Queries) MessagePurgedByIDAttr(ctx context.Context, arg MessagePurgedBy
 	return exists, err
 }
 
+const newestEncryptedMessageBodies = `-- name: NewestEncryptedMessageBodies :many
+SELECT body
+FROM messages
+WHERE encrypted = TRUE
+ORDER BY id DESC
+LIMIT ?1
+`
+
+// What the local storage password is checked against at startup.
+func (q *Queries) NewestEncryptedMessageBodies(ctx context.Context, n int64) ([]sql.NullString, error) {
+	rows, err := q.db.QueryContext(ctx, newestEncryptedMessageBodies, n)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []sql.NullString
+	for rows.Next() {
+		var body sql.NullString
+		if err := rows.Scan(&body); err != nil {
+			return nil, err
+		}
+		items = append(items, body)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const noteReactionSet = `-- name: NoteReactionSet :execrows
 INSERT INTO messageReactors (accountJID, rosterJID, idAttr, fromJID, sentAt)
 VALUES (?1, ?2, ?3, ?4, ?5)
@@ -3657,6 +3725,23 @@ type UpdateMessageBodyByRowIDParams struct {
 
 func (q *Queries) UpdateMessageBodyByRowID(ctx context.Context, arg UpdateMessageBodyByRowIDParams) error {
 	_, err := q.db.ExecContext(ctx, updateMessageBodyByRowID, arg.Body, arg.Encrypted, arg.ID)
+	return err
+}
+
+const updateOutboxBodyByID = `-- name: UpdateOutboxBodyByID :exec
+UPDATE outbox
+SET body = ?1, encrypted = ?2
+WHERE id = ?3
+`
+
+type UpdateOutboxBodyByIDParams struct {
+	Body      string `db:"body"`
+	Encrypted bool   `db:"encrypted"`
+	ID        int64  `db:"id"`
+}
+
+func (q *Queries) UpdateOutboxBodyByID(ctx context.Context, arg UpdateOutboxBodyByIDParams) error {
+	_, err := q.db.ExecContext(ctx, updateOutboxBodyByID, arg.Body, arg.Encrypted, arg.ID)
 	return err
 }
 
