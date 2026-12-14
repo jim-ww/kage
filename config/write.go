@@ -57,6 +57,11 @@ func updateStateFile(path string, mutate func(*State) error) error {
 // accounts included — as gone, with nothing to distinguish that from a user
 // who really did remove them.
 func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	// A config.toml linked from a dotfiles repository stays a link: the
+	// file it points at is what's rewritten.
+	if target, err := filepath.EvalSymlinks(path); err == nil {
+		path = target
+	}
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("creating %s: %w", dir, err)
