@@ -174,6 +174,52 @@ func TestRotateStorageKeyReencryptsAllRows(t *testing.T) {
 	}
 }
 
+// Links and quotes still in the clear beside a sealed body, as releases before
+// sealing them left messages and queued sends, end up sealed under the new key.
+func TestRotateStorageKeySealsLinksAndQuotesNotYetSealed(t *testing.T) {
+	db, q := openTestDB(t)
+	ctx := context.Background()
+	oldKey, newKey := newTestKey(1), newTestKey(99)
+	const link, quote = "https://upload.example.com/f/cat.jpg", "the quoted line"
+
+	body, err := localstore.Seal(oldKey, "a cat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
+		AccountJid: "me@example.com", IDAttr: nullString("m1"), Body: nullString(body), Encrypted: true,
+		OobUrls: nullString(link), ReplyQuotePreview: nullString(quote),
+		StanzaType: "chat", RosterJid: nullString("bob@example.com"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.InsertOutboxEntry(ctx, storage.InsertOutboxEntryParams{
+		AccountJid: "me@example.com", LocalID: "l1", ToAttr: "bob@example.com", Body: body, Encrypted: true,
+		OobUrls: nullString(link), QuotedBody: nullString(quote),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := rotateStorageKey(ctx, db, q, oldKey, newKey, []byte("0123456789abcdef"), noSave); err != nil {
+		t.Fatalf("rotateStorageKey: %v", err)
+	}
+
+	for _, query := range []string{
+		"SELECT oobURLs, replyQuotePreview FROM messages",
+		"SELECT oobURLs, quotedBody FROM outbox",
+	} {
+		var gotLink, gotQuote string
+		if err := db.QueryRow(query).Scan(&gotLink, &gotQuote); err != nil {
+			t.Fatal(err)
+		}
+		for stored, want := range map[string]string{gotLink: link, gotQuote: quote} {
+			if got, err := localstore.Open(newKey, stored); err != nil || got != want {
+				t.Errorf("%s: %q opens under the new key to %q (%v), want %q", query, stored, got, err, want)
+			}
+		}
+	}
+}
+
 // TestRotateStorageKeyRollsBackOnFailure checks the atomicity guarantee: if
 // any row fails to decrypt partway through the sweep (e.g. a corrupt row, or
 // the wrong "old" key), the whole transaction rolls back — nothing is left
