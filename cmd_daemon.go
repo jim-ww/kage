@@ -123,6 +123,9 @@ func runDaemonProcess(cfgPath string, debug bool, debugXML bool) error {
 		historyPageSize = cfg.HistoryPageSize
 	}
 	ui.AttachmentsDir = cfg.AttachmentsDir
+	if err := ui.TightenAttachmentCache(); err != nil {
+		slog.Warn("restricting attachment cache permissions", "err", err)
+	}
 	keepEntityCaps()
 	if err := daemon.Run(cfg, newBackend()); err != nil {
 		fmt.Fprintln(os.Stderr, err)

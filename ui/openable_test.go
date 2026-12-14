@@ -316,3 +316,91 @@ func TestOpensViaDownload(t *testing.T) {
 		}
 	}
 }
+
+// A cache left by a release that created it 0755/0644 ends up the user's
+// alone; what a symlink in it points at keeps its mode.
+func TestTightenAttachmentCache(t *testing.T) {
+	base := t.TempDir()
+	AttachmentsDir = filepath.Join(base, "attachments")
+	t.Cleanup(func() { AttachmentsDir = "" })
+
+	chat := filepath.Join(AttachmentsDir, "alice_example.com")
+	file := filepath.Join(chat, "photo.jpg")
+	outside := filepath.Join(base, "shared.txt")
+	for _, dir := range []string{AttachmentsDir, chat} {
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range []string{file, outside} {
+		if err := os.WriteFile(f, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(outside, filepath.Join(chat, "link")); err != nil {
+		t.Fatal(err)
+	}
+	// WriteFile and Mkdir are subject to the umask; the test needs the exact modes.
+	for path, mode := range map[string]os.FileMode{AttachmentsDir: 0o755, chat: 0o755, file: 0o644, outside: 0o644} {
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := TightenAttachmentCache(); err != nil {
+		t.Fatalf("TightenAttachmentCache: %v", err)
+	}
+
+	for path, want := range map[string]os.FileMode{AttachmentsDir: 0o700, chat: 0o700, file: 0o600, outside: 0o644} {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != want {
+			t.Errorf("%s: mode %o, want %o", path, got, want)
+		}
+	}
+}
+
+func TestTightenAttachmentCacheBehindSymlink(t *testing.T) {
+	base := t.TempDir()
+	target := filepath.Join(base, "elsewhere")
+	file := filepath.Join(target, "photo.jpg")
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(file, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	AttachmentsDir = filepath.Join(base, "attachments")
+	t.Cleanup(func() { AttachmentsDir = "" })
+	if err := os.Symlink(target, AttachmentsDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := TightenAttachmentCache(); err != nil {
+		t.Fatalf("TightenAttachmentCache: %v", err)
+	}
+
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Errorf("file behind a symlinked cache root: mode %o, want 600", got)
+	}
+}
+
+func TestTightenAttachmentCacheWithoutCache(t *testing.T) {
+	AttachmentsDir = filepath.Join(t.TempDir(), "never-created")
+	t.Cleanup(func() { AttachmentsDir = "" })
+	if err := TightenAttachmentCache(); err != nil {
+		t.Fatalf("TightenAttachmentCache on a missing cache: %v", err)
+	}
+	if _, err := os.Stat(AttachmentsDir); !os.IsNotExist(err) {
+		t.Fatalf("missing cache was created (stat err %v)", err)
+	}
+}

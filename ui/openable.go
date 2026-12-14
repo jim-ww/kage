@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -192,6 +194,48 @@ func attachmentRoot() (string, error) {
 		return "", fmt.Errorf("finding cache directory: %w", err)
 	}
 	return filepath.Join(base, "kage", "attachments"), nil
+}
+
+// TightenAttachmentCache takes group and other access off everything in the
+// attachments cache, whatever mode it was first created with: it holds
+// decrypted end-to-end encrypted files. Symlinks and a missing cache are left alone.
+func TightenAttachmentCache() error {
+	root, err := attachmentRoot()
+	if err != nil {
+		return err
+	}
+	// WalkDir does not descend into a root that is itself a symlink.
+	root, err = filepath.EvalSymlinks(root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err == nil {
+			err = tightenEntry(path, d)
+		}
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // a download moved into place mid-walk
+		}
+		return err
+	})
+}
+
+func tightenEntry(path string, d fs.DirEntry) error {
+	if d.Type()&fs.ModeSymlink != 0 {
+		return nil
+	}
+	info, err := d.Info()
+	if err != nil {
+		return err
+	}
+	perm := info.Mode().Perm()
+	if perm&0o077 == 0 {
+		return nil
+	}
+	return os.Chmod(path, perm&^0o077)
 }
 
 // isAttachmentDownloaded reports whether target already has a local copy —
