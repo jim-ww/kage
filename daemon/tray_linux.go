@@ -108,13 +108,6 @@ func Run(cfg config.Config, backend Backend) error {
 			cancel()
 			systray.Quit()
 		}()
-		// LMB opens a new kage TUI, like any other messenger's tray icon;
-		// RMB still opens the menu above (SetOnSecondaryTapped, unused —
-		// that's systray's default behavior for the context menu).
-		systray.SetOnTapped(func() {
-			launchTerminal(cfg.TerminalCmd)
-		})
-
 		backend.Start(ctx, cfg)
 	}
 	onExit := func() {
@@ -122,6 +115,11 @@ func Run(cfg config.Config, backend Backend) error {
 		log.Println("kage background service: exiting")
 	}
 
+	// Set before Run: systray derives ItemIsMenu from it once, concurrently
+	// with onReady, and if it is unset then hosts open the menu on LMB.
+	systray.SetOnTapped(func() {
+		launchTerminal(cfg.TerminalCmd)
+	})
 	systray.Run(onReady, onExit)
 	return nil
 }
