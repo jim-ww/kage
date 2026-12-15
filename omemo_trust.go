@@ -99,7 +99,7 @@ func (a *adapter) PeerDevices(accountIdx int, jid string) (ui.PeerDevicesMsg, er
 		if err != nil {
 			return ui.PeerDevicesMsg{}, fmt.Errorf("listing %s's omemo-%s devices: %w", jid, p.name, err)
 		}
-		store := kageomemo.NewStore(s.db, s.account.JID, p.protocol)
+		store := s.omemoStore(p.protocol)
 		fetch := client.FetchOmemoBundle
 		if p.protocol == omemolib.ProtocolV1 {
 			fetch = client.FetchOmemoBundleV1
@@ -182,7 +182,7 @@ func (a *adapter) SetDeviceTrust(accountIdx int, jid string, d ui.OmemoDevice, t
 		protocol = omemolib.ProtocolV1
 	}
 	ctx := context.Background()
-	store := kageomemo.NewStore(s.db, s.account.JID, protocol)
+	store := s.omemoStore(protocol)
 	dev := omemolib.Device{JID: jid, ID: omemolib.DeviceID(d.ID)}
 	stored, ok, err := store.RemoteIdentityKey(ctx, dev)
 	switch {

@@ -49,6 +49,10 @@ SELECT EXISTS (
 	SELECT 1 FROM messages WHERE keyGen > 0
 	UNION ALL SELECT 1 FROM outbox WHERE keyGen > 0
 	UNION ALL SELECT 1 FROM chatDraft WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM omemoIdentity WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM omemoSignedPreKey WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM omemoPreKey WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM omemoSession WHERE keyGen > 0
 )
 `
 
@@ -101,7 +105,7 @@ func (q *Queries) ClearOmemoOptOut(ctx context.Context, arg ClearOmemoOptOutPara
 const consumeOmemoPreKey = `-- name: ConsumeOmemoPreKey :one
 DELETE FROM omemoPreKey
 WHERE accountJID = ?1 AND protocol = ?2 AND id = ?3
-RETURNING id, public, private
+RETURNING id, public, private, keyGen
 `
 
 type ConsumeOmemoPreKeyParams struct {
@@ -114,12 +118,18 @@ type ConsumeOmemoPreKeyRow struct {
 	ID      int64  `db:"id"`
 	Public  []byte `db:"public"`
 	Private []byte `db:"private"`
+	Keygen  int64  `db:"keygen"`
 }
 
 func (q *Queries) ConsumeOmemoPreKey(ctx context.Context, arg ConsumeOmemoPreKeyParams) (ConsumeOmemoPreKeyRow, error) {
 	row := q.db.QueryRowContext(ctx, consumeOmemoPreKey, arg.AccountJid, arg.Protocol, arg.ID)
 	var i ConsumeOmemoPreKeyRow
-	err := row.Scan(&i.ID, &i.Public, &i.Private)
+	err := row.Scan(
+		&i.ID,
+		&i.Public,
+		&i.Private,
+		&i.Keygen,
+	)
 	return i, err
 }
 
@@ -279,11 +289,16 @@ SELECT CAST((SELECT count(*) FROM messages m
 		WHERE m.keyGen != ?1
 			AND (m.body IS NOT NULL OR m.oobURLs IS NOT NULL OR m.replyQuotePreview IS NOT NULL))
 	+ (SELECT count(*) FROM outbox o WHERE o.keyGen != ?1)
-	+ (SELECT count(*) FROM chatDraft d WHERE d.keyGen != ?1) AS INTEGER) AS n
+	+ (SELECT count(*) FROM chatDraft d WHERE d.keyGen != ?1)
+	+ (SELECT count(*) FROM omemoIdentity i WHERE i.keyGen != ?1)
+	+ (SELECT count(*) FROM omemoSignedPreKey s WHERE s.keyGen != ?1)
+	+ (SELECT count(*) FROM omemoPreKey p WHERE p.keyGen != ?1)
+	+ (SELECT count(*) FROM omemoSession e WHERE e.keyGen != ?1) AS INTEGER) AS n
 `
 
-// How many messages with private text, queued sends and drafts are under a
-// key generation other than key_gen: what is left to reseal under it.
+// How many messages with private text, queued sends, drafts and OMEMO
+// secrets are under a key generation other than key_gen: what is left to
+// reseal under it.
 func (q *Queries) CountStoredNotUnderGen(ctx context.Context, keyGen int64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countStoredNotUnderGen, keyGen)
 	var n int64
@@ -996,7 +1011,7 @@ func (q *Queries) GetMessageSnippetByIDAttr(ctx context.Context, arg GetMessageS
 }
 
 const getOmemoCurrentSignedPreKey = `-- name: GetOmemoCurrentSignedPreKey :one
-SELECT id, public, private, signature
+SELECT id, public, private, signature, keyGen
 FROM omemoSignedPreKey
 WHERE accountJID = ?1 AND protocol = ?2 AND stale = FALSE
 ORDER BY id DESC
@@ -1013,6 +1028,7 @@ type GetOmemoCurrentSignedPreKeyRow struct {
 	Public    []byte `db:"public"`
 	Private   []byte `db:"private"`
 	Signature []byte `db:"signature"`
+	Keygen    int64  `db:"keygen"`
 }
 
 func (q *Queries) GetOmemoCurrentSignedPreKey(ctx context.Context, arg GetOmemoCurrentSignedPreKeyParams) (GetOmemoCurrentSignedPreKeyRow, error) {
@@ -1023,12 +1039,13 @@ func (q *Queries) GetOmemoCurrentSignedPreKey(ctx context.Context, arg GetOmemoC
 		&i.Public,
 		&i.Private,
 		&i.Signature,
+		&i.Keygen,
 	)
 	return i, err
 }
 
 const getOmemoIdentity = `-- name: GetOmemoIdentity :one
-SELECT privateKey, deviceID
+SELECT privateKey, deviceID, keyGen
 FROM omemoIdentity
 WHERE accountJID = ?1 AND protocol = ?2
 `
@@ -1041,12 +1058,13 @@ type GetOmemoIdentityParams struct {
 type GetOmemoIdentityRow struct {
 	Privatekey []byte `db:"privatekey"`
 	Deviceid   int64  `db:"deviceid"`
+	Keygen     int64  `db:"keygen"`
 }
 
 func (q *Queries) GetOmemoIdentity(ctx context.Context, arg GetOmemoIdentityParams) (GetOmemoIdentityRow, error) {
 	row := q.db.QueryRowContext(ctx, getOmemoIdentity, arg.AccountJid, arg.Protocol)
 	var i GetOmemoIdentityRow
-	err := row.Scan(&i.Privatekey, &i.Deviceid)
+	err := row.Scan(&i.Privatekey, &i.Deviceid, &i.Keygen)
 	return i, err
 }
 
@@ -1136,7 +1154,7 @@ func (q *Queries) GetOmemoRemoteIdentity(ctx context.Context, arg GetOmemoRemote
 }
 
 const getOmemoSession = `-- name: GetOmemoSession :one
-SELECT data
+SELECT data, keyGen
 FROM omemoSession
 WHERE accountJID = ?1 AND protocol = ?2 AND peerJID = ?3 AND deviceID = ?4
 `
@@ -1148,20 +1166,25 @@ type GetOmemoSessionParams struct {
 	DeviceID   int64  `db:"device_id"`
 }
 
-func (q *Queries) GetOmemoSession(ctx context.Context, arg GetOmemoSessionParams) ([]byte, error) {
+type GetOmemoSessionRow struct {
+	Data   []byte `db:"data"`
+	Keygen int64  `db:"keygen"`
+}
+
+func (q *Queries) GetOmemoSession(ctx context.Context, arg GetOmemoSessionParams) (GetOmemoSessionRow, error) {
 	row := q.db.QueryRowContext(ctx, getOmemoSession,
 		arg.AccountJid,
 		arg.Protocol,
 		arg.PeerJid,
 		arg.DeviceID,
 	)
-	var data []byte
-	err := row.Scan(&data)
-	return data, err
+	var i GetOmemoSessionRow
+	err := row.Scan(&i.Data, &i.Keygen)
+	return i, err
 }
 
 const getOmemoStaleSignedPreKey = `-- name: GetOmemoStaleSignedPreKey :one
-SELECT id, public, private, signature
+SELECT id, public, private, signature, keyGen
 FROM omemoSignedPreKey
 WHERE accountJID = ?1 AND protocol = ?2 AND stale = TRUE
 LIMIT 1
@@ -1177,6 +1200,7 @@ type GetOmemoStaleSignedPreKeyRow struct {
 	Public    []byte `db:"public"`
 	Private   []byte `db:"private"`
 	Signature []byte `db:"signature"`
+	Keygen    int64  `db:"keygen"`
 }
 
 func (q *Queries) GetOmemoStaleSignedPreKey(ctx context.Context, arg GetOmemoStaleSignedPreKeyParams) (GetOmemoStaleSignedPreKeyRow, error) {
@@ -1187,6 +1211,7 @@ func (q *Queries) GetOmemoStaleSignedPreKey(ctx context.Context, arg GetOmemoSta
 		&i.Public,
 		&i.Private,
 		&i.Signature,
+		&i.Keygen,
 	)
 	return i, err
 }
@@ -1673,8 +1698,8 @@ func (q *Queries) InsertOmemoDevice(ctx context.Context, arg InsertOmemoDevicePa
 }
 
 const insertOmemoPreKey = `-- name: InsertOmemoPreKey :exec
-INSERT INTO omemoPreKey (accountJID, protocol, id, public, private)
-VALUES (?1, ?2, ?3, ?4, ?5)
+INSERT INTO omemoPreKey (accountJID, protocol, id, public, private, keyGen)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6)
 `
 
 type InsertOmemoPreKeyParams struct {
@@ -1683,6 +1708,7 @@ type InsertOmemoPreKeyParams struct {
 	ID         int64  `db:"id"`
 	Public     []byte `db:"public"`
 	Private    []byte `db:"private"`
+	KeyGen     int64  `db:"key_gen"`
 }
 
 func (q *Queries) InsertOmemoPreKey(ctx context.Context, arg InsertOmemoPreKeyParams) error {
@@ -1692,13 +1718,14 @@ func (q *Queries) InsertOmemoPreKey(ctx context.Context, arg InsertOmemoPreKeyPa
 		arg.ID,
 		arg.Public,
 		arg.Private,
+		arg.KeyGen,
 	)
 	return err
 }
 
 const insertOmemoSignedPreKey = `-- name: InsertOmemoSignedPreKey :exec
-INSERT INTO omemoSignedPreKey (accountJID, protocol, id, public, private, signature, stale)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, FALSE)
+INSERT INTO omemoSignedPreKey (accountJID, protocol, id, public, private, signature, stale, keyGen)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, FALSE, ?7)
 `
 
 type InsertOmemoSignedPreKeyParams struct {
@@ -1708,6 +1735,7 @@ type InsertOmemoSignedPreKeyParams struct {
 	Public     []byte `db:"public"`
 	Private    []byte `db:"private"`
 	Signature  []byte `db:"signature"`
+	KeyGen     int64  `db:"key_gen"`
 }
 
 func (q *Queries) InsertOmemoSignedPreKey(ctx context.Context, arg InsertOmemoSignedPreKeyParams) error {
@@ -1718,6 +1746,7 @@ func (q *Queries) InsertOmemoSignedPreKey(ctx context.Context, arg InsertOmemoSi
 		arg.Public,
 		arg.Private,
 		arg.Signature,
+		arg.KeyGen,
 	)
 	return err
 }
@@ -1888,10 +1917,14 @@ SELECT EXISTS (
 	SELECT 1 FROM messages m WHERE m.keyGen = ?1
 	UNION ALL SELECT 1 FROM outbox o WHERE o.keyGen = ?1
 	UNION ALL SELECT 1 FROM chatDraft d WHERE d.keyGen = ?1
+	UNION ALL SELECT 1 FROM omemoIdentity i WHERE i.keyGen = ?1
+	UNION ALL SELECT 1 FROM omemoSignedPreKey s WHERE s.keyGen = ?1
+	UNION ALL SELECT 1 FROM omemoPreKey p WHERE p.keyGen = ?1
+	UNION ALL SELECT 1 FROM omemoSession e WHERE e.keyGen = ?1
 )
 `
 
-// Whether any stored text is under key generation key_gen.
+// Whether any stored text or OMEMO secret is under key generation key_gen.
 func (q *Queries) KeyGenInUse(ctx context.Context, keyGen int64) (bool, error) {
 	row := q.db.QueryRowContext(ctx, keyGenInUse, keyGen)
 	var exists bool
@@ -2801,8 +2834,51 @@ func (q *Queries) ListOmemoDevices(ctx context.Context, arg ListOmemoDevicesPara
 	return items, nil
 }
 
+const listOmemoIdentitiesNotUnderGen = `-- name: ListOmemoIdentitiesNotUnderGen :many
+SELECT accountJID, protocol, privateKey, keyGen
+FROM omemoIdentity
+WHERE keyGen != ?1
+`
+
+type ListOmemoIdentitiesNotUnderGenRow struct {
+	Accountjid string `db:"accountjid"`
+	Protocol   string `db:"protocol"`
+	Privatekey []byte `db:"privatekey"`
+	Keygen     int64  `db:"keygen"`
+}
+
+// Every OMEMO identity whose private key isn't under key generation
+// key_gen: one per account and protocol.
+func (q *Queries) ListOmemoIdentitiesNotUnderGen(ctx context.Context, keyGen int64) ([]ListOmemoIdentitiesNotUnderGenRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOmemoIdentitiesNotUnderGen, keyGen)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOmemoIdentitiesNotUnderGenRow
+	for rows.Next() {
+		var i ListOmemoIdentitiesNotUnderGenRow
+		if err := rows.Scan(
+			&i.Accountjid,
+			&i.Protocol,
+			&i.Privatekey,
+			&i.Keygen,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOmemoPreKeys = `-- name: ListOmemoPreKeys :many
-SELECT id, public, private
+SELECT id, public, private, keyGen
 FROM omemoPreKey
 WHERE accountJID = ?1 AND protocol = ?2
 `
@@ -2816,6 +2892,7 @@ type ListOmemoPreKeysRow struct {
 	ID      int64  `db:"id"`
 	Public  []byte `db:"public"`
 	Private []byte `db:"private"`
+	Keygen  int64  `db:"keygen"`
 }
 
 func (q *Queries) ListOmemoPreKeys(ctx context.Context, arg ListOmemoPreKeysParams) ([]ListOmemoPreKeysRow, error) {
@@ -2827,7 +2904,181 @@ func (q *Queries) ListOmemoPreKeys(ctx context.Context, arg ListOmemoPreKeysPara
 	var items []ListOmemoPreKeysRow
 	for rows.Next() {
 		var i ListOmemoPreKeysRow
-		if err := rows.Scan(&i.ID, &i.Public, &i.Private); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Public,
+			&i.Private,
+			&i.Keygen,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOmemoPreKeysUnderGenAfter = `-- name: ListOmemoPreKeysUnderGenAfter :many
+SELECT accountJID, protocol, id, private
+FROM omemoPreKey
+WHERE keyGen = ?1
+	AND (accountJID, protocol, id) > (?2, ?3, CAST(?4 AS INTEGER))
+ORDER BY accountJID, protocol, id
+LIMIT ?5
+`
+
+type ListOmemoPreKeysUnderGenAfterParams struct {
+	KeyGen          int64  `db:"key_gen"`
+	AfterAccountJid string `db:"after_account_jid"`
+	AfterProtocol   string `db:"after_protocol"`
+	AfterID         int64  `db:"after_id"`
+	BatchSize       int64  `db:"batch_size"`
+}
+
+type ListOmemoPreKeysUnderGenAfterRow struct {
+	Accountjid string `db:"accountjid"`
+	Protocol   string `db:"protocol"`
+	ID         int64  `db:"id"`
+	Private    []byte `db:"private"`
+}
+
+// One batch of the one-time prekeys under key generation key_gen, in key
+// order after the one named by the after_ arguments.
+func (q *Queries) ListOmemoPreKeysUnderGenAfter(ctx context.Context, arg ListOmemoPreKeysUnderGenAfterParams) ([]ListOmemoPreKeysUnderGenAfterRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOmemoPreKeysUnderGenAfter,
+		arg.KeyGen,
+		arg.AfterAccountJid,
+		arg.AfterProtocol,
+		arg.AfterID,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOmemoPreKeysUnderGenAfterRow
+	for rows.Next() {
+		var i ListOmemoPreKeysUnderGenAfterRow
+		if err := rows.Scan(
+			&i.Accountjid,
+			&i.Protocol,
+			&i.ID,
+			&i.Private,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOmemoSessionsUnderGenAfter = `-- name: ListOmemoSessionsUnderGenAfter :many
+SELECT accountJID, protocol, peerJID, deviceID, data
+FROM omemoSession
+WHERE keyGen = ?1
+	AND (accountJID, protocol, peerJID, deviceID) > (?2, ?3, ?4, CAST(?5 AS INTEGER))
+ORDER BY accountJID, protocol, peerJID, deviceID
+LIMIT ?6
+`
+
+type ListOmemoSessionsUnderGenAfterParams struct {
+	KeyGen          int64  `db:"key_gen"`
+	AfterAccountJid string `db:"after_account_jid"`
+	AfterProtocol   string `db:"after_protocol"`
+	AfterPeerJid    string `db:"after_peer_jid"`
+	AfterDeviceID   int64  `db:"after_device_id"`
+	BatchSize       int64  `db:"batch_size"`
+}
+
+type ListOmemoSessionsUnderGenAfterRow struct {
+	Accountjid string `db:"accountjid"`
+	Protocol   string `db:"protocol"`
+	Peerjid    string `db:"peerjid"`
+	Deviceid   int64  `db:"deviceid"`
+	Data       []byte `db:"data"`
+}
+
+// One batch of the OMEMO sessions under key generation key_gen, in key
+// order after the one named by the after_ arguments.
+func (q *Queries) ListOmemoSessionsUnderGenAfter(ctx context.Context, arg ListOmemoSessionsUnderGenAfterParams) ([]ListOmemoSessionsUnderGenAfterRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOmemoSessionsUnderGenAfter,
+		arg.KeyGen,
+		arg.AfterAccountJid,
+		arg.AfterProtocol,
+		arg.AfterPeerJid,
+		arg.AfterDeviceID,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOmemoSessionsUnderGenAfterRow
+	for rows.Next() {
+		var i ListOmemoSessionsUnderGenAfterRow
+		if err := rows.Scan(
+			&i.Accountjid,
+			&i.Protocol,
+			&i.Peerjid,
+			&i.Deviceid,
+			&i.Data,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOmemoSignedPreKeysNotUnderGen = `-- name: ListOmemoSignedPreKeysNotUnderGen :many
+SELECT accountJID, protocol, id, private, keyGen
+FROM omemoSignedPreKey
+WHERE keyGen != ?1
+`
+
+type ListOmemoSignedPreKeysNotUnderGenRow struct {
+	Accountjid string `db:"accountjid"`
+	Protocol   string `db:"protocol"`
+	ID         int64  `db:"id"`
+	Private    []byte `db:"private"`
+	Keygen     int64  `db:"keygen"`
+}
+
+// Every signed prekey whose private key isn't under key generation key_gen:
+// two at most per account and protocol.
+func (q *Queries) ListOmemoSignedPreKeysNotUnderGen(ctx context.Context, keyGen int64) ([]ListOmemoSignedPreKeysNotUnderGenRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOmemoSignedPreKeysNotUnderGen, keyGen)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOmemoSignedPreKeysNotUnderGenRow
+	for rows.Next() {
+		var i ListOmemoSignedPreKeysNotUnderGenRow
+		if err := rows.Scan(
+			&i.Accountjid,
+			&i.Protocol,
+			&i.ID,
+			&i.Private,
+			&i.Keygen,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3664,10 +3915,10 @@ func (q *Queries) PutOmemoRemoteIdentity(ctx context.Context, arg PutOmemoRemote
 }
 
 const putOmemoSession = `-- name: PutOmemoSession :exec
-INSERT INTO omemoSession (accountJID, protocol, peerJID, deviceID, data)
-VALUES (?1, ?2, ?3, ?4, ?5)
+INSERT INTO omemoSession (accountJID, protocol, peerJID, deviceID, data, keyGen)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6)
 ON CONFLICT (accountJID, protocol, peerJID, deviceID) DO UPDATE
-SET data = excluded.data
+SET data = excluded.data, keyGen = excluded.keyGen
 `
 
 type PutOmemoSessionParams struct {
@@ -3676,6 +3927,7 @@ type PutOmemoSessionParams struct {
 	PeerJid    string `db:"peer_jid"`
 	DeviceID   int64  `db:"device_id"`
 	Data       []byte `db:"data"`
+	KeyGen     int64  `db:"key_gen"`
 }
 
 func (q *Queries) PutOmemoSession(ctx context.Context, arg PutOmemoSessionParams) error {
@@ -3685,6 +3937,7 @@ func (q *Queries) PutOmemoSession(ctx context.Context, arg PutOmemoSessionParams
 		arg.PeerJid,
 		arg.DeviceID,
 		arg.Data,
+		arg.KeyGen,
 	)
 	return err
 }
@@ -3939,10 +4192,10 @@ func (q *Queries) SetMessageTextIfUnchanged(ctx context.Context, arg SetMessageT
 }
 
 const setOmemoIdentity = `-- name: SetOmemoIdentity :exec
-INSERT INTO omemoIdentity (accountJID, protocol, privateKey, deviceID)
-VALUES (?1, ?2, ?3, ?4)
+INSERT INTO omemoIdentity (accountJID, protocol, privateKey, deviceID, keyGen)
+VALUES (?1, ?2, ?3, ?4, ?5)
 ON CONFLICT (accountJID, protocol) DO UPDATE
-SET privateKey = excluded.privateKey, deviceID = excluded.deviceID
+SET privateKey = excluded.privateKey, deviceID = excluded.deviceID, keyGen = excluded.keyGen
 `
 
 type SetOmemoIdentityParams struct {
@@ -3950,6 +4203,7 @@ type SetOmemoIdentityParams struct {
 	Protocol   string `db:"protocol"`
 	PrivateKey []byte `db:"private_key"`
 	DeviceID   int64  `db:"device_id"`
+	KeyGen     int64  `db:"key_gen"`
 }
 
 func (q *Queries) SetOmemoIdentity(ctx context.Context, arg SetOmemoIdentityParams) error {
@@ -3958,8 +4212,42 @@ func (q *Queries) SetOmemoIdentity(ctx context.Context, arg SetOmemoIdentityPara
 		arg.Protocol,
 		arg.PrivateKey,
 		arg.DeviceID,
+		arg.KeyGen,
 	)
 	return err
+}
+
+const setOmemoIdentityKeyIfUnchanged = `-- name: SetOmemoIdentityKeyIfUnchanged :execrows
+UPDATE omemoIdentity
+SET privateKey = ?1, keyGen = ?2
+WHERE accountJID = ?3 AND protocol = ?4
+	AND keyGen = ?5 AND privateKey = ?6
+`
+
+type SetOmemoIdentityKeyIfUnchangedParams struct {
+	PrivateKey    []byte `db:"private_key"`
+	KeyGen        int64  `db:"key_gen"`
+	AccountJid    string `db:"account_jid"`
+	Protocol      string `db:"protocol"`
+	OldKeyGen     int64  `db:"old_key_gen"`
+	OldPrivateKey []byte `db:"old_private_key"`
+}
+
+// Writes an identity's private key resealed under key_gen, only if it is
+// still under old_key_gen as it was read.
+func (q *Queries) SetOmemoIdentityKeyIfUnchanged(ctx context.Context, arg SetOmemoIdentityKeyIfUnchangedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setOmemoIdentityKeyIfUnchanged,
+		arg.PrivateKey,
+		arg.KeyGen,
+		arg.AccountJid,
+		arg.Protocol,
+		arg.OldKeyGen,
+		arg.OldPrivateKey,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setOmemoNextPreKeyID = `-- name: SetOmemoNextPreKeyID :exec
@@ -4020,6 +4308,108 @@ func (q *Queries) SetOmemoPeerProtocol(ctx context.Context, arg SetOmemoPeerProt
 		arg.ProbedAt,
 	)
 	return err
+}
+
+const setOmemoPreKeyIfUnchanged = `-- name: SetOmemoPreKeyIfUnchanged :execrows
+UPDATE omemoPreKey
+SET private = ?1, keyGen = ?2
+WHERE accountJID = ?3 AND protocol = ?4 AND id = ?5
+	AND keyGen = ?6 AND private = ?7
+`
+
+type SetOmemoPreKeyIfUnchangedParams struct {
+	Private    []byte `db:"private"`
+	KeyGen     int64  `db:"key_gen"`
+	AccountJid string `db:"account_jid"`
+	Protocol   string `db:"protocol"`
+	ID         int64  `db:"id"`
+	OldKeyGen  int64  `db:"old_key_gen"`
+	OldPrivate []byte `db:"old_private"`
+}
+
+func (q *Queries) SetOmemoPreKeyIfUnchanged(ctx context.Context, arg SetOmemoPreKeyIfUnchangedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setOmemoPreKeyIfUnchanged,
+		arg.Private,
+		arg.KeyGen,
+		arg.AccountJid,
+		arg.Protocol,
+		arg.ID,
+		arg.OldKeyGen,
+		arg.OldPrivate,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setOmemoSessionIfUnchanged = `-- name: SetOmemoSessionIfUnchanged :execrows
+UPDATE omemoSession
+SET data = ?1, keyGen = ?2
+WHERE accountJID = ?3 AND protocol = ?4
+	AND peerJID = ?5 AND deviceID = ?6
+	AND keyGen = ?7 AND data = ?8
+`
+
+type SetOmemoSessionIfUnchangedParams struct {
+	Data       []byte `db:"data"`
+	KeyGen     int64  `db:"key_gen"`
+	AccountJid string `db:"account_jid"`
+	Protocol   string `db:"protocol"`
+	PeerJid    string `db:"peer_jid"`
+	DeviceID   int64  `db:"device_id"`
+	OldKeyGen  int64  `db:"old_key_gen"`
+	OldData    []byte `db:"old_data"`
+}
+
+func (q *Queries) SetOmemoSessionIfUnchanged(ctx context.Context, arg SetOmemoSessionIfUnchangedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setOmemoSessionIfUnchanged,
+		arg.Data,
+		arg.KeyGen,
+		arg.AccountJid,
+		arg.Protocol,
+		arg.PeerJid,
+		arg.DeviceID,
+		arg.OldKeyGen,
+		arg.OldData,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setOmemoSignedPreKeyIfUnchanged = `-- name: SetOmemoSignedPreKeyIfUnchanged :execrows
+UPDATE omemoSignedPreKey
+SET private = ?1, keyGen = ?2
+WHERE accountJID = ?3 AND protocol = ?4 AND id = ?5
+	AND keyGen = ?6 AND private = ?7
+`
+
+type SetOmemoSignedPreKeyIfUnchangedParams struct {
+	Private    []byte `db:"private"`
+	KeyGen     int64  `db:"key_gen"`
+	AccountJid string `db:"account_jid"`
+	Protocol   string `db:"protocol"`
+	ID         int64  `db:"id"`
+	OldKeyGen  int64  `db:"old_key_gen"`
+	OldPrivate []byte `db:"old_private"`
+}
+
+func (q *Queries) SetOmemoSignedPreKeyIfUnchanged(ctx context.Context, arg SetOmemoSignedPreKeyIfUnchangedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setOmemoSignedPreKeyIfUnchanged,
+		arg.Private,
+		arg.KeyGen,
+		arg.AccountJid,
+		arg.Protocol,
+		arg.ID,
+		arg.OldKeyGen,
+		arg.OldPrivate,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setOmemoTrust = `-- name: SetOmemoTrust :exec

@@ -295,3 +295,21 @@ func updateMessageBodyByRowID(ctx context.Context, k *storeKeys, db *storage.Que
 	}
 	return errResealedMeanwhile
 }
+
+// omemoSealer seals the OMEMO secrets a crypto/omemo Store keeps at rest
+// under k, as stored text is: under its target generation, holding
+// storageKeyGate until written.
+type omemoSealer struct{ keys *storeKeys }
+
+func (o omemoSealer) Seal(plain []byte) ([]byte, int64, func()) {
+	sealed, gen, stored := sealForStore(o.keys, string(plain))
+	return []byte(sealed), gen, stored
+}
+
+func (o omemoSealer) Open(sealed []byte, gen int64) ([]byte, error) {
+	plain, err := o.keys.open(gen, string(sealed))
+	if err != nil {
+		return nil, err
+	}
+	return []byte(plain), nil
+}

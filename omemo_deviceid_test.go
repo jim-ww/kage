@@ -109,7 +109,7 @@ func newLegacyIdentityManager(t *testing.T, ctx context.Context, jid string, pro
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}
-	store := kageomemo.NewStore(q, jid, protocol)
+	store := kageomemo.NewStore(q, jid, protocol, nil)
 	if err := omemolib.InitIdentity(ctx, store, jid, 111, protocol); err != nil {
 		t.Fatalf("InitIdentity: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestRotateOutOfRangeDeviceIDLeavesValidIDAlone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}
-	store := kageomemo.NewStore(q, jid, omemolib.ProtocolV1)
+	store := kageomemo.NewStore(q, jid, omemolib.ProtocolV1, nil)
 	if err := omemolib.InitIdentity(ctx, store, jid, 343125113, omemolib.ProtocolV1); err != nil {
 		t.Fatalf("InitIdentity: %v", err)
 	}
@@ -200,7 +200,7 @@ func TestSetupOmemoGeneratesAddressableDeviceIDs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("open storage: %v", err)
 		}
-		store := kageomemo.NewStore(q, "me@example.test", omemolib.ProtocolV1)
+		store := kageomemo.NewStore(q, "me@example.test", omemolib.ProtocolV1, nil)
 		id, err := omemolib.GenerateDeviceID()
 		if err != nil {
 			t.Fatalf("GenerateDeviceID: %v", err)
@@ -260,7 +260,7 @@ func TestRefreshUnlistedSender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := kageomemo.NewStore(q, "me@example.test", omemolib.ProtocolV2)
+	store := kageomemo.NewStore(q, "me@example.test", omemolib.ProtocolV2, nil)
 	if err := omemolib.InitIdentity(ctx, store, "me@example.test", 111, omemolib.ProtocolV2); err != nil {
 		t.Fatal(err)
 	}

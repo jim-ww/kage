@@ -21,7 +21,7 @@ func newTestManager(t *testing.T, jid string) *omemolib.Manager {
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}
-	store := kageomemo.NewStore(q, jid, omemolib.ProtocolV1)
+	store := kageomemo.NewStore(q, jid, omemolib.ProtocolV1, nil)
 	id, err := omemolib.GenerateDeviceID()
 	if err != nil {
 		t.Fatalf("GenerateDeviceID: %v", err)

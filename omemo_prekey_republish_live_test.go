@@ -9,7 +9,6 @@ import (
 
 	omemolib "github.com/jim-ww/omemo-go"
 
-	kageomemo "github.com/jim-ww/kage/crypto/omemo"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 )
@@ -36,7 +35,7 @@ func TestBundleRepublishedOncePreKeyUsed(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 	t.Cleanup(func() { observer.Close() })
-	store := kageomemo.NewStore(bob.db, "bob@localhost", omemolib.ProtocolV1)
+	store := bob.omemoStore(omemolib.ProtocolV1)
 	dev := bob.omemoV1().LocalDevice()
 	deadline := time.Now().Add(10 * time.Second)
 	for {

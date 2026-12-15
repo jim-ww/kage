@@ -338,13 +338,15 @@ CREATE TABLE IF NOT EXISTS chatDraft (
 -- separate identity/device pool per OMEMO protocol version - ProtocolV1
 -- (legacy eu.siacs.conversations.axolotl) and ProtocolV2 (XEP-0384) never
 -- share state, even though their remote peer device IDs could otherwise
--- collide by chance. One row per (account, protocol) for our own identity
--- keypair + device id.
+-- collide by chance. Private keys and sessions are sealed under the local
+-- storage key generation keyGen names, as messages are (0: in the clear).
+-- One row per (account, protocol) for our own identity keypair + device id.
 CREATE TABLE IF NOT EXISTS omemoIdentity (
 	accountJID TEXT    NOT NULL,
 	protocol   TEXT    NOT NULL, -- "v1" | "v2"
 	privateKey BLOB    NOT NULL, -- ed25519 (v2) or curve25519 (v1) private key
 	deviceID   INTEGER NOT NULL,
+	keyGen     INTEGER NOT NULL DEFAULT 0, -- privateKey's
 
 	PRIMARY KEY (accountJID, protocol)
 ) WITHOUT ROWID;
@@ -360,6 +362,7 @@ CREATE TABLE IF NOT EXISTS omemoSignedPreKey (
 	private    BLOB    NOT NULL,
 	signature  BLOB    NOT NULL,
 	stale      BOOLEAN NOT NULL DEFAULT FALSE,
+	keyGen     INTEGER NOT NULL DEFAULT 0, -- private's
 
 	PRIMARY KEY (accountJID, protocol, id)
 );
@@ -371,6 +374,7 @@ CREATE TABLE IF NOT EXISTS omemoPreKey (
 	id         INTEGER NOT NULL,
 	public     BLOB    NOT NULL,
 	private    BLOB    NOT NULL,
+	keyGen     INTEGER NOT NULL DEFAULT 0, -- private's
 
 	PRIMARY KEY (accountJID, protocol, id)
 );
@@ -392,6 +396,7 @@ CREATE TABLE IF NOT EXISTS omemoSession (
 	peerJID    TEXT    NOT NULL,
 	deviceID   INTEGER NOT NULL,
 	data       BLOB    NOT NULL,
+	keyGen     INTEGER NOT NULL DEFAULT 0, -- data's
 
 	PRIMARY KEY (accountJID, protocol, peerJID, deviceID)
 );

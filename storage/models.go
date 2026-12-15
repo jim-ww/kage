@@ -166,6 +166,7 @@ type Omemoidentity struct {
 	Protocol   string `db:"protocol"`
 	Privatekey []byte `db:"privatekey"`
 	Deviceid   int64  `db:"deviceid"`
+	Keygen     int64  `db:"keygen"`
 }
 
 type Omemonextprekeyid struct {
@@ -193,6 +194,7 @@ type Omemoprekey struct {
 	ID         int64  `db:"id"`
 	Public     []byte `db:"public"`
 	Private    []byte `db:"private"`
+	Keygen     int64  `db:"keygen"`
 }
 
 type Omemoremoteidentity struct {
@@ -209,6 +211,7 @@ type Omemosession struct {
 	Peerjid    string `db:"peerjid"`
 	Deviceid   int64  `db:"deviceid"`
 	Data       []byte `db:"data"`
+	Keygen     int64  `db:"keygen"`
 }
 
 type Omemosignedprekey struct {
@@ -219,6 +222,7 @@ type Omemosignedprekey struct {
 	Private    []byte `db:"private"`
 	Signature  []byte `db:"signature"`
 	Stale      bool   `db:"stale"`
+	Keygen     int64  `db:"keygen"`
 }
 
 type Omemotrust struct {

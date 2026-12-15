@@ -211,3 +211,53 @@ func TestEncryptedColumnBecomesKeyGen(t *testing.T) {
 		db.Close()
 	}
 }
+
+// TestOmemoSecretsFromBeforeTheyWereSealedAreInTheClear: a database whose
+// OMEMO tables predate keyGen gets the column, its rows under generation 0.
+func TestOmemoSecretsFromBeforeTheyWereSealedAreInTheClear(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	legacy, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = legacy.ExecContext(context.Background(), `
+		CREATE TABLE omemoIdentity (
+			accountJID TEXT    NOT NULL,
+			protocol   TEXT    NOT NULL,
+			privateKey BLOB    NOT NULL,
+			deviceID   INTEGER NOT NULL,
+			PRIMARY KEY (accountJID, protocol)
+		) WITHOUT ROWID;
+		CREATE TABLE omemoSession (
+			accountJID TEXT    NOT NULL,
+			protocol   TEXT    NOT NULL,
+			peerJID    TEXT    NOT NULL,
+			deviceID   INTEGER NOT NULL,
+			data       BLOB    NOT NULL,
+			PRIMARY KEY (accountJID, protocol, peerJID, deviceID)
+		);
+		INSERT INTO omemoIdentity VALUES ('me@example.com', 'v2', x'0102', 7);
+		INSERT INTO omemoSession VALUES ('me@example.com', 'v2', 'bob@example.com', 9, x'0304');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy.Close()
+
+	db, q, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open on legacy db: %v", err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	id, err := q.GetOmemoIdentity(ctx, GetOmemoIdentityParams{AccountJid: "me@example.com", Protocol: "v2"})
+	if err != nil || string(id.Privatekey) != "\x01\x02" || id.Deviceid != 7 || id.Keygen != 0 {
+		t.Fatalf("identity = %+v, %v", id, err)
+	}
+	s, err := q.GetOmemoSession(ctx, GetOmemoSessionParams{AccountJid: "me@example.com", Protocol: "v2", PeerJid: "bob@example.com", DeviceID: 9})
+	if err != nil || string(s.Data) != "\x03\x04" || s.Keygen != 0 {
+		t.Fatalf("session = %+v, %v", s, err)
+	}
+	if n, err := q.CountStoredNotUnderGen(ctx, 1); err != nil || n != 2 {
+		t.Fatalf("%d left to seal, %v; want 2", n, err)
+	}
+}

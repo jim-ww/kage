@@ -734,6 +734,10 @@ SELECT EXISTS (
 	SELECT 1 FROM messages WHERE keyGen > 0
 	UNION ALL SELECT 1 FROM outbox WHERE keyGen > 0
 	UNION ALL SELECT 1 FROM chatDraft WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM omemoIdentity WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM omemoSignedPreKey WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM omemoPreKey WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM omemoSession WHERE keyGen > 0
 );
 
 -- name: GetChatEncryptionMode :one
@@ -874,26 +878,26 @@ RETURNING toAttr;
 
 
 -- name: GetOmemoIdentity :one
-SELECT privateKey, deviceID
+SELECT privateKey, deviceID, keyGen
 FROM omemoIdentity
 WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol);
 
 -- name: SetOmemoIdentity :exec
-INSERT INTO omemoIdentity (accountJID, protocol, privateKey, deviceID)
-VALUES (sqlc.arg(account_jid), sqlc.arg(protocol), sqlc.arg(private_key), sqlc.arg(device_id))
+INSERT INTO omemoIdentity (accountJID, protocol, privateKey, deviceID, keyGen)
+VALUES (sqlc.arg(account_jid), sqlc.arg(protocol), sqlc.arg(private_key), sqlc.arg(device_id), sqlc.arg(key_gen))
 ON CONFLICT (accountJID, protocol) DO UPDATE
-SET privateKey = excluded.privateKey, deviceID = excluded.deviceID;
+SET privateKey = excluded.privateKey, deviceID = excluded.deviceID, keyGen = excluded.keyGen;
 
 
 -- name: GetOmemoCurrentSignedPreKey :one
-SELECT id, public, private, signature
+SELECT id, public, private, signature, keyGen
 FROM omemoSignedPreKey
 WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol) AND stale = FALSE
 ORDER BY id DESC
 LIMIT 1;
 
 -- name: GetOmemoStaleSignedPreKey :one
-SELECT id, public, private, signature
+SELECT id, public, private, signature, keyGen
 FROM omemoSignedPreKey
 WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol) AND stale = TRUE
 LIMIT 1;
@@ -908,8 +912,8 @@ DELETE FROM omemoSignedPreKey
 WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol) AND stale = TRUE;
 
 -- name: InsertOmemoSignedPreKey :exec
-INSERT INTO omemoSignedPreKey (accountJID, protocol, id, public, private, signature, stale)
-VALUES (sqlc.arg(account_jid), sqlc.arg(protocol), sqlc.arg(id), sqlc.arg(public), sqlc.arg(private), sqlc.arg(signature), FALSE);
+INSERT INTO omemoSignedPreKey (accountJID, protocol, id, public, private, signature, stale, keyGen)
+VALUES (sqlc.arg(account_jid), sqlc.arg(protocol), sqlc.arg(id), sqlc.arg(public), sqlc.arg(private), sqlc.arg(signature), FALSE, sqlc.arg(key_gen));
 
 
 -- name: CountOmemoPreKeys :one
@@ -918,18 +922,18 @@ FROM omemoPreKey
 WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol);
 
 -- name: ListOmemoPreKeys :many
-SELECT id, public, private
+SELECT id, public, private, keyGen
 FROM omemoPreKey
 WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol);
 
 -- name: InsertOmemoPreKey :exec
-INSERT INTO omemoPreKey (accountJID, protocol, id, public, private)
-VALUES (sqlc.arg(account_jid), sqlc.arg(protocol), sqlc.arg(id), sqlc.arg(public), sqlc.arg(private));
+INSERT INTO omemoPreKey (accountJID, protocol, id, public, private, keyGen)
+VALUES (sqlc.arg(account_jid), sqlc.arg(protocol), sqlc.arg(id), sqlc.arg(public), sqlc.arg(private), sqlc.arg(key_gen));
 
 -- name: ConsumeOmemoPreKey :one
 DELETE FROM omemoPreKey
 WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol) AND id = sqlc.arg(id)
-RETURNING id, public, private;
+RETURNING id, public, private, keyGen;
 
 
 -- name: GetOmemoNextPreKeyID :one
@@ -945,15 +949,15 @@ SET nextID = excluded.nextID;
 
 
 -- name: GetOmemoSession :one
-SELECT data
+SELECT data, keyGen
 FROM omemoSession
 WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol) AND peerJID = sqlc.arg(peer_jid) AND deviceID = sqlc.arg(device_id);
 
 -- name: PutOmemoSession :exec
-INSERT INTO omemoSession (accountJID, protocol, peerJID, deviceID, data)
-VALUES (sqlc.arg(account_jid), sqlc.arg(protocol), sqlc.arg(peer_jid), sqlc.arg(device_id), sqlc.arg(data))
+INSERT INTO omemoSession (accountJID, protocol, peerJID, deviceID, data, keyGen)
+VALUES (sqlc.arg(account_jid), sqlc.arg(protocol), sqlc.arg(peer_jid), sqlc.arg(device_id), sqlc.arg(data), sqlc.arg(key_gen))
 ON CONFLICT (accountJID, protocol, peerJID, deviceID) DO UPDATE
-SET data = excluded.data;
+SET data = excluded.data, keyGen = excluded.keyGen;
 
 -- name: DeleteOmemoSession :exec
 DELETE FROM omemoSession
@@ -1082,13 +1086,18 @@ ORDER BY id
 LIMIT sqlc.arg(batch_size);
 
 -- name: CountStoredNotUnderGen :one
--- How many messages with private text, queued sends and drafts are under a
--- key generation other than key_gen: what is left to reseal under it.
+-- How many messages with private text, queued sends, drafts and OMEMO
+-- secrets are under a key generation other than key_gen: what is left to
+-- reseal under it.
 SELECT CAST((SELECT count(*) FROM messages m
 		WHERE m.keyGen != sqlc.arg(key_gen)
 			AND (m.body IS NOT NULL OR m.oobURLs IS NOT NULL OR m.replyQuotePreview IS NOT NULL))
 	+ (SELECT count(*) FROM outbox o WHERE o.keyGen != sqlc.arg(key_gen))
-	+ (SELECT count(*) FROM chatDraft d WHERE d.keyGen != sqlc.arg(key_gen)) AS INTEGER) AS n;
+	+ (SELECT count(*) FROM chatDraft d WHERE d.keyGen != sqlc.arg(key_gen))
+	+ (SELECT count(*) FROM omemoIdentity i WHERE i.keyGen != sqlc.arg(key_gen))
+	+ (SELECT count(*) FROM omemoSignedPreKey s WHERE s.keyGen != sqlc.arg(key_gen))
+	+ (SELECT count(*) FROM omemoPreKey p WHERE p.keyGen != sqlc.arg(key_gen))
+	+ (SELECT count(*) FROM omemoSession e WHERE e.keyGen != sqlc.arg(key_gen)) AS INTEGER) AS n;
 
 -- name: SetMessageTextIfUnchanged :execrows
 -- Writes a message's text resealed under key_gen, only if the row is still
@@ -1130,11 +1139,15 @@ WHERE accountJID = sqlc.arg(account_jid) AND rosterJID = sqlc.arg(roster_jid)
 	AND keyGen = sqlc.arg(old_key_gen) AND body IS sqlc.arg(old_body);
 
 -- name: KeyGenInUse :one
--- Whether any stored text is under key generation key_gen.
+-- Whether any stored text or OMEMO secret is under key generation key_gen.
 SELECT EXISTS (
 	SELECT 1 FROM messages m WHERE m.keyGen = sqlc.arg(key_gen)
 	UNION ALL SELECT 1 FROM outbox o WHERE o.keyGen = sqlc.arg(key_gen)
 	UNION ALL SELECT 1 FROM chatDraft d WHERE d.keyGen = sqlc.arg(key_gen)
+	UNION ALL SELECT 1 FROM omemoIdentity i WHERE i.keyGen = sqlc.arg(key_gen)
+	UNION ALL SELECT 1 FROM omemoSignedPreKey s WHERE s.keyGen = sqlc.arg(key_gen)
+	UNION ALL SELECT 1 FROM omemoPreKey p WHERE p.keyGen = sqlc.arg(key_gen)
+	UNION ALL SELECT 1 FROM omemoSession e WHERE e.keyGen = sqlc.arg(key_gen)
 );
 
 -- name: DeleteStorageKeyGen :exec
@@ -1401,3 +1414,64 @@ WHERE accountJID = sqlc.arg(account_jid)
 	AND roomStanzaID IS NOT NULL
 ORDER BY delay DESC, id DESC
 LIMIT 1;
+
+-- name: ListOmemoIdentitiesNotUnderGen :many
+-- Every OMEMO identity whose private key isn't under key generation
+-- key_gen: one per account and protocol.
+SELECT accountJID, protocol, privateKey, keyGen
+FROM omemoIdentity
+WHERE keyGen != sqlc.arg(key_gen);
+
+-- name: SetOmemoIdentityKeyIfUnchanged :execrows
+-- Writes an identity's private key resealed under key_gen, only if it is
+-- still under old_key_gen as it was read.
+UPDATE omemoIdentity
+SET privateKey = sqlc.arg(private_key), keyGen = sqlc.arg(key_gen)
+WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol)
+	AND keyGen = sqlc.arg(old_key_gen) AND privateKey = sqlc.arg(old_private_key);
+
+-- name: ListOmemoSignedPreKeysNotUnderGen :many
+-- Every signed prekey whose private key isn't under key generation key_gen:
+-- two at most per account and protocol.
+SELECT accountJID, protocol, id, private, keyGen
+FROM omemoSignedPreKey
+WHERE keyGen != sqlc.arg(key_gen);
+
+-- name: SetOmemoSignedPreKeyIfUnchanged :execrows
+UPDATE omemoSignedPreKey
+SET private = sqlc.arg(private), keyGen = sqlc.arg(key_gen)
+WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol) AND id = sqlc.arg(id)
+	AND keyGen = sqlc.arg(old_key_gen) AND private = sqlc.arg(old_private);
+
+-- name: ListOmemoPreKeysUnderGenAfter :many
+-- One batch of the one-time prekeys under key generation key_gen, in key
+-- order after the one named by the after_ arguments.
+SELECT accountJID, protocol, id, private
+FROM omemoPreKey
+WHERE keyGen = sqlc.arg(key_gen)
+	AND (accountJID, protocol, id) > (sqlc.arg(after_account_jid), sqlc.arg(after_protocol), CAST(sqlc.arg(after_id) AS INTEGER))
+ORDER BY accountJID, protocol, id
+LIMIT sqlc.arg(batch_size);
+
+-- name: SetOmemoPreKeyIfUnchanged :execrows
+UPDATE omemoPreKey
+SET private = sqlc.arg(private), keyGen = sqlc.arg(key_gen)
+WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol) AND id = sqlc.arg(id)
+	AND keyGen = sqlc.arg(old_key_gen) AND private = sqlc.arg(old_private);
+
+-- name: ListOmemoSessionsUnderGenAfter :many
+-- One batch of the OMEMO sessions under key generation key_gen, in key
+-- order after the one named by the after_ arguments.
+SELECT accountJID, protocol, peerJID, deviceID, data
+FROM omemoSession
+WHERE keyGen = sqlc.arg(key_gen)
+	AND (accountJID, protocol, peerJID, deviceID) > (sqlc.arg(after_account_jid), sqlc.arg(after_protocol), sqlc.arg(after_peer_jid), CAST(sqlc.arg(after_device_id) AS INTEGER))
+ORDER BY accountJID, protocol, peerJID, deviceID
+LIMIT sqlc.arg(batch_size);
+
+-- name: SetOmemoSessionIfUnchanged :execrows
+UPDATE omemoSession
+SET data = sqlc.arg(data), keyGen = sqlc.arg(key_gen)
+WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol)
+	AND peerJID = sqlc.arg(peer_jid) AND deviceID = sqlc.arg(device_id)
+	AND keyGen = sqlc.arg(old_key_gen) AND data = sqlc.arg(old_data);

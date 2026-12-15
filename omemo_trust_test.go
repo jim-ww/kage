@@ -22,7 +22,7 @@ func TestOmemoTrustResolver(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := kageomemo.NewStore(db, "alice@example.com", omemolib.ProtocolV2)
+	store := kageomemo.NewStore(db, "alice@example.com", omemolib.ProtocolV2, nil)
 	resolve := omemoTrustResolver(store)
 	newDevice := omemolib.Device{JID: "bob@example.com", ID: 2}
 	t.Cleanup(func() { omemoTrust.Store("") })
@@ -64,7 +64,7 @@ func TestSetDeviceTrust(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &adapter{sessions: []*accountSession{{account: config.Account{JID: "alice@example.com"}, db: db}}}
-	store := kageomemo.NewStore(db, "alice@example.com", omemolib.ProtocolV2)
+	store := kageomemo.NewStore(db, "alice@example.com", omemolib.ProtocolV2, nil)
 	key := []byte{0xaa, 0xbb, 0xcc, 0xdd}
 	d := ui.OmemoDevice{Protocol: "v2", ID: 7, Fingerprint: omemoFingerprint(key)}
 

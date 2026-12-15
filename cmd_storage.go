@@ -96,7 +96,7 @@ func reportResealing(out io.Writer, rot storageRotation, status func() (storageJ
 			if st.Left > 0 {
 				return fmt.Errorf("%d stored items don't decrypt and stay under their old key, which is kept for them", st.Left)
 			}
-			fmt.Fprintf(out, "re-encrypted %d stored messages, drafts and queued sends under the new key\n", rot.Total)
+			fmt.Fprintf(out, "re-encrypted %d stored messages, drafts, queued sends and OMEMO keys under the new key\n", rot.Total)
 			return nil
 		}
 		time.Sleep(storageProgressEvery)

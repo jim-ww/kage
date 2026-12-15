@@ -194,6 +194,12 @@ func (a *adapter) reportUntrusted(accountIdx int, chat string, errs []omemolib.D
 	}
 }
 
+// omemoStore is the account's OMEMO store for protocol, its secrets sealed
+// under the local storage keys.
+func (s *accountSession) omemoStore(protocol omemolib.Protocol) *kageomemo.Store {
+	return kageomemo.NewStore(s.db, s.account.JID, protocol, omemoSealer{s.keys})
+}
+
 // setupOmemoProtocol is setupOmemo's per-protocol worker, shared by
 // ProtocolV2 (XEP-0384) and ProtocolV1 (legacy) since the setup steps are
 // identical modulo which Transport/PEP wire format is used.
@@ -203,10 +209,16 @@ func setupOmemoProtocol(
 	fetchDeviceList func(context.Context, string) (omemolib.DeviceList, error),
 	publishDeviceList func(context.Context, omemolib.DeviceList) error,
 ) *omemolib.Manager {
-	store := kageomemo.NewStore(s.db, s.account.JID, protocol)
+	store := s.omemoStore(protocol)
 	store.PreKeyConsumed = func() { go republishBundle(ctx, s, protocol) }
 
 	if _, err := store.IdentityKeyPair(ctx); err != nil {
+		// Sealed, and not opened (no storage password, or damaged): never
+		// replaced by a new one, which would lose it for good.
+		if errors.Is(err, kageomemo.ErrUnopenable) {
+			slog.Error("omemo off: its identity can't be read", "protocol", protocol, "jid", s.account.JID, "err", err)
+			return nil
+		}
 		// No rows: no identity yet, so generate one. Anything else is the
 		// database failing, which is fatal rather than going on without
 		// encryption.

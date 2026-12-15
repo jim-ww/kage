@@ -77,8 +77,8 @@ func testStoreEndToEndConversation(t *testing.T, protocol omemolib.Protocol) {
 	transport := newFakeTransport()
 
 	aliceJID, bobJID := "alice@example.com", "bob@example.com"
-	aliceStore := NewStore(db, aliceJID, protocol)
-	bobStore := NewStore(db, bobJID, protocol)
+	aliceStore := NewStore(db, aliceJID, protocol, nil)
+	bobStore := NewStore(db, bobJID, protocol, nil)
 
 	if err := omemolib.InitIdentity(ctx, aliceStore, aliceJID, 1, protocol); err != nil {
 		t.Fatalf("InitIdentity(alice): %v", err)
@@ -146,8 +146,8 @@ func testStoreEndToEndConversation(t *testing.T, protocol omemolib.Protocol) {
 func TestTrustVerified(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)
-	v1 := NewStore(db, "alice@example.com", omemolib.ProtocolV1)
-	v2 := NewStore(db, "alice@example.com", omemolib.ProtocolV2)
+	v1 := NewStore(db, "alice@example.com", omemolib.ProtocolV1, nil)
+	v2 := NewStore(db, "alice@example.com", omemolib.ProtocolV2, nil)
 	key := []byte("bob's key")
 	if err := v1.PutRemoteIdentityKey(ctx, omemolib.Device{JID: "bob@example.com", ID: 7}, key); err != nil {
 		t.Fatal(err)

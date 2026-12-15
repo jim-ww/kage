@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/config"
-	kageomemo "github.com/jim-ww/kage/crypto/omemo"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/xmpp"
 	omemolib "github.com/jim-ww/omemo-go"
@@ -47,7 +46,7 @@ func TestHealBrokenSessionReachesDevice(t *testing.T) {
 	bobDevice := bob.omemoV1().LocalDevice()
 
 	// Seed a stale, non-empty cache for bob that's missing his real device.
-	store := kageomemo.NewStore(aliceDB, "alice@localhost", omemolib.ProtocolV1)
+	store := aliceSess.omemoStore(omemolib.ProtocolV1)
 	if err := store.SetDevices(ctx, "bob@localhost", []omemolib.DeviceID{999999}); err != nil {
 		t.Fatalf("seeding stale device cache: %v", err)
 	}

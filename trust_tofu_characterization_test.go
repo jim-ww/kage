@@ -63,7 +63,7 @@ func TestTrustIsSilentlyAcceptedOnIdentityKeyChange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open attacker storage: %v", err)
 	}
-	attackerStore := kageomemo.NewStore(attackerDB, "bob@localhost", omemolib.ProtocolV1)
+	attackerStore := kageomemo.NewStore(attackerDB, "bob@localhost", omemolib.ProtocolV1, nil)
 	if err := omemolib.InitIdentity(ctx, attackerStore, "bob@localhost", bobDevice.ID, omemolib.ProtocolV1); err != nil {
 		t.Fatalf("forging attacker identity for bob's device %d: %v", bobDevice.ID, err)
 	}

@@ -105,6 +105,10 @@ var addedColumns = []struct{ table, column, decl string }{
 	{"messages", "fileReason", "TEXT"},
 	{"messages", "fileEncrypted", "BOOLEAN NOT NULL DEFAULT FALSE"},
 	{"messages", "fileRoute", "TEXT"},
+	{"omemoIdentity", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
+	{"omemoSignedPreKey", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
+	{"omemoPreKey", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
+	{"omemoSession", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
 }
 
 func addColumns(ctx context.Context, db *sql.DB) error {

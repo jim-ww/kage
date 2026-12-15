@@ -1,7 +1,6 @@
 https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Dino
 
 ## Bugs
-- this device's OMEMO identity key, prekeys and sessions are stored unsealed in kage.db (crypto/omemo/store.go): a copy of the database can pose as this device. seal them under the local storage data key, with a keyGen per row, resealed by the storage job like messages (resealStored)
 - group invite auto-accepts invitation? the one seen came from a build without group chats; current builds ask ("Join group chat?"). close if not seen again
 - xmpp/: about 55 Lock calls without defer. survivePanic (client.go) recovers a panic, but one between Lock and Unlock leaves the mutex held and the daemon hangs later
 - on nixos rebuild, call hangs or something. or one of clients dies. calls end 30 s after losing the connection (armRecoveryDeadline): needs which side hangs, and whose daemon restarted
@@ -21,6 +20,7 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 ## Release notes
 - going back to a release before attachment links and quotes were sealed at rest (1d629c8) shows them as base64: export the history with `kage export` before downgrading
 - going back to a release before storage data keys were wrapped by the password (0262d09) can't open an encrypted history: export it with `kage export` before downgrading
+- going back to a release before OMEMO keys were sealed at rest can't use this device's OMEMO identity while storage encryption is on: turn it off (Storage password, empty) before downgrading
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.

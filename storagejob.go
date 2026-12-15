@@ -89,10 +89,19 @@ func resealPass(ctx context.Context, q *storage.Queries, keys *storeKeys) (resea
 		if err := resealMessages(ctx, q, keys, gen, &c); err != nil {
 			return c, err
 		}
+		if err := resealOmemoPreKeys(ctx, q, keys, gen, &c); err != nil {
+			return c, err
+		}
+		if err := resealOmemoSessions(ctx, q, keys, gen, &c); err != nil {
+			return c, err
+		}
 	}
 	var batch resealCount
 	err := sealBatch(ctx, q, func(tx *storage.Queries) error {
-		return resealQueuedAndDrafts(ctx, tx, keys, &batch)
+		if err := resealQueuedAndDrafts(ctx, tx, keys, &batch); err != nil {
+			return err
+		}
+		return resealOmemoIdentities(ctx, tx, keys, &batch)
 	})
 	if err == nil {
 		c.add(batch)
@@ -112,6 +121,20 @@ func reseal(keys *storeKeys, t storedText, target int64) (out storedText, ok boo
 	}
 	out, err = keys.sealTextUnder(target, open)
 	return out, err == nil, err
+}
+
+// resealSecret is an OMEMO secret, under gen, opened and sealed under
+// target; ok false if gen's key doesn't open it.
+func resealSecret(keys *storeKeys, sealed []byte, gen, target int64) (out []byte, ok bool, err error) {
+	plain, err := keys.open(gen, string(sealed))
+	if err != nil {
+		if errors.Is(err, errNoStorageKey) {
+			return nil, false, err
+		}
+		return nil, false, nil
+	}
+	resealed, err := keys.sealUnder(target, plain)
+	return []byte(resealed), err == nil, err
 }
 
 // resealMessages reseals the messages under gen in batches, each under the
@@ -341,4 +364,169 @@ func waitForStorageJob() {
 	for storageJob.running {
 		storageJob.idle.Wait()
 	}
+}
+
+// resealOmemoPreKeys reseals the OMEMO one-time prekeys under gen in
+// batches, as resealMessages does messages.
+func resealOmemoPreKeys(ctx context.Context, q *storage.Queries, keys *storeKeys, gen int64, c *resealCount) error {
+	var after storage.ListOmemoPreKeysUnderGenAfterRow
+	for {
+		var n int
+		var batch resealCount
+		err := sealBatch(ctx, q, func(tx *storage.Queries) error {
+			target := keys.targetGen()
+			if keys.key(gen) == nil && gen != 0 {
+				return nil // dropped meanwhile: nothing is under it
+			}
+			rows, err := tx.ListOmemoPreKeysUnderGenAfter(ctx, storage.ListOmemoPreKeysUnderGenAfterParams{
+				KeyGen: gen, AfterAccountJid: after.Accountjid, AfterProtocol: after.Protocol, AfterID: after.ID, BatchSize: sealBatchSize,
+			})
+			if err != nil {
+				return err
+			}
+			n = len(rows)
+			for _, r := range rows {
+				after = r
+				private, ok, err := resealSecret(keys, r.Private, gen, target)
+				if err != nil {
+					return fmt.Errorf("resealing omemo prekey %d: %w", r.ID, err)
+				}
+				if !ok {
+					batch.unopened++
+					continue
+				}
+				written, err := tx.SetOmemoPreKeyIfUnchanged(ctx, storage.SetOmemoPreKeyIfUnchangedParams{
+					AccountJid: r.Accountjid, Protocol: r.Protocol, ID: r.ID, KeyGen: target, Private: private,
+					OldKeyGen: gen, OldPrivate: r.Private,
+				})
+				if err != nil {
+					return err
+				}
+				batch.moved += written
+				batch.changed += 1 - written
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		c.add(batch)
+		if n < sealBatchSize {
+			return nil
+		}
+	}
+}
+
+// resealOmemoSessions reseals the OMEMO sessions under gen in batches, as
+// resealMessages does messages.
+func resealOmemoSessions(ctx context.Context, q *storage.Queries, keys *storeKeys, gen int64, c *resealCount) error {
+	var after storage.ListOmemoSessionsUnderGenAfterRow
+	for {
+		var n int
+		var batch resealCount
+		err := sealBatch(ctx, q, func(tx *storage.Queries) error {
+			target := keys.targetGen()
+			if keys.key(gen) == nil && gen != 0 {
+				return nil // dropped meanwhile: nothing is under it
+			}
+			rows, err := tx.ListOmemoSessionsUnderGenAfter(ctx, storage.ListOmemoSessionsUnderGenAfterParams{
+				KeyGen: gen, AfterAccountJid: after.Accountjid, AfterProtocol: after.Protocol,
+				AfterPeerJid: after.Peerjid, AfterDeviceID: after.Deviceid, BatchSize: sealBatchSize,
+			})
+			if err != nil {
+				return err
+			}
+			n = len(rows)
+			for _, r := range rows {
+				after = r
+				data, ok, err := resealSecret(keys, r.Data, gen, target)
+				if err != nil {
+					return fmt.Errorf("resealing the omemo session with %s's device %d: %w", r.Peerjid, r.Deviceid, err)
+				}
+				if !ok {
+					batch.unopened++
+					continue
+				}
+				written, err := tx.SetOmemoSessionIfUnchanged(ctx, storage.SetOmemoSessionIfUnchangedParams{
+					AccountJid: r.Accountjid, Protocol: r.Protocol, PeerJid: r.Peerjid, DeviceID: r.Deviceid,
+					KeyGen: target, Data: data, OldKeyGen: gen, OldData: r.Data,
+				})
+				if err != nil {
+					return err
+				}
+				batch.moved += written
+				batch.changed += 1 - written
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		c.add(batch)
+		if n < sealBatchSize {
+			return nil
+		}
+	}
+}
+
+// resealOmemoIdentities reseals every OMEMO identity and signed prekey not
+// under the target: a few per account, at once.
+func resealOmemoIdentities(ctx context.Context, tx *storage.Queries, keys *storeKeys, c *resealCount) error {
+	target := keys.targetGen()
+	canOpen := func(gen int64) bool { return gen == 0 || keys.key(gen) != nil }
+
+	identities, err := tx.ListOmemoIdentitiesNotUnderGen(ctx, target)
+	if err != nil {
+		return err
+	}
+	for _, i := range identities {
+		if !canOpen(i.Keygen) {
+			continue
+		}
+		private, ok, err := resealSecret(keys, i.Privatekey, i.Keygen, target)
+		if err != nil {
+			return fmt.Errorf("resealing the omemo-%s identity of %s: %w", i.Protocol, i.Accountjid, err)
+		}
+		if !ok {
+			c.unopened++
+			continue
+		}
+		written, err := tx.SetOmemoIdentityKeyIfUnchanged(ctx, storage.SetOmemoIdentityKeyIfUnchangedParams{
+			AccountJid: i.Accountjid, Protocol: i.Protocol, KeyGen: target, PrivateKey: private,
+			OldKeyGen: i.Keygen, OldPrivateKey: i.Privatekey,
+		})
+		if err != nil {
+			return err
+		}
+		c.moved += written
+		c.changed += 1 - written
+	}
+
+	signed, err := tx.ListOmemoSignedPreKeysNotUnderGen(ctx, target)
+	if err != nil {
+		return err
+	}
+	for _, k := range signed {
+		if !canOpen(k.Keygen) {
+			continue
+		}
+		private, ok, err := resealSecret(keys, k.Private, k.Keygen, target)
+		if err != nil {
+			return fmt.Errorf("resealing omemo-%s signed prekey %d of %s: %w", k.Protocol, k.ID, k.Accountjid, err)
+		}
+		if !ok {
+			c.unopened++
+			continue
+		}
+		written, err := tx.SetOmemoSignedPreKeyIfUnchanged(ctx, storage.SetOmemoSignedPreKeyIfUnchangedParams{
+			AccountJid: k.Accountjid, Protocol: k.Protocol, ID: k.ID, KeyGen: target, Private: private,
+			OldKeyGen: k.Keygen, OldPrivate: k.Private,
+		})
+		if err != nil {
+			return err
+		}
+		c.moved += written
+		c.changed += 1 - written
+	}
+	return nil
 }

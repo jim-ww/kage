@@ -25,21 +25,61 @@ func protocolString(p omemolib.Protocol) string {
 	return "v2"
 }
 
+// Sealer seals the secrets a Store keeps at rest (private keys and
+// sessions) under a key generation, 0 being the clear.
+type Sealer interface {
+	// Seal is plain sealed under the generation new secrets are sealed
+	// under, gen. stored must be called once sealed is written, or not.
+	Seal(plain []byte) (sealed []byte, gen int64, stored func())
+	// Open is sealed, under gen, in the clear.
+	Open(sealed []byte, gen int64) ([]byte, error)
+}
+
+// inTheClear is the Sealer of a Store given none: everything in the clear.
+type inTheClear struct{}
+
+func (inTheClear) Seal(plain []byte) ([]byte, int64, func()) { return plain, 0, func() {} }
+
+func (inTheClear) Open(sealed []byte, gen int64) ([]byte, error) {
+	if gen != 0 {
+		return nil, fmt.Errorf("sealed under local storage key generation %d, with no key to open it", gen)
+	}
+	return sealed, nil
+}
+
 // Store implements omemo.Store for one (account, protocol) pair, against the
 // shared storage.Queries database.
 type Store struct {
 	db         *storage.Queries
 	accountJID string
 	protocol   string // "v1" | "v2"
+	sealer     Sealer
 
 	// PreKeyConsumed, if set, is called once a one-time prekey is used up,
 	// so the bundle can stop offering it.
 	PreKeyConsumed func()
 }
 
-// NewStore returns a Store scoped to accountJID and protocol.
-func NewStore(db *storage.Queries, accountJID string, protocol omemolib.Protocol) *Store {
-	return &Store{db: db, accountJID: accountJID, protocol: protocolString(protocol)}
+// NewStore returns a Store scoped to accountJID and protocol, its secrets
+// sealed by sealer; nil keeps them in the clear.
+func NewStore(db *storage.Queries, accountJID string, protocol omemolib.Protocol, sealer Sealer) *Store {
+	if sealer == nil {
+		sealer = inTheClear{}
+	}
+	return &Store{db: db, accountJID: accountJID, protocol: protocolString(protocol), sealer: sealer}
+}
+
+// ErrUnopenable is a stored secret its Sealer can't open: never
+// sql.ErrNoRows, as what's stored and can't be opened isn't missing.
+var ErrUnopenable = errors.New("stored encrypted, and can't be opened")
+
+// open is a secret read from storage, under gen, in the clear.
+func (s *Store) open(what string, sealed []byte, gen int64) ([]byte, error) {
+	plain, err := s.sealer.Open(sealed, gen)
+	if err != nil {
+		return nil, fmt.Errorf("the stored %s: %w: %w", what, ErrUnopenable, err)
+	}
+	return plain, nil
 }
 
 var _ omemolib.Store = (*Store)(nil)
@@ -50,7 +90,7 @@ func (s *Store) IdentityKeyPair(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return row.Privatekey, nil
+	return s.open("identity key", row.Privatekey, row.Keygen)
 }
 
 // SetIdentityKeyPair persists the identity key pair.
@@ -59,11 +99,19 @@ func (s *Store) SetIdentityKeyPair(ctx context.Context, priv []byte) error {
 	if err != nil {
 		return err
 	}
+	return s.setIdentity(ctx, priv, existingDeviceID)
+}
+
+// setIdentity stores the identity key pair priv, sealed, with deviceID.
+func (s *Store) setIdentity(ctx context.Context, priv []byte, deviceID int64) error {
+	sealed, gen, stored := s.sealer.Seal(priv)
+	defer stored()
 	return s.db.SetOmemoIdentity(ctx, storage.SetOmemoIdentityParams{
 		AccountJid: s.accountJID,
 		Protocol:   s.protocol,
-		PrivateKey: priv,
-		DeviceID:   existingDeviceID,
+		PrivateKey: sealed,
+		DeviceID:   deviceID,
+		KeyGen:     gen,
 	})
 }
 
@@ -96,12 +144,7 @@ func (s *Store) SetLocalDevice(ctx context.Context, dev omemolib.Device) error {
 	if err != nil {
 		return err
 	}
-	return s.db.SetOmemoIdentity(ctx, storage.SetOmemoIdentityParams{
-		AccountJid: s.accountJID,
-		Protocol:   s.protocol,
-		PrivateKey: priv,
-		DeviceID:   int64(dev.ID),
-	})
+	return s.setIdentity(ctx, priv, int64(dev.ID))
 }
 
 // CurrentSignedPreKey returns the current signed prekey.
@@ -110,10 +153,14 @@ func (s *Store) CurrentSignedPreKey(ctx context.Context) (omemolib.SignedPreKeyR
 	if err != nil {
 		return omemolib.SignedPreKeyRecord{}, err
 	}
+	priv, err := s.open("signed prekey", row.Private, row.Keygen)
+	if err != nil {
+		return omemolib.SignedPreKeyRecord{}, err
+	}
 	return omemolib.SignedPreKeyRecord{
 		ID:        uint32(row.ID),
 		Public:    row.Public,
-		Private:   row.Private,
+		Private:   priv,
 		Signature: row.Signature,
 	}, nil
 }
@@ -127,16 +174,22 @@ func (s *Store) StaleSignedPreKey(ctx context.Context) (omemolib.SignedPreKeyRec
 		}
 		return omemolib.SignedPreKeyRecord{}, false, err
 	}
+	priv, err := s.open("signed prekey", row.Private, row.Keygen)
+	if err != nil {
+		return omemolib.SignedPreKeyRecord{}, false, err
+	}
 	return omemolib.SignedPreKeyRecord{
 		ID:        uint32(row.ID),
 		Public:    row.Public,
-		Private:   row.Private,
+		Private:   priv,
 		Signature: row.Signature,
 	}, true, nil
 }
 
 // RotateSignedPreKey marks the current signed prekey stale and installs next.
 func (s *Store) RotateSignedPreKey(ctx context.Context, next omemolib.SignedPreKeyRecord) error {
+	sealed, gen, stored := s.sealer.Seal(next.Private)
+	defer stored()
 	if err := s.db.DeleteOmemoStaleSignedPreKey(ctx, storage.DeleteOmemoStaleSignedPreKeyParams{AccountJid: s.accountJID, Protocol: s.protocol}); err != nil {
 		return err
 	}
@@ -148,8 +201,9 @@ func (s *Store) RotateSignedPreKey(ctx context.Context, next omemolib.SignedPreK
 		Protocol:   s.protocol,
 		ID:         int64(next.ID),
 		Public:     next.Public,
-		Private:    next.Private,
+		Private:    sealed,
 		Signature:  next.Signature,
+		KeyGen:     gen,
 	})
 }
 
@@ -167,7 +221,11 @@ func (s *Store) PreKeys(ctx context.Context) ([]omemolib.PreKeyRecord, error) {
 	}
 	recs := make([]omemolib.PreKeyRecord, len(rows))
 	for i, r := range rows {
-		recs[i] = omemolib.PreKeyRecord{ID: uint32(r.ID), Public: r.Public, Private: r.Private}
+		priv, err := s.open("prekey", r.Private, r.Keygen)
+		if err != nil {
+			return nil, err
+		}
+		recs[i] = omemolib.PreKeyRecord{ID: uint32(r.ID), Public: r.Public, Private: priv}
 	}
 	return recs, nil
 }
@@ -194,13 +252,17 @@ func (s *Store) NextPreKeyID(ctx context.Context) (uint32, error) {
 // PutPreKeys stores the given prekeys.
 func (s *Store) PutPreKeys(ctx context.Context, recs []omemolib.PreKeyRecord) error {
 	for _, r := range recs {
-		if err := s.db.InsertOmemoPreKey(ctx, storage.InsertOmemoPreKeyParams{
+		sealed, gen, stored := s.sealer.Seal(r.Private)
+		err := s.db.InsertOmemoPreKey(ctx, storage.InsertOmemoPreKeyParams{
 			AccountJid: s.accountJID,
 			Protocol:   s.protocol,
 			ID:         int64(r.ID),
 			Public:     r.Public,
-			Private:    r.Private,
-		}); err != nil {
+			Private:    sealed,
+			KeyGen:     gen,
+		})
+		stored()
+		if err != nil {
 			return err
 		}
 	}
@@ -223,12 +285,16 @@ func (s *Store) ConsumePreKey(ctx context.Context, id uint32) (omemolib.PreKeyRe
 	if s.PreKeyConsumed != nil {
 		s.PreKeyConsumed()
 	}
-	return omemolib.PreKeyRecord{ID: uint32(row.ID), Public: row.Public, Private: row.Private}, nil
+	priv, err := s.open("prekey", row.Private, row.Keygen)
+	if err != nil {
+		return omemolib.PreKeyRecord{}, fmt.Errorf("consume prekey %d: %w", id, err)
+	}
+	return omemolib.PreKeyRecord{ID: uint32(row.ID), Public: row.Public, Private: priv}, nil
 }
 
 // Session returns the stored session data for dev.
 func (s *Store) Session(ctx context.Context, dev omemolib.Device) ([]byte, bool, error) {
-	data, err := s.db.GetOmemoSession(ctx, storage.GetOmemoSessionParams{
+	row, err := s.db.GetOmemoSession(ctx, storage.GetOmemoSessionParams{
 		AccountJid: s.accountJID,
 		Protocol:   s.protocol,
 		PeerJid:    dev.JID,
@@ -240,17 +306,24 @@ func (s *Store) Session(ctx context.Context, dev omemolib.Device) ([]byte, bool,
 		}
 		return nil, false, err
 	}
+	data, err := s.open("session", row.Data, row.Keygen)
+	if err != nil {
+		return nil, false, err
+	}
 	return data, true, nil
 }
 
 // PutSession stores session data for dev.
 func (s *Store) PutSession(ctx context.Context, dev omemolib.Device, data []byte) error {
+	sealed, gen, stored := s.sealer.Seal(data)
+	defer stored()
 	return s.db.PutOmemoSession(ctx, storage.PutOmemoSessionParams{
 		AccountJid: s.accountJID,
 		Protocol:   s.protocol,
 		PeerJid:    dev.JID,
 		DeviceID:   int64(dev.ID),
-		Data:       data,
+		Data:       sealed,
+		KeyGen:     gen,
 	})
 }
 
