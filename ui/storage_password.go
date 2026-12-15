@@ -70,3 +70,14 @@ func (m *Model) startStoragePasswordChange(newPassword string) tea.Cmd {
 		return StoragePasswordChangedMsg{Err: changer.ChangeStoragePassword(newPassword)}
 	}
 }
+
+// confirmRotateStorageKey asks, then has the daemon rotate the local storage
+// data key (adapter.RotateStorageKey); reached from the account menu.
+func (m *Model) confirmRotateStorageKey() tea.Cmd {
+	return m.confirm("Rotate the storage key?",
+		"New messages are encrypted under a new key, and stored ones are re-encrypted with it in the background. The storage password stays the same.",
+		func(m *Model) tea.Cmd {
+			rotator := m.daemon
+			return func() tea.Msg { return rotator.RotateStorageKey() }
+		})
+}

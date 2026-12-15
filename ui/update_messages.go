@@ -1396,6 +1396,12 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		m.modals.Remove(storagePasswordModalID)
 		return m, m.showNotification("storage password saved"), true
 
+	case StorageKeyRotatedMsg:
+		if msg.Err != nil {
+			return m, m.showNotification("rotating the storage key: " + msg.Err.Error()), true
+		}
+		return m, m.showNotification(fmt.Sprintf("new storage key: re-encrypting %d stored items in the background", msg.Total)), true
+
 	case draftSaveMsg:
 		if m.draftSaveGen != msg.gen || m.currentAccount != msg.accountIdx {
 			return m, nil, true

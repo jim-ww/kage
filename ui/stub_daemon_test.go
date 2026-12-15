@@ -65,6 +65,7 @@ func (stubDaemon) PeerOpenPGPKeys(int, string) tea.Msg                          
 func (stubDaemon) SetOpenPGPKeyTrust(int, string, string, DeviceTrust) tea.Msg      { return nil }
 func (stubDaemon) ResetOmemoSession(int, string, OmemoDevice) tea.Msg               { return nil }
 func (stubDaemon) ChangeStoragePassword(string) error                               { return nil }
+func (stubDaemon) RotateStorageKey() tea.Msg                                        { return nil }
 func (stubDaemon) SaveState(StateChange) error                                      { return nil }
 func (stubDaemon) SetFocusState(string, string, bool) error                         { return nil }
 func (stubDaemon) ListAudioDevices() tea.Msg                                        { return nil }

@@ -834,6 +834,13 @@ type StoragePasswordChangedMsg struct {
 	Err error
 }
 
+// StorageKeyRotatedMsg reports a Daemon.RotateStorageKey call: how many
+// stored items are being re-encrypted under the new key.
+type StorageKeyRotatedMsg struct {
+	Total int64
+	Err   error
+}
+
 // AudioDevice is one microphone or speaker, by the audio backend's name.
 type AudioDevice struct {
 	Name    string

@@ -323,10 +323,15 @@ func (m *Model) accountRowContextMenuItems(idx int) []contextMenuItem {
 			return m.openDeviceTrust(idx, m.accounts[idx].Name, "Your devices")
 		}},
 	}
-	items = append(items, contextMenuItem{label: "Storage password", run: func(m *Model) tea.Cmd {
-		m.switchAccount(idx)
-		return m.openChangePasswordPopup()
-	}})
+	items = append(items,
+		contextMenuItem{label: "Storage password", run: func(m *Model) tea.Cmd {
+			m.switchAccount(idx)
+			return m.openChangePasswordPopup()
+		}},
+		contextMenuItem{label: "Rotate storage key", run: func(m *Model) tea.Cmd {
+			return m.confirmRotateStorageKey()
+		}},
+	)
 	return append(items,
 		contextMenuItem{label: "Make default", run: func(m *Model) tea.Cmd { return m.actionMakeDefaultAccount(idx) }},
 		contextMenuItem{label: "Remove account", run: func(m *Model) tea.Cmd { return m.actionRemoveAccount(idx) }},

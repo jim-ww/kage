@@ -423,6 +423,11 @@ func (c *ipcClient) ChangeStoragePassword(newPassword string) error {
 	return err
 }
 
+func (c *ipcClient) RotateStorageKey() tea.Msg {
+	rot, err := do(c.conn, rotateStorageKeyReq{})
+	return ui.StorageKeyRotatedMsg{Total: rot.Total, Err: err}
+}
+
 func (c *ipcClient) SaveState(change ui.StateChange) error {
 	_, err := do(c.conn, saveStateReq{Change: change})
 	return err

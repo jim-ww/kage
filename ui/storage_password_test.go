@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -205,5 +206,52 @@ func TestChangeStoragePasswordFailureKeepsPopupOpen(t *testing.T) {
 	}
 	if form.Err() != "boom" {
 		t.Fatalf("error = %q, want %q", form.Err(), "boom")
+	}
+}
+
+type fakeKeyRotator struct {
+	fakeChangerSender
+	rotations int
+}
+
+func (f *fakeKeyRotator) RotateStorageKey() tea.Msg {
+	f.rotations++
+	return StorageKeyRotatedMsg{Total: 42}
+}
+
+func TestRotateStorageKeyFromTheAccountMenu(t *testing.T) {
+	rotator := &fakeKeyRotator{}
+	m := newTestModelWithSender(rotator, &fakeAccountAdder{})
+	m.accounts = []Account{{Name: "me"}}
+	m.currentAccount = 0
+
+	m.openAccountMenu()
+	idx := -1
+	for i, item := range menuOf(m).items {
+		if item.label == "Rotate storage key" {
+			idx = i
+		}
+	}
+	if idx < 0 {
+		t.Fatal("the account menu does not offer rotating the storage key")
+	}
+	menuOf(m).SetCursor(idx)
+	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = next.(Model)
+	if modalTitle(m) != "Rotate the storage key?" {
+		t.Fatalf("modal %q, want the rotation confirmed first", modalTitle(m))
+	}
+	if rotator.rotations != 0 {
+		t.Fatal("rotated before confirming")
+	}
+	next, cmd := m.Update(tea.KeyPressMsg{Code: 'y'})
+	m = next.(Model)
+	msg, ok := findMsg[StorageKeyRotatedMsg](cmd)
+	if !ok || rotator.rotations != 1 {
+		t.Fatalf("confirming rotated %d times", rotator.rotations)
+	}
+	nm, _, _ := m.handleEventMsg(msg)
+	if !strings.Contains(nm.noticeText, "re-encrypting 42 stored items") {
+		t.Fatalf("notification %q", nm.noticeText)
 	}
 }

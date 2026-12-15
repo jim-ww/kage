@@ -183,6 +183,9 @@ type Daemon interface {
 	// ChangeStoragePassword sets or changes the local storage password ("" turns
 	// local encryption off).
 	ChangeStoragePassword(newPassword string) error
+	// RotateStorageKey has new text stored under a new data key and the rest
+	// re-encrypted under it in the background (StorageKeyRotatedMsg).
+	RotateStorageKey() tea.Msg
 
 	// ── UI state, saved for the next start ──────────────────────────────
 
