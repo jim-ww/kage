@@ -120,6 +120,7 @@ func Run(cfg config.Config, backend Backend) error {
 	systray.SetOnTapped(func() {
 		launchTerminal(cfg.TerminalCmd)
 	})
+	tray.preset()
 	systray.Run(onReady, onExit)
 	return nil
 }
@@ -146,6 +147,16 @@ func (t *trayState) setMono(mono bool) {
 	}
 	t.mono = mono
 	t.applyLocked()
+}
+
+// preset hands systray the icon and tooltip before it runs, for the item it
+// exports to carry them: onReady runs alongside that export, and an icon
+// set between systray reading it and publishing the item is kept but never
+// shown, leaving the panel's generic icon.
+func (t *trayState) preset() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.showLocked()
 }
 
 func (t *trayState) markReady() {
@@ -186,6 +197,10 @@ func (t *trayState) applyLocked() {
 	if !t.up {
 		return
 	}
+	t.showLocked()
+}
+
+func (t *trayState) showLocked() {
 	systray.SetIcon(icon.Tray(t.mono, t.unread))
 	if t.unread {
 		systray.SetTooltip("Kage — unread messages")
