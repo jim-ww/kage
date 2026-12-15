@@ -103,8 +103,9 @@ func TestAReceivedFileAndItsQuoteAreStoredSealed(t *testing.T) {
 	}
 }
 
-// quoteOfFile is the quote a reply to sealedFileURL's message is stored with.
-var quoteOfFile = ui.MessagePreviewContent(ui.Message{Content: sealedFileURL, Author: "bob@example.com"})
+// quoteOfFile is the quote a reply to sealedFileURL's message is stored
+// with: the file's name.
+var quoteOfFile = ui.MessagePreviewContent(ui.Message{Content: sealedFileURL, Attachments: []string{sealedFileURL}, Author: "bob@example.com"})
 
 func TestAQueuedSendsFileAndQuoteAreStoredSealed(t *testing.T) {
 	db, q := openTestDB(t)

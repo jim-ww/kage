@@ -2,9 +2,11 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // replyJumpModel is a chat whose loaded window ends with a reply to m5,
@@ -76,4 +78,17 @@ func TestGoToRepliedFromTheMenu(t *testing.T) {
 		t.Fatal("loaded nothing")
 	}
 	assertLandedOnM5(t, m, loader, func() tea.Msg { return cmd() })
+}
+
+// TestAStoredQuoteShowsNoFileKey: a quote stored with an aesgcm:// URL
+// in it (XEP-0454: its fragment is the file's key) shows the file's name.
+func TestAStoredQuoteShowsNoFileKey(t *testing.T) {
+	const url = "aesgcm://upload.example.com/x/pic.jpg#8c3d050e9386ec173861778f68e9af38a97aaf82faa4063b4d0878a61261534410c8a84331eaac851759f587"
+	m, _ := replyJumpModel(t)
+	m.accounts[0].Messages[0][1].QuotedPreview = url
+	m.refreshViewport()
+	view := ansi.Strip(m.View().Content)
+	if strings.Contains(view, "aesgcm://") || !strings.Contains(view, "pic.jpg") {
+		t.Fatalf("quote shows the URL, or not the name:\n%s", view)
+	}
 }

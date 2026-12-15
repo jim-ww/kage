@@ -1233,7 +1233,7 @@ LIMIT sqlc.arg(n);
 -- target in its own currently-open UI state, the recipient only has
 -- storage to check. Best-effort: a miss just means no fallback snapshot,
 -- not a failed send.
-SELECT id, sent, idAttr, body, keyGen, fromAttr, stanzaType
+SELECT id, sent, idAttr, body, oobURLs, keyGen, fromAttr, stanzaType
 FROM messages
 WHERE accountJID = sqlc.arg(account_jid)
 	AND rosterJID = sqlc.arg(roster_jid)

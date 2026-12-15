@@ -290,11 +290,11 @@ func resolveReplyQuote(ctx context.Context, s *accountSession, chatAddr, chatNam
 	if err != nil {
 		return "", ""
 	}
-	pt, err := s.keys.open(row.Keygen, row.Body.String)
+	text, err := s.keys.openText(storedText{body: row.Body, attachments: row.Ooburls, gen: row.Keygen})
 	if err != nil {
 		return "", ""
 	}
-	pt = stripMediaThumbnail(pt)
+	pt := stripMediaThumbnail(text.body.String)
 	author = chatName
 	if row.Sent {
 		author = "me"
@@ -303,7 +303,8 @@ func resolveReplyQuote(ctx context.Context, s *accountSession, chatAddr, chatNam
 	} else if s.isRoomPrivate(chatAddr) {
 		author = resourcePart(chatAddr)
 	}
-	return author, ui.MessagePreviewContent(ui.Message{Content: pt, IsMe: row.Sent, Author: author})
+	attachments := messageAttachments(splitOOBURLs(text.attachments), pt)
+	return author, ui.MessagePreviewContent(ui.Message{Content: pt, IsMe: row.Sent, Author: author, Attachments: attachments})
 }
 
 // replaceReactions fully replaces reactorJID's reaction set on msgID (scoped

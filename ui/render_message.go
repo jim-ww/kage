@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -723,8 +724,18 @@ func (m Model) replyHeaderFragmentFallback(author, preview string, budget int) s
 	name := nameStyle.Render(displayName)
 	sep := m.styles.messageTime.Render("│")
 	fixed := 2 + cells.BlockWidth(displayName) + 3
-	previewRendered := m.styles.messageTime.Render(previewText(preview, min(previewLen, budget-fixed)))
+	previewRendered := m.styles.messageTime.Render(previewText(fileNamesForKeys(preview), min(previewLen, budget-fixed)))
 	return "↑ " + name + " " + sep + " " + previewRendered
+}
+
+// aesgcmURLPattern is an aesgcm:// URL (XEP-0454), its fragment the file's
+// key.
+var aesgcmURLPattern = regexp.MustCompile(`aesgcm://\S+`)
+
+// fileNamesForKeys is s with every aesgcm:// URL in it shown as its file's
+// name: a stored quote can hold one.
+func fileNamesForKeys(s string) string {
+	return aesgcmURLPattern.ReplaceAllStringFunc(s, attachmentDisplayName)
 }
 
 // previewLen is the shared truncation budget for single-line message

@@ -994,7 +994,7 @@ func (q *Queries) GetMessageSenderByIDAttr(ctx context.Context, arg GetMessageSe
 }
 
 const getMessageSnippetByIDAttr = `-- name: GetMessageSnippetByIDAttr :one
-SELECT id, sent, idAttr, body, keyGen, fromAttr, stanzaType
+SELECT id, sent, idAttr, body, oobURLs, keyGen, fromAttr, stanzaType
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -1014,6 +1014,7 @@ type GetMessageSnippetByIDAttrRow struct {
 	Sent       bool           `db:"sent"`
 	Idattr     sql.NullString `db:"idattr"`
 	Body       sql.NullString `db:"body"`
+	Ooburls    sql.NullString `db:"ooburls"`
 	Keygen     int64          `db:"keygen"`
 	Fromattr   sql.NullString `db:"fromattr"`
 	Stanzatype string         `db:"stanzatype"`
@@ -1033,6 +1034,7 @@ func (q *Queries) GetMessageSnippetByIDAttr(ctx context.Context, arg GetMessageS
 		&i.Sent,
 		&i.Idattr,
 		&i.Body,
+		&i.Ooburls,
 		&i.Keygen,
 		&i.Fromattr,
 		&i.Stanzatype,

@@ -7,7 +7,6 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - in-call video resets selected quality
 - groups: cannot leave
 - non-admin participants cannot leave?
-- some file replies quote the raw aesgcm:// URL instead of the file name
 - tray icon sometimes missing or shown as a generic icon at start? unconfirmed
 - check the TUI opens fast on big histories
 
