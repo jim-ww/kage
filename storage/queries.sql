@@ -1081,6 +1081,15 @@ WHERE keyGen = sqlc.arg(key_gen) AND id > sqlc.arg(after_id)
 ORDER BY id
 LIMIT sqlc.arg(batch_size);
 
+-- name: CountStoredNotUnderGen :one
+-- How many messages with private text, queued sends and drafts are under a
+-- key generation other than key_gen: what is left to reseal under it.
+SELECT CAST((SELECT count(*) FROM messages m
+		WHERE m.keyGen != sqlc.arg(key_gen)
+			AND (m.body IS NOT NULL OR m.oobURLs IS NOT NULL OR m.replyQuotePreview IS NOT NULL))
+	+ (SELECT count(*) FROM outbox o WHERE o.keyGen != sqlc.arg(key_gen))
+	+ (SELECT count(*) FROM chatDraft d WHERE d.keyGen != sqlc.arg(key_gen)) AS INTEGER) AS n;
+
 -- name: SetMessageTextIfUnchanged :execrows
 -- Writes a message's text resealed under key_gen, only if the row is still
 -- under old_key_gen with the text it was read with: a row written meanwhile

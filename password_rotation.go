@@ -34,6 +34,59 @@ func (a *adapter) ChangeStoragePassword(newPassword string) error {
 	return setStoragePassword(ctx, a.queries, a.keys, newPassword, save)
 }
 
+// storageRotation is a storage key rotation just started: the new key's
+// generation, how many rows there are to reseal under it, and resealed as
+// it was then (storageJobStatus counts from it).
+type storageRotation struct {
+	Gen, Total, ResealedBefore int64
+}
+
+// storageJobStatus is how far the storage job is: whether it runs, how many
+// rows it has resealed since the daemon started, and, once it's done, what
+// it failed with, if it did, and how many rows are left under another key
+// than the target.
+type storageJobStatus struct {
+	Running        bool
+	Resealed, Left int64
+	Err            string
+}
+
+// RotateStorageKey rotates the local storage data key (rotateStorageKey).
+func (a *adapter) RotateStorageKey() (storageRotation, error) {
+	if a.queries == nil || a.keys == nil {
+		return storageRotation{}, fmt.Errorf("storage isn't available")
+	}
+	ctx := context.Background()
+	before := resealed.Load()
+	gen, err := rotateStorageKey(ctx, a.queries, a.keys, storagePasswordSaver(a.cfgPath, a.useKeyring))
+	if err != nil {
+		return storageRotation{}, err
+	}
+	total, err := a.queries.CountStoredNotUnderGen(ctx, gen)
+	if err != nil {
+		return storageRotation{}, fmt.Errorf("the storage key is rotated, but counting what to reseal failed: %w", err)
+	}
+	return storageRotation{Gen: gen, Total: total, ResealedBefore: before}, nil
+}
+
+// StorageJobStatus is how far the storage job is.
+func (a *adapter) StorageJobStatus() (storageJobStatus, error) {
+	running, err := storageJobState()
+	st := storageJobStatus{Running: running, Resealed: resealed.Load()}
+	if err != nil {
+		st.Err = err.Error()
+	}
+	if st.Running || a.queries == nil || a.keys == nil {
+		return st, nil
+	}
+	left, err := a.queries.CountStoredNotUnderGen(context.Background(), a.keys.targetGen())
+	if err != nil {
+		return st, err
+	}
+	st.Left = left
+	return st, nil
+}
+
 // errStorageLocked is a password set while the stored history is sealed
 // under keys this run doesn't have.
 var errStorageLocked = errors.New("the stored history is encrypted under a password kage didn't start with: " +

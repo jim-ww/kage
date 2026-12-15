@@ -158,6 +158,8 @@ func init() {
 	handle(setOpenPGPKeyTrustReq{})
 	handle(resetOmemoSessionReq{})
 	handle(changeStoragePasswordReq{})
+	handle(rotateStorageKeyReq{})
+	handle(storageJobStatusReq{})
 	handle(saveStateReq{})
 	handle(setFocusStateReq{})
 	handle(callStateReq{})
@@ -741,6 +743,18 @@ type changeStoragePasswordReq struct{ NewPassword string }
 
 func (c changeStoragePasswordReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.ChangeStoragePassword(c.NewPassword)
+}
+
+type rotateStorageKeyReq struct{}
+
+func (rotateStorageKeyReq) run(d *daemonServer, _ ipc.ClientID) (storageRotation, error) {
+	return d.a.RotateStorageKey()
+}
+
+type storageJobStatusReq struct{}
+
+func (storageJobStatusReq) run(d *daemonServer, _ ipc.ClientID) (storageJobStatus, error) {
+	return d.a.StorageJobStatus()
 }
 
 // ── UI state ────────────────────────────────────────────────────────────

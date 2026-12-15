@@ -157,6 +157,7 @@ func newRootCmd() *cobra.Command {
 	root.AddCommand(newExportCmd(&cfgPath))
 	root.AddCommand(newImportCmd(&cfgPath))
 	root.AddCommand(newDaemonCmd(&cfgPath, &debug, &debugXML))
+	root.AddCommand(newStorageCmd(&cfgPath, &debug, &debugXML))
 
 	return root
 }

@@ -274,6 +274,23 @@ func (q *Queries) CountOmemoPreKeys(ctx context.Context, arg CountOmemoPreKeysPa
 	return count, err
 }
 
+const countStoredNotUnderGen = `-- name: CountStoredNotUnderGen :one
+SELECT CAST((SELECT count(*) FROM messages m
+		WHERE m.keyGen != ?1
+			AND (m.body IS NOT NULL OR m.oobURLs IS NOT NULL OR m.replyQuotePreview IS NOT NULL))
+	+ (SELECT count(*) FROM outbox o WHERE o.keyGen != ?1)
+	+ (SELECT count(*) FROM chatDraft d WHERE d.keyGen != ?1) AS INTEGER) AS n
+`
+
+// How many messages with private text, queued sends and drafts are under a
+// key generation other than key_gen: what is left to reseal under it.
+func (q *Queries) CountStoredNotUnderGen(ctx context.Context, keyGen int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countStoredNotUnderGen, keyGen)
+	var n int64
+	err := row.Scan(&n)
+	return n, err
+}
+
 const createStorageKeySlot = `-- name: CreateStorageKeySlot :exec
 INSERT INTO storageKeySlots (slot, salt)
 VALUES (?1, ?2)

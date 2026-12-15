@@ -940,6 +940,16 @@ Import a previously exported message history.
 | --- | --- |
 | `--map stringArray` | reassign messages from one account to another on import, as from=to (bare JIDs; repeatable). Messages from accounts not named here import under their original account |
 
+### `kage storage`
+
+Manage local storage encryption.
+
+### `kage storage rotate-key`
+
+Encrypt stored messages under a new key.
+
+Make a new key for local storage encryption. New messages are encrypted with it from now on, and the stored ones are re-encrypted with it by kage's background service, which carries on if this command is interrupted. The old key is dropped once nothing is encrypted with it. The storage password stays the same.
+
 ## Flags for every command
 
 |  |  |

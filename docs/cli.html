@@ -93,6 +93,17 @@
 <tr><td><code>--map stringArray</code></td><td>reassign messages from one account to another on import, as from=to (bare JIDs; repeatable). Messages from accounts not named here import under their original account</td></tr>
 </table>
 </div>
+<div class="opt" id="kage-storage">
+<div class="opt-head"><a href="#kage-storage">kage storage</a></div>
+<p>Manage local storage encryption.</p>
+
+</div>
+<div class="opt" id="kage-storage-rotate-key">
+<div class="opt-head"><a href="#kage-storage-rotate-key">kage storage rotate-key</a></div>
+<p>Encrypt stored messages under a new key.</p>
+<p>Make a new key for local storage encryption. New messages are encrypted with it from now on, and the stored ones are re-encrypted with it by kage&apos;s background service, which carries on if this command is interrupted. The old key is dropped once nothing is encrypted with it. The storage password stays the same.
+
+</div>
 </div>
 
 

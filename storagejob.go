@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/jim-ww/kage/storage"
 )
@@ -59,6 +60,18 @@ type resealCount struct {
 	unopened int64 // rows their key doesn't open
 }
 
+// resealed is how many rows resealing has moved since the daemon started:
+// its progress.
+var resealed atomic.Int64
+
+// add counts b, a batch committed.
+func (c *resealCount) add(b resealCount) {
+	c.moved += b.moved
+	c.changed += b.changed
+	c.unopened += b.unopened
+	resealed.Add(b.moved)
+}
+
 // resealPass reseals, once over, every row under a generation other than the
 // target that there's a key for (or in the clear, for a target there's one
 // for).
@@ -77,9 +90,13 @@ func resealPass(ctx context.Context, q *storage.Queries, keys *storeKeys) (resea
 			return c, err
 		}
 	}
+	var batch resealCount
 	err := sealBatch(ctx, q, func(tx *storage.Queries) error {
-		return resealQueuedAndDrafts(ctx, tx, keys, &c)
+		return resealQueuedAndDrafts(ctx, tx, keys, &batch)
 	})
+	if err == nil {
+		c.add(batch)
+	}
 	return c, err
 }
 
@@ -104,6 +121,7 @@ func resealMessages(ctx context.Context, q *storage.Queries, keys *storeKeys, ge
 	var after int64
 	for {
 		var n int
+		var batch resealCount
 		err := sealBatch(ctx, q, func(tx *storage.Queries) error {
 			target := keys.targetGen()
 			if keys.key(gen) == nil && gen != 0 {
@@ -121,7 +139,7 @@ func resealMessages(ctx context.Context, q *storage.Queries, keys *storeKeys, ge
 					return fmt.Errorf("resealing message %d: %w", m.ID, err)
 				}
 				if !ok {
-					c.unopened++
+					batch.unopened++
 					continue
 				}
 				written, err := tx.SetMessageTextIfUnchanged(ctx, storage.SetMessageTextIfUnchangedParams{
@@ -131,14 +149,15 @@ func resealMessages(ctx context.Context, q *storage.Queries, keys *storeKeys, ge
 				if err != nil {
 					return err
 				}
-				c.moved += written
-				c.changed += 1 - written
+				batch.moved += written
+				batch.changed += 1 - written
 			}
 			return nil
 		})
 		if err != nil {
 			return err
 		}
+		c.add(batch)
 		if n < sealBatchSize {
 			return nil
 		}
@@ -260,6 +279,7 @@ func dropUnusedStorageKeys(ctx context.Context, q *storage.Queries, keys *storeK
 var storageJob struct {
 	sync.Mutex
 	running bool
+	err     error // the last run's, nil if it finished
 	next    func()
 	idle    *sync.Cond
 }
@@ -270,13 +290,15 @@ var storageJob struct {
 func startStorageJob(q *storage.Queries, keys *storeKeys, save func(string) error) {
 	run := func() {
 		ctx := context.Background()
-		if err := resealStored(ctx, q, keys); err != nil {
+		err := resealStored(ctx, q, keys)
+		if err != nil {
 			slog.Warn("resealing stored text, retried at the next start", "err", err)
-			return
-		}
-		if err := finishTurningOff(ctx, q, keys, save); err != nil {
+		} else if err = finishTurningOff(ctx, q, keys, save); err != nil {
 			slog.Warn("turning local storage encryption off", "err", err)
 		}
+		storageJob.Lock()
+		storageJob.err = err
+		storageJob.Unlock()
 	}
 	storageJob.Lock()
 	defer storageJob.Unlock()
@@ -299,6 +321,14 @@ func startStorageJob(q *storage.Queries, keys *storeKeys, save func(string) erro
 			storageJob.Unlock()
 		}
 	}()
+}
+
+// storageJobState is whether a run of the background job is running, and
+// what the last one failed with.
+func storageJobState() (running bool, err error) {
+	storageJob.Lock()
+	defer storageJob.Unlock()
+	return storageJob.running, storageJob.err
 }
 
 // waitForStorageJob returns once no run of the background job is running.
