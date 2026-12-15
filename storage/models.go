@@ -42,6 +42,10 @@ type Chatunread struct {
 	Count      int64  `db:"count"`
 }
 
+type Datamigration struct {
+	Name string `db:"name"`
+}
+
 type Discofeature struct {
 	ID  int64  `db:"id"`
 	Var string `db:"var"`

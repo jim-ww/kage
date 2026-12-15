@@ -74,6 +74,12 @@ CREATE INDEX IF NOT EXISTS messagesAccountRosterJIDAttachments
 	ON messages (accountJID, rosterJID, delay DESC, id DESC)
 	WHERE oobURLs IS NOT NULL AND oobURLs != '';
 
+-- Serves ListPlaintextMessageTextsAfter: finding the messages stored in the clear,
+-- to seal once there's a local storage key, without reading the whole table.
+CREATE INDEX IF NOT EXISTS messagesPlaintext
+	ON messages (id)
+	WHERE encrypted = FALSE AND body IS NOT NULL;
+
 -- XEP-0444: each row is one reactor's one emoji on one message. A reactor's
 -- full set is replaced (not added-to) whenever a new <reactions/> stanza
 -- arrives for them, by deleting their existing rows for that idAttr first.
@@ -183,6 +189,14 @@ CREATE TABLE IF NOT EXISTS callPeerFingerprints (
 CREATE TABLE IF NOT EXISTS localKeySalt (
 	id   BOOLEAN PRIMARY KEY DEFAULT FALSE CHECK (id = FALSE),
 	salt BLOB    NOT NULL
+) WITHOUT ROWID;
+
+-- Data migrations that have run on this database, by name: ones that rewrite
+-- stored rows and need what only a running kage has (the local storage key),
+-- so they can't be plain schema changes. A row is added only once its
+-- migration has finished.
+CREATE TABLE IF NOT EXISTS dataMigrations (
+	name TEXT PRIMARY KEY NOT NULL
 ) WITHOUT ROWID;
 
 -- Per-chat encryption preference (crypto/omemo, crypto/gpg, or none). Absent

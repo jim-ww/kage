@@ -243,6 +243,17 @@ func (q *Queries) CountOmemoPreKeys(ctx context.Context, arg CountOmemoPreKeysPa
 	return count, err
 }
 
+const dataMigrationApplied = `-- name: DataMigrationApplied :one
+SELECT EXISTS (SELECT 1 FROM dataMigrations WHERE name = ?1)
+`
+
+func (q *Queries) DataMigrationApplied(ctx context.Context, name string) (bool, error) {
+	row := q.db.QueryRowContext(ctx, dataMigrationApplied, name)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const deleteAllOmemoSessions = `-- name: DeleteAllOmemoSessions :exec
 DELETE FROM omemoSession
 WHERE accountJID = ?1 AND protocol = ?2
@@ -2107,6 +2118,52 @@ func (q *Queries) ListEncryptedMessageExtras(ctx context.Context) ([]ListEncrypt
 	return items, nil
 }
 
+const listEncryptedMessageExtrasAfter = `-- name: ListEncryptedMessageExtrasAfter :many
+SELECT id, oobURLs, replyQuotePreview
+FROM messages
+WHERE encrypted = TRUE AND id > ?1
+	AND (oobURLs != '' OR replyQuotePreview != '')
+ORDER BY id
+LIMIT ?2
+`
+
+type ListEncryptedMessageExtrasAfterParams struct {
+	AfterID   int64 `db:"after_id"`
+	BatchSize int64 `db:"batch_size"`
+}
+
+type ListEncryptedMessageExtrasAfterRow struct {
+	ID                int64          `db:"id"`
+	Ooburls           sql.NullString `db:"ooburls"`
+	Replyquotepreview sql.NullString `db:"replyquotepreview"`
+}
+
+// Up to batch_size encrypted messages with attachment URLs or a quote and an
+// id above after_id, oldest first: before attachment URLs and quotes were
+// sealed with the body, they were stored in the clear.
+func (q *Queries) ListEncryptedMessageExtrasAfter(ctx context.Context, arg ListEncryptedMessageExtrasAfterParams) ([]ListEncryptedMessageExtrasAfterRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEncryptedMessageExtrasAfter, arg.AfterID, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEncryptedMessageExtrasAfterRow
+	for rows.Next() {
+		var i ListEncryptedMessageExtrasAfterRow
+		if err := rows.Scan(&i.ID, &i.Ooburls, &i.Replyquotepreview); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEncryptedMessageTexts = `-- name: ListEncryptedMessageTexts :many
 SELECT id, body, oobURLs, replyQuotePreview
 FROM messages
@@ -2820,6 +2877,56 @@ func (q *Queries) ListPlaintextMessageTexts(ctx context.Context) ([]ListPlaintex
 	return items, nil
 }
 
+const listPlaintextMessageTextsAfter = `-- name: ListPlaintextMessageTextsAfter :many
+SELECT id, body, oobURLs, replyQuotePreview
+FROM messages
+WHERE encrypted = FALSE AND body IS NOT NULL AND id > ?1
+ORDER BY id
+LIMIT ?2
+`
+
+type ListPlaintextMessageTextsAfterParams struct {
+	AfterID   int64 `db:"after_id"`
+	BatchSize int64 `db:"batch_size"`
+}
+
+type ListPlaintextMessageTextsAfterRow struct {
+	ID                int64          `db:"id"`
+	Body              sql.NullString `db:"body"`
+	Ooburls           sql.NullString `db:"ooburls"`
+	Replyquotepreview sql.NullString `db:"replyquotepreview"`
+}
+
+// Up to batch_size messages stored in the clear with an id above after_id,
+// oldest first: sealed in batches at startup once there's a key.
+func (q *Queries) ListPlaintextMessageTextsAfter(ctx context.Context, arg ListPlaintextMessageTextsAfterParams) ([]ListPlaintextMessageTextsAfterRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPlaintextMessageTextsAfter, arg.AfterID, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPlaintextMessageTextsAfterRow
+	for rows.Next() {
+		var i ListPlaintextMessageTextsAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Body,
+			&i.Ooburls,
+			&i.Replyquotepreview,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReactionsForMessage = `-- name: ListReactionsForMessage :many
 SELECT fromJID, emoji
 FROM messageReactions
@@ -2984,6 +3091,15 @@ func (q *Queries) ListRoster(ctx context.Context, accountJid string) ([]ListRost
 		return nil, err
 	}
 	return items, nil
+}
+
+const markDataMigrationApplied = `-- name: MarkDataMigrationApplied :exec
+INSERT OR IGNORE INTO dataMigrations (name) VALUES (?1)
+`
+
+func (q *Queries) MarkDataMigrationApplied(ctx context.Context, name string) error {
+	_, err := q.db.ExecContext(ctx, markDataMigrationApplied, name)
+	return err
 }
 
 const markMessageBounced = `-- name: MarkMessageBounced :execrows
@@ -3461,6 +3577,44 @@ func (q *Queries) RetireReactor(ctx context.Context, arg RetireReactorParams) er
 	return err
 }
 
+const sealMessageTextIfUnchanged = `-- name: SealMessageTextIfUnchanged :execrows
+UPDATE messages
+SET body = ?1, oobURLs = ?2,
+	replyQuotePreview = ?3, encrypted = TRUE
+WHERE id = ?4 AND encrypted = FALSE
+	AND body IS ?5
+	AND oobURLs IS ?6
+	AND replyQuotePreview IS ?7
+`
+
+type SealMessageTextIfUnchangedParams struct {
+	Body                 sql.NullString `db:"body"`
+	OobUrls              sql.NullString `db:"oob_urls"`
+	ReplyQuotePreview    sql.NullString `db:"reply_quote_preview"`
+	ID                   int64          `db:"id"`
+	OldBody              sql.NullString `db:"old_body"`
+	OldOobUrls           sql.NullString `db:"old_oob_urls"`
+	OldReplyQuotePreview sql.NullString `db:"old_reply_quote_preview"`
+}
+
+// Writes a message's sealed text, only if the row is still in the clear with
+// the text it was read with: a row written meanwhile is left alone.
+func (q *Queries) SealMessageTextIfUnchanged(ctx context.Context, arg SealMessageTextIfUnchangedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, sealMessageTextIfUnchanged,
+		arg.Body,
+		arg.OobUrls,
+		arg.ReplyQuotePreview,
+		arg.ID,
+		arg.OldBody,
+		arg.OldOobUrls,
+		arg.OldReplyQuotePreview,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setChatDraft = `-- name: SetChatDraft :exec
 INSERT INTO chatDraft (accountJID, rosterJID, body, encrypted)
 VALUES (?1, ?2, ?3, ?4)
@@ -3530,6 +3684,38 @@ type SetMessageExtrasByRowIDParams struct {
 func (q *Queries) SetMessageExtrasByRowID(ctx context.Context, arg SetMessageExtrasByRowIDParams) error {
 	_, err := q.db.ExecContext(ctx, setMessageExtrasByRowID, arg.OobUrls, arg.ReplyQuotePreview, arg.ID)
 	return err
+}
+
+const setMessageExtrasIfUnchanged = `-- name: SetMessageExtrasIfUnchanged :execrows
+UPDATE messages
+SET oobURLs = ?1, replyQuotePreview = ?2
+WHERE id = ?3 AND encrypted = TRUE
+	AND oobURLs IS ?4
+	AND replyQuotePreview IS ?5
+`
+
+type SetMessageExtrasIfUnchangedParams struct {
+	OobUrls              sql.NullString `db:"oob_urls"`
+	ReplyQuotePreview    sql.NullString `db:"reply_quote_preview"`
+	ID                   int64          `db:"id"`
+	OldOobUrls           sql.NullString `db:"old_oob_urls"`
+	OldReplyQuotePreview sql.NullString `db:"old_reply_quote_preview"`
+}
+
+// Writes an encrypted message's attachment URLs and quote, only if they are
+// still what they were read as.
+func (q *Queries) SetMessageExtrasIfUnchanged(ctx context.Context, arg SetMessageExtrasIfUnchangedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setMessageExtrasIfUnchanged,
+		arg.OobUrls,
+		arg.ReplyQuotePreview,
+		arg.ID,
+		arg.OldOobUrls,
+		arg.OldReplyQuotePreview,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setMessageTextByRowID = `-- name: SetMessageTextByRowID :exec
@@ -3687,6 +3873,38 @@ func (q *Queries) SetOpenPGPKeyTrust(ctx context.Context, arg SetOpenPGPKeyTrust
 		arg.AccountJid,
 		arg.Jid,
 		arg.Fingerprint,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setOutboxExtrasIfUnchanged = `-- name: SetOutboxExtrasIfUnchanged :execrows
+UPDATE outbox
+SET oobURLs = ?1, quotedBody = ?2
+WHERE id = ?3 AND encrypted = TRUE
+	AND oobURLs IS ?4
+	AND quotedBody IS ?5
+`
+
+type SetOutboxExtrasIfUnchangedParams struct {
+	OobUrls       sql.NullString `db:"oob_urls"`
+	QuotedBody    sql.NullString `db:"quoted_body"`
+	ID            int64          `db:"id"`
+	OldOobUrls    sql.NullString `db:"old_oob_urls"`
+	OldQuotedBody sql.NullString `db:"old_quoted_body"`
+}
+
+// Writes an encrypted queued send's attachment URLs and quote, only if they
+// are still what they were read as.
+func (q *Queries) SetOutboxExtrasIfUnchanged(ctx context.Context, arg SetOutboxExtrasIfUnchangedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setOutboxExtrasIfUnchanged,
+		arg.OobUrls,
+		arg.QuotedBody,
+		arg.ID,
+		arg.OldOobUrls,
+		arg.OldQuotedBody,
 	)
 	if err != nil {
 		return 0, err

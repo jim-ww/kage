@@ -1038,6 +1038,46 @@ UPDATE messages
 SET body = sqlc.arg(body), encrypted = sqlc.arg(encrypted)
 WHERE id = sqlc.arg(id);
 
+-- name: ListPlaintextMessageTextsAfter :many
+-- Up to batch_size messages stored in the clear with an id above after_id,
+-- oldest first: sealed in batches at startup once there's a key.
+SELECT id, body, oobURLs, replyQuotePreview
+FROM messages
+WHERE encrypted = FALSE AND body IS NOT NULL AND id > sqlc.arg(after_id)
+ORDER BY id
+LIMIT sqlc.arg(batch_size);
+
+-- name: SealMessageTextIfUnchanged :execrows
+-- Writes a message's sealed text, only if the row is still in the clear with
+-- the text it was read with: a row written meanwhile is left alone.
+UPDATE messages
+SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
+	replyQuotePreview = sqlc.arg(reply_quote_preview), encrypted = TRUE
+WHERE id = sqlc.arg(id) AND encrypted = FALSE
+	AND body IS sqlc.arg(old_body)
+	AND oobURLs IS sqlc.arg(old_oob_urls)
+	AND replyQuotePreview IS sqlc.arg(old_reply_quote_preview);
+
+-- name: ListEncryptedMessageExtrasAfter :many
+-- Up to batch_size encrypted messages with attachment URLs or a quote and an
+-- id above after_id, oldest first: before attachment URLs and quotes were
+-- sealed with the body, they were stored in the clear.
+SELECT id, oobURLs, replyQuotePreview
+FROM messages
+WHERE encrypted = TRUE AND id > sqlc.arg(after_id)
+	AND (oobURLs != '' OR replyQuotePreview != '')
+ORDER BY id
+LIMIT sqlc.arg(batch_size);
+
+-- name: SetMessageExtrasIfUnchanged :execrows
+-- Writes an encrypted message's attachment URLs and quote, only if they are
+-- still what they were read as.
+UPDATE messages
+SET oobURLs = sqlc.arg(oob_urls), replyQuotePreview = sqlc.arg(reply_quote_preview)
+WHERE id = sqlc.arg(id) AND encrypted = TRUE
+	AND oobURLs IS sqlc.arg(old_oob_urls)
+	AND replyQuotePreview IS sqlc.arg(old_reply_quote_preview);
+
 
 -- name: ListEncryptedChatDrafts :many
 -- Every locally-encrypted draft across every account, used alongside
@@ -1058,6 +1098,21 @@ UPDATE outbox
 SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
 	quotedBody = sqlc.arg(quoted_body), encrypted = sqlc.arg(encrypted)
 WHERE id = sqlc.arg(id);
+
+-- name: SetOutboxExtrasIfUnchanged :execrows
+-- Writes an encrypted queued send's attachment URLs and quote, only if they
+-- are still what they were read as.
+UPDATE outbox
+SET oobURLs = sqlc.arg(oob_urls), quotedBody = sqlc.arg(quoted_body)
+WHERE id = sqlc.arg(id) AND encrypted = TRUE
+	AND oobURLs IS sqlc.arg(old_oob_urls)
+	AND quotedBody IS sqlc.arg(old_quoted_body);
+
+-- name: DataMigrationApplied :one
+SELECT EXISTS (SELECT 1 FROM dataMigrations WHERE name = sqlc.arg(name));
+
+-- name: MarkDataMigrationApplied :exec
+INSERT OR IGNORE INTO dataMigrations (name) VALUES (sqlc.arg(name));
 
 -- name: NewestEncryptedMessageBodies :many
 -- What the local storage password is checked against at startup.
