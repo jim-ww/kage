@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 
 	"github.com/jim-ww/kage/crypto/localstore"
 	"github.com/jim-ww/kage/storage"
@@ -23,6 +24,10 @@ type storeKeys struct {
 	keys   map[int64][]byte
 	target int64
 	wrap   wrappingKey // the current slot's, for adding a key to it; none if unknown
+
+	// extrasSealed is set once sealExtrasOnce has run: from then on a row's
+	// attachment URLs and quote are sealed with its body, never in the clear.
+	extrasSealed atomic.Bool
 }
 
 // newStoreKeys holds key as generation 1, the one new text is sealed under;
@@ -177,15 +182,16 @@ func (k *storeKeys) sealOptional(gen int64, v sql.NullString) (sql.NullString, e
 	return sql.NullString{String: ct, Valid: true}, err
 }
 
-// openOptional is sealOptional's reverse. A value of a row under gen that
-// its key doesn't open is in the clear: sealExtrasOnce hasn't reached
-// it.
+// openOptional is sealOptional's reverse. Until sealExtrasOnce has run, a
+// value of a row under gen that its key doesn't open is in the clear, left
+// from before they were sealed; after, it's damaged, and an error rather
+// than shown as what it would be in the clear.
 func (k *storeKeys) openOptional(gen int64, v sql.NullString) (sql.NullString, error) {
 	if v.String == "" || gen == 0 {
 		return v, nil
 	}
 	pt, err := k.open(gen, v.String)
-	if errors.Is(err, errNoStorageKey) {
+	if errors.Is(err, errNoStorageKey) || err != nil && k.extrasSealed.Load() {
 		return v, err
 	}
 	if err != nil {

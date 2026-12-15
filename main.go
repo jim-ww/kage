@@ -432,8 +432,12 @@ func sealBatch(ctx context.Context, queries *storage.Queries, fn func(*storage.Q
 // records it once it has finished.
 func sealExtrasOnce(ctx context.Context, queries *storage.Queries, keys *storeKeys) error {
 	done, err := queries.DataMigrationApplied(ctx, sealExtrasMigration)
-	if err != nil || done {
+	if err != nil {
 		return err
+	}
+	if done {
+		keys.extrasSealed.Store(true)
+		return nil
 	}
 
 	var after int64
@@ -505,7 +509,11 @@ func sealExtrasOnce(ctx context.Context, queries *storage.Queries, keys *storeKe
 	if err != nil {
 		return err
 	}
-	return queries.MarkDataMigrationApplied(ctx, sealExtrasMigration)
+	if err := queries.MarkDataMigrationApplied(ctx, sealExtrasMigration); err != nil {
+		return err
+	}
+	keys.extrasSealed.Store(true)
+	return nil
 }
 
 // sealIfInTheClear seals v, of a row under generation gen, unless that
