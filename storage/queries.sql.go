@@ -10,6 +10,22 @@ import (
 	"database/sql"
 )
 
+const addStorageKey = `-- name: AddStorageKey :exec
+INSERT INTO storageKeys (slot, keyGen, wrapped)
+VALUES (?1, ?2, ?3)
+`
+
+type AddStorageKeyParams struct {
+	Slot    string `db:"slot"`
+	KeyGen  int64  `db:"key_gen"`
+	Wrapped string `db:"wrapped"`
+}
+
+func (q *Queries) AddStorageKey(ctx context.Context, arg AddStorageKeyParams) error {
+	_, err := q.db.ExecContext(ctx, addStorageKey, arg.Slot, arg.KeyGen, arg.Wrapped)
+	return err
+}
+
 const announceOpenPGPKey = `-- name: AnnounceOpenPGPKey :exec
 INSERT INTO openpgpKeys (accountJID, jid, fingerprint)
 VALUES (?1, ?2, ?3)
@@ -26,6 +42,21 @@ type AnnounceOpenPGPKeyParams struct {
 func (q *Queries) AnnounceOpenPGPKey(ctx context.Context, arg AnnounceOpenPGPKeyParams) error {
 	_, err := q.db.ExecContext(ctx, announceOpenPGPKey, arg.AccountJid, arg.Jid, arg.Fingerprint)
 	return err
+}
+
+const anyStoredSealed = `-- name: AnyStoredSealed :one
+SELECT EXISTS (
+	SELECT 1 FROM messages WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM outbox WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM chatDraft WHERE keyGen > 0
+)
+`
+
+func (q *Queries) AnyStoredSealed(ctx context.Context) (bool, error) {
+	row := q.db.QueryRowContext(ctx, anyStoredSealed)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const bumpChatUnread = `-- name: BumpChatUnread :one
@@ -243,6 +274,21 @@ func (q *Queries) CountOmemoPreKeys(ctx context.Context, arg CountOmemoPreKeysPa
 	return count, err
 }
 
+const createStorageKeySlot = `-- name: CreateStorageKeySlot :exec
+INSERT INTO storageKeySlots (slot, salt)
+VALUES (?1, ?2)
+`
+
+type CreateStorageKeySlotParams struct {
+	Slot string `db:"slot"`
+	Salt []byte `db:"salt"`
+}
+
+func (q *Queries) CreateStorageKeySlot(ctx context.Context, arg CreateStorageKeySlotParams) error {
+	_, err := q.db.ExecContext(ctx, createStorageKeySlot, arg.Slot, arg.Salt)
+	return err
+}
+
 const dataMigrationApplied = `-- name: DataMigrationApplied :one
 SELECT EXISTS (SELECT 1 FROM dataMigrations WHERE name = ?1)
 `
@@ -299,6 +345,15 @@ type DeleteChatUnreadParams struct {
 // with nothing the user can open to clear it.
 func (q *Queries) DeleteChatUnread(ctx context.Context, arg DeleteChatUnreadParams) error {
 	_, err := q.db.ExecContext(ctx, deleteChatUnread, arg.AccountJid, arg.RosterJid)
+	return err
+}
+
+const deleteLocalKeySalt = `-- name: DeleteLocalKeySalt :exec
+DELETE FROM localKeySalt
+`
+
+func (q *Queries) DeleteLocalKeySalt(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteLocalKeySalt)
 	return err
 }
 
@@ -506,6 +561,16 @@ type DeleteRosterByJIDParams struct {
 
 func (q *Queries) DeleteRosterByJID(ctx context.Context, arg DeleteRosterByJIDParams) error {
 	_, err := q.db.ExecContext(ctx, deleteRosterByJID, arg.AccountJid, arg.Jid)
+	return err
+}
+
+const deleteStorageKeySlot = `-- name: DeleteStorageKeySlot :exec
+DELETE FROM storageKeySlots
+WHERE slot = ?1
+`
+
+func (q *Queries) DeleteStorageKeySlot(ctx context.Context, slot string) error {
+	_, err := q.db.ExecContext(ctx, deleteStorageKeySlot, slot)
 	return err
 }
 
@@ -1184,6 +1249,37 @@ func (q *Queries) GetServicesByFeature(ctx context.Context, var_ string) ([]stri
 		return nil, err
 	}
 	return items, nil
+}
+
+const getStorageKeySlotSalt = `-- name: GetStorageKeySlotSalt :one
+SELECT salt
+FROM storageKeySlots
+WHERE slot = ?1
+`
+
+func (q *Queries) GetStorageKeySlotSalt(ctx context.Context, slot string) ([]byte, error) {
+	row := q.db.QueryRowContext(ctx, getStorageKeySlotSalt, slot)
+	var salt []byte
+	err := row.Scan(&salt)
+	return salt, err
+}
+
+const getStorageKeyState = `-- name: GetStorageKeyState :one
+SELECT target, lastGen
+FROM storageKeyState
+WHERE id = FALSE
+`
+
+type GetStorageKeyStateRow struct {
+	Target  int64 `db:"target"`
+	Lastgen int64 `db:"lastgen"`
+}
+
+func (q *Queries) GetStorageKeyState(ctx context.Context) (GetStorageKeyStateRow, error) {
+	row := q.db.QueryRowContext(ctx, getStorageKeyState)
+	var i GetStorageKeyStateRow
+	err := row.Scan(&i.Target, &i.Lastgen)
+	return i, err
 }
 
 const hasGPGChat = `-- name: HasGPGChat :one
@@ -3023,6 +3119,41 @@ func (q *Queries) ListRoster(ctx context.Context, accountJid string) ([]ListRost
 	return items, nil
 }
 
+const listStorageKeys = `-- name: ListStorageKeys :many
+SELECT keyGen, wrapped
+FROM storageKeys
+WHERE slot = ?1
+ORDER BY keyGen
+`
+
+type ListStorageKeysRow struct {
+	Keygen  int64  `db:"keygen"`
+	Wrapped string `db:"wrapped"`
+}
+
+func (q *Queries) ListStorageKeys(ctx context.Context, slot string) ([]ListStorageKeysRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStorageKeys, slot)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStorageKeysRow
+	for rows.Next() {
+		var i ListStorageKeysRow
+		if err := rows.Scan(&i.Keygen, &i.Wrapped); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markDataMigrationApplied = `-- name: MarkDataMigrationApplied :exec
 INSERT OR IGNORE INTO dataMigrations (name) VALUES (?1)
 `
@@ -3411,6 +3542,17 @@ func (q *Queries) NoteReactionSet(ctx context.Context, arg NoteReactionSetParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const promotePendingStorageKeys = `-- name: PromotePendingStorageKeys :exec
+UPDATE storageKeySlots
+SET slot = 'current'
+WHERE slot = 'pending'
+`
+
+func (q *Queries) PromotePendingStorageKeys(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, promotePendingStorageKeys)
+	return err
 }
 
 const putOmemoRemoteIdentity = `-- name: PutOmemoRemoteIdentity :exec
@@ -3944,6 +4086,23 @@ type SetRoomSubjectParams struct {
 
 func (q *Queries) SetRoomSubject(ctx context.Context, arg SetRoomSubjectParams) error {
 	_, err := q.db.ExecContext(ctx, setRoomSubject, arg.Subject, arg.AccountJid, arg.Jid)
+	return err
+}
+
+const setStorageKeyState = `-- name: SetStorageKeyState :exec
+INSERT INTO storageKeyState (id, target, lastGen)
+VALUES (FALSE, ?1, ?2)
+ON CONFLICT(id) DO UPDATE
+SET target = excluded.target, lastGen = excluded.lastGen
+`
+
+type SetStorageKeyStateParams struct {
+	Target  int64 `db:"target"`
+	LastGen int64 `db:"last_gen"`
+}
+
+func (q *Queries) SetStorageKeyState(ctx context.Context, arg SetStorageKeyStateParams) error {
+	_, err := q.db.ExecContext(ctx, setStorageKeyState, arg.Target, arg.LastGen)
 	return err
 }
 

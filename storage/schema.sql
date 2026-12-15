@@ -191,6 +191,33 @@ CREATE TABLE IF NOT EXISTS localKeySalt (
 	salt BLOB    NOT NULL
 ) WITHOUT ROWID;
 
+-- The data keys private text is sealed under at rest (crypto/localstore),
+-- one per key generation (a row's keyGen), each stored only wrapped under a
+-- key derived from the local storage password and its slot's salt. 'current'
+-- is what the saved password opens; 'pending' holds the same data keys
+-- wrapped for a new password while it is being saved, and replaces
+-- 'current' once that password is known to be the one the next start reads.
+CREATE TABLE IF NOT EXISTS storageKeySlots (
+	slot TEXT PRIMARY KEY NOT NULL CHECK (slot IN ('current', 'pending')),
+	salt BLOB NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS storageKeys (
+	slot    TEXT    NOT NULL REFERENCES storageKeySlots (slot) ON DELETE CASCADE ON UPDATE CASCADE,
+	keyGen  INTEGER NOT NULL CHECK (keyGen > 0),
+	wrapped TEXT    NOT NULL,
+	PRIMARY KEY (slot, keyGen)
+) WITHOUT ROWID;
+
+-- Which key generation new private text is sealed under (target, 0 for the
+-- clear), and the highest one ever made (lastGen): a generation is never
+-- reused, so a row's keyGen can't come to name a different key.
+CREATE TABLE IF NOT EXISTS storageKeyState (
+	id      BOOLEAN PRIMARY KEY DEFAULT FALSE CHECK (id = FALSE),
+	target  INTEGER NOT NULL CHECK (target >= 0),
+	lastGen INTEGER NOT NULL CHECK (lastGen >= target)
+) WITHOUT ROWID;
+
 -- Data migrations that have run on this database, by name: ones that rewrite
 -- stored rows and need what only a running kage has (the local storage key),
 -- so they can't be plain schema changes. A row is added only once its

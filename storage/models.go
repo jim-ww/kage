@@ -300,3 +300,20 @@ type Rosterver struct {
 	Accountjid string `db:"accountjid"`
 	Ver        string `db:"ver"`
 }
+
+type Storagekey struct {
+	Slot    string `db:"slot"`
+	Keygen  int64  `db:"keygen"`
+	Wrapped string `db:"wrapped"`
+}
+
+type Storagekeyslot struct {
+	Slot string `db:"slot"`
+	Salt []byte `db:"salt"`
+}
+
+type Storagekeystate struct {
+	ID      bool  `db:"id"`
+	Target  int64 `db:"target"`
+	Lastgen int64 `db:"lastgen"`
+}

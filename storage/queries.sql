@@ -687,6 +687,55 @@ VALUES (FALSE, ?)
 ON CONFLICT(id) DO UPDATE
 SET salt = excluded.salt;
 
+-- name: DeleteLocalKeySalt :exec
+DELETE FROM localKeySalt;
+
+-- name: GetStorageKeySlotSalt :one
+SELECT salt
+FROM storageKeySlots
+WHERE slot = sqlc.arg(slot);
+
+-- name: CreateStorageKeySlot :exec
+INSERT INTO storageKeySlots (slot, salt)
+VALUES (sqlc.arg(slot), sqlc.arg(salt));
+
+-- name: DeleteStorageKeySlot :exec
+DELETE FROM storageKeySlots
+WHERE slot = sqlc.arg(slot);
+
+-- name: PromotePendingStorageKeys :exec
+UPDATE storageKeySlots
+SET slot = 'current'
+WHERE slot = 'pending';
+
+-- name: ListStorageKeys :many
+SELECT keyGen, wrapped
+FROM storageKeys
+WHERE slot = sqlc.arg(slot)
+ORDER BY keyGen;
+
+-- name: AddStorageKey :exec
+INSERT INTO storageKeys (slot, keyGen, wrapped)
+VALUES (sqlc.arg(slot), sqlc.arg(key_gen), sqlc.arg(wrapped));
+
+-- name: GetStorageKeyState :one
+SELECT target, lastGen
+FROM storageKeyState
+WHERE id = FALSE;
+
+-- name: SetStorageKeyState :exec
+INSERT INTO storageKeyState (id, target, lastGen)
+VALUES (FALSE, sqlc.arg(target), sqlc.arg(last_gen))
+ON CONFLICT(id) DO UPDATE
+SET target = excluded.target, lastGen = excluded.lastGen;
+
+-- name: AnyStoredSealed :one
+SELECT EXISTS (
+	SELECT 1 FROM messages WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM outbox WHERE keyGen > 0
+	UNION ALL SELECT 1 FROM chatDraft WHERE keyGen > 0
+);
+
 -- name: GetChatEncryptionMode :one
 SELECT mode
 FROM chatEncryption
