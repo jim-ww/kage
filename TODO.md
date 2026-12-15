@@ -1,13 +1,11 @@
 https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Dino
 
 ## Bugs
-- this device's OMEMO identity key, prekeys and sessions are stored unsealed in kage.db (crypto/omemo/store.go): a copy of the database can pose as this device. seal them under the local storage key, resealed by a password change and sealed at startup like messages (sealStoredInTheClear)
+- this device's OMEMO identity key, prekeys and sessions are stored unsealed in kage.db (crypto/omemo/store.go): a copy of the database can pose as this device. seal them under the local storage data key, with a keyGen per row, resealed by the storage job like messages (resealStored)
 - edit, reaction, retraction and resend still call the daemon synchronously from Update (up to 30 s each) and bypass the send queue; one send queue for every chat lets a slow chat hold the others back. send_queue.go: drop the lazy sendQueue() fallback (New creates it) and derive busy from the queue
 - a room's address on the roster (put there by a release without group chats, from the room's invitation) still turns the room into a contact live: a roster push or refresh broadcasts a contact chat for it (broadcastChat), and a refresh that no longer lists it removes the room's chat (forgetChat + ChatRemovedMsg). connectAccountLocal already lists it as the room
 - joinRoom refuses a room whose address is on the roster ("is a contact, not a room", inRoster), so a room a release without group chats put there can't be joined again until its roster entry is removed. consider refusing only a real contact (a subscription or a pending ask)
 - group invite auto-accepts invitation? the one seen came from a build without group chats; current builds ask ("Join group chat?"). close if not seen again
-- kage import bypasses storageKeyGate, which only the daemon's process holds: a password change during an import leaves the imported rows under the old key. refuse to import while the daemon runs
-- a daemon with no storage password over a sealed history writes an edited message's body in the clear (encrypted=false) while its links and quote stay sealed
 - xmpp/: about 55 Lock calls without defer. survivePanic (client.go) recovers a panic, but one between Lock and Unlock leaves the mutex held and the daemon hangs later
 - on nixos rebuild, call hangs or something. or one of clients dies. calls end 30 s after losing the connection (armRecoveryDeadline): needs which side hangs, and whose daemon restarted
 - in-call video resets selected quality
@@ -18,17 +16,16 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - client takes too long to open chat? even when daemon is warm
 - optimization speed up cursor message selection in chat and for scrolling
 - lags on big window scale
-- startup not measured since sealStoredInTheClear seals links and quotes: on a 157k-message history it checks about 4k rows on every start. measure; if startup is noticeably slower, run the check once
 
 ## Refactor
 - live tests share the alice/bob devtest accounts, so `go test -tags integration ./...` is flaky two ways: packages run in parallel and fight over the same roster/archive, and MAM paging tests depend on an archive that grows every run. give each test its own throwaway accounts (see newThrowawayAccount) or reset devtest/prosody/data per run
 - update mellium lib: https://codeberg.org/mellium/xmpp/releases/tag/v0.23.0
-- drafts are still sealed lazily on read (loadDraft); sealStoredInTheClear could seal them at startup, as it does messages, and the lazy path go
 - tests in package main open a throwaway kage.db three ways: openTestDB (at_rest_test.go), storage.Open by hand (localstorage_test.go, password_rotation_test.go) and exportSetup (export_mode_test.go, which needs config.File's path). one helper taking the path would do
 - config.go AttachmentsDir's comment should say the daemon takes group and other access off everything in it at startup (TightenAttachmentCache), so it isn't pointed at a shared folder
 
 ## Release notes
 - going back to a release before attachment links and quotes were sealed at rest (1d629c8) shows them as base64: export the history with `kage export` before downgrading
+- going back to a release before storage data keys were wrapped by the password (0262d09) can't open an encrypted history: export it with `kage export` before downgrading
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
