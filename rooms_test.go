@@ -869,3 +869,31 @@ func TestARosterPushForARoomLeavesItsChat(t *testing.T) {
 		t.Errorf("the room's unread count = %d, %v; want 2", n, err)
 	}
 }
+
+// TestOnlyASubscribedContactIsNoRoom checks joinRoom's refusal: a room's
+// address on the roster with no subscription (put there by a release without
+// group chats) can be joined, a contact sharing presence can't.
+func TestOnlyASubscribedContactIsNoRoom(t *testing.T) {
+	s := &accountSession{account: config.Account{JID: "me@example.com"}}
+	s.mutateRoster(func(entries map[string]rosterEntry) {
+		entries["none@muc.example.com"] = rosterEntry{Subs: "none"}
+		entries["local@example.com"] = rosterEntry{}
+		entries["asked@example.com"] = rosterEntry{Subs: "none", Ask: true}
+		entries["to@example.com"] = rosterEntry{Subs: "to"}
+		entries["from@example.com"] = rosterEntry{Subs: "from"}
+		entries["both@example.com"] = rosterEntry{Subs: "both"}
+	})
+	for addr, want := range map[string]bool{
+		"none@muc.example.com": false,
+		"local@example.com":    false,
+		"absent@example.com":   false,
+		"asked@example.com":    true,
+		"to@example.com":       true,
+		"from@example.com":     true,
+		"both@example.com":     true,
+	} {
+		if got := s.subscribed(addr); got != want {
+			t.Errorf("subscribed(%s) = %v, want %v", addr, got, want)
+		}
+	}
+}

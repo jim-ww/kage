@@ -1381,6 +1381,11 @@ func (a *adapter) joinRoom(accountIdx int, room, name, nick, password string, cr
 		return fmt.Errorf("%q isn't a room address", room)
 	}
 	room = j.Bare().String()
+	// A room's address a release without group chats put on the roster
+	// has no subscription: the room is joined as any other.
+	if s.subscribed(room) {
+		return fmt.Errorf("%s is a contact, not a room", room)
+	}
 	nick = cmp.Or(strings.TrimSpace(nick), defaultNick(s.account.JID))
 	// Entering a room the first time as whoever, as the nick it reserved
 	// for us if any (XEP-0045 §7.12).
@@ -1393,9 +1398,6 @@ func (a *adapter) joinRoom(accountIdx int, room, name, nick, password string, cr
 	}
 	if err := xmpp.ValidRoomNick(room, nick); err != nil {
 		return err
-	}
-	if s.inRoster(room) {
-		return fmt.Errorf("%s is a contact, not a room", room)
 	}
 	ctx := context.Background()
 

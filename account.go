@@ -582,6 +582,13 @@ func (s *accountSession) isContact(bareJID string) bool {
 	return ok && e.Subs != ""
 }
 
+// subscribed reports whether bareJID is a contact sharing presence with us
+// either way, or one we asked to.
+func (s *accountSession) subscribed(bareJID string) bool {
+	e, ok := derefRoster(s.roster.Load())[bareJID]
+	return ok && (e.Ask || e.Subs == "to" || e.Subs == "from" || e.Subs == "both")
+}
+
 // ownResources is this account's other online devices' resources, known
 // from their presence like a contact's (RFC 6121 §4.4.2). Lets
 // rejectAndNotifyOwnDevices address each one: not every server fans a
