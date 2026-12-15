@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/localstore"
@@ -23,335 +24,346 @@ func newTestKey(seed byte) []byte {
 	return key
 }
 
-// noSave is a rotateStorageKey save that stores nothing.
-func noSave() (func() error, error) { return func() error { return nil }, nil }
+// noSave is a save that stores nothing.
+func noSave(string) error { return nil }
 
-// insertSealedOutbox queues body for bob, sealed under key.
-func insertSealedOutbox(t *testing.T, q *storage.Queries, key []byte, body string) {
-	t.Helper()
-	sealed, err := localstore.Seal(key, body)
-	if err != nil {
-		t.Fatalf("sealing outbox fixture: %v", err)
-	}
-	if _, err := q.InsertOutboxEntry(context.Background(), storage.InsertOutboxEntryParams{
-		AccountJid: "me@example.com", LocalID: "local-1", ToAttr: "bob@example.com", Body: sealed, KeyGen: 1,
-	}); err != nil {
-		t.Fatalf("InsertOutboxEntry: %v", err)
-	}
-}
+// errKilled stands for the process dying: a save panicking with it stops
+// the change where it is, nothing after it running.
+var errKilled = errors.New("killed")
 
-// outboxBody is the one queued send's body, opened with key (nil: as stored).
-func outboxBody(t *testing.T, q *storage.Queries, key []byte) string {
+// killedDuring runs change, whose save panics with errKilled, as a process
+// killed at that point.
+func killedDuring(t *testing.T, change func() error) {
 	t.Helper()
-	rows, err := q.ListOutboxByAccount(context.Background(), "me@example.com")
-	if err != nil {
-		t.Fatalf("ListOutboxByAccount: %v", err)
-	}
-	if len(rows) != 1 {
-		t.Fatalf("got %d outbox rows, want 1", len(rows))
-	}
-	if key == nil {
-		if rows[0].Keygen != 0 {
-			t.Fatal("outbox row still marked encrypted")
+	defer func() {
+		if r := recover(); r != errKilled {
+			panic(r)
 		}
-		return rows[0].Body
-	}
-	if rows[0].Keygen == 0 {
-		t.Fatal("outbox row not marked encrypted")
-	}
-	pt, err := localstore.Open(key, rows[0].Body)
-	if err != nil {
-		t.Fatalf("opening outbox row: %v", err)
-	}
-	return pt
+	}()
+	err := change()
+	t.Fatalf("the change returned (%v) instead of being killed", err)
 }
 
-// TestRotateStorageKeyReencryptsAllRows checks the core safety property this
-// was built for: every encrypted message and draft row ends up sealed under
-// the new key (and openable with it), plaintext rows are left untouched, and
-// the new salt is committed alongside them in the same transaction.
-func TestRotateStorageKeyReencryptsAllRows(t *testing.T) {
-	dir := t.TempDir()
-	db, queries, err := storage.Open(filepath.Join(dir, "kage.db"))
-	if err != nil {
-		t.Fatalf("opening storage: %v", err)
-	}
-	ctx := context.Background()
+func killedBeforeSaving(string) error { panic(errKilled) }
 
-	oldKey := newTestKey(1)
-	newKey := newTestKey(99)
+// savedThenKilled saves the password to *saved, then dies.
+func savedThenKilled(saved *string) func(string) error {
+	return func(password string) error {
+		*saved = password
+		panic(errKilled)
+	}
+}
 
-	sealedHello, err := localstore.Seal(oldKey, "hello")
-	if err != nil {
-		t.Fatalf("sealing fixture: %v", err)
-	}
-	if _, err := queries.InsertMessage(ctx, storage.InsertMessageParams{
-		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("id-1"),
-		Body: sql.NullString{String: sealedHello, Valid: true}, KeyGen: 1,
-		StanzaType: "normal", RosterJid: nullString("bob@example.com"),
-	}); err != nil {
-		t.Fatalf("InsertMessage (encrypted): %v", err)
-	}
-	if _, err := queries.InsertMessage(ctx, storage.InsertMessageParams{
-		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("id-2"),
-		Body: sql.NullString{String: "plain body", Valid: true}, KeyGen: 0,
-		StanzaType: "normal", RosterJid: nullString("bob@example.com"),
-	}); err != nil {
-		t.Fatalf("InsertMessage (plaintext): %v", err)
-	}
-
-	sealedDraft, err := localstore.Seal(oldKey, "unsent draft")
-	if err != nil {
-		t.Fatalf("sealing draft fixture: %v", err)
-	}
-	if err := queries.SetChatDraft(ctx, storage.SetChatDraftParams{
-		AccountJid: "me@example.com", RosterJid: "bob@example.com", Body: sealedDraft, KeyGen: 1,
-	}); err != nil {
-		t.Fatalf("SetChatDraft: %v", err)
-	}
-	insertSealedOutbox(t, queries, oldKey, "queued while offline")
-
-	newSalt := []byte("0123456789abcdef")
-	if err := rotateStorageKey(ctx, db, queries, oldKey, newKey, newSalt, noSave); err != nil {
-		t.Fatalf("rotateStorageKey: %v", err)
-	}
-	if got := outboxBody(t, queries, newKey); got != "queued while offline" {
-		t.Fatalf("queued message under the new key = %q", got)
-	}
-
-	msgs, err := queries.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{
-		AccountJid: "me@example.com", RosterJid: nullString("bob@example.com"),
+// storeTestMessage stores body from bob as an incoming message, sealed under
+// keys, and is its row ID.
+func storeTestMessage(t *testing.T, q *storage.Queries, keys *storeKeys, id, body string) int64 {
+	t.Helper()
+	text, stored := sealTextForStore(keys, body, nil, "")
+	defer stored()
+	rowID, err := q.InsertMessage(context.Background(), storage.InsertMessageParams{
+		AccountJid: "me@example.com", IDAttr: nullString(id), RosterJid: nullString("bob@example.com"),
+		StanzaType: "chat", Body: text.body, KeyGen: text.gen,
 	})
 	if err != nil {
-		t.Fatalf("ListMessagesByRoster: %v", err)
-	}
-	if len(msgs) != 2 {
-		t.Fatalf("got %d messages, want 2", len(msgs))
-	}
-	for _, m := range msgs {
-		switch m.Idattr.String {
-		case "id-1":
-			if m.Keygen == 0 {
-				t.Fatal("id-1 should still be marked encrypted")
-			}
-			pt, err := localstore.Open(newKey, m.Body.String)
-			if err != nil {
-				t.Fatalf("opening id-1 under new key: %v", err)
-			}
-			if pt != "hello" {
-				t.Fatalf("id-1 decrypted = %q, want %q", pt, "hello")
-			}
-		case "id-2":
-			if (m.Keygen != 0) || m.Body.String != "plain body" {
-				t.Fatalf("id-2 (plaintext) was touched: encrypted=%v body=%q", (m.Keygen != 0), m.Body.String)
-			}
-		default:
-			t.Fatalf("unexpected message idAttr %q", m.Idattr.String)
-		}
-	}
-
-	drafts, err := queries.ListChatDrafts(ctx, "me@example.com")
-	if err != nil {
-		t.Fatalf("ListChatDrafts: %v", err)
-	}
-	if len(drafts) != 1 || drafts[0].Keygen == 0 {
-		t.Fatalf("ListChatDrafts = %+v, want one encrypted row", drafts)
-	}
-	pt, err := localstore.Open(newKey, drafts[0].Body)
-	if err != nil {
-		t.Fatalf("opening draft under new key: %v", err)
-	}
-	if pt != "unsent draft" {
-		t.Fatalf("draft decrypted = %q, want %q", pt, "unsent draft")
-	}
-
-	salt, err := queries.GetLocalKeySalt(ctx)
-	if err != nil {
-		t.Fatalf("GetLocalKeySalt: %v", err)
-	}
-	if string(salt) != string(newSalt) {
-		t.Fatalf("stored salt = %q, want %q", salt, newSalt)
-	}
-}
-
-// Links and quotes still in the clear beside a sealed body, as releases before
-// sealing them left messages and queued sends, end up sealed under the new key.
-func TestRotateStorageKeySealsLinksAndQuotesNotYetSealed(t *testing.T) {
-	db, q := openTestDB(t)
-	ctx := context.Background()
-	oldKey, newKey := newTestKey(1), newTestKey(99)
-	const link, quote = "https://upload.example.com/f/cat.jpg", "the quoted line"
-
-	body, err := localstore.Seal(oldKey, "a cat")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
-		AccountJid: "me@example.com", IDAttr: nullString("m1"), Body: nullString(body), KeyGen: 1,
-		OobUrls: nullString(link), ReplyQuotePreview: nullString(quote),
-		StanzaType: "chat", RosterJid: nullString("bob@example.com"),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := q.InsertOutboxEntry(ctx, storage.InsertOutboxEntryParams{
-		AccountJid: "me@example.com", LocalID: "l1", ToAttr: "bob@example.com", Body: body, KeyGen: 1,
-		OobUrls: nullString(link), QuotedBody: nullString(quote),
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := rotateStorageKey(ctx, db, q, oldKey, newKey, []byte("0123456789abcdef"), noSave); err != nil {
-		t.Fatalf("rotateStorageKey: %v", err)
-	}
-
-	for _, query := range []string{
-		"SELECT oobURLs, replyQuotePreview FROM messages",
-		"SELECT oobURLs, quotedBody FROM outbox",
-	} {
-		var gotLink, gotQuote string
-		if err := db.QueryRow(query).Scan(&gotLink, &gotQuote); err != nil {
-			t.Fatal(err)
-		}
-		for stored, want := range map[string]string{gotLink: link, gotQuote: quote} {
-			if got, err := localstore.Open(newKey, stored); err != nil || got != want {
-				t.Errorf("%s: %q opens under the new key to %q (%v), want %q", query, stored, got, err, want)
-			}
-		}
-	}
-}
-
-// TestRotateStorageKeyRollsBackOnFailure checks the atomicity guarantee: if
-// any row fails to decrypt partway through the sweep (e.g. a corrupt row, or
-// the wrong "old" key), the whole transaction rolls back — nothing is left
-// half-migrated, and the old salt/rows are exactly as they were.
-func TestRotateStorageKeyRollsBackOnFailure(t *testing.T) {
-	dir := t.TempDir()
-	db, queries, err := storage.Open(filepath.Join(dir, "kage.db"))
-	if err != nil {
-		t.Fatalf("opening storage: %v", err)
-	}
-	ctx := context.Background()
-
-	oldKey := newTestKey(1)
-	newKey := newTestKey(99)
-	wrongKey := newTestKey(50) // will fail to decrypt oldKey-sealed rows
-
-	sealed, err := localstore.Seal(oldKey, "hello")
-	if err != nil {
-		t.Fatalf("sealing fixture: %v", err)
-	}
-	if _, err := queries.InsertMessage(ctx, storage.InsertMessageParams{
-		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("id-1"),
-		Body: sql.NullString{String: sealed, Valid: true}, KeyGen: 1,
-		StanzaType: "normal", RosterJid: nullString("bob@example.com"),
-	}); err != nil {
 		t.Fatalf("InsertMessage: %v", err)
 	}
+	return rowID
+}
 
-	originalSalt := []byte("original-salt-16")
-	if err := queries.SetLocalKeySalt(ctx, originalSalt); err != nil {
-		t.Fatalf("SetLocalKeySalt (seeding): %v", err)
+type storedBody struct {
+	body string
+	gen  int64
+}
+
+func readStoredBody(t *testing.T, db *sql.DB, rowID int64) storedBody {
+	t.Helper()
+	var b storedBody
+	if err := db.QueryRow("SELECT body, keyGen FROM messages WHERE id = ?", rowID).Scan(&b.body, &b.gen); err != nil {
+		t.Fatalf("reading message %d: %v", rowID, err)
 	}
+	return b
+}
 
-	err = rotateStorageKey(ctx, db, queries, wrongKey, newKey, []byte("shouldnotstick16"), noSave)
-	if err == nil {
-		t.Fatal("expected rotateStorageKey to fail with the wrong old key")
-	}
-
-	msgs, err := queries.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{
-		AccountJid: "me@example.com", RosterJid: nullString("bob@example.com"),
-	})
+// opensTo fails unless password opens the stored keys and they open rowID to
+// want.
+func opensTo(t *testing.T, db *sql.DB, q *storage.Queries, password string, rowID int64, want string) *storeKeys {
+	t.Helper()
+	keys, err := loadLocalKey(config.StorageConfig{Password: password}, false, q)
 	if err != nil {
-		t.Fatalf("ListMessagesByRoster: %v", err)
+		t.Fatalf("loading the keys with %q: %v", password, err)
 	}
-	if len(msgs) != 1 || msgs[0].Body.String != sealed {
-		t.Fatalf("message body changed despite the failed rotation: %+v", msgs)
+	b := readStoredBody(t, db, rowID)
+	got, err := keys.open(b.gen, b.body)
+	if err != nil || got != want {
+		t.Fatalf("message %d opens to %q, %v; want %q", rowID, got, err, want)
 	}
+	return keys
+}
 
-	saltAfter, err := queries.GetLocalKeySalt(ctx)
-	if err != nil {
-		t.Fatalf("GetLocalKeySalt (after): %v", err)
-	}
-	if string(saltAfter) != string(originalSalt) {
-		t.Fatal("salt changed despite the failed rotation")
+func refuses(t *testing.T, q *storage.Queries, password string) {
+	t.Helper()
+	if _, err := loadLocalKey(config.StorageConfig{Password: password}, false, q); !errors.Is(err, errWrongStoragePassword) {
+		t.Fatalf("loading the keys with %q = %v, want errWrongStoragePassword", password, err)
 	}
 }
 
-// TestRotateStorageKeyToPlaintext checks the nil-newKey path used to turn
-// local storage encryption off: every previously-encrypted row is decrypted
-// and written back as plaintext with encrypted=false, and the (now-unused)
-// salt is left untouched rather than cleared.
-func TestRotateStorageKeyToPlaintext(t *testing.T) {
-	dir := t.TempDir()
-	db, queries, err := storage.Open(filepath.Join(dir, "kage.db"))
-	if err != nil {
-		t.Fatalf("opening storage: %v", err)
-	}
-	ctx := context.Background()
+func TestChangingThePasswordRewritesNoRow(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := opensTo(t, db, q, "old", storeTestMessage(t, q, newStoreKeys(nil), "m0", "before"), "before")
+	row := storeTestMessage(t, q, keys, "m1", "hello")
+	before := readStoredBody(t, db, row)
 
-	oldKey := newTestKey(1)
+	if err := setStoragePassword(context.Background(), q, keys, "new", noSave); err != nil {
+		t.Fatalf("setStoragePassword: %v", err)
+	}
+	if after := readStoredBody(t, db, row); after != before {
+		t.Fatalf("the row was rewritten: %+v, was %+v", after, before)
+	}
+	opensTo(t, db, q, "new", row, "hello")
+	refuses(t, q, "old")
 
-	sealedHello, err := localstore.Seal(oldKey, "hello")
-	if err != nil {
-		t.Fatalf("sealing fixture: %v", err)
-	}
-	if _, err := queries.InsertMessage(ctx, storage.InsertMessageParams{
-		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("id-1"),
-		Body: sql.NullString{String: sealedHello, Valid: true}, KeyGen: 1,
-		StanzaType: "normal", RosterJid: nullString("bob@example.com"),
-	}); err != nil {
-		t.Fatalf("InsertMessage (encrypted): %v", err)
-	}
+	// Sealing goes on under the same keys, no restart needed.
+	opensTo(t, db, q, "new", storeTestMessage(t, q, keys, "m2", "after"), "after")
+}
 
-	sealedDraft, err := localstore.Seal(oldKey, "unsent draft")
-	if err != nil {
-		t.Fatalf("sealing draft fixture: %v", err)
-	}
-	if err := queries.SetChatDraft(ctx, storage.SetChatDraftParams{
-		AccountJid: "me@example.com", RosterJid: "bob@example.com", Body: sealedDraft, KeyGen: 1,
-	}); err != nil {
-		t.Fatalf("SetChatDraft: %v", err)
-	}
+func TestKilledBeforeSavingThePasswordKeepsTheOldOne(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := opensTo(t, db, q, "old", storeTestMessage(t, q, newStoreKeys(nil), "m0", "hello"), "hello")
+	row := storeTestMessage(t, q, keys, "m1", "sealed")
 
-	insertSealedOutbox(t, queries, oldKey, "queued while offline")
-
-	originalSalt := []byte("original-salt-16")
-	if err := queries.SetLocalKeySalt(ctx, originalSalt); err != nil {
-		t.Fatalf("SetLocalKeySalt (seeding): %v", err)
-	}
-
-	if err := rotateStorageKey(ctx, db, queries, oldKey, nil, nil, noSave); err != nil {
-		t.Fatalf("rotateStorageKey: %v", err)
-	}
-	if got := outboxBody(t, queries, nil); got != "queued while offline" {
-		t.Fatalf("queued message in plaintext = %q", got)
-	}
-
-	msgs, err := queries.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{
-		AccountJid: "me@example.com", RosterJid: nullString("bob@example.com"),
+	killedDuring(t, func() error {
+		return setStoragePassword(context.Background(), q, keys, "new", killedBeforeSaving)
 	})
-	if err != nil {
-		t.Fatalf("ListMessagesByRoster: %v", err)
+	opensTo(t, db, q, "old", row, "sealed")
+	// The next change replaces what was left pending.
+	if err := setStoragePassword(context.Background(), q, keys, "newer", noSave); err != nil {
+		t.Fatalf("setStoragePassword: %v", err)
 	}
-	if len(msgs) != 1 || (msgs[0].Keygen != 0) || msgs[0].Body.String != "hello" {
-		t.Fatalf("message not migrated to plaintext: %+v", msgs)
+	opensTo(t, db, q, "newer", row, "sealed")
+	refuses(t, q, "old")
+	refuses(t, q, "new")
+}
+
+func TestKilledAfterSavingThePasswordFinishesAtTheNextStart(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := opensTo(t, db, q, "old", storeTestMessage(t, q, newStoreKeys(nil), "m0", "hello"), "hello")
+	row := storeTestMessage(t, q, keys, "m1", "sealed")
+
+	var saved string
+	killedDuring(t, func() error {
+		return setStoragePassword(context.Background(), q, keys, "new", savedThenKilled(&saved))
+	})
+	if saved != "new" {
+		t.Fatalf("saved %q", saved)
+	}
+	opensTo(t, db, q, "new", row, "sealed")
+	if _, err := q.GetStorageKeySlotSalt(context.Background(), pendingKeySlot); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("the pending keys weren't promoted: %v", err)
+	}
+	refuses(t, q, "old")
+	opensTo(t, db, q, "new", row, "sealed")
+}
+
+func TestAFailedSaveChangesNothing(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := opensTo(t, db, q, "old", storeTestMessage(t, q, newStoreKeys(nil), "m0", "hello"), "hello")
+	row := storeTestMessage(t, q, keys, "m1", "sealed")
+
+	failed := func(string) error { return errors.New("no keyring, no writable config") }
+	if err := setStoragePassword(context.Background(), q, keys, "new", failed); err == nil {
+		t.Fatal("setStoragePassword succeeded without saving the password")
+	}
+	if _, err := q.GetStorageKeySlotSalt(context.Background(), pendingKeySlot); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("keys left wrapped for the unsaved password: %v", err)
+	}
+	opensTo(t, db, q, "old", row, "sealed")
+	refuses(t, q, "new")
+}
+
+// waitForNothingInTheClear waits for the background pass sealing what is
+// stored in the clear.
+func waitForNothingInTheClear(t *testing.T, db *sql.DB) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var clear int
+		if err := db.QueryRow("SELECT count(*) FROM messages WHERE keyGen = 0").Scan(&clear); err != nil {
+			t.Fatal(err)
+		}
+		if clear == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d messages still in the clear", clear)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestAFirstPasswordSealsWithoutARestart(t *testing.T) {
+	db, q := openTestDB(t)
+	keys, err := loadLocalKey(config.StorageConfig{}, false, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := storeTestMessage(t, q, keys, "m1", "in the clear")
+
+	if err := setStoragePassword(context.Background(), q, keys, "first", noSave); err != nil {
+		t.Fatalf("setStoragePassword: %v", err)
+	}
+	if keys.targetGen() != 1 {
+		t.Fatalf("sealing under generation %d, want 1", keys.targetGen())
+	}
+	waitForNothingInTheClear(t, db)
+	opensTo(t, db, q, "first", row, "in the clear")
+	opensTo(t, db, q, "first", storeTestMessage(t, q, keys, "m2", "sealed"), "sealed")
+}
+
+func TestAFirstPasswordKilledAfterSavingFinishesAtTheNextStart(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := newStoreKeys(nil)
+	row := storeTestMessage(t, q, keys, "m1", "in the clear")
+
+	var saved string
+	killedDuring(t, func() error {
+		return setStoragePassword(context.Background(), q, keys, "first", savedThenKilled(&saved))
+	})
+	reopened := opensTo(t, db, q, saved, row, "in the clear")
+	if reopened.targetGen() != 1 {
+		t.Fatalf("sealing under generation %d, want 1", reopened.targetGen())
+	}
+	if b := readStoredBody(t, db, row); b.gen != 1 {
+		t.Fatalf("the message is under generation %d at the next start, want 1", b.gen)
+	}
+}
+
+func TestAFirstPasswordKilledBeforeSavingLeavesTheClear(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := newStoreKeys(nil)
+	row := storeTestMessage(t, q, keys, "m1", "in the clear")
+
+	killedDuring(t, func() error {
+		return setStoragePassword(context.Background(), q, keys, "first", killedBeforeSaving)
+	})
+	reopened, err := loadLocalKey(config.StorageConfig{}, false, q)
+	if err != nil || reopened.targetGen() != 0 {
+		t.Fatalf("a start with no password: target %d, %v", reopened.targetGen(), err)
+	}
+	if b := readStoredBody(t, db, row); b != (storedBody{"in the clear", 0}) {
+		t.Fatalf("message = %+v", b)
+	}
+}
+
+func TestAPasswordIsRefusedOverHistoryItCannotOpen(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := opensTo(t, db, q, "old", storeTestMessage(t, q, newStoreKeys(nil), "m0", "hello"), "hello")
+	row := storeTestMessage(t, q, keys, "m1", "sealed")
+
+	// A start without the password has no keys.
+	if err := setStoragePassword(context.Background(), q, newStoreKeys(nil), "new", noSave); !errors.Is(err, errStorageLocked) {
+		t.Fatalf("setStoragePassword = %v, want errStorageLocked", err)
+	}
+	opensTo(t, db, q, "old", row, "sealed")
+}
+
+func TestTurningEncryptionOff(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := opensTo(t, db, q, "old", storeTestMessage(t, q, newStoreKeys(nil), "m0", "hello"), "hello")
+	row := storeTestMessage(t, q, keys, "m1", "sealed")
+
+	var saved = "unsaved"
+	save := func(p string) error { saved = p; return nil }
+	if err := turnOffStorageEncryption(context.Background(), q, keys, save); err != nil {
+		t.Fatalf("turnOffStorageEncryption: %v", err)
+	}
+	if saved != "" {
+		t.Fatalf("saved %q, want the password cleared", saved)
+	}
+	if b := readStoredBody(t, db, row); b != (storedBody{"sealed", 0}) {
+		t.Fatalf("message = %+v, want it in the clear", b)
+	}
+	if keys.targetGen() != 0 {
+		t.Fatalf("still sealing under generation %d", keys.targetGen())
+	}
+	if b := readStoredBody(t, db, storeTestMessage(t, q, keys, "m2", "after")); b.gen != 0 {
+		t.Fatalf("a new message is under generation %d", b.gen)
+	}
+	var slots int
+	if err := db.QueryRow("SELECT count(*) FROM storageKeySlots").Scan(&slots); err != nil || slots != 0 {
+		t.Fatalf("%d key slots left, %v", slots, err)
 	}
 
-	drafts, err := queries.ListChatDrafts(ctx, "me@example.com")
-	if err != nil {
-		t.Fatalf("ListChatDrafts: %v", err)
+	// A password set again gets a key of a generation never used before.
+	if err := setStoragePassword(context.Background(), q, keys, "again", noSave); err != nil {
+		t.Fatalf("setStoragePassword: %v", err)
 	}
-	if len(drafts) != 1 || (drafts[0].Keygen != 0) || drafts[0].Body != "unsent draft" {
-		t.Fatalf("draft not migrated to plaintext: %+v", drafts)
+	if keys.targetGen() != 2 {
+		t.Fatalf("sealing under generation %d, want 2", keys.targetGen())
+	}
+	waitForNothingInTheClear(t, db)
+	if reopened := opensTo(t, db, q, "again", row, "sealed"); reopened.targetGen() != 2 {
+		t.Fatalf("the next start seals under generation %d, want 2", reopened.targetGen())
+	}
+}
+
+func TestAPasswordSetAgainKilledAfterSavingSealsAtTheNextStart(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := opensTo(t, db, q, "old", storeTestMessage(t, q, newStoreKeys(nil), "m0", "hello"), "hello")
+	if err := turnOffStorageEncryption(context.Background(), q, keys, noSave); err != nil {
+		t.Fatalf("turnOffStorageEncryption: %v", err)
+	}
+	row := storeTestMessage(t, q, keys, "m1", "in the clear")
+
+	var saved string
+	killedDuring(t, func() error {
+		return setStoragePassword(context.Background(), q, keys, "again", savedThenKilled(&saved))
+	})
+	if reopened := opensTo(t, db, q, saved, row, "in the clear"); reopened.targetGen() != 2 {
+		t.Fatalf("the next start seals under generation %d, want 2", reopened.targetGen())
+	}
+	if b := readStoredBody(t, db, row); b.gen != 2 {
+		t.Fatalf("the message is under generation %d, want 2", b.gen)
+	}
+}
+
+func TestTurningEncryptionOffKilledBeforeClearingThePasswordLosesNothing(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := opensTo(t, db, q, "old", storeTestMessage(t, q, newStoreKeys(nil), "m0", "hello"), "hello")
+	row := storeTestMessage(t, q, keys, "m1", "sealed")
+
+	killedDuring(t, func() error {
+		return turnOffStorageEncryption(context.Background(), q, keys, killedBeforeSaving)
+	})
+	// The password is still saved: the next start seals again under a new key.
+	opensTo(t, db, q, "old", row, "sealed")
+}
+
+func TestTurningEncryptionOffWithoutTheKeysChangesNothing(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := opensTo(t, db, q, "old", storeTestMessage(t, q, newStoreKeys(nil), "m0", "hello"), "hello")
+	row := storeTestMessage(t, q, keys, "m1", "sealed")
+
+	if err := turnOffStorageEncryption(context.Background(), q, newStoreKeys(nil), noSave); err == nil {
+		t.Fatal("turnOffStorageEncryption succeeded without the keys")
+	}
+	opensTo(t, db, q, "old", row, "sealed")
+}
+
+func TestChangeStoragePasswordIntoManagedConfigChangesNothing(t *testing.T) {
+	db, q := openTestDB(t)
+	keys := opensTo(t, db, q, "old", storeTestMessage(t, q, newStoreKeys(nil), "m0", "hello"), "hello")
+	row := storeTestMessage(t, q, keys, "m1", "sealed")
+	cfgPath := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(cfgPath, []byte(config.ManagedHeader+"\n"), 0o600); err != nil {
+		t.Fatalf("writing config: %v", err)
 	}
 
-	salt, err := queries.GetLocalKeySalt(ctx)
-	if err != nil {
-		t.Fatalf("GetLocalKeySalt: %v", err)
+	a := &adapter{queries: q, keys: keys, cfgPath: cfgPath}
+	if err := a.ChangeStoragePassword("new"); err == nil {
+		t.Fatal("ChangeStoragePassword succeeded into a managed config")
 	}
-	if string(salt) != string(originalSalt) {
-		t.Fatalf("salt should be left untouched, got %q", salt)
-	}
+	refuses(t, q, "new")
+	opensTo(t, db, q, "old", row, "sealed")
 }
 
 // TestPersistStoragePasswordWritesPlaintextConfig checks the
@@ -516,138 +528,3 @@ func TestPersistEmptyStoragePasswordClearsTheKeyring(t *testing.T) {
 	}
 }
 
-// sealedStore is a database holding one message, sealed under key, and the
-// given salt.
-func sealedStore(t *testing.T, key, salt []byte) (*sql.DB, *storage.Queries, string) {
-	t.Helper()
-	db, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
-	if err != nil {
-		t.Fatalf("opening storage: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
-	sealed, err := localstore.Seal(key, "hello")
-	if err != nil {
-		t.Fatalf("sealing fixture: %v", err)
-	}
-	if _, err := q.InsertMessage(context.Background(), storage.InsertMessageParams{
-		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("id-1"),
-		Body: sql.NullString{String: sealed, Valid: true}, KeyGen: 1,
-		StanzaType: "chat", RosterJid: nullString("bob@example.com"),
-	}); err != nil {
-		t.Fatalf("InsertMessage: %v", err)
-	}
-	if err := q.SetLocalKeySalt(context.Background(), salt); err != nil {
-		t.Fatalf("SetLocalKeySalt: %v", err)
-	}
-	return db, q, sealed
-}
-
-// assertUnchanged fails unless the message is still sealed as given and the
-// salt is still salt.
-func assertUnchanged(t *testing.T, q *storage.Queries, sealed string, salt []byte) {
-	t.Helper()
-	ctx := context.Background()
-	msgs, err := q.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{
-		AccountJid: "me@example.com", RosterJid: nullString("bob@example.com"),
-	})
-	if err != nil {
-		t.Fatalf("ListMessagesByRoster: %v", err)
-	}
-	if len(msgs) != 1 || msgs[0].Body.String != sealed {
-		t.Fatalf("message changed: %+v", msgs)
-	}
-	if got, err := q.GetLocalKeySalt(ctx); err != nil || string(got) != string(salt) {
-		t.Fatalf("salt = %q (%v), want %q", got, err, salt)
-	}
-}
-
-func TestRotateStorageKeyFailedSaveChangesNothing(t *testing.T) {
-	oldKey, salt := newTestKey(1), []byte("original-salt-16")
-	db, q, sealed := sealedStore(t, oldKey, salt)
-
-	failed := func() (func() error, error) { return nil, errors.New("no keyring, no writable config") }
-	if err := rotateStorageKey(context.Background(), db, q, oldKey, newTestKey(99), []byte("shouldnotstick16"), failed); err == nil {
-		t.Fatal("rotateStorageKey succeeded without saving the password")
-	}
-	assertUnchanged(t, q, sealed, salt)
-}
-
-func TestRotateStorageKeyFailedCommitUndoesTheSave(t *testing.T) {
-	oldKey, salt := newTestKey(1), []byte("original-salt-16")
-	db, q, sealed := sealedStore(t, oldKey, salt)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	undone := false
-	save := func() (func() error, error) {
-		cancel() // the commit fails on a cancelled transaction
-		return func() error { undone = true; return nil }, nil
-	}
-	if err := rotateStorageKey(ctx, db, q, oldKey, newTestKey(99), []byte("shouldnotstick16"), save); err == nil {
-		t.Fatal("rotateStorageKey succeeded with a failed commit")
-	}
-	if !undone {
-		t.Fatal("the saved password wasn't put back after the failed commit")
-	}
-	assertUnchanged(t, q, sealed, salt)
-}
-
-// stubExit replaces exitProcess for the test; exited is closed on the call.
-func stubExit(t *testing.T) (exited chan struct{}) {
-	t.Helper()
-	exited = make(chan struct{})
-	prev := exitProcess
-	exitProcess = func(int) { close(exited) }
-	t.Cleanup(func() { exitProcess = prev })
-	return exited
-}
-
-func TestChangeStoragePasswordHoldsOffSealingUntilExit(t *testing.T) {
-	oldKey, salt := newTestKey(1), []byte("original-salt-16")
-	db, q, _ := sealedStore(t, oldKey, salt)
-	cfgPath := filepath.Join(t.TempDir(), "config.toml")
-	exited := stubExit(t)
-
-	a := &adapter{db: db, queries: q, keys: newStoreKeys(oldKey), cfgPath: cfgPath}
-	if err := a.ChangeStoragePassword("new-password"); err != nil {
-		t.Fatalf("ChangeStoragePassword: %v", err)
-	}
-	// Released here only so the rest of the package's tests can seal.
-	t.Cleanup(storageKeyGate.Unlock)
-
-	if storageKeyGate.TryRLock() {
-		storageKeyGate.RUnlock()
-		t.Fatal("sealing under the old key is still possible after the rows were resealed")
-	}
-	if got := resolvedStoragePassword(t, cfgPath, false); got != "new-password" {
-		t.Fatalf("next launch reads %q", got)
-	}
-	newSalt, err := q.GetLocalKeySalt(context.Background())
-	if err != nil {
-		t.Fatalf("GetLocalKeySalt: %v", err)
-	}
-	if err := checkLocalKey(context.Background(), q, localstore.DeriveKey("new-password", newSalt)); err != nil {
-		t.Fatalf("the new password doesn't open the history: %v", err)
-	}
-	<-exited
-}
-
-func TestChangeStoragePasswordFailureLeavesSealingOpen(t *testing.T) {
-	oldKey, salt := newTestKey(1), []byte("original-salt-16")
-	db, q, sealed := sealedStore(t, oldKey, salt)
-	cfgPath := filepath.Join(t.TempDir(), "config.toml")
-	if err := os.WriteFile(cfgPath, []byte(config.ManagedHeader+"\n"), 0o600); err != nil {
-		t.Fatalf("writing config: %v", err)
-	}
-	stubExit(t)
-
-	a := &adapter{db: db, queries: q, keys: newStoreKeys(oldKey), cfgPath: cfgPath}
-	if err := a.ChangeStoragePassword("new-password"); err == nil {
-		t.Fatal("ChangeStoragePassword succeeded into a managed config")
-	}
-	if !storageKeyGate.TryRLock() {
-		t.Fatal("sealing is still held off after a failed change")
-	}
-	storageKeyGate.RUnlock()
-	assertUnchanged(t, q, sealed, salt)
-}

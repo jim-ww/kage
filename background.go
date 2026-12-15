@@ -357,21 +357,19 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 	}
 
 	start = time.Now()
-	localKey, err := loadLocalKey(cfg.Storage, !cfg.KeyringDisabled, queries)
+	keys, err := loadLocalKey(cfg.Storage, !cfg.KeyringDisabled, queries)
 	if err != nil {
 		slog.Error("background: deriving local key", "err", err)
 		dbConn.Close()
 		return
 	}
 	slog.Debug("background: local key derived", "elapsed", time.Since(start))
-	keys := newStoreKeys(localKey)
 
 	srv := ipc.NewServer()
 	a := &adapter{
 		sessions:    make([]*accountSession, len(cfg.Accounts)),
 		cfgAccounts: append([]config.Account(nil), cfg.Accounts...),
 		cfgPath:     cfg.Path,
-		db:          dbConn,
 		queries:     queries,
 		keys:        keys,
 		useGPG:      !cfg.GPGDisabled,

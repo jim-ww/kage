@@ -703,7 +703,7 @@ VALUES (sqlc.arg(slot), sqlc.arg(salt));
 DELETE FROM storageKeySlots
 WHERE slot = sqlc.arg(slot);
 
--- name: PromotePendingStorageKeys :exec
+-- name: PromotePendingStorageKeys :execrows
 UPDATE storageKeySlots
 SET slot = 'current'
 WHERE slot = 'pending';

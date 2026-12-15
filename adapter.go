@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -43,7 +42,6 @@ type adapter struct {
 	cfgAccounts []config.Account // mirrors sessions, but populated for an index before that account finishes connecting - see daemonServer.listAccounts
 	cfgPath     string
 	srv         *ipc.Server
-	db          *sql.DB // raw handle alongside queries, needed for the transaction ChangeStoragePassword runs
 	queries     *storage.Queries
 	keys        *storeKeys
 	useGPG      bool

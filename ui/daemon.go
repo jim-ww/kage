@@ -180,8 +180,8 @@ type Daemon interface {
 	// new one, for when it's broken (OmemoSessionResetMsg).
 	ResetOmemoSession(accountIdx int, jid string, device OmemoDevice) tea.Msg
 	PurgeOwnDeviceList(accountIdx int, keep []OmemoDevice) tea.Msg
-	// ChangeStoragePassword re-encrypts every locally encrypted message and
-	// draft under a new password ("" turns local encryption off).
+	// ChangeStoragePassword sets or changes the local storage password ("" turns
+	// local encryption off).
 	ChangeStoragePassword(newPassword string) error
 
 	// ── UI state, saved for the next start ──────────────────────────────

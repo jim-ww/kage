@@ -6,166 +6,223 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
-	"time"
+	"sync"
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/localstore"
 	"github.com/jim-ww/kage/storage"
 )
 
-// ChangeStoragePassword re-encrypts every locally-encrypted message body,
-// draft and queued send under a new password, derived from a freshly
-// generated salt, and saves the new password where the next launch reads
-// it. An empty newPassword instead turns local storage encryption off: every
-// row is decrypted and written back as plaintext, and the stored password is
-// cleared. The ui layer confirms that with the user first (see
-// ui/storage_password.go's confirmDisableStorageEncryption flow).
-//
-// The rows, the new salt and the saved password change together or not at
-// all: the password is saved inside the re-encryption's transaction, before
-// its commit, and put back as it was if the commit fails.
-//
-// Every session keeps the old key in memory, so once the rows are resealed
-// the daemon exits, and the next launch derives the new key. Until then
-// storageKeyGate stays locked: anything sealed now would be under the old key.
-// The TUI already handles a dropped daemon connection with a "please restart
-// kage" message.
+// storageKeyAdmin serializes changes to the stored data keys and the
+// password they are wrapped for.
+var storageKeyAdmin sync.Mutex
+
+// ChangeStoragePassword sets or changes the local storage password, or with
+// an empty newPassword turns local storage encryption off. The ui layer
+// confirms turning it off with the user first (see ui/storage_password.go's
+// confirmDisableStorageEncryption flow).
 func (a *adapter) ChangeStoragePassword(newPassword string) error {
-	if a.db == nil || a.queries == nil {
+	if a.queries == nil || a.keys == nil {
 		return fmt.Errorf("storage isn't available")
 	}
-
-	ctx := context.Background()
-	var newKey, newSalt []byte
-	if newPassword != "" {
-		var err error
-		newSalt, err = localstore.NewSalt()
-		if err != nil {
-			return fmt.Errorf("generating new salt: %w", err)
-		}
-		newKey = localstore.DeriveKey(newPassword, newSalt)
-	}
-
-	storageKeyGate.Lock()
-	save := func() (func() error, error) {
-		return persistStoragePassword(a.cfgPath, a.useKeyring, newPassword)
-	}
-	if err := rotateStorageKey(ctx, a.db, a.queries, a.keys.key(1), newKey, newSalt, save); err != nil {
-		storageKeyGate.Unlock()
+	save := func(password string) error {
+		_, err := persistStoragePassword(a.cfgPath, a.useKeyring, password)
 		return err
 	}
+	ctx := context.Background()
+	if newPassword == "" {
+		return turnOffStorageEncryption(ctx, a.queries, a.keys, save)
+	}
+	return setStoragePassword(ctx, a.queries, a.keys, newPassword, save)
+}
 
-	slog.Warn("local storage password changed; shutting down so the next launch uses it")
-	go func() {
-		// Lets the reply carrying this success reach the TUI before the
-		// socket drops.
-		time.Sleep(500 * time.Millisecond)
-		a.db.Close()
-		exitProcess(0)
-	}()
+// errStorageLocked is a password set while the stored history is sealed
+// under keys this run doesn't have.
+var errStorageLocked = errors.New("the stored history is encrypted under a password kage didn't start with: " +
+	"start it with that password (storage.password, storage.password_cmd or the keyring) to change it")
+
+// setStoragePassword wraps the data keys for password, and saves password
+// where the next start reads it (save); no stored text is rewritten. A first
+// password gets a new data key, sealing new text from then on and what is
+// stored in the clear in the background.
+//
+// The keys are wrapped into the pending slot first, then the password is
+// saved, then the pending slot becomes the current one. Cut short anywhere,
+// the next start opens the keys with whichever password it reads: the old
+// one opens the current slot, the new one the pending slot, and promotes it.
+func setStoragePassword(ctx context.Context, q *storage.Queries, keys *storeKeys, password string, save func(string) error) error {
+	storageKeyAdmin.Lock()
+	defer storageKeyAdmin.Unlock()
+
+	wrapped := keys.all()
+	var firstGen int64
+	if len(wrapped) == 0 {
+		gen, err := firstStorageKeyGen(ctx, q)
+		if err != nil {
+			return err
+		}
+		key, err := localstore.NewKey()
+		if err != nil {
+			return err
+		}
+		firstGen, wrapped = gen, map[int64][]byte{gen: key}
+	}
+
+	err := q.InTx(ctx, func(tx *storage.Queries) error {
+		if err := tx.DeleteStorageKeySlot(ctx, pendingKeySlot); err != nil {
+			return err
+		}
+		return wrapStorageKeys(ctx, tx, pendingKeySlot, password, wrapped)
+	})
+	if err != nil {
+		return fmt.Errorf("storing the keys for the new password, nothing changed: %w", err)
+	}
+	if err := save(password); err != nil {
+		if err := q.DeleteStorageKeySlot(ctx, pendingKeySlot); err != nil {
+			slog.Warn("removing the keys wrapped for a password that wasn't saved", "err", err)
+		}
+		return fmt.Errorf("saving the new password, nothing changed: %w", err)
+	}
+	if err := promotePendingStorageKeys(ctx, q, wrapped); err != nil {
+		// The new password is saved: the next start opens the pending
+		// keys with it and promotes them.
+		slog.Warn("switching to the new storage password, finished at the next start", "err", err)
+	}
+
+	if firstGen != 0 {
+		storageKeyGate.Lock()
+		keys.set(wrapped, firstGen)
+		storageKeyGate.Unlock()
+		go func() {
+			if err := sealStoredInTheClear(ctx, q, keys); err != nil {
+				slog.Warn("encrypting what is stored in the clear, retried at the next start", "err", err)
+			}
+		}()
+	}
 	return nil
 }
 
-var exitProcess = os.Exit
-
-// rotateStorageKey reseals every encrypted messages, chatDraft and outbox row
-// from oldKey under newKey, and stores newSalt, in one transaction. A nil
-// newKey turns encryption off: rows are written back as plaintext, and the
-// salt, no longer read, is left as it is. save stores the new password; it
-// runs before the commit, which a failed save prevents, and its undo runs if
-// the commit fails.
-func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries, oldKey, newKey, newSalt []byte, save func() (undo func() error, err error)) error {
-	tx, err := db.BeginTx(ctx, nil)
+// firstStorageKeyGen is the generation of a first data key: one past any
+// ever made, and only if nothing stored is sealed under keys that would be
+// lost.
+func firstStorageKeyGen(ctx context.Context, q *storage.Queries) (int64, error) {
+	_, err := q.GetStorageKeySlotSalt(ctx, currentKeySlot)
+	if err == nil {
+		return 0, errStorageLocked
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	sealed, err := q.AnyStoredSealed(ctx)
 	if err != nil {
-		return fmt.Errorf("beginning transaction: %w", err)
+		return 0, err
 	}
-	defer tx.Rollback() //nolint:errcheck // no-op once Commit has succeeded
+	if sealed {
+		return 0, errStorageLocked
+	}
+	st, err := q.GetStorageKeyState(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 1, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return st.Lastgen + 1, nil
+}
 
-	qtx := queries.WithTx(tx)
-	from, to := newStoreKeys(oldKey), newStoreKeys(newKey)
-	reseal := func(t storedText) (storedText, error) {
-		open, err := from.openText(t)
-		if err != nil {
-			return t, err
+// turnOffStorageEncryption writes every sealed row back in the clear and
+// drops the data keys, in one transaction, then clears the saved password
+// (save). Holding storageKeyGate throughout, nothing is sealed meanwhile.
+func turnOffStorageEncryption(ctx context.Context, q *storage.Queries, keys *storeKeys, save func(string) error) error {
+	storageKeyAdmin.Lock()
+	defer storageKeyAdmin.Unlock()
+
+	storageKeyGate.Lock()
+	err := q.InTx(ctx, func(tx *storage.Queries) error {
+		if err := unsealStored(ctx, tx, keys); err != nil {
+			return err
 		}
-		return to.sealTextUnder(to.targetGen(), open)
+		for _, slot := range []string{currentKeySlot, pendingKeySlot} {
+			if err := tx.DeleteStorageKeySlot(ctx, slot); err != nil {
+				return err
+			}
+		}
+		var lastGen int64
+		st, err := tx.GetStorageKeyState(ctx)
+		switch {
+		case err == nil:
+			lastGen = st.Lastgen
+		case !errors.Is(err, sql.ErrNoRows):
+			return err
+		}
+		if err := tx.SetStorageKeyState(ctx, storage.SetStorageKeyStateParams{Target: 0, LastGen: lastGen}); err != nil {
+			return err
+		}
+		return tx.DeleteLocalKeySalt(ctx)
+	})
+	if err == nil {
+		keys.set(nil, 0)
+	}
+	storageKeyGate.Unlock()
+	if err != nil {
+		return fmt.Errorf("turning local storage encryption off, nothing changed: %w", err)
 	}
 
-	msgs, err := qtx.ListEncryptedMessageTexts(ctx)
+	if err := save(""); err != nil {
+		return fmt.Errorf("local storage encryption is off, but removing the saved password failed, so the next start turns it back on: %w", err)
+	}
+	return nil
+}
+
+// unsealStored writes every sealed messages, chatDraft and outbox row back
+// in the clear.
+func unsealStored(ctx context.Context, tx *storage.Queries, keys *storeKeys) error {
+	msgs, err := tx.ListEncryptedMessageTexts(ctx)
 	if err != nil {
 		return fmt.Errorf("listing encrypted messages: %w", err)
 	}
 	for _, m := range msgs {
-		text, err := reseal(storedText{body: m.Body, attachments: m.Ooburls, quote: m.Replyquotepreview, gen: m.Keygen})
+		text, err := keys.openText(storedText{body: m.Body, attachments: m.Ooburls, quote: m.Replyquotepreview, gen: m.Keygen})
 		if err != nil {
-			return fmt.Errorf("re-encrypting message %d: %w", m.ID, err)
+			return fmt.Errorf("decrypting message %d: %w", m.ID, err)
 		}
-		if err := qtx.SetMessageTextByRowID(ctx, storage.SetMessageTextByRowIDParams{
-			ID:                m.ID,
-			Body:              text.body,
-			OobUrls:           text.attachments,
-			ReplyQuotePreview: text.quote,
-			KeyGen:            text.gen,
+		if err := tx.SetMessageTextByRowID(ctx, storage.SetMessageTextByRowIDParams{
+			ID: m.ID, Body: text.body, OobUrls: text.attachments, ReplyQuotePreview: text.quote,
 		}); err != nil {
-			return fmt.Errorf("saving re-encrypted message %d: %w", m.ID, err)
+			return fmt.Errorf("saving decrypted message %d: %w", m.ID, err)
 		}
 	}
 
-	drafts, err := qtx.ListEncryptedChatDrafts(ctx)
+	drafts, err := tx.ListEncryptedChatDrafts(ctx)
 	if err != nil {
 		return fmt.Errorf("listing encrypted drafts: %w", err)
 	}
 	for _, d := range drafts {
-		text, err := reseal(storedText{body: sql.NullString{String: d.Body, Valid: true}, gen: d.Keygen})
+		body, err := keys.open(d.Keygen, d.Body)
 		if err != nil {
-			return fmt.Errorf("re-encrypting the draft for %s: %w", d.Rosterjid, err)
+			return fmt.Errorf("decrypting the draft for %s: %w", d.Rosterjid, err)
 		}
-		if err := qtx.SetChatDraft(ctx, storage.SetChatDraftParams{
-			AccountJid: d.Accountjid,
-			RosterJid:  d.Rosterjid,
-			Body:       text.body.String,
-			KeyGen:     text.gen,
+		if err := tx.SetChatDraft(ctx, storage.SetChatDraftParams{
+			AccountJid: d.Accountjid, RosterJid: d.Rosterjid, Body: body,
 		}); err != nil {
-			return fmt.Errorf("saving the re-encrypted draft for %s: %w", d.Rosterjid, err)
+			return fmt.Errorf("saving the decrypted draft for %s: %w", d.Rosterjid, err)
 		}
 	}
 
-	queued, err := qtx.ListEncryptedOutboxTexts(ctx)
+	queued, err := tx.ListEncryptedOutboxTexts(ctx)
 	if err != nil {
 		return fmt.Errorf("listing encrypted queued messages: %w", err)
 	}
-	for _, q := range queued {
-		text, err := reseal(storedText{body: sql.NullString{String: q.Body, Valid: true}, attachments: q.Ooburls, quote: q.Quotedbody, gen: q.Keygen})
+	for _, o := range queued {
+		text, err := keys.openText(storedText{body: sql.NullString{String: o.Body, Valid: true}, attachments: o.Ooburls, quote: o.Quotedbody, gen: o.Keygen})
 		if err != nil {
-			return fmt.Errorf("re-encrypting queued message %d: %w", q.ID, err)
+			return fmt.Errorf("decrypting queued message %d: %w", o.ID, err)
 		}
-		if err := qtx.SetOutboxTextByID(ctx, storage.SetOutboxTextByIDParams{
-			ID:         q.ID,
-			Body:       text.body.String,
-			OobUrls:    text.attachments,
-			QuotedBody: text.quote,
-			KeyGen:     text.gen,
+		if err := tx.SetOutboxTextByID(ctx, storage.SetOutboxTextByIDParams{
+			ID: o.ID, Body: text.body.String, OobUrls: text.attachments, QuotedBody: text.quote,
 		}); err != nil {
-			return fmt.Errorf("saving re-encrypted queued message %d: %w", q.ID, err)
+			return fmt.Errorf("saving decrypted queued message %d: %w", o.ID, err)
 		}
-	}
-
-	if newKey != nil {
-		if err := qtx.SetLocalKeySalt(ctx, newSalt); err != nil {
-			return fmt.Errorf("saving new salt: %w", err)
-		}
-	}
-
-	undo, err := save()
-	if err != nil {
-		return fmt.Errorf("saving the new password, nothing changed: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		if undoErr := undo(); undoErr != nil {
-			return fmt.Errorf("committing (%w), and putting the old password back failed (%v): the old password still opens the history, set it in config.toml", err, undoErr)
-		}
-		return fmt.Errorf("committing, nothing changed: %w", err)
 	}
 	return nil
 }

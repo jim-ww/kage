@@ -42,11 +42,11 @@ func exportSetup(t *testing.T) (cfgPath string, db *sql.DB, q *storage.Queries) 
 // releases before sealing links left it, exports whole without a migration.
 func TestExportReadsLinksNotYetSealed(t *testing.T) {
 	cfgPath, _, q := exportSetup(t)
-	key, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q)
+	keys, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q)
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := localstore.Seal(key, "a cat")
+	body, err := localstore.Seal(keys.key(1), "a cat")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestExportReadsLinksNotYetSealed(t *testing.T) {
 }
 
 // Exporting writes nothing to the database: a message stored before there was
-// a password stays in the clear, and no salt is minted for it.
+// a password stays in the clear, and no key is made for it.
 func TestExportLeavesTheDatabaseAsItIs(t *testing.T) {
 	cfgPath, db, q := exportSetup(t)
 	ctx := context.Background()
@@ -99,8 +99,8 @@ func TestExportLeavesTheDatabaseAsItIs(t *testing.T) {
 	if gen != 0 {
 		t.Error("export sealed the stored message")
 	}
-	if _, err := q.GetLocalKeySalt(ctx); !errors.Is(err, sql.ErrNoRows) {
-		t.Errorf("GetLocalKeySalt after export = %v, want no salt", err)
+	if _, err := q.GetStorageKeySlotSalt(ctx, currentKeySlot); !errors.Is(err, sql.ErrNoRows) {
+		t.Errorf("GetStorageKeySlotSalt after export = %v, want no key stored", err)
 	}
 	data, err := os.ReadFile(out)
 	if err != nil {

@@ -46,7 +46,11 @@ func TestPromotingThePendingStorageKeysReplacesTheCurrentOnes(t *testing.T) {
 		if err := tx.DeleteStorageKeySlot(ctx, "current"); err != nil {
 			return err
 		}
-		return tx.PromotePendingStorageKeys(ctx)
+		n, err := tx.PromotePendingStorageKeys(ctx)
+		if err == nil && n != 1 {
+			t.Errorf("PromotePendingStorageKeys changed %d slots, want 1", n)
+		}
+		return err
 	})
 	if err != nil {
 		t.Fatalf("promoting: %v", err)

@@ -15,7 +15,9 @@ import (
 // storeKeys are the local storage keys (crypto/localstore) private text is
 // sealed under at rest, by generation: a row's keyGen names the key its text
 // is sealed under, 0 meaning it's in the clear. New text is sealed under
-// target. A nil *storeKeys is no key at all: text is stored in the clear.
+// target. With no keys, or a nil *storeKeys, text is stored in the clear.
+// The daemon holds one for its whole run, changed in place (set) when the
+// storage password is set.
 type storeKeys struct {
 	mu     sync.RWMutex
 	keys   map[int64][]byte
@@ -23,12 +25,34 @@ type storeKeys struct {
 }
 
 // newStoreKeys holds key as generation 1, the one new text is sealed under;
-// nil for a nil key.
+// none for a nil key.
 func newStoreKeys(key []byte) *storeKeys {
 	if key == nil {
-		return nil
+		return &storeKeys{}
 	}
 	return &storeKeys{keys: map[int64][]byte{1: key}, target: 1}
+}
+
+// all is a copy of k's keys, by generation.
+func (k *storeKeys) all() map[int64][]byte {
+	out := map[int64][]byte{}
+	if k == nil {
+		return out
+	}
+	k.mu.RLock()
+	defer k.mu.RUnlock()
+	for gen, key := range k.keys {
+		out[gen] = key
+	}
+	return out
+}
+
+// set replaces k's keys and target. The caller holds storageKeyGate for
+// writing: nothing may be sealed meanwhile under what it replaces.
+func (k *storeKeys) set(keys map[int64][]byte, target int64) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.keys, k.target = keys, target
 }
 
 // key is generation gen's key, nil if there's none.

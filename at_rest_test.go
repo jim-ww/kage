@@ -36,11 +36,11 @@ func openTestDB(t *testing.T) (*sql.DB, *storage.Queries) {
 
 func keyedSession(t *testing.T, q *storage.Queries) *accountSession {
 	t.Helper()
-	key, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q)
+	keys, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}, keys: newStoreKeys(key)}
+	return &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}, keys: keys}
 }
 
 // assertNothingInTheClear fails for any text column of messages or outbox
@@ -136,11 +136,11 @@ func TestLoadingTheKeySurvivesSealingThatCannotWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	key, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q)
+	keys, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q)
 	if err != nil {
 		t.Fatalf("loadLocalKey = %v, want the key though sealing could not write", err)
 	}
-	if key == nil {
+	if keys.targetGen() == 0 {
 		t.Fatal("loadLocalKey returned no key")
 	}
 	var gen int64
@@ -230,13 +230,13 @@ func dumpTexts(t *testing.T, db *sql.DB) []string {
 	return out
 }
 
-func TestChangingThePasswordResealsFilesAndQuotes(t *testing.T) {
+func TestChangingThePasswordKeepsFilesAndQuotes(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		newKey []byte
+		name        string
+		newPassword string
 	}{
-		{"new password", newTestKey(99)},
-		{"no password", nil},
+		{"new password", "new-password"},
+		{"no password", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			withAutoDownload(t, false)
@@ -253,14 +253,24 @@ func TestChangingThePasswordResealsFilesAndQuotes(t *testing.T) {
 				t.Fatal("send while offline went through")
 			}
 
-			if err := rotateStorageKey(context.Background(), db, q, s.keys.key(1), tc.newKey, []byte("0123456789abcdef"), noSave); err != nil {
-				t.Fatalf("rotateStorageKey: %v", err)
+			change := setStoragePassword
+			if tc.newPassword == "" {
+				change = func(ctx context.Context, q *storage.Queries, keys *storeKeys, _ string, save func(string) error) error {
+					return turnOffStorageEncryption(ctx, q, keys, save)
+				}
+			}
+			if err := change(context.Background(), q, s.keys, tc.newPassword, noSave); err != nil {
+				t.Fatalf("changing the password: %v", err)
 			}
 
-			if tc.newKey != nil {
+			if tc.newPassword != "" {
 				assertNothingInTheClear(t, db)
 			}
-			s.keys = newStoreKeys(tc.newKey)
+			keys, err := loadLocalKey(config.StorageConfig{Password: tc.newPassword}, false, q)
+			if err != nil {
+				t.Fatalf("loading the keys with the new password: %v", err)
+			}
+			s.keys = keys
 			msgs := loadHistory(context.Background(), s, "bob@example.com", "bob@example.com")
 			if len(msgs) != 2 || !slices.Equal(msgs[0].Attachments, []string{sealedFileURL}) || msgs[1].QuotedPreview != quoteOfFile {
 				t.Fatalf("history after the change: %+v", msgs)
@@ -290,7 +300,7 @@ func TestChatFilesAndExportOpenSealedFiles(t *testing.T) {
 		t.Errorf("chat files = %+v", files.Messages)
 	}
 
-	out, skipped, err := buildExport(context.Background(), q, s.keys.key(1), nil, nil)
+	out, skipped, err := buildExport(context.Background(), q, s.keys, nil, nil)
 	if err != nil || skipped != 0 {
 		t.Fatalf("buildExport: skipped %d, %v", skipped, err)
 	}

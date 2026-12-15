@@ -1394,7 +1394,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		m.modals.Remove(storagePasswordModalID)
-		return m, m.showNotification("storage password changed — kage will restart shortly, please relaunch it"), true
+		return m, m.showNotification("storage password saved"), true
 
 	case draftSaveMsg:
 		if m.draftSaveGen != msg.gen || m.currentAccount != msg.accountIdx {

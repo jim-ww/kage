@@ -3544,15 +3544,18 @@ func (q *Queries) NoteReactionSet(ctx context.Context, arg NoteReactionSetParams
 	return result.RowsAffected()
 }
 
-const promotePendingStorageKeys = `-- name: PromotePendingStorageKeys :exec
+const promotePendingStorageKeys = `-- name: PromotePendingStorageKeys :execrows
 UPDATE storageKeySlots
 SET slot = 'current'
 WHERE slot = 'pending'
 `
 
-func (q *Queries) PromotePendingStorageKeys(ctx context.Context) error {
-	_, err := q.db.ExecContext(ctx, promotePendingStorageKeys)
-	return err
+func (q *Queries) PromotePendingStorageKeys(ctx context.Context) (int64, error) {
+	result, err := q.db.ExecContext(ctx, promotePendingStorageKeys)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const putOmemoRemoteIdentity = `-- name: PutOmemoRemoteIdentity :exec

@@ -193,7 +193,7 @@ func TestChangeStoragePasswordFailureKeepsPopupOpen(t *testing.T) {
 	m := newTestModelWithSender(changer, &fakeAccountAdder{})
 	m.selectedView = viewAccounts
 	m.openChangePasswordPopup()
-	formOf(m, storagePasswordModalID).SetBusy("re-encrypting local storage…")
+	formOf(m, storagePasswordModalID).SetBusy("saving the storage password…")
 
 	got, _, _ := m.handleEventMsg(StoragePasswordChangedMsg{Err: errors.New("boom")})
 	form := formOf(got, storagePasswordModalID)

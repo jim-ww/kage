@@ -32,11 +32,10 @@ func (m *Model) openChangePasswordPopup() tea.Cmd {
 }
 
 // submitChangePassword validates the two fields. A non-empty pair that
-// matches kicks off the async re-encryption right away (see
-// startStoragePasswordChange); an empty pair (both fields blank) is a
-// request to turn local storage encryption *off* entirely, which is
-// destructive enough (every message/draft gets rewritten to disk in plain
-// text) to ask about first.
+// matches is saved right away (see startStoragePasswordChange); an empty
+// pair (both fields blank) is a request to turn local storage encryption
+// *off* entirely, which is destructive enough (every message/draft gets
+// rewritten to disk in plain text) to ask about first.
 func (m *Model) submitChangePassword(form *modal.Form, values []string) tea.Cmd {
 	newPassword, confirm := values[0], values[1]
 	if newPassword != confirm {
@@ -52,11 +51,9 @@ func (m *Model) submitChangePassword(form *modal.Form, values []string) tea.Cmd 
 	return m.startStoragePasswordChange(newPassword)
 }
 
-// startStoragePasswordChange kicks off the async re-encryption via
-// Daemon — the actual transactional rotation (and the
-// daemon-restart-required aftermath) lives entirely on the other side of
-// that interface; see main.go's adapter.ChangeStoragePassword. newPassword
-// may be "" to turn local storage encryption off (see submitChangePassword).
+// startStoragePasswordChange asks the daemon to change the password (see
+// adapter.ChangeStoragePassword), asynchronously. newPassword may be "" to
+// turn local storage encryption off (see submitChangePassword).
 func (m *Model) startStoragePasswordChange(newPassword string) tea.Cmd {
 	md := m.modals.Find(storagePasswordModalID)
 	if md == nil {
@@ -66,7 +63,7 @@ func (m *Model) startStoragePasswordChange(newPassword string) tea.Cmd {
 	if newPassword == "" {
 		form.SetBusy("disabling local storage encryption…")
 	} else {
-		form.SetBusy("re-encrypting local storage…")
+		form.SetBusy("saving the storage password…")
 	}
 	changer := m.daemon
 	return func() tea.Msg {

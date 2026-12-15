@@ -26,7 +26,7 @@ func seedAccountHistory(t *testing.T, jid string, contacts, msgsPerChat int) (*a
 	}
 	t.Cleanup(func() { db.Close() })
 
-	key, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, true, q)
+	keys, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, true, q)
 	if err != nil {
 		t.Fatalf("loadLocalKey: %v", err)
 	}
@@ -34,7 +34,7 @@ func seedAccountHistory(t *testing.T, jid string, contacts, msgsPerChat int) (*a
 		account: config.Account{JID: jid},
 		db:      q,
 		gpg:     gpg.Encrypter{},
-		keys:    newStoreKeys(key),
+		keys:    keys,
 	}
 
 	for c := range contacts {

@@ -146,8 +146,7 @@ type exportFile struct {
 // rather than either one alone. skipped counts messages dropped because
 // they couldn't be decrypted (see openBody), not messages excluded by
 // a filter.
-func buildExport(ctx context.Context, queries *storage.Queries, localKey []byte, accounts, jids []string) (exportFile, int, error) {
-	keys := newStoreKeys(localKey)
+func buildExport(ctx context.Context, queries *storage.Queries, keys *storeKeys, accounts, jids []string) (exportFile, int, error) {
 	wantAccount := make(map[string]bool, len(accounts))
 	for _, a := range accounts {
 		wantAccount[bareJID(a)] = true
@@ -222,13 +221,13 @@ func buildExport(ctx context.Context, queries *storage.Queries, localKey []byte,
 // jids is non-empty, only messages whose chat peer (RosterJID) is one of
 // those (bare-JID) peers are exported; otherwise every chat is included.
 func runExport(cfgPath string, accounts, jids []string, outPath string) error {
-	_, queries, localKey, closeDB, err := openStorageForCLI(cfgPath, readLocalKey)
+	_, queries, keys, closeDB, err := openStorageForCLI(cfgPath, readLocalKey)
 	if err != nil {
 		return err
 	}
 	defer closeDB()
 
-	out, skipped, err := buildExport(context.Background(), queries, localKey, accounts, jids)
+	out, skipped, err := buildExport(context.Background(), queries, keys, accounts, jids)
 	if err != nil {
 		return err
 	}
@@ -289,12 +288,11 @@ func runImport(cfgPath, inPath string, accountMap map[string]string) error {
 		return fmt.Errorf("parsing %s: %w", inPath, err)
 	}
 
-	_, queries, localKey, closeDB, err := openStorageForCLI(cfgPath, loadLocalKey)
+	_, queries, keys, closeDB, err := openStorageForCLI(cfgPath, loadLocalKey)
 	if err != nil {
 		return err
 	}
 	defer closeDB()
-	keys := newStoreKeys(localKey)
 
 	ctx := context.Background()
 	imported, skipped := 0, 0
@@ -396,7 +394,7 @@ func runImport(cfgPath, inPath string, accountMap map[string]string) error {
 // same way main() does, for CLI commands that need storage access without
 // starting the TUI or dialing any account. loadKey is loadLocalKey, or
 // readLocalKey for a command that only reads.
-func openStorageForCLI(cfgPath string, loadKey func(config.StorageConfig, bool, *storage.Queries) ([]byte, error)) (cfg config.Config, queries *storage.Queries, localKey []byte, closeDB func(), err error) {
+func openStorageForCLI(cfgPath string, loadKey func(config.StorageConfig, bool, *storage.Queries) (*storeKeys, error)) (cfg config.Config, queries *storage.Queries, keys *storeKeys, closeDB func(), err error) {
 	cfg, err = config.Load(cfgPath)
 	if err != nil {
 		return config.Config{}, nil, nil, nil, err
@@ -409,10 +407,10 @@ func openStorageForCLI(cfgPath string, loadKey func(config.StorageConfig, bool, 
 	if err != nil {
 		return config.Config{}, nil, nil, nil, err
 	}
-	localKey, err = loadKey(cfg.Storage, !cfg.KeyringDisabled, queries)
+	keys, err = loadKey(cfg.Storage, !cfg.KeyringDisabled, queries)
 	if err != nil {
 		dbConn.Close()
 		return config.Config{}, nil, nil, nil, err
 	}
-	return cfg, queries, localKey, func() { dbConn.Close() }, nil
+	return cfg, queries, keys, func() { dbConn.Close() }, nil
 }

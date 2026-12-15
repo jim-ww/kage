@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -15,7 +14,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/gpg"
-	"github.com/jim-ww/kage/crypto/localstore"
 	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
@@ -408,66 +406,6 @@ func checkDaemonVersion(conn *ipc.Conn) (notice string, err error) {
 	return "", fmt.Errorf("the background service doesn't understand this version - %s", daemonRestartHint)
 }
 
-// loadLocalKey resolves the local storage password (config.ResolveStoragePassword:
-// password_cmd, then plaintext config, then OS keyring) and derives the
-// AES-256 key message bodies are sealed under at rest — one key, shared by
-// every account, never itself persisted anywhere. The salt is not secret;
-// it's stored in queries and generated once on first run. Returns a nil key
-// (not an error) when no password is configured at all — messages are then
-// stored in plain text; a configured-but-failing password_cmd, or a password
-// that opens nothing stored, is a real error. Sealing what is stored in the
-// clear is not: a start that can't write gets the key and retries next time.
-func loadLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.Queries) ([]byte, error) {
-	key, unsavedSalt, err := deriveLocalKey(cfg, useKeyring, queries)
-	if err != nil || key == nil {
-		return key, err
-	}
-	ctx := context.Background()
-	if unsavedSalt != nil {
-		if err := queries.SetLocalKeySalt(ctx, unsavedSalt); err != nil {
-			return nil, fmt.Errorf("persisting local storage salt: %w", err)
-		}
-	}
-	if err := sealStoredInTheClear(ctx, queries, key); err != nil {
-		slog.Warn("encrypting what is stored in the clear, retried at the next start", "err", err)
-	}
-	return key, nil
-}
-
-// readLocalKey is loadLocalKey writing nothing to queries, for reading alone.
-func readLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.Queries) ([]byte, error) {
-	key, _, err := deriveLocalKey(cfg, useKeyring, queries)
-	return key, err
-}
-
-// deriveLocalKey is the key loadLocalKey returns, checked against what is
-// stored. unsavedSalt is the salt it was derived from when none is stored yet.
-func deriveLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.Queries) (key, unsavedSalt []byte, err error) {
-	password, configured, err := config.ResolveStoragePassword(cfg, useKeyring)
-	if err != nil {
-		return nil, nil, fmt.Errorf("resolving local storage password: %w", err)
-	}
-	if !configured {
-		return nil, nil, nil
-	}
-
-	ctx := context.Background()
-	salt, err := queries.GetLocalKeySalt(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
-		salt, err = localstore.NewSalt()
-		unsavedSalt = salt
-	}
-	if err != nil {
-		return nil, nil, fmt.Errorf("reading local storage salt: %w", err)
-	}
-
-	key = localstore.DeriveKey(password, salt)
-	if err := checkLocalKey(ctx, queries, key); err != nil {
-		return nil, nil, err
-	}
-	return key, unsavedSalt, nil
-}
-
 // sealBatchSize is how many rows a pass sealing what is stored in the clear
 // reads and writes at a time, in one transaction. A body is at most what the
 // server lets a stanza carry (256 KiB by default on Prosody and ejabberd),
@@ -485,12 +423,23 @@ const sealExtrasMigration = "seal-attachment-urls-and-quotes"
 // couldn't get it), and, once, the attachment URLs and quotes of messages and
 // queued sends whose body alone was sealed. Each batch commits on its own,
 // so a run cut short picks up where it stopped.
-func sealStoredInTheClear(ctx context.Context, queries *storage.Queries, key []byte) error {
-	keys := newStoreKeys(key)
+func sealStoredInTheClear(ctx context.Context, queries *storage.Queries, keys *storeKeys) error {
+	if keys.targetGen() == 0 {
+		return nil
+	}
 	if err := sealPlaintextMessages(ctx, queries, keys); err != nil {
 		return err
 	}
 	return sealExtrasOnce(ctx, queries, keys)
+}
+
+// sealBatch runs fn in a transaction of its own, holding storageKeyGate for
+// reading (taken before the transaction, which holds the database's one
+// connection): the keys it seals under stay the stored ones until it commits.
+func sealBatch(ctx context.Context, queries *storage.Queries, fn func(*storage.Queries) error) error {
+	storageKeyGate.RLock()
+	defer storageKeyGate.RUnlock()
+	return queries.InTx(ctx, fn)
 }
 
 // sealPlaintextMessages seals every message stored in the clear. A row
@@ -499,7 +448,7 @@ func sealPlaintextMessages(ctx context.Context, queries *storage.Queries, keys *
 	var after, sealed int64
 	for {
 		var n int
-		err := queries.InTx(ctx, func(tx *storage.Queries) error {
+		err := sealBatch(ctx, queries, func(tx *storage.Queries) error {
 			rows, err := tx.ListPlaintextMessageTextsAfter(ctx, storage.ListPlaintextMessageTextsAfterParams{AfterID: after, BatchSize: sealBatchSize})
 			if err != nil {
 				return err
@@ -546,7 +495,7 @@ func sealExtrasOnce(ctx context.Context, queries *storage.Queries, keys *storeKe
 	var after int64
 	for {
 		var n int
-		err := queries.InTx(ctx, func(tx *storage.Queries) error {
+		err := sealBatch(ctx, queries, func(tx *storage.Queries) error {
 			rows, err := tx.ListEncryptedMessageExtrasAfter(ctx, storage.ListEncryptedMessageExtrasAfterParams{AfterID: after, BatchSize: sealBatchSize})
 			if err != nil {
 				return err
@@ -583,7 +532,7 @@ func sealExtrasOnce(ctx context.Context, queries *storage.Queries, keys *storeKe
 	}
 
 	// The outbox holds what waits to be sent: a handful of rows.
-	err = queries.InTx(ctx, func(tx *storage.Queries) error {
+	err = sealBatch(ctx, queries, func(tx *storage.Queries) error {
 		queued, err := tx.ListEncryptedOutboxTexts(ctx)
 		if err != nil {
 			return err
@@ -627,60 +576,6 @@ func sealIfInTheClear(keys *storeKeys, gen int64, v sql.NullString) (sql.NullStr
 	}
 	sealed, err := keys.sealOptional(gen, v)
 	return sealed, err == nil, err
-}
-
-// errWrongStoragePassword is a storage password that opens none of what is
-// stored encrypted. Going on with it would store new messages under a key
-// the rest of the history isn't under.
-var errWrongStoragePassword = errors.New("the local storage password doesn't open the newest stored messages: " +
-	"start kage with the password it last ran with (storage.password, storage.password_cmd or the keyring), " +
-	"then set the one you want under Storage password in the account menu")
-
-// localKeySamples is how many of the newest encrypted messages key is tried
-// on: any one opening is enough, so a damaged row doesn't lock the history.
-const localKeySamples = 8
-
-// checkLocalKey fails with errWrongStoragePassword unless key opens one of
-// the newest encrypted messages, drafts or queued sends, or there are none.
-func checkLocalKey(ctx context.Context, queries *storage.Queries, key []byte) error {
-	var sealed []string
-	msgs, err := queries.NewestEncryptedMessageBodies(ctx, localKeySamples)
-	if err != nil {
-		return fmt.Errorf("reading stored messages: %w", err)
-	}
-	for _, m := range msgs {
-		if m.Keygen == 1 {
-			sealed = append(sealed, m.Body.String)
-		}
-	}
-	drafts, err := queries.ListEncryptedChatDrafts(ctx)
-	if err != nil {
-		return fmt.Errorf("reading stored drafts: %w", err)
-	}
-	for _, d := range drafts {
-		if d.Keygen == 1 {
-			sealed = append(sealed, d.Body)
-		}
-	}
-	queued, err := queries.ListEncryptedOutboxTexts(ctx)
-	if err != nil {
-		return fmt.Errorf("reading queued messages: %w", err)
-	}
-	for _, q := range queued {
-		if q.Keygen == 1 {
-			sealed = append(sealed, q.Body)
-		}
-	}
-
-	if len(sealed) == 0 {
-		return nil
-	}
-	for _, s := range sealed {
-		if _, err := localstore.Open(key, s); err == nil {
-			return nil
-		}
-	}
-	return errWrongStoragePassword
 }
 
 // loadLocalAvatars seeds the avatar store from disk at startup, from two
