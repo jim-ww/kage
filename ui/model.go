@@ -149,6 +149,7 @@ type Model struct {
 	// replyTo is the message being replied to, if any. By identity, not
 	// index, as is editingMsg: trimming or a history load moves indices.
 	replyTo            msgRef
+	replyQuote         replyQuote      // replyTo's, taken when it was picked, for when it's no longer loaded
 	flashMsgIdx        int             // >= 0 while a message is briefly highlighted (e.g. after jumping to it via a reply quote); -1 otherwise
 	expandedMsgs       map[string]bool // keyed by msgKey(msg, idx); true once a long message's collapsed body has been manually expanded
 	flashGen           int             // bumped on every flash so a stale flashClearMsg from a superseded flash is ignored

@@ -646,6 +646,10 @@ func (m Model) inputHint() string {
 			hint := m.styles.renderReplyHint(orig.Author, previewText(MessagePreviewContent(orig), previewLen))
 			return m.zone.Mark(zoneReplyHintCancel, hint)
 		}
+		if m.replyTo.id != "" {
+			hint := m.styles.renderReplyHint(m.replyQuote.author, previewText(m.replyQuote.preview, previewLen))
+			return m.zone.Mark(zoneReplyHintCancel, hint)
+		}
 	}
 	return ""
 }

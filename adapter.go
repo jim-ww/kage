@@ -1590,7 +1590,7 @@ func (a *adapter) progressCallback(id, label string) func(sent, total int64) {
 
 // SendFile uploads path (XEP-0363) and sends its URL to "to".
 func (a *adapter) SendFile(accountIdx int, to, path string, opts ui.SendOptions) (ui.FileSendResultMsg, error) {
-	result := ui.FileSendResultMsg{AccountIdx: accountIdx, To: to, Path: path, ReplyToID: opts.ReplyToID}
+	result := ui.FileSendResultMsg{AccountIdx: accountIdx, To: to, Path: path, ReplyToID: opts.ReplyToID, QuotedAuthor: opts.QuotedAuthor, QuotedPreview: opts.QuotedBody}
 	s, client, err := a.online(accountIdx)
 	if err != nil {
 		return result, err

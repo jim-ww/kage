@@ -184,9 +184,12 @@ func (m *Model) loadTailAfterSend() tea.Cmd {
 	return m.jumpToLatestMessage()
 }
 
+// replyQuote is a replied-to message's author and one-line preview.
+type replyQuote struct{ author, preview string }
+
 // pendingReplyOptions is the reply half of a SendOptions for m.replyTo. A
-// target no longer loaded is still replied to by ID (XEP-0461), only without
-// the quote; one without an ID yet can't be.
+// target no longer loaded is still replied to by ID (XEP-0461), quoted as it
+// was when picked; one without an ID yet can't be.
 func (m Model) pendingReplyOptions() SendOptions {
 	msgs := m.currentMessages()
 	if idx := m.replyTo.index(msgs); idx >= 0 {
@@ -203,7 +206,7 @@ func (m Model) pendingReplyOptions() SendOptions {
 	if m.replyTo.id == "" {
 		return SendOptions{}
 	}
-	return SendOptions{ReplyToID: m.replyTo.id}
+	return SendOptions{ReplyToID: m.replyTo.id, QuotedAuthor: m.replyQuote.author, QuotedBody: m.replyQuote.preview}
 }
 
 // replySendOptions is the reply half of a SendOptions for replyToID, quoting
@@ -246,6 +249,9 @@ func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) tea.Cmd {
 		IsMe:      true,
 		ReplyToID: sendOpts.ReplyToID,
 		LocalID:   newLocalID(),
+
+		QuotedAuthor:  sendOpts.QuotedAuthor,
+		QuotedPreview: sendOpts.QuotedBody,
 	}
 	sendOpts.LocalID = newMsg.LocalID
 	m.echoEncryption(&newMsg, chat)
@@ -673,6 +679,7 @@ func (m *Model) actionReplyMessage() tea.Cmd {
 		m.replyTo = msgRef{} // pressed/clicked again on the same message: clear reply
 	} else {
 		m.replyTo = target
+		m.replyQuote = replyQuote{author: msgs[m.selectedMsg].Author, preview: MessagePreviewContent(msgs[m.selectedMsg])}
 	}
 	m.updateSizes()
 	m.refreshViewport()

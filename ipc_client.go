@@ -123,7 +123,7 @@ func (c *ipcClient) SetTyping(accountIdx int, to string, typing ui.Typing) error
 func (c *ipcClient) SendFile(accountIdx int, to, path string, opts ui.SendOptions) tea.Msg {
 	msg, err := do(c.conn, sendFileReq{AccountIdx: accountIdx, To: to, Path: path, Opts: opts})
 	if err != nil {
-		return ui.FileSendResultMsg{AccountIdx: accountIdx, To: to, Path: path, ReplyToID: opts.ReplyToID, Err: err}
+		return ui.FileSendResultMsg{AccountIdx: accountIdx, To: to, Path: path, ReplyToID: opts.ReplyToID, QuotedAuthor: opts.QuotedAuthor, QuotedPreview: opts.QuotedBody, Err: err}
 	}
 	return msg
 }

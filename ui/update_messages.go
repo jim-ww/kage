@@ -477,6 +477,9 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 				SentAt:      time.Now(),
 				IsMe:        true,
 				Attachments: sent.Attachments,
+
+				QuotedAuthor:  msg.QuotedAuthor,
+				QuotedPreview: msg.QuotedPreview,
 			}
 			newMsg.ReplyToID = msg.ReplyToID
 			lastContent = MessagePreviewContent(newMsg)
@@ -545,6 +548,9 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			SentAt:      time.Now(),
 			IsMe:        true,
 			Attachments: []string{msg.URL},
+
+			QuotedAuthor:  msg.QuotedAuthor,
+			QuotedPreview: msg.QuotedPreview,
 		}
 		newMsg.ReplyToID = msg.ReplyToID
 		lastMsgCmd := m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(newMsg))

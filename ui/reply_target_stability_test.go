@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	"charm.land/bubbles/v2/list"
@@ -89,9 +90,9 @@ func TestReplyTargetSurvivesArrivingMessages(t *testing.T) {
 }
 
 // A reply target that has left the loaded window still threads by its
-// stanza ID - what the user asked for survives even though the quote
-// preview can no longer be built - and never onto whatever has taken its
-// old index.
+// stanza ID, never onto whatever has taken its old index, and is quoted as
+// it was when picked: in the hint above the compose box, in what goes out,
+// and above the sent message right away.
 func TestReplyTargetGoneStillThreadsByID(t *testing.T) {
 	m, sender := newReplyTestModel(t, 3, 3)
 	m.selectedMsg = 0
@@ -101,13 +102,20 @@ func TestReplyTargetGoneStillThreadsByID(t *testing.T) {
 	// The whole window is replaced by one that doesn't contain the target.
 	m.accounts[0].Messages[0] = []Message{{ID: "zz", Author: "bob", Content: "unrelated"}}
 
+	if hint := m.inputHint(); !strings.Contains(hint, "body a0") {
+		t.Errorf("reply hint = %q, want the target quoted", hint)
+	}
 	m.input.SetValue("my reply")
 	runCmd(m.sendCurrentInput())
 
 	if sender.replyToID != "a0" {
 		t.Errorf("replied to %q, want the original target a0 by ID", sender.replyToID)
 	}
-	if sender.quotedBody != "" {
-		t.Errorf("quoted %q, want no quote once the original has left the window", sender.quotedBody)
+	if sender.quotedBody != "body a0" {
+		t.Errorf("quoted %q, want the target as it was when picked", sender.quotedBody)
+	}
+	msgs := m.accounts[0].Messages[0]
+	if sent := msgs[len(msgs)-1]; sent.QuotedPreview != "body a0" || sent.QuotedAuthor != "bob" {
+		t.Errorf("sent message quotes %q by %q, want \"body a0\" by bob", sent.QuotedPreview, sent.QuotedAuthor)
 	}
 }

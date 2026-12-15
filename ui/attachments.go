@@ -167,7 +167,7 @@ func (m *Model) sendAttachments(to string, reply SendOptions, paths []string, re
 
 	return func() tea.Msg {
 		<-ready
-		result := ComposedSendResultMsg{AccountIdx: accountIdx, To: to, ReplyToID: reply.ReplyToID, Paths: paths, RetryOfLocalID: retryLocalID}
+		result := ComposedSendResultMsg{AccountIdx: accountIdx, To: to, ReplyToID: reply.ReplyToID, QuotedAuthor: reply.QuotedAuthor, QuotedPreview: reply.QuotedBody, Paths: paths, RetryOfLocalID: retryLocalID}
 		for i, path := range paths {
 			sendOpts := reply
 			// A LocalID up front, same as sendCurrentInput's live-echo path -

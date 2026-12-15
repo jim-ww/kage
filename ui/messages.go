@@ -295,6 +295,10 @@ type FileSendResultMsg struct {
 	ID         string
 	ReplyToID  string // non-empty if this upload was sent in reply to a message
 	Err        error
+
+	// QuotedAuthor/QuotedPreview are the replied-to message's, as
+	// Message's.
+	QuotedAuthor, QuotedPreview string
 }
 
 // FileUploadResultMsg reports Daemon.UploadFile's result. AttachID is the
@@ -337,6 +341,10 @@ type ComposedSendResultMsg struct {
 	DirectPossible bool
 
 	Err error
+
+	// QuotedAuthor/QuotedPreview are the replied-to message's, as
+	// Message's.
+	QuotedAuthor, QuotedPreview string
 }
 
 // SentMessage is one message startAttachedSend successfully sent.

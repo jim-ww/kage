@@ -8,7 +8,6 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - groups: cannot leave
 - non-admin participants cannot leave?
 - a reply to a message outside the loaded page can't be clicked to jump to it
-- a reply to an older message sent while scrolled down shows no quote above it until something else redraws
 - some file replies quote the raw aesgcm:// URL instead of the file name
 - tray icon sometimes missing or shown as a generic icon at start? unconfirmed
 - check the TUI opens fast on big histories
