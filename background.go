@@ -110,6 +110,27 @@ func currentVideoQuality() call.VideoQuality {
 	return call.VideoQuality(videoQuality.Load())
 }
 
+// videoQualityInFile is cfg.VideoQuality as last loaded: a reload applies
+// it only when the file changed it, so one picked in a call that config.toml
+// couldn't take (managed by Nix, say) stays.
+var videoQualityInFile struct {
+	sync.Mutex
+	loaded bool
+	value  string
+}
+
+// applyVideoQualityFromFile takes cfg's video quality, if it changed in the
+// file since it was last loaded.
+func applyVideoQualityFromFile(cfg config.Config) {
+	videoQualityInFile.Lock()
+	defer videoQualityInFile.Unlock()
+	if videoQualityInFile.loaded && videoQualityInFile.value == cfg.VideoQuality {
+		return
+	}
+	videoQualityInFile.loaded, videoQualityInFile.value = true, cfg.VideoQuality
+	videoQuality.Store(int32(call.VideoQualityFromString(cfg.VideoQuality)))
+}
+
 // screenRecorder mirrors cfg.ScreenRecorder for beginScreenShareCapture —
 // same reasoning as videoQuality above.
 var screenRecorder atomic.Int32
@@ -445,7 +466,7 @@ func applyConfig(cfg config.Config) {
 	pinnedChats.replace(cfg.State.PinnedChats)
 	mutedChats.replace(cfg.State.MutedChats)
 	localBlocks.replace(cfg.State.LocallyBlockedChats)
-	videoQuality.Store(int32(call.VideoQualityFromString(cfg.VideoQuality)))
+	applyVideoQualityFromFile(cfg)
 	screenRecorder.Store(int32(call.ScreenRecorderFromString(cfg.ScreenRecorder)))
 	// Checked by config.Load already.
 	if args, err := cmdline.Parse(cfg.VideoArgs); err == nil {
