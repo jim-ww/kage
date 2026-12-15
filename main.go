@@ -449,7 +449,7 @@ func sealPlaintextMessages(ctx context.Context, queries *storage.Queries, keys *
 	for {
 		var n int
 		err := sealBatch(ctx, queries, func(tx *storage.Queries) error {
-			rows, err := tx.ListPlaintextMessageTextsAfter(ctx, storage.ListPlaintextMessageTextsAfterParams{AfterID: after, BatchSize: sealBatchSize})
+			rows, err := tx.ListMessageTextsUnderGenAfter(ctx, storage.ListMessageTextsUnderGenAfterParams{KeyGen: 0, AfterID: after, BatchSize: sealBatchSize})
 			if err != nil {
 				return err
 			}
@@ -459,8 +459,8 @@ func sealPlaintextMessages(ctx context.Context, queries *storage.Queries, keys *
 				if err != nil {
 					return err
 				}
-				written, err := tx.SealMessageTextIfUnchanged(ctx, storage.SealMessageTextIfUnchangedParams{
-					ID: m.ID, KeyGen: text.gen, Body: text.body, OobUrls: text.attachments, ReplyQuotePreview: text.quote,
+				written, err := tx.SetMessageTextIfUnchanged(ctx, storage.SetMessageTextIfUnchangedParams{
+					ID: m.ID, KeyGen: text.gen, OldKeyGen: 0, Body: text.body, OobUrls: text.attachments, ReplyQuotePreview: text.quote,
 					OldBody: m.Body, OldOobUrls: m.Ooburls, OldReplyQuotePreview: m.Replyquotepreview,
 				})
 				if err != nil {

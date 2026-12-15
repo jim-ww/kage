@@ -74,11 +74,12 @@ CREATE INDEX IF NOT EXISTS messagesAccountRosterJIDAttachments
 	ON messages (accountJID, rosterJID, delay DESC, id DESC)
 	WHERE oobURLs IS NOT NULL AND oobURLs != '';
 
--- Serves ListPlaintextMessageTextsAfter: finding the messages stored in the clear,
--- to seal once there's a local storage key, without reading the whole table.
-CREATE INDEX IF NOT EXISTS messagesPlaintext
-	ON messages (id)
-	WHERE keyGen = 0 AND body IS NOT NULL;
+-- Serves ListMessageTextsUnderGenAfter and MessageKeyGenInUse: finding the
+-- messages under one key generation, to reseal under another, without
+-- reading the whole table.
+DROP INDEX IF EXISTS messagesPlaintext;
+CREATE INDEX IF NOT EXISTS messagesKeyGen
+	ON messages (keyGen, id);
 
 -- XEP-0444: each row is one reactor's one emoji on one message. A reactor's
 -- full set is replaced (not added-to) whenever a new <reactions/> stanza

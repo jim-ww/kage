@@ -564,6 +564,17 @@ func (q *Queries) DeleteRosterByJID(ctx context.Context, arg DeleteRosterByJIDPa
 	return err
 }
 
+const deleteStorageKeyGen = `-- name: DeleteStorageKeyGen :exec
+DELETE FROM storageKeys
+WHERE keyGen = ?1
+`
+
+// Drops generation key_gen's data key from every slot.
+func (q *Queries) DeleteStorageKeyGen(ctx context.Context, keyGen int64) error {
+	_, err := q.db.ExecContext(ctx, deleteStorageKeyGen, keyGen)
+	return err
+}
+
 const deleteStorageKeySlot = `-- name: DeleteStorageKeySlot :exec
 DELETE FROM storageKeySlots
 WHERE slot = ?1
@@ -1855,6 +1866,22 @@ func (q *Queries) InterruptFileTransfers(ctx context.Context, accountJid string)
 	return err
 }
 
+const keyGenInUse = `-- name: KeyGenInUse :one
+SELECT EXISTS (
+	SELECT 1 FROM messages m WHERE m.keyGen = ?1
+	UNION ALL SELECT 1 FROM outbox o WHERE o.keyGen = ?1
+	UNION ALL SELECT 1 FROM chatDraft d WHERE d.keyGen = ?1
+)
+`
+
+// Whether any stored text is under key generation key_gen.
+func (q *Queries) KeyGenInUse(ctx context.Context, keyGen int64) (bool, error) {
+	row := q.db.QueryRowContext(ctx, keyGenInUse, keyGen)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listAllMessages = `-- name: ListAllMessages :many
 SELECT
 	accountJID,
@@ -2093,6 +2120,41 @@ func (q *Queries) ListChatDrafts(ctx context.Context, accountJid string) ([]List
 	for rows.Next() {
 		var i ListChatDraftsRow
 		if err := rows.Scan(&i.Rosterjid, &i.Body, &i.Keygen); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listChatDraftsNotUnderGen = `-- name: ListChatDraftsNotUnderGen :many
+SELECT accountJID, rosterJID, body, keyGen
+FROM chatDraft
+WHERE keyGen != ?1
+`
+
+// Every draft not under key generation key_gen: one per chat at most.
+func (q *Queries) ListChatDraftsNotUnderGen(ctx context.Context, keyGen int64) ([]Chatdraft, error) {
+	rows, err := q.db.QueryContext(ctx, listChatDraftsNotUnderGen, keyGen)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Chatdraft
+	for rows.Next() {
+		var i Chatdraft
+		if err := rows.Scan(
+			&i.Accountjid,
+			&i.Rosterjid,
+			&i.Body,
+			&i.Keygen,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2384,6 +2446,59 @@ func (q *Queries) ListMessageQuarterHours(ctx context.Context, arg ListMessageQu
 			return nil, err
 		}
 		items = append(items, column_1)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMessageTextsUnderGenAfter = `-- name: ListMessageTextsUnderGenAfter :many
+SELECT id, body, oobURLs, replyQuotePreview
+FROM messages
+WHERE keyGen = ?1 AND id > ?2
+	AND (body IS NOT NULL OR oobURLs IS NOT NULL OR replyQuotePreview IS NOT NULL)
+ORDER BY id
+LIMIT ?3
+`
+
+type ListMessageTextsUnderGenAfterParams struct {
+	KeyGen    int64 `db:"key_gen"`
+	AfterID   int64 `db:"after_id"`
+	BatchSize int64 `db:"batch_size"`
+}
+
+type ListMessageTextsUnderGenAfterRow struct {
+	ID                int64          `db:"id"`
+	Body              sql.NullString `db:"body"`
+	Ooburls           sql.NullString `db:"ooburls"`
+	Replyquotepreview sql.NullString `db:"replyquotepreview"`
+}
+
+// Up to batch_size messages with private text under key generation key_gen
+// (0: in the clear) and an id above after_id, oldest first: resealed under
+// another generation in batches.
+func (q *Queries) ListMessageTextsUnderGenAfter(ctx context.Context, arg ListMessageTextsUnderGenAfterParams) ([]ListMessageTextsUnderGenAfterRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMessageTextsUnderGenAfter, arg.KeyGen, arg.AfterID, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMessageTextsUnderGenAfterRow
+	for rows.Next() {
+		var i ListMessageTextsUnderGenAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Body,
+			&i.Ooburls,
+			&i.Replyquotepreview,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -2850,6 +2965,50 @@ func (q *Queries) ListOutboxByAccount(ctx context.Context, accountJid string) ([
 	return items, nil
 }
 
+const listOutboxTextsNotUnderGen = `-- name: ListOutboxTextsNotUnderGen :many
+SELECT id, body, oobURLs, quotedBody, keyGen
+FROM outbox
+WHERE keyGen != ?1
+`
+
+type ListOutboxTextsNotUnderGenRow struct {
+	ID         int64          `db:"id"`
+	Body       string         `db:"body"`
+	Ooburls    sql.NullString `db:"ooburls"`
+	Quotedbody sql.NullString `db:"quotedbody"`
+	Keygen     int64          `db:"keygen"`
+}
+
+// Every queued or failed send not under key generation key_gen: a handful.
+func (q *Queries) ListOutboxTextsNotUnderGen(ctx context.Context, keyGen int64) ([]ListOutboxTextsNotUnderGenRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOutboxTextsNotUnderGen, keyGen)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOutboxTextsNotUnderGenRow
+	for rows.Next() {
+		var i ListOutboxTextsNotUnderGenRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Body,
+			&i.Ooburls,
+			&i.Quotedbody,
+			&i.Keygen,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPendingOutboxByAccount = `-- name: ListPendingOutboxByAccount :many
 SELECT id, accountjid, localid, toattr, body, keygen, filepath, replaceid, replytoid, quotedauthor, quotedbody, retractid, reactiontargetid, reactions, ooburls, createdat, failed, errortext
 FROM outbox
@@ -2889,56 +3048,6 @@ func (q *Queries) ListPendingOutboxByAccount(ctx context.Context, accountJid str
 			&i.Createdat,
 			&i.Failed,
 			&i.Errortext,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPlaintextMessageTextsAfter = `-- name: ListPlaintextMessageTextsAfter :many
-SELECT id, body, oobURLs, replyQuotePreview
-FROM messages
-WHERE keyGen = 0 AND body IS NOT NULL AND id > ?1
-ORDER BY id
-LIMIT ?2
-`
-
-type ListPlaintextMessageTextsAfterParams struct {
-	AfterID   int64 `db:"after_id"`
-	BatchSize int64 `db:"batch_size"`
-}
-
-type ListPlaintextMessageTextsAfterRow struct {
-	ID                int64          `db:"id"`
-	Body              sql.NullString `db:"body"`
-	Ooburls           sql.NullString `db:"ooburls"`
-	Replyquotepreview sql.NullString `db:"replyquotepreview"`
-}
-
-// Up to batch_size messages stored in the clear with an id above after_id,
-// oldest first: sealed in batches at startup once there's a key.
-func (q *Queries) ListPlaintextMessageTextsAfter(ctx context.Context, arg ListPlaintextMessageTextsAfterParams) ([]ListPlaintextMessageTextsAfterRow, error) {
-	rows, err := q.db.QueryContext(ctx, listPlaintextMessageTextsAfter, arg.AfterID, arg.BatchSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPlaintextMessageTextsAfterRow
-	for rows.Next() {
-		var i ListPlaintextMessageTextsAfterRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Body,
-			&i.Ooburls,
-			&i.Replyquotepreview,
 		); err != nil {
 			return nil, err
 		}
@@ -3697,46 +3806,6 @@ func (q *Queries) RetireReactor(ctx context.Context, arg RetireReactorParams) er
 	return err
 }
 
-const sealMessageTextIfUnchanged = `-- name: SealMessageTextIfUnchanged :execrows
-UPDATE messages
-SET body = ?1, oobURLs = ?2,
-	replyQuotePreview = ?3, keyGen = ?4
-WHERE id = ?5 AND keyGen = 0
-	AND body IS ?6
-	AND oobURLs IS ?7
-	AND replyQuotePreview IS ?8
-`
-
-type SealMessageTextIfUnchangedParams struct {
-	Body                 sql.NullString `db:"body"`
-	OobUrls              sql.NullString `db:"oob_urls"`
-	ReplyQuotePreview    sql.NullString `db:"reply_quote_preview"`
-	KeyGen               int64          `db:"key_gen"`
-	ID                   int64          `db:"id"`
-	OldBody              sql.NullString `db:"old_body"`
-	OldOobUrls           sql.NullString `db:"old_oob_urls"`
-	OldReplyQuotePreview sql.NullString `db:"old_reply_quote_preview"`
-}
-
-// Writes a message's sealed text, only if the row is still in the clear with
-// the text it was read with: a row written meanwhile is left alone.
-func (q *Queries) SealMessageTextIfUnchanged(ctx context.Context, arg SealMessageTextIfUnchangedParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, sealMessageTextIfUnchanged,
-		arg.Body,
-		arg.OobUrls,
-		arg.ReplyQuotePreview,
-		arg.KeyGen,
-		arg.ID,
-		arg.OldBody,
-		arg.OldOobUrls,
-		arg.OldReplyQuotePreview,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const setChatDraft = `-- name: SetChatDraft :exec
 INSERT INTO chatDraft (accountJID, rosterJID, body, keyGen)
 VALUES (?1, ?2, ?3, ?4)
@@ -3759,6 +3828,37 @@ func (q *Queries) SetChatDraft(ctx context.Context, arg SetChatDraftParams) erro
 		arg.KeyGen,
 	)
 	return err
+}
+
+const setChatDraftIfUnchanged = `-- name: SetChatDraftIfUnchanged :execrows
+UPDATE chatDraft
+SET body = ?1, keyGen = ?2
+WHERE accountJID = ?3 AND rosterJID = ?4
+	AND keyGen = ?5 AND body IS ?6
+`
+
+type SetChatDraftIfUnchangedParams struct {
+	Body       string `db:"body"`
+	KeyGen     int64  `db:"key_gen"`
+	AccountJid string `db:"account_jid"`
+	RosterJid  string `db:"roster_jid"`
+	OldKeyGen  int64  `db:"old_key_gen"`
+	OldBody    string `db:"old_body"`
+}
+
+func (q *Queries) SetChatDraftIfUnchanged(ctx context.Context, arg SetChatDraftIfUnchangedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setChatDraftIfUnchanged,
+		arg.Body,
+		arg.KeyGen,
+		arg.AccountJid,
+		arg.RosterJid,
+		arg.OldKeyGen,
+		arg.OldBody,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setChatEncryptionMode = `-- name: SetChatEncryptionMode :exec
@@ -3849,6 +3949,49 @@ func (q *Queries) SetMessageTextByRowID(ctx context.Context, arg SetMessageTextB
 		arg.ID,
 	)
 	return err
+}
+
+const setMessageTextIfUnchanged = `-- name: SetMessageTextIfUnchanged :execrows
+UPDATE messages
+SET body = ?1, oobURLs = ?2,
+	replyQuotePreview = ?3, keyGen = ?4
+WHERE id = ?5 AND keyGen = ?6
+	AND body IS ?7
+	AND oobURLs IS ?8
+	AND replyQuotePreview IS ?9
+`
+
+type SetMessageTextIfUnchangedParams struct {
+	Body                 sql.NullString `db:"body"`
+	OobUrls              sql.NullString `db:"oob_urls"`
+	ReplyQuotePreview    sql.NullString `db:"reply_quote_preview"`
+	KeyGen               int64          `db:"key_gen"`
+	ID                   int64          `db:"id"`
+	OldKeyGen            int64          `db:"old_key_gen"`
+	OldBody              sql.NullString `db:"old_body"`
+	OldOobUrls           sql.NullString `db:"old_oob_urls"`
+	OldReplyQuotePreview sql.NullString `db:"old_reply_quote_preview"`
+}
+
+// Writes a message's text resealed under key_gen, only if the row is still
+// under old_key_gen with the text it was read with: a row written meanwhile
+// is left alone.
+func (q *Queries) SetMessageTextIfUnchanged(ctx context.Context, arg SetMessageTextIfUnchangedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setMessageTextIfUnchanged,
+		arg.Body,
+		arg.OobUrls,
+		arg.ReplyQuotePreview,
+		arg.KeyGen,
+		arg.ID,
+		arg.OldKeyGen,
+		arg.OldBody,
+		arg.OldOobUrls,
+		arg.OldReplyQuotePreview,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setOmemoIdentity = `-- name: SetOmemoIdentity :exec
@@ -4045,6 +4188,46 @@ func (q *Queries) SetOutboxTextByID(ctx context.Context, arg SetOutboxTextByIDPa
 		arg.ID,
 	)
 	return err
+}
+
+const setOutboxTextIfUnchanged = `-- name: SetOutboxTextIfUnchanged :execrows
+UPDATE outbox
+SET body = ?1, oobURLs = ?2,
+	quotedBody = ?3, keyGen = ?4
+WHERE id = ?5 AND keyGen = ?6
+	AND body IS ?7
+	AND oobURLs IS ?8
+	AND quotedBody IS ?9
+`
+
+type SetOutboxTextIfUnchangedParams struct {
+	Body          string         `db:"body"`
+	OobUrls       sql.NullString `db:"oob_urls"`
+	QuotedBody    sql.NullString `db:"quoted_body"`
+	KeyGen        int64          `db:"key_gen"`
+	ID            int64          `db:"id"`
+	OldKeyGen     int64          `db:"old_key_gen"`
+	OldBody       string         `db:"old_body"`
+	OldOobUrls    sql.NullString `db:"old_oob_urls"`
+	OldQuotedBody sql.NullString `db:"old_quoted_body"`
+}
+
+func (q *Queries) SetOutboxTextIfUnchanged(ctx context.Context, arg SetOutboxTextIfUnchangedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setOutboxTextIfUnchanged,
+		arg.Body,
+		arg.OobUrls,
+		arg.QuotedBody,
+		arg.KeyGen,
+		arg.ID,
+		arg.OldKeyGen,
+		arg.OldBody,
+		arg.OldOobUrls,
+		arg.OldQuotedBody,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setRoomStanzaID = `-- name: SetRoomStanzaID :exec

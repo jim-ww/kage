@@ -1085,25 +1085,68 @@ UPDATE messages
 SET body = sqlc.arg(body)
 WHERE id = sqlc.arg(id) AND keyGen = sqlc.arg(key_gen);
 
--- name: ListPlaintextMessageTextsAfter :many
--- Up to batch_size messages stored in the clear with an id above after_id,
--- oldest first: sealed in batches at startup once there's a key.
+-- name: ListMessageTextsUnderGenAfter :many
+-- Up to batch_size messages with private text under key generation key_gen
+-- (0: in the clear) and an id above after_id, oldest first: resealed under
+-- another generation in batches.
 SELECT id, body, oobURLs, replyQuotePreview
 FROM messages
-WHERE keyGen = 0 AND body IS NOT NULL AND id > sqlc.arg(after_id)
+WHERE keyGen = sqlc.arg(key_gen) AND id > sqlc.arg(after_id)
+	AND (body IS NOT NULL OR oobURLs IS NOT NULL OR replyQuotePreview IS NOT NULL)
 ORDER BY id
 LIMIT sqlc.arg(batch_size);
 
--- name: SealMessageTextIfUnchanged :execrows
--- Writes a message's sealed text, only if the row is still in the clear with
--- the text it was read with: a row written meanwhile is left alone.
+-- name: SetMessageTextIfUnchanged :execrows
+-- Writes a message's text resealed under key_gen, only if the row is still
+-- under old_key_gen with the text it was read with: a row written meanwhile
+-- is left alone.
 UPDATE messages
 SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
 	replyQuotePreview = sqlc.arg(reply_quote_preview), keyGen = sqlc.arg(key_gen)
-WHERE id = sqlc.arg(id) AND keyGen = 0
+WHERE id = sqlc.arg(id) AND keyGen = sqlc.arg(old_key_gen)
 	AND body IS sqlc.arg(old_body)
 	AND oobURLs IS sqlc.arg(old_oob_urls)
 	AND replyQuotePreview IS sqlc.arg(old_reply_quote_preview);
+
+-- name: ListOutboxTextsNotUnderGen :many
+-- Every queued or failed send not under key generation key_gen: a handful.
+SELECT id, body, oobURLs, quotedBody, keyGen
+FROM outbox
+WHERE keyGen != sqlc.arg(key_gen);
+
+-- name: SetOutboxTextIfUnchanged :execrows
+UPDATE outbox
+SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
+	quotedBody = sqlc.arg(quoted_body), keyGen = sqlc.arg(key_gen)
+WHERE id = sqlc.arg(id) AND keyGen = sqlc.arg(old_key_gen)
+	AND body IS sqlc.arg(old_body)
+	AND oobURLs IS sqlc.arg(old_oob_urls)
+	AND quotedBody IS sqlc.arg(old_quoted_body);
+
+-- name: ListChatDraftsNotUnderGen :many
+-- Every draft not under key generation key_gen: one per chat at most.
+SELECT accountJID, rosterJID, body, keyGen
+FROM chatDraft
+WHERE keyGen != sqlc.arg(key_gen);
+
+-- name: SetChatDraftIfUnchanged :execrows
+UPDATE chatDraft
+SET body = sqlc.arg(body), keyGen = sqlc.arg(key_gen)
+WHERE accountJID = sqlc.arg(account_jid) AND rosterJID = sqlc.arg(roster_jid)
+	AND keyGen = sqlc.arg(old_key_gen) AND body IS sqlc.arg(old_body);
+
+-- name: KeyGenInUse :one
+-- Whether any stored text is under key generation key_gen.
+SELECT EXISTS (
+	SELECT 1 FROM messages m WHERE m.keyGen = sqlc.arg(key_gen)
+	UNION ALL SELECT 1 FROM outbox o WHERE o.keyGen = sqlc.arg(key_gen)
+	UNION ALL SELECT 1 FROM chatDraft d WHERE d.keyGen = sqlc.arg(key_gen)
+);
+
+-- name: DeleteStorageKeyGen :exec
+-- Drops generation key_gen's data key from every slot.
+DELETE FROM storageKeys
+WHERE keyGen = sqlc.arg(key_gen);
 
 -- name: ListEncryptedMessageExtrasAfter :many
 -- Up to batch_size encrypted messages with attachment URLs or a quote and an

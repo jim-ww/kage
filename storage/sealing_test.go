@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -112,53 +114,48 @@ func TestDataMigrationMarker(t *testing.T) {
 	}
 }
 
-func TestListPlaintextMessageTextsAfterPages(t *testing.T) {
+func TestListMessageTextsUnderGenAfterPages(t *testing.T) {
 	_, q := openTestDB(t)
 	ctx := context.Background()
 
-	var plain []int64
-	for i, gen := range []int64{0, 1, 0, 0, 2, 0} {
+	want := map[int64][]int64{}
+	for i, gen := range []int64{0, 1, 0, 0, 2, 0, 1} {
 		id := insertTestMessage(t, q, string(rune('a'+i)), str("text"), sql.NullString{}, sql.NullString{}, gen)
-		if gen == 0 {
-			plain = append(plain, id)
-		}
+		want[gen] = append(want[gen], id)
 	}
-	// A row without a body (a call log, a file transfer) has nothing to seal.
-	insertTestMessage(t, q, "nobody", sql.NullString{}, sql.NullString{}, sql.NullString{}, 0)
+	// A file link or a quote without a body is private text too.
+	want[0] = append(want[0], insertTestMessage(t, q, "link", sql.NullString{}, str("https://x/f"), sql.NullString{}, 0))
+	// A row without any (a call log) has nothing to seal.
+	insertTestMessage(t, q, "nothing", sql.NullString{}, sql.NullString{}, sql.NullString{}, 0)
 
-	var got []int64
-	after := int64(0)
-	for {
-		rows, err := q.ListPlaintextMessageTextsAfter(ctx, ListPlaintextMessageTextsAfterParams{AfterID: after, BatchSize: 3})
-		if err != nil {
-			t.Fatalf("ListPlaintextMessageTextsAfter: %v", err)
+	for gen, ids := range want {
+		var got []int64
+		after := int64(0)
+		for {
+			rows, err := q.ListMessageTextsUnderGenAfter(ctx, ListMessageTextsUnderGenAfterParams{KeyGen: gen, AfterID: after, BatchSize: 2})
+			if err != nil {
+				t.Fatalf("ListMessageTextsUnderGenAfter: %v", err)
+			}
+			if len(rows) == 0 {
+				break
+			}
+			if len(rows) > 2 {
+				t.Fatalf("batch of %d, want at most 2", len(rows))
+			}
+			for _, r := range rows {
+				got = append(got, r.ID)
+			}
+			after = rows[len(rows)-1].ID
 		}
-		if len(rows) == 0 {
-			break
-		}
-		if len(rows) > 3 {
-			t.Fatalf("batch of %d, want at most 3", len(rows))
-		}
-		for _, r := range rows {
-			got = append(got, r.ID)
-		}
-		after = rows[len(rows)-1].ID
-	}
-	if len(got) != len(plain) {
-		t.Fatalf("listed %v, want %v", got, plain)
-	}
-	for i := range got {
-		if got[i] != plain[i] {
-			t.Fatalf("listed %v, want %v", got, plain)
+		if !slices.Equal(got, ids) {
+			t.Fatalf("generation %d: listed %v, want %v", gen, got, ids)
 		}
 	}
 }
 
-// Finding the plaintext rows at every start must not read the whole table.
-func TestListPlaintextMessageTextsAfterUsesIndex(t *testing.T) {
-	db, _ := openTestDB(t)
-	rows, err := db.Query(`EXPLAIN QUERY PLAN SELECT id, body, oobURLs, replyQuotePreview FROM messages
-		WHERE keyGen = 0 AND body IS NOT NULL AND id > 0 ORDER BY id LIMIT 500`)
+func queryPlan(t *testing.T, db *sql.DB, query string, args ...any) string {
+	t.Helper()
+	rows, err := db.Query("EXPLAIN QUERY PLAN "+query, args...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,55 +169,154 @@ func TestListPlaintextMessageTextsAfterUsesIndex(t *testing.T) {
 		}
 		plan = append(plan, detail)
 	}
-	if !strings.Contains(strings.Join(plan, "\n"), "messagesPlaintext") {
-		t.Fatalf("query plan doesn't use messagesPlaintext:\n%s", strings.Join(plan, "\n"))
+	return strings.Join(plan, "\n")
+}
+
+// Finding the rows under a generation, at every start, must not read the
+// whole table.
+func TestFindingMessagesByKeyGenUsesTheIndex(t *testing.T) {
+	db, _ := openTestDB(t)
+	for _, query := range []string{listMessageTextsUnderGenAfter, keyGenInUse} {
+		args := []any{int64(0), int64(0), int64(100)}
+		if query == keyGenInUse {
+			args = args[:1]
+		}
+		plan := queryPlan(t, db, query, args...)
+		if !strings.Contains(plan, "messagesKeyGen") {
+			t.Fatalf("query plan doesn't use messagesKeyGen:\n%s\n%s", query, plan)
+		}
 	}
 }
 
-func TestSealMessageTextIfUnchanged(t *testing.T) {
+func TestSetMessageTextIfUnchanged(t *testing.T) {
 	db, q := openTestDB(t)
 	ctx := context.Background()
-	seal := func(rowID int64, old storedRow) int64 {
+	reseal := func(rowID, oldGen int64, old storedRow) int64 {
 		t.Helper()
-		n, err := q.SealMessageTextIfUnchanged(ctx, SealMessageTextIfUnchangedParams{
-			ID: rowID, KeyGen: 1,
+		n, err := q.SetMessageTextIfUnchanged(ctx, SetMessageTextIfUnchangedParams{
+			ID: rowID, KeyGen: 2, OldKeyGen: oldGen,
 			Body: str("sealed-body"), OobUrls: str("sealed-urls"), ReplyQuotePreview: str("sealed-quote"),
 			OldBody: old.body, OldOobUrls: old.urls, OldReplyQuotePreview: old.quote,
 		})
 		if err != nil {
-			t.Fatalf("SealMessageTextIfUnchanged: %v", err)
+			t.Fatalf("SetMessageTextIfUnchanged: %v", err)
 		}
 		return n
 	}
 
-	t.Run("unchanged, NULL extras included", func(t *testing.T) {
-		rowID := insertTestMessage(t, q, "1", str("hi"), sql.NullString{}, sql.NullString{}, 0)
-		if n := seal(rowID, storedRow{body: str("hi")}); n != 1 {
-			t.Fatalf("updated %d rows, want 1", n)
+	for _, gen := range []int64{0, 1} {
+		rowID := insertTestMessage(t, q, fmt.Sprint("unchanged", gen), str("hi"), sql.NullString{}, sql.NullString{}, gen)
+		if n := reseal(rowID, gen, storedRow{body: str("hi")}); n != 1 {
+			t.Fatalf("from generation %d: updated %d rows, want 1", gen, n)
 		}
 		got := readTestMessage(t, db, rowID)
-		if got.keyGen != 1 || got.body.String != "sealed-body" || got.urls.String != "sealed-urls" || got.quote.String != "sealed-quote" {
+		if got.keyGen != 2 || got.body.String != "sealed-body" || got.urls.String != "sealed-urls" || got.quote.String != "sealed-quote" {
 			t.Fatalf("row = %+v", got)
 		}
-	})
+	}
 	t.Run("edited since it was read", func(t *testing.T) {
-		rowID := insertTestMessage(t, q, "2", str("edited"), str("u"), str("q"), 0)
-		if n := seal(rowID, storedRow{body: str("original"), urls: str("u"), quote: str("q")}); n != 0 {
+		rowID := insertTestMessage(t, q, "2", str("edited"), str("u"), str("q"), 1)
+		if n := reseal(rowID, 1, storedRow{body: str("original"), urls: str("u"), quote: str("q")}); n != 0 {
 			t.Fatalf("updated %d rows, want 0", n)
 		}
-		if got := readTestMessage(t, db, rowID); got.keyGen != 0 || got.body.String != "edited" {
+		if got := readTestMessage(t, db, rowID); got.keyGen != 1 || got.body.String != "edited" {
 			t.Fatalf("row changed: %+v", got)
 		}
 	})
-	t.Run("sealed since it was read", func(t *testing.T) {
-		rowID := insertTestMessage(t, q, "3", str("hi"), sql.NullString{}, sql.NullString{}, 1)
-		if n := seal(rowID, storedRow{body: str("hi")}); n != 0 {
+	t.Run("resealed since it was read", func(t *testing.T) {
+		rowID := insertTestMessage(t, q, "3", str("hi"), sql.NullString{}, sql.NullString{}, 3)
+		if n := reseal(rowID, 1, storedRow{body: str("hi")}); n != 0 {
 			t.Fatalf("updated %d rows, want 0", n)
 		}
-		if got := readTestMessage(t, db, rowID); got.body.String != "hi" {
+		if got := readTestMessage(t, db, rowID); got.keyGen != 3 {
 			t.Fatalf("row changed: %+v", got)
 		}
 	})
+}
+
+func TestOutboxAndDraftTextsNotUnderAGen(t *testing.T) {
+	db, q := openTestDB(t)
+	ctx := context.Background()
+	for i, gen := range []int64{0, 1, 2} {
+		if _, err := q.InsertOutboxEntry(ctx, InsertOutboxEntryParams{
+			AccountJid: "me@example.com", LocalID: fmt.Sprint("l", i), ToAttr: "bob@example.com", Body: "b", KeyGen: gen,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := q.SetChatDraft(ctx, SetChatDraftParams{
+			AccountJid: "me@example.com", RosterJid: fmt.Sprint("peer", i), Body: "d", KeyGen: gen,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	queued, err := q.ListOutboxTextsNotUnderGen(ctx, 2)
+	if err != nil || len(queued) != 2 {
+		t.Fatalf("ListOutboxTextsNotUnderGen = %+v, %v", queued, err)
+	}
+	for _, o := range queued {
+		n, err := q.SetOutboxTextIfUnchanged(ctx, SetOutboxTextIfUnchangedParams{
+			ID: o.ID, KeyGen: 2, Body: "resealed", OldKeyGen: o.Keygen, OldBody: "b",
+		})
+		if err != nil || n != 1 {
+			t.Fatalf("SetOutboxTextIfUnchanged = %d, %v", n, err)
+		}
+		if n, _ := q.SetOutboxTextIfUnchanged(ctx, SetOutboxTextIfUnchangedParams{
+			ID: o.ID, KeyGen: 3, Body: "again", OldKeyGen: o.Keygen, OldBody: "b",
+		}); n != 0 {
+			t.Fatal("SetOutboxTextIfUnchanged rewrote a row changed since it was read")
+		}
+	}
+
+	drafts, err := q.ListChatDraftsNotUnderGen(ctx, 2)
+	if err != nil || len(drafts) != 2 {
+		t.Fatalf("ListChatDraftsNotUnderGen = %+v, %v", drafts, err)
+	}
+	for _, d := range drafts {
+		p := SetChatDraftIfUnchangedParams{AccountJid: d.Accountjid, RosterJid: d.Rosterjid, KeyGen: 2, Body: "resealed", OldKeyGen: d.Keygen, OldBody: "d"}
+		if n, err := q.SetChatDraftIfUnchanged(ctx, p); err != nil || n != 1 {
+			t.Fatalf("SetChatDraftIfUnchanged = %d, %v", n, err)
+		}
+		if n, _ := q.SetChatDraftIfUnchanged(ctx, p); n != 0 {
+			t.Fatal("SetChatDraftIfUnchanged rewrote a row changed since it was read")
+		}
+	}
+
+	var left int
+	if err := db.QueryRow("SELECT (SELECT count(*) FROM outbox WHERE keyGen != 2) + (SELECT count(*) FROM chatDraft WHERE keyGen != 2)").Scan(&left); err != nil || left != 0 {
+		t.Fatalf("%d rows left under other generations, %v", left, err)
+	}
+}
+
+func TestKeyGenInUseAndDeleteStorageKeyGen(t *testing.T) {
+	_, q := openTestDB(t)
+	ctx := context.Background()
+	inUse := func(gen int64) bool {
+		t.Helper()
+		got, err := q.KeyGenInUse(ctx, gen)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	insertTestMessage(t, q, "m", str("x"), sql.NullString{}, sql.NullString{}, 1)
+	if err := q.SetChatDraft(ctx, SetChatDraftParams{AccountJid: "me@example.com", RosterJid: "p", Body: "d", KeyGen: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if !inUse(1) || inUse(2) || !inUse(3) {
+		t.Fatalf("in use: 1 %v, 2 %v, 3 %v", inUse(1), inUse(2), inUse(3))
+	}
+
+	addTestSlot(t, q, "current", "salt", 1, 2)
+	addTestSlot(t, q, "pending", "salt", 1, 2)
+	if err := q.DeleteStorageKeyGen(ctx, 2); err != nil {
+		t.Fatal(err)
+	}
+	for _, slot := range []string{"current", "pending"} {
+		if gens := testSlotGens(t, q, slot); !slices.Equal(gens, []int64{1}) {
+			t.Fatalf("%s keys = %v, want generation 1 alone", slot, gens)
+		}
+	}
 }
 
 func TestSetMessageExtrasIfUnchanged(t *testing.T) {
@@ -295,8 +391,8 @@ func TestSetOutboxExtrasIfUnchanged(t *testing.T) {
 	}
 }
 
-// A database from before dataMigrations and messagesPlaintext gets both on
-// its next Open, its messages untouched.
+// A database from before dataMigrations and messagesKeyGen gets both on its
+// next Open, its messages untouched, and loses messagesPlaintext.
 func TestOpenAddsSealingSchemaToExistingDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kage.db")
 	db, q, err := Open(path)
@@ -304,7 +400,7 @@ func TestOpenAddsSealingSchemaToExistingDatabase(t *testing.T) {
 		t.Fatalf("Open: %v", err)
 	}
 	rowID := insertTestMessage(t, q, "1", str("hi"), str("https://x/f"), str("quote"), 0)
-	if _, err := db.Exec("DROP TABLE dataMigrations; DROP INDEX messagesPlaintext"); err != nil {
+	if _, err := db.Exec("DROP TABLE dataMigrations; DROP INDEX messagesKeyGen; CREATE INDEX messagesPlaintext ON messages (id) WHERE keyGen = 0"); err != nil {
 		t.Fatalf("making the database look older: %v", err)
 	}
 	db.Close()
@@ -314,10 +410,10 @@ func TestOpenAddsSealingSchemaToExistingDatabase(t *testing.T) {
 		t.Fatalf("Open on the older database: %v", err)
 	}
 	defer db.Close()
-	for _, name := range []string{"dataMigrations", "messagesPlaintext"} {
+	for name, want := range map[string]int{"dataMigrations": 1, "messagesKeyGen": 1, "messagesPlaintext": 0} {
 		var n int
-		if err := db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name = ?", name).Scan(&n); err != nil || n != 1 {
-			t.Fatalf("%s after reopening: count %d, err %v", name, n, err)
+		if err := db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name = ?", name).Scan(&n); err != nil || n != want {
+			t.Fatalf("%s after reopening: count %d, want %d, err %v", name, n, want, err)
 		}
 	}
 	got := readTestMessage(t, db, rowID)
