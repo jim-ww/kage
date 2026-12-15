@@ -1059,21 +1059,6 @@ SELECT EXISTS (
 		AND archiveID = sqlc.arg(archive_id)
 );
 
--- name: ListEncryptedMessageTexts :many
--- Every locally-encrypted message's private text across every account, for
--- the storage-password change flow to reseal inside one transaction. id is
--- the table's rowid: the local storage key is one secret for the whole
--- database, so no account/roster scoping is needed.
-SELECT id, body, oobURLs, replyQuotePreview, keyGen
-FROM messages
-WHERE keyGen > 0;
-
--- name: SetMessageTextByRowID :exec
-UPDATE messages
-SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
-	replyQuotePreview = sqlc.arg(reply_quote_preview), keyGen = sqlc.arg(key_gen)
-WHERE id = sqlc.arg(id);
-
 -- name: MessageKeyGenByRowID :one
 SELECT keyGen FROM messages WHERE id = sqlc.arg(id);
 
@@ -1182,12 +1167,6 @@ WHERE keyGen > 0;
 SELECT id, body, oobURLs, quotedBody, keyGen
 FROM outbox
 WHERE keyGen > 0;
-
--- name: SetOutboxTextByID :exec
-UPDATE outbox
-SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
-	quotedBody = sqlc.arg(quoted_body), keyGen = sqlc.arg(key_gen)
-WHERE id = sqlc.arg(id);
 
 -- name: SetOutboxExtrasIfUnchanged :execrows
 -- Writes an encrypted queued send's attachment URLs and quote, only if the

@@ -265,11 +265,17 @@ var storageJob struct {
 }
 
 // startStorageJob starts resealStored in the background, or has it run
-// again once the running one is done.
-func startStorageJob(q *storage.Queries, keys *storeKeys) {
+// again once the running one is done. Encryption being turned off (keys
+// but no target) is then finished, clearing the saved password with save.
+func startStorageJob(q *storage.Queries, keys *storeKeys, save func(string) error) {
 	run := func() {
-		if err := resealStored(context.Background(), q, keys); err != nil {
+		ctx := context.Background()
+		if err := resealStored(ctx, q, keys); err != nil {
 			slog.Warn("resealing stored text, retried at the next start", "err", err)
+			return
+		}
+		if err := finishTurningOff(ctx, q, keys, save); err != nil {
+			slog.Warn("turning local storage encryption off", "err", err)
 		}
 	}
 	storageJob.Lock()

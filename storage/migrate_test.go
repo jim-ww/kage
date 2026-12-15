@@ -180,11 +180,11 @@ func TestEncryptedColumnBecomesKeyGen(t *testing.T) {
 			}
 		}
 
-		msgs, err := q.ListEncryptedMessageTexts(ctx)
+		msgs, err := q.ListMessageTextsUnderGenAfter(ctx, ListMessageTextsUnderGenAfterParams{KeyGen: 1, BatchSize: 10})
 		if err != nil {
-			t.Fatalf("ListEncryptedMessageTexts: %v", err)
+			t.Fatalf("ListMessageTextsUnderGenAfter: %v", err)
 		}
-		if len(msgs) != 1 || msgs[0].ID != 1 || msgs[0].Keygen != 1 || msgs[0].Body.String != "sealed" || msgs[0].Ooburls.String != "sealed-urls" {
+		if len(msgs) != 1 || msgs[0].ID != 1 || msgs[0].Body.String != "sealed" || msgs[0].Ooburls.String != "sealed-urls" {
 			t.Fatalf("encrypted messages = %+v", msgs)
 		}
 		plain, err := q.ListMessageTextsUnderGenAfter(ctx, ListMessageTextsUnderGenAfterParams{KeyGen: 0, BatchSize: 10})

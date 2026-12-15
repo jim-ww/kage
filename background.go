@@ -364,7 +364,7 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 		return
 	}
 	slog.Debug("background: local key derived", "elapsed", time.Since(start))
-	startStorageJob(queries, keys)
+	startStorageJob(queries, keys, storagePasswordSaver(cfg.Path, !cfg.KeyringDisabled))
 
 	srv := ipc.NewServer()
 	a := &adapter{

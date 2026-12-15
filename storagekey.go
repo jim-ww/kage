@@ -63,9 +63,42 @@ func resolveStorageKeys(cfg config.StorageConfig, useKeyring bool, queries *stor
 		return nil, fmt.Errorf("resolving local storage password: %w", err)
 	}
 	if !configured {
+		if write {
+			if err := dropStaleStorageKeys(context.Background(), queries); err != nil {
+				slog.Warn("dropping storage keys left from turning encryption off", "err", err)
+			}
+		}
 		return newStoreKeys(nil), nil
 	}
 	return openStorageKeys(context.Background(), queries, password, write)
+}
+
+// dropStaleStorageKeys drops the current storage keys when nothing is
+// sealed and new text is stored in the clear: left by encryption turned off
+// with the password cleared, they're of no use, and a password set by hand
+// next would be refused for not opening them. A pending slot is left for the
+// password change it may be part of.
+func dropStaleStorageKeys(ctx context.Context, q *storage.Queries) error {
+	return q.InTx(ctx, func(tx *storage.Queries) error {
+		if _, err := tx.GetStorageKeySlotSalt(ctx, currentKeySlot); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			return err
+		}
+		st, err := tx.GetStorageKeyState(ctx)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil || st.Target != 0 {
+			return err
+		}
+		sealed, err := tx.AnyStoredSealed(ctx)
+		if err != nil || sealed {
+			return err
+		}
+		return tx.DeleteStorageKeySlot(ctx, currentKeySlot)
+	})
 }
 
 // openStorageKeys is the data keys password opens. They are tried in the
@@ -191,10 +224,11 @@ func promotePendingStorageKeys(ctx context.Context, q *storage.Queries, keys map
 // keys. One from before they were wrapped has its rows under the key
 // derived from the password and localKeySalt: that key becomes data key 1,
 // and localKeySalt goes, so that a password changed later can't derive it
-// any more. Otherwise a random key is made; rows sealed with no key to open
+// any more. Otherwise a random key is made, of a generation never used; rows sealed with no key to open
 // them mean the password isn't the one they were sealed with.
 func firstStorageKey(ctx context.Context, q *storage.Queries, password string, write bool) (*storeKeys, error) {
 	var key []byte
+	gen := int64(1) // what rows sealed under a derived key are under
 	legacySalt, err := q.GetLocalKeySalt(ctx)
 	switch {
 	case err == nil:
@@ -203,12 +237,12 @@ func firstStorageKey(ctx context.Context, q *storage.Queries, password string, w
 			return nil, err
 		}
 	case errors.Is(err, sql.ErrNoRows):
-		sealed, err := q.AnyStoredSealed(ctx)
+		gen, err = firstStorageKeyGen(ctx, q)
+		if errors.Is(err, errStorageLocked) {
+			return nil, errWrongStoragePassword
+		}
 		if err != nil {
 			return nil, fmt.Errorf("reading stored messages: %w", err)
-		}
-		if sealed {
-			return nil, errWrongStoragePassword
 		}
 		if !write {
 			// Nothing is sealed, and nothing will be.
@@ -221,7 +255,6 @@ func firstStorageKey(ctx context.Context, q *storage.Queries, password string, w
 		return nil, fmt.Errorf("reading local storage salt: %w", err)
 	}
 
-	const gen = 1
 	keys := map[int64][]byte{gen: key}
 	if write {
 		err := q.InTx(ctx, func(tx *storage.Queries) error {

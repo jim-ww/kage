@@ -2290,53 +2290,6 @@ func (q *Queries) ListEncryptedMessageExtrasAfter(ctx context.Context, arg ListE
 	return items, nil
 }
 
-const listEncryptedMessageTexts = `-- name: ListEncryptedMessageTexts :many
-SELECT id, body, oobURLs, replyQuotePreview, keyGen
-FROM messages
-WHERE keyGen > 0
-`
-
-type ListEncryptedMessageTextsRow struct {
-	ID                int64          `db:"id"`
-	Body              sql.NullString `db:"body"`
-	Ooburls           sql.NullString `db:"ooburls"`
-	Replyquotepreview sql.NullString `db:"replyquotepreview"`
-	Keygen            int64          `db:"keygen"`
-}
-
-// Every locally-encrypted message's private text across every account, for
-// the storage-password change flow to reseal inside one transaction. id is
-// the table's rowid: the local storage key is one secret for the whole
-// database, so no account/roster scoping is needed.
-func (q *Queries) ListEncryptedMessageTexts(ctx context.Context) ([]ListEncryptedMessageTextsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listEncryptedMessageTexts)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListEncryptedMessageTextsRow
-	for rows.Next() {
-		var i ListEncryptedMessageTextsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Body,
-			&i.Ooburls,
-			&i.Replyquotepreview,
-			&i.Keygen,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listEncryptedOutboxTexts = `-- name: ListEncryptedOutboxTexts :many
 SELECT id, body, oobURLs, quotedBody, keyGen
 FROM outbox
@@ -3925,32 +3878,6 @@ func (q *Queries) SetMessageExtrasIfUnchanged(ctx context.Context, arg SetMessag
 	return result.RowsAffected()
 }
 
-const setMessageTextByRowID = `-- name: SetMessageTextByRowID :exec
-UPDATE messages
-SET body = ?1, oobURLs = ?2,
-	replyQuotePreview = ?3, keyGen = ?4
-WHERE id = ?5
-`
-
-type SetMessageTextByRowIDParams struct {
-	Body              sql.NullString `db:"body"`
-	OobUrls           sql.NullString `db:"oob_urls"`
-	ReplyQuotePreview sql.NullString `db:"reply_quote_preview"`
-	KeyGen            int64          `db:"key_gen"`
-	ID                int64          `db:"id"`
-}
-
-func (q *Queries) SetMessageTextByRowID(ctx context.Context, arg SetMessageTextByRowIDParams) error {
-	_, err := q.db.ExecContext(ctx, setMessageTextByRowID,
-		arg.Body,
-		arg.OobUrls,
-		arg.ReplyQuotePreview,
-		arg.KeyGen,
-		arg.ID,
-	)
-	return err
-}
-
 const setMessageTextIfUnchanged = `-- name: SetMessageTextIfUnchanged :execrows
 UPDATE messages
 SET body = ?1, oobURLs = ?2,
@@ -4162,32 +4089,6 @@ func (q *Queries) SetOutboxExtrasIfUnchanged(ctx context.Context, arg SetOutboxE
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-const setOutboxTextByID = `-- name: SetOutboxTextByID :exec
-UPDATE outbox
-SET body = ?1, oobURLs = ?2,
-	quotedBody = ?3, keyGen = ?4
-WHERE id = ?5
-`
-
-type SetOutboxTextByIDParams struct {
-	Body       string         `db:"body"`
-	OobUrls    sql.NullString `db:"oob_urls"`
-	QuotedBody sql.NullString `db:"quoted_body"`
-	KeyGen     int64          `db:"key_gen"`
-	ID         int64          `db:"id"`
-}
-
-func (q *Queries) SetOutboxTextByID(ctx context.Context, arg SetOutboxTextByIDParams) error {
-	_, err := q.db.ExecContext(ctx, setOutboxTextByID,
-		arg.Body,
-		arg.OobUrls,
-		arg.QuotedBody,
-		arg.KeyGen,
-		arg.ID,
-	)
-	return err
 }
 
 const setOutboxTextIfUnchanged = `-- name: SetOutboxTextIfUnchanged :execrows

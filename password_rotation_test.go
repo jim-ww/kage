@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -326,16 +327,158 @@ func TestAPasswordSetAgainKilledAfterSavingSealsAtTheNextStart(t *testing.T) {
 	}
 }
 
-func TestTurningEncryptionOffKilledBeforeClearingThePasswordLosesNothing(t *testing.T) {
-	db, q := openTestDB(t)
-	keys := opensTo(t, db, q, "old", storeTestMessage(t, q, newStoreKeys(nil), "m0", "hello"), "hello")
-	row := storeTestMessage(t, q, keys, "m1", "sealed")
+// startedWith is a daemon start with password: its keys, once the storage
+// job it starts, clearing the password with save, is done.
+func startedWith(t *testing.T, q *storage.Queries, password string, save func(string) error) *storeKeys {
+	t.Helper()
+	keys, err := openLocalKey(config.StorageConfig{Password: password}, false, q)
+	if err != nil {
+		t.Fatalf("opening the keys with %q: %v", password, err)
+	}
+	startStorageJob(q, keys, save)
+	waitForStorageJob()
+	return keys
+}
+
+func keySlots(t *testing.T, db *sql.DB) int {
+	t.Helper()
+	var slots int
+	if err := db.QueryRow("SELECT count(*) FROM storageKeySlots").Scan(&slots); err != nil {
+		t.Fatal(err)
+	}
+	return slots
+}
+
+// assertTurnedOff fails unless what is stored is in the clear, the password
+// cleared and the keys gone.
+func assertTurnedOff(t *testing.T, db *sql.DB, keys *storeKeys, saved string) {
+	t.Helper()
+	assertAllUnder(t, db, newStoreKeys(nil), 0, nil)
+	if saved != "" {
+		t.Fatalf("saved %q, want the password cleared", saved)
+	}
+	if n := keySlots(t, db); n != 0 || len(keys.all()) != 0 {
+		t.Fatalf("%d key slots and %d keys left", n, len(keys.all()))
+	}
+}
+
+func TestTurningEncryptionOffKilledBeforeClearingThePasswordFinishesAtTheNextStart(t *testing.T) {
+	db, q, keys := twoKeyStore(t)
+	storeNumberedMessages(t, q, keys, 5)
+	storeTestQueuedAndDraft(t, q, keys)
 
 	killedDuring(t, func() error {
 		return turnOffStorageEncryption(context.Background(), q, keys, killedBeforeSaving)
 	})
-	// The password is still saved: the next start seals again under a new key.
-	opensTo(t, db, q, "old", row, "sealed")
+	saved := "pw"
+	save := func(p string) error { saved = p; return nil }
+	assertTurnedOff(t, db, startedWith(t, q, saved, save), saved)
+}
+
+func TestTurningEncryptionOffCutShortFinishesAtTheNextStart(t *testing.T) {
+	db, q, keys := twoKeyStore(t)
+	storeNumberedMessages(t, q, keys, 2*sealBatchSize+7)
+	storeTestQueuedAndDraft(t, q, keys)
+	if _, err := db.Exec(fmt.Sprintf(`CREATE TRIGGER killed BEFORE UPDATE ON messages WHEN old.id = %d
+		BEGIN SELECT RAISE(ABORT, 'killed'); END`, sealBatchSize+50)); err != nil {
+		t.Fatal(err)
+	}
+	saved := "pw"
+	save := func(p string) error { saved = p; return nil }
+	if err := turnOffStorageEncryption(context.Background(), q, keys, save); err == nil || !strings.Contains(err.Error(), "killed") {
+		t.Fatalf("turnOffStorageEncryption = %v, want it cut short", err)
+	}
+	if saved != "pw" || keySlots(t, db) != 1 {
+		t.Fatalf("saved %q, %d key slots: cleared before everything was in the clear", saved, keySlots(t, db))
+	}
+	if _, err := db.Exec("DROP TRIGGER killed"); err != nil {
+		t.Fatal(err)
+	}
+	reopened := startedWith(t, q, saved, save)
+	assertTurnedOff(t, db, reopened, saved)
+	if b := readStoredBody(t, db, storeTestMessage(t, q, reopened, "after", "after")); b.gen != 0 {
+		t.Fatalf("a new message is under generation %d", b.gen)
+	}
+}
+
+// Killed once the password is cleared, the keys are left: of no use, the
+// next start drops them, and a password set by hand then is taken.
+func TestTurningEncryptionOffKilledAfterClearingThePassword(t *testing.T) {
+	db, q, keys := twoKeyStore(t)
+	storeNumberedMessages(t, q, keys, 5)
+	storeTestQueuedAndDraft(t, q, keys)
+
+	saved := "pw"
+	killedDuring(t, func() error {
+		return turnOffStorageEncryption(context.Background(), q, keys, savedThenKilled(&saved))
+	})
+	assertTurnedOff(t, db, startedWith(t, q, saved, noSave), saved)
+
+	byHand := startedWith(t, q, "by hand", noSave)
+	if byHand.targetGen() != 3 {
+		t.Fatalf("a password set by hand seals under generation %d, want 3", byHand.targetGen())
+	}
+	assertAllUnder(t, db, byHand, 3, nil)
+}
+
+func TestTurningEncryptionOffLeavesWhatDoesNotOpenWithThePassword(t *testing.T) {
+	db, q, keys := twoKeyStore(t)
+	storeNumberedMessages(t, q, keys, 3)
+	damaged, err := q.InsertMessage(context.Background(), storage.InsertMessageParams{
+		AccountJid: "me@example.com", IDAttr: nullString("damaged"), RosterJid: nullString("bob@example.com"),
+		StanzaType: "chat", Body: nullString("not sealed under key 1"), KeyGen: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := "pw"
+	save := func(p string) error { saved = p; return nil }
+	if err := turnOffStorageEncryption(context.Background(), q, keys, save); !errors.Is(err, errStillSealed) {
+		t.Fatalf("turnOffStorageEncryption = %v, want errStillSealed", err)
+	}
+	if saved != "pw" || keySlots(t, db) != 1 || keys.key(1) == nil {
+		t.Fatalf("saved %q, %d key slots: the password or keys went with a row still under them", saved, keySlots(t, db))
+	}
+	if b := readStoredBody(t, db, damaged); b.gen != 1 {
+		t.Fatalf("the damaged row is under %d", b.gen)
+	}
+	opensTo(t, db, q, "pw", damaged-1, "message "+fmt.Sprint("m", numberedMessages.Load()))
+}
+
+// A password set while encryption is being turned off keeps it on.
+func TestAPasswordSetWhileTurningEncryptionOff(t *testing.T) {
+	db, q, keys := twoKeyStore(t)
+	storeNumberedMessages(t, q, keys, 5)
+	storeTestQueuedAndDraft(t, q, keys)
+	ctx := context.Background()
+	if err := stopSealing(ctx, q, keys); err != nil {
+		t.Fatal(err)
+	}
+	if err := resealStored(ctx, q, keys); err != nil {
+		t.Fatal(err)
+	}
+
+	saved := "pw"
+	save := func(p string) error { saved = p; return nil }
+	if err := setStoragePassword(ctx, q, keys, "new", save); err != nil {
+		t.Fatalf("setStoragePassword: %v", err)
+	}
+	waitForStorageJob()
+	if err := finishTurningOff(ctx, q, keys, save); err != nil {
+		t.Fatal(err)
+	}
+	if saved != "new" || keys.targetGen() != 2 {
+		t.Fatalf("saved %q, sealing under %d; want \"new\", 2", saved, keys.targetGen())
+	}
+	assertAllUnder(t, db, keys, 2, nil)
+	assertAllUnder(t, db, startedWith(t, q, "new", save), 2, nil)
+}
+
+func TestTurningEncryptionOffWhenItIsOff(t *testing.T) {
+	_, q := openTestDB(t)
+	if err := turnOffStorageEncryption(context.Background(), q, newStoreKeys(nil), noSave); err != nil {
+		t.Fatalf("turnOffStorageEncryption: %v", err)
+	}
 }
 
 func TestTurningEncryptionOffWithoutTheKeysChangesNothing(t *testing.T) {
