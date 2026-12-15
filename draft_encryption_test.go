@@ -40,10 +40,10 @@ func TestSaveDraftSealsUnderLocalKey(t *testing.T) {
 	if rows[0].Body == "sealed draft" {
 		t.Fatal("stored draft body should be sealed ciphertext, not the plaintext")
 	}
-	if got := loadDraft(ctx, queries, "me@example.com", rows[0], newStoreKeys(key)); got != "sealed draft" {
+	if got := loadDraft(rows[0], newStoreKeys(key)); got != "sealed draft" {
 		t.Fatalf("loadDraft with the right key = %q, want %q", got, "sealed draft")
 	}
-	if got := loadDraft(ctx, queries, "me@example.com", rows[0], nil); got != "" {
+	if got := loadDraft(rows[0], nil); got != "" {
 		t.Fatalf("loadDraft with no key = %q, want empty (best-effort)", got)
 	}
 }
@@ -105,13 +105,10 @@ func TestAdapterSaveDraftNoLocalKeyStoresPlaintext(t *testing.T) {
 	}
 }
 
-// TestLoadDraftMigratesPlaintextOnceKeyAvailable checks the case this
-// question was about: a draft saved before a storage password existed (or
-// by an adapter/session with no localKey yet) is plaintext in the db;
-// loadDraft, once a key becomes available, both returns the correct text
-// AND opportunistically re-seals the row in place, so it doesn't sit in
-// plaintext forever once encryption becomes available.
-func TestLoadDraftMigratesPlaintextOnceKeyAvailable(t *testing.T) {
+// TestADraftInTheClearIsSealedOnceKeyAvailable: a draft saved before a
+// storage password existed is plaintext in the db; loadDraft reads it as
+// is, and the storage job seals it.
+func TestADraftInTheClearIsSealedOnceKeyAvailable(t *testing.T) {
 	dir := t.TempDir()
 	_, queries, err := storage.Open(filepath.Join(dir, "kage.db"))
 	if err != nil {
@@ -139,9 +136,13 @@ func TestLoadDraftMigratesPlaintextOnceKeyAvailable(t *testing.T) {
 		t.Fatalf("ListChatDrafts = %+v, want one row", rows)
 	}
 
-	got := loadDraft(ctx, queries, "me@example.com", rows[0], newStoreKeys(key))
+	keys := newStoreKeys(key)
+	got := loadDraft(rows[0], keys)
 	if got != "typed before password set" {
 		t.Fatalf("loadDraft returned %q, want %q", got, "typed before password set")
+	}
+	if err := resealStored(ctx, queries, keys); err != nil {
+		t.Fatalf("resealStored: %v", err)
 	}
 
 	migrated, err := queries.ListChatDrafts(ctx, "me@example.com")
@@ -149,12 +150,12 @@ func TestLoadDraftMigratesPlaintextOnceKeyAvailable(t *testing.T) {
 		t.Fatalf("ListChatDrafts after migration: %v", err)
 	}
 	if len(migrated) != 1 || migrated[0].Keygen == 0 {
-		t.Fatalf("ListChatDrafts after loadDraft migration = %+v, want the row re-sealed (encrypted=true)", migrated)
+		t.Fatalf("ListChatDrafts after resealing = %+v, want the row sealed", migrated)
 	}
 	if migrated[0].Body == "typed before password set" {
 		t.Fatal("migrated row's body should now be sealed ciphertext, not the original plaintext")
 	}
-	if got := loadDraft(ctx, queries, "me@example.com", migrated[0], newStoreKeys(key)); got != "typed before password set" {
+	if got := loadDraft(migrated[0], keys); got != "typed before password set" {
 		t.Fatalf("loadDraft on the migrated row = %q, want %q", got, "typed before password set")
 	}
 }

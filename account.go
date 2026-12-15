@@ -764,7 +764,7 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 	}
 	drafts := make(map[string]string, len(draftRows))
 	for _, r := range draftRows {
-		drafts[r.Rosterjid] = loadDraft(ctx, queries, acct.JID, r, k)
+		drafts[r.Rosterjid] = loadDraft(r, k)
 	}
 
 	pendingByPeer, err := pendingOutboxMessagesByPeer(ctx, queries, acct, k)
@@ -904,7 +904,7 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	}
 	drafts := make(map[string]string, len(draftRows))
 	for _, r := range draftRows {
-		drafts[r.Rosterjid] = loadDraft(ctx, sess.db, sess.account.JID, r, sess.keys)
+		drafts[r.Rosterjid] = loadDraft(r, sess.keys)
 	}
 
 	var newChats []list.Item

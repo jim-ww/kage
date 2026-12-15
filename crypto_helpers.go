@@ -26,22 +26,10 @@ import (
 // re-probes - a peer might upgrade clients between conversations.
 const omemoPeerProtocolTTL = 7 * 24 * time.Hour
 
-// loadDraft returns row's draft, sealing and storing a plaintext one when
-// there's a key. One that can't be opened is "".
-func loadDraft(ctx context.Context, queries *storage.Queries, accountJID string, row storage.ListChatDraftsRow, k *storeKeys) string {
-	if row.Keygen == 0 {
-		ct, gen, stored := sealForStore(k, row.Body)
-		defer stored() // should a panic skip the stored() below
-		if gen != 0 {
-			if err := queries.SetChatDraft(ctx, storage.SetChatDraftParams{
-				AccountJid: accountJID, RosterJid: row.Rosterjid, Body: ct, KeyGen: gen,
-			}); err != nil {
-				slog.Warn("encrypting stored draft", "err", err)
-			}
-		}
-		stored()
-		return row.Body
-	}
+// loadDraft returns row's draft; one that can't be opened is "". One in
+// the clear while there's a key is sealed by the storage job
+// (resealStored).
+func loadDraft(row storage.ListChatDraftsRow, k *storeKeys) string {
 	pt, err := k.open(row.Keygen, row.Body)
 	if err != nil {
 		slog.Warn("decrypting stored draft", "err", err)
