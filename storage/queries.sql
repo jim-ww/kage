@@ -529,6 +529,15 @@ WHERE accountJID = sqlc.arg(account_jid)
 	AND idAttr = sqlc.arg(id_attr);
 
 
+-- name: ListReactionsForMessages :many
+SELECT idAttr, fromJID, emoji
+FROM messageReactions
+WHERE accountJID = sqlc.arg(account_jid)
+	AND rosterJID = sqlc.arg(roster_jid)
+	AND idAttr IN (sqlc.slice(id_attrs))
+ORDER BY idAttr, fromJID, emoji;
+
+
 -- name: InsertEntityCaps :exec
 INSERT INTO entityCaps (hash, ver)
 VALUES (?, ?)

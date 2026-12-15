@@ -89,7 +89,6 @@ func buildMessages(ctx context.Context, s *accountSession, chatAddr, chatName st
 			Failed:        row.Sendfailed,
 			Encrypted:     row.E2eencrypted,
 			EncMethod:     row.E2eemethod.String,
-			Reactions:     loadReactionsForMessage(ctx, s, chatAddr, row.Idattr.String),
 			Attachments:   attachments,
 			QuotedAuthor:  row.Replyquoteauthor.String,
 			QuotedPreview: text.quote.String,
@@ -99,6 +98,18 @@ func buildMessages(ctx context.Context, s *accountSession, chatAddr, chatName st
 
 	for i, id := range replyTo {
 		msgs[i].ReplyToID = id
+	}
+	ids := make([]string, 0, len(msgs))
+	for _, m := range msgs {
+		if m.ID != "" && m.CallLog == nil {
+			ids = append(ids, m.ID)
+		}
+	}
+	reactions := loadReactionsForMessages(ctx, s, chatAddr, ids)
+	for i := range msgs {
+		if msgs[i].CallLog == nil && msgs[i].File == nil {
+			msgs[i].Reactions = reactions[msgs[i].ID]
+		}
 	}
 
 	// Resolve the quote snapshot for replies that don't carry one: every row
@@ -352,7 +363,47 @@ func loadReactionsForMessage(ctx context.Context, s *accountSession, chatAddr, m
 		slog.Warn("loading reactions", "message_id", msgID, "err", err)
 		return nil
 	}
+	return aggregateReactions(rows)
+}
 
+// reactionsBatch bounds the IDs of one reactions query, well under
+// SQLite's limit on bound parameters.
+const reactionsBatch = 500
+
+// loadReactionsForMessages is loadReactionsForMessage for each of msgIDs,
+// by ID, in a query per reactionsBatch of them rather than one each.
+func loadReactionsForMessages(ctx context.Context, s *accountSession, chatAddr string, msgIDs []string) map[string][]ui.Reaction {
+	byID := make(map[string][]ui.Reaction)
+	for chunk := range slices.Chunk(msgIDs, reactionsBatch) {
+		rows, err := s.db.ListReactionsForMessages(ctx, storage.ListReactionsForMessagesParams{
+			AccountJid: s.account.JID, RosterJid: chatAddr, IDAttrs: chunk,
+		})
+		if err != nil {
+			slog.Warn("loading reactions", "chat", chatAddr, "err", err)
+			return byID
+		}
+		for len(rows) > 0 {
+			n := 1
+			for n < len(rows) && rows[n].Idattr == rows[0].Idattr {
+				n++
+			}
+			one := make([]storage.ListReactionsForMessageRow, n)
+			for i, r := range rows[:n] {
+				one[i] = storage.ListReactionsForMessageRow{Fromjid: r.Fromjid, Emoji: r.Emoji}
+			}
+			byID[rows[0].Idattr] = aggregateReactions(one)
+			rows = rows[n:]
+		}
+	}
+	return byID
+}
+
+// aggregateReactions counts one message's reaction rows per emoji, in the
+// order each emoji first appears, flagging our own.
+func aggregateReactions(rows []storage.ListReactionsForMessageRow) []ui.Reaction {
+	if len(rows) == 0 {
+		return nil
+	}
 	order := make([]string, 0, len(rows))
 	counts := make(map[string]int, len(rows))
 	mine := make(map[string]bool, len(rows))

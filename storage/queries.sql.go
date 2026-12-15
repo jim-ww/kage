@@ -8,6 +8,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"strings"
 )
 
 const addStorageKey = `-- name: AddStorageKey :exec
@@ -3344,6 +3345,62 @@ func (q *Queries) ListReactionsForMessage(ctx context.Context, arg ListReactions
 	for rows.Next() {
 		var i ListReactionsForMessageRow
 		if err := rows.Scan(&i.Fromjid, &i.Emoji); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReactionsForMessages = `-- name: ListReactionsForMessages :many
+SELECT idAttr, fromJID, emoji
+FROM messageReactions
+WHERE accountJID = ?1
+	AND rosterJID = ?2
+	AND idAttr IN (/*SLICE:id_attrs*/?)
+ORDER BY idAttr, fromJID, emoji
+`
+
+type ListReactionsForMessagesParams struct {
+	AccountJid string   `db:"account_jid"`
+	RosterJid  string   `db:"roster_jid"`
+	IDAttrs    []string `db:"id_attrs"`
+}
+
+type ListReactionsForMessagesRow struct {
+	Idattr  string `db:"idattr"`
+	Fromjid string `db:"fromjid"`
+	Emoji   string `db:"emoji"`
+}
+
+func (q *Queries) ListReactionsForMessages(ctx context.Context, arg ListReactionsForMessagesParams) ([]ListReactionsForMessagesRow, error) {
+	query := listReactionsForMessages
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.AccountJid)
+	queryParams = append(queryParams, arg.RosterJid)
+	if len(arg.IDAttrs) > 0 {
+		for _, v := range arg.IDAttrs {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:id_attrs*/?", strings.Repeat(",?", len(arg.IDAttrs))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:id_attrs*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReactionsForMessagesRow
+	for rows.Next() {
+		var i ListReactionsForMessagesRow
+		if err := rows.Scan(&i.Idattr, &i.Fromjid, &i.Emoji); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

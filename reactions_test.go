@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -190,5 +191,34 @@ func TestRoomChatCarriesReactionLimits(t *testing.T) {
 	chat, _, _ := s.newRoomChat(context.Background(), testRoom)
 	if chat.MaxReactions != 1 || !slices.Equal(chat.AllowedReactions, []string{"❤️", "💜"}) {
 		t.Errorf("MaxReactions %d, AllowedReactions %q; want the room's", chat.MaxReactions, chat.AllowedReactions)
+	}
+}
+
+// TestAWindowsReactionsLoadAsEachMessages: a history window's reactions,
+// loaded together, are each message's own, past one batch of IDs too.
+func TestAWindowsReactionsLoadAsEachMessages(t *testing.T) {
+	ctx := context.Background()
+	s, _ := reactionSession(t)
+	const chat = "bob@example.com"
+	n := reactionsBatch + 20
+	ids := make([]string, n)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("m%04d", i)
+		if i%7 == 0 {
+			continue // none
+		}
+		for j, who := range []string{"bob@example.com", meReactorJID, "eve@example.com"}[:1+i%3] {
+			for _, e := range []string{"👍", "🎉"}[:1+(i+j)%2] {
+				if err := s.db.InsertReaction(ctx, storage.InsertReactionParams{AccountJid: s.account.JID, RosterJid: chat, IDAttr: ids[i], FromJid: who, Emoji: e}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	got := loadReactionsForMessages(ctx, s, chat, ids)
+	for _, id := range ids {
+		if want := loadReactionsForMessage(ctx, s, chat, id); !slices.Equal(got[id], want) {
+			t.Fatalf("%s: batched %+v, alone %+v", id, got[id], want)
+		}
 	}
 }

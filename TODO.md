@@ -8,7 +8,6 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - groups: cannot leave
 - non-admin participants cannot leave?
 - tray icon sometimes missing or shown as a generic icon at start? unconfirmed
-- check the TUI opens fast on big histories
 
 ## Optimization
 - client takes too long to open chat? even when daemon is warm
