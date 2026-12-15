@@ -504,6 +504,11 @@ func fetchAttachmentFile(target, dir string, ch chan tea.Msg) (path string, err 
 	if _, err := io.Copy(w, body); err != nil {
 		return "", fmt.Errorf("reading download: %w", stalled(ctx, err))
 	}
+	// A body cut off by the stall timer can read as ended (a chunked
+	// one, over HTTP/2): what came may not be all of it.
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("reading download: %w", stalled(ctx, err))
+	}
 	if opener != nil {
 		if err := opener.Close(); err != nil {
 			return "", fmt.Errorf("decrypting file: %w", err)
