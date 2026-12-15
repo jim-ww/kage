@@ -1,12 +1,18 @@
 https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Dino
 
 ## Bugs
-- group invite auto-accepts invitation? the one seen came from a build without group chats; current builds ask ("Join group chat?"). close if not seen again
+- ~~group invite auto-accepts invitation? the one seen came from a build without group chats; current builds ask ("Join group chat?"). close if not seen again~~
 - xmpp/: about 55 Lock calls without defer. survivePanic (client.go) recovers a panic, but one between Lock and Unlock leaves the mutex held and the daemon hangs later
-- on nixos rebuild, call hangs or something. or one of clients dies. calls end 30 s after losing the connection (armRecoveryDeadline): needs which side hangs, and whose daemon restarted
+- ~~on nixos rebuild, call hangs or something. or one of clients dies. calls end 30 s after losing the connection (armRecoveryDeadline): needs which side hangs, and whose daemon restarted~~
 - in-call video resets selected quality
 - groups: cannot leave
 - non-admin participants cannot leave?
+- auto-download: one setting off / contacts / all instead of auto_download_disabled
+- a reply to a message outside the loaded page can't be clicked to jump to it
+- a reply to an older message sent while scrolled down shows no quote above it until something else redraws
+- some file replies quote the raw aesgcm:// URL instead of the file name
+- tray icon sometimes missing or shown as a generic icon at start? unconfirmed
+- check the TUI opens fast on big histories
 
 ## Optimization
 - client takes too long to open chat? even when daemon is warm
