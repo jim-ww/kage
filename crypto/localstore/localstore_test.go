@@ -74,3 +74,39 @@ func TestDeriveKeySameInputsSameKey(t *testing.T) {
 		t.Fatal("DeriveKey produced the same key for different passwords")
 	}
 }
+
+func TestWrapKeyRoundTrip(t *testing.T) {
+	wrapping := testKey(t)
+	key, err := NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(key) != KeySize {
+		t.Fatalf("NewKey is %d bytes, want %d", len(key), KeySize)
+	}
+	wrapped, err := WrapKey(wrapping, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := UnwrapKey(wrapping, wrapped)
+	if err != nil {
+		t.Fatalf("UnwrapKey: %v", err)
+	}
+	if string(got) != string(key) {
+		t.Fatal("UnwrapKey returned a different key")
+	}
+	if _, err := UnwrapKey(testKey(t), wrapped); err == nil {
+		t.Fatal("UnwrapKey with the wrong wrapping key succeeded")
+	}
+}
+
+func TestUnwrapKeyRefusesWhatIsNoKey(t *testing.T) {
+	wrapping := testKey(t)
+	notAKey, err := Seal(wrapping, "short")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UnwrapKey(wrapping, notAKey); err == nil {
+		t.Fatal("UnwrapKey accepted a sealed value that isn't a key")
+	}
+}

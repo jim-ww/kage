@@ -39,6 +39,34 @@ func DeriveKey(password string, salt []byte) []byte {
 	return argon2.IDKey([]byte(password), salt, 1, 64*1024, 4, KeySize)
 }
 
+// NewKey generates a random AES-256 key, for a data key that text is sealed
+// under and that is stored only wrapped (WrapKey).
+func NewKey() ([]byte, error) {
+	key := make([]byte, KeySize)
+	if _, err := rand.Read(key); err != nil {
+		return nil, fmt.Errorf("generating key: %w", err)
+	}
+	return key, nil
+}
+
+// WrapKey is key sealed under wrappingKey, safe to store as TEXT.
+func WrapKey(wrappingKey, key []byte) (string, error) {
+	return Seal(wrappingKey, string(key))
+}
+
+// UnwrapKey is the key WrapKey wrapped under wrappingKey. It fails for any
+// other wrapping key.
+func UnwrapKey(wrappingKey []byte, wrapped string) ([]byte, error) {
+	key, err := Open(wrappingKey, wrapped)
+	if err != nil {
+		return nil, err
+	}
+	if len(key) != KeySize {
+		return nil, fmt.Errorf("unwrapped key is %d bytes, want %d", len(key), KeySize)
+	}
+	return []byte(key), nil
+}
+
 // Seal encrypts plaintext under key (AES-256-GCM, random nonce prepended to
 // the ciphertext), returning a base64 string safe to store as TEXT.
 func Seal(key []byte, plaintext string) (string, error) {
