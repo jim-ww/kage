@@ -7,7 +7,6 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - in-call video resets selected quality
 - groups: cannot leave
 - non-admin participants cannot leave?
-- auto-download: one setting off / contacts / all instead of auto_download_disabled
 - a reply to a message outside the loaded page can't be clicked to jump to it
 - a reply to an older message sent while scrolled down shows no quote above it until something else redraws
 - some file replies quote the raw aesgcm:// URL instead of the file name

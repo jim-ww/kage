@@ -11,11 +11,12 @@ import (
 	"github.com/jim-ww/kage/xmpp"
 )
 
-// autoDownloadEnabled and autoDownloadMaxBytes mirror
-// cfg.AutoDownloadDisabled/AutoDownloadMaxMB - same reasoning as
-// notifyEnabled.
+// autoDownloadEnabled, autoDownloadAll and autoDownloadMaxBytes mirror
+// cfg.AutoDownload (not off; all) and AutoDownloadMaxMB - same reasoning
+// as notifyEnabled.
 var (
 	autoDownloadEnabled  atomic.Bool
+	autoDownloadAll      atomic.Bool
 	autoDownloadMaxBytes atomic.Int64
 )
 
@@ -29,9 +30,10 @@ var autoDownloading sync.Map
 
 // fromContacts is what of msgs, in the chat with peer, may be fetched
 // unasked: fetching a link tells its server our address and that we're
-// online, so a stranger's links wait for a click; our own are fine.
+// online, so a stranger's links wait for a click unless auto_download is
+// "all"; our own are fine.
 func fromContacts(s *accountSession, peer string, msgs []ui.Message) []ui.Message {
-	if s.isContact(peer) {
+	if autoDownloadAll.Load() || s.isContact(peer) {
 		return msgs
 	}
 	return slices.DeleteFunc(slices.Clone(msgs), func(m ui.Message) bool { return !m.IsMe })
@@ -42,9 +44,9 @@ func fromContacts(s *accountSession, peer string, msgs []ui.Message) []ui.Messag
 // ours, or a contact's, known by the real JID the room gives for its
 // sender, in the message or, live, for its nick's present holder. A nick
 // alone says nothing about who it is, so in a room hiding real JIDs only
-// ours are.
+// ours are. With auto_download "all", everyone's are.
 func mayFetchFromRoom(s *accountSession, ev xmpp.MessageEvent, archived bool) bool {
-	if ev.Outgoing {
+	if ev.Outgoing || autoDownloadAll.Load() {
 		return true
 	}
 	st, ok := s.room(bareJID(ev.From))

@@ -37,7 +37,7 @@ func withAutoDownload(t *testing.T, on bool) {
 	ui.AttachmentsDir = t.TempDir()
 	autoDownloadEnabled.Store(on)
 	autoDownloadMaxBytes.Store(1 << 20)
-	t.Cleanup(func() { ui.AttachmentsDir = old; autoDownloadEnabled.Store(false) })
+	t.Cleanup(func() { ui.AttachmentsDir = old; autoDownloadEnabled.Store(false); autoDownloadAll.Store(false) })
 }
 
 // waitAutoDownloads waits for every auto-download in flight to finish.
@@ -65,15 +65,18 @@ func TestAutoDownloadOnlyFromContacts(t *testing.T) {
 		name      string
 		subs      string // "" leaves bob off the roster
 		outgoing  bool
+		all       bool
 		wantFetch bool
 	}{
 		{name: "stranger", wantFetch: false},
+		{name: "stranger, all", all: true, wantFetch: true},
 		{name: "contact", subs: "both", wantFetch: true},
 		{name: "contact without subscription", subs: "none", wantFetch: true},
 		{name: "ours to a stranger", outgoing: true, wantFetch: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			withAutoDownload(t, true)
+			autoDownloadAll.Store(tc.all)
 			site, hits := autoDownloadSite(t)
 			_, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
 			if err != nil {
@@ -167,9 +170,13 @@ func TestAutoDownloadInARoomOnlyFromContacts(t *testing.T) {
 		realJID   string // the message's own
 		present   string // bob's real JID by his presence, "" if hidden
 		ours      bool
+		all       bool
 		wantFetch bool
 	}{
 		{name: "anonymous", wantFetch: false},
+		{name: "anonymous, all", all: true, wantFetch: true},
+		{name: "archived, anonymous, all", archived: true, all: true, wantFetch: true},
+		{name: "private, anonymous, all", private: true, all: true, wantFetch: true},
 		{name: "stranger", present: "eve@example.com", wantFetch: false},
 		{name: "contact by presence", present: "bob@example.com", wantFetch: true},
 		{name: "contact by the message", realJID: "bob@example.com/phone", wantFetch: true},
@@ -182,6 +189,7 @@ func TestAutoDownloadInARoomOnlyFromContacts(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			withAutoDownload(t, true)
+			autoDownloadAll.Store(tc.all)
 			site, hits := autoDownloadSite(t)
 			var srv *ipc.Server
 			s := roomSession(t)

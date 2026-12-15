@@ -456,7 +456,8 @@ func applyConfig(cfg config.Config) {
 	notifyEnabled.Store(!cfg.NotificationsDisabled)
 	chatStatesEnabled.Store(!cfg.ChatStatesDisabled)
 	avatarsEnabled.Store(!cfg.AvatarsDisabled)
-	autoDownloadEnabled.Store(!cfg.AutoDownloadDisabled)
+	autoDownloadEnabled.Store(cfg.AutoDownload != config.AutoDownloadOff)
+	autoDownloadAll.Store(cfg.AutoDownload == config.AutoDownloadAll)
 	autoDownloadMB := cfg.AutoDownloadMaxMB
 	if autoDownloadMB <= 0 {
 		autoDownloadMB = config.DefaultAutoDownloadMaxMB

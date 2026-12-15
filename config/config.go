@@ -146,11 +146,16 @@ type MediaConfig struct {
 	// above its picture. Off by default: the picture is the attachment,
 	// and one with no preview yet still shows its name.
 	MediaPreviewNamesShown bool `toml:"preview_names_shown,omitempty"`
-	// AutoDownloadDisabled stops kage downloading image and video
-	// attachments as messages arrive (including those caught up on after
-	// being offline, never older history). Only your own and your
-	// contacts' are, in a group chat too where it shows who a nick is.
-	// Any attachment can still be downloaded from its message's menu.
+	// AutoDownload is whose image and video attachments kage downloads
+	// as messages arrive (including those caught up on after being
+	// offline, never older history): "off"; "contacts", your own and your
+	// contacts', in a group chat too where it shows who a nick is; or
+	// "all", strangers' too. Downloading a link tells its server, which
+	// whoever sent it may run, your address and that you're online. Any
+	// attachment can still be downloaded from its message's menu.
+	AutoDownload AutoDownload `toml:"auto_download,omitempty"`
+	// Deprecated: AutoDownloadDisabled is auto_download = "off", read so
+	// a config.toml that sets it still loads.
 	AutoDownloadDisabled bool `toml:"auto_download_disabled,omitempty"`
 	// AutoDownloadMaxMB is the largest attachment auto-download fetches, in
 	// MiB.
@@ -283,6 +288,16 @@ const DefaultEncryptionMode = "omemo-v1"
 // Defaults is the configuration with no config.toml.
 func Defaults() Config { return defaultConfig() }
 
+// AutoDownload is MediaConfig.AutoDownload: whose attachments are
+// downloaded unasked.
+type AutoDownload string
+
+const (
+	AutoDownloadOff      AutoDownload = "off"
+	AutoDownloadContacts AutoDownload = "contacts"
+	AutoDownloadAll      AutoDownload = "all"
+)
+
 // OMEMO trust policies, for EncryptionConfig.Trust.
 const (
 	TrustBlind  = "blind"
@@ -305,6 +320,7 @@ func defaultConfig() Config {
 		MediaConfig: MediaConfig{
 			MediaPreviewHeight: ui.DefaultMediaPreviewHeight,
 			AutoDownloadMaxMB:  DefaultAutoDownloadMaxMB,
+			AutoDownload:       AutoDownloadContacts,
 		},
 		EncryptionConfig: EncryptionConfig{
 			DefaultEncryptionMode: DefaultEncryptionMode,
@@ -471,6 +487,14 @@ func loadConfigFile(path string) (cfg Config, found bool, err error) {
 		if !p.Valid() {
 			return cfg, false, fmt.Errorf("config %q: transfer_progress_hidden has %q, want \"bar\", \"percent\", \"speed\" or \"time_left\"", path, p)
 		}
+	}
+	switch cfg.AutoDownload {
+	case AutoDownloadOff, AutoDownloadContacts, AutoDownloadAll:
+	default:
+		return cfg, false, fmt.Errorf("config %q: media.auto_download = %q, want %q, %q or %q", path, cfg.AutoDownload, AutoDownloadOff, AutoDownloadContacts, AutoDownloadAll)
+	}
+	if cfg.AutoDownloadDisabled {
+		cfg.AutoDownload, cfg.AutoDownloadDisabled = AutoDownloadOff, false
 	}
 	if !cfg.Autofocus.Valid() {
 		return cfg, false, fmt.Errorf("config %q: autofocus = %q, want \"own\", \"others\" or \"all\"", path, cfg.Autofocus)

@@ -326,13 +326,15 @@ above its picture. Off by default: the picture is the attachment,
 and one with no preview yet still shows its name.
 
 </div>
-<div class="opt" id="media.auto_download_disabled">
-<div class="opt-head"><a href="#media.auto_download_disabled">auto_download_disabled</a><span class="meta">boolean · default <code>false</code></span></div>
-<p>Stops kage downloading image and video
-attachments as messages arrive (including those caught up on after
-being offline, never older history). Only your own and your
-contacts&apos; are, in a group chat too where it shows who a nick is.
-Any attachment can still be downloaded from its message&apos;s menu.
+<div class="opt" id="media.auto_download">
+<div class="opt-head"><a href="#media.auto_download">auto_download</a><span class="meta">string · default <code>&#34;contacts&#34;</code></span></div>
+<p>Whose image and video attachments kage downloads
+as messages arrive (including those caught up on after being
+offline, never older history): &quot;off&quot;; &quot;contacts&quot;, your own and your
+contacts&apos;, in a group chat too where it shows who a nick is; or
+&quot;all&quot;, strangers&apos; too. Downloading a link tells its server, which
+whoever sent it may run, your address and that you&apos;re online. Any
+attachment can still be downloaded from its message&apos;s menu.
 
 </div>
 <div class="opt" id="media.auto_download_max_mb">

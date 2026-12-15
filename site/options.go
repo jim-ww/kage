@@ -142,6 +142,9 @@ func (d docs) options(v reflect.Value, table string) ([]Option, error) {
 		if doc == "" {
 			return nil, fmt.Errorf("%s.%s has no doc comment", rt.Name(), f.Name)
 		}
+		if strings.HasPrefix(doc, "Deprecated:") {
+			continue
+		}
 		def, err := tomlValue(v.Field(i).Interface())
 		if err != nil {
 			return nil, err
