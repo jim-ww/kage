@@ -1863,6 +1863,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		sentAt = s.now()
 	}
 	text, stored := sealTextForStore(s.keys, body, oobURLs, quotedPreview)
+	defer stored() // should a panic skip the stored() below
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              sent,

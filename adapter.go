@@ -446,6 +446,7 @@ func (a *adapter) SaveDraft(accountJID, chatAddress, text string) error {
 		})
 	} else {
 		body, gen, stored := sealForStore(a.keys, text)
+		defer stored() // should a panic skip the stored() below
 		err = a.queries.SetChatDraft(context.Background(), storage.SetChatDraftParams{
 			AccountJid: accountJID,
 			RosterJid:  chatAddress,
@@ -1437,6 +1438,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 	}
 	sentAt := s.now()
 	text, stored := sealTextForStore(s.keys, body, opts.OOBURLs, quotedPreview)
+	defer stored() // should a panic skip the stored() below
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              true,

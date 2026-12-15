@@ -31,6 +31,7 @@ const omemoPeerProtocolTTL = 7 * 24 * time.Hour
 func loadDraft(ctx context.Context, queries *storage.Queries, accountJID string, row storage.ListChatDraftsRow, k *storeKeys) string {
 	if row.Keygen == 0 {
 		ct, gen, stored := sealForStore(k, row.Body)
+		defer stored() // should a panic skip the stored() below
 		if gen != 0 {
 			if err := queries.SetChatDraft(ctx, storage.SetChatDraftParams{
 				AccountJid: accountJID, RosterJid: row.Rosterjid, Body: ct, KeyGen: gen,

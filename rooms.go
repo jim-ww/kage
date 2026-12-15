@@ -1295,6 +1295,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	}
 	stanzaType := "groupchat"
 	text, stored := sealTextForStore(s.keys, body, ev.OOBURLs, quotedPreview)
+	defer stored() // should a panic skip the stored() below
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              own,
@@ -1703,6 +1704,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 		sentAt = s.now()
 	}
 	text, stored := sealTextForStore(s.keys, body, ev.OOBURLs, quotedPreview)
+	defer stored() // should a panic skip the stored() below
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              ev.Outgoing,

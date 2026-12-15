@@ -201,28 +201,33 @@ var storageKeyGate sync.RWMutex
 
 // sealForStore is plaintext sealed under k's target generation, holding
 // storageKeyGate; stored releases it and must be called once the text is
-// written, or not, but never skipped. If sealing fails it's in the clear.
+// written, or not, but never skipped: in code a recover keeps running,
+// deferred too, since a lock left held stops every later key change and,
+// behind it, every write. Calling it again does nothing. If sealing fails
+// it's in the clear.
 func sealForStore(k *storeKeys, plaintext string) (body string, gen int64, stored func()) {
 	storageKeyGate.RLock()
+	stored = sync.OnceFunc(storageKeyGate.RUnlock)
 	gen = k.targetGen()
 	body, err := k.sealUnder(gen, plaintext)
 	if err != nil {
 		slog.Warn("encrypting for storage", "err", err)
-		return plaintext, 0, storageKeyGate.RUnlock
+		return plaintext, 0, stored
 	}
-	return body, gen, storageKeyGate.RUnlock
+	return body, gen, stored
 }
 
 // sealTextForStore is sealForStore for a whole storedText.
 func sealTextForStore(k *storeKeys, body string, attachments []string, quote string) (storedText, func()) {
 	storageKeyGate.RLock()
+	stored := sync.OnceFunc(storageKeyGate.RUnlock)
 	t := plainText(body, attachments, quote)
 	sealed, err := k.sealTextUnder(k.targetGen(), t)
 	if err != nil {
 		slog.Warn("encrypting for storage", "err", err)
-		return t, storageKeyGate.RUnlock
+		return t, stored
 	}
-	return sealed, storageKeyGate.RUnlock
+	return sealed, stored
 }
 
 // correctionTries bounds how often a correction is retried on a row resealed
