@@ -66,7 +66,7 @@ func TestEditSavesToTheRightMessageAfterIncomingTrim(t *testing.T) {
 	m = updated
 
 	m.input.SetValue("hello")
-	_ = m.sendCurrentInput()
+	runCmds(m.sendCurrentInput()) // the correction goes out in the background
 
 	msgs := m.accounts[0].Messages[0]
 	if len(msgs) != 3 || msgs[0].ID != "b" { // "a" trimmed off the front
@@ -117,7 +117,7 @@ func TestEditOfMessageGoneFromWindowIsNotSavedElsewhere(t *testing.T) {
 	m = updated
 
 	m.input.SetValue("hello")
-	_ = m.sendCurrentInput()
+	runCmds(m.sendCurrentInput()) // the correction goes out in the background
 
 	for _, mm := range m.accounts[0].Messages[0] {
 		if mm.Content == "hello" || mm.Edited {
@@ -147,7 +147,7 @@ func TestEditOlderOwnMessage(t *testing.T) {
 	}
 	_ = m.actionEditMessage()
 	m.input.SetValue("hello")
-	_ = m.sendCurrentInput()
+	runCmds(m.sendCurrentInput()) // the correction goes out in the background
 
 	msgs = m.accounts[0].Messages[0]
 	if got := msgs[messageIndexByID(msgs, "mine")]; got.Content != "hello" || !got.Edited {
@@ -243,7 +243,7 @@ func TestEditOfReplyKeepsReply(t *testing.T) {
 
 			_ = m.actionEditMessage()
 			m.input.SetValue("hello")
-			_ = m.sendCurrentInput()
+			runCmds(m.sendCurrentInput())
 
 			if len(sender.sendCalls) != 1 {
 				t.Fatalf("send calls = %#v", sender.sendCalls)

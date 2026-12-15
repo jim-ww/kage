@@ -480,9 +480,7 @@ func (m *Model) deleteSelectedMessage() tea.Cmd {
 		case target.ID != "":
 			if chat, ok := m.currentChat(); ok && chat.Address != "" {
 				if target.IsMe {
-					if _, err := m.daemon.Send(m.currentAccount, chat.Address, "", SendOptions{RetractID: target.ID}); err != nil {
-						cmds = append(cmds, m.showNotification("retract not delivered: "+err.Error()))
-					}
+					cmds = append(cmds, m.sendChange(chat.Address, "", SendOptions{RetractID: target.ID}, "retract"))
 				} else if err := m.daemon.MarkRetracted(m.currentAccount, chat.Address, target.ID); err != nil {
 					cmds = append(cmds, m.showNotification("delete not saved: "+err.Error()))
 				}

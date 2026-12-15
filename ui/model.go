@@ -94,8 +94,9 @@ type Model struct {
 
 	// daemon is the kage daemon everything the UI does goes through.
 	daemon Daemon
-	// sends orders this TUI's sends (see sendQueue); shared by every copy.
-	sends *sendQueue
+	// sends orders this TUI's sends per chat (see sendQueue); shared by
+	// every copy.
+	sends *sendQueues
 
 	accounts       []Account
 	currentAccount int
@@ -380,7 +381,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		zone:                   zm,
 		modals:                 newModalStack(zm, styles.colors),
 		daemon:                 daemon,
-		sends:                  &sendQueue{},
+		sends:                  &sendQueues{},
 		mouseEnabled:           mouseEnabled,
 		maxMessagesPerChat:     display.MaxMessagesPerChat,
 		editMaxHeight:          display.EditMaxHeight,

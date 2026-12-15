@@ -2,7 +2,6 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 
 ## Bugs
 - this device's OMEMO identity key, prekeys and sessions are stored unsealed in kage.db (crypto/omemo/store.go): a copy of the database can pose as this device. seal them under the local storage data key, with a keyGen per row, resealed by the storage job like messages (resealStored)
-- edit, reaction, retraction and resend still call the daemon synchronously from Update (up to 30 s each) and bypass the send queue; one send queue for every chat lets a slow chat hold the others back. send_queue.go: drop the lazy sendQueue() fallback (New creates it) and derive busy from the queue
 - group invite auto-accepts invitation? the one seen came from a build without group chats; current builds ask ("Join group chat?"). close if not seen again
 - xmpp/: about 55 Lock calls without defer. survivePanic (client.go) recovers a panic, but one between Lock and Unlock leaves the mutex held and the daemon hangs later
 - on nixos rebuild, call hangs or something. or one of clients dies. calls end 30 s after losing the connection (armRecoveryDeadline): needs which side hangs, and whose daemon restarted

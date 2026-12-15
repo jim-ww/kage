@@ -844,6 +844,12 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		cmd := m.applyTextSent(msg)
 		return m, cmd, true
 
+	case changeSentMsg:
+		if msg.err != nil {
+			return m, m.showNotification(msg.what + " not delivered: " + msg.err.Error()), true
+		}
+		return m, nil, true
+
 	case MessageSendResolvedMsg:
 		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
 		if chatIdx < 0 {

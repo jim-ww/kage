@@ -163,7 +163,7 @@ func (m *Model) sendAttachments(to string, reply SendOptions, paths []string, re
 	sender := m.daemon
 	// The caption, and anything else sent before, goes out (or into the
 	// outbox) first.
-	ready := m.sendQueue().after()
+	ready := m.sends.chat(accountIdx, to).after()
 
 	return func() tea.Msg {
 		<-ready

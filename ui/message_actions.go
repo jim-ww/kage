@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -125,10 +126,7 @@ func (m *Model) sendCurrentInput() tea.Cmd {
 					opts.QuotedAuthor, opts.QuotedBody = msgs[editIdx].QuotedAuthor, msgs[editIdx].QuotedPreview
 				}
 				opts.ReplaceID = msgs[editIdx].ID
-				_, err := m.daemon.Send(m.currentAccount, chat.Address, text, opts)
-				if err != nil {
-					cmds = append(cmds, m.showNotification("edit not delivered: "+err.Error()))
-				}
+				cmds = append(cmds, m.sendChange(chat.Address, text, opts, "edit"))
 			}
 		}
 		m.editingMsg = msgRef{}
@@ -222,6 +220,19 @@ func replySendOptions(msgs []Message, replyToID string) SendOptions {
 	return opts
 }
 
+// echoEncryption marks msg, about to be sent to chat, encrypted as it will
+// go out: Send never falls back to plaintext, so the chat's mode is how.
+func (m Model) echoEncryption(msg *Message, chat Chat) {
+	switch mode := m.encryptionModeOrDefault(chat.EncryptionMode); {
+	case mode == "gpg", mode == "omemo-v1", mode == "omemo-v2":
+		msg.Encrypted, msg.EncMethod = true, mode
+	case mode != "none":
+		// Legacy stored mode (e.g. removed "omemo-auto") - the actual
+		// protocol is resolved by the daemon; unknown here.
+		msg.Encrypted, msg.EncMethod = true, "omemo"
+	}
+}
+
 // sendText echoes text into chat right away and sends it in the background -
 // a plain message, or the caption typed alongside staged attachments, which
 // is always its own message, never bundled into an attachment's body.
@@ -237,19 +248,10 @@ func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) tea.Cmd {
 		LocalID:   newLocalID(),
 	}
 	sendOpts.LocalID = newMsg.LocalID
-	// Send never falls back to plaintext, so the chat's mode is how it goes
-	// out.
-	switch mode := m.encryptionModeOrDefault(chat.EncryptionMode); {
-	case mode == "gpg", mode == "omemo-v1", mode == "omemo-v2":
-		newMsg.Encrypted, newMsg.EncMethod = true, mode
-	case mode != "none":
-		// Legacy stored mode (e.g. removed "omemo-auto") - the actual
-		// protocol is resolved by the daemon; unknown here.
-		newMsg.Encrypted, newMsg.EncMethod = true, "omemo"
-	}
+	m.echoEncryption(&newMsg, chat)
 
 	daemon, accountIdx, to := m.daemon, m.currentAccount, chat.Address
-	cmds := []tea.Cmd{m.sendQueue().run(func() tea.Msg {
+	cmds := []tea.Cmd{m.sends.chat(accountIdx, to).run(func() tea.Msg {
 		id, err := daemon.Send(accountIdx, to, text, sendOpts)
 		return textSentMsg{accountIdx: accountIdx, to: to, localID: sendOpts.LocalID, id: id, err: err}
 	})}
@@ -262,11 +264,21 @@ func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-func (m *Model) sendQueue() *sendQueue {
-	if m.sends == nil {
-		m.sends = &sendQueue{}
-	}
-	return m.sends
+// sendChange queues a send changing one already made (an edit, reaction or
+// retraction) behind the chat's earlier sends; what names it in the notice
+// should it fail.
+func (m *Model) sendChange(to, text string, opts SendOptions, what string) tea.Cmd {
+	daemon, accountIdx := m.daemon, m.currentAccount
+	return m.sends.chat(accountIdx, to).run(func() tea.Msg {
+		_, err := daemon.Send(accountIdx, to, text, opts)
+		return changeSentMsg{what: what, err: err}
+	})
+}
+
+// changeSentMsg is the daemon's answer to a sendChange.
+type changeSentMsg struct {
+	what string
+	err  error
 }
 
 // sending reports whether msg is a sendText echo the daemon hasn't answered
@@ -278,13 +290,16 @@ func (msg Message) sending() bool {
 
 const stillSending = "still sending; try again in a moment"
 
-// textSentMsg is the daemon's answer to a sendText.
+// textSentMsg is the daemon's answer to a sendText or a resend.
 type textSentMsg struct {
 	accountIdx int
 	to         string
 	localID    string
 	id         string
 	err        error
+	// supersedes is the ID of the stored message a resend replaces, kept
+	// should it fail again (see SendOptions.SupersedesID).
+	supersedes string
 }
 
 // applyTextSent marks the message sendText echoed with how its send went.
@@ -325,10 +340,12 @@ func (m *Model) applyTextSent(msg textSentMsg) tea.Cmd {
 	case errors.Is(msg.err, ErrQueued):
 		msgs[idx].Pending = true
 		msgs[idx].Encrypted, msgs[idx].EncMethod = false, ""
+		msgs[idx].ID = cmp.Or(msgs[idx].ID, msg.supersedes)
 	default:
 		// Still shown, so the text isn't lost, but flagged.
 		msgs[idx].Failed = true
 		msgs[idx].Encrypted, msgs[idx].EncMethod = false, ""
+		msgs[idx].ID = cmp.Or(msgs[idx].ID, msg.supersedes)
 	}
 	if isOpenChat {
 		m.refreshViewport()
@@ -418,28 +435,15 @@ func (m *Model) actionRetryMessage() tea.Cmd {
 		sendOpts.QuotedBody = reply.QuotedBody
 	}
 
-	var cmds []tea.Cmd
-	id, err := m.daemon.Send(m.currentAccount, chat.Address, msgs[idx].Content, sendOpts)
-	msgs[idx].LocalID = sendOpts.LocalID
-	switch {
-	case err == nil:
-		msgs[idx].Failed = false
-		msgs[idx].ID = id
-		switch mode := m.encryptionModeOrDefault(chat.EncryptionMode); {
-		case mode == "gpg":
-			msgs[idx].Encrypted, msgs[idx].EncMethod = true, "gpg"
-		case mode == "omemo-v1", mode == "omemo-v2":
-			msgs[idx].Encrypted, msgs[idx].EncMethod = true, mode
-		case mode != "none":
-			msgs[idx].Encrypted, msgs[idx].EncMethod = true, "omemo"
-		}
-	case errors.Is(err, ErrQueued):
-		msgs[idx].Failed = false
-		msgs[idx].Pending = true
-		cmds = append(cmds, m.showNotification("offline; message queued"))
-	default:
-		cmds = append(cmds, m.showNotification("retry failed: "+err.Error()))
-	}
+	// Sending again, as a sendText echo is until the daemon answers
+	// (textSentMsg); the ID it supersedes is back should it fail.
+	msgs[idx].LocalID, msgs[idx].ID, msgs[idx].Failed = sendOpts.LocalID, "", false
+	m.echoEncryption(&msgs[idx], chat)
+	daemon, accountIdx, to, text := m.daemon, m.currentAccount, chat.Address, msgs[idx].Content
+	cmds := []tea.Cmd{m.sends.chat(accountIdx, to).run(func() tea.Msg {
+		id, err := daemon.Send(accountIdx, to, text, sendOpts)
+		return textSentMsg{accountIdx: accountIdx, to: to, localID: sendOpts.LocalID, id: id, err: err, supersedes: sendOpts.SupersedesID}
+	})}
 
 	m.setCurrentMessages(msgs)
 	if chatIdx := m.currentChatIndex(); chatIdx >= 0 && idx == len(msgs)-1 {
@@ -1042,11 +1046,8 @@ func (m *Model) sendReaction(idx int, newMine []string) tea.Cmd {
 			cmd = m.setChatLastMessage(m.currentAccount, chatIdx, preview)
 		}
 	}
-	if _, err := m.daemon.Send(m.currentAccount, chat.Address, "", SendOptions{
+	return tea.Batch(cmd, m.sendChange(chat.Address, "", SendOptions{
 		ReactionTargetID: msgs[idx].ID,
 		Reactions:        newMine,
-	}); err != nil {
-		return tea.Batch(cmd, m.showNotification("reaction not delivered: "+err.Error()))
-	}
-	return cmd
+	}, "reaction"))
 }
