@@ -245,7 +245,7 @@ Keeps a previewed attachment's name line above its picture. Off by default: the 
 
 boolean · default `false`
 
-Stops kage downloading image and video attachments as messages arrive (including those caught up on after being offline, never older history). Any attachment can still be downloaded from its message's menu.
+Stops kage downloading image and video attachments as messages arrive (including those caught up on after being offline, never older history). Only your own and your contacts' are, in a group chat too where it shows who a nick is. Any attachment can still be downloaded from its message's menu.
 
 ### `auto_download_max_mb`
 

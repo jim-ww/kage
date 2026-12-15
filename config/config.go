@@ -148,8 +148,9 @@ type MediaConfig struct {
 	MediaPreviewNamesShown bool `toml:"preview_names_shown,omitempty"`
 	// AutoDownloadDisabled stops kage downloading image and video
 	// attachments as messages arrive (including those caught up on after
-	// being offline, never older history). Any attachment can still be
-	// downloaded from its message's menu.
+	// being offline, never older history). Only your own and your
+	// contacts' are, in a group chat too where it shows who a nick is.
+	// Any attachment can still be downloaded from its message's menu.
 	AutoDownloadDisabled bool `toml:"auto_download_disabled,omitempty"`
 	// AutoDownloadMaxMB is the largest attachment auto-download fetches, in
 	// MiB.

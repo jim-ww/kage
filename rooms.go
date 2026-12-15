@@ -1353,7 +1353,9 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	if forUs {
 		countUnread(ctx, srv, s, room, []ui.Message{msg})
 	}
-	autoDownloadAttachments(srv, accountIdx, room, []ui.Message{msg})
+	if mayFetchFromRoom(s, ev, false) {
+		autoDownloadAttachments(srv, accountIdx, room, []ui.Message{msg})
+	}
 	if forUs && shouldNotify(s.account.JID, room, decryptFailed, own) {
 		daemon.Notify(cmp.Or(st.name, room)+" · "+nick, notifyPreview(body, ev.OOBURLs))
 	}
@@ -1738,7 +1740,9 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 	}
 	broadcast(srv, ui.IncomingMessageMsg{AccountIdx: accountIdx, From: peer, ReplyToID: ev.ReplyToID, Message: msg})
 	countUnread(ctx, srv, s, peer, []ui.Message{msg})
-	autoDownloadAttachments(srv, accountIdx, peer, fromContacts(s, peer, []ui.Message{msg}))
+	if mayFetchFromRoom(s, ev, false) {
+		autoDownloadAttachments(srv, accountIdx, peer, []ui.Message{msg})
+	}
 	if shouldNotify(s.account.JID, peer, decryptFailed, ev.Outgoing) {
 		daemon.Notify(nick+" · "+cmp.Or(st.name, room), notifyPreview(body, ev.OOBURLs))
 	}
@@ -2177,10 +2181,14 @@ func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, a
 			cursor = ""
 			continue
 		}
-		var msgs []ui.Message
+		var msgs, fetchable []ui.Message
 		for _, am := range res.Items {
-			if msg, _ := roomMessage(ctx, srv, accountIdx, s, roomArchiveEvent(am), true); msg != nil {
+			ev := roomArchiveEvent(am)
+			if msg, _ := roomMessage(ctx, srv, accountIdx, s, ev, true); msg != nil {
 				msgs = append(msgs, *msg)
+				if mayFetchFromRoom(s, ev, true) {
+					fetchable = append(fetchable, *msg)
+				}
 			}
 		}
 		slog.Debug("room archive page", "jid", s.account.JID, "room", room, "after", cursor, "items", len(res.Items), "new", len(msgs), "complete", res.Complete)
@@ -2190,7 +2198,7 @@ func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, a
 			countUnread(ctx, srv, s, room, slices.DeleteFunc(slices.Clone(msgs), func(m ui.Message) bool {
 				return !s.roomMessageForUs(ctx, room, st.nick, m)
 			}))
-			autoDownloadAttachments(srv, accountIdx, room, msgs)
+			autoDownloadAttachments(srv, accountIdx, room, fetchable)
 		}
 		// The latest page is all a first join reads; a later one reads on.
 		if cursor == "" || res.Complete || res.Last == "" || res.Last == cursor {

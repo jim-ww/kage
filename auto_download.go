@@ -8,6 +8,7 @@ import (
 
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/ui"
+	"github.com/jim-ww/kage/xmpp"
 )
 
 // autoDownloadEnabled and autoDownloadMaxBytes mirror
@@ -34,6 +35,31 @@ func fromContacts(s *accountSession, peer string, msgs []ui.Message) []ui.Messag
 		return msgs
 	}
 	return slices.DeleteFunc(slices.Clone(msgs), func(m ui.Message) bool { return !m.IsMe })
+}
+
+// mayFetchFromRoom is whether the attachments of ev, a message in a room or
+// a private chat in one, may be fetched unasked, by fromContacts's rule:
+// ours, or a contact's, known by the real JID the room gives for its
+// sender, in the message or, live, for its nick's present holder. A nick
+// alone says nothing about who it is, so in a room hiding real JIDs only
+// ours are.
+func mayFetchFromRoom(s *accountSession, ev xmpp.MessageEvent, archived bool) bool {
+	if ev.Outgoing {
+		return true
+	}
+	st, ok := s.room(bareJID(ev.From))
+	if !ok {
+		return false
+	}
+	nick := resourcePart(ev.From)
+	if ev.Groupchat && st.ownInRoom(nick, ev.OccupantID) {
+		return true
+	}
+	sender := ev.RealJID
+	if _, present := st.occupants[nick]; sender == "" && !archived && present {
+		sender = st.realJIDs[nick]
+	}
+	return sender != "" && s.isContact(bareJID(sender))
 }
 
 // autoDownloadAttachments fetches the image and video attachments of

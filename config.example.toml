@@ -153,7 +153,9 @@ password_cmd = "pass show xmpp/user"
 
 # Stops kage downloading image and video attachments as messages arrive
 # (including those caught up on after being offline, never older history).
-# Any attachment can still be downloaded from its message's menu.
+# Only your own and your contacts' are, in a group chat too where it shows
+# who a nick is. Any attachment can still be downloaded from its message's
+# menu.
 # auto_download_disabled = false
 
 # The largest attachment auto-download fetches, in MiB.

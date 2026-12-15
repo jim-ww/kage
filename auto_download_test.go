@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
@@ -153,4 +154,72 @@ func TestAutoDownloadAttachments(t *testing.T) {
 			t.Fatal("fetched for a message that didn't decrypt")
 		}
 	})
+}
+
+// TestAutoDownloadInARoomOnlyFromContacts: in a room and in a private chat
+// in one, an image is fetched unasked only from ourselves or an occupant
+// the room shows to be a contact, as in a one-to-one chat.
+func TestAutoDownloadInARoomOnlyFromContacts(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		private   bool
+		archived  bool
+		realJID   string // the message's own
+		present   string // bob's real JID by his presence, "" if hidden
+		ours      bool
+		wantFetch bool
+	}{
+		{name: "anonymous", wantFetch: false},
+		{name: "stranger", present: "eve@example.com", wantFetch: false},
+		{name: "contact by presence", present: "bob@example.com", wantFetch: true},
+		{name: "contact by the message", realJID: "bob@example.com/phone", wantFetch: true},
+		{name: "archived contact by the message", archived: true, realJID: "bob@example.com", wantFetch: true},
+		{name: "archived, by presence alone", archived: true, present: "bob@example.com", wantFetch: false},
+		{name: "ours", ours: true, wantFetch: true},
+		{name: "private, anonymous", private: true, wantFetch: false},
+		{name: "private, contact by presence", private: true, present: "bob@example.com", wantFetch: true},
+		{name: "private, ours", private: true, ours: true, wantFetch: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			withAutoDownload(t, true)
+			site, hits := autoDownloadSite(t)
+			var srv *ipc.Server
+			s := roomSession(t)
+			s.mutateRoster(func(entries map[string]rosterEntry) {
+				entries["bob@example.com"] = rosterEntry{Subs: "both"}
+			})
+			s.updateRoom(testRoom, func(st *roomState) {
+				st.occupants["bob"] = ui.Occupant{Nick: "bob", JID: tc.present}
+				if tc.present != "" {
+					st.realJIDs["bob"] = tc.present
+				}
+			})
+			img := site.URL + "/cat.png"
+			ev := xmpp.MessageEvent{ID: "m1", From: testRoom + "/bob", Body: img, OOBURLs: []string{img}, RealJID: tc.realJID, SentAt: time.Now()}
+			if tc.ours {
+				ev.From = testRoom + "/me"
+				if tc.private {
+					ev.From, ev.To, ev.Outgoing = "me@example.com/laptop", testRoom+"/bob", true
+				}
+			}
+			ctx := context.Background()
+			switch {
+			case tc.private:
+				ev.MUCPrivate = true
+				handlePrivateMessage(ctx, srv, 0, s, ev)
+			case tc.archived:
+				ev.Groupchat = true
+				if mayFetchFromRoom(s, ev, true) {
+					autoDownloadAttachments(srv, 0, testRoom, []ui.Message{{Attachments: ev.OOBURLs}})
+				}
+			default:
+				ev.Groupchat = true
+				roomMessage(ctx, srv, 0, s, ev, false)
+			}
+			waitAutoDownloads(t)
+			if got := hits.Load() > 0; got != tc.wantFetch {
+				t.Fatalf("fetched = %v, want %v", got, tc.wantFetch)
+			}
+		})
+	}
 }
