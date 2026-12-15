@@ -157,7 +157,10 @@ type MediaConfig struct {
 	AutoDownloadMaxMB int `toml:"auto_download_max_mb,omitempty"`
 	// AttachmentsDir is the directory downloaded attachments are kept
 	// in for viewing; unset means kage/attachments in the user cache
-	// directory ($XDG_CACHE_HOME on Linux).
+	// directory ($XDG_CACHE_HOME on Linux). Files from end-to-end
+	// encrypted chats are kept there decrypted: kage takes group and
+	// other access off the default directory at startup, but leaves one
+	// set here as it is, so don't point it at a shared folder.
 	AttachmentsDir string `toml:"attachments_dir,omitempty"`
 }
 

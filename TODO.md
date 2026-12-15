@@ -21,7 +21,6 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - live tests share the alice/bob devtest accounts, so `go test -tags integration ./...` is flaky two ways: packages run in parallel and fight over the same roster/archive, and MAM paging tests depend on an archive that grows every run. give each test its own throwaway accounts (see newThrowawayAccount) or reset devtest/prosody/data per run
 - update mellium lib: https://codeberg.org/mellium/xmpp/releases/tag/v0.23.0
 - tests in package main open a throwaway kage.db three ways: openTestDB (at_rest_test.go), storage.Open by hand (localstorage_test.go, password_rotation_test.go) and exportSetup (export_mode_test.go, which needs config.File's path). one helper taking the path would do
-- config.go AttachmentsDir's comment should say the daemon takes group and other access off everything in it at startup (TightenAttachmentCache), so it isn't pointed at a shared folder
 
 ## Release notes
 - going back to a release before attachment links and quotes were sealed at rest (1d629c8) shows them as base64: export the history with `kage export` before downgrading
