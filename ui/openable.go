@@ -189,6 +189,10 @@ func attachmentRoot() (string, error) {
 	if AttachmentsDir != "" {
 		return AttachmentsDir, nil
 	}
+	return defaultAttachmentRoot()
+}
+
+func defaultAttachmentRoot() (string, error) {
 	base, err := os.UserCacheDir()
 	if err != nil {
 		return "", fmt.Errorf("finding cache directory: %w", err)
@@ -197,10 +201,15 @@ func attachmentRoot() (string, error) {
 }
 
 // TightenAttachmentCache takes group and other access off everything in the
-// attachments cache, whatever mode it was first created with: it holds
-// decrypted end-to-end encrypted files. Symlinks and a missing cache are left alone.
+// default attachments cache, whatever mode it was first created with: it
+// holds decrypted end-to-end encrypted files. An attachments_dir is left
+// alone, as it may be a directory the user shares, such as ~/Pictures.
+// Symlinks and a missing cache are left alone too.
 func TightenAttachmentCache() error {
-	root, err := attachmentRoot()
+	if AttachmentsDir != "" {
+		return nil
+	}
+	root, err := defaultAttachmentRoot()
 	if err != nil {
 		return err
 	}

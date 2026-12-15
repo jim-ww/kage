@@ -317,18 +317,48 @@ func TestOpensViaDownload(t *testing.T) {
 	}
 }
 
+// An attachments_dir may be a directory the user shares: none of it changes
+// mode.
+func TestTightenAttachmentCacheLeavesAttachmentsDir(t *testing.T) {
+	AttachmentsDir = t.TempDir()
+	t.Cleanup(func() { AttachmentsDir = "" })
+	file := filepath.Join(AttachmentsDir, "holiday.jpg")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for path, mode := range map[string]os.FileMode{AttachmentsDir: 0o755, file: 0o644} {
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := TightenAttachmentCache(); err != nil {
+		t.Fatalf("TightenAttachmentCache: %v", err)
+	}
+
+	for path, want := range map[string]os.FileMode{AttachmentsDir: 0o755, file: 0o644} {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != want {
+			t.Errorf("%s: mode %o, want %o", path, got, want)
+		}
+	}
+}
+
 // A cache left by a release that created it 0755/0644 ends up the user's
 // alone; what a symlink in it points at keeps its mode.
 func TestTightenAttachmentCache(t *testing.T) {
 	base := t.TempDir()
-	AttachmentsDir = filepath.Join(base, "attachments")
-	t.Cleanup(func() { AttachmentsDir = "" })
+	t.Setenv("XDG_CACHE_HOME", base)
+	root := filepath.Join(base, "kage", "attachments")
 
-	chat := filepath.Join(AttachmentsDir, "alice_example.com")
+	chat := filepath.Join(root, "alice_example.com")
 	file := filepath.Join(chat, "photo.jpg")
 	outside := filepath.Join(base, "shared.txt")
-	for _, dir := range []string{AttachmentsDir, chat} {
-		if err := os.Mkdir(dir, 0o755); err != nil {
+	for _, dir := range []string{root, chat} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -341,7 +371,7 @@ func TestTightenAttachmentCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	// WriteFile and Mkdir are subject to the umask; the test needs the exact modes.
-	for path, mode := range map[string]os.FileMode{AttachmentsDir: 0o755, chat: 0o755, file: 0o644, outside: 0o644} {
+	for path, mode := range map[string]os.FileMode{root: 0o755, chat: 0o755, file: 0o644, outside: 0o644} {
 		if err := os.Chmod(path, mode); err != nil {
 			t.Fatal(err)
 		}
@@ -351,7 +381,7 @@ func TestTightenAttachmentCache(t *testing.T) {
 		t.Fatalf("TightenAttachmentCache: %v", err)
 	}
 
-	for path, want := range map[string]os.FileMode{AttachmentsDir: 0o700, chat: 0o700, file: 0o600, outside: 0o644} {
+	for path, want := range map[string]os.FileMode{root: 0o700, chat: 0o700, file: 0o600, outside: 0o644} {
 		info, err := os.Stat(path)
 		if err != nil {
 			t.Fatal(err)
@@ -375,9 +405,11 @@ func TestTightenAttachmentCacheBehindSymlink(t *testing.T) {
 	if err := os.Chmod(file, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	AttachmentsDir = filepath.Join(base, "attachments")
-	t.Cleanup(func() { AttachmentsDir = "" })
-	if err := os.Symlink(target, AttachmentsDir); err != nil {
+	t.Setenv("XDG_CACHE_HOME", base)
+	if err := os.MkdirAll(filepath.Join(base, "kage"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(base, "kage", "attachments")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -395,12 +427,15 @@ func TestTightenAttachmentCacheBehindSymlink(t *testing.T) {
 }
 
 func TestTightenAttachmentCacheWithoutCache(t *testing.T) {
-	AttachmentsDir = filepath.Join(t.TempDir(), "never-created")
-	t.Cleanup(func() { AttachmentsDir = "" })
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root, err := defaultAttachmentRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := TightenAttachmentCache(); err != nil {
 		t.Fatalf("TightenAttachmentCache on a missing cache: %v", err)
 	}
-	if _, err := os.Stat(AttachmentsDir); !os.IsNotExist(err) {
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
 		t.Fatalf("missing cache was created (stat err %v)", err)
 	}
 }
