@@ -162,7 +162,7 @@ func (k *storeKeys) sealOptional(gen int64, v sql.NullString) (sql.NullString, e
 }
 
 // openOptional is sealOptional's reverse. A value of a row under gen that
-// its key doesn't open is in the clear: sealStoredInTheClear hasn't reached
+// its key doesn't open is in the clear: sealExtrasOnce hasn't reached
 // it.
 func (k *storeKeys) openOptional(gen int64, v sql.NullString) (sql.NullString, error) {
 	if v.String == "" || gen == 0 {
@@ -209,44 +209,62 @@ func sealTextForStore(k *storeKeys, body string, attachments []string, quote str
 	return sealed, storageKeyGate.RUnlock
 }
 
+// correctionTries bounds how often a correction is retried on a row resealed
+// under another key generation between reading it and writing it.
+const correctionTries = 5
+
 // correctMessageBody writes body as the corrected body of the message p
 // names, sealed under the key generation its row is under so that it stays
-// with its attachment URLs and quote. It returns how many rows it changed:
-// 0 for a message that isn't stored.
+// with its attachment URLs and quote. A row resealed meanwhile is read
+// again. It returns how many rows it changed: 0 for a message that isn't
+// stored.
 func correctMessageBody(ctx context.Context, k *storeKeys, db *storage.Queries, p storage.UpdateMessageBodyByIDParams, body string) (int64, error) {
 	storageKeyGate.RLock()
 	defer storageKeyGate.RUnlock()
-	gen, err := db.MessageKeyGenByID(ctx, storage.MessageKeyGenByIDParams{
-		AccountJid: p.AccountJid, IDAttr: p.IDAttr, RosterJid: p.RosterJid, Sent: p.Sent,
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
+	for range correctionTries {
+		gen, err := db.MessageKeyGenByID(ctx, storage.MessageKeyGenByIDParams{
+			AccountJid: p.AccountJid, IDAttr: p.IDAttr, RosterJid: p.RosterJid, Sent: p.Sent,
+		})
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, nil
+		}
+		if err != nil {
+			return 0, err
+		}
+		sealed, err := k.sealUnder(gen, body)
+		if err != nil {
+			return 0, err
+		}
+		p.Body, p.KeyGen = sql.NullString{String: sealed, Valid: true}, gen
+		n, err := db.UpdateMessageBodyByID(ctx, p)
+		if err != nil || n > 0 {
+			return n, err
+		}
 	}
-	if err != nil {
-		return 0, err
-	}
-	sealed, err := k.sealUnder(gen, body)
-	if err != nil {
-		return 0, err
-	}
-	p.Body, p.KeyGen = sql.NullString{String: sealed, Valid: true}, gen
-	return db.UpdateMessageBodyByID(ctx, p)
+	return 0, errResealedMeanwhile
 }
+
+var errResealedMeanwhile = errors.New("the message kept being resealed under another storage key")
 
 // updateMessageBodyByRowID is correctMessageBody for the row id.
 func updateMessageBodyByRowID(ctx context.Context, k *storeKeys, db *storage.Queries, id int64, body string) error {
 	storageKeyGate.RLock()
 	defer storageKeyGate.RUnlock()
-	gen, err := db.MessageKeyGenByRowID(ctx, id)
-	if err != nil {
-		return err
+	for range correctionTries {
+		gen, err := db.MessageKeyGenByRowID(ctx, id)
+		if err != nil {
+			return err
+		}
+		sealed, err := k.sealUnder(gen, body)
+		if err != nil {
+			return err
+		}
+		n, err := db.UpdateMessageBodyByRowID(ctx, storage.UpdateMessageBodyByRowIDParams{
+			ID: id, Body: sql.NullString{String: sealed, Valid: true}, KeyGen: gen,
+		})
+		if err != nil || n > 0 {
+			return err
+		}
 	}
-	sealed, err := k.sealUnder(gen, body)
-	if err != nil {
-		return err
-	}
-	_, err = db.UpdateMessageBodyByRowID(ctx, storage.UpdateMessageBodyByRowIDParams{
-		ID: id, Body: sql.NullString{String: sealed, Valid: true}, KeyGen: gen,
-	})
-	return err
+	return errResealedMeanwhile
 }

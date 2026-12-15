@@ -33,17 +33,23 @@ var errWrongStoragePassword = errors.New("the local storage password doesn't ope
 // openStorageKeys). With no password configured there are none, not an
 // error: text is then stored in the clear. A configured-but-failing
 // password_cmd, or a password that opens nothing stored, is a real error.
-// Sealing what is stored in the clear is not: a start that can't write gets
-// the keys and retries next time.
+// Bringing what is stored under the keys (resealStored) is not: a start that
+// can't write gets the keys and retries next time.
 func loadLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.Queries) (*storeKeys, error) {
-	keys, err := resolveStorageKeys(cfg, useKeyring, queries, true)
+	keys, err := openLocalKey(cfg, useKeyring, queries)
 	if err != nil {
 		return nil, err
 	}
-	if err := sealStoredInTheClear(context.Background(), queries, keys); err != nil {
-		slog.Warn("encrypting what is stored in the clear, retried at the next start", "err", err)
+	if err := resealStored(context.Background(), queries, keys); err != nil {
+		slog.Warn("resealing stored text, retried at the next start", "err", err)
 	}
 	return keys, nil
+}
+
+// openLocalKey is loadLocalKey leaving what is stored as it is, for the
+// daemon to reseal in the background (startStorageJob).
+func openLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.Queries) (*storeKeys, error) {
+	return resolveStorageKeys(cfg, useKeyring, queries, true)
 }
 
 // readLocalKey is loadLocalKey writing nothing to queries, for reading alone.

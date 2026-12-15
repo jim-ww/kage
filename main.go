@@ -418,21 +418,6 @@ const sealBatchSize = 100
 // in the clear beside a sealed one.
 const sealExtrasMigration = "seal-attachment-urls-and-quotes"
 
-// sealStoredInTheClear seals what is stored in the clear: messages stored
-// while there was no key (before a password was set, or at a start that
-// couldn't get it), and, once, the attachment URLs and quotes of messages and
-// queued sends whose body alone was sealed. Each batch commits on its own,
-// so a run cut short picks up where it stopped.
-func sealStoredInTheClear(ctx context.Context, queries *storage.Queries, keys *storeKeys) error {
-	if keys.targetGen() == 0 {
-		return nil
-	}
-	if err := sealPlaintextMessages(ctx, queries, keys); err != nil {
-		return err
-	}
-	return sealExtrasOnce(ctx, queries, keys)
-}
-
 // sealBatch runs fn in a transaction of its own, holding storageKeyGate for
 // reading (taken before the transaction, which holds the database's one
 // connection): the keys it seals under stay the stored ones until it commits.
@@ -440,48 +425,6 @@ func sealBatch(ctx context.Context, queries *storage.Queries, fn func(*storage.Q
 	storageKeyGate.RLock()
 	defer storageKeyGate.RUnlock()
 	return queries.InTx(ctx, fn)
-}
-
-// sealPlaintextMessages seals every message stored in the clear. A row
-// written since it was read is left as it is.
-func sealPlaintextMessages(ctx context.Context, queries *storage.Queries, keys *storeKeys) error {
-	var after, sealed int64
-	for {
-		var n int
-		err := sealBatch(ctx, queries, func(tx *storage.Queries) error {
-			rows, err := tx.ListMessageTextsUnderGenAfter(ctx, storage.ListMessageTextsUnderGenAfterParams{KeyGen: 0, AfterID: after, BatchSize: sealBatchSize})
-			if err != nil {
-				return err
-			}
-			n = len(rows)
-			for _, m := range rows {
-				text, err := keys.sealTextUnder(keys.targetGen(), storedText{body: m.Body, attachments: m.Ooburls, quote: m.Replyquotepreview})
-				if err != nil {
-					return err
-				}
-				written, err := tx.SetMessageTextIfUnchanged(ctx, storage.SetMessageTextIfUnchangedParams{
-					ID: m.ID, KeyGen: text.gen, OldKeyGen: 0, Body: text.body, OobUrls: text.attachments, ReplyQuotePreview: text.quote,
-					OldBody: m.Body, OldOobUrls: m.Ooburls, OldReplyQuotePreview: m.Replyquotepreview,
-				})
-				if err != nil {
-					return err
-				}
-				sealed += written
-				after = m.ID
-			}
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		if n < sealBatchSize {
-			break
-		}
-	}
-	if sealed > 0 {
-		slog.Info("encrypted messages stored in the clear", "count", sealed)
-	}
-	return nil
 }
 
 // sealExtrasOnce runs sealExtrasMigration unless it has run already, and

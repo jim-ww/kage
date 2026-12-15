@@ -93,11 +93,7 @@ func setStoragePassword(ctx context.Context, q *storage.Queries, keys *storeKeys
 		storageKeyGate.Lock()
 		keys.set(wrapped, firstGen)
 		storageKeyGate.Unlock()
-		go func() {
-			if err := sealStoredInTheClear(ctx, q, keys); err != nil {
-				slog.Warn("encrypting what is stored in the clear, retried at the next start", "err", err)
-			}
-		}()
+		startStorageJob(q, keys)
 	}
 	return nil
 }
