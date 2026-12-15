@@ -109,25 +109,26 @@ func dropStaleStorageKeys(ctx context.Context, q *storage.Queries) error {
 // encrypted, gets its first one. write false finds the keys alone, writing
 // nothing.
 func openStorageKeys(ctx context.Context, q *storage.Queries, password string, write bool) (*storeKeys, error) {
-	keys, err := unwrapStorageKeys(ctx, q, currentKeySlot, password)
+	keys, w, err := unwrapStorageKeys(ctx, q, currentKeySlot, password)
 	if err == nil {
 		// A pending slot left beside it is a change whose password was never
 		// saved; the next change replaces it.
-		return storageKeysAt(ctx, q, keys)
+		return storageKeysAt(ctx, q, keys, w)
 	}
 	noCurrent := errors.Is(err, sql.ErrNoRows)
 	if !noCurrent && !errors.Is(err, errWrongStoragePassword) {
 		return nil, err
 	}
 
-	keys, err = unwrapStorageKeys(ctx, q, pendingKeySlot, password)
+	keys, w, err = unwrapStorageKeys(ctx, q, pendingKeySlot, password)
 	if err == nil {
-		if write {
-			if err := promotePendingStorageKeys(ctx, q, keys); err != nil {
-				return nil, fmt.Errorf("finishing a password change: %w", err)
-			}
+		if !write {
+			// Not promoted: no key is added to the current slot.
+			w = wrappingKey{}
+		} else if err := promotePendingStorageKeys(ctx, q, keys); err != nil {
+			return nil, fmt.Errorf("finishing a password change: %w", err)
 		}
-		return storageKeysAt(ctx, q, keys)
+		return storageKeysAt(ctx, q, keys, w)
 	}
 	if !errors.Is(err, sql.ErrNoRows) && !errors.Is(err, errWrongStoragePassword) {
 		return nil, err
@@ -138,34 +139,36 @@ func openStorageKeys(ctx context.Context, q *storage.Queries, password string, w
 	return firstStorageKey(ctx, q, password, write)
 }
 
-// unwrapStorageKeys is slot's data keys, unwrapped with password: sql.ErrNoRows
-// for no such slot, errWrongStoragePassword if password doesn't open them.
-func unwrapStorageKeys(ctx context.Context, q *storage.Queries, slot, password string) (map[int64][]byte, error) {
+// unwrapStorageKeys is slot's data keys, unwrapped with password, and the
+// key they're wrapped under: sql.ErrNoRows for no such slot,
+// errWrongStoragePassword if password doesn't open them.
+func unwrapStorageKeys(ctx context.Context, q *storage.Queries, slot, password string) (map[int64][]byte, wrappingKey, error) {
 	salt, err := q.GetStorageKeySlotSalt(ctx, slot)
 	if err != nil {
-		return nil, err
+		return nil, wrappingKey{}, err
 	}
 	wrapped, err := q.ListStorageKeys(ctx, slot)
 	if err != nil {
-		return nil, fmt.Errorf("reading the %s storage keys: %w", slot, err)
+		return nil, wrappingKey{}, fmt.Errorf("reading the %s storage keys: %w", slot, err)
 	}
 	if len(wrapped) == 0 {
-		return nil, fmt.Errorf("the %s storage key slot holds no keys", slot)
+		return nil, wrappingKey{}, fmt.Errorf("the %s storage key slot holds no keys", slot)
 	}
-	wrapping := localstore.DeriveKey(password, salt)
+	w := wrappingKey{salt: salt, key: localstore.DeriveKey(password, salt)}
 	keys := make(map[int64][]byte, len(wrapped))
-	for _, w := range wrapped {
-		key, err := localstore.UnwrapKey(wrapping, w.Wrapped)
+	for _, k := range wrapped {
+		key, err := localstore.UnwrapKey(w.key, k.Wrapped)
 		if err != nil {
-			return nil, errWrongStoragePassword
+			return nil, wrappingKey{}, errWrongStoragePassword
 		}
-		keys[w.Keygen] = key
+		keys[k.Keygen] = key
 	}
-	return keys, nil
+	return keys, w, nil
 }
 
-// storageKeysAt is keys, sealing under the stored target generation.
-func storageKeysAt(ctx context.Context, q *storage.Queries, keys map[int64][]byte) (*storeKeys, error) {
+// storageKeysAt is keys, sealing under the stored target generation, with
+// the current slot's wrapping key w.
+func storageKeysAt(ctx context.Context, q *storage.Queries, keys map[int64][]byte, w wrappingKey) (*storeKeys, error) {
 	target := newestGen(keys)
 	st, err := q.GetStorageKeyState(ctx)
 	switch {
@@ -179,6 +182,7 @@ func storageKeysAt(ctx context.Context, q *storage.Queries, keys map[int64][]byt
 	}
 	k := newStoreKeys(nil)
 	k.set(keys, target)
+	k.setWrapping(w)
 	return k, nil
 }
 
@@ -256,9 +260,11 @@ func firstStorageKey(ctx context.Context, q *storage.Queries, password string, w
 	}
 
 	keys := map[int64][]byte{gen: key}
+	var w wrappingKey
 	if write {
 		err := q.InTx(ctx, func(tx *storage.Queries) error {
-			if err := wrapStorageKeys(ctx, tx, currentKeySlot, password, keys); err != nil {
+			var err error
+			if w, err = wrapStorageKeys(ctx, tx, currentKeySlot, password, keys); err != nil {
 				return err
 			}
 			if err := tx.SetStorageKeyState(ctx, storage.SetStorageKeyStateParams{Target: gen, LastGen: gen}); err != nil {
@@ -272,30 +278,37 @@ func firstStorageKey(ctx context.Context, q *storage.Queries, password string, w
 	}
 	k := newStoreKeys(nil)
 	k.set(keys, gen)
+	k.setWrapping(w)
 	return k, nil
 }
 
+// wrappingKey is what a slot's data keys are wrapped under: derived from the
+// password and the slot's salt.
+type wrappingKey struct {
+	salt, key []byte
+}
+
 // wrapStorageKeys stores keys in slot, wrapped under a key derived from
-// password and a new salt.
-func wrapStorageKeys(ctx context.Context, tx *storage.Queries, slot, password string, keys map[int64][]byte) error {
+// password and a new salt, which it is.
+func wrapStorageKeys(ctx context.Context, tx *storage.Queries, slot, password string, keys map[int64][]byte) (wrappingKey, error) {
 	salt, err := localstore.NewSalt()
 	if err != nil {
-		return err
+		return wrappingKey{}, err
 	}
 	if err := tx.CreateStorageKeySlot(ctx, storage.CreateStorageKeySlotParams{Slot: slot, Salt: salt}); err != nil {
-		return err
+		return wrappingKey{}, err
 	}
-	wrapping := localstore.DeriveKey(password, salt)
+	w := wrappingKey{salt: salt, key: localstore.DeriveKey(password, salt)}
 	for gen, key := range keys {
-		wrapped, err := localstore.WrapKey(wrapping, key)
+		wrapped, err := localstore.WrapKey(w.key, key)
 		if err != nil {
-			return err
+			return wrappingKey{}, err
 		}
 		if err := tx.AddStorageKey(ctx, storage.AddStorageKeyParams{Slot: slot, KeyGen: gen, Wrapped: wrapped}); err != nil {
-			return err
+			return wrappingKey{}, err
 		}
 	}
-	return nil
+	return w, nil
 }
 
 // legacyKeySamples is how many of the newest encrypted messages a key derived

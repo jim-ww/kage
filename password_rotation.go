@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -65,11 +66,14 @@ func setStoragePassword(ctx context.Context, q *storage.Queries, keys *storeKeys
 		wrapped = map[int64][]byte{gen: key}
 	}
 
+	var w wrappingKey
 	err := q.InTx(ctx, func(tx *storage.Queries) error {
 		if err := tx.DeleteStorageKeySlot(ctx, pendingKeySlot); err != nil {
 			return err
 		}
-		return wrapStorageKeys(ctx, tx, pendingKeySlot, password, wrapped)
+		var err error
+		w, err = wrapStorageKeys(ctx, tx, pendingKeySlot, password, wrapped)
+		return err
 	})
 	if err != nil {
 		return fmt.Errorf("storing the keys for the new password, nothing changed: %w", err)
@@ -82,9 +86,11 @@ func setStoragePassword(ctx context.Context, q *storage.Queries, keys *storeKeys
 	}
 	if err := promotePendingStorageKeys(ctx, q, wrapped); err != nil {
 		// The new password is saved: the next start opens the pending
-		// keys with it and promotes them.
+		// keys with it and promotes them. Until then no key is added.
 		slog.Warn("switching to the new storage password, finished at the next start", "err", err)
+		w = wrappingKey{}
 	}
+	keys.setWrapping(w)
 
 	if keys.targetGen() == 0 {
 		// A first password, or one set while turning encryption off:
@@ -213,12 +219,78 @@ func finishTurningOff(ctx context.Context, q *storage.Queries, keys *storeKeys, 
 		return tx.DeleteLocalKeySalt(ctx)
 	})
 	keys.set(nil, 0)
+	keys.setWrapping(wrappingKey{})
 	if err != nil {
 		// Nothing is under them: the next start without a password drops
 		// them (dropStaleStorageKeys).
 		slog.Warn("dropping the storage keys after turning encryption off", "err", err)
 	}
 	return nil
+}
+
+// rotateStorageKey has new text sealed under a new data key, added to the
+// current slot, and starts resealing what is stored under it in the
+// background (startStorageJob, save as for it); it is the new key's
+// generation. The old keys are dropped once nothing is under them. One
+// transaction adds the key and makes it the target: cut short, either
+// nothing changed or the next start reseals under it.
+func rotateStorageKey(ctx context.Context, q *storage.Queries, keys *storeKeys, save func(string) error) (int64, error) {
+	storageKeyAdmin.Lock()
+	defer storageKeyAdmin.Unlock()
+
+	all := keys.all()
+	switch {
+	case len(all) == 0:
+		return 0, errors.New("local storage encryption is off: there's no key to rotate")
+	case keys.targetGen() == 0:
+		return 0, errors.New("local storage encryption is being turned off")
+	}
+	w := keys.wrapping()
+	if w.key == nil {
+		return 0, errors.New("a storage password change is unfinished: restart kage first")
+	}
+	key, err := localstore.NewKey()
+	if err != nil {
+		return 0, err
+	}
+	wrapped, err := localstore.WrapKey(w.key, key)
+	if err != nil {
+		return 0, err
+	}
+
+	storageKeyGate.Lock()
+	defer storageKeyGate.Unlock()
+	var gen int64
+	err = q.InTx(ctx, func(tx *storage.Queries) error {
+		salt, err := tx.GetStorageKeySlotSalt(ctx, currentKeySlot)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(salt, w.salt) {
+			return errors.New("the storage keys changed since kage started: restart it")
+		}
+		st, err := tx.GetStorageKeyState(ctx)
+		if err != nil {
+			return err
+		}
+		gen = max(st.Lastgen, newestGen(all)) + 1
+		// What it holds was wrapped for a password never saved: the saved
+		// one opened the current slot.
+		if err := tx.DeleteStorageKeySlot(ctx, pendingKeySlot); err != nil {
+			return err
+		}
+		if err := tx.AddStorageKey(ctx, storage.AddStorageKeyParams{Slot: currentKeySlot, KeyGen: gen, Wrapped: wrapped}); err != nil {
+			return err
+		}
+		return tx.SetStorageKeyState(ctx, storage.SetStorageKeyStateParams{Target: gen, LastGen: gen})
+	})
+	if err != nil {
+		return 0, fmt.Errorf("rotating the storage key, nothing changed: %w", err)
+	}
+	all[gen] = key
+	keys.set(all, gen)
+	startStorageJob(q, keys, save)
+	return gen, nil
 }
 
 // storagePasswordSaver saves a storage password with persistStoragePassword.

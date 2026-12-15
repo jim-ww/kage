@@ -22,6 +22,7 @@ type storeKeys struct {
 	mu     sync.RWMutex
 	keys   map[int64][]byte
 	target int64
+	wrap   wrappingKey // the current slot's, for adding a key to it; none if unknown
 }
 
 // newStoreKeys holds key as generation 1, the one new text is sealed under;
@@ -53,6 +54,21 @@ func (k *storeKeys) set(keys map[int64][]byte, target int64) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.keys, k.target = keys, target
+}
+
+// setWrapping records w as what the current slot's keys are wrapped under.
+func (k *storeKeys) setWrapping(w wrappingKey) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.wrap = w
+}
+
+// wrapping is what the current slot's keys are wrapped under; a nil key if
+// unknown.
+func (k *storeKeys) wrapping() wrappingKey {
+	k.mu.RLock()
+	defer k.mu.RUnlock()
+	return k.wrap
 }
 
 // key is generation gen's key, nil if there's none.

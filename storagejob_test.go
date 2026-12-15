@@ -20,7 +20,7 @@ func twoKeyStore(t *testing.T) (*sql.DB, *storage.Queries, *storeKeys) {
 	db, q := openTestDB(t)
 	ctx := context.Background()
 	err := q.InTx(ctx, func(tx *storage.Queries) error {
-		if err := wrapStorageKeys(ctx, tx, currentKeySlot, "pw", map[int64][]byte{1: newTestKey(1), 2: newTestKey(2)}); err != nil {
+		if _, err := wrapStorageKeys(ctx, tx, currentKeySlot, "pw", map[int64][]byte{1: newTestKey(1), 2: newTestKey(2)}); err != nil {
 			return err
 		}
 		return tx.SetStorageKeyState(ctx, storage.SetStorageKeyStateParams{Target: 1, LastGen: 2})
@@ -301,4 +301,162 @@ func TestResealingLeavesWhatDoesNotOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertAllUnder(t, db, keys, 2, nil)
+}
+
+func rotate(t *testing.T, q *storage.Queries, keys *storeKeys) int64 {
+	t.Helper()
+	gen, err := rotateStorageKey(context.Background(), q, keys, noSave)
+	if err != nil {
+		t.Fatalf("rotateStorageKey: %v", err)
+	}
+	waitForStorageJob()
+	return gen
+}
+
+func TestRotatingTheStorageKey(t *testing.T) {
+	db, q, keys := twoKeyStore(t)
+	storeNumberedMessages(t, q, keys, 2*sealBatchSize+7)
+	storeTestQueuedAndDraft(t, q, keys)
+
+	if gen := rotate(t, q, keys); gen != 3 {
+		t.Fatalf("rotated to generation %d, want 3, one never used", gen)
+	}
+	assertAllUnder(t, db, keys, 3, nil)
+	if gens := storedGens(t, db); len(gens) != 1 || gens[0] != 3 {
+		t.Fatalf("stored keys %v, want 3 alone", gens)
+	}
+	reopened, err := openLocalKey(config.StorageConfig{Password: "pw"}, false, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertAllUnder(t, db, reopened, 3, nil)
+	if gen := rotate(t, q, reopened); gen != 4 {
+		t.Fatalf("rotated again to generation %d, want 4", gen)
+	}
+	assertAllUnder(t, db, reopened, 4, nil)
+}
+
+// Messages stored and corrected while rotating end up under the new key,
+// each with what was last written.
+func TestRotatingTheStorageKeyAlongsideNewAndCorrectedMessages(t *testing.T) {
+	db, q, keys := twoKeyStore(t)
+	storeNumberedMessages(t, q, keys, 3*sealBatchSize)
+	storeTestQueuedAndDraft(t, q, keys)
+
+	ctx := context.Background()
+	corrected := map[int64]string{}
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for i := range 3 * sealBatchSize {
+			id := int64(i + 1)
+			if i%3 == 0 {
+				body := fmt.Sprint("corrected ", id)
+				if err := updateMessageBodyByRowID(ctx, keys, q, id, body); err != nil {
+					t.Errorf("correcting %d: %v", id, err)
+					return
+				}
+				corrected[id] = body
+			}
+			if i%10 == 0 {
+				storeNumberedMessages(t, q, keys, 1)
+			}
+		}
+	})
+	rotate(t, q, keys)
+	wg.Wait()
+	// What was written after the job's last pass is under the new key
+	// already.
+	assertAllUnder(t, db, keys, 3, corrected)
+}
+
+func TestRotatingTheStorageKeyCutShortChangesNothing(t *testing.T) {
+	db, q, keys := twoKeyStore(t)
+	storeNumberedMessages(t, q, keys, 5)
+	storeTestQueuedAndDraft(t, q, keys)
+	if _, err := db.Exec(`CREATE TRIGGER killed BEFORE UPDATE ON storageKeyState
+		BEGIN SELECT RAISE(ABORT, 'killed'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rotateStorageKey(context.Background(), q, keys, noSave); err == nil || !strings.Contains(err.Error(), "killed") {
+		t.Fatalf("rotateStorageKey = %v, want it cut short", err)
+	}
+	if gens := storedGens(t, db); len(gens) != 2 || keys.targetGen() != 1 || keys.key(3) != nil {
+		t.Fatalf("stored keys %v, sealing under %d: changed by a rotation cut short", gens, keys.targetGen())
+	}
+	assertAllUnder(t, db, keys, 1, nil)
+}
+
+// A start after a rotation whose resealing was cut short finishes it.
+func TestRotatingTheStorageKeyResumesAtTheNextStart(t *testing.T) {
+	db, q, keys := twoKeyStore(t)
+	storeNumberedMessages(t, q, keys, 2*sealBatchSize+7)
+	storeTestQueuedAndDraft(t, q, keys)
+	if _, err := db.Exec(fmt.Sprintf(`CREATE TRIGGER killed BEFORE UPDATE ON messages WHEN old.id = %d
+		BEGIN SELECT RAISE(ABORT, 'killed'); END`, sealBatchSize+50)); err != nil {
+		t.Fatal(err)
+	}
+	rotate(t, q, keys)
+	var left int
+	if err := db.QueryRow("SELECT count(*) FROM messages WHERE keyGen = 1").Scan(&left); err != nil || left == 0 {
+		t.Fatalf("%d messages left under the old key, %v; want the run cut short", left, err)
+	}
+
+	if _, err := db.Exec("DROP TRIGGER killed"); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := loadLocalKey(config.StorageConfig{Password: "pw"}, false, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertAllUnder(t, db, reopened, 3, nil)
+	if gens := storedGens(t, db); len(gens) != 1 || gens[0] != 3 {
+		t.Fatalf("stored keys %v, want 3 alone", gens)
+	}
+}
+
+func TestRotatingTheStorageKeyAfterAPasswordChange(t *testing.T) {
+	db, q, keys := twoKeyStore(t)
+	storeNumberedMessages(t, q, keys, 5)
+	storeTestQueuedAndDraft(t, q, keys)
+	if err := setStoragePassword(context.Background(), q, keys, "new", noSave); err != nil {
+		t.Fatal(err)
+	}
+	rotate(t, q, keys)
+	reopened, err := openLocalKey(config.StorageConfig{Password: "new"}, false, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertAllUnder(t, db, reopened, 3, nil)
+}
+
+// A pending slot left by a change killed before its password was saved is
+// for a password nothing reads: rotating drops it.
+func TestRotatingTheStorageKeyDropsAnUnsavedPasswordsKeys(t *testing.T) {
+	db, q, keys := twoKeyStore(t)
+	storeNumberedMessages(t, q, keys, 5)
+	storeTestQueuedAndDraft(t, q, keys)
+	killedDuring(t, func() error {
+		return setStoragePassword(context.Background(), q, keys, "unsaved", killedBeforeSaving)
+	})
+	rotate(t, q, keys)
+	if n := keySlots(t, db); n != 1 {
+		t.Fatalf("%d key slots, want the current one alone", n)
+	}
+	assertAllUnder(t, db, keys, 3, nil)
+	if _, err := openLocalKey(config.StorageConfig{Password: "pw"}, false, q); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRotatingTheStorageKeyRefused(t *testing.T) {
+	_, q := openTestDB(t)
+	if _, err := rotateStorageKey(context.Background(), q, newStoreKeys(nil), noSave); err == nil {
+		t.Fatal("rotated with encryption off")
+	}
+
+	_, q, keys := twoKeyStore(t)
+	keys.setWrapping(wrappingKey{})
+	if _, err := rotateStorageKey(context.Background(), q, keys, noSave); err == nil {
+		t.Fatal("rotated without knowing what the current slot is wrapped under")
+	}
 }
