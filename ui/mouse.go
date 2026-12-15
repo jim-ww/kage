@@ -649,16 +649,11 @@ func (m Model) handleLeftClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 		for i, mm := range msgs {
-			target := messageIndexByID(msgs, mm.ReplyToID)
-			if target >= 0 && m.zone.Get(zoneMessageReply(i)).InBounds(msg) {
+			if mm.ReplyToID != "" && m.zone.Get(zoneMessageReply(i)).InBounds(msg) {
 				m.notifyTypingStopped()
 				m.lastClickedMsgIdx = -1
 				m.lastClickTime = time.Time{}
-				m.selectedMsg = target
-				m.flashMsgIdx = target
-				m.flashGen++
-				m.refreshViewportFullScrollTo(target)
-				return m, flashTimer(m.flashGen)
+				return m, m.goToReplied(mm.ReplyToID)
 			}
 		}
 		if i, ok := m.messageIndexAtMouse(msg); ok {

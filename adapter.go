@@ -257,6 +257,10 @@ func (a *adapter) LoadHistoryWindow(accountIdx int, to string, anchor *ui.Histor
 		return ui.HistoryWindowMsg{}, err
 	}
 	ctx := context.Background()
+	anchor, err = resolveIDAnchor(ctx, sess, to, anchor)
+	if err != nil {
+		return ui.HistoryWindowMsg{}, err
+	}
 	anchor = resolveIndexAnchor(ctx, sess, to, anchor)
 	msgs, hasOlder, hasNewer := loadHistoryWindow(ctx, sess, to, sess.rosterName(to), anchor, historyPageSize)
 	var first *ui.Message

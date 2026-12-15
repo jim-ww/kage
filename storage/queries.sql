@@ -399,6 +399,18 @@ ORDER BY delay ASC, id ASC
 LIMIT 1 OFFSET sqlc.arg(idx);
 
 
+-- GetMessageCursorByIDAttr is the (delay, id) of a chat's message with
+-- idAttr, the newest if more than one has it.
+-- name: GetMessageCursorByIDAttr :one
+SELECT delay, id
+FROM messages
+WHERE accountJID = sqlc.arg(account_jid)
+	AND rosterJID = sqlc.arg(roster_jid)
+	AND idAttr = sqlc.arg(id_attr)
+ORDER BY id DESC
+LIMIT 1;
+
+
 -- ListMessageQuarterHours returns the distinct 15-minute slots (delay/900)
 -- a chat has messages in: coarse enough to stay small, fine enough that
 -- the TUI can bucket them into local days under any UTC offset.

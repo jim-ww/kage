@@ -664,6 +664,49 @@ func lastOwnMessageIdx(msgs []Message) int {
 	return -1
 }
 
+// actionGoToReplied selects the message the selected one replies to.
+func (m *Model) actionGoToReplied() tea.Cmd {
+	msgs := m.currentMessages()
+	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
+		return nil
+	}
+	return m.goToReplied(msgs[m.selectedMsg].ReplyToID)
+}
+
+// goToReplied selects and flashes the open chat's message with id, first
+// loading a history window around it if it isn't loaded.
+func (m *Model) goToReplied(id string) tea.Cmd {
+	if id == "" {
+		return nil
+	}
+	if target := messageIndexByID(m.currentMessages(), id); target >= 0 {
+		return m.flashMessage(target)
+	}
+	chat, ok := m.currentChat()
+	chatIdx := m.currentChatIndex()
+	if !ok || chatIdx < 0 {
+		return nil
+	}
+	cmd := m.daemon.LoadHistoryWindow(m.currentAccount, chat.Address, &HistoryAnchor{ID: id})
+	if cmd == nil {
+		return nil // see markHistoryWindowLoading
+	}
+	m.markHistoryWindowLoading(chatIdx, id)
+	m.pendingDateJump, m.pendingScrollJump = nil, nil
+	m.pendingReplyJump = id
+	return cmd
+}
+
+// flashMessage selects the message at idx, scrolls to it and briefly
+// highlights it.
+func (m *Model) flashMessage(idx int) tea.Cmd {
+	m.selectedMsg = idx
+	m.flashMsgIdx = idx
+	m.flashGen++
+	m.refreshViewportFullScrollTo(idx)
+	return flashTimer(m.flashGen)
+}
+
 func (m *Model) actionReplyMessage() tea.Cmd {
 	if m.currentChatIndex() < 0 {
 		return nil

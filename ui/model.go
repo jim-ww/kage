@@ -233,6 +233,11 @@ type Model struct {
 	// message.
 	pendingDateJump *dateJump
 
+	// pendingReplyJump is the ID of the replied-to message goToReplied is
+	// loading a history window around; the HistoryWindowMsg answering it
+	// flashes it.
+	pendingReplyJump string
+
 	// typingActiveTo is the chat we're "composing" to, or "paused" in when
 	// typingPaused, if any. typingGen counts keystrokes, see
 	// typingPauseMsg.

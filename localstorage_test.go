@@ -391,6 +391,18 @@ func TestLoadHistoryWindow(t *testing.T) {
 		}
 	})
 
+	t.Run("an anchor by ID is that message's", func(t *testing.T) {
+		anchor, err := resolveIDAnchor(ctx, s, chatAddr, &ui.HistoryAnchor{ID: "m1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _, _ := loadHistoryWindow(ctx, s, chatAddr, chatAddr, anchor, 4)
+		wantIDs(t, got, "m0", "m1", "m2")
+		if _, err := resolveIDAnchor(ctx, s, chatAddr, &ui.HistoryAnchor{ID: "gone"}); !errors.Is(err, errMessageNotStored) {
+			t.Fatalf("anchor by an unknown ID: err = %v, want errMessageNotStored", err)
+		}
+	})
+
 	t.Run("counts the whole history and what is before the window", func(t *testing.T) {
 		got, _, _ := loadHistoryWindow(ctx, s, chatAddr, chatAddr, nil, 2)
 		if total, older := countHistory(ctx, s, chatAddr, &got[0]); total != 5 || older != 3 {

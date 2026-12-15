@@ -686,6 +686,15 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 				m.landOnDate(newMessages, j.day)
 				return m, nil, true
 			}
+			if anchorID != "" && anchorID == m.pendingReplyJump {
+				m.pendingReplyJump = ""
+				if idx := messageIndexByID(newMessages, anchorID); idx >= 0 {
+					m.flashMsgIdx = idx
+					m.flashGen++
+					m.refreshViewportFullScrollToCentered(idx)
+					return m, flashTimer(m.flashGen), true
+				}
+			}
 			if anchorID == "" && !msg.HasNewer {
 				// The latest window, as jump-to-latest asks for: its end.
 				m.refreshViewport()

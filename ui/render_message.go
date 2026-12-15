@@ -365,9 +365,10 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 		reply := m.replyHeaderFragment(replyIdx, allMsgs, totalWidth-prefixWidth)
 		headerLine += m.zone.Mark(zoneMessageReply(msgIdx), reply)
 	case msg.ReplyToID != "" && msg.QuotedPreview != "":
-		// Target not loaded: the stored quote, not clickable.
+		// Target not loaded: the stored quote; a click loads it.
 		hasReply = true
-		headerLine += m.replyHeaderFragmentFallback(msg.QuotedAuthor, msg.QuotedPreview, totalWidth-prefixWidth)
+		reply := m.replyHeaderFragmentFallback(msg.QuotedAuthor, msg.QuotedPreview, totalWidth-prefixWidth)
+		headerLine += m.zone.Mark(zoneMessageReply(msgIdx), reply)
 	}
 
 	var bodyContent string

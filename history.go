@@ -3,6 +3,8 @@ package main
 import (
 	"cmp"
 	"context"
+	"database/sql"
+	"errors"
 	"log/slog"
 	"math"
 	"slices"
@@ -160,7 +162,7 @@ var historyPageSize = 200
 // StoreID; a day's start has a Delay and StoreID 0) into
 // that message's cursor; nil, the newest window, past the end.
 func resolveIndexAnchor(ctx context.Context, s *accountSession, chatAddr string, anchor *ui.HistoryAnchor) *ui.HistoryAnchor {
-	if anchor == nil || anchor.StoreID != 0 || anchor.Delay != 0 {
+	if anchor == nil || anchor.StoreID != 0 || anchor.Delay != 0 || anchor.ID != "" {
 		return anchor
 	}
 	cur, err := s.db.GetMessageCursorByRosterIndex(ctx, storage.GetMessageCursorByRosterIndexParams{
@@ -170,6 +172,27 @@ func resolveIndexAnchor(ctx context.Context, s *accountSession, chatAddr string,
 		return nil
 	}
 	return &ui.HistoryAnchor{Delay: cur.Delay, StoreID: cur.ID}
+}
+
+// errMessageNotStored is a window asked around a message ID storage
+// doesn't have.
+var errMessageNotStored = errors.New("that message isn't stored")
+
+// resolveIDAnchor turns an anchor by ID into that message's cursor.
+func resolveIDAnchor(ctx context.Context, s *accountSession, chatAddr string, anchor *ui.HistoryAnchor) (*ui.HistoryAnchor, error) {
+	if anchor == nil || anchor.ID == "" {
+		return anchor, nil
+	}
+	cur, err := s.db.GetMessageCursorByIDAttr(ctx, storage.GetMessageCursorByIDAttrParams{
+		AccountJid: s.account.JID, RosterJid: nullString(chatAddr), IDAttr: nullString(anchor.ID),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errMessageNotStored
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &ui.HistoryAnchor{Delay: cur.Delay, StoreID: cur.ID}, nil
 }
 
 // anchorStoreID is anchor's StoreID, 0 for none.

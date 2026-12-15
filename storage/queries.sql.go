@@ -872,6 +872,36 @@ func (q *Queries) GetLocalKeySalt(ctx context.Context) ([]byte, error) {
 	return salt, err
 }
 
+const getMessageCursorByIDAttr = `-- name: GetMessageCursorByIDAttr :one
+SELECT delay, id
+FROM messages
+WHERE accountJID = ?1
+	AND rosterJID = ?2
+	AND idAttr = ?3
+ORDER BY id DESC
+LIMIT 1
+`
+
+type GetMessageCursorByIDAttrParams struct {
+	AccountJid string         `db:"account_jid"`
+	RosterJid  sql.NullString `db:"roster_jid"`
+	IDAttr     sql.NullString `db:"id_attr"`
+}
+
+type GetMessageCursorByIDAttrRow struct {
+	Delay int64 `db:"delay"`
+	ID    int64 `db:"id"`
+}
+
+// GetMessageCursorByIDAttr is the (delay, id) of a chat's message with
+// idAttr, the newest if more than one has it.
+func (q *Queries) GetMessageCursorByIDAttr(ctx context.Context, arg GetMessageCursorByIDAttrParams) (GetMessageCursorByIDAttrRow, error) {
+	row := q.db.QueryRowContext(ctx, getMessageCursorByIDAttr, arg.AccountJid, arg.RosterJid, arg.IDAttr)
+	var i GetMessageCursorByIDAttrRow
+	err := row.Scan(&i.Delay, &i.ID)
+	return i, err
+}
+
 const getMessageCursorByRosterIndex = `-- name: GetMessageCursorByRosterIndex :one
 SELECT delay, id
 FROM messages

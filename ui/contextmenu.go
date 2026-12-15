@@ -153,6 +153,9 @@ func (m *Model) messageContextMenuItems(idx int) []contextMenuItem {
 		items = append(items, contextMenuItem{label: "Show preview", run: (*Model).actionPreviewMessage})
 	}
 	items = append(items, contextMenuItem{label: "Reply", run: (*Model).actionReplyMessage})
+	if msgs[idx].ReplyToID != "" {
+		items = append(items, contextMenuItem{label: "Go to replied message", run: (*Model).actionGoToReplied})
+	}
 	if m.canEdit(msgs) {
 		items = append(items, contextMenuItem{label: "Edit", run: (*Model).actionEditMessage})
 	}
