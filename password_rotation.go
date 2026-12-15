@@ -51,7 +51,7 @@ func (a *adapter) ChangeStoragePassword(newPassword string) error {
 	save := func() (func() error, error) {
 		return persistStoragePassword(a.cfgPath, a.useKeyring, newPassword)
 	}
-	if err := rotateStorageKey(ctx, a.db, a.queries, a.localKey, newKey, newSalt, save); err != nil {
+	if err := rotateStorageKey(ctx, a.db, a.queries, a.keys.key(1), newKey, newSalt, save); err != nil {
 		storageKeyGate.Unlock()
 		return err
 	}
@@ -83,12 +83,13 @@ func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries,
 	defer tx.Rollback() //nolint:errcheck // no-op once Commit has succeeded
 
 	qtx := queries.WithTx(tx)
-	reseal := func(sealed string) (string, error) {
-		pt, err := localstore.Open(oldKey, sealed)
-		if err != nil || newKey == nil {
-			return pt, err
+	from, to := newStoreKeys(oldKey), newStoreKeys(newKey)
+	reseal := func(t storedText) (storedText, error) {
+		open, err := from.openText(t)
+		if err != nil {
+			return t, err
 		}
-		return localstore.Seal(newKey, pt)
+		return to.sealTextUnder(to.targetGen(), open)
 	}
 
 	msgs, err := qtx.ListEncryptedMessageTexts(ctx)
@@ -96,8 +97,7 @@ func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries,
 		return fmt.Errorf("listing encrypted messages: %w", err)
 	}
 	for _, m := range msgs {
-		text := storedText{body: m.Body, attachments: m.Ooburls, quote: m.Replyquotepreview, encrypted: true}
-		text, err := text.resealed(oldKey, newKey)
+		text, err := reseal(storedText{body: m.Body, attachments: m.Ooburls, quote: m.Replyquotepreview, gen: m.Keygen})
 		if err != nil {
 			return fmt.Errorf("re-encrypting message %d: %w", m.ID, err)
 		}
@@ -106,7 +106,7 @@ func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries,
 			Body:              text.body,
 			OobUrls:           text.attachments,
 			ReplyQuotePreview: text.quote,
-			Encrypted:         text.encrypted,
+			KeyGen:            text.gen,
 		}); err != nil {
 			return fmt.Errorf("saving re-encrypted message %d: %w", m.ID, err)
 		}
@@ -117,15 +117,15 @@ func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries,
 		return fmt.Errorf("listing encrypted drafts: %w", err)
 	}
 	for _, d := range drafts {
-		body, err := reseal(d.Body)
+		text, err := reseal(storedText{body: sql.NullString{String: d.Body, Valid: true}, gen: d.Keygen})
 		if err != nil {
 			return fmt.Errorf("re-encrypting the draft for %s: %w", d.Rosterjid, err)
 		}
 		if err := qtx.SetChatDraft(ctx, storage.SetChatDraftParams{
 			AccountJid: d.Accountjid,
 			RosterJid:  d.Rosterjid,
-			Body:       body,
-			Encrypted:  newKey != nil,
+			Body:       text.body.String,
+			KeyGen:     text.gen,
 		}); err != nil {
 			return fmt.Errorf("saving the re-encrypted draft for %s: %w", d.Rosterjid, err)
 		}
@@ -136,8 +136,7 @@ func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries,
 		return fmt.Errorf("listing encrypted queued messages: %w", err)
 	}
 	for _, q := range queued {
-		text := storedText{body: sql.NullString{String: q.Body, Valid: true}, attachments: q.Ooburls, quote: q.Quotedbody, encrypted: true}
-		text, err := text.resealed(oldKey, newKey)
+		text, err := reseal(storedText{body: sql.NullString{String: q.Body, Valid: true}, attachments: q.Ooburls, quote: q.Quotedbody, gen: q.Keygen})
 		if err != nil {
 			return fmt.Errorf("re-encrypting queued message %d: %w", q.ID, err)
 		}
@@ -146,7 +145,7 @@ func rotateStorageKey(ctx context.Context, db *sql.DB, queries *storage.Queries,
 			Body:       text.body.String,
 			OobUrls:    text.attachments,
 			QuotedBody: text.quote,
-			Encrypted:  text.encrypted,
+			KeyGen:     text.gen,
 		}); err != nil {
 			return fmt.Errorf("saving re-encrypted queued message %d: %w", q.ID, err)
 		}

@@ -147,6 +147,7 @@ type exportFile struct {
 // they couldn't be decrypted (see openBody), not messages excluded by
 // a filter.
 func buildExport(ctx context.Context, queries *storage.Queries, localKey []byte, accounts, jids []string) (exportFile, int, error) {
+	keys := newStoreKeys(localKey)
 	wantAccount := make(map[string]bool, len(accounts))
 	for _, a := range accounts {
 		wantAccount[bareJID(a)] = true
@@ -183,7 +184,7 @@ func buildExport(ctx context.Context, queries *storage.Queries, localKey []byte,
 		if len(wantJID) > 0 && !wantJID[bareJID(r.Rosterjid.String)] {
 			continue
 		}
-		text, err := storedText{body: r.Body, attachments: r.Ooburls, encrypted: r.Encrypted}.opened(localKey)
+		text, err := keys.openText(storedText{body: r.Body, attachments: r.Ooburls, gen: r.Keygen})
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "warning: skipping message %s/%s (undecryptable): %v\n", r.Accountjid, r.Idattr.String, err)
 			skipped++
@@ -293,6 +294,7 @@ func runImport(cfgPath, inPath string, accountMap map[string]string) error {
 		return err
 	}
 	defer closeDB()
+	keys := newStoreKeys(localKey)
 
 	ctx := context.Background()
 	imported, skipped := 0, 0
@@ -326,7 +328,7 @@ func runImport(cfgPath, inPath string, accountMap map[string]string) error {
 		if exists {
 			skipped++
 		} else {
-			text, stored := sealTextForStore(localKey, m.Body, m.OOBURLs, "")
+			text, stored := sealTextForStore(keys, m.Body, m.OOBURLs, "")
 			_, err := queries.InsertMessage(ctx, storage.InsertMessageParams{
 				AccountJid:    m.AccountJID,
 				Sent:          m.Sent,
@@ -334,7 +336,7 @@ func runImport(cfgPath, inPath string, accountMap map[string]string) error {
 				FromAttr:      nullString(m.From),
 				IDAttr:        nullString(m.ID),
 				Body:          text.body,
-				Encrypted:     text.encrypted,
+				KeyGen:        text.gen,
 				E2eEncrypted:  m.E2EEncrypted,
 				E2eeMethod:    nullString(m.E2EEMethod),
 				StanzaType:    m.StanzaType,

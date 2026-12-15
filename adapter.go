@@ -45,7 +45,7 @@ type adapter struct {
 	srv         *ipc.Server
 	db          *sql.DB // raw handle alongside queries, needed for the transaction ChangeStoragePassword runs
 	queries     *storage.Queries
-	localKey    []byte
+	keys        *storeKeys
 	useGPG      bool
 	useKeyring  bool
 
@@ -129,7 +129,7 @@ func (a *adapter) AddAccount(jid, password, gpgKeyID string, register bool) (ui.
 	}
 
 	ctx := context.Background()
-	sess, uiAcct, err := connectAccount(ctx, acct, a.queries, a.localKey, a.useGPG, a.useKeyring)
+	sess, uiAcct, err := connectAccount(ctx, acct, a.queries, a.keys, a.useGPG, a.useKeyring)
 	if err != nil {
 		// Not added: left in config.toml, retrying (with the right password,
 		// say) would be refused as a duplicate, and the next start would
@@ -303,7 +303,7 @@ func (a *adapter) ChatFiles(accountIdx int, to string) (ui.ChatFilesMsg, error) 
 	}
 	files := make([]ui.Message, 0, len(rows))
 	for _, row := range rows {
-		urls, err := openOptional(sess.localKey, row.Ooburls, row.Encrypted)
+		urls, err := sess.keys.openOptional(row.Keygen, row.Ooburls)
 		if err != nil {
 			slog.Warn("decrypting attachment urls", "chat", to, "err", err)
 			continue
@@ -447,12 +447,12 @@ func (a *adapter) SaveDraft(accountJID, chatAddress, text string) error {
 			RosterJid:  chatAddress,
 		})
 	} else {
-		body, encrypted, stored := sealForStore(a.localKey, text)
+		body, gen, stored := sealForStore(a.keys, text)
 		err = a.queries.SetChatDraft(context.Background(), storage.SetChatDraftParams{
 			AccountJid: accountJID,
 			RosterJid:  chatAddress,
 			Body:       body,
-			Encrypted:  encrypted,
+			KeyGen:     gen,
 		})
 		stored()
 	}
@@ -472,7 +472,7 @@ func (a *adapter) draftUnreadable(accountJID, chatAddress string) bool {
 	}
 	for _, r := range rows {
 		if r.Rosterjid == chatAddress {
-			_, err := openBody(a.localKey, r.Body, r.Encrypted)
+			_, err := a.keys.open(r.Keygen, r.Body)
 			return err != nil
 		}
 	}
@@ -1382,19 +1382,15 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 	if opts.ReplaceID != "" {
 		// A correction amends the original message in place; it isn't a new
 		// row in history.
-		sealedBody, encrypted, stored := encryptForStorage(s, body)
-		_, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
+		_, err := correctMessageBody(ctx, s.keys, s.db, storage.UpdateMessageBodyByIDParams{
 			AccountJid:   s.account.JID,
-			Body:         sealedBody,
-			Encrypted:    encrypted,
 			E2eEncrypted: e2eEncrypted,
 			E2eeMethod:   nullString(e2eeMethod),
 			Edited:       true,
 			IDAttr:       nullString(opts.ReplaceID),
 			RosterJid:    nullString(to),
 			Sent:         true,
-		})
-		stored()
+		}, body)
 		if err != nil {
 			slog.Warn("persisting correction", "err", err)
 		}
@@ -1442,7 +1438,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		stanzaType = "groupchat"
 	}
 	sentAt := s.now()
-	text, stored := sealTextForStore(s.localKey, body, opts.OOBURLs, quotedPreview)
+	text, stored := sealTextForStore(s.keys, body, opts.OOBURLs, quotedPreview)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              true,
@@ -1450,7 +1446,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		ToAttr:            nullString(to),
 		IDAttr:            nullString(id),
 		Body:              text.body,
-		Encrypted:         text.encrypted,
+		KeyGen:            text.gen,
 		E2eEncrypted:      e2eEncrypted,
 		E2eeMethod:        nullString(e2eeMethod),
 		StanzaType:        stanzaType,

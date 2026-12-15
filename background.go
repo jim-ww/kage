@@ -364,6 +364,7 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 		return
 	}
 	slog.Debug("background: local key derived", "elapsed", time.Since(start))
+	keys := newStoreKeys(localKey)
 
 	srv := ipc.NewServer()
 	a := &adapter{
@@ -372,7 +373,7 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 		cfgPath:     cfg.Path,
 		db:          dbConn,
 		queries:     queries,
-		localKey:    localKey,
+		keys:        keys,
 		useGPG:      !cfg.GPGDisabled,
 		useKeyring:  !cfg.KeyringDisabled,
 		srv:         srv,
@@ -417,7 +418,7 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 
 	go pruneAvatarCache(ctx, queries, cfg.Accounts)
 	for i, acct := range cfg.Accounts {
-		go connectAndSuperviseAccount(ctx, srv, a, i, acct, queries, localKey)
+		go connectAndSuperviseAccount(ctx, srv, a, i, acct, queries, keys)
 	}
 }
 

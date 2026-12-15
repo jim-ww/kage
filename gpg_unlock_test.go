@@ -9,7 +9,6 @@ import (
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/gpg"
-	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/xmpp"
 )
 
@@ -48,8 +47,8 @@ func TestRetryGPGDecrypt(t *testing.T) {
 		return xmpp.EnvelopeContent{Body: "hello"}, nil
 	}
 	updated := map[int64]string{}
-	update := func(_ context.Context, p storage.UpdateMessageBodyByRowIDParams) error {
-		updated[p.ID] = p.Body.String
+	update := func(_ context.Context, storeID int64, body string) error {
+		updated[storeID] = body
 		return nil
 	}
 	err := retryGPGDecrypt(context.Background(), nil, 0, s, read, update)

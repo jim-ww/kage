@@ -52,7 +52,7 @@ func TestExportReadsLinksNotYetSealed(t *testing.T) {
 	}
 	const link = "https://upload.example.com/f/cat.jpg"
 	if _, err := q.InsertMessage(context.Background(), storage.InsertMessageParams{
-		AccountJid: "me@example.com", IDAttr: nullString("m1"), Body: nullString(body), Encrypted: true,
+		AccountJid: "me@example.com", IDAttr: nullString("m1"), Body: nullString(body), KeyGen: 1,
 		OobUrls: nullString(link), StanzaType: "chat", RosterJid: nullString("bob@example.com"),
 	}); err != nil {
 		t.Fatal(err)
@@ -92,11 +92,11 @@ func TestExportLeavesTheDatabaseAsItIs(t *testing.T) {
 		t.Fatalf("runExport: %v", err)
 	}
 
-	var encrypted bool
-	if err := db.QueryRow("SELECT encrypted FROM messages").Scan(&encrypted); err != nil {
+	var gen int64
+	if err := db.QueryRow("SELECT keyGen FROM messages").Scan(&gen); err != nil {
 		t.Fatal(err)
 	}
-	if encrypted {
+	if gen != 0 {
 		t.Error("export sealed the stored message")
 	}
 	if _, err := q.GetLocalKeySalt(ctx); !errors.Is(err, sql.ErrNoRows) {

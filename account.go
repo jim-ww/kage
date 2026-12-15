@@ -74,9 +74,9 @@ type accountSession struct {
 	peerDeviceSyncedAt map[string]time.Time
 	peerDeviceSyncMu   sync.Mutex
 
-	// localKey seals message bodies at rest (crypto/localstore); shared by
-	// every account.
-	localKey []byte
+	// keys seal private text at rest (crypto/localstore); shared by every
+	// account.
+	keys *storeKeys
 
 	roster atomic.Pointer[map[string]rosterEntry] // bare JID -> cached roster entry, for display and RenameContact
 
@@ -282,14 +282,14 @@ func (s *accountSession) markOutboxFailed(ctx context.Context, to, body string, 
 }
 
 func (s *accountSession) insertOutboxEntry(ctx context.Context, to, body string, opts ui.SendOptions, filePath string, failed bool, errText string) (storage.Outbox, error) {
-	text, stored := sealTextForStore(s.localKey, body, opts.OOBURLs, opts.QuotedBody)
+	text, stored := sealTextForStore(s.keys, body, opts.OOBURLs, opts.QuotedBody)
 	defer stored()
 	return s.db.InsertOutboxEntry(ctx, storage.InsertOutboxEntryParams{
 		AccountJid:       s.account.JID,
 		LocalID:          opts.LocalID,
 		ToAttr:           to,
 		Body:             text.body.String,
-		Encrypted:        text.encrypted,
+		KeyGen:           text.gen,
 		FilePath:         nullString(filePath),
 		ReplaceID:        nullString(opts.ReplaceID),
 		ReplyToID:        nullString(opts.ReplyToID),
@@ -308,7 +308,7 @@ func (s *accountSession) insertOutboxEntry(ctx context.Context, to, body string,
 // attachment in the outbox, by recipient, oldest first, to show at the end
 // of their chat. Reactions, retractions and corrections are skipped: they
 // change a message already shown.
-func pendingOutboxMessagesByPeer(ctx context.Context, queries *storage.Queries, acct config.Account, localKey []byte) (map[string][]ui.Message, error) {
+func pendingOutboxMessagesByPeer(ctx context.Context, queries *storage.Queries, acct config.Account, k *storeKeys) (map[string][]ui.Message, error) {
 	rows, err := queries.ListOutboxByAccount(ctx, acct.JID)
 	if err != nil {
 		return nil, err
@@ -318,7 +318,7 @@ func pendingOutboxMessagesByPeer(ctx context.Context, queries *storage.Queries, 
 		if r.Replaceid.Valid || r.Retractid.Valid || r.Reactiontargetid.Valid {
 			continue
 		}
-		byPeer[r.Toattr] = append(byPeer[r.Toattr], outboxRowToMessage(r, localKey))
+		byPeer[r.Toattr] = append(byPeer[r.Toattr], outboxRowToMessage(r, k))
 	}
 	return byPeer, nil
 }
@@ -332,7 +332,7 @@ func (s *accountSession) loadOutbox(ctx context.Context) ([]queuedSend, error) {
 	}
 	queued := make([]queuedSend, len(rows))
 	for i, r := range rows {
-		text := openOutboxText(r, s.localKey)
+		text := openOutboxText(r, s.keys)
 		queued[i] = queuedSend{
 			dbID:     r.ID,
 			to:       r.Toattr,
@@ -612,10 +612,10 @@ func (s *accountSession) onlineResources(bareJID string) []string {
 
 // connectAndSuperviseAccount reports an account's stored chats first, then
 // connects, backfills through MAM (XEP-0313) and supervises the connection.
-func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter, idx int, acct config.Account, queries *storage.Queries, localKey []byte) {
+func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter, idx int, acct config.Account, queries *storage.Queries, k *storeKeys) {
 	slog.Debug("connectAccountLocal starting", "jid", acct.JID)
 	start := time.Now()
-	sess, uiAcct, err := connectAccountLocal(ctx, acct, queries, localKey)
+	sess, uiAcct, err := connectAccountLocal(ctx, acct, queries, k)
 	if err != nil {
 		slog.Debug("connectAccountLocal failed", "jid", acct.JID, "elapsed", time.Since(start), "err", err)
 		broadcast(srv, ui.AccountConnectErrorMsg{Index: idx, Err: wireError(err.Error())})
@@ -710,12 +710,12 @@ func retryInitialConnect(ctx context.Context, srv *ipc.Server, a *adapter, idx i
 
 // connectAccountLocal loads acct's stored roster and history, no network.
 // The returned ui.Account has Connecting set.
-func connectAccountLocal(ctx context.Context, acct config.Account, queries *storage.Queries, localKey []byte) (*accountSession, ui.Account, error) {
+func connectAccountLocal(ctx context.Context, acct config.Account, queries *storage.Queries, k *storeKeys) (*accountSession, ui.Account, error) {
 	sess := &accountSession{
 		account:    acct,
 		db:         queries,
 		gpg:        gpg.Encrypter{},
-		localKey:   localKey,
+		keys:       k,
 		omemoReady: make(chan struct{}),
 	}
 	if err := queries.InterruptFileTransfers(ctx, acct.JID); err != nil {
@@ -764,10 +764,10 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 	}
 	drafts := make(map[string]string, len(draftRows))
 	for _, r := range draftRows {
-		drafts[r.Rosterjid] = loadDraft(ctx, queries, acct.JID, r, localKey)
+		drafts[r.Rosterjid] = loadDraft(ctx, queries, acct.JID, r, k)
 	}
 
-	pendingByPeer, err := pendingOutboxMessagesByPeer(ctx, queries, acct, localKey)
+	pendingByPeer, err := pendingOutboxMessagesByPeer(ctx, queries, acct, k)
 	if err != nil {
 		slog.Warn("loading pending outbox messages", "jid", acct.JID, "err", err)
 	}
@@ -904,7 +904,7 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	}
 	drafts := make(map[string]string, len(draftRows))
 	for _, r := range draftRows {
-		drafts[r.Rosterjid] = loadDraft(ctx, sess.db, sess.account.JID, r, sess.localKey)
+		drafts[r.Rosterjid] = loadDraft(ctx, sess.db, sess.account.JID, r, sess.keys)
 	}
 
 	var newChats []list.Item
@@ -986,8 +986,8 @@ func resyncPeerDeviceLists(ctx context.Context, s *accountSession, roster map[st
 
 // connectAccount is connectAccountLocal and connectAccountLive in one, for a
 // newly added account, which has no stored history to show first.
-func connectAccount(ctx context.Context, acct config.Account, queries *storage.Queries, localKey []byte, useGPG, useKeyring bool) (*accountSession, ui.Account, error) {
-	sess, uiAcct, err := connectAccountLocal(ctx, acct, queries, localKey)
+func connectAccount(ctx context.Context, acct config.Account, queries *storage.Queries, k *storeKeys, useGPG, useKeyring bool) (*accountSession, ui.Account, error) {
+	sess, uiAcct, err := connectAccountLocal(ctx, acct, queries, k)
 	if err != nil {
 		return nil, ui.Account{}, err
 	}
@@ -1818,11 +1818,8 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 	quotedAuthor, quotedPreview := resolveReplyQuote(ctx, s, peerJID, name, am.ReplyToID)
 
 	if am.ReplaceID != "" {
-		sealedBody, encrypted, stored := encryptForStorage(s, body)
-		n, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
+		n, err := correctMessageBody(ctx, s.keys, s.db, storage.UpdateMessageBodyByIDParams{
 			AccountJid:   s.account.JID,
-			Body:         sealedBody,
-			Encrypted:    encrypted,
 			E2eEncrypted: e2eEncrypted,
 			E2eeMethod:   nullString(e2eeMethod),
 			Edited:       true,
@@ -1830,8 +1827,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			IDAttr:       nullString(am.ReplaceID),
 			RosterJid:    nullString(peerJID),
 			Sent:         sent,
-		})
-		stored()
+		}, body)
 		if err != nil {
 			slog.Warn("persisting mam correction", "peer", peerJID, "err", err)
 		}
@@ -1866,7 +1862,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 	if sentAt.IsZero() {
 		sentAt = s.now()
 	}
-	text, stored := sealTextForStore(s.localKey, body, oobURLs, quotedPreview)
+	text, stored := sealTextForStore(s.keys, body, oobURLs, quotedPreview)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              sent,
@@ -1874,7 +1870,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		FromAttr:          nullString(am.From),
 		IDAttr:            nullString(am.ID),
 		Body:              text.body,
-		Encrypted:         text.encrypted,
+		KeyGen:            text.gen,
 		E2eEncrypted:      e2eEncrypted,
 		E2eeMethod:        nullString(e2eeMethod),
 		StanzaType:        "chat",

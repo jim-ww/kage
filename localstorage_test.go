@@ -56,16 +56,16 @@ func storeSealed(t *testing.T, q *storage.Queries, key []byte, where, body strin
 	switch where {
 	case "message":
 		_, err = q.InsertMessage(ctx, storage.InsertMessageParams{
-			AccountJid: "me@example.com", Sent: true, Body: nullString(sealed), Encrypted: true,
+			AccountJid: "me@example.com", Sent: true, Body: nullString(sealed), KeyGen: 1,
 			StanzaType: "chat", RosterJid: nullString("bob@example.com"),
 		})
 	case "draft":
 		err = q.SetChatDraft(ctx, storage.SetChatDraftParams{
-			AccountJid: "me@example.com", RosterJid: "bob@example.com", Body: sealed, Encrypted: true,
+			AccountJid: "me@example.com", RosterJid: "bob@example.com", Body: sealed, KeyGen: 1,
 		})
 	case "outbox":
 		_, err = q.InsertOutboxEntry(ctx, storage.InsertOutboxEntryParams{
-			AccountJid: "me@example.com", LocalID: "local-1", ToAttr: "bob@example.com", Body: sealed, Encrypted: true,
+			AccountJid: "me@example.com", LocalID: "local-1", ToAttr: "bob@example.com", Body: sealed, KeyGen: 1,
 		})
 	}
 	if err != nil {
@@ -170,23 +170,23 @@ func TestSharedDBAccountIsolation(t *testing.T) {
 		t.Fatalf("loadLocalKey: %v", err)
 	}
 
-	alice := &accountSession{account: config.Account{JID: "alice@example.com"}, db: q, gpg: gpg.Encrypter{}, localKey: key}
-	bob := &accountSession{account: config.Account{JID: "bob@example.com"}, db: q, gpg: gpg.Encrypter{}, localKey: key}
+	alice := &accountSession{account: config.Account{JID: "alice@example.com"}, db: q, gpg: gpg.Encrypter{}, keys: newStoreKeys(key)}
+	bob := &accountSession{account: config.Account{JID: "bob@example.com"}, db: q, gpg: gpg.Encrypter{}, keys: newStoreKeys(key)}
 
 	const sharedContact = "shared@example.com"
-	aliceBody, aliceEncrypted, aliceStored := encryptForStorage(alice, "alice's message")
+	aliceBody, aliceGen, aliceStored := encryptForStorage(alice, "alice's message")
 	aliceStored()
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: alice.account.JID, Sent: true, IDAttr: nullString("m1"),
-		Body: aliceBody, Encrypted: aliceEncrypted, StanzaType: "chat", RosterJid: nullString(sharedContact),
+		Body: aliceBody, KeyGen: aliceGen, StanzaType: "chat", RosterJid: nullString(sharedContact),
 	}); err != nil {
 		t.Fatalf("InsertMessage(alice): %v", err)
 	}
-	bobBody, bobEncrypted, bobStored := encryptForStorage(bob, "bob's message")
+	bobBody, bobGen, bobStored := encryptForStorage(bob, "bob's message")
 	bobStored()
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: bob.account.JID, Sent: true, IDAttr: nullString("m1"),
-		Body: bobBody, Encrypted: bobEncrypted, StanzaType: "chat", RosterJid: nullString(sharedContact),
+		Body: bobBody, KeyGen: bobGen, StanzaType: "chat", RosterJid: nullString(sharedContact),
 	}); err != nil {
 		t.Fatalf("InsertMessage(bob): %v", err)
 	}
@@ -213,15 +213,15 @@ func TestEncryptForStorageUsesAESNotGPG(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadLocalKey: %v", err)
 	}
-	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}, localKey: key}
+	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}, keys: newStoreKeys(key)}
 
-	sealed, encrypted, stored := encryptForStorage(s, "hello")
+	sealed, gen, stored := encryptForStorage(s, "hello")
 	stored()
 	if !sealed.Valid {
 		t.Fatal("encryptForStorage returned invalid")
 	}
-	if !encrypted {
-		t.Fatal("encryptForStorage returned encrypted=false with a key configured")
+	if gen != 1 {
+		t.Fatalf("encryptForStorage sealed under generation %d with a key configured, want 1", gen)
 	}
 	got, err := localstore.Open(key, sealed.String)
 	if err != nil {
@@ -256,12 +256,12 @@ func TestLoadLocalKeyNotConfiguredIsNotAnError(t *testing.T) {
 // fallback when no local storage password is configured: the body is stored
 // as-is, flagged encrypted=false.
 func TestEncryptForStorageNoKeyStoresPlaintext(t *testing.T) {
-	s := &accountSession{account: config.Account{JID: "me@example.com"}, gpg: gpg.Encrypter{}, localKey: nil}
+	s := &accountSession{account: config.Account{JID: "me@example.com"}, gpg: gpg.Encrypter{}, keys: nil}
 
-	body, encrypted, stored := encryptForStorage(s, "plain hello")
+	body, gen, stored := encryptForStorage(s, "plain hello")
 	stored()
-	if encrypted {
-		t.Fatal("encryptForStorage returned encrypted=true with no key configured")
+	if gen != 0 {
+		t.Fatalf("encryptForStorage sealed under generation %d with no key configured, want 0", gen)
 	}
 	if !body.Valid || body.String != "plain hello" {
 		t.Fatalf("body = %+v, want valid plaintext", body)
@@ -286,7 +286,7 @@ func TestLoadHistoryHandlesPlaintextAndEncryptedRows(t *testing.T) {
 	// A row written back when no password was configured yet.
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("plain1"),
-		Body: nullString("stored in the clear"), Encrypted: false,
+		Body: nullString("stored in the clear"), KeyGen: 0,
 		StanzaType: "chat", RosterJid: nullString(chatAddr),
 	}); err != nil {
 		t.Fatalf("InsertMessage (plaintext): %v", err)
@@ -296,13 +296,13 @@ func TestLoadHistoryHandlesPlaintextAndEncryptedRows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadLocalKey: %v", err)
 	}
-	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}, localKey: key}
+	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}, keys: newStoreKeys(key)}
 	// A row written with encryption.
-	sealedBody, encrypted, stored := encryptForStorage(s, "stored sealed")
+	sealedBody, gen, stored := encryptForStorage(s, "stored sealed")
 	stored()
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: s.account.JID, Sent: true, IDAttr: nullString("enc1"),
-		Body: sealedBody, Encrypted: encrypted,
+		Body: sealedBody, KeyGen: gen,
 		StanzaType: "chat", RosterJid: nullString(chatAddr),
 	}); err != nil {
 		t.Fatalf("InsertMessage (encrypted): %v", err)
@@ -328,7 +328,7 @@ func TestLoadHistoryHandlesPlaintextAndEncryptedRows(t *testing.T) {
 		t.Fatalf("ListMessagesByRoster: %v", err)
 	}
 	for _, row := range rows {
-		if row.Idattr.String == "plain1" && !row.Encrypted {
+		if row.Idattr.String == "plain1" && row.Keygen == 0 {
 			t.Fatal("plaintext row was not sealed once a key was loaded")
 		}
 	}
@@ -358,7 +358,7 @@ func TestLoadHistoryWindow(t *testing.T) {
 	for i := range 5 {
 		if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 			AccountJid: s.account.JID, Sent: true, IDAttr: nullString(fmt.Sprintf("m%d", i)),
-			Body: nullString(fmt.Sprintf("body %d", i)), Encrypted: false,
+			Body: nullString(fmt.Sprintf("body %d", i)), KeyGen: 0,
 			StanzaType: "chat", RosterJid: nullString(chatAddr),
 		}); err != nil {
 			t.Fatalf("InsertMessage %d: %v", i, err)
@@ -456,21 +456,22 @@ func TestMessageTextErrorsWithoutKey(t *testing.T) {
 	defer db.Close()
 
 	keyed := &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}}
-	keyed.localKey, err = loadLocalKey(config.StorageConfig{Password: "hunter2"}, true, q)
+	key, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, true, q)
 	if err != nil {
 		t.Fatalf("loadLocalKey: %v", err)
 	}
+	keyed.keys = newStoreKeys(key)
 	const chatAddr = "peer@example.com"
-	sealedBody, encrypted, stored := encryptForStorage(keyed, "secret")
+	sealedBody, gen, stored := encryptForStorage(keyed, "secret")
 	stored()
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: keyed.account.JID, Sent: true, IDAttr: nullString("enc1"),
-		Body: sealedBody, Encrypted: encrypted, StanzaType: "chat", RosterJid: nullString(chatAddr),
+		Body: sealedBody, KeyGen: gen, StanzaType: "chat", RosterJid: nullString(chatAddr),
 	}); err != nil {
 		t.Fatalf("InsertMessage: %v", err)
 	}
 
-	unkeyed := &accountSession{account: keyed.account, db: q, gpg: gpg.Encrypter{}, localKey: nil}
+	unkeyed := &accountSession{account: keyed.account, db: q, gpg: gpg.Encrypter{}, keys: nil}
 	rows, err := q.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{
 		AccountJid: unkeyed.account.JID, RosterJid: nullString(chatAddr),
 	})
@@ -478,7 +479,7 @@ func TestMessageTextErrorsWithoutKey(t *testing.T) {
 		t.Fatalf("ListMessagesByRoster: %d rows, err %v", len(rows), err)
 	}
 	r := rows[0]
-	hrow := storage.Message{Sent: r.Sent, Idattr: r.Idattr, Body: r.Body, Encrypted: r.Encrypted, E2eencrypted: r.E2eencrypted, Delay: r.Delay, Replytoidattr: r.Replytoidattr, Retracted: r.Retracted}
+	hrow := storage.Message{Sent: r.Sent, Idattr: r.Idattr, Body: r.Body, Keygen: r.Keygen, E2eencrypted: r.E2eencrypted, Delay: r.Delay, Replytoidattr: r.Replytoidattr, Retracted: r.Retracted}
 	if _, err := messageText(unkeyed, hrow); err == nil {
 		t.Fatal("expected messageText to fail decrypting an encrypted row with no key available")
 	}

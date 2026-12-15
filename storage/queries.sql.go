@@ -856,7 +856,7 @@ func (q *Queries) GetMessageSenderByIDAttr(ctx context.Context, arg GetMessageSe
 }
 
 const getMessageSnippetByIDAttr = `-- name: GetMessageSnippetByIDAttr :one
-SELECT id, sent, idAttr, body, encrypted, fromAttr, stanzaType
+SELECT id, sent, idAttr, body, keyGen, fromAttr, stanzaType
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -876,7 +876,7 @@ type GetMessageSnippetByIDAttrRow struct {
 	Sent       bool           `db:"sent"`
 	Idattr     sql.NullString `db:"idattr"`
 	Body       sql.NullString `db:"body"`
-	Encrypted  bool           `db:"encrypted"`
+	Keygen     int64          `db:"keygen"`
 	Fromattr   sql.NullString `db:"fromattr"`
 	Stanzatype string         `db:"stanzatype"`
 }
@@ -895,7 +895,7 @@ func (q *Queries) GetMessageSnippetByIDAttr(ctx context.Context, arg GetMessageS
 		&i.Sent,
 		&i.Idattr,
 		&i.Body,
-		&i.Encrypted,
+		&i.Keygen,
 		&i.Fromattr,
 		&i.Stanzatype,
 	)
@@ -1429,7 +1429,7 @@ INSERT INTO messages (
 	fromAttr,
 	idAttr,
 	body,
-	encrypted,
+	keyGen,
 	e2eEncrypted,
 	e2eeMethod,
 	stanzaType,
@@ -1481,7 +1481,7 @@ type InsertMessageParams struct {
 	FromAttr          sql.NullString `db:"from_attr"`
 	IDAttr            sql.NullString `db:"id_attr"`
 	Body              sql.NullString `db:"body"`
-	Encrypted         bool           `db:"encrypted"`
+	KeyGen            int64          `db:"key_gen"`
 	E2eEncrypted      bool           `db:"e2e_encrypted"`
 	E2eeMethod        sql.NullString `db:"e2ee_method"`
 	StanzaType        string         `db:"stanza_type"`
@@ -1505,7 +1505,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (i
 		arg.FromAttr,
 		arg.IDAttr,
 		arg.Body,
-		arg.Encrypted,
+		arg.KeyGen,
 		arg.E2eEncrypted,
 		arg.E2eeMethod,
 		arg.StanzaType,
@@ -1600,7 +1600,7 @@ func (q *Queries) InsertOmemoSignedPreKey(ctx context.Context, arg InsertOmemoSi
 
 const insertOutboxEntry = `-- name: InsertOutboxEntry :one
 INSERT INTO outbox (
-	accountJID, localID, toAttr, body, encrypted, filePath,
+	accountJID, localID, toAttr, body, keyGen, filePath,
 	replaceID, replyToID, quotedAuthor, quotedBody,
 	retractID, reactionTargetID, reactions, oobURLs,
 	failed, errorText
@@ -1611,7 +1611,7 @@ VALUES (
 	?11, ?12, ?13, ?14,
 	?15, ?16
 )
-RETURNING id, accountjid, localid, toattr, body, encrypted, filepath, replaceid, replytoid, quotedauthor, quotedbody, retractid, reactiontargetid, reactions, ooburls, createdat, failed, errortext
+RETURNING id, accountjid, localid, toattr, body, keygen, filepath, replaceid, replytoid, quotedauthor, quotedbody, retractid, reactiontargetid, reactions, ooburls, createdat, failed, errortext
 `
 
 type InsertOutboxEntryParams struct {
@@ -1619,7 +1619,7 @@ type InsertOutboxEntryParams struct {
 	LocalID          string         `db:"local_id"`
 	ToAttr           string         `db:"to_attr"`
 	Body             string         `db:"body"`
-	Encrypted        bool           `db:"encrypted"`
+	KeyGen           int64          `db:"key_gen"`
 	FilePath         sql.NullString `db:"file_path"`
 	ReplaceID        sql.NullString `db:"replace_id"`
 	ReplyToID        sql.NullString `db:"reply_to_id"`
@@ -1644,7 +1644,7 @@ func (q *Queries) InsertOutboxEntry(ctx context.Context, arg InsertOutboxEntryPa
 		arg.LocalID,
 		arg.ToAttr,
 		arg.Body,
-		arg.Encrypted,
+		arg.KeyGen,
 		arg.FilePath,
 		arg.ReplaceID,
 		arg.ReplyToID,
@@ -1664,7 +1664,7 @@ func (q *Queries) InsertOutboxEntry(ctx context.Context, arg InsertOutboxEntryPa
 		&i.Localid,
 		&i.Toattr,
 		&i.Body,
-		&i.Encrypted,
+		&i.Keygen,
 		&i.Filepath,
 		&i.Replaceid,
 		&i.Replytoid,
@@ -1767,7 +1767,7 @@ SELECT
 	fromAttr,
 	idAttr,
 	body,
-	encrypted,
+	keyGen,
 	e2eEncrypted,
 	e2eeMethod,
 	originID,
@@ -1799,7 +1799,7 @@ type ListAllMessagesRow struct {
 	Fromattr          sql.NullString `db:"fromattr"`
 	Idattr            sql.NullString `db:"idattr"`
 	Body              sql.NullString `db:"body"`
-	Encrypted         bool           `db:"encrypted"`
+	Keygen            int64          `db:"keygen"`
 	E2eencrypted      bool           `db:"e2eencrypted"`
 	E2eemethod        sql.NullString `db:"e2eemethod"`
 	Originid          sql.NullString `db:"originid"`
@@ -1841,7 +1841,7 @@ func (q *Queries) ListAllMessages(ctx context.Context) ([]ListAllMessagesRow, er
 			&i.Fromattr,
 			&i.Idattr,
 			&i.Body,
-			&i.Encrypted,
+			&i.Keygen,
 			&i.E2eencrypted,
 			&i.E2eemethod,
 			&i.Originid,
@@ -1921,7 +1921,7 @@ func (q *Queries) ListAllReactions(ctx context.Context) ([]ListAllReactionsRow, 
 }
 
 const listAttachmentsByRoster = `-- name: ListAttachmentsByRoster :many
-SELECT id, idAttr, delay, sent, oobURLs, encrypted
+SELECT id, idAttr, delay, sent, oobURLs, keyGen
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -1935,12 +1935,12 @@ type ListAttachmentsByRosterParams struct {
 }
 
 type ListAttachmentsByRosterRow struct {
-	ID        int64          `db:"id"`
-	Idattr    sql.NullString `db:"idattr"`
-	Delay     int64          `db:"delay"`
-	Sent      bool           `db:"sent"`
-	Ooburls   sql.NullString `db:"ooburls"`
-	Encrypted bool           `db:"encrypted"`
+	ID      int64          `db:"id"`
+	Idattr  sql.NullString `db:"idattr"`
+	Delay   int64          `db:"delay"`
+	Sent    bool           `db:"sent"`
+	Ooburls sql.NullString `db:"ooburls"`
+	Keygen  int64          `db:"keygen"`
 }
 
 // A chat's messages carrying attachments, newest first: only what a files
@@ -1960,7 +1960,7 @@ func (q *Queries) ListAttachmentsByRoster(ctx context.Context, arg ListAttachmen
 			&i.Delay,
 			&i.Sent,
 			&i.Ooburls,
-			&i.Encrypted,
+			&i.Keygen,
 		); err != nil {
 			return nil, err
 		}
@@ -1976,7 +1976,7 @@ func (q *Queries) ListAttachmentsByRoster(ctx context.Context, arg ListAttachmen
 }
 
 const listChatDrafts = `-- name: ListChatDrafts :many
-SELECT rosterJID, body, encrypted
+SELECT rosterJID, body, keyGen
 FROM chatDraft
 WHERE accountJID = ?1
 `
@@ -1984,7 +1984,7 @@ WHERE accountJID = ?1
 type ListChatDraftsRow struct {
 	Rosterjid string `db:"rosterjid"`
 	Body      string `db:"body"`
-	Encrypted bool   `db:"encrypted"`
+	Keygen    int64  `db:"keygen"`
 }
 
 func (q *Queries) ListChatDrafts(ctx context.Context, accountJid string) ([]ListChatDraftsRow, error) {
@@ -1996,7 +1996,7 @@ func (q *Queries) ListChatDrafts(ctx context.Context, accountJid string) ([]List
 	var items []ListChatDraftsRow
 	for rows.Next() {
 		var i ListChatDraftsRow
-		if err := rows.Scan(&i.Rosterjid, &i.Body, &i.Encrypted); err != nil {
+		if err := rows.Scan(&i.Rosterjid, &i.Body, &i.Keygen); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2045,29 +2045,28 @@ func (q *Queries) ListChatUnread(ctx context.Context, accountJid string) ([]List
 }
 
 const listEncryptedChatDrafts = `-- name: ListEncryptedChatDrafts :many
-SELECT accountJID, rosterJID, body
+SELECT accountJID, rosterJID, body, keyGen
 FROM chatDraft
-WHERE encrypted = TRUE
+WHERE keyGen > 0
 `
-
-type ListEncryptedChatDraftsRow struct {
-	Accountjid string `db:"accountjid"`
-	Rosterjid  string `db:"rosterjid"`
-	Body       string `db:"body"`
-}
 
 // Every locally-encrypted draft across every account, used alongside
 // ListEncryptedMessageTexts by the storage-password change flow.
-func (q *Queries) ListEncryptedChatDrafts(ctx context.Context) ([]ListEncryptedChatDraftsRow, error) {
+func (q *Queries) ListEncryptedChatDrafts(ctx context.Context) ([]Chatdraft, error) {
 	rows, err := q.db.QueryContext(ctx, listEncryptedChatDrafts)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListEncryptedChatDraftsRow
+	var items []Chatdraft
 	for rows.Next() {
-		var i ListEncryptedChatDraftsRow
-		if err := rows.Scan(&i.Accountjid, &i.Rosterjid, &i.Body); err != nil {
+		var i Chatdraft
+		if err := rows.Scan(
+			&i.Accountjid,
+			&i.Rosterjid,
+			&i.Body,
+			&i.Keygen,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2082,9 +2081,9 @@ func (q *Queries) ListEncryptedChatDrafts(ctx context.Context) ([]ListEncryptedC
 }
 
 const listEncryptedMessageExtrasAfter = `-- name: ListEncryptedMessageExtrasAfter :many
-SELECT id, oobURLs, replyQuotePreview
+SELECT id, oobURLs, replyQuotePreview, keyGen
 FROM messages
-WHERE encrypted = TRUE AND id > ?1
+WHERE keyGen > 0 AND id > ?1
 	AND (oobURLs != '' OR replyQuotePreview != '')
 ORDER BY id
 LIMIT ?2
@@ -2099,6 +2098,7 @@ type ListEncryptedMessageExtrasAfterRow struct {
 	ID                int64          `db:"id"`
 	Ooburls           sql.NullString `db:"ooburls"`
 	Replyquotepreview sql.NullString `db:"replyquotepreview"`
+	Keygen            int64          `db:"keygen"`
 }
 
 // Up to batch_size encrypted messages with attachment URLs or a quote and an
@@ -2113,7 +2113,12 @@ func (q *Queries) ListEncryptedMessageExtrasAfter(ctx context.Context, arg ListE
 	var items []ListEncryptedMessageExtrasAfterRow
 	for rows.Next() {
 		var i ListEncryptedMessageExtrasAfterRow
-		if err := rows.Scan(&i.ID, &i.Ooburls, &i.Replyquotepreview); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Ooburls,
+			&i.Replyquotepreview,
+			&i.Keygen,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2128,9 +2133,9 @@ func (q *Queries) ListEncryptedMessageExtrasAfter(ctx context.Context, arg ListE
 }
 
 const listEncryptedMessageTexts = `-- name: ListEncryptedMessageTexts :many
-SELECT id, body, oobURLs, replyQuotePreview
+SELECT id, body, oobURLs, replyQuotePreview, keyGen
 FROM messages
-WHERE encrypted = TRUE
+WHERE keyGen > 0
 `
 
 type ListEncryptedMessageTextsRow struct {
@@ -2138,6 +2143,7 @@ type ListEncryptedMessageTextsRow struct {
 	Body              sql.NullString `db:"body"`
 	Ooburls           sql.NullString `db:"ooburls"`
 	Replyquotepreview sql.NullString `db:"replyquotepreview"`
+	Keygen            int64          `db:"keygen"`
 }
 
 // Every locally-encrypted message's private text across every account, for
@@ -2158,6 +2164,7 @@ func (q *Queries) ListEncryptedMessageTexts(ctx context.Context) ([]ListEncrypte
 			&i.Body,
 			&i.Ooburls,
 			&i.Replyquotepreview,
+			&i.Keygen,
 		); err != nil {
 			return nil, err
 		}
@@ -2173,9 +2180,9 @@ func (q *Queries) ListEncryptedMessageTexts(ctx context.Context) ([]ListEncrypte
 }
 
 const listEncryptedOutboxTexts = `-- name: ListEncryptedOutboxTexts :many
-SELECT id, body, oobURLs, quotedBody
+SELECT id, body, oobURLs, quotedBody, keyGen
 FROM outbox
-WHERE encrypted = TRUE
+WHERE keyGen > 0
 `
 
 type ListEncryptedOutboxTextsRow struct {
@@ -2183,6 +2190,7 @@ type ListEncryptedOutboxTextsRow struct {
 	Body       string         `db:"body"`
 	Ooburls    sql.NullString `db:"ooburls"`
 	Quotedbody sql.NullString `db:"quotedbody"`
+	Keygen     int64          `db:"keygen"`
 }
 
 // Every locally-encrypted queued or failed send, resealed alongside
@@ -2201,6 +2209,7 @@ func (q *Queries) ListEncryptedOutboxTexts(ctx context.Context) ([]ListEncrypted
 			&i.Body,
 			&i.Ooburls,
 			&i.Quotedbody,
+			&i.Keygen,
 		); err != nil {
 			return nil, err
 		}
@@ -2290,7 +2299,7 @@ func (q *Queries) ListMessageQuarterHours(ctx context.Context, arg ListMessageQu
 }
 
 const listMessagesByRoster = `-- name: ListMessagesByRoster :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, keygen, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2324,7 +2333,7 @@ func (q *Queries) ListMessagesByRoster(ctx context.Context, arg ListMessagesByRo
 			&i.Fromattr,
 			&i.Idattr,
 			&i.Body,
-			&i.Encrypted,
+			&i.Keygen,
 			&i.E2eencrypted,
 			&i.E2eemethod,
 			&i.Originid,
@@ -2370,7 +2379,7 @@ func (q *Queries) ListMessagesByRoster(ctx context.Context, arg ListMessagesByRo
 }
 
 const listMessagesByRosterAtOrAfter = `-- name: ListMessagesByRosterAtOrAfter :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, keygen, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2426,7 +2435,7 @@ func (q *Queries) ListMessagesByRosterAtOrAfter(ctx context.Context, arg ListMes
 			&i.Fromattr,
 			&i.Idattr,
 			&i.Body,
-			&i.Encrypted,
+			&i.Keygen,
 			&i.E2eencrypted,
 			&i.E2eemethod,
 			&i.Originid,
@@ -2472,7 +2481,7 @@ func (q *Queries) ListMessagesByRosterAtOrAfter(ctx context.Context, arg ListMes
 }
 
 const listMessagesByRosterBefore = `-- name: ListMessagesByRosterBefore :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, encrypted, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, keygen, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2531,7 +2540,7 @@ func (q *Queries) ListMessagesByRosterBefore(ctx context.Context, arg ListMessag
 			&i.Fromattr,
 			&i.Idattr,
 			&i.Body,
-			&i.Encrypted,
+			&i.Keygen,
 			&i.E2eencrypted,
 			&i.E2eemethod,
 			&i.Originid,
@@ -2694,7 +2703,7 @@ func (q *Queries) ListOpenPGPKeys(ctx context.Context, arg ListOpenPGPKeysParams
 }
 
 const listOutboxByAccount = `-- name: ListOutboxByAccount :many
-SELECT id, accountjid, localid, toattr, body, encrypted, filepath, replaceid, replytoid, quotedauthor, quotedbody, retractid, reactiontargetid, reactions, ooburls, createdat, failed, errortext
+SELECT id, accountjid, localid, toattr, body, keygen, filepath, replaceid, replytoid, quotedauthor, quotedbody, retractid, reactiontargetid, reactions, ooburls, createdat, failed, errortext
 FROM outbox
 WHERE accountJID = ?1
 ORDER BY id ASC
@@ -2718,7 +2727,7 @@ func (q *Queries) ListOutboxByAccount(ctx context.Context, accountJid string) ([
 			&i.Localid,
 			&i.Toattr,
 			&i.Body,
-			&i.Encrypted,
+			&i.Keygen,
 			&i.Filepath,
 			&i.Replaceid,
 			&i.Replytoid,
@@ -2746,7 +2755,7 @@ func (q *Queries) ListOutboxByAccount(ctx context.Context, accountJid string) ([
 }
 
 const listPendingOutboxByAccount = `-- name: ListPendingOutboxByAccount :many
-SELECT id, accountjid, localid, toattr, body, encrypted, filepath, replaceid, replytoid, quotedauthor, quotedbody, retractid, reactiontargetid, reactions, ooburls, createdat, failed, errortext
+SELECT id, accountjid, localid, toattr, body, keygen, filepath, replaceid, replytoid, quotedauthor, quotedbody, retractid, reactiontargetid, reactions, ooburls, createdat, failed, errortext
 FROM outbox
 WHERE accountJID = ?1 AND failed = FALSE
 ORDER BY id ASC
@@ -2771,7 +2780,7 @@ func (q *Queries) ListPendingOutboxByAccount(ctx context.Context, accountJid str
 			&i.Localid,
 			&i.Toattr,
 			&i.Body,
-			&i.Encrypted,
+			&i.Keygen,
 			&i.Filepath,
 			&i.Replaceid,
 			&i.Replytoid,
@@ -2801,7 +2810,7 @@ func (q *Queries) ListPendingOutboxByAccount(ctx context.Context, accountJid str
 const listPlaintextMessageTextsAfter = `-- name: ListPlaintextMessageTextsAfter :many
 SELECT id, body, oobURLs, replyQuotePreview
 FROM messages
-WHERE encrypted = FALSE AND body IS NOT NULL AND id > ?1
+WHERE keyGen = 0 AND body IS NOT NULL AND id > ?1
 ORDER BY id
 LIMIT ?2
 `
@@ -3254,6 +3263,46 @@ func (q *Queries) MessageExistsByIDAttr(ctx context.Context, arg MessageExistsBy
 	return exists, err
 }
 
+const messageKeyGenByID = `-- name: MessageKeyGenByID :one
+SELECT keyGen
+FROM messages
+WHERE accountJID = ?1
+	AND idAttr = ?2
+	AND rosterJID = ?3
+	AND sent = ?4
+`
+
+type MessageKeyGenByIDParams struct {
+	AccountJid string         `db:"account_jid"`
+	IDAttr     sql.NullString `db:"id_attr"`
+	RosterJid  sql.NullString `db:"roster_jid"`
+	Sent       bool           `db:"sent"`
+}
+
+// The key generation of the message UpdateMessageBodyByID would correct.
+func (q *Queries) MessageKeyGenByID(ctx context.Context, arg MessageKeyGenByIDParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, messageKeyGenByID,
+		arg.AccountJid,
+		arg.IDAttr,
+		arg.RosterJid,
+		arg.Sent,
+	)
+	var keygen int64
+	err := row.Scan(&keygen)
+	return keygen, err
+}
+
+const messageKeyGenByRowID = `-- name: MessageKeyGenByRowID :one
+SELECT keyGen FROM messages WHERE id = ?1
+`
+
+func (q *Queries) MessageKeyGenByRowID(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, messageKeyGenByRowID, id)
+	var keygen int64
+	err := row.Scan(&keygen)
+	return keygen, err
+}
+
 const messagePurgedByArchiveID = `-- name: MessagePurgedByArchiveID :one
 SELECT EXISTS (
 	SELECT 1 FROM purgedMessages
@@ -3297,27 +3346,32 @@ func (q *Queries) MessagePurgedByIDAttr(ctx context.Context, arg MessagePurgedBy
 }
 
 const newestEncryptedMessageBodies = `-- name: NewestEncryptedMessageBodies :many
-SELECT body
+SELECT body, keyGen
 FROM messages
-WHERE encrypted = TRUE
+WHERE keyGen > 0
 ORDER BY id DESC
 LIMIT ?1
 `
 
+type NewestEncryptedMessageBodiesRow struct {
+	Body   sql.NullString `db:"body"`
+	Keygen int64          `db:"keygen"`
+}
+
 // What the local storage password is checked against at startup.
-func (q *Queries) NewestEncryptedMessageBodies(ctx context.Context, n int64) ([]sql.NullString, error) {
+func (q *Queries) NewestEncryptedMessageBodies(ctx context.Context, n int64) ([]NewestEncryptedMessageBodiesRow, error) {
 	rows, err := q.db.QueryContext(ctx, newestEncryptedMessageBodies, n)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []sql.NullString
+	var items []NewestEncryptedMessageBodiesRow
 	for rows.Next() {
-		var body sql.NullString
-		if err := rows.Scan(&body); err != nil {
+		var i NewestEncryptedMessageBodiesRow
+		if err := rows.Scan(&i.Body, &i.Keygen); err != nil {
 			return nil, err
 		}
-		items = append(items, body)
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -3501,17 +3555,18 @@ func (q *Queries) RetireReactor(ctx context.Context, arg RetireReactorParams) er
 const sealMessageTextIfUnchanged = `-- name: SealMessageTextIfUnchanged :execrows
 UPDATE messages
 SET body = ?1, oobURLs = ?2,
-	replyQuotePreview = ?3, encrypted = TRUE
-WHERE id = ?4 AND encrypted = FALSE
-	AND body IS ?5
-	AND oobURLs IS ?6
-	AND replyQuotePreview IS ?7
+	replyQuotePreview = ?3, keyGen = ?4
+WHERE id = ?5 AND keyGen = 0
+	AND body IS ?6
+	AND oobURLs IS ?7
+	AND replyQuotePreview IS ?8
 `
 
 type SealMessageTextIfUnchangedParams struct {
 	Body                 sql.NullString `db:"body"`
 	OobUrls              sql.NullString `db:"oob_urls"`
 	ReplyQuotePreview    sql.NullString `db:"reply_quote_preview"`
+	KeyGen               int64          `db:"key_gen"`
 	ID                   int64          `db:"id"`
 	OldBody              sql.NullString `db:"old_body"`
 	OldOobUrls           sql.NullString `db:"old_oob_urls"`
@@ -3525,6 +3580,7 @@ func (q *Queries) SealMessageTextIfUnchanged(ctx context.Context, arg SealMessag
 		arg.Body,
 		arg.OobUrls,
 		arg.ReplyQuotePreview,
+		arg.KeyGen,
 		arg.ID,
 		arg.OldBody,
 		arg.OldOobUrls,
@@ -3537,17 +3593,17 @@ func (q *Queries) SealMessageTextIfUnchanged(ctx context.Context, arg SealMessag
 }
 
 const setChatDraft = `-- name: SetChatDraft :exec
-INSERT INTO chatDraft (accountJID, rosterJID, body, encrypted)
+INSERT INTO chatDraft (accountJID, rosterJID, body, keyGen)
 VALUES (?1, ?2, ?3, ?4)
 ON CONFLICT (accountJID, rosterJID) DO UPDATE
-SET body = excluded.body, encrypted = excluded.encrypted
+SET body = excluded.body, keyGen = excluded.keyGen
 `
 
 type SetChatDraftParams struct {
 	AccountJid string `db:"account_jid"`
 	RosterJid  string `db:"roster_jid"`
 	Body       string `db:"body"`
-	Encrypted  bool   `db:"encrypted"`
+	KeyGen     int64  `db:"key_gen"`
 }
 
 func (q *Queries) SetChatDraft(ctx context.Context, arg SetChatDraftParams) error {
@@ -3555,7 +3611,7 @@ func (q *Queries) SetChatDraft(ctx context.Context, arg SetChatDraftParams) erro
 		arg.AccountJid,
 		arg.RosterJid,
 		arg.Body,
-		arg.Encrypted,
+		arg.KeyGen,
 	)
 	return err
 }
@@ -3593,26 +3649,28 @@ func (q *Queries) SetLocalKeySalt(ctx context.Context, salt []byte) error {
 const setMessageExtrasIfUnchanged = `-- name: SetMessageExtrasIfUnchanged :execrows
 UPDATE messages
 SET oobURLs = ?1, replyQuotePreview = ?2
-WHERE id = ?3 AND encrypted = TRUE
-	AND oobURLs IS ?4
-	AND replyQuotePreview IS ?5
+WHERE id = ?3 AND keyGen = ?4
+	AND oobURLs IS ?5
+	AND replyQuotePreview IS ?6
 `
 
 type SetMessageExtrasIfUnchangedParams struct {
 	OobUrls              sql.NullString `db:"oob_urls"`
 	ReplyQuotePreview    sql.NullString `db:"reply_quote_preview"`
 	ID                   int64          `db:"id"`
+	KeyGen               int64          `db:"key_gen"`
 	OldOobUrls           sql.NullString `db:"old_oob_urls"`
 	OldReplyQuotePreview sql.NullString `db:"old_reply_quote_preview"`
 }
 
-// Writes an encrypted message's attachment URLs and quote, only if they are
-// still what they were read as.
+// Writes an encrypted message's attachment URLs and quote, only if the row
+// is still under key_gen and they are still what they were read as.
 func (q *Queries) SetMessageExtrasIfUnchanged(ctx context.Context, arg SetMessageExtrasIfUnchangedParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setMessageExtrasIfUnchanged,
 		arg.OobUrls,
 		arg.ReplyQuotePreview,
 		arg.ID,
+		arg.KeyGen,
 		arg.OldOobUrls,
 		arg.OldReplyQuotePreview,
 	)
@@ -3625,7 +3683,7 @@ func (q *Queries) SetMessageExtrasIfUnchanged(ctx context.Context, arg SetMessag
 const setMessageTextByRowID = `-- name: SetMessageTextByRowID :exec
 UPDATE messages
 SET body = ?1, oobURLs = ?2,
-	replyQuotePreview = ?3, encrypted = ?4
+	replyQuotePreview = ?3, keyGen = ?4
 WHERE id = ?5
 `
 
@@ -3633,7 +3691,7 @@ type SetMessageTextByRowIDParams struct {
 	Body              sql.NullString `db:"body"`
 	OobUrls           sql.NullString `db:"oob_urls"`
 	ReplyQuotePreview sql.NullString `db:"reply_quote_preview"`
-	Encrypted         bool           `db:"encrypted"`
+	KeyGen            int64          `db:"key_gen"`
 	ID                int64          `db:"id"`
 }
 
@@ -3642,7 +3700,7 @@ func (q *Queries) SetMessageTextByRowID(ctx context.Context, arg SetMessageTextB
 		arg.Body,
 		arg.OobUrls,
 		arg.ReplyQuotePreview,
-		arg.Encrypted,
+		arg.KeyGen,
 		arg.ID,
 	)
 	return err
@@ -3787,26 +3845,28 @@ func (q *Queries) SetOpenPGPKeyTrust(ctx context.Context, arg SetOpenPGPKeyTrust
 const setOutboxExtrasIfUnchanged = `-- name: SetOutboxExtrasIfUnchanged :execrows
 UPDATE outbox
 SET oobURLs = ?1, quotedBody = ?2
-WHERE id = ?3 AND encrypted = TRUE
-	AND oobURLs IS ?4
-	AND quotedBody IS ?5
+WHERE id = ?3 AND keyGen = ?4
+	AND oobURLs IS ?5
+	AND quotedBody IS ?6
 `
 
 type SetOutboxExtrasIfUnchangedParams struct {
 	OobUrls       sql.NullString `db:"oob_urls"`
 	QuotedBody    sql.NullString `db:"quoted_body"`
 	ID            int64          `db:"id"`
+	KeyGen        int64          `db:"key_gen"`
 	OldOobUrls    sql.NullString `db:"old_oob_urls"`
 	OldQuotedBody sql.NullString `db:"old_quoted_body"`
 }
 
-// Writes an encrypted queued send's attachment URLs and quote, only if they
-// are still what they were read as.
+// Writes an encrypted queued send's attachment URLs and quote, only if the
+// row is still under key_gen and they are still what they were read as.
 func (q *Queries) SetOutboxExtrasIfUnchanged(ctx context.Context, arg SetOutboxExtrasIfUnchangedParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setOutboxExtrasIfUnchanged,
 		arg.OobUrls,
 		arg.QuotedBody,
 		arg.ID,
+		arg.KeyGen,
 		arg.OldOobUrls,
 		arg.OldQuotedBody,
 	)
@@ -3819,7 +3879,7 @@ func (q *Queries) SetOutboxExtrasIfUnchanged(ctx context.Context, arg SetOutboxE
 const setOutboxTextByID = `-- name: SetOutboxTextByID :exec
 UPDATE outbox
 SET body = ?1, oobURLs = ?2,
-	quotedBody = ?3, encrypted = ?4
+	quotedBody = ?3, keyGen = ?4
 WHERE id = ?5
 `
 
@@ -3827,7 +3887,7 @@ type SetOutboxTextByIDParams struct {
 	Body       string         `db:"body"`
 	OobUrls    sql.NullString `db:"oob_urls"`
 	QuotedBody sql.NullString `db:"quoted_body"`
-	Encrypted  bool           `db:"encrypted"`
+	KeyGen     int64          `db:"key_gen"`
 	ID         int64          `db:"id"`
 }
 
@@ -3836,7 +3896,7 @@ func (q *Queries) SetOutboxTextByID(ctx context.Context, arg SetOutboxTextByIDPa
 		arg.Body,
 		arg.OobUrls,
 		arg.QuotedBody,
-		arg.Encrypted,
+		arg.KeyGen,
 		arg.ID,
 	)
 	return err
@@ -3948,20 +4008,19 @@ const updateMessageBodyByID = `-- name: UpdateMessageBodyByID :execrows
 UPDATE messages
 SET
 	body = ?1,
-	encrypted = ?2,
-	e2eEncrypted = ?3,
-	e2eeMethod = ?4,
-	edited = ?5,
-	unstyled = ?6
-WHERE accountJID = ?7
-	AND idAttr = ?8
-	AND rosterJID = ?9
-	AND sent = ?10
+	e2eEncrypted = ?2,
+	e2eeMethod = ?3,
+	edited = ?4,
+	unstyled = ?5
+WHERE accountJID = ?6
+	AND idAttr = ?7
+	AND rosterJID = ?8
+	AND sent = ?9
+	AND keyGen = ?10
 `
 
 type UpdateMessageBodyByIDParams struct {
 	Body         sql.NullString `db:"body"`
-	Encrypted    bool           `db:"encrypted"`
 	E2eEncrypted bool           `db:"e2e_encrypted"`
 	E2eeMethod   sql.NullString `db:"e2ee_method"`
 	Edited       bool           `db:"edited"`
@@ -3970,17 +4029,18 @@ type UpdateMessageBodyByIDParams struct {
 	IDAttr       sql.NullString `db:"id_attr"`
 	RosterJid    sql.NullString `db:"roster_jid"`
 	Sent         bool           `db:"sent"`
+	KeyGen       int64          `db:"key_gen"`
 }
 
 // XEP-0308: apply a correction to a previously sent/received message,
 // identified by its own idAttr within a given contact's history - and by
 // direction: only the message's own sender may correct it (XEP-0308 4),
-// never the other side of the same chat. Also used to opportunistically
-// re-seal a plaintext row once a local storage password becomes available.
+// never the other side of the same chat. body is sealed under the key
+// generation the row is under (see MessageKeyGenByID), so it stays with its
+// attachment URLs and quote; a row under another one now is left alone.
 func (q *Queries) UpdateMessageBodyByID(ctx context.Context, arg UpdateMessageBodyByIDParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, updateMessageBodyByID,
 		arg.Body,
-		arg.Encrypted,
 		arg.E2eEncrypted,
 		arg.E2eeMethod,
 		arg.Edited,
@@ -3989,6 +4049,7 @@ func (q *Queries) UpdateMessageBodyByID(ctx context.Context, arg UpdateMessageBo
 		arg.IDAttr,
 		arg.RosterJid,
 		arg.Sent,
+		arg.KeyGen,
 	)
 	if err != nil {
 		return 0, err
@@ -3996,21 +4057,27 @@ func (q *Queries) UpdateMessageBodyByID(ctx context.Context, arg UpdateMessageBo
 	return result.RowsAffected()
 }
 
-const updateMessageBodyByRowID = `-- name: UpdateMessageBodyByRowID :exec
+const updateMessageBodyByRowID = `-- name: UpdateMessageBodyByRowID :execrows
 UPDATE messages
-SET body = ?1, encrypted = ?2
-WHERE id = ?3
+SET body = ?1
+WHERE id = ?2 AND keyGen = ?3
 `
 
 type UpdateMessageBodyByRowIDParams struct {
-	Body      sql.NullString `db:"body"`
-	Encrypted bool           `db:"encrypted"`
-	ID        int64          `db:"id"`
+	Body   sql.NullString `db:"body"`
+	ID     int64          `db:"id"`
+	KeyGen int64          `db:"key_gen"`
 }
 
-func (q *Queries) UpdateMessageBodyByRowID(ctx context.Context, arg UpdateMessageBodyByRowIDParams) error {
-	_, err := q.db.ExecContext(ctx, updateMessageBodyByRowID, arg.Body, arg.Encrypted, arg.ID)
-	return err
+// Writes a message's body alone, sealed under the key generation the row is
+// under, so it stays with its attachment URLs and quote: only if the row is
+// still under key_gen.
+func (q *Queries) UpdateMessageBodyByRowID(ctx context.Context, arg UpdateMessageBodyByRowIDParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateMessageBodyByRowID, arg.Body, arg.ID, arg.KeyGen)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const upsertCallPeerFingerprint = `-- name: UpsertCallPeerFingerprint :exec

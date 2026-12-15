@@ -25,7 +25,7 @@ func TestSaveDraftSealsUnderLocalKey(t *testing.T) {
 	for i := range key {
 		key[i] = byte(i + 1)
 	}
-	a := &adapter{queries: queries, localKey: key}
+	a := &adapter{queries: queries, keys: newStoreKeys(key)}
 
 	if err := a.SaveDraft("me@example.com", "you@example.com", "sealed draft"); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
@@ -34,13 +34,13 @@ func TestSaveDraftSealsUnderLocalKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListChatDrafts: %v", err)
 	}
-	if len(rows) != 1 || !rows[0].Encrypted {
+	if len(rows) != 1 || rows[0].Keygen == 0 {
 		t.Fatalf("ListChatDrafts = %+v, want one encrypted row", rows)
 	}
 	if rows[0].Body == "sealed draft" {
 		t.Fatal("stored draft body should be sealed ciphertext, not the plaintext")
 	}
-	if got := loadDraft(ctx, queries, "me@example.com", rows[0], key); got != "sealed draft" {
+	if got := loadDraft(ctx, queries, "me@example.com", rows[0], newStoreKeys(key)); got != "sealed draft" {
 		t.Fatalf("loadDraft with the right key = %q, want %q", got, "sealed draft")
 	}
 	if got := loadDraft(ctx, queries, "me@example.com", rows[0], nil); got != "" {
@@ -57,7 +57,7 @@ func TestClearingADraftItCantReadKeepsIt(t *testing.T) {
 		t.Fatalf("opening storage: %v", err)
 	}
 	key := newTestKey(1)
-	if err := (&adapter{queries: queries, localKey: key}).SaveDraft("me@example.com", "you@example.com", "sealed draft"); err != nil {
+	if err := (&adapter{queries: queries, keys: newStoreKeys(key)}).SaveDraft("me@example.com", "you@example.com", "sealed draft"); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
 	drafts := func() int {
@@ -75,7 +75,7 @@ func TestClearingADraftItCantReadKeepsIt(t *testing.T) {
 		t.Fatal("an empty box erased a draft it couldn't show")
 	}
 
-	if err := (&adapter{queries: queries, localKey: key}).SaveDraft("me@example.com", "you@example.com", ""); err != nil {
+	if err := (&adapter{queries: queries, keys: newStoreKeys(key)}).SaveDraft("me@example.com", "you@example.com", ""); err != nil {
 		t.Fatalf("SaveDraft with the key: %v", err)
 	}
 	if drafts() != 0 {
@@ -100,7 +100,7 @@ func TestAdapterSaveDraftNoLocalKeyStoresPlaintext(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListChatDrafts: %v", err)
 	}
-	if len(rows) != 1 || rows[0].Encrypted || rows[0].Body != "unsealed draft" {
+	if len(rows) != 1 || (rows[0].Keygen != 0) || rows[0].Body != "unsealed draft" {
 		t.Fatalf("ListChatDrafts = %+v, want one plaintext row = %q", rows, "unsealed draft")
 	}
 }
@@ -121,7 +121,7 @@ func TestLoadDraftMigratesPlaintextOnceKeyAvailable(t *testing.T) {
 
 	// Saved with no key configured (mirrors SaveDraft's own no-localKey path).
 	if err := queries.SetChatDraft(ctx, storage.SetChatDraftParams{
-		AccountJid: "me@example.com", RosterJid: "you@example.com", Body: "typed before password set", Encrypted: false,
+		AccountJid: "me@example.com", RosterJid: "you@example.com", Body: "typed before password set", KeyGen: 0,
 	}); err != nil {
 		t.Fatalf("SetChatDraft: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestLoadDraftMigratesPlaintextOnceKeyAvailable(t *testing.T) {
 		t.Fatalf("ListChatDrafts = %+v, want one row", rows)
 	}
 
-	got := loadDraft(ctx, queries, "me@example.com", rows[0], key)
+	got := loadDraft(ctx, queries, "me@example.com", rows[0], newStoreKeys(key))
 	if got != "typed before password set" {
 		t.Fatalf("loadDraft returned %q, want %q", got, "typed before password set")
 	}
@@ -148,13 +148,13 @@ func TestLoadDraftMigratesPlaintextOnceKeyAvailable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListChatDrafts after migration: %v", err)
 	}
-	if len(migrated) != 1 || !migrated[0].Encrypted {
+	if len(migrated) != 1 || migrated[0].Keygen == 0 {
 		t.Fatalf("ListChatDrafts after loadDraft migration = %+v, want the row re-sealed (encrypted=true)", migrated)
 	}
 	if migrated[0].Body == "typed before password set" {
 		t.Fatal("migrated row's body should now be sealed ciphertext, not the original plaintext")
 	}
-	if got := loadDraft(ctx, queries, "me@example.com", migrated[0], key); got != "typed before password set" {
+	if got := loadDraft(ctx, queries, "me@example.com", migrated[0], newStoreKeys(key)); got != "typed before password set" {
 		t.Fatalf("loadDraft on the migrated row = %q, want %q", got, "typed before password set")
 	}
 }

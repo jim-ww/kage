@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/config"
-	"github.com/jim-ww/kage/crypto/localstore"
 	kageomemo "github.com/jim-ww/kage/crypto/omemo"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
@@ -27,158 +26,14 @@ import (
 // re-probes - a peer might upgrade clients between conversations.
 const omemoPeerProtocolTTL = 7 * 24 * time.Hour
 
-// sealBody seals plaintext under localKey, the local storage key. With no
-// key (no local storage password set), or if sealing fails, the body is
-// stored as-is and encrypted comes back false.
-func sealBody(localKey []byte, plaintext string) (body string, encrypted bool) {
-	if localKey == nil {
-		return plaintext, false
-	}
-	ct, err := localstore.Seal(localKey, plaintext)
-	if err != nil {
-		slog.Warn("encrypting for storage", "err", err)
-		return plaintext, false
-	}
-	return ct, true
-}
-
-// openBody is sealBody's reverse.
-func openBody(localKey []byte, body string, encrypted bool) (string, error) {
-	if !encrypted {
-		return body, nil
-	}
-	if localKey == nil {
-		return "", errors.New("stored encrypted, but no local storage password is available")
-	}
-	return localstore.Open(localKey, body)
-}
-
-// storageKeyGate is held for reading from sealing a body until it is
-// stored, and for writing by a storage password change: nothing sealed
-// under the old key may land after the rows are resealed under the new one.
-var storageKeyGate sync.RWMutex
-
-// sealForStore is sealBody holding storageKeyGate; stored releases it and
-// must be called once the body is written, or not, but never skipped.
-func sealForStore(localKey []byte, plaintext string) (body string, encrypted bool, stored func()) {
-	storageKeyGate.RLock()
-	body, encrypted = sealBody(localKey, plaintext)
-	return body, encrypted, storageKeyGate.RUnlock
-}
-
-// encryptForStorage is sealForStore for a message row's body.
-func encryptForStorage(s *accountSession, plaintext string) (body sql.NullString, encrypted bool, stored func()) {
-	ct, encrypted, stored := sealForStore(s.localKey, plaintext)
-	return sql.NullString{String: ct, Valid: true}, encrypted, stored
-}
-
-// storedText is what of a stored message or queued send is private: its
-// body, attachment URLs (an aesgcm one carries its file's key) and quoted
-// text. All are sealed under the local key, or all in the clear, as
-// encrypted says.
-type storedText struct {
-	body, attachments, quote sql.NullString
-	encrypted                bool
-}
-
-func plainText(body string, attachments []string, quote string) storedText {
-	return storedText{body: sql.NullString{String: body, Valid: true}, attachments: joinOOBURLs(attachments), quote: nullString(quote)}
-}
-
-// sealed is t under key. An empty attachments or quote stays empty, so a
-// query can still tell the rows that have one.
-func (t storedText) sealed(key []byte) (storedText, error) {
-	body, err := localstore.Seal(key, t.body.String)
-	if err != nil {
-		return t, err
-	}
-	out := storedText{body: sql.NullString{String: body, Valid: t.body.Valid}, encrypted: true}
-	if out.attachments, err = sealOptional(key, t.attachments); err != nil {
-		return t, err
-	}
-	if out.quote, err = sealOptional(key, t.quote); err != nil {
-		return t, err
-	}
-	return out, nil
-}
-
-// opened is t in the clear.
-func (t storedText) opened(key []byte) (storedText, error) {
-	if !t.encrypted {
-		return t, nil
-	}
-	body, err := openBody(key, t.body.String, true)
-	if err != nil {
-		return t, err
-	}
-	out := storedText{body: sql.NullString{String: body, Valid: t.body.Valid}}
-	if out.attachments, err = openOptional(key, t.attachments, true); err != nil {
-		return t, err
-	}
-	if out.quote, err = openOptional(key, t.quote, true); err != nil {
-		return t, err
-	}
-	return out, nil
-}
-
-// resealed is t, sealed under oldKey, under newKey instead, or in the clear
-// for a nil newKey.
-func (t storedText) resealed(oldKey, newKey []byte) (storedText, error) {
-	open, err := t.opened(oldKey)
-	if err != nil || newKey == nil {
-		return open, err
-	}
-	return open.sealed(newKey)
-}
-
-func sealOptional(key []byte, v sql.NullString) (sql.NullString, error) {
-	if v.String == "" {
-		return v, nil
-	}
-	ct, err := localstore.Seal(key, v.String)
-	return sql.NullString{String: ct, Valid: true}, err
-}
-
-// openOptional is sealOptional's reverse. A value of an encrypted row that
-// key doesn't open is in the clear: sealStoredInTheClear hasn't reached it.
-func openOptional(key []byte, v sql.NullString, encrypted bool) (sql.NullString, error) {
-	if v.String == "" || !encrypted {
-		return v, nil
-	}
-	if key == nil {
-		return v, errors.New("stored encrypted, but no local storage password is available")
-	}
-	pt, err := localstore.Open(key, v.String)
-	if err != nil {
-		return v, nil
-	}
-	return sql.NullString{String: pt, Valid: true}, nil
-}
-
-// sealTextForStore is sealForStore for a whole storedText: in the clear
-// with no key, or if sealing fails.
-func sealTextForStore(key []byte, body string, attachments []string, quote string) (storedText, func()) {
-	storageKeyGate.RLock()
-	t := plainText(body, attachments, quote)
-	if key == nil {
-		return t, storageKeyGate.RUnlock
-	}
-	sealed, err := t.sealed(key)
-	if err != nil {
-		slog.Warn("encrypting for storage", "err", err)
-		return t, storageKeyGate.RUnlock
-	}
-	return sealed, storageKeyGate.RUnlock
-}
-
 // loadDraft returns row's draft, sealing and storing a plaintext one when
 // there's a key. One that can't be opened is "".
-func loadDraft(ctx context.Context, queries *storage.Queries, accountJID string, row storage.ListChatDraftsRow, localKey []byte) string {
-	if !row.Encrypted {
-		ct, sealed, stored := sealForStore(localKey, row.Body)
-		if sealed {
+func loadDraft(ctx context.Context, queries *storage.Queries, accountJID string, row storage.ListChatDraftsRow, k *storeKeys) string {
+	if row.Keygen == 0 {
+		ct, gen, stored := sealForStore(k, row.Body)
+		if gen != 0 {
 			if err := queries.SetChatDraft(ctx, storage.SetChatDraftParams{
-				AccountJid: accountJID, RosterJid: row.Rosterjid, Body: ct, Encrypted: true,
+				AccountJid: accountJID, RosterJid: row.Rosterjid, Body: ct, KeyGen: gen,
 			}); err != nil {
 				slog.Warn("encrypting stored draft", "err", err)
 			}
@@ -186,7 +41,7 @@ func loadDraft(ctx context.Context, queries *storage.Queries, accountJID string,
 		stored()
 		return row.Body
 	}
-	pt, err := openBody(localKey, row.Body, true)
+	pt, err := k.open(row.Keygen, row.Body)
 	if err != nil {
 		slog.Warn("decrypting stored draft", "err", err)
 	}
@@ -195,13 +50,13 @@ func loadDraft(ctx context.Context, queries *storage.Queries, accountJID string,
 
 // openOutboxText is row's private text in the clear, or empty with a warning
 // logged if it can't be opened, rather than blocking startup/flush.
-func openOutboxText(row storage.Outbox, localKey []byte) storedText {
-	t, err := storedText{
+func openOutboxText(row storage.Outbox, k *storeKeys) storedText {
+	t, err := k.openText(storedText{
 		body:        sql.NullString{String: row.Body, Valid: true},
 		attachments: row.Ooburls,
 		quote:       row.Quotedbody,
-		encrypted:   row.Encrypted,
-	}.opened(localKey)
+		gen:         row.Keygen,
+	})
 	if err != nil {
 		slog.Warn("decrypting stored outbox entry", "to", row.Toattr, "err", err)
 		return storedText{}
@@ -211,8 +66,8 @@ func openOutboxText(row storage.Outbox, localKey []byte) storedText {
 
 // outboxRowToMessage is a queued or failed outbox row as the placeholder the
 // TUI shows. An attachment's URL isn't known yet, so its file name shows.
-func outboxRowToMessage(row storage.Outbox, localKey []byte) ui.Message {
-	content := openOutboxText(row, localKey).body.String
+func outboxRowToMessage(row storage.Outbox, k *storeKeys) ui.Message {
+	content := openOutboxText(row, k).body.String
 	if row.Filepath.Valid && row.Filepath.String != "" {
 		name := filepath.Base(row.Filepath.String)
 		if content != "" {

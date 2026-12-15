@@ -28,7 +28,7 @@ func (d *daemonServer) listAccounts() []ui.Account {
 	accts := append([]config.Account(nil), d.a.cfgAccounts...)
 	sessions := append([]*accountSession(nil), d.a.sessions...)
 	queries := d.a.queries
-	localKey := d.a.localKey
+	keys := d.a.keys
 	d.a.mu.Unlock()
 
 	out := make([]ui.Account, len(accts))
@@ -40,7 +40,7 @@ func (d *daemonServer) listAccounts() []ui.Account {
 		// before it can draw, so when a launch feels slow the answer is
 		// almost always which account's local load took the time.
 		acctStart := time.Now()
-		_, uiAcct, err := connectAccountLocal(ctx, acct, queries, localKey)
+		_, uiAcct, err := connectAccountLocal(ctx, acct, queries, keys)
 		if err != nil {
 			out[i] = ui.Account{Name: acct.JID, Alias: acct.Alias, ConnectError: err.Error()}
 			continue

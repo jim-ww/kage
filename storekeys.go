@@ -1,0 +1,228 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+
+	"github.com/jim-ww/kage/crypto/localstore"
+	"github.com/jim-ww/kage/storage"
+)
+
+// storeKeys are the local storage keys (crypto/localstore) private text is
+// sealed under at rest, by generation: a row's keyGen names the key its text
+// is sealed under, 0 meaning it's in the clear. New text is sealed under
+// target. A nil *storeKeys is no key at all: text is stored in the clear.
+type storeKeys struct {
+	mu     sync.RWMutex
+	keys   map[int64][]byte
+	target int64
+}
+
+// newStoreKeys holds key as generation 1, the one new text is sealed under;
+// nil for a nil key.
+func newStoreKeys(key []byte) *storeKeys {
+	if key == nil {
+		return nil
+	}
+	return &storeKeys{keys: map[int64][]byte{1: key}, target: 1}
+}
+
+// key is generation gen's key, nil if there's none.
+func (k *storeKeys) key(gen int64) []byte {
+	if k == nil {
+		return nil
+	}
+	k.mu.RLock()
+	defer k.mu.RUnlock()
+	return k.keys[gen]
+}
+
+// targetGen is the generation new text is sealed under, 0 for the clear.
+func (k *storeKeys) targetGen() int64 {
+	if k == nil {
+		return 0
+	}
+	k.mu.RLock()
+	defer k.mu.RUnlock()
+	return k.target
+}
+
+var errNoStorageKey = errors.New("stored encrypted, but no local storage password is available")
+
+// sealUnder is plaintext sealed under generation gen, as it is for gen 0.
+func (k *storeKeys) sealUnder(gen int64, plaintext string) (string, error) {
+	if gen == 0 {
+		return plaintext, nil
+	}
+	key := k.key(gen)
+	if key == nil {
+		return "", fmt.Errorf("sealing under key generation %d: %w", gen, errNoStorageKey)
+	}
+	return localstore.Seal(key, plaintext)
+}
+
+// open is v, sealed under generation gen, in the clear.
+func (k *storeKeys) open(gen int64, v string) (string, error) {
+	if gen == 0 {
+		return v, nil
+	}
+	key := k.key(gen)
+	if key == nil {
+		return "", errNoStorageKey
+	}
+	return localstore.Open(key, v)
+}
+
+// storedText is what of a stored message or queued send is private: its
+// body, attachment URLs (an aesgcm one carries its file's key) and quoted
+// text. All are sealed under key generation gen, 0 being the clear.
+type storedText struct {
+	body, attachments, quote sql.NullString
+	gen                      int64
+}
+
+func plainText(body string, attachments []string, quote string) storedText {
+	return storedText{body: sql.NullString{String: body, Valid: true}, attachments: joinOOBURLs(attachments), quote: nullString(quote)}
+}
+
+// sealTextUnder is t, in the clear, sealed under generation gen. An empty
+// attachments or quote stays empty, so a query can still tell the rows that
+// have one.
+func (k *storeKeys) sealTextUnder(gen int64, t storedText) (storedText, error) {
+	if gen == 0 {
+		return t, nil
+	}
+	body, err := k.sealUnder(gen, t.body.String)
+	if err != nil {
+		return t, err
+	}
+	out := storedText{body: sql.NullString{String: body, Valid: t.body.Valid}, gen: gen}
+	if out.attachments, err = k.sealOptional(gen, t.attachments); err != nil {
+		return t, err
+	}
+	if out.quote, err = k.sealOptional(gen, t.quote); err != nil {
+		return t, err
+	}
+	return out, nil
+}
+
+// openText is t in the clear.
+func (k *storeKeys) openText(t storedText) (storedText, error) {
+	if t.gen == 0 {
+		return t, nil
+	}
+	body, err := k.open(t.gen, t.body.String)
+	if err != nil {
+		return t, err
+	}
+	out := storedText{body: sql.NullString{String: body, Valid: t.body.Valid}}
+	if out.attachments, err = k.openOptional(t.gen, t.attachments); err != nil {
+		return t, err
+	}
+	if out.quote, err = k.openOptional(t.gen, t.quote); err != nil {
+		return t, err
+	}
+	return out, nil
+}
+
+func (k *storeKeys) sealOptional(gen int64, v sql.NullString) (sql.NullString, error) {
+	if v.String == "" {
+		return v, nil
+	}
+	ct, err := k.sealUnder(gen, v.String)
+	return sql.NullString{String: ct, Valid: true}, err
+}
+
+// openOptional is sealOptional's reverse. A value of a row under gen that
+// its key doesn't open is in the clear: sealStoredInTheClear hasn't reached
+// it.
+func (k *storeKeys) openOptional(gen int64, v sql.NullString) (sql.NullString, error) {
+	if v.String == "" || gen == 0 {
+		return v, nil
+	}
+	pt, err := k.open(gen, v.String)
+	if errors.Is(err, errNoStorageKey) {
+		return v, err
+	}
+	if err != nil {
+		return v, nil
+	}
+	return sql.NullString{String: pt, Valid: true}, nil
+}
+
+// storageKeyGate is held for reading from sealing private text until it is
+// stored, and for writing by whatever reseals stored rows: nothing sealed
+// under a key may land after the rows under it are resealed.
+var storageKeyGate sync.RWMutex
+
+// sealForStore is plaintext sealed under k's target generation, holding
+// storageKeyGate; stored releases it and must be called once the text is
+// written, or not, but never skipped. If sealing fails it's in the clear.
+func sealForStore(k *storeKeys, plaintext string) (body string, gen int64, stored func()) {
+	storageKeyGate.RLock()
+	gen = k.targetGen()
+	body, err := k.sealUnder(gen, plaintext)
+	if err != nil {
+		slog.Warn("encrypting for storage", "err", err)
+		return plaintext, 0, storageKeyGate.RUnlock
+	}
+	return body, gen, storageKeyGate.RUnlock
+}
+
+// sealTextForStore is sealForStore for a whole storedText.
+func sealTextForStore(k *storeKeys, body string, attachments []string, quote string) (storedText, func()) {
+	storageKeyGate.RLock()
+	t := plainText(body, attachments, quote)
+	sealed, err := k.sealTextUnder(k.targetGen(), t)
+	if err != nil {
+		slog.Warn("encrypting for storage", "err", err)
+		return t, storageKeyGate.RUnlock
+	}
+	return sealed, storageKeyGate.RUnlock
+}
+
+// correctMessageBody writes body as the corrected body of the message p
+// names, sealed under the key generation its row is under so that it stays
+// with its attachment URLs and quote. It returns how many rows it changed:
+// 0 for a message that isn't stored.
+func correctMessageBody(ctx context.Context, k *storeKeys, db *storage.Queries, p storage.UpdateMessageBodyByIDParams, body string) (int64, error) {
+	storageKeyGate.RLock()
+	defer storageKeyGate.RUnlock()
+	gen, err := db.MessageKeyGenByID(ctx, storage.MessageKeyGenByIDParams{
+		AccountJid: p.AccountJid, IDAttr: p.IDAttr, RosterJid: p.RosterJid, Sent: p.Sent,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	sealed, err := k.sealUnder(gen, body)
+	if err != nil {
+		return 0, err
+	}
+	p.Body, p.KeyGen = sql.NullString{String: sealed, Valid: true}, gen
+	return db.UpdateMessageBodyByID(ctx, p)
+}
+
+// updateMessageBodyByRowID is correctMessageBody for the row id.
+func updateMessageBodyByRowID(ctx context.Context, k *storeKeys, db *storage.Queries, id int64, body string) error {
+	storageKeyGate.RLock()
+	defer storageKeyGate.RUnlock()
+	gen, err := db.MessageKeyGenByRowID(ctx, id)
+	if err != nil {
+		return err
+	}
+	sealed, err := k.sealUnder(gen, body)
+	if err != nil {
+		return err
+	}
+	_, err = db.UpdateMessageBodyByRowID(ctx, storage.UpdateMessageBodyByRowIDParams{
+		ID: id, Body: sql.NullString{String: sealed, Valid: true}, KeyGen: gen,
+	})
+	return err
+}

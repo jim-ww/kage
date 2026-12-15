@@ -21,7 +21,7 @@ const meReactorJID = "me"
 // messageText is row's private text in the clear; that fails for a row
 // stored encrypted when no local storage password is available.
 func messageText(s *accountSession, row storage.Message) (storedText, error) {
-	return storedText{body: row.Body, attachments: row.Ooburls, quote: row.Replyquotepreview, encrypted: row.Encrypted}.opened(s.localKey)
+	return s.keys.openText(storedText{body: row.Body, attachments: row.Ooburls, quote: row.Replyquotepreview, gen: row.Keygen})
 }
 
 // buildMessages decrypts and converts rows (already in chronological, oldest
@@ -267,7 +267,7 @@ func resolveReplyQuote(ctx context.Context, s *accountSession, chatAddr, chatNam
 	if err != nil {
 		return "", ""
 	}
-	pt, err := openBody(s.localKey, row.Body.String, row.Encrypted)
+	pt, err := s.keys.open(row.Keygen, row.Body.String)
 	if err != nil {
 		return "", ""
 	}

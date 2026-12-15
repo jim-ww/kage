@@ -34,7 +34,7 @@ func insertSealedOutbox(t *testing.T, q *storage.Queries, key []byte, body strin
 		t.Fatalf("sealing outbox fixture: %v", err)
 	}
 	if _, err := q.InsertOutboxEntry(context.Background(), storage.InsertOutboxEntryParams{
-		AccountJid: "me@example.com", LocalID: "local-1", ToAttr: "bob@example.com", Body: sealed, Encrypted: true,
+		AccountJid: "me@example.com", LocalID: "local-1", ToAttr: "bob@example.com", Body: sealed, KeyGen: 1,
 	}); err != nil {
 		t.Fatalf("InsertOutboxEntry: %v", err)
 	}
@@ -51,12 +51,12 @@ func outboxBody(t *testing.T, q *storage.Queries, key []byte) string {
 		t.Fatalf("got %d outbox rows, want 1", len(rows))
 	}
 	if key == nil {
-		if rows[0].Encrypted {
+		if rows[0].Keygen != 0 {
 			t.Fatal("outbox row still marked encrypted")
 		}
 		return rows[0].Body
 	}
-	if !rows[0].Encrypted {
+	if rows[0].Keygen == 0 {
 		t.Fatal("outbox row not marked encrypted")
 	}
 	pt, err := localstore.Open(key, rows[0].Body)
@@ -87,14 +87,14 @@ func TestRotateStorageKeyReencryptsAllRows(t *testing.T) {
 	}
 	if _, err := queries.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("id-1"),
-		Body: sql.NullString{String: sealedHello, Valid: true}, Encrypted: true,
+		Body: sql.NullString{String: sealedHello, Valid: true}, KeyGen: 1,
 		StanzaType: "normal", RosterJid: nullString("bob@example.com"),
 	}); err != nil {
 		t.Fatalf("InsertMessage (encrypted): %v", err)
 	}
 	if _, err := queries.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("id-2"),
-		Body: sql.NullString{String: "plain body", Valid: true}, Encrypted: false,
+		Body: sql.NullString{String: "plain body", Valid: true}, KeyGen: 0,
 		StanzaType: "normal", RosterJid: nullString("bob@example.com"),
 	}); err != nil {
 		t.Fatalf("InsertMessage (plaintext): %v", err)
@@ -105,7 +105,7 @@ func TestRotateStorageKeyReencryptsAllRows(t *testing.T) {
 		t.Fatalf("sealing draft fixture: %v", err)
 	}
 	if err := queries.SetChatDraft(ctx, storage.SetChatDraftParams{
-		AccountJid: "me@example.com", RosterJid: "bob@example.com", Body: sealedDraft, Encrypted: true,
+		AccountJid: "me@example.com", RosterJid: "bob@example.com", Body: sealedDraft, KeyGen: 1,
 	}); err != nil {
 		t.Fatalf("SetChatDraft: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestRotateStorageKeyReencryptsAllRows(t *testing.T) {
 	for _, m := range msgs {
 		switch m.Idattr.String {
 		case "id-1":
-			if !m.Encrypted {
+			if m.Keygen == 0 {
 				t.Fatal("id-1 should still be marked encrypted")
 			}
 			pt, err := localstore.Open(newKey, m.Body.String)
@@ -142,8 +142,8 @@ func TestRotateStorageKeyReencryptsAllRows(t *testing.T) {
 				t.Fatalf("id-1 decrypted = %q, want %q", pt, "hello")
 			}
 		case "id-2":
-			if m.Encrypted || m.Body.String != "plain body" {
-				t.Fatalf("id-2 (plaintext) was touched: encrypted=%v body=%q", m.Encrypted, m.Body.String)
+			if (m.Keygen != 0) || m.Body.String != "plain body" {
+				t.Fatalf("id-2 (plaintext) was touched: encrypted=%v body=%q", (m.Keygen != 0), m.Body.String)
 			}
 		default:
 			t.Fatalf("unexpected message idAttr %q", m.Idattr.String)
@@ -154,7 +154,7 @@ func TestRotateStorageKeyReencryptsAllRows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListChatDrafts: %v", err)
 	}
-	if len(drafts) != 1 || !drafts[0].Encrypted {
+	if len(drafts) != 1 || drafts[0].Keygen == 0 {
 		t.Fatalf("ListChatDrafts = %+v, want one encrypted row", drafts)
 	}
 	pt, err := localstore.Open(newKey, drafts[0].Body)
@@ -187,14 +187,14 @@ func TestRotateStorageKeySealsLinksAndQuotesNotYetSealed(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
-		AccountJid: "me@example.com", IDAttr: nullString("m1"), Body: nullString(body), Encrypted: true,
+		AccountJid: "me@example.com", IDAttr: nullString("m1"), Body: nullString(body), KeyGen: 1,
 		OobUrls: nullString(link), ReplyQuotePreview: nullString(quote),
 		StanzaType: "chat", RosterJid: nullString("bob@example.com"),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := q.InsertOutboxEntry(ctx, storage.InsertOutboxEntryParams{
-		AccountJid: "me@example.com", LocalID: "l1", ToAttr: "bob@example.com", Body: body, Encrypted: true,
+		AccountJid: "me@example.com", LocalID: "l1", ToAttr: "bob@example.com", Body: body, KeyGen: 1,
 		OobUrls: nullString(link), QuotedBody: nullString(quote),
 	}); err != nil {
 		t.Fatal(err)
@@ -242,7 +242,7 @@ func TestRotateStorageKeyRollsBackOnFailure(t *testing.T) {
 	}
 	if _, err := queries.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("id-1"),
-		Body: sql.NullString{String: sealed, Valid: true}, Encrypted: true,
+		Body: sql.NullString{String: sealed, Valid: true}, KeyGen: 1,
 		StanzaType: "normal", RosterJid: nullString("bob@example.com"),
 	}); err != nil {
 		t.Fatalf("InsertMessage: %v", err)
@@ -297,7 +297,7 @@ func TestRotateStorageKeyToPlaintext(t *testing.T) {
 	}
 	if _, err := queries.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("id-1"),
-		Body: sql.NullString{String: sealedHello, Valid: true}, Encrypted: true,
+		Body: sql.NullString{String: sealedHello, Valid: true}, KeyGen: 1,
 		StanzaType: "normal", RosterJid: nullString("bob@example.com"),
 	}); err != nil {
 		t.Fatalf("InsertMessage (encrypted): %v", err)
@@ -308,7 +308,7 @@ func TestRotateStorageKeyToPlaintext(t *testing.T) {
 		t.Fatalf("sealing draft fixture: %v", err)
 	}
 	if err := queries.SetChatDraft(ctx, storage.SetChatDraftParams{
-		AccountJid: "me@example.com", RosterJid: "bob@example.com", Body: sealedDraft, Encrypted: true,
+		AccountJid: "me@example.com", RosterJid: "bob@example.com", Body: sealedDraft, KeyGen: 1,
 	}); err != nil {
 		t.Fatalf("SetChatDraft: %v", err)
 	}
@@ -333,7 +333,7 @@ func TestRotateStorageKeyToPlaintext(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListMessagesByRoster: %v", err)
 	}
-	if len(msgs) != 1 || msgs[0].Encrypted || msgs[0].Body.String != "hello" {
+	if len(msgs) != 1 || (msgs[0].Keygen != 0) || msgs[0].Body.String != "hello" {
 		t.Fatalf("message not migrated to plaintext: %+v", msgs)
 	}
 
@@ -341,7 +341,7 @@ func TestRotateStorageKeyToPlaintext(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListChatDrafts: %v", err)
 	}
-	if len(drafts) != 1 || drafts[0].Encrypted || drafts[0].Body != "unsent draft" {
+	if len(drafts) != 1 || (drafts[0].Keygen != 0) || drafts[0].Body != "unsent draft" {
 		t.Fatalf("draft not migrated to plaintext: %+v", drafts)
 	}
 
@@ -531,7 +531,7 @@ func sealedStore(t *testing.T, key, salt []byte) (*sql.DB, *storage.Queries, str
 	}
 	if _, err := q.InsertMessage(context.Background(), storage.InsertMessageParams{
 		AccountJid: "me@example.com", Sent: true, IDAttr: nullString("id-1"),
-		Body: sql.NullString{String: sealed, Valid: true}, Encrypted: true,
+		Body: sql.NullString{String: sealed, Valid: true}, KeyGen: 1,
 		StanzaType: "chat", RosterJid: nullString("bob@example.com"),
 	}); err != nil {
 		t.Fatalf("InsertMessage: %v", err)
@@ -608,7 +608,7 @@ func TestChangeStoragePasswordHoldsOffSealingUntilExit(t *testing.T) {
 	cfgPath := filepath.Join(t.TempDir(), "config.toml")
 	exited := stubExit(t)
 
-	a := &adapter{db: db, queries: q, localKey: oldKey, cfgPath: cfgPath}
+	a := &adapter{db: db, queries: q, keys: newStoreKeys(oldKey), cfgPath: cfgPath}
 	if err := a.ChangeStoragePassword("new-password"); err != nil {
 		t.Fatalf("ChangeStoragePassword: %v", err)
 	}
@@ -641,7 +641,7 @@ func TestChangeStoragePasswordFailureLeavesSealingOpen(t *testing.T) {
 	}
 	stubExit(t)
 
-	a := &adapter{db: db, queries: q, localKey: oldKey, cfgPath: cfgPath}
+	a := &adapter{db: db, queries: q, keys: newStoreKeys(oldKey), cfgPath: cfgPath}
 	if err := a.ChangeStoragePassword("new-password"); err == nil {
 		t.Fatal("ChangeStoragePassword succeeded into a managed config")
 	}

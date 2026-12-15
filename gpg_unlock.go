@@ -9,7 +9,6 @@ import (
 
 	"github.com/jim-ww/kage/crypto/gpg"
 	"github.com/jim-ww/kage/ipc"
-	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 )
@@ -81,15 +80,19 @@ func (a *adapter) RetryGPGDecrypt(accountIdx int) error {
 	read := func(ctx context.Context, m openPGPMessage) (xmpp.EnvelopeContent, error) {
 		return readOpenPGP(ctx, s, m)
 	}
-	return retryGPGDecrypt(context.Background(), a.srv, accountIdx, s, read, s.db.UpdateMessageBodyByRowID)
+	update := func(ctx context.Context, storeID int64, body string) error {
+		return updateMessageBodyByRowID(ctx, s.keys, s.db, storeID, body)
+	}
+	return retryGPGDecrypt(context.Background(), a.srv, accountIdx, s, read, update)
 }
 
 // retryGPGDecrypt reads the pending messages with read. One that turns out
-// to be a reply or a correction is shown as a message of its own.
+// to be a reply or a correction is shown as a message of its own. update
+// stores the body read for the message storeID.
 func retryGPGDecrypt(
 	ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession,
 	read func(context.Context, openPGPMessage) (xmpp.EnvelopeContent, error),
-	update func(context.Context, storage.UpdateMessageBodyByRowIDParams) error,
+	update func(ctx context.Context, storeID int64, body string) error,
 ) error {
 	var still []gpgPendingMsg
 	var lastErr error
@@ -103,10 +106,7 @@ func retryGPGDecrypt(
 		if err != nil {
 			body = "[message could not be decrypted: " + err.Error() + "]"
 		}
-		sealed, encrypted, stored := encryptForStorage(s, body)
-		err = update(ctx, storage.UpdateMessageBodyByRowIDParams{ID: p.storeID, Body: sealed, Encrypted: encrypted})
-		stored()
-		if err != nil {
+		if err := update(ctx, p.storeID, body); err != nil {
 			slog.Warn("storing decrypted gpg message", "jid", s.account.JID, "store_id", p.storeID, "err", err)
 			still, lastErr = append(still, p), err
 			continue

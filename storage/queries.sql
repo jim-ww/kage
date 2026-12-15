@@ -56,7 +56,7 @@ INSERT INTO messages (
 	fromAttr,
 	idAttr,
 	body,
-	encrypted,
+	keyGen,
 	e2eEncrypted,
 	e2eeMethod,
 	stanzaType,
@@ -78,7 +78,7 @@ VALUES (
 	sqlc.arg(from_attr),
 	sqlc.arg(id_attr),
 	sqlc.arg(body),
-	sqlc.arg(encrypted),
+	sqlc.arg(key_gen),
 	sqlc.arg(e2e_encrypted),
 	sqlc.arg(e2ee_method),
 	sqlc.arg(stanza_type),
@@ -194,16 +194,25 @@ WHERE accountJID = sqlc.arg(account_jid)
 	);
 
 
+-- name: MessageKeyGenByID :one
+-- The key generation of the message UpdateMessageBodyByID would correct.
+SELECT keyGen
+FROM messages
+WHERE accountJID = sqlc.arg(account_jid)
+	AND idAttr = sqlc.arg(id_attr)
+	AND rosterJID = sqlc.arg(roster_jid)
+	AND sent = sqlc.arg(sent);
+
 -- name: UpdateMessageBodyByID :execrows
 -- XEP-0308: apply a correction to a previously sent/received message,
 -- identified by its own idAttr within a given contact's history - and by
 -- direction: only the message's own sender may correct it (XEP-0308 4),
--- never the other side of the same chat. Also used to opportunistically
--- re-seal a plaintext row once a local storage password becomes available.
+-- never the other side of the same chat. body is sealed under the key
+-- generation the row is under (see MessageKeyGenByID), so it stays with its
+-- attachment URLs and quote; a row under another one now is left alone.
 UPDATE messages
 SET
 	body = sqlc.arg(body),
-	encrypted = sqlc.arg(encrypted),
 	e2eEncrypted = sqlc.arg(e2e_encrypted),
 	e2eeMethod = sqlc.arg(e2ee_method),
 	edited = sqlc.arg(edited),
@@ -211,7 +220,8 @@ SET
 WHERE accountJID = sqlc.arg(account_jid)
 	AND idAttr = sqlc.arg(id_attr)
 	AND rosterJID = sqlc.arg(roster_jid)
-	AND sent = sqlc.arg(sent);
+	AND sent = sqlc.arg(sent)
+	AND keyGen = sqlc.arg(key_gen);
 
 
 -- name: MarkMessageRetracted :execrows
@@ -283,7 +293,7 @@ WHERE accountJID = sqlc.arg(account_jid)
 -- A chat's messages carrying attachments, newest first: only what a files
 -- list shows.
 -- name: ListAttachmentsByRoster :many
-SELECT id, idAttr, delay, sent, oobURLs, encrypted
+SELECT id, idAttr, delay, sent, oobURLs, keyGen
 FROM messages
 WHERE accountJID = sqlc.arg(account_jid)
 	AND rosterJID = sqlc.arg(roster_jid)
@@ -411,7 +421,7 @@ SELECT
 	fromAttr,
 	idAttr,
 	body,
-	encrypted,
+	keyGen,
 	e2eEncrypted,
 	e2eeMethod,
 	originID,
@@ -746,17 +756,17 @@ WHERE accountJID = sqlc.arg(account_jid) AND rosterJID = sqlc.arg(roster_jid);
 
 
 -- name: SetChatDraft :exec
-INSERT INTO chatDraft (accountJID, rosterJID, body, encrypted)
-VALUES (sqlc.arg(account_jid), sqlc.arg(roster_jid), sqlc.arg(body), sqlc.arg(encrypted))
+INSERT INTO chatDraft (accountJID, rosterJID, body, keyGen)
+VALUES (sqlc.arg(account_jid), sqlc.arg(roster_jid), sqlc.arg(body), sqlc.arg(key_gen))
 ON CONFLICT (accountJID, rosterJID) DO UPDATE
-SET body = excluded.body, encrypted = excluded.encrypted;
+SET body = excluded.body, keyGen = excluded.keyGen;
 
 -- name: DeleteChatDraft :exec
 DELETE FROM chatDraft
 WHERE accountJID = sqlc.arg(account_jid) AND rosterJID = sqlc.arg(roster_jid);
 
 -- name: ListChatDrafts :many
-SELECT rosterJID, body, encrypted
+SELECT rosterJID, body, keyGen
 FROM chatDraft
 WHERE accountJID = sqlc.arg(account_jid);
 
@@ -768,13 +778,13 @@ WHERE accountJID = sqlc.arg(account_jid);
 -- persisted as a durable record: failed=true) - see outbox.failed's doc
 -- comment for why a real failure is kept, not just dropped.
 INSERT INTO outbox (
-	accountJID, localID, toAttr, body, encrypted, filePath,
+	accountJID, localID, toAttr, body, keyGen, filePath,
 	replaceID, replyToID, quotedAuthor, quotedBody,
 	retractID, reactionTargetID, reactions, oobURLs,
 	failed, errorText
 )
 VALUES (
-	sqlc.arg(account_jid), sqlc.arg(local_id), sqlc.arg(to_attr), sqlc.arg(body), sqlc.arg(encrypted), sqlc.arg(file_path),
+	sqlc.arg(account_jid), sqlc.arg(local_id), sqlc.arg(to_attr), sqlc.arg(body), sqlc.arg(key_gen), sqlc.arg(file_path),
 	sqlc.arg(replace_id), sqlc.arg(reply_to_id), sqlc.arg(quoted_author), sqlc.arg(quoted_body),
 	sqlc.arg(retract_id), sqlc.arg(reaction_target_id), sqlc.arg(reactions), sqlc.arg(oob_urls),
 	sqlc.arg(failed), sqlc.arg(error_text)
@@ -1005,27 +1015,33 @@ SELECT EXISTS (
 -- the storage-password change flow to reseal inside one transaction. id is
 -- the table's rowid: the local storage key is one secret for the whole
 -- database, so no account/roster scoping is needed.
-SELECT id, body, oobURLs, replyQuotePreview
+SELECT id, body, oobURLs, replyQuotePreview, keyGen
 FROM messages
-WHERE encrypted = TRUE;
+WHERE keyGen > 0;
 
 -- name: SetMessageTextByRowID :exec
 UPDATE messages
 SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
-	replyQuotePreview = sqlc.arg(reply_quote_preview), encrypted = sqlc.arg(encrypted)
+	replyQuotePreview = sqlc.arg(reply_quote_preview), keyGen = sqlc.arg(key_gen)
 WHERE id = sqlc.arg(id);
 
--- name: UpdateMessageBodyByRowID :exec
+-- name: MessageKeyGenByRowID :one
+SELECT keyGen FROM messages WHERE id = sqlc.arg(id);
+
+-- name: UpdateMessageBodyByRowID :execrows
+-- Writes a message's body alone, sealed under the key generation the row is
+-- under, so it stays with its attachment URLs and quote: only if the row is
+-- still under key_gen.
 UPDATE messages
-SET body = sqlc.arg(body), encrypted = sqlc.arg(encrypted)
-WHERE id = sqlc.arg(id);
+SET body = sqlc.arg(body)
+WHERE id = sqlc.arg(id) AND keyGen = sqlc.arg(key_gen);
 
 -- name: ListPlaintextMessageTextsAfter :many
 -- Up to batch_size messages stored in the clear with an id above after_id,
 -- oldest first: sealed in batches at startup once there's a key.
 SELECT id, body, oobURLs, replyQuotePreview
 FROM messages
-WHERE encrypted = FALSE AND body IS NOT NULL AND id > sqlc.arg(after_id)
+WHERE keyGen = 0 AND body IS NOT NULL AND id > sqlc.arg(after_id)
 ORDER BY id
 LIMIT sqlc.arg(batch_size);
 
@@ -1034,8 +1050,8 @@ LIMIT sqlc.arg(batch_size);
 -- the text it was read with: a row written meanwhile is left alone.
 UPDATE messages
 SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
-	replyQuotePreview = sqlc.arg(reply_quote_preview), encrypted = TRUE
-WHERE id = sqlc.arg(id) AND encrypted = FALSE
+	replyQuotePreview = sqlc.arg(reply_quote_preview), keyGen = sqlc.arg(key_gen)
+WHERE id = sqlc.arg(id) AND keyGen = 0
 	AND body IS sqlc.arg(old_body)
 	AND oobURLs IS sqlc.arg(old_oob_urls)
 	AND replyQuotePreview IS sqlc.arg(old_reply_quote_preview);
@@ -1044,19 +1060,19 @@ WHERE id = sqlc.arg(id) AND encrypted = FALSE
 -- Up to batch_size encrypted messages with attachment URLs or a quote and an
 -- id above after_id, oldest first: before attachment URLs and quotes were
 -- sealed with the body, they were stored in the clear.
-SELECT id, oobURLs, replyQuotePreview
+SELECT id, oobURLs, replyQuotePreview, keyGen
 FROM messages
-WHERE encrypted = TRUE AND id > sqlc.arg(after_id)
+WHERE keyGen > 0 AND id > sqlc.arg(after_id)
 	AND (oobURLs != '' OR replyQuotePreview != '')
 ORDER BY id
 LIMIT sqlc.arg(batch_size);
 
 -- name: SetMessageExtrasIfUnchanged :execrows
--- Writes an encrypted message's attachment URLs and quote, only if they are
--- still what they were read as.
+-- Writes an encrypted message's attachment URLs and quote, only if the row
+-- is still under key_gen and they are still what they were read as.
 UPDATE messages
 SET oobURLs = sqlc.arg(oob_urls), replyQuotePreview = sqlc.arg(reply_quote_preview)
-WHERE id = sqlc.arg(id) AND encrypted = TRUE
+WHERE id = sqlc.arg(id) AND keyGen = sqlc.arg(key_gen)
 	AND oobURLs IS sqlc.arg(old_oob_urls)
 	AND replyQuotePreview IS sqlc.arg(old_reply_quote_preview);
 
@@ -1064,29 +1080,29 @@ WHERE id = sqlc.arg(id) AND encrypted = TRUE
 -- name: ListEncryptedChatDrafts :many
 -- Every locally-encrypted draft across every account, used alongside
 -- ListEncryptedMessageTexts by the storage-password change flow.
-SELECT accountJID, rosterJID, body
+SELECT accountJID, rosterJID, body, keyGen
 FROM chatDraft
-WHERE encrypted = TRUE;
+WHERE keyGen > 0;
 
 -- name: ListEncryptedOutboxTexts :many
 -- Every locally-encrypted queued or failed send, resealed alongside
 -- ListEncryptedMessageTexts by the storage-password change flow.
-SELECT id, body, oobURLs, quotedBody
+SELECT id, body, oobURLs, quotedBody, keyGen
 FROM outbox
-WHERE encrypted = TRUE;
+WHERE keyGen > 0;
 
 -- name: SetOutboxTextByID :exec
 UPDATE outbox
 SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
-	quotedBody = sqlc.arg(quoted_body), encrypted = sqlc.arg(encrypted)
+	quotedBody = sqlc.arg(quoted_body), keyGen = sqlc.arg(key_gen)
 WHERE id = sqlc.arg(id);
 
 -- name: SetOutboxExtrasIfUnchanged :execrows
--- Writes an encrypted queued send's attachment URLs and quote, only if they
--- are still what they were read as.
+-- Writes an encrypted queued send's attachment URLs and quote, only if the
+-- row is still under key_gen and they are still what they were read as.
 UPDATE outbox
 SET oobURLs = sqlc.arg(oob_urls), quotedBody = sqlc.arg(quoted_body)
-WHERE id = sqlc.arg(id) AND encrypted = TRUE
+WHERE id = sqlc.arg(id) AND keyGen = sqlc.arg(key_gen)
 	AND oobURLs IS sqlc.arg(old_oob_urls)
 	AND quotedBody IS sqlc.arg(old_quoted_body);
 
@@ -1098,9 +1114,9 @@ INSERT OR IGNORE INTO dataMigrations (name) VALUES (sqlc.arg(name));
 
 -- name: NewestEncryptedMessageBodies :many
 -- What the local storage password is checked against at startup.
-SELECT body
+SELECT body, keyGen
 FROM messages
-WHERE encrypted = TRUE
+WHERE keyGen > 0
 ORDER BY id DESC
 LIMIT sqlc.arg(n);
 
@@ -1112,7 +1128,7 @@ LIMIT sqlc.arg(n);
 -- target in its own currently-open UI state, the recipient only has
 -- storage to check. Best-effort: a miss just means no fallback snapshot,
 -- not a failed send.
-SELECT id, sent, idAttr, body, encrypted, fromAttr, stanzaType
+SELECT id, sent, idAttr, body, keyGen, fromAttr, stanzaType
 FROM messages
 WHERE accountJID = sqlc.arg(account_jid)
 	AND rosterJID = sqlc.arg(roster_jid)

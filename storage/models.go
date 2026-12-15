@@ -27,7 +27,7 @@ type Chatdraft struct {
 	Accountjid string `db:"accountjid"`
 	Rosterjid  string `db:"rosterjid"`
 	Body       string `db:"body"`
-	Encrypted  bool   `db:"encrypted"`
+	Keygen     int64  `db:"keygen"`
 }
 
 type Chatencryption struct {
@@ -104,7 +104,7 @@ type Message struct {
 	Fromattr          sql.NullString `db:"fromattr"`
 	Idattr            sql.NullString `db:"idattr"`
 	Body              sql.NullString `db:"body"`
-	Encrypted         bool           `db:"encrypted"`
+	Keygen            int64          `db:"keygen"`
 	E2eencrypted      bool           `db:"e2eencrypted"`
 	E2eemethod        sql.NullString `db:"e2eemethod"`
 	Originid          sql.NullString `db:"originid"`
@@ -242,7 +242,7 @@ type Outbox struct {
 	Localid          string         `db:"localid"`
 	Toattr           string         `db:"toattr"`
 	Body             string         `db:"body"`
-	Encrypted        bool           `db:"encrypted"`
+	Keygen           int64          `db:"keygen"`
 	Filepath         sql.NullString `db:"filepath"`
 	Replaceid        sql.NullString `db:"replaceid"`
 	Replytoid        sql.NullString `db:"replytoid"`

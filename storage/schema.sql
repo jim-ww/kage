@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS messages (
 	fromAttr      TEXT,
 	idAttr        TEXT,
 	body          TEXT,
-	encrypted     BOOLEAN  NOT NULL DEFAULT FALSE, -- whether body is AES-sealed (crypto/localstore) or plain text
+	keyGen        INTEGER  NOT NULL DEFAULT 0, -- the local storage key generation body, oobURLs and replyQuotePreview are sealed under (crypto/localstore), 0 for plain text
 	e2eEncrypted  BOOLEAN  NOT NULL DEFAULT FALSE, -- whether the message was end-to-end encrypted (OMEMO/GPG) on the wire
 	e2eeMethod    TEXT, -- which mechanism did the encrypting: "omemo" or "gpg"; NULL when e2eEncrypted is FALSE
 	originID      TEXT,
@@ -78,7 +78,7 @@ CREATE INDEX IF NOT EXISTS messagesAccountRosterJIDAttachments
 -- to seal once there's a local storage key, without reading the whole table.
 CREATE INDEX IF NOT EXISTS messagesPlaintext
 	ON messages (id)
-	WHERE encrypted = FALSE AND body IS NOT NULL;
+	WHERE keyGen = 0 AND body IS NOT NULL;
 
 -- XEP-0444: each row is one reactor's one emoji on one message. A reactor's
 -- full set is replaced (not added-to) whenever a new <reactions/> stanza
@@ -271,7 +271,7 @@ CREATE TABLE IF NOT EXISTS outbox (
 	localID          TEXT    NOT NULL, -- correlates with the in-memory ui.Message.LocalID a live UI may be showing Pending, so flushOutbox's outcome can be reported back to the right placeholder via MessageSendResolvedMsg
 	toAttr           TEXT    NOT NULL,
 	body             TEXT    NOT NULL,
-	encrypted        BOOLEAN NOT NULL DEFAULT FALSE, -- whether body is AES-sealed at rest (crypto/localstore), same convention as chatDraft.encrypted
+	keyGen           INTEGER NOT NULL DEFAULT 0, -- the local storage key generation body, oobURLs and quotedBody are sealed under, same convention as messages.keyGen
 	filePath         TEXT, -- non-empty for a staged attachment (see queuedSend.filePath): body is the caption text, replayed via upload-then-send instead of a plain send
 	replaceID        TEXT,
 	replyToID        TEXT,
@@ -300,7 +300,7 @@ CREATE TABLE IF NOT EXISTS chatDraft (
 	accountJID TEXT NOT NULL,
 	rosterJID  TEXT NOT NULL,
 	body       TEXT NOT NULL,
-	encrypted  BOOLEAN NOT NULL DEFAULT FALSE, -- whether body is AES-sealed (crypto/localstore) or plain text, same as messages.encrypted
+	keyGen     INTEGER NOT NULL DEFAULT 0, -- the local storage key generation body is sealed under, same as messages.keyGen
 
 	PRIMARY KEY (accountJID, rosterJID)
 ) WITHOUT ROWID;

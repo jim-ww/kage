@@ -40,7 +40,7 @@ func keyedSession(t *testing.T, q *storage.Queries) *accountSession {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}, localKey: key}
+	return &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}, keys: newStoreKeys(key)}
 }
 
 // assertNothingInTheClear fails for any text column of messages or outbox
@@ -143,11 +143,11 @@ func TestLoadingTheKeySurvivesSealingThatCannotWrite(t *testing.T) {
 	if key == nil {
 		t.Fatal("loadLocalKey returned no key")
 	}
-	var encrypted bool
-	if err := db.QueryRow("SELECT encrypted FROM messages").Scan(&encrypted); err != nil {
+	var gen int64
+	if err := db.QueryRow("SELECT keyGen FROM messages").Scan(&gen); err != nil {
 		t.Fatal(err)
 	}
-	if encrypted {
+	if gen != 0 {
 		t.Error("the refused write went through: the trigger guards nothing")
 	}
 }
@@ -155,7 +155,7 @@ func TestLoadingTheKeySurvivesSealingThatCannotWrite(t *testing.T) {
 func TestLoadingTheKeySealsWhatAnEarlierVersionLeftInTheClear(t *testing.T) {
 	db, q := openTestDB(t)
 	ctx := context.Background()
-	key := keyedSession(t, q).localKey
+	key := keyedSession(t, q).keys.key(1)
 	// An earlier version recorded no migrations.
 	if _, err := db.Exec("DELETE FROM dataMigrations"); err != nil {
 		t.Fatal(err)
@@ -174,7 +174,7 @@ func TestLoadingTheKeySealsWhatAnEarlierVersionLeftInTheClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
-		AccountJid: "me@example.com", IDAttr: nullString("m2"), Body: nullString(sealed), Encrypted: true,
+		AccountJid: "me@example.com", IDAttr: nullString("m2"), Body: nullString(sealed), KeyGen: 1,
 		ReplyToIDAttr: nullString("m1"), ReplyQuotePreview: nullString(sealedFileURL), OobUrls: nullString(sealedFileURL),
 		StanzaType: "chat", RosterJid: nullString("bob@example.com"), Delay: 2,
 	}); err != nil {
@@ -185,7 +185,7 @@ func TestLoadingTheKeySealsWhatAnEarlierVersionLeftInTheClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := q.InsertOutboxEntry(ctx, storage.InsertOutboxEntryParams{
-		AccountJid: "me@example.com", LocalID: "l1", ToAttr: "bob@example.com", Body: queuedBody, Encrypted: true,
+		AccountJid: "me@example.com", LocalID: "l1", ToAttr: "bob@example.com", Body: queuedBody, KeyGen: 1,
 		QuotedBody: nullString(sealedFileURL), OobUrls: nullString(sealedFileURL),
 	}); err != nil {
 		t.Fatal(err)
@@ -253,14 +253,14 @@ func TestChangingThePasswordResealsFilesAndQuotes(t *testing.T) {
 				t.Fatal("send while offline went through")
 			}
 
-			if err := rotateStorageKey(context.Background(), db, q, s.localKey, tc.newKey, []byte("0123456789abcdef"), noSave); err != nil {
+			if err := rotateStorageKey(context.Background(), db, q, s.keys.key(1), tc.newKey, []byte("0123456789abcdef"), noSave); err != nil {
 				t.Fatalf("rotateStorageKey: %v", err)
 			}
 
 			if tc.newKey != nil {
 				assertNothingInTheClear(t, db)
 			}
-			s.localKey = tc.newKey
+			s.keys = newStoreKeys(tc.newKey)
 			msgs := loadHistory(context.Background(), s, "bob@example.com", "bob@example.com")
 			if len(msgs) != 2 || !slices.Equal(msgs[0].Attachments, []string{sealedFileURL}) || msgs[1].QuotedPreview != quoteOfFile {
 				t.Fatalf("history after the change: %+v", msgs)
@@ -290,7 +290,7 @@ func TestChatFilesAndExportOpenSealedFiles(t *testing.T) {
 		t.Errorf("chat files = %+v", files.Messages)
 	}
 
-	out, skipped, err := buildExport(context.Background(), q, s.localKey, nil, nil)
+	out, skipped, err := buildExport(context.Background(), q, s.keys.key(1), nil, nil)
 	if err != nil || skipped != 0 {
 		t.Fatalf("buildExport: skipped %d, %v", skipped, err)
 	}
@@ -308,7 +308,7 @@ func insertClearExtras(t *testing.T, q *storage.Queries, key []byte, id string) 
 		t.Fatal(err)
 	}
 	if _, err := q.InsertMessage(context.Background(), storage.InsertMessageParams{
-		AccountJid: "me@example.com", IDAttr: nullString(id), Body: nullString(body), Encrypted: true,
+		AccountJid: "me@example.com", IDAttr: nullString(id), Body: nullString(body), KeyGen: 1,
 		ReplyQuotePreview: nullString(sealedFileURL), OobUrls: nullString(sealedFileURL),
 		StanzaType: "chat", RosterJid: nullString("bob@example.com"),
 	}); err != nil {
@@ -329,7 +329,7 @@ func migrationApplied(t *testing.T, q *storage.Queries) bool {
 // read again at the next start: the migration is not a startup scan.
 func TestSealingTheExtrasRunsOnce(t *testing.T) {
 	db, q := openTestDB(t)
-	key := keyedSession(t, q).localKey
+	key := keyedSession(t, q).keys.key(1)
 	if !migrationApplied(t, q) {
 		t.Fatal("the migration isn't recorded after loading the key")
 	}
@@ -349,7 +349,7 @@ func TestSealingTheExtrasRunsOnce(t *testing.T) {
 // A migration that couldn't write isn't recorded, so the next start runs it.
 func TestSealingTheExtrasIsRecordedOnlyOnceDone(t *testing.T) {
 	db, q := openTestDB(t)
-	key := keyedSession(t, q).localKey
+	key := keyedSession(t, q).keys.key(1)
 	if _, err := db.Exec("DELETE FROM dataMigrations"); err != nil {
 		t.Fatal(err)
 	}
@@ -407,9 +407,9 @@ func TestLoadingTheKeySealsEveryBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	key := keyedSession(t, q).localKey
+	key := keyedSession(t, q).keys.key(1)
 
-	rows, err := db.Query("SELECT idAttr, body, encrypted FROM messages")
+	rows, err := db.Query("SELECT idAttr, body, keyGen FROM messages")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -417,12 +417,12 @@ func TestLoadingTheKeySealsEveryBatch(t *testing.T) {
 	n := 0
 	for rows.Next() {
 		var id, body string
-		var encrypted bool
-		if err := rows.Scan(&id, &body, &encrypted); err != nil {
+		var gen int64
+		if err := rows.Scan(&id, &body, &gen); err != nil {
 			t.Fatal(err)
 		}
-		if !encrypted {
-			t.Fatalf("%s left in the clear", id)
+		if gen != 1 {
+			t.Fatalf("%s under key generation %d, want 1", id, gen)
 		}
 		pt, err := localstore.Open(key, body)
 		if err != nil || pt != "message "+strings.TrimPrefix(id, "m") {

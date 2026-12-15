@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	_ "embed" // for go:embed testdata below
 	"path/filepath"
 	"testing"
 )
@@ -134,5 +135,79 @@ func TestRosterAskKept(t *testing.T) {
 	}
 	if len(rows) != 1 || !rows[0].Ask {
 		t.Errorf("roster %+v, want bob with ask", rows)
+	}
+}
+
+//go:embed testdata/schema-before-keygen.sql
+var schemaBeforeKeyGen string
+
+// A database from the release whose messages, outbox and chatDraft had a
+// boolean encrypted column: it becomes keyGen in place, an encrypted row
+// under generation 1, one in the clear under 0, and nothing else changes.
+func TestEncryptedColumnBecomesKeyGen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kage.db")
+	legacy, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := legacy.Exec(schemaBeforeKeyGen); err != nil {
+		t.Fatalf("creating the older schema: %v", err)
+	}
+	if _, err := legacy.Exec(`
+		INSERT INTO messages (id, accountJID, sent, idAttr, rosterJID, body, encrypted, oobURLs)
+		VALUES (1, 'me@example.com', 0, 'm1', 'bob@example.com', 'sealed', TRUE, 'sealed-urls'),
+		       (2, 'me@example.com', 0, 'm2', 'bob@example.com', 'clear', FALSE, NULL);
+		INSERT INTO outbox (id, accountJID, localID, toAttr, body, encrypted)
+		VALUES (1, 'me@example.com', 'l1', 'bob@example.com', 'sealed', TRUE);
+		INSERT INTO chatDraft (accountJID, rosterJID, body, encrypted)
+		VALUES ('me@example.com', 'bob@example.com', 'sealed', TRUE),
+		       ('me@example.com', 'carol@example.com', 'clear', FALSE);`); err != nil {
+		t.Fatalf("filling the older schema: %v", err)
+	}
+	legacy.Close()
+
+	for open := range 2 { // a second Open finds it renamed already
+		db, q, err := Open(path)
+		if err != nil {
+			t.Fatalf("Open %d: %v", open, err)
+		}
+		ctx := context.Background()
+
+		for _, table := range []string{"messages", "outbox", "chatDraft"} {
+			var old int
+			if err := db.QueryRow("SELECT count(*) FROM pragma_table_info(?) WHERE name = 'encrypted'", table).Scan(&old); err != nil || old != 0 {
+				t.Fatalf("%s still has encrypted (count %d, err %v)", table, old, err)
+			}
+		}
+
+		msgs, err := q.ListEncryptedMessageTexts(ctx)
+		if err != nil {
+			t.Fatalf("ListEncryptedMessageTexts: %v", err)
+		}
+		if len(msgs) != 1 || msgs[0].ID != 1 || msgs[0].Keygen != 1 || msgs[0].Body.String != "sealed" || msgs[0].Ooburls.String != "sealed-urls" {
+			t.Fatalf("encrypted messages = %+v", msgs)
+		}
+		plain, err := q.ListPlaintextMessageTextsAfter(ctx, ListPlaintextMessageTextsAfterParams{BatchSize: 10})
+		if err != nil {
+			t.Fatalf("ListPlaintextMessageTextsAfter: %v", err)
+		}
+		if len(plain) != 1 || plain[0].ID != 2 || plain[0].Body.String != "clear" {
+			t.Fatalf("plaintext messages = %+v", plain)
+		}
+		queued, err := q.ListEncryptedOutboxTexts(ctx)
+		if err != nil || len(queued) != 1 || queued[0].Keygen != 1 || queued[0].Body != "sealed" {
+			t.Fatalf("ListEncryptedOutboxTexts = %+v, %v", queued, err)
+		}
+		drafts, err := q.ListChatDrafts(ctx, "me@example.com")
+		if err != nil || len(drafts) != 2 {
+			t.Fatalf("ListChatDrafts = %+v, %v", drafts, err)
+		}
+		for _, d := range drafts {
+			want := map[string]int64{"bob@example.com": 1, "carol@example.com": 0}[d.Rosterjid]
+			if d.Keygen != want {
+				t.Fatalf("draft for %s: keyGen %d, want %d", d.Rosterjid, d.Keygen, want)
+			}
+		}
+		db.Close()
 	}
 }

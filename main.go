@@ -486,15 +486,16 @@ const sealExtrasMigration = "seal-attachment-urls-and-quotes"
 // queued sends whose body alone was sealed. Each batch commits on its own,
 // so a run cut short picks up where it stopped.
 func sealStoredInTheClear(ctx context.Context, queries *storage.Queries, key []byte) error {
-	if err := sealPlaintextMessages(ctx, queries, key); err != nil {
+	keys := newStoreKeys(key)
+	if err := sealPlaintextMessages(ctx, queries, keys); err != nil {
 		return err
 	}
-	return sealExtrasOnce(ctx, queries, key)
+	return sealExtrasOnce(ctx, queries, keys)
 }
 
 // sealPlaintextMessages seals every message stored in the clear. A row
 // written since it was read is left as it is.
-func sealPlaintextMessages(ctx context.Context, queries *storage.Queries, key []byte) error {
+func sealPlaintextMessages(ctx context.Context, queries *storage.Queries, keys *storeKeys) error {
 	var after, sealed int64
 	for {
 		var n int
@@ -505,12 +506,12 @@ func sealPlaintextMessages(ctx context.Context, queries *storage.Queries, key []
 			}
 			n = len(rows)
 			for _, m := range rows {
-				text, err := storedText{body: m.Body, attachments: m.Ooburls, quote: m.Replyquotepreview}.sealed(key)
+				text, err := keys.sealTextUnder(keys.targetGen(), storedText{body: m.Body, attachments: m.Ooburls, quote: m.Replyquotepreview})
 				if err != nil {
 					return err
 				}
 				written, err := tx.SealMessageTextIfUnchanged(ctx, storage.SealMessageTextIfUnchangedParams{
-					ID: m.ID, Body: text.body, OobUrls: text.attachments, ReplyQuotePreview: text.quote,
+					ID: m.ID, KeyGen: text.gen, Body: text.body, OobUrls: text.attachments, ReplyQuotePreview: text.quote,
 					OldBody: m.Body, OldOobUrls: m.Ooburls, OldReplyQuotePreview: m.Replyquotepreview,
 				})
 				if err != nil {
@@ -536,7 +537,7 @@ func sealPlaintextMessages(ctx context.Context, queries *storage.Queries, key []
 
 // sealExtrasOnce runs sealExtrasMigration unless it has run already, and
 // records it once it has finished.
-func sealExtrasOnce(ctx context.Context, queries *storage.Queries, key []byte) error {
+func sealExtrasOnce(ctx context.Context, queries *storage.Queries, keys *storeKeys) error {
 	done, err := queries.DataMigrationApplied(ctx, sealExtrasMigration)
 	if err != nil || done {
 		return err
@@ -553,11 +554,11 @@ func sealExtrasOnce(ctx context.Context, queries *storage.Queries, key []byte) e
 			n = len(rows)
 			for _, m := range rows {
 				after = m.ID
-				urls, sealedURLs, err := sealIfInTheClear(key, m.Ooburls)
+				urls, sealedURLs, err := sealIfInTheClear(keys, m.Keygen, m.Ooburls)
 				if err != nil {
 					return err
 				}
-				quote, sealedQuote, err := sealIfInTheClear(key, m.Replyquotepreview)
+				quote, sealedQuote, err := sealIfInTheClear(keys, m.Keygen, m.Replyquotepreview)
 				if err != nil {
 					return err
 				}
@@ -565,7 +566,7 @@ func sealExtrasOnce(ctx context.Context, queries *storage.Queries, key []byte) e
 					continue
 				}
 				if _, err := tx.SetMessageExtrasIfUnchanged(ctx, storage.SetMessageExtrasIfUnchangedParams{
-					ID: m.ID, OobUrls: urls, ReplyQuotePreview: quote,
+					ID: m.ID, KeyGen: m.Keygen, OobUrls: urls, ReplyQuotePreview: quote,
 					OldOobUrls: m.Ooburls, OldReplyQuotePreview: m.Replyquotepreview,
 				}); err != nil {
 					return err
@@ -588,11 +589,11 @@ func sealExtrasOnce(ctx context.Context, queries *storage.Queries, key []byte) e
 			return err
 		}
 		for _, q := range queued {
-			urls, sealedURLs, err := sealIfInTheClear(key, q.Ooburls)
+			urls, sealedURLs, err := sealIfInTheClear(keys, q.Keygen, q.Ooburls)
 			if err != nil {
 				return err
 			}
-			quote, sealedQuote, err := sealIfInTheClear(key, q.Quotedbody)
+			quote, sealedQuote, err := sealIfInTheClear(keys, q.Keygen, q.Quotedbody)
 			if err != nil {
 				return err
 			}
@@ -600,7 +601,7 @@ func sealExtrasOnce(ctx context.Context, queries *storage.Queries, key []byte) e
 				continue
 			}
 			if _, err := tx.SetOutboxExtrasIfUnchanged(ctx, storage.SetOutboxExtrasIfUnchangedParams{
-				ID: q.ID, OobUrls: urls, QuotedBody: quote,
+				ID: q.ID, KeyGen: q.Keygen, OobUrls: urls, QuotedBody: quote,
 				OldOobUrls: q.Ooburls, OldQuotedBody: q.Quotedbody,
 			}); err != nil {
 				return err
@@ -614,16 +615,17 @@ func sealExtrasOnce(ctx context.Context, queries *storage.Queries, key []byte) e
 	return queries.MarkDataMigrationApplied(ctx, sealExtrasMigration)
 }
 
-// sealIfInTheClear seals v unless key opens it already: GCM opens nothing
-// that wasn't sealed under the key.
-func sealIfInTheClear(key []byte, v sql.NullString) (sql.NullString, bool, error) {
+// sealIfInTheClear seals v, of a row under generation gen, unless that
+// generation's key opens it already: GCM opens nothing that wasn't sealed
+// under the key.
+func sealIfInTheClear(keys *storeKeys, gen int64, v sql.NullString) (sql.NullString, bool, error) {
 	if v.String == "" {
 		return v, false, nil
 	}
-	if _, err := localstore.Open(key, v.String); err == nil {
+	if _, err := keys.open(gen, v.String); err == nil {
 		return v, false, nil
 	}
-	sealed, err := sealOptional(key, v)
+	sealed, err := keys.sealOptional(gen, v)
 	return sealed, err == nil, err
 }
 
@@ -647,21 +649,27 @@ func checkLocalKey(ctx context.Context, queries *storage.Queries, key []byte) er
 		return fmt.Errorf("reading stored messages: %w", err)
 	}
 	for _, m := range msgs {
-		sealed = append(sealed, m.String)
+		if m.Keygen == 1 {
+			sealed = append(sealed, m.Body.String)
+		}
 	}
 	drafts, err := queries.ListEncryptedChatDrafts(ctx)
 	if err != nil {
 		return fmt.Errorf("reading stored drafts: %w", err)
 	}
 	for _, d := range drafts {
-		sealed = append(sealed, d.Body)
+		if d.Keygen == 1 {
+			sealed = append(sealed, d.Body)
+		}
 	}
 	queued, err := queries.ListEncryptedOutboxTexts(ctx)
 	if err != nil {
 		return fmt.Errorf("reading queued messages: %w", err)
 	}
 	for _, q := range queued {
-		sealed = append(sealed, q.Body)
+		if q.Keygen == 1 {
+			sealed = append(sealed, q.Body)
+		}
 	}
 
 	if len(sealed) == 0 {

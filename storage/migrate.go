@@ -31,6 +31,10 @@ func Open(path string) (*sql.DB, *Queries, error) {
 		return nil, nil, fmt.Errorf("opening %s: %w", path, err)
 	}
 	db.SetMaxOpenConns(1)
+	if err := renameColumns(context.Background(), db); err != nil {
+		db.Close()
+		return nil, nil, err
+	}
 	if _, err := db.ExecContext(context.Background(), schema); err != nil {
 		db.Close()
 		return nil, nil, fmt.Errorf("applying schema: %w", err)
@@ -40,6 +44,43 @@ func Open(path string) (*sql.DB, *Queries, error) {
 		return nil, nil, err
 	}
 	return db, New(detached{db}), nil
+}
+
+// renamedColumns are columns renamed since a table was created. They're
+// renamed before schema.sql runs, as its indexes name them as they are now.
+// SQLite renames a column in place, rows and indexes included.
+var renamedColumns = []struct{ table, from, to string }{
+	// A boolean, now the key generation the row is sealed under: TRUE is
+	// stored as 1, and an encrypted row is under generation 1.
+	{"messages", "encrypted", "keyGen"},
+	{"outbox", "encrypted", "keyGen"},
+	{"chatDraft", "encrypted", "keyGen"},
+}
+
+// renameColumns renames, in one transaction, each column of renamedColumns
+// that its table still has under the old name.
+func renameColumns(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("renaming columns: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op once Commit has succeeded
+	for _, c := range renamedColumns {
+		var old int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM pragma_table_info(?) WHERE name = ?", c.table, c.from).Scan(&old); err != nil {
+			return fmt.Errorf("looking up %s.%s: %w", c.table, c.from, err)
+		}
+		if old == 0 {
+			continue // a new database, or renamed already
+		}
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s RENAME COLUMN %s TO %s", c.table, c.from, c.to)); err != nil {
+			return fmt.Errorf("renaming %s.%s to %s: %w", c.table, c.from, c.to, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("renaming columns: %w", err)
+	}
+	return nil
 }
 
 // addedColumns are columns added to a table that predates them. schema.sql's

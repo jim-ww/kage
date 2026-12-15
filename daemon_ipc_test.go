@@ -122,7 +122,7 @@ func TestDaemonIPCRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListChatDrafts: %v", err)
 	}
-	if len(drafts) != 1 || drafts[0].Rosterjid != "you@example.com" || drafts[0].Body != "hello there" || drafts[0].Encrypted {
+	if len(drafts) != 1 || drafts[0].Rosterjid != "you@example.com" || drafts[0].Body != "hello there" || (drafts[0].Keygen != 0) {
 		t.Errorf("ListChatDrafts = %+v, want one plaintext row for you@example.com = %q", drafts, "hello there")
 	}
 	// Every attached TUI hears of it, not just the one that saved it.

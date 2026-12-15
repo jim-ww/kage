@@ -31,10 +31,10 @@ func seedAccountHistory(t *testing.T, jid string, contacts, msgsPerChat int) (*a
 		t.Fatalf("loadLocalKey: %v", err)
 	}
 	sess := &accountSession{
-		account:  config.Account{JID: jid},
-		db:       q,
-		gpg:      gpg.Encrypter{},
-		localKey: key,
+		account: config.Account{JID: jid},
+		db:      q,
+		gpg:     gpg.Encrypter{},
+		keys:    newStoreKeys(key),
 	}
 
 	for c := range contacts {
@@ -45,12 +45,12 @@ func seedAccountHistory(t *testing.T, jid string, contacts, msgsPerChat int) (*a
 			t.Fatalf("UpsertRoster: %v", err)
 		}
 		for i := range msgsPerChat {
-			body, encrypted, stored := encryptForStorage(sess, fmt.Sprintf("message %d in chat %d, long enough to be representative of a real chat line", i, c))
+			body, gen, stored := encryptForStorage(sess, fmt.Sprintf("message %d in chat %d, long enough to be representative of a real chat line", i, c))
 			stored()
 			if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
 				AccountJid: jid, Sent: i%2 == 0,
 				IDAttr: nullString(fmt.Sprintf("m-%03d-%04d", c, i)),
-				Body:   body, Encrypted: encrypted,
+				Body:   body, KeyGen: gen,
 				StanzaType: "chat", RosterJid: nullString(peer),
 			}); err != nil {
 				t.Fatalf("InsertMessage: %v", err)
@@ -74,7 +74,7 @@ func TestAccountSnapshotCostIsBounded(t *testing.T) {
 	sess, q := seedAccountHistory(t, "me@example.com", contacts, msgsPerChat)
 
 	start := time.Now()
-	_, uiAcct, err := connectAccountLocal(ctx, sess.account, q, sess.localKey)
+	_, uiAcct, err := connectAccountLocal(ctx, sess.account, q, sess.keys)
 	if err != nil {
 		t.Fatalf("connectAccountLocal: %v", err)
 	}

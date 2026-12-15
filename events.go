@@ -250,11 +250,8 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 	from := peer // chats are keyed by bare JID (roster entries); From with a resource never matches
 
 	if msgEv.ReplaceID != "" {
-		sealedBody, encrypted, stored := encryptForStorage(s, body)
-		n, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
+		n, err := correctMessageBody(ctx, s.keys, s.db, storage.UpdateMessageBodyByIDParams{
 			AccountJid:   s.account.JID,
-			Body:         sealedBody,
-			Encrypted:    encrypted,
 			E2eEncrypted: e2eEncrypted,
 			E2eeMethod:   nullString(e2eeMethod),
 			Edited:       true,
@@ -262,8 +259,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			IDAttr:       nullString(msgEv.ReplaceID),
 			RosterJid:    nullString(from),
 			Sent:         msgEv.Outgoing,
-		})
-		stored()
+		}, body)
 		if err != nil {
 			slog.Warn("persisting correction", "err", err)
 		}
@@ -317,14 +313,14 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 	if sentAt.IsZero() {
 		sentAt = s.now()
 	}
-	text, stored := sealTextForStore(s.localKey, body, oobURLs, quotedPreview)
+	text, stored := sealTextForStore(s.keys, body, oobURLs, quotedPreview)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              msgEv.Outgoing,
 		FromAttr:          nullString(msgEv.From),
 		IDAttr:            nullString(msgEv.ID),
 		Body:              text.body,
-		Encrypted:         text.encrypted,
+		KeyGen:            text.gen,
 		E2eEncrypted:      e2eEncrypted,
 		E2eeMethod:        nullString(e2eeMethod),
 		StanzaType:        "chat",

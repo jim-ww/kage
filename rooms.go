@@ -1262,13 +1262,11 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 			slog.Warn("dropping a room correction not from the message's sender", "room", room, "from", ev.From)
 			return nil, true
 		}
-		sealedBody, encrypted, stored := encryptForStorage(s, body)
-		_, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
-			AccountJid: s.account.JID, Body: sealedBody, Encrypted: encrypted, Edited: true, Unstyled: ev.Unstyled,
+		_, err := correctMessageBody(ctx, s.keys, s.db, storage.UpdateMessageBodyByIDParams{
+			AccountJid: s.account.JID, Edited: true, Unstyled: ev.Unstyled,
 			E2eEncrypted: e2e, E2eeMethod: nullString(e2eeMethod),
 			IDAttr: nullString(ev.ReplaceID), RosterJid: nullString(room), Sent: own,
-		})
-		stored()
+		}, body)
 		if err != nil {
 			slog.Warn("persisting room correction", "err", err)
 		}
@@ -1296,14 +1294,14 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		sentAt = s.now()
 	}
 	stanzaType := "groupchat"
-	text, stored := sealTextForStore(s.localKey, body, ev.OOBURLs, quotedPreview)
+	text, stored := sealTextForStore(s.keys, body, ev.OOBURLs, quotedPreview)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              own,
 		FromAttr:          nullString(ev.From),
 		IDAttr:            nullString(ev.ID),
 		Body:              text.body,
-		Encrypted:         text.encrypted,
+		KeyGen:            text.gen,
 		StanzaType:        stanzaType,
 		E2eEncrypted:      e2e,
 		E2eeMethod:        nullString(e2eeMethod),
@@ -1671,12 +1669,10 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 			slog.Warn("dropping a private correction not from the message's sender", "from", peer)
 			return true
 		}
-		sealedBody, encrypted, stored := encryptForStorage(s, body)
-		n, err := s.db.UpdateMessageBodyByID(ctx, storage.UpdateMessageBodyByIDParams{
-			AccountJid: s.account.JID, Body: sealedBody, Encrypted: encrypted, Edited: true, Unstyled: ev.Unstyled,
+		n, err := correctMessageBody(ctx, s.keys, s.db, storage.UpdateMessageBodyByIDParams{
+			AccountJid: s.account.JID, Edited: true, Unstyled: ev.Unstyled,
 			IDAttr: nullString(ev.ReplaceID), RosterJid: nullString(peer), Sent: ev.Outgoing,
-		})
-		stored()
+		}, body)
 		if err != nil {
 			slog.Warn("persisting private correction", "err", err)
 		}
@@ -1704,7 +1700,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 	if sentAt.IsZero() {
 		sentAt = s.now()
 	}
-	text, stored := sealTextForStore(s.localKey, body, ev.OOBURLs, quotedPreview)
+	text, stored := sealTextForStore(s.keys, body, ev.OOBURLs, quotedPreview)
 	storeID, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
 		AccountJid:        s.account.JID,
 		Sent:              ev.Outgoing,
@@ -1712,7 +1708,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 		ToAttr:            nullString(ev.To),
 		IDAttr:            nullString(ev.ID),
 		Body:              text.body,
-		Encrypted:         text.encrypted,
+		KeyGen:            text.gen,
 		StanzaType:        "chat",
 		Delay:             sentAt.Unix(),
 		RosterJid:         nullString(peer),
