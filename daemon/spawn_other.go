@@ -23,6 +23,12 @@ func Run(cfg config.Config, backend Backend) error {
 	return nil
 }
 
+// KeepStopped is a no-op outside Linux, where no background service runs;
+// see EnsureRunning.
+func KeepStopped() (release func(), err error) {
+	return func() {}, nil
+}
+
 // SignalReload is a no-op outside Linux; see EnsureRunning.
 func SignalReload() error {
 	return nil

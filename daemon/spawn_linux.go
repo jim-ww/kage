@@ -12,6 +12,7 @@
 package daemon
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -44,6 +45,30 @@ func acquireLock(path string) (f *os.File, ok bool, err error) {
 		return nil, false, nil
 	}
 	return f, true, nil
+}
+
+// ErrRunning is the background service running where it mustn't.
+var ErrRunning = errors.New("kage's background service is running: stop it first with: kage daemon stop")
+
+// KeepStopped holds the lock the background service runs under, so none
+// starts until release; ErrRunning if one runs. For what writes the
+// database outside it.
+func KeepStopped() (release func(), err error) {
+	lockPath, err := config.File("daemon.lock")
+	if err != nil {
+		return nil, err
+	}
+	f, ok, err := acquireLock(lockPath)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, ErrRunning
+	}
+	return func() {
+		syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+		f.Close()
+	}, nil
 }
 
 // SignalReload sends SIGHUP to the currently running daemon (identified by

@@ -670,4 +670,3 @@ func TestPersistEmptyStoragePasswordClearsTheKeyring(t *testing.T) {
 		t.Fatal("keyring still holds the password")
 	}
 }
-

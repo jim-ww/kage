@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/storage"
 	"github.com/spf13/cobra"
 )
@@ -287,6 +288,15 @@ func runImport(cfgPath, inPath string, accountMap map[string]string) error {
 	if err := json.NewDecoder(f).Decode(&in); err != nil {
 		return fmt.Errorf("parsing %s: %w", inPath, err)
 	}
+
+	// The daemon seals what it stores under keys it may change meanwhile,
+	// holding storageKeyGate, which this process can't: rows imported
+	// beside it could land under a key it has just dropped.
+	release, err := daemon.KeepStopped()
+	if err != nil {
+		return fmt.Errorf("importing: %w", err)
+	}
+	defer release()
 
 	_, queries, keys, closeDB, err := openStorageForCLI(cfgPath, loadLocalKey)
 	if err != nil {

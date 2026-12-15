@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/jim-ww/kage/daemon"
 	"os"
 	"path/filepath"
 	"slices"
@@ -153,5 +154,27 @@ func TestExportIsReadableByTheUserAlone(t *testing.T) {
 				t.Errorf("export isn't JSON: %q", data)
 			}
 		})
+	}
+}
+
+// An import while the background service runs is refused: it seals rows
+// under keys the service may be changing meanwhile.
+func TestImportIsRefusedWhileTheServiceRuns(t *testing.T) {
+	cfgPath, _, _ := exportSetup(t)
+	out := filepath.Join(t.TempDir(), "export.json")
+	if err := runExport(cfgPath, nil, nil, out); err != nil {
+		t.Fatal(err)
+	}
+
+	release, err := daemon.KeepStopped() // as the service holds it
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runImport(cfgPath, out, nil); !errors.Is(err, daemon.ErrRunning) {
+		t.Fatalf("runImport = %v, want daemon.ErrRunning", err)
+	}
+	release()
+	if err := runImport(cfgPath, out, nil); err != nil {
+		t.Fatalf("runImport with no service running: %v", err)
 	}
 }
