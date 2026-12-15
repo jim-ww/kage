@@ -2071,8 +2071,10 @@ func (s *accountSession) handleRosterPush(ctx context.Context, srv *ipc.Server, 
 		}); err != nil {
 			slog.Warn("deleting roster entry after roster push", "contact", peer, "err", err)
 		}
-		forgetChat(ctx, s.db, s.account.JID, peer)
-		broadcast(srv, ui.ChatRemovedMsg{AccountIdx: accountIdx, Address: peer})
+		if !s.isRoom(peer) { // a room's chat stays
+			forgetChat(ctx, s.db, s.account.JID, peer)
+			broadcast(srv, ui.ChatRemovedMsg{AccountIdx: accountIdx, Address: peer})
+		}
 		return
 	}
 
@@ -2091,7 +2093,11 @@ func (s *accountSession) handleRosterPush(ctx context.Context, srv *ipc.Server, 
 	// subscription changes.
 	// A contact's presence comes from their server once they approve
 	// (RFC 6121 §3.1.5): nothing to probe for.
-	s.broadcastChat(ctx, srv, accountIdx, peer, ev.Name)
+	// A room's address on the roster is the room, not a contact (see
+	// connectAccountLocal).
+	if !s.isRoom(peer) {
+		s.broadcastChat(ctx, srv, accountIdx, peer, ev.Name)
+	}
 }
 
 // broadcastChat tells attached clients about a chat that exists daemon-side,
@@ -2261,6 +2267,9 @@ func refreshRoster(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 			slog.Warn("persisting refreshed roster entry", "jid", c.JID, "err", err)
 		}
 	}
+	// A room's address on the roster is the room, not a contact: its chat
+	// stays as it is.
+	added = slices.DeleteFunc(added, s.isRoom)
 	for _, jid := range added {
 		slog.Debug("roster refresh found a new contact", "jid", s.account.JID, "contact", jid)
 		s.broadcastChat(ctx, srv, accountIdx, jid, live[jid])
@@ -2272,8 +2281,10 @@ func refreshRoster(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 		}); err != nil {
 			slog.Warn("deleting roster entry after roster refresh", "contact", jid, "err", err)
 		}
-		forgetChat(ctx, s.db, s.account.JID, jid)
-		broadcast(srv, ui.ChatRemovedMsg{AccountIdx: accountIdx, Address: jid})
+		if !s.isRoom(jid) {
+			forgetChat(ctx, s.db, s.account.JID, jid)
+			broadcast(srv, ui.ChatRemovedMsg{AccountIdx: accountIdx, Address: jid})
+		}
 	}
 }
 

@@ -829,3 +829,43 @@ func TestRoomSettingsFieldTypes(t *testing.T) {
 		t.Errorf("roomSettings = %v, want %v", got, want)
 	}
 }
+
+// TestARosterPushForARoomLeavesItsChat checks a room's address on the
+// roster (put there by a release without group chats) stays the room's
+// chat when a roster push changes or removes it: no contact chat is
+// broadcast for it, and its unread count is kept.
+func TestARosterPushForARoomLeavesItsChat(t *testing.T) {
+	ctx := context.Background()
+	srv, events := attachedClient(t)
+	s := roomSession(t)
+	if _, err := s.db.BumpChatUnread(ctx, storage.BumpChatUnreadParams{
+		AccountJid: s.account.JID, RosterJid: testRoom, Delta: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	s.handleRosterPush(ctx, srv, 0, xmpp.RosterPushEvent{JID: testRoom, Subscription: "none"})
+	if !s.inRoster(testRoom) {
+		t.Error("the room's roster entry isn't cached")
+	}
+	s.handleRosterPush(ctx, srv, 0, xmpp.RosterPushEvent{JID: testRoom, Removed: true})
+	if s.inRoster(testRoom) {
+		t.Error("the room's removed roster entry is still cached")
+	}
+
+	sentinel := ui.ChatRemovedMsg{Address: "sentinel@example.com"}
+	broadcast(srv, sentinel)
+	select {
+	case ev := <-events:
+		if ev != sentinel {
+			t.Errorf("roster pushes for a room broadcast %#v", ev)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no event arrived")
+	}
+	if n, err := s.db.GetChatUnread(ctx, storage.GetChatUnreadParams{
+		AccountJid: s.account.JID, RosterJid: testRoom,
+	}); err != nil || n != 2 {
+		t.Errorf("the room's unread count = %d, %v; want 2", n, err)
+	}
+}
