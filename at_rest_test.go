@@ -26,7 +26,13 @@ var (
 
 func openTestDB(t *testing.T) (*sql.DB, *storage.Queries) {
 	t.Helper()
-	db, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
+	return openTestDBAt(t, filepath.Join(t.TempDir(), "kage.db"))
+}
+
+// openTestDBAt opens the database at path, closed when the test ends.
+func openTestDBAt(t *testing.T, path string) (*sql.DB, *storage.Queries) {
+	t.Helper()
+	db, q, err := storage.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}

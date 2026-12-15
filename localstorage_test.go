@@ -19,21 +19,14 @@ func TestLoadLocalKeyDeterministicAcrossOpens(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kage.db")
 	storageCfg := config.StorageConfig{Password: "hunter2"}
 
-	db1, q1, err := storage.Open(path)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
+	db1, q1 := openTestDBAt(t, path)
 	key1, err := loadLocalKey(storageCfg, true, q1)
 	if err != nil {
 		t.Fatalf("loadLocalKey (mint): %v", err)
 	}
 	db1.Close()
 
-	db2, q2, err := storage.Open(path)
-	if err != nil {
-		t.Fatalf("re-Open: %v", err)
-	}
-	defer db2.Close()
+	_, q2 := openTestDBAt(t, path)
 	key2, err := loadLocalKey(storageCfg, true, q2)
 	if err != nil {
 		t.Fatalf("loadLocalKey (reload): %v", err)
@@ -77,11 +70,7 @@ func storeSealed(t *testing.T, q *storage.Queries, key []byte, where, body strin
 // sealed under the key derived from the password and localKeySalt.
 func legacyStore(t *testing.T, password string) (*storage.Queries, []byte) {
 	t.Helper()
-	db, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	_, q := openTestDB(t)
 	salt := []byte("0123456789abcdef")
 	if err := q.SetLocalKeySalt(context.Background(), salt); err != nil {
 		t.Fatalf("SetLocalKeySalt: %v", err)
@@ -131,11 +120,7 @@ func TestLoadLocalKeyTakesAnyOpeningSample(t *testing.T) {
 }
 
 func TestLoadLocalKeyMakesNoKeyForHistoryItCannotOpen(t *testing.T) {
-	db, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer db.Close()
+	_, q := openTestDB(t)
 	storeSealed(t, q, newTestKey(7), "message", "sealed under a salt that's gone")
 
 	if _, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, false, q); !errors.Is(err, errWrongStoragePassword) {
@@ -149,11 +134,7 @@ func TestLoadLocalKeyMakesNoKeyForHistoryItCannotOpen(t *testing.T) {
 // Once a password has a key, another one is refused even with nothing sealed
 // yet: it is changed under Storage password, not by editing the config.
 func TestLoadLocalKeyRefusesAnotherPassword(t *testing.T) {
-	db, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer db.Close()
+	_, q := openTestDB(t)
 
 	if _, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, true, q); err != nil {
 		t.Fatalf("loadLocalKey: %v", err)
@@ -170,11 +151,7 @@ func TestLoadLocalKeyRefusesAnotherPassword(t *testing.T) {
 func TestSharedDBAccountIsolation(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "kage.db")
-	db, q, err := storage.Open(path)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer db.Close()
+	_, q := openTestDBAt(t, path)
 
 	keys, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, true, q)
 	if err != nil {
@@ -214,11 +191,7 @@ func TestSharedDBAccountIsolation(t *testing.T) {
 
 func TestEncryptForStorageUsesAESNotGPG(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kage.db")
-	db, q, err := storage.Open(path)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer db.Close()
+	_, q := openTestDBAt(t, path)
 
 	keys, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, true, q)
 	if err != nil {
@@ -249,11 +222,7 @@ func TestEncryptForStorageUsesAESNotGPG(t *testing.T) {
 // means messages are stored in plain text, not that startup should fail.
 func TestLoadLocalKeyNotConfiguredIsNotAnError(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kage.db")
-	db, q, err := storage.Open(path)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer db.Close()
+	_, q := openTestDBAt(t, path)
 
 	keys, err := loadLocalKey(config.StorageConfig{}, true, q)
 	if err != nil {
@@ -288,11 +257,7 @@ func TestEncryptForStorageNoKeyStoresPlaintext(t *testing.T) {
 func TestLoadHistoryHandlesPlaintextAndEncryptedRows(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "kage.db")
-	db, q, err := storage.Open(path)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer db.Close()
+	_, q := openTestDBAt(t, path)
 
 	const chatAddr = "peer@example.com"
 	// A row written back when no password was configured yet.
@@ -354,11 +319,7 @@ func TestLoadHistoryHandlesPlaintextAndEncryptedRows(t *testing.T) {
 func TestLoadHistoryWindow(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "kage.db")
-	db, q, err := storage.Open(path)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer db.Close()
+	_, q := openTestDBAt(t, path)
 
 	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}}
 	const chatAddr = "peer@example.com"
@@ -461,11 +422,7 @@ func TestLoadHistoryWindow(t *testing.T) {
 func TestMessageTextErrorsWithoutKey(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "kage.db")
-	db, q, err := storage.Open(path)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer db.Close()
+	_, q := openTestDBAt(t, path)
 
 	keyed := &accountSession{account: config.Account{JID: "me@example.com"}, db: q, gpg: gpg.Encrypter{}}
 	keys, err := loadLocalKey(config.StorageConfig{Password: "hunter2"}, true, q)

@@ -31,11 +31,7 @@ func exportSetup(t *testing.T) (cfgPath string, db *sql.DB, q *storage.Queries) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, q, err = storage.Open(dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db, q = openTestDBAt(t, dbPath)
 	return cfgPath, db, q
 }
 
