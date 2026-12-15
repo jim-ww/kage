@@ -2081,43 +2081,6 @@ func (q *Queries) ListEncryptedChatDrafts(ctx context.Context) ([]ListEncryptedC
 	return items, nil
 }
 
-const listEncryptedMessageExtras = `-- name: ListEncryptedMessageExtras :many
-SELECT id, oobURLs, replyQuotePreview
-FROM messages
-WHERE encrypted = TRUE AND (oobURLs != '' OR replyQuotePreview != '')
-`
-
-type ListEncryptedMessageExtrasRow struct {
-	ID                int64          `db:"id"`
-	Ooburls           sql.NullString `db:"ooburls"`
-	Replyquotepreview sql.NullString `db:"replyquotepreview"`
-}
-
-// The attachment URLs and quotes of encrypted messages, checked at startup
-// for any stored in the clear.
-func (q *Queries) ListEncryptedMessageExtras(ctx context.Context) ([]ListEncryptedMessageExtrasRow, error) {
-	rows, err := q.db.QueryContext(ctx, listEncryptedMessageExtras)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListEncryptedMessageExtrasRow
-	for rows.Next() {
-		var i ListEncryptedMessageExtrasRow
-		if err := rows.Scan(&i.ID, &i.Ooburls, &i.Replyquotepreview); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listEncryptedMessageExtrasAfter = `-- name: ListEncryptedMessageExtrasAfter :many
 SELECT id, oobURLs, replyQuotePreview
 FROM messages
@@ -2821,48 +2784,6 @@ func (q *Queries) ListPendingOutboxByAccount(ctx context.Context, accountJid str
 			&i.Createdat,
 			&i.Failed,
 			&i.Errortext,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPlaintextMessageTexts = `-- name: ListPlaintextMessageTexts :many
-SELECT id, body, oobURLs, replyQuotePreview
-FROM messages
-WHERE encrypted = FALSE AND body IS NOT NULL
-`
-
-type ListPlaintextMessageTextsRow struct {
-	ID                int64          `db:"id"`
-	Body              sql.NullString `db:"body"`
-	Ooburls           sql.NullString `db:"ooburls"`
-	Replyquotepreview sql.NullString `db:"replyquotepreview"`
-}
-
-// Every message stored in the clear, sealed at startup once there's a key.
-func (q *Queries) ListPlaintextMessageTexts(ctx context.Context) ([]ListPlaintextMessageTextsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listPlaintextMessageTexts)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPlaintextMessageTextsRow
-	for rows.Next() {
-		var i ListPlaintextMessageTextsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Body,
-			&i.Ooburls,
-			&i.Replyquotepreview,
 		); err != nil {
 			return nil, err
 		}
@@ -3666,23 +3587,6 @@ SET salt = excluded.salt
 
 func (q *Queries) SetLocalKeySalt(ctx context.Context, salt []byte) error {
 	_, err := q.db.ExecContext(ctx, setLocalKeySalt, salt)
-	return err
-}
-
-const setMessageExtrasByRowID = `-- name: SetMessageExtrasByRowID :exec
-UPDATE messages
-SET oobURLs = ?1, replyQuotePreview = ?2
-WHERE id = ?3
-`
-
-type SetMessageExtrasByRowIDParams struct {
-	OobUrls           sql.NullString `db:"oob_urls"`
-	ReplyQuotePreview sql.NullString `db:"reply_quote_preview"`
-	ID                int64          `db:"id"`
-}
-
-func (q *Queries) SetMessageExtrasByRowID(ctx context.Context, arg SetMessageExtrasByRowIDParams) error {
-	_, err := q.db.ExecContext(ctx, setMessageExtrasByRowID, arg.OobUrls, arg.ReplyQuotePreview, arg.ID)
 	return err
 }
 

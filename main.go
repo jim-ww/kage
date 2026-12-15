@@ -468,73 +468,150 @@ func deriveLocalKey(cfg config.StorageConfig, useKeyring bool, queries *storage.
 	return key, unsavedSalt, nil
 }
 
+// sealBatchSize is how many rows a pass sealing what is stored in the clear
+// reads and writes at a time, in one transaction. A body is at most what the
+// server lets a stanza carry (256 KiB by default on Prosody and ejabberd),
+// held about three times over while sealed, so a batch stays under ~75 MiB
+// at worst; a typical one is a few KiB.
+const sealBatchSize = 100
+
+// sealExtrasMigration names the one-time migration sealing the attachment
+// URLs and quotes that releases before they were sealed with the body left
+// in the clear beside a sealed one.
+const sealExtrasMigration = "seal-attachment-urls-and-quotes"
+
 // sealStoredInTheClear seals what is stored in the clear: messages stored
-// before there was a password, and the attachment URLs and quotes of
-// messages and queued sends whose body alone was sealed. Each row is
-// written on its own, so a run cut short picks up where it stopped.
+// while there was no key (before a password was set, or at a start that
+// couldn't get it), and, once, the attachment URLs and quotes of messages and
+// queued sends whose body alone was sealed. Each batch commits on its own,
+// so a run cut short picks up where it stopped.
 func sealStoredInTheClear(ctx context.Context, queries *storage.Queries, key []byte) error {
-	plain, err := queries.ListPlaintextMessageTexts(ctx)
-	if err != nil {
+	if err := sealPlaintextMessages(ctx, queries, key); err != nil {
 		return err
 	}
-	for _, m := range plain {
-		text, err := storedText{body: m.Body, attachments: m.Ooburls, quote: m.Replyquotepreview}.sealed(key)
-		if err != nil {
-			return err
-		}
-		if err := queries.SetMessageTextByRowID(ctx, storage.SetMessageTextByRowIDParams{
-			ID: m.ID, Body: text.body, OobUrls: text.attachments, ReplyQuotePreview: text.quote, Encrypted: true,
-		}); err != nil {
-			return err
-		}
-	}
+	return sealExtrasOnce(ctx, queries, key)
+}
 
-	extras, err := queries.ListEncryptedMessageExtras(ctx)
-	if err != nil {
-		return err
+// sealPlaintextMessages seals every message stored in the clear. A row
+// written since it was read is left as it is.
+func sealPlaintextMessages(ctx context.Context, queries *storage.Queries, key []byte) error {
+	var after, sealed int64
+	for {
+		var n int
+		err := queries.InTx(ctx, func(tx *storage.Queries) error {
+			rows, err := tx.ListPlaintextMessageTextsAfter(ctx, storage.ListPlaintextMessageTextsAfterParams{AfterID: after, BatchSize: sealBatchSize})
+			if err != nil {
+				return err
+			}
+			n = len(rows)
+			for _, m := range rows {
+				text, err := storedText{body: m.Body, attachments: m.Ooburls, quote: m.Replyquotepreview}.sealed(key)
+				if err != nil {
+					return err
+				}
+				written, err := tx.SealMessageTextIfUnchanged(ctx, storage.SealMessageTextIfUnchangedParams{
+					ID: m.ID, Body: text.body, OobUrls: text.attachments, ReplyQuotePreview: text.quote,
+					OldBody: m.Body, OldOobUrls: m.Ooburls, OldReplyQuotePreview: m.Replyquotepreview,
+				})
+				if err != nil {
+					return err
+				}
+				sealed += written
+				after = m.ID
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if n < sealBatchSize {
+			break
+		}
 	}
-	for _, m := range extras {
-		urls, sealedURLs, err := sealIfInTheClear(key, m.Ooburls)
-		if err != nil {
-			return err
-		}
-		quote, sealedQuote, err := sealIfInTheClear(key, m.Replyquotepreview)
-		if err != nil {
-			return err
-		}
-		if !sealedURLs && !sealedQuote {
-			continue
-		}
-		if err := queries.SetMessageExtrasByRowID(ctx, storage.SetMessageExtrasByRowIDParams{
-			ID: m.ID, OobUrls: urls, ReplyQuotePreview: quote,
-		}); err != nil {
-			return err
-		}
-	}
-
-	queued, err := queries.ListEncryptedOutboxTexts(ctx)
-	if err != nil {
-		return err
-	}
-	for _, q := range queued {
-		urls, sealedURLs, err := sealIfInTheClear(key, q.Ooburls)
-		if err != nil {
-			return err
-		}
-		quote, sealedQuote, err := sealIfInTheClear(key, q.Quotedbody)
-		if err != nil {
-			return err
-		}
-		if !sealedURLs && !sealedQuote {
-			continue
-		}
-		if err := queries.SetOutboxTextByID(ctx, storage.SetOutboxTextByIDParams{
-			ID: q.ID, Body: q.Body, OobUrls: urls, QuotedBody: quote, Encrypted: true,
-		}); err != nil {
-			return err
-		}
+	if sealed > 0 {
+		slog.Info("encrypted messages stored in the clear", "count", sealed)
 	}
 	return nil
+}
+
+// sealExtrasOnce runs sealExtrasMigration unless it has run already, and
+// records it once it has finished.
+func sealExtrasOnce(ctx context.Context, queries *storage.Queries, key []byte) error {
+	done, err := queries.DataMigrationApplied(ctx, sealExtrasMigration)
+	if err != nil || done {
+		return err
+	}
+
+	var after int64
+	for {
+		var n int
+		err := queries.InTx(ctx, func(tx *storage.Queries) error {
+			rows, err := tx.ListEncryptedMessageExtrasAfter(ctx, storage.ListEncryptedMessageExtrasAfterParams{AfterID: after, BatchSize: sealBatchSize})
+			if err != nil {
+				return err
+			}
+			n = len(rows)
+			for _, m := range rows {
+				after = m.ID
+				urls, sealedURLs, err := sealIfInTheClear(key, m.Ooburls)
+				if err != nil {
+					return err
+				}
+				quote, sealedQuote, err := sealIfInTheClear(key, m.Replyquotepreview)
+				if err != nil {
+					return err
+				}
+				if !sealedURLs && !sealedQuote {
+					continue
+				}
+				if _, err := tx.SetMessageExtrasIfUnchanged(ctx, storage.SetMessageExtrasIfUnchangedParams{
+					ID: m.ID, OobUrls: urls, ReplyQuotePreview: quote,
+					OldOobUrls: m.Ooburls, OldReplyQuotePreview: m.Replyquotepreview,
+				}); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if n < sealBatchSize {
+			break
+		}
+	}
+
+	// The outbox holds what waits to be sent: a handful of rows.
+	err = queries.InTx(ctx, func(tx *storage.Queries) error {
+		queued, err := tx.ListEncryptedOutboxTexts(ctx)
+		if err != nil {
+			return err
+		}
+		for _, q := range queued {
+			urls, sealedURLs, err := sealIfInTheClear(key, q.Ooburls)
+			if err != nil {
+				return err
+			}
+			quote, sealedQuote, err := sealIfInTheClear(key, q.Quotedbody)
+			if err != nil {
+				return err
+			}
+			if !sealedURLs && !sealedQuote {
+				continue
+			}
+			if _, err := tx.SetOutboxExtrasIfUnchanged(ctx, storage.SetOutboxExtrasIfUnchangedParams{
+				ID: q.ID, OobUrls: urls, QuotedBody: quote,
+				OldOobUrls: q.Ooburls, OldQuotedBody: q.Quotedbody,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return queries.MarkDataMigrationApplied(ctx, sealExtrasMigration)
 }
 
 // sealIfInTheClear seals v unless key opens it already: GCM opens nothing

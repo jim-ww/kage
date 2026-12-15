@@ -1009,24 +1009,6 @@ SELECT id, body, oobURLs, replyQuotePreview
 FROM messages
 WHERE encrypted = TRUE;
 
--- name: ListPlaintextMessageTexts :many
--- Every message stored in the clear, sealed at startup once there's a key.
-SELECT id, body, oobURLs, replyQuotePreview
-FROM messages
-WHERE encrypted = FALSE AND body IS NOT NULL;
-
--- name: ListEncryptedMessageExtras :many
--- The attachment URLs and quotes of encrypted messages, checked at startup
--- for any stored in the clear.
-SELECT id, oobURLs, replyQuotePreview
-FROM messages
-WHERE encrypted = TRUE AND (oobURLs != '' OR replyQuotePreview != '');
-
--- name: SetMessageExtrasByRowID :exec
-UPDATE messages
-SET oobURLs = sqlc.arg(oob_urls), replyQuotePreview = sqlc.arg(reply_quote_preview)
-WHERE id = sqlc.arg(id);
-
 -- name: SetMessageTextByRowID :exec
 UPDATE messages
 SET body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),

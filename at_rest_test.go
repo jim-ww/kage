@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -155,6 +156,10 @@ func TestLoadingTheKeySealsWhatAnEarlierVersionLeftInTheClear(t *testing.T) {
 	db, q := openTestDB(t)
 	ctx := context.Background()
 	key := keyedSession(t, q).localKey
+	// An earlier version recorded no migrations.
+	if _, err := db.Exec("DELETE FROM dataMigrations"); err != nil {
+		t.Fatal(err)
+	}
 
 	// Stored before there was a password.
 	if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
@@ -291,5 +296,141 @@ func TestChatFilesAndExportOpenSealedFiles(t *testing.T) {
 	}
 	if len(out.Messages) != 1 || !slices.Equal(out.Messages[0].OOBURLs, []string{sealedFileURL}) {
 		t.Errorf("exported = %+v", out.Messages)
+	}
+}
+
+// insertClearExtras stores a message as releases before attachment URLs and
+// quotes were sealed did: its body sealed under key, its URL and quote not.
+func insertClearExtras(t *testing.T, q *storage.Queries, key []byte, id string) {
+	t.Helper()
+	body, err := localstore.Seal(key, "nice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.InsertMessage(context.Background(), storage.InsertMessageParams{
+		AccountJid: "me@example.com", IDAttr: nullString(id), Body: nullString(body), Encrypted: true,
+		ReplyQuotePreview: nullString(sealedFileURL), OobUrls: nullString(sealedFileURL),
+		StanzaType: "chat", RosterJid: nullString("bob@example.com"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func migrationApplied(t *testing.T, q *storage.Queries) bool {
+	t.Helper()
+	done, err := q.DataMigrationApplied(context.Background(), sealExtrasMigration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return done
+}
+
+// Once recorded, the attachment URLs and quotes of encrypted messages aren't
+// read again at the next start: the migration is not a startup scan.
+func TestSealingTheExtrasRunsOnce(t *testing.T) {
+	db, q := openTestDB(t)
+	key := keyedSession(t, q).localKey
+	if !migrationApplied(t, q) {
+		t.Fatal("the migration isn't recorded after loading the key")
+	}
+
+	// Not something kage writes any more; here only to show nothing looks.
+	insertClearExtras(t, q, key, "m1")
+	keyedSession(t, q)
+	var urls string
+	if err := db.QueryRow("SELECT oobURLs FROM messages").Scan(&urls); err != nil {
+		t.Fatal(err)
+	}
+	if urls != sealedFileURL {
+		t.Fatalf("a recorded migration ran again: oobURLs = %q", urls)
+	}
+}
+
+// A migration that couldn't write isn't recorded, so the next start runs it.
+func TestSealingTheExtrasIsRecordedOnlyOnceDone(t *testing.T) {
+	db, q := openTestDB(t)
+	key := keyedSession(t, q).localKey
+	if _, err := db.Exec("DELETE FROM dataMigrations"); err != nil {
+		t.Fatal(err)
+	}
+	insertClearExtras(t, q, key, "m1")
+	if _, err := db.Exec(`CREATE TRIGGER refuse_writes BEFORE UPDATE ON messages
+		BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`); err != nil {
+		t.Fatal(err)
+	}
+
+	keyedSession(t, q)
+	if migrationApplied(t, q) {
+		t.Fatal("a migration that couldn't write was recorded")
+	}
+
+	if _, err := db.Exec("DROP TRIGGER refuse_writes"); err != nil {
+		t.Fatal(err)
+	}
+	keyedSession(t, q)
+	if !migrationApplied(t, q) {
+		t.Fatal("the migration isn't recorded after it could write")
+	}
+	assertNothingInTheClear(t, db)
+}
+
+// Without a key nothing can be sealed, so nothing is recorded either.
+func TestSealingTheExtrasWaitsForAKey(t *testing.T) {
+	_, q := openTestDB(t)
+	if _, err := loadLocalKey(config.StorageConfig{}, false, q); err != nil {
+		t.Fatal(err)
+	}
+	if migrationApplied(t, q) {
+		t.Fatal("the migration was recorded without a key")
+	}
+}
+
+// More messages in the clear than one batch holds are all sealed, each still
+// reading back as it was stored.
+func TestLoadingTheKeySealsEveryBatch(t *testing.T) {
+	db, q := openTestDB(t)
+	ctx := context.Background()
+	total := 2*sealBatchSize + 1
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range total {
+		if _, err := q.WithTx(tx).InsertMessage(ctx, storage.InsertMessageParams{
+			AccountJid: "me@example.com", IDAttr: nullString(fmt.Sprint("m", i)), Body: nullString(fmt.Sprint("message ", i)),
+			StanzaType: "chat", RosterJid: nullString("bob@example.com"),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	key := keyedSession(t, q).localKey
+
+	rows, err := db.Query("SELECT idAttr, body, encrypted FROM messages")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var id, body string
+		var encrypted bool
+		if err := rows.Scan(&id, &body, &encrypted); err != nil {
+			t.Fatal(err)
+		}
+		if !encrypted {
+			t.Fatalf("%s left in the clear", id)
+		}
+		pt, err := localstore.Open(key, body)
+		if err != nil || pt != "message "+strings.TrimPrefix(id, "m") {
+			t.Fatalf("%s reads back as %q, %v", id, pt, err)
+		}
+		n++
+	}
+	if n != total {
+		t.Fatalf("%d messages, want %d", n, total)
 	}
 }
