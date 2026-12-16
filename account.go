@@ -949,6 +949,7 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	slog.Debug("live roster fetched", "jid", sess.account.JID, "elapsed", time.Since(start), "contacts", len(contacts))
 	wg.Wait()
 	sess.sendInitialPresence(ctx, client)
+	go sess.refreshOwnPhoto(ctx, client)
 
 	// A pre-fetch snapshot, used only to decide which contacts are new to
 	// us (and so need a chat row built below). The authoritative merge
@@ -1224,6 +1225,7 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession, pr
 				// for the roster (see refreshRoster).
 				refreshRoster(ctx, a.srv, s.accountIdx, s, client)
 				s.sendInitialPresence(ctx, client)
+				go s.refreshOwnPhoto(ctx, client)
 				go s.refreshBlocklist(ctx, a.srv, client)
 				resyncPeerDeviceLists(ctx, s, derefRoster(s.roster.Load()))
 				slog.Debug("account reconnected", "jid", s.account.JID)
@@ -1283,6 +1285,14 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 			Presence:   presence,
 			Resource:   resource,
 		})
+		if from == bareJID(s.account.JID) && ev.VCardPhotoKnown {
+			// Another of our devices changed our photo (XEP-0153 §4.3).
+			if client := s.client.Load(); client != nil {
+				if hash, known := client.OwnPhotoHash(); known && hash != ev.VCardPhoto {
+					go s.refreshOwnPhoto(ctx, client)
+				}
+			}
+		}
 		if presence != ui.PresenceOffline && resource != "" {
 			go s.resolveDeviceName(ctx, srv, accountIdx, from, resource)
 			// Avatars are fetched as contacts come online, rather than
@@ -1451,6 +1461,26 @@ func (s *accountSession) sendInitialPresence(ctx context.Context, client *xmpp.C
 	if err := client.SetPresence(ctx, presenceShow(status)); err != nil {
 		slog.Warn("sending initial presence", "jid", s.account.JID, "err", err)
 	}
+}
+
+// refreshOwnPhoto learns our vCard photo's hash, which our presence
+// carries (XEP-0153), and sends our presence again if it changed.
+func (s *accountSession) refreshOwnPhoto(ctx context.Context, client *xmpp.Client) {
+	changed, err := client.RefreshOwnPhoto(ctx)
+	if err != nil {
+		slog.Debug("fetching own vCard photo", "jid", s.account.JID, "err", err)
+		return
+	}
+	status := accountStatus(s.account.Status)
+	if !changed || status == ui.PresenceInvisible {
+		return
+	}
+	show := presenceShow(status)
+	if err := client.SetPresence(ctx, show); err != nil {
+		slog.Warn("sending presence with our photo", "jid", s.account.JID, "err", err)
+		return
+	}
+	s.presenceToRooms(ctx, client, show)
 }
 
 // presenceShow is the <show/> value SetPresence sends for status, "" for

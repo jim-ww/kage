@@ -400,6 +400,9 @@ func (a *adapter) SetOwnAvatar(accountIdx int, path string) error {
 	if err != nil {
 		return err
 	}
+	// A server that copies it into our vCard (XEP-0398) changed the photo
+	// hash our presence carries.
+	go s.refreshOwnPhoto(context.Background(), client)
 	// What we cache is what contacts on kage fetch (pickAvatar).
 	mediaType := img.Type
 	if len(alternates) > 0 {

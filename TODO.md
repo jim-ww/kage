@@ -43,7 +43,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - links opened from other apps aren't handled (see Features)
   - actions other than join (message with a body, subscribe, ...) aren't acted on: the address is used, the rest ignored
 - 0153 not done:
-  - our presence doesn't carry our photo's hash (vcard-temp:x:update)
   - room participants' vCard photos, and rooms' own (XEP-0486), aren't fetched
 - 0234 not done:
   - requesting a file (§6.2), several files in one session, ranged transfers

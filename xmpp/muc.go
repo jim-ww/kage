@@ -278,6 +278,7 @@ func (c *Client) JoinRoom(ctx context.Context, room, nick string, opts JoinOptio
 			xmlstream.Wrap(xmlstream.MultiReader(children...), xml.StartElement{Name: xml.Name{Space: mucNS, Local: "x"}}),
 			showElem(opts.Show),
 			discoCaps().TokenReader(),
+			c.photoUpdate(),
 		),
 	))
 }
@@ -305,7 +306,7 @@ func (c *Client) SetRoomPresence(ctx context.Context, room, nick, show string) e
 		return err
 	}
 	return c.session.Send(ctx, stanza.Presence{To: occupant, Type: stanza.AvailablePresence}.Wrap(
-		xmlstream.MultiReader(showElem(show), discoCaps().TokenReader()),
+		xmlstream.MultiReader(showElem(show), discoCaps().TokenReader(), c.photoUpdate()),
 	))
 }
 

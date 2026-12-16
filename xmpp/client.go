@@ -66,6 +66,7 @@ type Client struct {
 	invisibleSupported    bool         // cached result of InvisibleSupported's disco#info check
 	invisibleSupportedSet bool         // true once invisibleSupported has been resolved by a successful disco round trip
 	invisible             bool         // the stream is invisible (XEP-0186), until it's made visible
+	ownPhoto              *string      // our vCard photo's hash, "" for none, nil until fetched (XEP-0153)
 	blocking              *bool        // whether the server has XEP-0191, nil until asked
 	account               *accountInfo // what our bare JID advertises (disco#info), once asked; nil until then
 
@@ -237,7 +238,7 @@ func (c *Client) SetPresence(ctx context.Context, show string) error {
 			return fmt.Errorf("becoming visible: %w", err)
 		}
 	}
-	children := []xml.TokenReader{discoCaps().TokenReader()}
+	children := []xml.TokenReader{discoCaps().TokenReader(), c.photoUpdate()}
 	if show != "" {
 		children = append(children, xmlstream.Wrap(
 			xmlstream.Token(xml.CharData(show)),

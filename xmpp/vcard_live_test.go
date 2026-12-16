@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/xml"
@@ -65,6 +66,13 @@ func TestVCardLive(t *testing.T) {
 		t.Errorf("vCard read back = %+v", card)
 	}
 
+	if changed, err := c.RefreshOwnPhoto(ctx); err != nil || !changed {
+		t.Fatalf("learning we have no photo: %v, %v", changed, err)
+	}
+	if hash, known := c.OwnPhotoHash(); !known || hash != "" {
+		t.Fatalf("photo hash without a photo = %q, %v", hash, known)
+	}
+
 	// A photo, as a client that sets one would; our edits keep it.
 	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
 	photo := `<vCard xmlns="vcard-temp"><FN>Kage Test</FN><PHOTO><TYPE>image/png</TYPE><BINVAL>` + base64.StdEncoding.EncodeToString(png) + `</BINVAL></PHOTO></vCard>`
@@ -77,5 +85,15 @@ func TestVCardLive(t *testing.T) {
 	data, mediaType, err := other.FetchVCardPhoto(ctx, me)
 	if err != nil || !bytes.Equal(data, png) || mediaType != "image/png" {
 		t.Errorf("photo read back = %q, %q, %v", data, mediaType, err)
+	}
+	if changed, err := c.RefreshOwnPhoto(ctx); err != nil || !changed {
+		t.Fatalf("learning our new photo: %v, %v", changed, err)
+	}
+	sum := sha1.Sum(png)
+	if hash, _ := c.OwnPhotoHash(); hash != hex.EncodeToString(sum[:]) {
+		t.Errorf("photo hash = %q", hash)
+	}
+	if changed, err := c.RefreshOwnPhoto(ctx); err != nil || changed {
+		t.Errorf("refreshing an unchanged photo: %v, %v", changed, err)
 	}
 }

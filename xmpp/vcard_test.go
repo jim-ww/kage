@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"mellium.im/xmlstream"
 )
 
 func TestVCardCard(t *testing.T) {
@@ -140,5 +142,33 @@ func TestDecodeVCardPhoto(t *testing.T) {
 	}
 	if _, _, err := decodeVCardPhoto(base64.StdEncoding.EncodeToString([]byte("<svg/>")), "bob@example.test"); err == nil {
 		t.Error("a photo that isn't a PNG, JPEG or GIF was let through")
+	}
+}
+
+// TestPhotoUpdate: our presence's <x/> is empty until we know our photo,
+// then carries its hash, an empty <photo/> for none (XEP-0153 §4.1).
+func TestPhotoUpdate(t *testing.T) {
+	render := func(c *Client) string {
+		var b strings.Builder
+		e := xml.NewEncoder(&b)
+		if _, err := xmlstream.Copy(e, c.photoUpdate()); err != nil {
+			t.Fatal(err)
+		}
+		_ = e.Flush()
+		return b.String()
+	}
+	c := &Client{}
+	if got := render(c); got != `<x xmlns="vcard-temp:x:update"></x>` {
+		t.Errorf("unknown: %s", got)
+	}
+	none := ""
+	c.ownPhoto = &none
+	if got := render(c); got != `<x xmlns="vcard-temp:x:update"><photo></photo></x>` {
+		t.Errorf("none: %s", got)
+	}
+	hash := "01b87fcd030b72895ff8e88db57ec525450f000d"
+	c.ownPhoto = &hash
+	if got := render(c); got != `<x xmlns="vcard-temp:x:update"><photo>`+hash+`</photo></x>` {
+		t.Errorf("known: %s", got)
 	}
 }

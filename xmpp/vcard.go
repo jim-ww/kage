@@ -3,7 +3,9 @@ package xmpp
 import (
 	"bytes"
 	"context"
+	"crypto/sha1"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -17,7 +19,10 @@ import (
 	"mellium.im/xmpp/stanza"
 )
 
-const vcardNS = "vcard-temp"
+const (
+	vcardNS       = "vcard-temp"
+	vcardUpdateNS = "vcard-temp:x:update"
+)
 
 // VCard is what a vcard-temp vCard (XEP-0054) says about someone, the parts
 // worth showing. An empty VCard is someone without one.
@@ -367,4 +372,72 @@ func decodeVCardPhoto(binval, from string) ([]byte, string, error) {
 		return data, mediaType, nil
 	}
 	return nil, "", fmt.Errorf("%s's vCard photo is %s, not an image kage shows", from, mediaType)
+}
+
+// photoUpdate is the <x/> our presence carries with our vCard photo's hash
+// (XEP-0153 §4.1): empty until we know it, an empty <photo/> for none.
+func (c *Client) photoUpdate() xml.TokenReader {
+	c.mu.Lock()
+	hash := c.ownPhoto
+	c.mu.Unlock()
+	var photo xml.TokenReader
+	if hash != nil {
+		photo = xmlstream.Wrap(xmlstream.Token(xml.CharData(*hash)), xml.StartElement{Name: xml.Name{Local: "photo"}})
+	}
+	return xmlstream.Wrap(photo, xml.StartElement{Name: xml.Name{Space: vcardUpdateNS, Local: "x"}})
+}
+
+// OwnPhotoHash is our vCard photo's hash as our presence gives it, and
+// whether it's known yet.
+func (c *Client) OwnPhotoHash() (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ownPhoto == nil {
+		return "", false
+	}
+	return *c.ownPhoto, true
+}
+
+// RefreshOwnPhoto fetches our own vCard for the hash of its photo, which
+// presence sent from then on carries (XEP-0153 §4.1), and reports whether
+// it changed: if so, presence already sent needs sending again.
+func (c *Client) RefreshOwnPhoto(ctx context.Context) (changed bool, err error) {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	var reply struct {
+		BinVal string `xml:"PHOTO>BINVAL"`
+	}
+	query := xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: vcardNS, Local: "vCard"}})
+	err = c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.GetIQ}, &reply)
+	var se stanza.Error
+	if errors.As(err, &se) && (se.Condition == stanza.ServiceUnavailable || se.Condition == stanza.ItemNotFound) {
+		err = nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("fetching our vCard: %w", err)
+	}
+	hash, err := photoHash(reply.BinVal)
+	if err != nil {
+		return false, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	changed = c.ownPhoto == nil || *c.ownPhoto != hash
+	c.ownPhoto = &hash
+	return changed, nil
+}
+
+// photoHash is the hex SHA-1 of a PHOTO's BINVAL decoded, "" for none
+// (XEP-0153 §4.1).
+func photoHash(binval string) (string, error) {
+	encoded := strings.Join(strings.Fields(binval), "")
+	if encoded == "" {
+		return "", nil
+	}
+	data, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return "", fmt.Errorf("decoding our vCard photo: %w", err)
+	}
+	sum := sha1.Sum(data)
+	return hex.EncodeToString(sum[:]), nil
 }
