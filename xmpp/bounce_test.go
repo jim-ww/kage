@@ -61,3 +61,24 @@ func TestBlockedBounce(t *testing.T) {
 		t.Fatalf("reason %q", got)
 	}
 }
+
+// TestLegacyErrorCode: an error with only a code (XEP-0086) gets its
+// condition, and its text.
+func TestLegacyErrorCode(t *testing.T) {
+	var iq registerIQ
+	const reply = `<iq xmlns="jabber:client" type="error" id="r1"><error code="409">Username Not Available</error></iq>`
+	if err := xml.Unmarshal([]byte(reply), &iq); err != nil {
+		t.Fatal(err)
+	}
+	if iq.Err == nil || iq.Err.Condition != stanza.Conflict || iq.Err.Text[""] != "Username Not Available" {
+		t.Fatalf("error %+v", iq.Err)
+	}
+	const modern = `<error code="409" type="cancel"><not-allowed xmlns="urn:ietf:params:xml:ns:xmpp-stanzas"/></error>`
+	var e stanzaError
+	if err := xml.Unmarshal([]byte(modern), &e); err != nil {
+		t.Fatal(err)
+	}
+	if e.Condition != stanza.NotAllowed || len(e.Text) != 0 {
+		t.Fatalf("a defined condition overridden: %+v", e)
+	}
+}

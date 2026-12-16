@@ -463,9 +463,9 @@ func randomID() string {
 // to someone we blocked (XEP-0191 §3.5).
 const blockingErrorsNS = "urn:xmpp:blocking:errors"
 
-// stanzaError is an error message's or presence's <error/>: the stanza
-// error, and whether it says we blocked the recipient, which stanza.Error
-// drops.
+// stanzaError is an <error/>: the stanza error, and whether it says we
+// blocked the recipient, which stanza.Error drops. One with only a legacy
+// code (XEP-0086) gets the condition the code stands for, and its text.
 type stanzaError struct {
 	stanza.Error
 	Blocked bool
@@ -474,12 +474,17 @@ type stanzaError struct {
 // UnmarshalXML implements xml.Unmarshaler.
 func (e *stanzaError) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 	toks := []xml.Token{start.Copy()}
+	var legacyText strings.Builder
 	for depth := 1; depth > 0; {
 		tok, err := d.Token()
 		if err != nil {
 			return err
 		}
 		switch t := tok.(type) {
+		case xml.CharData:
+			if depth == 1 {
+				legacyText.Write(t)
+			}
 		case xml.StartElement:
 			if depth == 1 && t.Name == (xml.Name{Space: blockingErrorsNS, Local: "blocked"}) {
 				e.Blocked = true
@@ -494,7 +499,42 @@ func (e *stanzaError) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error
 	if _, err := inner.Token(); err != nil {
 		return err
 	}
-	return e.Error.UnmarshalXML(inner, start)
+	if err := e.Error.UnmarshalXML(inner, start); err != nil {
+		return err
+	}
+	if e.Condition == "" {
+		for _, a := range start.Attr {
+			if a.Name.Local == "code" {
+				e.Condition = legacyErrorConditions[a.Value]
+			}
+		}
+		if text := strings.TrimSpace(legacyText.String()); e.Condition != "" && text != "" && len(e.Text) == 0 {
+			e.Text = map[string]string{"": text}
+		}
+	}
+	return nil
+}
+
+// legacyErrorConditions maps legacy error codes to the conditions that
+// replaced them (XEP-0086 §3).
+var legacyErrorConditions = map[string]stanza.Condition{
+	"302": stanza.Redirect,
+	"400": stanza.BadRequest,
+	"401": stanza.NotAuthorized,
+	"402": "payment-required",
+	"403": stanza.Forbidden,
+	"404": stanza.ItemNotFound,
+	"405": stanza.NotAllowed,
+	"406": stanza.NotAcceptable,
+	"407": stanza.RegistrationRequired,
+	"408": stanza.RemoteServerTimeout,
+	"409": stanza.Conflict,
+	"500": stanza.InternalServerError,
+	"501": stanza.FeatureNotImplemented,
+	"502": stanza.ServiceUnavailable,
+	"503": stanza.ServiceUnavailable,
+	"504": stanza.RemoteServerTimeout,
+	"510": stanza.ServiceUnavailable,
 }
 
 // tokenSlice reads tokens already read.

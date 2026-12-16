@@ -80,8 +80,8 @@ func Register(ctx context.Context, address, password string, tlsConfig *tls.Conf
 type registerIQ struct {
 	stanza.IQ
 
-	Query registerInfo  `xml:"jabber:iq:register query"`
-	Err   *stanza.Error `xml:"error,omitempty"`
+	Query registerInfo `xml:"jabber:iq:register query"`
+	Err   *stanzaError `xml:"error,omitempty"`
 }
 
 // registerInfo is what the server asks for to register (XEP-0077 §3.1).
@@ -197,7 +197,7 @@ func registerRoundTrip(w xmlstream.TokenWriteFlusher, d *xml.Decoder, typ stanza
 	case resp.Type == stanza.ResultIQ:
 		return resp.Query, nil
 	case resp.Type == stanza.ErrorIQ && resp.Err != nil:
-		return registerInfo{}, fmt.Errorf("registering: %w", *resp.Err)
+		return registerInfo{}, fmt.Errorf("registering: %w", resp.Err.Error)
 	}
 	return registerInfo{}, fmt.Errorf("registering: unexpected response type %q", resp.Type)
 }
