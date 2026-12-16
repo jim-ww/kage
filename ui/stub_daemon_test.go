@@ -36,6 +36,7 @@ func (stubDaemon) JoinRoom(int, string, string, string) tea.Msg                 
 func (stubDaemon) SetRoomNick(int, string, string) tea.Msg                          { return nil }
 func (stubDaemon) SetRoomSubject(int, string, string) tea.Msg                       { return nil }
 func (stubDaemon) InviteToRoom(int, string, string) tea.Msg                         { return nil }
+func (stubDaemon) DeclineRoomInvite(int, string, string) tea.Msg                    { return nil }
 func (stubDaemon) ModerateOccupant(int, string, string, string) tea.Msg             { return nil }
 func (stubDaemon) RoomSettings(int, string) tea.Msg                                 { return nil }
 func (stubDaemon) CreateRoom(int, string, string, bool, []string) tea.Msg           { return nil }

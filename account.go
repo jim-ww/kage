@@ -1327,8 +1327,10 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 		s.handleRoomSubject(ctx, srv, accountIdx, ev)
 	case xmpp.RoomInviteEvent:
 		if s.newInvite(ev.Room, time.Now()) {
-			broadcast(srv, ui.RoomInviteMsg{AccountIdx: accountIdx, Room: ev.Room, From: ev.From, Reason: ev.Reason, Password: ev.Password})
+			broadcast(srv, ui.RoomInviteMsg{AccountIdx: accountIdx, Room: ev.Room, From: ev.From, Reason: ev.Reason, Password: ev.Password, Mediated: ev.Mediated})
 		}
+	case xmpp.RoomInviteDeclinedEvent:
+		broadcast(srv, ui.RoomInviteDeclinedMsg{AccountIdx: accountIdx, Room: ev.Room, From: ev.From, Reason: ev.Reason})
 	case xmpp.BookmarksChangedEvent:
 		if client, err := s.liveClient(); err == nil {
 			go s.syncBookmarks(ctx, srv, accountIdx, client)

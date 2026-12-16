@@ -76,7 +76,7 @@ var events = []any{
 	ui.HistorySyncedMsg{}, ui.HistorySyncStartedMsg{}, ui.HistorySyncFinishedMsg{},
 	ui.IncomingCallMsg{}, ui.CallStateMsg{}, ui.MissedCallMsg{},
 	ui.MessageDecryptedMsg{}, ui.GPGLockedMsg{}, ui.AttachmentCachedMsg{},
-	ui.RoomStateMsg{}, ui.RoomInviteMsg{}, ui.UntrustedDevicesMsg{},
+	ui.RoomStateMsg{}, ui.RoomInviteMsg{}, ui.RoomInviteDeclinedMsg{}, ui.UntrustedDevicesMsg{},
 	ui.DeviceTrustChangedMsg{},
 }
 
@@ -128,6 +128,7 @@ func init() {
 	handle(setRoomNickReq{})
 	handle(setRoomSubjectReq{})
 	handle(inviteToRoomReq{})
+	handle(declineRoomInviteReq{})
 	handle(moderateOccupantReq{})
 	handle(roomSettingsReq{})
 	handle(createRoomReq{})
@@ -471,6 +472,15 @@ type inviteToRoomReq struct {
 
 func (c inviteToRoomReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.InviteToRoom(c.AccountIdx, c.Room, c.Who)
+}
+
+type declineRoomInviteReq struct {
+	AccountIdx    int
+	Room, Inviter string
+}
+
+func (c declineRoomInviteReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.DeclineRoomInvite(c.AccountIdx, c.Room, c.Inviter)
 }
 
 type moderateOccupantReq struct {

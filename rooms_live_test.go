@@ -850,3 +850,52 @@ func TestLegacyBookmarkRetractedElsewhere(t *testing.T) {
 		t.Error("room brought back from the legacy bookmarks")
 	}
 }
+
+// TestDeclineRoomInviteLive checks declining an invitation the room relayed
+// reaches whoever sent it.
+func TestDeclineRoomInviteLive(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
+	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
+	var b [6]byte
+	_, _ = rand.Read(b[:])
+	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
+		t.Fatalf("alice creating the room: %v", err)
+	}
+
+	sockPath := filepath.Join(t.TempDir(), "kage.sock")
+	ln, err := ipc.Listen(sockPath)
+	if err != nil {
+		t.Fatalf("listening on socket: %v", err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go aliceA.srv.Accept(ln, func(ipc.ClientID, any) (any, error) { return nil, nil })
+	declined := make(chan ui.RoomInviteDeclinedMsg, 1)
+	conn, err := ipc.Dial(sockPath, func(ev any) {
+		if m, ok := ev.(ui.RoomInviteDeclinedMsg); ok {
+			declined <- m
+		}
+	})
+	if err != nil {
+		t.Fatalf("dialing socket: %v", err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	waitForClients(t, aliceA.srv, 1)
+
+	if err := alice.client.Load().InviteThroughRoom(ctx, room, bob.account.JID, ""); err != nil {
+		t.Fatalf("inviting bob: %v", err)
+	}
+	if err := bobA.DeclineRoomInvite(0, room, alice.account.JID); err != nil {
+		t.Fatalf("bob declining: %v", err)
+	}
+	select {
+	case m := <-declined:
+		if m.Room != room || m.From != bob.account.JID {
+			t.Errorf("declined = %+v, want bob declining %s", m, room)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("alice never heard bob declined")
+	}
+}

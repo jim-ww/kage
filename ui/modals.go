@@ -40,6 +40,24 @@ func (m *Model) confirm(title, detail string, onYes func(*Model) tea.Cmd) tea.Cm
 	})
 }
 
+// ask is confirm for a question where no is an answer too: onNo runs on
+// it, nothing on esc.
+func (m *Model) ask(title, detail string, onYes, onNo func(*Model) tea.Cmd) tea.Cmd {
+	c := modal.NewConfirm(detail)
+	c.Yes, c.No, c.Match = m.keys.ConfirmYes, m.keys.ConfirmNo, matchesKey
+	c.NoAnswers = true
+	return m.openModal(&modal.Modal[*Model]{
+		Title: title,
+		Body:  c,
+		OnSubmit: func(m *Model, v any) tea.Cmd {
+			if yes, _ := v.(bool); yes {
+				return onYes(m)
+			}
+			return onNo(m)
+		},
+	})
+}
+
 // newPasswordInput is a masked field, styled and bound like newInput's.
 func (m *Model) newPasswordInput(prompt string) *modal.Input {
 	in := m.newInput("", "", prompt, "")

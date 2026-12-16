@@ -696,9 +696,33 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			detail += ": " + msg.Reason
 		}
 		accountIdx, room, password := msg.AccountIdx, msg.Room, msg.Password
-		return m, m.confirm("Join group chat?", detail, func(m *Model) tea.Cmd {
+		join := func(m *Model) tea.Cmd {
 			return tea.Batch(m.switchAccount(accountIdx), m.openJoinRoom(room, password))
+		}
+		if !msg.Mediated || msg.From == "" {
+			return m, m.confirm("Join group chat?", detail, join), true
+		}
+		// No tells them, through the room; esc leaves it unanswered.
+		inviter, d := msg.From, m.daemon
+		return m, m.ask("Join group chat?", detail, join, func(*Model) tea.Cmd {
+			return func() tea.Msg { return d.DeclineRoomInvite(accountIdx, room, inviter) }
 		}), true
+
+	case RoomInviteDeclinedMsg:
+		if msg.AccountIdx < 0 || msg.AccountIdx >= len(m.accounts) {
+			return m, nil, true
+		}
+		note := msg.From + " declined the invitation to " + msg.Room
+		if msg.Reason != "" {
+			note += ": " + msg.Reason
+		}
+		return m, m.showNotification(note), true
+
+	case RoomInviteDeclineSentMsg:
+		if msg.Err != nil {
+			return m, m.showNotification("declining the invitation to " + msg.Room + ": " + msg.Err.Error()), true
+		}
+		return m, nil, true
 
 	case ChatStartedMsg:
 		if msg.Err != nil {

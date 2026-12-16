@@ -194,13 +194,29 @@ type RoomStateMsg struct {
 	AllowedReactions []string
 }
 
-// RoomInviteMsg is an invitation to Room from From.
+// RoomInviteMsg is an invitation to Room from From. A Mediated one, sent
+// through the room, can be declined.
 type RoomInviteMsg struct {
 	AccountIdx int
 	Room       string
 	From       string
 	Reason     string
 	Password   string
+	Mediated   bool
+}
+
+// RoomInviteDeclinedMsg is From declining our invitation to Room.
+type RoomInviteDeclinedMsg struct {
+	AccountIdx int
+	Room, From string
+	Reason     string
+}
+
+// RoomInviteDeclineSentMsg reports the result of Daemon.DeclineRoomInvite.
+type RoomInviteDeclineSentMsg struct {
+	AccountIdx int
+	Room       string
+	Err        error
 }
 
 // BlockedSetMsg reports the result of Daemon.SetBlocked.

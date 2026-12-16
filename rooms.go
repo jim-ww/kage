@@ -1951,6 +1951,16 @@ func (a *adapter) InviteToRoom(accountIdx int, room, who string) error {
 	return client.InviteThroughRoom(ctx, room, who, "")
 }
 
+// DeclineRoomInvite declines inviter's invitation to room, which the room
+// relayed (XEP-0045 §7.8.2).
+func (a *adapter) DeclineRoomInvite(accountIdx int, room, inviter string) error {
+	_, client, err := a.online(accountIdx)
+	if err != nil {
+		return err
+	}
+	return client.DeclineRoomInvite(context.Background(), room, inviter, "")
+}
+
 // chatStateOptions is how to send a chat state to chat to, reporting
 // whether to send one: a room and a private chat in one take theirs
 // whenever chat states are on, as there's no knowing whether everyone in

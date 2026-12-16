@@ -166,6 +166,8 @@ func (s *accountSession) blockedLocally(ev xmpp.Event) bool {
 		from = ev.From
 	case xmpp.RoomInviteEvent:
 		from = ev.From
+	case xmpp.RoomInviteDeclinedEvent:
+		from = ev.From
 	default:
 		return false
 	}

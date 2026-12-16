@@ -104,6 +104,17 @@ func TestConfirmBothWays(t *testing.T) {
 	if len(h.submitted) != 2 || h.canceled != 2 {
 		t.Fatalf("y, n, click yes, click no: submitted %v, canceled %d", h.submitted, h.canceled)
 	}
+
+	h = &host{}
+	c := NewConfirm("join?")
+	c.NoAnswers = true
+	open(s, "Join?", c)
+	s.Update(h, tea.KeyPressMsg{Code: 'n', Text: "n"})
+	open(s, "Join?", c)
+	s.Update(h, tea.KeyPressMsg{Code: tea.KeyEscape})
+	if len(h.submitted) != 1 || h.submitted[0] != false || h.canceled != 1 {
+		t.Fatalf("NoAnswers, n then esc: submitted %v, canceled %d", h.submitted, h.canceled)
+	}
 }
 
 func TestTabsBothWays(t *testing.T) {

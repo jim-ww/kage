@@ -14,6 +14,9 @@ type Confirm struct {
 	Detail string
 	Yes    key.Binding
 	No     key.Binding
+	// NoAnswers has No submit false, for a question where no is an answer
+	// of its own, not just closing it unanswered (esc).
+	NoAnswers bool
 	// Match decides whether a key press is a binding's (key.Matches if
 	// nil) - for an embedder matching keys its own way, by physical key
 	// position, say.
@@ -40,6 +43,8 @@ func (c *Confirm) Update(msg tea.Msg) (tea.Cmd, Outcome) {
 		switch {
 		case match(k, c.Yes):
 			return nil, Submit(true)
+		case match(k, c.No) && c.NoAnswers:
+			return nil, Submit(false)
 		case match(k, c.No):
 			return nil, Cancel()
 		}

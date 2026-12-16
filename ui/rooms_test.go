@@ -23,6 +23,7 @@ type fakeRoomDaemon struct {
 	nicks    []string
 	subjects []string
 	invites  []string
+	declines []string
 	mods     []string
 	saved    []map[string]string
 	settings []RoomSetting
@@ -43,6 +44,11 @@ func (f *fakeRoomDaemon) SetRoomNick(accountIdx int, room, nick string) tea.Msg 
 func (f *fakeRoomDaemon) SetRoomSubject(accountIdx int, room, subject string) tea.Msg {
 	f.subjects = append(f.subjects, room+" "+subject)
 	return RoomSubjectSetMsg{AccountIdx: accountIdx, Room: room}
+}
+
+func (f *fakeRoomDaemon) DeclineRoomInvite(accountIdx int, room, inviter string) tea.Msg {
+	f.declines = append(f.declines, room+" "+inviter)
+	return RoomInviteDeclineSentMsg{AccountIdx: accountIdx, Room: room}
 }
 
 func (f *fakeRoomDaemon) InviteToRoom(accountIdx int, room, who string) tea.Msg {
@@ -586,5 +592,25 @@ func TestInviteOnOtherAccount(t *testing.T) {
 	pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if len(d.joins) != 1 || !strings.HasPrefix(d.joins[0], "new@muc.example.test as ") || d.joinedAs[0] != 1 {
 		t.Errorf("joins = %v from accounts %v", d.joins, d.joinedAs)
+	}
+}
+
+// TestDeclineInvite checks no to an invitation the room relayed declines
+// it, while esc, or no to a direct one, leaves it unanswered.
+func TestDeclineInvite(t *testing.T) {
+	d := &fakeRoomDaemon{}
+	m := roomModel(t, d)
+	invite := func(m Model, mediated bool) Model {
+		next, _ := m.Update(RoomInviteMsg{Room: "new@muc.example.test", From: "bob@example.test", Mediated: mediated})
+		return next.(Model)
+	}
+	m = pressAndDeliver(t, invite(m, true), letter('n'))
+	m = press(t, invite(m, true), tea.KeyPressMsg{Code: tea.KeyEscape})
+	m = pressAndDeliver(t, invite(m, false), letter('n'))
+	if len(d.declines) != 1 || d.declines[0] != "new@muc.example.test bob@example.test" {
+		t.Errorf("declines = %v, want only the first", d.declines)
+	}
+	if m.modals.Open() || len(d.joins) != 0 {
+		t.Errorf("modal open %v, joins %v", m.modals.Open(), d.joins)
 	}
 }

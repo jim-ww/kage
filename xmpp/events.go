@@ -380,6 +380,16 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 			c.enqueue(RoomConfigChangedEvent{Room: msg.From.Bare().String()})
 			return
 		}
+		if d := msg.MUCUser; d != nil && d.Decline != nil && msg.From.Resourcepart() == "" {
+			if !outgoing {
+				ev := RoomInviteDeclinedEvent{Room: msg.From.Bare().String(), Reason: d.Decline.Reason}
+				if from, err := jid.Parse(d.Decline.From); err == nil {
+					ev.From = from.Bare().String()
+				}
+				c.enqueue(ev)
+			}
+			return
+		}
 		// One we sent from another device invites someone else.
 		if inv, ok := c.roomInvite(msg); ok {
 			if !outgoing {
@@ -572,7 +582,7 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 // direct (XEP-0249).
 func (c *Client) roomInvite(msg messageBody) (RoomInviteEvent, bool) {
 	if msg.MUCUser != nil && msg.MUCUser.Invite != nil {
-		ev := RoomInviteEvent{Room: msg.From.Bare().String(), Reason: msg.MUCUser.Invite.Reason, Password: msg.MUCUser.Password}
+		ev := RoomInviteEvent{Room: msg.From.Bare().String(), Reason: msg.MUCUser.Invite.Reason, Password: msg.MUCUser.Password, Mediated: true}
 		if from, err := jid.Parse(msg.MUCUser.Invite.From); err == nil {
 			ev.From = from.Bare().String()
 		}

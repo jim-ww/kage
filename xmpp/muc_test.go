@@ -130,10 +130,22 @@ func TestRoomInvites(t *testing.T) {
 		</message>`,
 	} {
 		_, events := serveMessage(t, payload)
-		want := RoomInviteEvent{Room: "room@muc.example.test", From: "bob@example.test", Reason: "join us", Password: "pw"}
+		want := RoomInviteEvent{Room: "room@muc.example.test", From: "bob@example.test", Reason: "join us", Password: "pw", Mediated: name == "mediated"}
 		if len(events) != 1 || events[0] != want {
 			t.Errorf("%s: events = %+v, want %+v", name, events, want)
 		}
+	}
+}
+
+// TestRoomInviteDeclined checks a room relaying a decline of our
+// invitation (XEP-0045 §7.8.2) is one, not an invitation or a message.
+func TestRoomInviteDeclined(t *testing.T) {
+	_, events := serveMessage(t, `<message xmlns="jabber:client" from="room@muc.example.test" to="alice@example.test">
+		<x xmlns="http://jabber.org/protocol/muc#user"><decline from="bob@example.test/pc"><reason>busy</reason></decline></x>
+	</message>`)
+	want := RoomInviteDeclinedEvent{Room: "room@muc.example.test", From: "bob@example.test", Reason: "busy"}
+	if len(events) != 1 || events[0] != want {
+		t.Errorf("events = %+v, want %+v", events, want)
 	}
 }
 

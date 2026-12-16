@@ -144,9 +144,22 @@ type RoomInviteEvent struct {
 	From     string // the bare JID of who invited us
 	Reason   string
 	Password string
+	// Mediated is an invitation sent through the room, which can be
+	// declined (DeclineRoomInvite); a direct one can't.
+	Mediated bool
 }
 
 func (RoomInviteEvent) isEvent() {}
+
+// RoomInviteDeclinedEvent is someone we invited through Room declining
+// (XEP-0045 §7.8.2), relayed by the room.
+type RoomInviteDeclinedEvent struct {
+	Room   string
+	From   string // the bare JID of who declined
+	Reason string
+}
+
+func (RoomInviteDeclinedEvent) isEvent() {}
 
 // mucInviteElem is a mediated invitation, inside the room's muc#user <x/>
 // on a message from it.
@@ -155,6 +168,10 @@ type mucInviteElem struct {
 		From   string `xml:"from,attr"`
 		Reason string `xml:"http://jabber.org/protocol/muc#user reason"`
 	} `xml:"http://jabber.org/protocol/muc#user invite"`
+	Decline *struct {
+		From   string `xml:"from,attr"`
+		Reason string `xml:"http://jabber.org/protocol/muc#user reason"`
+	} `xml:"http://jabber.org/protocol/muc#user decline"`
 	// Item is the sender's real JID on a message from a room's archive.
 	Item *struct {
 		JID string `xml:"jid,attr"`
@@ -755,5 +772,27 @@ func (c *Client) InviteThroughRoom(ctx context.Context, room, to, reason string)
 		Attr: []xml.Attr{{Name: xml.Name{Local: "to"}, Value: to}},
 	})
 	payload := xmlstream.Wrap(invite, xml.StartElement{Name: xml.Name{Space: mucUserNS, Local: "x"}})
+	return c.session.Send(ctx, stanza.Message{To: roomJID.Bare(), Type: stanza.NormalMessage, ID: randomID()}.Wrap(payload))
+}
+
+// DeclineRoomInvite declines inviter's invitation to room, mediated by it
+// (XEP-0045 §7.8.2): the room tells inviter.
+func (c *Client) DeclineRoomInvite(ctx context.Context, room, inviter, reason string) error {
+	roomJID, err := jid.Parse(room)
+	if err != nil {
+		return fmt.Errorf("parsing room %q: %w", room, err)
+	}
+	if _, err := jid.Parse(inviter); err != nil {
+		return fmt.Errorf("parsing inviter %q: %w", inviter, err)
+	}
+	var reasonEl xml.TokenReader
+	if reason != "" {
+		reasonEl = xmlstream.Wrap(xmlstream.Token(xml.CharData(reason)), xml.StartElement{Name: xml.Name{Local: "reason"}})
+	}
+	decline := xmlstream.Wrap(reasonEl, xml.StartElement{
+		Name: xml.Name{Local: "decline"},
+		Attr: []xml.Attr{{Name: xml.Name{Local: "to"}, Value: inviter}},
+	})
+	payload := xmlstream.Wrap(decline, xml.StartElement{Name: xml.Name{Space: mucUserNS, Local: "x"}})
 	return c.session.Send(ctx, stanza.Message{To: roomJID.Bare(), Type: stanza.NormalMessage, ID: randomID()}.Wrap(payload))
 }
