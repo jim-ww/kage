@@ -374,7 +374,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 	autoDownloadAttachments(srv, accountIdx, from, fromContacts(s, from, []ui.Message{newMsg}))
 
 	if shouldNotify(s.account.JID, from, decryptFailed, msgEv.Outgoing) {
-		daemon.Notify(s.rosterName(from), notifyPreview(body, oobURLs))
+		daemon.Notify(s.rosterName(from), notifyPreview(body, oobURLs, msgEv.Unstyled))
 	}
 }
 
@@ -413,8 +413,9 @@ func healBrokenSession(ctx context.Context, s *accountSession, mgr *omemolib.Man
 }
 
 // notifyPreview is body cut to notification length, attachment URLs shown
-// as file names.
-func notifyPreview(body string, attachments []string) string {
+// as file names, styling markup removed unless the sender marked it
+// unstyled (XEP-0393 §5.2).
+func notifyPreview(body string, attachments []string, unstyled bool) string {
 	if len(attachments) > 0 && strings.TrimSpace(body) == strings.Join(attachments, "\n") {
 		names := make([]string, len(attachments))
 		for i, a := range attachments {
@@ -427,7 +428,10 @@ func notifyPreview(body string, attachments []string) string {
 	if action, ok := strings.CutPrefix(body, "/me "); ok {
 		body = "* " + action
 	}
-	body = ui.StripMessageStyling(strings.TrimSpace(body))
+	body = strings.TrimSpace(body)
+	if !unstyled {
+		body = ui.StripMessageStyling(body)
+	}
 	if len(body) <= max {
 		return body
 	}

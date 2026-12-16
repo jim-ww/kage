@@ -47,7 +47,7 @@ func TestNotifyPreviewShowsNormalizedFilenameForAttachment(t *testing.T) {
 	iv := strings.Repeat("aa", 12)  // IVSize=12 bytes
 	key := strings.Repeat("bb", 32) // KeySize=32 bytes
 	body := "aesgcm://host/photo%20booth.jpg#" + iv + key
-	got := notifyPreview(body, []string{body})
+	got := notifyPreview(body, []string{body}, false)
 	want := "📎 photo booth.jpg"
 	if got != want {
 		t.Fatalf("notifyPreview(%q, attachments) = %q, want %q", body, got, want)
@@ -56,7 +56,7 @@ func TestNotifyPreviewShowsNormalizedFilenameForAttachment(t *testing.T) {
 
 func TestNotifyPreviewFallsBackToBodyWhenNotAttachmentOnly(t *testing.T) {
 	body := "check this out: aesgcm://host/a.jpg#key"
-	got := notifyPreview(body, []string{"aesgcm://host/a.jpg#key"})
+	got := notifyPreview(body, []string{"aesgcm://host/a.jpg#key"}, false)
 	if got != body {
 		t.Fatalf("notifyPreview(%q, attachments) = %q, want unchanged body", body, got)
 	}
@@ -88,10 +88,21 @@ func TestStripMediaThumbnail(t *testing.T) {
 // TestNotifyPreviewMeCommand checks a /me message's notification reads as
 // an action (XEP-0245), the title naming who did it.
 func TestNotifyPreviewMeCommand(t *testing.T) {
-	if got := notifyPreview("/me waves", nil); got != "* waves" {
+	if got := notifyPreview("/me waves", nil, false); got != "* waves" {
 		t.Errorf("notifyPreview(/me waves) = %q, want \"* waves\"", got)
 	}
-	if got := notifyPreview("/meh", nil); got != "/meh" {
+	if got := notifyPreview("/meh", nil, false); got != "/meh" {
 		t.Errorf("notifyPreview(/meh) = %q", got)
+	}
+}
+
+// TestNotifyPreviewUnstyled: a message its sender marked unstyled keeps
+// its markup in the preview (XEP-0393 §5.2).
+func TestNotifyPreviewUnstyled(t *testing.T) {
+	if got := notifyPreview("*not bold*", nil, false); got != "not bold" {
+		t.Errorf("styled = %q", got)
+	}
+	if got := notifyPreview("*not bold*", nil, true); got != "*not bold*" {
+		t.Errorf("unstyled = %q", got)
 	}
 }

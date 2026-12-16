@@ -1371,7 +1371,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		autoDownloadAttachments(srv, accountIdx, room, []ui.Message{msg})
 	}
 	if forUs && shouldNotify(s.account.JID, room, decryptFailed, own) {
-		daemon.Notify(cmp.Or(st.name, room)+" · "+nick, notifyPreview(body, ev.OOBURLs))
+		daemon.Notify(cmp.Or(st.name, room)+" · "+nick, notifyPreview(body, ev.OOBURLs, ev.Unstyled))
 	}
 	return nil, true
 }
@@ -1802,7 +1802,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 		autoDownloadAttachments(srv, accountIdx, peer, []ui.Message{msg})
 	}
 	if shouldNotify(s.account.JID, peer, decryptFailed, ev.Outgoing) {
-		daemon.Notify(nick+" · "+cmp.Or(st.name, room), notifyPreview(body, ev.OOBURLs))
+		daemon.Notify(nick+" · "+cmp.Or(st.name, room), notifyPreview(body, ev.OOBURLs, ev.Unstyled))
 	}
 	return true
 }
