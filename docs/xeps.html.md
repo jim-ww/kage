@@ -24,7 +24,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0066](https://xmpp.org/extensions/xep-0066.html) Out of Band Data | complete (1.6) | jabber:x:oob only; jabber:iq:oob isn't implemented. |
 | [XEP-0077](https://xmpp.org/extensions/xep-0077.html) In-Band Registration | partial (2.4) | Account creation, where the server asks for no more than a username and a password, and changing the password and deleting the account. |
 | [XEP-0082](https://xmpp.org/extensions/xep-0082.html) XMPP Date and Time Profiles | complete (1.1.1) |  |
-| [XEP-0084](https://xmpp.org/extensions/xep-0084.html) User Avatar | complete (1.1.5) | Avatars hosted over HTTP aren't fetched. |
+| [XEP-0084](https://xmpp.org/extensions/xep-0084.html) User Avatar | complete (1.1.5) | An avatar hosted only over HTTP is fetched, from public addresses only, for whoever media.http_avatars allows: by default your own and your contacts'. |
 | [XEP-0085](https://xmpp.org/extensions/xep-0085.html) Chat State Notifications | complete (2.1) | Sent only to contacts who may see our presence. |
 | [XEP-0115](https://xmpp.org/extensions/xep-0115.html) Entity Capabilities | complete (1.6.0) |  |
 | [XEP-0147](https://xmpp.org/extensions/xep-0147.html) XMPP URI Scheme Query Components | partial (1.2) | Links opened from other apps aren't handled. |

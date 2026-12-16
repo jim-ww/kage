@@ -89,12 +89,22 @@ func avatarExt(mediaType string) (string, bool) {
 
 // pickAvatar is which of a contact's avatar renditions to fetch: the
 // animated GIF where they publish one beside the PNG, else the first we can
-// show. None when there's none we can show.
-func pickAvatar(infos []xmpp.AvatarInfo) (xmpp.AvatarInfo, bool) {
+// show. One hosted over HTTP only when overHTTP allows it and none is in
+// the data node. None when there's none we can show.
+func pickAvatar(infos []xmpp.AvatarInfo, overHTTP bool) (xmpp.AvatarInfo, bool) {
+	if in, ok := pickAvatarOf(infos, false); ok || !overHTTP {
+		return in, ok
+	}
+	return pickAvatarOf(infos, true)
+}
+
+// pickAvatarOf is pickAvatar among the renditions hosted over HTTP, or
+// those in the data node.
+func pickAvatarOf(infos []xmpp.AvatarInfo, overHTTP bool) (xmpp.AvatarInfo, bool) {
 	var first *xmpp.AvatarInfo
 	for i, in := range infos {
 		ext, ok := avatarExt(in.Type)
-		if !ok {
+		if !ok || (in.URL != "") != overHTTP {
 			continue
 		}
 		if ext == ".gif" {
@@ -167,7 +177,7 @@ func (s *accountSession) fetchAvatar(ctx context.Context, srv *ipc.Server, accou
 		}
 		return
 	}
-	info, ok := pickAvatar(infos)
+	info, ok := pickAvatar(infos, s.mayFetchHTTPAvatar(bare))
 	if !ok {
 		if hash, known := s.vcardPhoto(bare); known {
 			s.useVCardPhoto(ctx, srv, accountIdx, client, dir, bare, hash)
@@ -197,7 +207,12 @@ func (s *accountSession) fetchAvatar(ctx context.Context, srv *ipc.Server, accou
 		return
 	}
 
-	data, err := client.FetchAvatarData(ctx, bare, info.ID)
+	var data []byte
+	if info.URL != "" {
+		data, err = fetchHTTPAvatar(ctx, info.URL)
+	} else {
+		data, err = client.FetchAvatarData(ctx, bare, info.ID)
+	}
 	if err != nil {
 		slog.Debug("fetching avatar data", "jid", s.account.JID, "from", bare, "err", err)
 		return

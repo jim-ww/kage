@@ -260,10 +260,26 @@ func TestPickAvatar(t *testing.T) {
 		infos []xmpp.AvatarInfo
 		want  string
 	}{{nil, ""}, {[]xmpp.AvatarInfo{webp}, ""}, {[]xmpp.AvatarInfo{png, gif}, "g"}, {[]xmpp.AvatarInfo{webp, png}, "p"}} {
-		got, ok := pickAvatar(tc.infos)
+		got, ok := pickAvatar(tc.infos, true)
 		if got.ID != tc.want || ok != (tc.want != "") {
 			t.Errorf("pickAvatar(%v) = %q, %v; want %q", tc.infos, got.ID, ok, tc.want)
 		}
+	}
+}
+
+// TestPickAvatarOverHTTP: a rendition hosted over HTTP is taken only when
+// allowed and none is in the data node.
+func TestPickAvatarOverHTTP(t *testing.T) {
+	png := xmpp.AvatarInfo{ID: "p", Type: "image/png"}
+	webGIF := xmpp.AvatarInfo{ID: "h", Type: "image/gif", URL: "https://example.org/a.gif"}
+	if got, _ := pickAvatar([]xmpp.AvatarInfo{webGIF, png}, true); got.ID != "p" {
+		t.Errorf("with one in the data node: %q", got.ID)
+	}
+	if got, ok := pickAvatar([]xmpp.AvatarInfo{webGIF}, false); ok {
+		t.Errorf("over HTTP, not allowed: %q", got.ID)
+	}
+	if got, _ := pickAvatar([]xmpp.AvatarInfo{webGIF}, true); got.ID != "h" {
+		t.Errorf("over HTTP, allowed: %q", got.ID)
 	}
 }
 

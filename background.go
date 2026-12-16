@@ -458,6 +458,8 @@ func applyConfig(cfg config.Config) {
 	avatarsEnabled.Store(!cfg.AvatarsDisabled)
 	autoDownloadEnabled.Store(cfg.AutoDownload != config.AutoDownloadOff)
 	autoDownloadAll.Store(cfg.AutoDownload == config.AutoDownloadAll)
+	httpAvatarsEnabled.Store(cfg.HTTPAvatars != config.HTTPAvatarsOff)
+	httpAvatarsAll.Store(cfg.HTTPAvatars == config.HTTPAvatarsAll)
 	autoDownloadMB := cfg.AutoDownloadMaxMB
 	if autoDownloadMB <= 0 {
 		autoDownloadMB = config.DefaultAutoDownloadMaxMB

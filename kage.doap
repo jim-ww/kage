@@ -135,7 +135,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0084.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.5</xmpp:version>
-        <xmpp:note>Avatars hosted over HTTP aren't fetched.</xmpp:note>
+        <xmpp:note>An avatar hosted only over HTTP is fetched, from public addresses only, for whoever media.http_avatars allows: by default your own and your contacts'.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

@@ -47,17 +47,18 @@ var avatarNodeOptions = []nodeOption{{"pubsub#access_model", "open"}}
 const AvatarMaxBytes = 1 << 20
 
 // AvatarInfo describes one published avatar: its SHA-1 (which is also the
-// data node's item id), its media type, and its size.
+// data node's item id), its media type, and its size. URL is where one
+// hosted over HTTP rather than in the data node is (XEP-0084 §4.2.1).
 type AvatarInfo struct {
 	ID    string
 	Type  string
 	Bytes int
+	URL   string
 }
 
 // metadataElem is the payload of the avatar metadata node. A contact may
 // advertise several renditions; those with a url attribute live over HTTP
-// rather than in the data node, and are ignored — we only fetch what PEP
-// itself will hand us.
+// rather than in the data node.
 type metadataElem struct {
 	Info []struct {
 		ID     string `xml:"id,attr"`
@@ -125,10 +126,10 @@ func (c *Client) FetchAvatarMetadata(ctx context.Context, peerJID string) ([]Ava
 	}
 	var infos []AvatarInfo
 	for _, in := range meta.Info {
-		if in.URL != "" || in.ID == "" {
-			continue // published over HTTP, not in the data node
+		if in.ID == "" {
+			continue
 		}
-		infos = append(infos, AvatarInfo{ID: in.ID, Type: in.Type, Bytes: in.Bytes})
+		infos = append(infos, AvatarInfo{ID: in.ID, Type: in.Type, Bytes: in.Bytes, URL: in.URL})
 	}
 	return infos, nil
 }

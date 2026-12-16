@@ -247,6 +247,12 @@ string · default `"contacts"`
 
 Whose image and video attachments kage downloads as messages arrive (including those caught up on after being offline, never older history): "off"; "contacts", your own and your contacts', in a group chat too where it shows who a nick is; or "all", strangers' too. Downloading a link tells its server, which whoever sent it may run, your address and that you're online. Any attachment can still be downloaded from its message's menu.
 
+### `http_avatars`
+
+string · default `"contacts"`
+
+Whose avatars kage fetches when they're only hosted on a web server rather than on their XMPP server (XEP-0084): "off"; "contacts", your own and your contacts'; or "all", strangers' too. Fetching one tells that server, which whoever set the avatar may run, your address and that you're online.
+
 ### `auto_download_max_mb`
 
 integer · default `20`

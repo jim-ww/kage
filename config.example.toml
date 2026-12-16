@@ -159,6 +159,12 @@ password_cmd = "pass show xmpp/user"
 # online. Any attachment can still be downloaded from its message's menu.
 # auto_download = "contacts"
 
+# Whose avatars kage fetches when they're only hosted on a web server rather
+# than on their XMPP server (XEP-0084): "off"; "contacts", your own and
+# your contacts'; or "all", strangers' too. Fetching one tells that server,
+# which whoever set the avatar may run, your address and that you're online.
+# http_avatars = "contacts"
+
 # The largest attachment auto-download fetches, in MiB.
 # auto_download_max_mb = 20
 

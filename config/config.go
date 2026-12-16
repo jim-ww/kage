@@ -157,6 +157,12 @@ type MediaConfig struct {
 	// Deprecated: AutoDownloadDisabled is auto_download = "off", read so
 	// a config.toml that sets it still loads.
 	AutoDownloadDisabled bool `toml:"auto_download_disabled,omitempty"`
+	// HTTPAvatars is whose avatars kage fetches when they're only hosted on
+	// a web server rather than on their XMPP server (XEP-0084): "off";
+	// "contacts", your own and your contacts'; or "all", strangers' too.
+	// Fetching one tells that server, which whoever set the avatar may run,
+	// your address and that you're online.
+	HTTPAvatars HTTPAvatars `toml:"http_avatars,omitempty"`
 	// AutoDownloadMaxMB is the largest attachment auto-download fetches, in
 	// MiB.
 	AutoDownloadMaxMB int `toml:"auto_download_max_mb,omitempty"`
@@ -298,6 +304,16 @@ const (
 	AutoDownloadAll      AutoDownload = "all"
 )
 
+// HTTPAvatars is MediaConfig.HTTPAvatars: whose avatars hosted over HTTP
+// are fetched.
+type HTTPAvatars string
+
+const (
+	HTTPAvatarsOff      HTTPAvatars = "off"
+	HTTPAvatarsContacts HTTPAvatars = "contacts"
+	HTTPAvatarsAll      HTTPAvatars = "all"
+)
+
 // OMEMO trust policies, for EncryptionConfig.Trust.
 const (
 	TrustBlind  = "blind"
@@ -321,6 +337,7 @@ func defaultConfig() Config {
 			MediaPreviewHeight: ui.DefaultMediaPreviewHeight,
 			AutoDownloadMaxMB:  DefaultAutoDownloadMaxMB,
 			AutoDownload:       AutoDownloadContacts,
+			HTTPAvatars:        HTTPAvatarsContacts,
 		},
 		EncryptionConfig: EncryptionConfig{
 			DefaultEncryptionMode: DefaultEncryptionMode,
@@ -492,6 +509,11 @@ func loadConfigFile(path string) (cfg Config, found bool, err error) {
 	case AutoDownloadOff, AutoDownloadContacts, AutoDownloadAll:
 	default:
 		return cfg, false, fmt.Errorf("config %q: media.auto_download = %q, want %q, %q or %q", path, cfg.AutoDownload, AutoDownloadOff, AutoDownloadContacts, AutoDownloadAll)
+	}
+	switch cfg.HTTPAvatars {
+	case HTTPAvatarsOff, HTTPAvatarsContacts, HTTPAvatarsAll:
+	default:
+		return cfg, false, fmt.Errorf("config %q: media.http_avatars = %q, want %q, %q or %q", path, cfg.HTTPAvatars, HTTPAvatarsOff, HTTPAvatarsContacts, HTTPAvatarsAll)
 	}
 	if cfg.AutoDownloadDisabled {
 		cfg.AutoDownload, cfg.AutoDownloadDisabled = AutoDownloadOff, false
