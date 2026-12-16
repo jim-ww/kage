@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/xml"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -72,8 +73,9 @@ func TestEditVCard(t *testing.T) {
 		<NICKNAME>nick</NICKNAME>
 		<TEL xmlns="vcard-temp" xml:lang="en"><CELL/><NUMBER>123</NUMBER></TEL>
 	</vCard>`
+	// As an IQ's payload is read: a token stream, not bytes.
 	var current vcardNodes
-	if err := xml.Unmarshal([]byte(in), &current); err != nil {
+	if err := xml.NewTokenDecoder(xml.NewDecoder(strings.NewReader(in))).Decode(&current); err != nil {
 		t.Fatal(err)
 	}
 	edited, err := editVCard(current.Children, map[string]string{
@@ -88,7 +90,7 @@ func TestEditVCard(t *testing.T) {
 	}
 	raw := vcardXMLOf(edited)
 	want := `<vCard xmlns="vcard-temp"><FN>New &lt;Name&gt;</FN><PHOTO><TYPE>image/png</TYPE><BINVAL>aGk=</BINVAL></PHOTO>` +
-		`<EMAIL><HOME></HOME><USERID>new@example.org</USERID></EMAIL><EMAIL><WORK/><USERID>work@example.org</USERID></EMAIL>` +
+		`<EMAIL><HOME></HOME><USERID>new@example.org</USERID></EMAIL><EMAIL><WORK></WORK><USERID>work@example.org</USERID></EMAIL>` +
 		`<TEL xml:lang="en"><CELL></CELL><NUMBER>123</NUMBER></TEL><URL>https://example.org/</URL></vCard>`
 	if string(raw) != want {
 		t.Errorf("edited vCard =\n%s\nwant\n%s", raw, want)

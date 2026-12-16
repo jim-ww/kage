@@ -170,6 +170,51 @@ type vcardNodes struct {
 	Children []vcardNode `xml:",any"`
 }
 
+// UnmarshalXML implements xml.Unmarshaler. A token stream, as an IQ's
+// payload is, fills no ",innerxml" field: the vCard is written out and
+// decoded from its bytes.
+func (v *vcardNodes) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	var b bytes.Buffer
+	e := xml.NewEncoder(&b)
+	tok := xml.Token(start)
+	for depth := 0; ; {
+		switch t := tok.(type) {
+		case xml.StartElement:
+			// The encoder declares each element's namespace itself, and
+			// vcard-temp's inside the vCard is its default.
+			t.Attr = slices.DeleteFunc(slices.Clone(t.Attr), func(a xml.Attr) bool {
+				return a.Name.Space == "xmlns" || (a.Name.Space == "" && a.Name.Local == "xmlns")
+			})
+			if depth > 0 && t.Name.Space == vcardNS {
+				t.Name.Space = ""
+			}
+			tok = t
+			depth++
+		case xml.EndElement:
+			if depth > 1 && t.Name.Space == vcardNS {
+				t.Name.Space = ""
+			}
+			tok = t
+			depth--
+		}
+		if err := e.EncodeToken(tok); err != nil {
+			return err
+		}
+		if depth == 0 {
+			break
+		}
+		var err error
+		if tok, err = d.Token(); err != nil {
+			return err
+		}
+	}
+	if err := e.Flush(); err != nil {
+		return err
+	}
+	type plain vcardNodes
+	return xml.Unmarshal(b.Bytes(), (*plain)(v))
+}
+
 // vcardValueIn is, for the elements kage edits, the child that holds an
 // element's value: an EMAIL's in USERID, a TEL's in NUMBER (§3.1); "" for
 // those holding it as text.
