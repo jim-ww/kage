@@ -42,6 +42,7 @@ var namespaceSpecs = map[string]string{
 	"urn:xmpp:avatar:data":                              "0084",
 	"urn:xmpp:avatar:metadata":                          "0084",
 	"urn:xmpp:blocking":                                 "0191",
+	"urn:xmpp:blocking:errors":                          "0191",
 	"urn:xmpp:bookmarks:1":                              "0402",
 	"urn:xmpp:carbons:2":                                "0280",
 	"urn:xmpp:delay":                                    "0203",

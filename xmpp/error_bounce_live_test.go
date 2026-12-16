@@ -61,3 +61,37 @@ func TestErrorBouncesAreNotIncoming(t *testing.T) {
 		}
 	}
 }
+
+// TestBlockedRecipientBounce checks a message to someone we blocked comes
+// back saying so (XEP-0191 §3.5).
+func TestBlockedRecipientBounce(t *testing.T) {
+	ctx := context.Background()
+	alice, err := Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	if err != nil {
+		t.Fatalf("dial alice: %v", err)
+	}
+	defer alice.Close()
+	const blocked = "kage-blocked-test@localhost"
+	if err := alice.Block(ctx, blocked); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = alice.Unblock(context.Background(), blocked) })
+	id, err := alice.Send(ctx, blocked, "bounce me", SendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.After(4 * time.Second)
+	for {
+		select {
+		case ev := <-alice.Events():
+			if e, ok := ev.(MessageBouncedEvent); ok && e.ID == id {
+				if e.Reason != "you blocked them" {
+					t.Fatalf("reason %q", e.Reason)
+				}
+				return
+			}
+		case <-deadline:
+			t.Fatal("the message didn't come back")
+		}
+	}
+}

@@ -614,7 +614,7 @@ func (c *Client) roomInvite(msg messageBody) (RoomInviteEvent, bool) {
 }
 
 // errorCondition is e's defined condition, "" for none.
-func errorCondition(e *stanza.Error) string {
+func errorCondition(e *stanzaError) string {
 	if e == nil {
 		return ""
 	}

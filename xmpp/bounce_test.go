@@ -39,7 +39,25 @@ func TestBounceReasonFallbacks(t *testing.T) {
 	if got := bounceReason(nil); got != "undeliverable" {
 		t.Fatalf("nil error: %q", got)
 	}
-	if got := bounceReason(&stanza.Error{Condition: stanza.RemoteServerNotFound}); got != "remote server not found" {
+	if got := bounceReason(&stanzaError{Error: stanza.Error{Condition: stanza.RemoteServerNotFound}}); got != "remote server not found" {
 		t.Fatalf("condition only: %q", got)
+	}
+}
+
+// TestBlockedBounce: a message to someone we blocked comes back with the
+// blocking condition beside the stanza one (XEP-0191 §3.5).
+func TestBlockedBounce(t *testing.T) {
+	const bounce = `<message xmlns="jabber:client" type="error" from="bob@example.org" id="m1">
+  <error type="cancel"><not-acceptable xmlns="urn:ietf:params:xml:ns:xmpp-stanzas"/><blocked xmlns="urn:xmpp:blocking:errors"/></error>
+</message>`
+	var msg messageBody
+	if err := xml.Unmarshal([]byte(bounce), &msg); err != nil {
+		t.Fatal(err)
+	}
+	if msg.Error == nil || msg.Error.Condition != stanza.NotAcceptable || !msg.Error.Blocked {
+		t.Fatalf("error %+v", msg.Error)
+	}
+	if got := bounceReason(msg.Error); got != "you blocked them" {
+		t.Fatalf("reason %q", got)
 	}
 }

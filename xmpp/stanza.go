@@ -3,7 +3,9 @@ package xmpp
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/xml"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -16,7 +18,7 @@ import (
 // and for decoding incoming stanzas.
 type messageBody struct {
 	stanza.Message
-	Error       *stanza.Error         `xml:"jabber:client error"`
+	Error       *stanzaError          `xml:"jabber:client error"`
 	Body        string                `xml:"body,omitempty"`
 	Replace     *replaceElem          `xml:"urn:xmpp:message-correct:0 replace"`
 	Reply       *replyElem            `xml:"urn:xmpp:reply:0 reply"`
@@ -131,9 +133,12 @@ func (m messageBody) chatState() (ChatState, bool) {
 
 // bounceReason renders a bounced message's error for a person: its
 // condition, and the server's text explaining it when there is one.
-func bounceReason(e *stanza.Error) string {
+func bounceReason(e *stanzaError) string {
 	if e == nil || e.Condition == "" {
 		return "undeliverable"
+	}
+	if e.Blocked {
+		return "you blocked them"
 	}
 	reason := strings.ReplaceAll(string(e.Condition), "-", " ")
 	for _, text := range e.Text {
@@ -298,7 +303,7 @@ type presenceBody struct {
 	stanza.Presence
 	Show       string           `xml:"show"`
 	Caps       *capsElem        `xml:"http://jabber.org/protocol/caps c"`
-	Error      *stanza.Error    `xml:"jabber:client error"`
+	Error      *stanzaError     `xml:"jabber:client error"`
 	MUCUser    *mucUserElem     `xml:"http://jabber.org/protocol/muc#user x"`
 	OccupantID *occupantIDElem  `xml:"urn:xmpp:occupant-id:0 occupant-id"`
 	VCard      *vcardUpdateElem `xml:"vcard-temp:x:update x"`
@@ -452,4 +457,54 @@ func randomID() string {
 		return fmt.Sprintf("kage-%d", time.Now().UnixNano())
 	}
 	return hex.EncodeToString(b[:])
+}
+
+// blockingErrorsNS is the application condition of an error for a stanza
+// to someone we blocked (XEP-0191 §3.5).
+const blockingErrorsNS = "urn:xmpp:blocking:errors"
+
+// stanzaError is an error message's or presence's <error/>: the stanza
+// error, and whether it says we blocked the recipient, which stanza.Error
+// drops.
+type stanzaError struct {
+	stanza.Error
+	Blocked bool
+}
+
+// UnmarshalXML implements xml.Unmarshaler.
+func (e *stanzaError) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	toks := []xml.Token{start.Copy()}
+	for depth := 1; depth > 0; {
+		tok, err := d.Token()
+		if err != nil {
+			return err
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			if depth == 1 && t.Name == (xml.Name{Space: blockingErrorsNS, Local: "blocked"}) {
+				e.Blocked = true
+			}
+			depth++
+		case xml.EndElement:
+			depth--
+		}
+		toks = append(toks, xml.CopyToken(tok))
+	}
+	inner := xml.NewTokenDecoder(&tokenSlice{toks: toks})
+	if _, err := inner.Token(); err != nil {
+		return err
+	}
+	return e.Error.UnmarshalXML(inner, start)
+}
+
+// tokenSlice reads tokens already read.
+type tokenSlice struct{ toks []xml.Token }
+
+func (s *tokenSlice) Token() (xml.Token, error) {
+	if len(s.toks) == 0 {
+		return nil, io.EOF
+	}
+	tok := s.toks[0]
+	s.toks = s.toks[1:]
+	return tok, nil
 }
