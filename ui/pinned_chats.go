@@ -112,6 +112,10 @@ func (m *Model) actionToggleBlockChat() tea.Cmd {
 	if chat.Blocked || chat.BlockedLocally {
 		return set(false)
 	}
+	if chat.BlockedDomain {
+		domain := chatDomain(address)
+		return func() tea.Msg { return d.SetBlocked(accountIdx, domain, false) }
+	}
 	return m.confirm("Block "+address+"?", "Nothing from them reaches any of your devices, and they see you offline.",
 		func(*Model) tea.Cmd { return set(true) })
 }

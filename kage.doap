@@ -220,7 +220,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0191.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.3</xmpp:version>
-        <xmpp:note>Only whole addresses are blocked.</xmpp:note>
+        <xmpp:note>kage blocks contacts' bare addresses. A server blocked by another client shows as blocked on every contact there; one device of a contact blocked by another client isn't shown, since chats are per contact.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

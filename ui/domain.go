@@ -302,6 +302,10 @@ type Chat struct {
 	// account's other clients, and they still see our presence.
 	BlockedLocally bool
 
+	// BlockedDomain marks a contact whose whole server is on the
+	// blocklist, blocking them with everyone else there.
+	BlockedDomain bool
+
 	// Resources are the contact's online devices, sorted by resource.
 	Resources []ResourcePresence
 
@@ -378,7 +382,7 @@ func (c Chat) Title() string {
 	if c.Muted {
 		title += " " + mutedChatGlyph
 	}
-	if c.Blocked || c.BlockedLocally {
+	if c.Blocked || c.BlockedLocally || c.BlockedDomain {
 		title += " " + blockedChatGlyph
 	}
 	if c.Pinned {

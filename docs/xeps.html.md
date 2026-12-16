@@ -35,7 +35,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0176](https://xmpp.org/extensions/xep-0176.html) Jingle ICE-UDP Transport Method | complete (1.1.1) |  |
 | [XEP-0184](https://xmpp.org/extensions/xep-0184.html) Message Delivery Receipts | complete (1.4.0) | Answered only to contacts who may see our presence. |
 | [XEP-0186](https://xmpp.org/extensions/xep-0186.html) Invisible Command | complete (0.14.0) | Group chats joined while invisible still see us. |
-| [XEP-0191](https://xmpp.org/extensions/xep-0191.html) Blocking Command | complete (1.3) | Only whole addresses are blocked. |
+| [XEP-0191](https://xmpp.org/extensions/xep-0191.html) Blocking Command | complete (1.3) | kage blocks contacts' bare addresses. A server blocked by another client shows as blocked on every contact there; one device of a contact blocked by another client isn't shown, since chats are per contact. |
 | [XEP-0198](https://xmpp.org/extensions/xep-0198.html) Stream Management | complete (1.6.3) | When a stream can't be resumed, messages the server hadn't acknowledged are resent on the new one; those to a room, not rejoined yet, are shown as failed. |
 | [XEP-0199](https://xmpp.org/extensions/xep-0199.html) XMPP Ping | complete (2.0.1) |  |
 | [XEP-0202](https://xmpp.org/extensions/xep-0202.html) Entity Time | partial (2.0) | Our own time isn't given out, as it would reveal our time zone. |

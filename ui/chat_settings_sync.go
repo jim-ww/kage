@@ -60,6 +60,9 @@ func (m *Model) applyChatSetting(msg ChatSettingMsg) tea.Cmd {
 		cmd, _ := m.applyUnhideChat(accountIdx, msg.ChatAddress)
 		return cmd
 	}
+	if msg.Setting == ChatBlockedDomain {
+		return m.applyDomainBlocked(accountIdx, msg.ChatAddress, msg.On)
+	}
 
 	idx := m.chatIndexByAddress(accountIdx, msg.ChatAddress)
 	if idx < 0 {
@@ -75,7 +78,7 @@ func (m *Model) applyChatSetting(msg ChatSettingMsg) tea.Cmd {
 		return nil
 	}
 	updated := withChatSetting(chat, msg)
-	if updated.EncryptionMode == chat.EncryptionMode && updated.Pinned == chat.Pinned && updated.Muted == chat.Muted && updated.Blocked == chat.Blocked && updated.BlockedLocally == chat.BlockedLocally {
+	if updated.EncryptionMode == chat.EncryptionMode && updated.Pinned == chat.Pinned && updated.Muted == chat.Muted && updated.Blocked == chat.Blocked && updated.BlockedLocally == chat.BlockedLocally && updated.BlockedDomain == chat.BlockedDomain {
 		return nil
 	}
 	m.accounts[accountIdx].Chats[idx] = updated
@@ -103,4 +106,42 @@ func withChatSetting(chat Chat, msg ChatSettingMsg) Chat {
 		chat.BlockedLocally = msg.On
 	}
 	return chat
+}
+
+// onDomain reports whether chat is with a contact at domain.
+func onDomain(chat Chat, domain string) bool {
+	return !chat.Room && chat.PrivateRoom == "" && chatDomain(chat.Address) == strings.ToLower(domain)
+}
+
+// chatDomain is the server part of a contact's address, "" for an address
+// without a user part.
+func chatDomain(address string) string {
+	_, domain, ok := strings.Cut(address, "@")
+	if !ok || strings.Contains(domain, "/") {
+		return ""
+	}
+	return strings.ToLower(domain)
+}
+
+// applyDomainBlocked marks every contact at domain as blocked with it, or
+// not.
+func (m *Model) applyDomainBlocked(accountIdx int, domain string, on bool) tea.Cmd {
+	for key, h := range m.hiddenChats[accountIdx] {
+		if onDomain(h.chat, domain) {
+			h.chat.BlockedDomain = on
+			m.hiddenChats[accountIdx][key] = h
+		}
+	}
+	changed := false
+	for i, item := range m.accounts[accountIdx].Chats {
+		if chat, ok := item.(Chat); ok && onDomain(chat, domain) && chat.BlockedDomain != on {
+			chat.BlockedDomain = on
+			m.accounts[accountIdx].Chats[i] = chat
+			changed = true
+		}
+	}
+	if changed && accountIdx == m.currentAccount {
+		return m.chats.SetItems(m.accounts[accountIdx].Chats)
+	}
+	return nil
 }

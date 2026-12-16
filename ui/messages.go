@@ -596,6 +596,10 @@ const (
 	// ChatBlockedLocally is the contact blocked by kage alone, see
 	// Chat.BlockedLocally.
 	ChatBlockedLocally ChatSetting = "blocked-locally"
+	// ChatBlockedDomain is a whole server on the blocklist; its
+	// ChatAddress is the server's domain, and it applies to every contact
+	// there (Chat.BlockedDomain).
+	ChatBlockedDomain ChatSetting = "blocked-domain"
 )
 
 // AccountStatusChangedMsg reports an account's own status changed, by any

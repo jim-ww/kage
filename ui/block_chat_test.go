@@ -84,3 +84,41 @@ func TestBlockChatLocally(t *testing.T) {
 		t.Fatalf("daemon calls: %v", blocker.calls)
 	}
 }
+
+// TestBlockedDomain: a whole server on the blocklist shows on every
+// contact there, and the chat menu unblocks the server.
+func TestBlockedDomain(t *testing.T) {
+	blocker := &fakeBlocker{}
+	m := newTestModelWithSender(blocker, nil)
+	bob := Chat{Name: "Bob", Address: "bob@spam.test"}
+	carol := Chat{Name: "Carol", Address: "carol@example.test"}
+	room := Chat{Name: "Room", Address: "room@spam.test", Room: true}
+	m.accounts = []Account{{Name: "me@example.test", Chats: []list.Item{bob, carol, room}, Messages: map[int][]Message{}}}
+	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.Select(0)
+	m.selectedView = viewChats
+
+	m = updated(t, m, ChatSettingMsg{AccountJID: "me@example.test", ChatAddress: "spam.test", Setting: ChatBlockedDomain, On: true})
+	chats := m.accounts[0].Chats
+	if got := chats[0].(Chat); !got.BlockedDomain || !strings.Contains(got.Title(), blockedChatGlyph) {
+		t.Fatalf("bob: blocked=%v title=%q", got.BlockedDomain, got.Title())
+	}
+	if chats[1].(Chat).BlockedDomain || chats[2].(Chat).BlockedDomain {
+		t.Error("a contact elsewhere, or a room, marked blocked")
+	}
+	if label := m.chatStatusLabel(chats[0].(Chat)); !strings.Contains(label, "spam.test blocked") {
+		t.Errorf("header = %q", label)
+	}
+	m = press(t, m, letter('m'))
+	if labels := callMenuLabels(m); !strings.Contains(strings.Join(labels, "|"), "Unblock spam.test") {
+		t.Fatalf("chat menu: %v", labels)
+	}
+	m = press(t, m, letter('b'))
+	if strings.Join(blocker.calls, "|") != "spam.test unblock" {
+		t.Fatalf("daemon calls: %v", blocker.calls)
+	}
+	m = updated(t, m, ChatSettingMsg{AccountJID: "me@example.test", ChatAddress: "spam.test", Setting: ChatBlockedDomain, On: false})
+	if m.accounts[0].Chats[0].(Chat).BlockedDomain {
+		t.Error("still blocked after the server was unblocked")
+	}
+}

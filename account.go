@@ -2198,6 +2198,7 @@ func (s *accountSession) newChat(ctx context.Context, peer, name string, pending
 		Pinned:         pinnedChats.has(s.account.JID, peer),
 		Muted:          mutedChats.has(s.account.JID, peer),
 		Blocked:        s.blocked.has(peer),
+		BlockedDomain:  s.blocked.hasDomainOf(peer),
 		BlockedLocally: localBlocks.has(s.account.JID, peer),
 	}
 	if len(hist) > 0 {

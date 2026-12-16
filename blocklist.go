@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,6 +29,13 @@ func (b *blockedSet) has(jid string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.jids[jid]
+}
+
+// hasDomainOf reports whether the whole server of addr, a contact's bare
+// address, is blocked.
+func (b *blockedSet) hasDomainOf(addr string) bool {
+	_, domain, ok := strings.Cut(addr, "@")
+	return ok && !strings.Contains(domain, "/") && b.has(domain)
 }
 
 // all is every blocked JID.
@@ -75,10 +83,14 @@ func (b *blockedSet) replace(jids []string) (blocked, unblocked []string) {
 	return b.set(jids, true), b.set(gone, false)
 }
 
-// broadcastBlocked tells every TUI jids got blocked, or unblocked.
+// broadcastBlocked tells every TUI jids got blocked, or unblocked. A
+// server's domain covers every contact there too.
 func (s *accountSession) broadcastBlocked(srv *ipc.Server, jids []string, blocked bool) {
 	for _, j := range jids {
 		broadcast(srv, ui.ChatSettingMsg{AccountJID: s.account.JID, ChatAddress: j, Setting: ui.ChatBlocked, On: blocked})
+		if !strings.ContainsAny(j, "@/") {
+			broadcast(srv, ui.ChatSettingMsg{AccountJID: s.account.JID, ChatAddress: j, Setting: ui.ChatBlockedDomain, On: blocked})
+		}
 	}
 }
 

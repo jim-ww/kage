@@ -41,3 +41,14 @@ func TestBlocklistPushUnblockAll(t *testing.T) {
 		t.Error("block push not applied")
 	}
 }
+
+func TestBlockedSetDomainOf(t *testing.T) {
+	var b blockedSet
+	b.set([]string{"spam.test", "bob@example.test/phone"}, true)
+	if !b.hasDomainOf("bob@spam.test") {
+		t.Error("contact on a blocked server not covered")
+	}
+	if b.hasDomainOf("bob@example.test") || b.hasDomainOf("spam.test") || b.hasDomainOf("room@spam.test/nick") {
+		t.Error("covered by a block that isn't its server's")
+	}
+}

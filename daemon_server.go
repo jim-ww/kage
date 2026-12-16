@@ -82,8 +82,9 @@ func (d *daemonServer) listAccounts() []ui.Account {
 			}
 			// Live-only too: fetched from the server on connect.
 			for ci, item := range uiAcct.Chats {
-				if chat, ok := item.(ui.Chat); ok && sessions[i].blocked.has(chat.Address) {
-					chat.Blocked = true
+				if chat, ok := item.(ui.Chat); ok && !chat.Room && chat.PrivateRoom == "" {
+					chat.Blocked = sessions[i].blocked.has(chat.Address)
+					chat.BlockedDomain = sessions[i].blocked.hasDomainOf(chat.Address)
 					uiAcct.Chats[ci] = chat
 				}
 			}
