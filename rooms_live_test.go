@@ -1085,3 +1085,37 @@ func TestRoomAffiliationsLive(t *testing.T) {
 		t.Errorf("the last owner stepping down = %v", err)
 	}
 }
+
+// TestBookmarkNameKeptOnJoin checks joining a room again keeps the name
+// its bookmark was given rather than the room's own (XEP-0402).
+func TestBookmarkNameKeptOnJoin(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
+
+	room, err := aliceA.CreateRoom(0, "Secret plans", "", false, nil)
+	if err != nil {
+		t.Fatalf("creating the group: %v", err)
+	}
+	client := alice.client.Load()
+	if err := client.PublishBookmark(ctx, xmpp.Bookmark{Room: room, Name: "Ours", Nick: "alice", Autojoin: true}); err != nil {
+		t.Fatal(err)
+	}
+	alice.syncBookmarks(ctx, aliceA.srv, 0, client)
+	alice.updateRoom(room, func(st *roomState) { st.joined = false })
+	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
+		t.Fatalf("joining again: %v", err)
+	}
+	if st, _ := alice.room(room); st.name != "Ours" {
+		t.Errorf("room named %q", st.name)
+	}
+	bookmarks, err := client.Bookmarks(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range bookmarks {
+		if b.Room == room && b.Name != "Ours" {
+			t.Errorf("bookmark named %q", b.Name)
+		}
+	}
+}

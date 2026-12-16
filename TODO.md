@@ -50,8 +50,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - a blocked domain, or a full JID, isn't shown on the chats it covers
 - 0234 not done:
   - requesting a file (§6.2), several files in one session, ranged transfers
-- 0202 not done:
-  - others' requests for our time aren't answered
 - 0453 not done:
   - no screenshot (schema:screenshot): the site publishes none yet
 - 0393 not done:
@@ -59,8 +57,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - desktop notification previews strip styling from an unstyled message
   - directives are hidden, though the spec recommends showing them (§6.2)
   - a reply from a client that sends proper fallback markup still loses a leading quote of its own text
-- 0402 not done:
-  - a room's name from disco replaces a name another client gave its bookmark
 - noted for later audits:
   - 0384: device list publishes don't use publish-options
   - 0166: a session-initiate's initiator and a session-accept's responder are our bare JID, not the full one

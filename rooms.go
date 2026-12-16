@@ -1444,7 +1444,8 @@ func (a *adapter) joinRoom(accountIdx int, room, name, nick, password string, cr
 	}
 
 	st, _ := s.room(room)
-	if st.info.Name != "" {
+	// The room's own name only when nobody named its bookmark (XEP-0402).
+	if st.name == "" && st.info.Name != "" {
 		s.putRoom(room, st.info.Name, st.nick, password, prior.bookmarked)
 		st, _ = s.room(room)
 	}
