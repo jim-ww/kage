@@ -806,9 +806,14 @@ func TestLegacyBookmarkRetractedElsewhere(t *testing.T) {
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
+	bobA, _ := newRoomTestAccount(ctx, t, tlsConfig)
 	var b [6]byte
 	_, _ = rand.Read(b[:])
 	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	// Someone made it: a bookmarked room that's gone isn't made again.
+	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
+		t.Fatalf("bob creating the room: %v", err)
+	}
 
 	// The older client.
 	j := jid.MustParse(alice.account.JID)
