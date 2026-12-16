@@ -11,7 +11,9 @@ import (
 	"strings"
 
 	"mellium.im/xmlstream"
+	"mellium.im/xmpp/bookmarks"
 	"mellium.im/xmpp/jid"
+	"mellium.im/xmpp/pubsub"
 	"mellium.im/xmpp/stanza"
 )
 
@@ -91,20 +93,77 @@ func (c *Client) legacyStorage(ctx context.Context) (legacyStorage, error) {
 	return resp.Storage, err
 }
 
-// LegacyBookmarks fetches the rooms in our legacy bookmarks. A server
-// without private storage has none, not an error.
+// LegacyBookmarks fetches the rooms in our legacy bookmarks, from private
+// storage and from PEP (see pepLegacyStorage), each room once. A server
+// without either has none, not an error.
 func (c *Client) LegacyBookmarks(ctx context.Context) ([]Bookmark, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
 	storage, err := c.legacyStorage(ctx)
 	if err != nil {
 		var se stanza.Error
-		if errors.As(err, &se) && (se.Condition == stanza.ItemNotFound || se.Condition == stanza.ServiceUnavailable || se.Condition == stanza.FeatureNotImplemented) {
-			return nil, nil
+		if !errors.As(err, &se) || (se.Condition != stanza.ItemNotFound && se.Condition != stanza.ServiceUnavailable && se.Condition != stanza.FeatureNotImplemented) {
+			return nil, fmt.Errorf("fetching legacy bookmarks: %w", err)
 		}
-		return nil, fmt.Errorf("fetching legacy bookmarks: %w", err)
 	}
-	return legacyBookmarks(storage), nil
+	out := legacyBookmarks(storage)
+	pep, err := c.pepLegacyStorage(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range legacyBookmarks(pep) {
+		if !slices.ContainsFunc(out, func(have Bookmark) bool { return have.Room == b.Room }) {
+			out = append(out, b)
+		}
+	}
+	return out, nil
+}
+
+// compatPEPFeature is the server keeping our bookmarks (XEP-0402) and
+// legacy ones in PEP the same (XEP-0402 §5.3).
+const compatPEPFeature = bookmarks.NS + "#compat-pep"
+
+// pepLegacyNode is where the current version of legacy bookmarks keeps
+// them (XEP-0048 §3), the one item "current" of a private PEP node.
+const (
+	pepLegacyNode   = legacyBookmarksNS
+	pepLegacyItemID = "current"
+)
+
+// pepLegacyStorage is our legacy bookmarks in PEP. An account without
+// PEP, or without the node, has none.
+func (c *Client) pepLegacyStorage(ctx context.Context) (legacyStorage, error) {
+	if err := c.requirePEP(ctx); errors.Is(err, ErrNoPEP) {
+		return legacyStorage{}, nil
+	} else if err != nil {
+		return legacyStorage{}, err
+	}
+	query := xmlstream.Wrap(
+		xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Local: "items"}, Attr: []xml.Attr{{Name: xml.Name{Local: "node"}, Value: pepLegacyNode}}}),
+		xml.StartElement{Name: xml.Name{Space: pubsub.NS, Local: "pubsub"}},
+	)
+	var resp struct {
+		Items []struct {
+			ID      string        `xml:"id,attr"`
+			Storage legacyStorage `xml:"storage:bookmarks storage"`
+		} `xml:"items>item"`
+	}
+	if err := c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.GetIQ}, &resp); err != nil {
+		var se stanza.Error
+		if errors.As(err, &se) && (se.Condition == stanza.ItemNotFound || se.Condition == stanza.FeatureNotImplemented || se.Condition == stanza.ServiceUnavailable) {
+			return legacyStorage{}, nil
+		}
+		return legacyStorage{}, fmt.Errorf("fetching legacy bookmarks from PEP: %w", err)
+	}
+	for _, it := range resp.Items {
+		if it.ID == pepLegacyItemID {
+			return it.Storage, nil
+		}
+	}
+	if len(resp.Items) > 0 {
+		return resp.Items[len(resp.Items)-1].Storage, nil
+	}
+	return legacyStorage{}, nil
 }
 
 func legacyBookmarks(storage legacyStorage) []Bookmark {
@@ -126,30 +185,53 @@ func legacyBookmarks(storage legacyStorage) []Bookmark {
 	return out
 }
 
-// RemoveLegacyBookmark drops room from our legacy bookmarks, leaving the
-// rest as they were. Nothing is written when it isn't there.
+// RemoveLegacyBookmark drops room from our legacy bookmarks, in private
+// storage and in PEP, leaving the rest as they were. Nothing is written
+// where it isn't, nor in PEP when the server keeps that the same as our
+// bookmarks (see RemoveBookmark).
 func (c *Client) RemoveLegacyBookmark(ctx context.Context, room string) error {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
 	storage, err := c.legacyStorage(ctx)
-	if err != nil {
-		var se stanza.Error
-		if errors.As(err, &se) {
-			return nil
+	var se stanza.Error
+	switch {
+	case err == nil:
+		if dropLegacyBookmark(&storage, room) {
+			if err := c.writeLegacyStorage(ctx, storage); err != nil {
+				return err
+			}
 		}
+	case !errors.As(err, &se):
 		return fmt.Errorf("fetching legacy bookmarks: %w", err)
 	}
-	kept := storage.Elements[:0]
-	for _, e := range storage.Elements {
-		if e.conferenceRoom() != room {
-			kept = append(kept, e)
-		}
-	}
-	if len(kept) == len(storage.Elements) {
+	if err := c.requirePrivatePEP(ctx); err != nil {
 		return nil
 	}
-	storage.Elements = kept
-	return c.writeLegacyStorage(ctx, storage)
+	if account, err := c.ownInfo(ctx); err != nil || account.features[compatPEPFeature] {
+		return nil
+	}
+	pep, err := c.pepLegacyStorage(ctx)
+	if err != nil {
+		return err
+	}
+	if !dropLegacyBookmark(&pep, room) {
+		return nil
+	}
+	raw, err := xml.Marshal(pep)
+	if err != nil {
+		return err
+	}
+	return c.publishWithOptions(ctx, pepLegacyNode, pepLegacyItemID, func() xml.TokenReader {
+		return xml.NewDecoder(bytes.NewReader(raw))
+	}, bookmarkNodeOptions...)
+}
+
+// dropLegacyBookmark removes room from storage, reporting whether it was
+// there.
+func dropLegacyBookmark(storage *legacyStorage, room string) bool {
+	n := len(storage.Elements)
+	storage.Elements = slices.DeleteFunc(storage.Elements, func(e legacyElem) bool { return e.conferenceRoom() == room })
+	return len(storage.Elements) != n
 }
 
 func (c *Client) writeLegacyStorage(ctx context.Context, storage legacyStorage) error {

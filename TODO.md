@@ -33,8 +33,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - 0004 not done:
   - a room setting's <desc/> and <required/> aren't shown
   - forms sent in messages (e.g. by bots) aren't shown
-- 0048 not done:
-  - the PEP storage:bookmarks node (XEP-0223), what the current version stores in, isn't read
 - 0077 not done:
   - a server asking more than a username and a password (email, CAPTCHA) can't be registered with; its instructions and URL are only shown in the error
   - changing the password (§3.3) and cancelling the account (§3.2)
