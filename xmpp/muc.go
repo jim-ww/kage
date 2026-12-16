@@ -640,16 +640,21 @@ func (c *Client) SetRoomConfig(ctx context.Context, room string, values map[stri
 	if err != nil {
 		return fmt.Errorf("parsing room %q: %w", room, err)
 	}
-	fields := []xml.TokenReader{formField("FORM_TYPE", "http://jabber.org/protocol/muc#roomconfig", "hidden")}
+	submit := submitForm("http://jabber.org/protocol/muc#roomconfig", values)
+	query := xmlstream.Wrap(submit, xml.StartElement{Name: xml.Name{Space: mucOwnerNS, Local: "query"}})
+	return c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.SetIQ, To: to.Bare()}, nil)
+}
+
+// submitForm is a submitted data form of formType with values, by field.
+func submitForm(formType string, values map[string]string) xml.TokenReader {
+	fields := []xml.TokenReader{formField("FORM_TYPE", formType, "hidden")}
 	for _, name := range slices.Sorted(maps.Keys(values)) {
 		fields = append(fields, formField(name, values[name], ""))
 	}
-	submit := xmlstream.Wrap(xmlstream.MultiReader(fields...), xml.StartElement{
+	return xmlstream.Wrap(xmlstream.MultiReader(fields...), xml.StartElement{
 		Name: xml.Name{Space: "jabber:x:data", Local: "x"},
 		Attr: []xml.Attr{{Name: xml.Name{Local: "type"}, Value: "submit"}},
 	})
-	query := xmlstream.Wrap(submit, xml.StartElement{Name: xml.Name{Space: mucOwnerNS, Local: "query"}})
-	return c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.SetIQ, To: to.Bare()}, nil)
 }
 
 // SetAffiliation makes who (a bare JID) owner, admin, member, outcast or

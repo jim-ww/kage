@@ -14,7 +14,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [RFC 7622](https://xmpp.org/rfcs/rfc7622.html) XMPP Address Format | implemented |  |
 | [XEP-0004](https://xmpp.org/extensions/xep-0004.html) Data Forms | partial (2.13.2) | Only inside other protocols: forms sent in messages aren't shown. |
 | [XEP-0030](https://xmpp.org/extensions/xep-0030.html) Service Discovery | complete (2.5.0) |  |
-| [XEP-0045](https://xmpp.org/extensions/xep-0045.html) Multi-User Chat | partial (1.35.6) | Not done: registering with a room, destroying a room, editing affiliation lists. |
+| [XEP-0045](https://xmpp.org/extensions/xep-0045.html) Multi-User Chat | partial (1.35.6) | Not done: destroying a room, editing affiliation lists. |
 | [XEP-0047](https://xmpp.org/extensions/xep-0047.html) In-Band Bytestreams | complete (2.0.1) | IQs only, for Jingle file transfer. |
 | [XEP-0048](https://xmpp.org/extensions/xep-0048.html) Bookmarks | partial (1.2) | Read only: legacy bookmarks are moved to XEP-0402, nothing is written to private XML storage. |
 | [XEP-0049](https://xmpp.org/extensions/xep-0049.html) Private XML Storage | complete (1.2) | Legacy bookmarks only. |

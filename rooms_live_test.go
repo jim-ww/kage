@@ -965,3 +965,43 @@ func TestVoiceRequestLive(t *testing.T) {
 	}
 	eventually(t, 5*time.Second, "bob a participant", func() bool { return role() == "participant" })
 }
+
+// TestRegisterWithRoomLive registers with a room: its form asks for a nick,
+// ours filled in, and registering makes us a member, after which the room
+// says we're registered.
+func TestRegisterWithRoomLive(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	aliceA, _ := newRoomTestAccount(ctx, t, tlsConfig)
+	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
+	var b [6]byte
+	_, _ = rand.Read(b[:])
+	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
+		t.Fatalf("alice creating the room: %v", err)
+	}
+	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
+		t.Fatalf("bob joining: %v", err)
+	}
+	reg, err := bobA.RoomRegistration(0, room)
+	if err != nil {
+		t.Fatalf("asking the room: %v", err)
+	}
+	values := map[string]string{}
+	for _, s := range reg.Settings {
+		values[s.Var] = s.Value
+	}
+	if reg.Registered || values[roomNickField] != "bob" {
+		t.Fatalf("registration = %+v, want a form with bob's nick", reg)
+	}
+	if err := bobA.RegisterWithRoom(0, room, values); err != nil {
+		t.Fatalf("registering: %v", err)
+	}
+	eventually(t, 5*time.Second, "bob a member", func() bool {
+		st, _ := bob.room(room)
+		return st.occupants["bob"].Affiliation == "member"
+	})
+	if reg, err := bobA.RoomRegistration(0, room); err != nil || !reg.Registered {
+		t.Errorf("asking again = %+v, %v; want registered", reg, err)
+	}
+}

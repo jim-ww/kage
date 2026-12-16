@@ -212,6 +212,29 @@ type RoomInviteDeclinedMsg struct {
 	Reason     string
 }
 
+// RoomRegistration is what a room asks of us to register with it: nothing,
+// Registered already, or Settings to fill in.
+type RoomRegistration struct {
+	Registered   bool
+	Instructions string
+	Settings     []RoomSetting
+}
+
+// RoomRegistrationMsg reports the result of Daemon.RoomRegistration.
+type RoomRegistrationMsg struct {
+	AccountIdx   int
+	Room         string
+	Registration RoomRegistration
+	Err          error
+}
+
+// RoomRegisteredMsg reports the result of Daemon.RegisterWithRoom.
+type RoomRegisteredMsg struct {
+	AccountIdx int
+	Room       string
+	Err        error
+}
+
 // VoiceRequestMsg is Room asking us, a moderator, to let Nick (JID, where
 // the room says) speak.
 type VoiceRequestMsg struct {

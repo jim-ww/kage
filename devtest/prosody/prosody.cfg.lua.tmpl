@@ -57,7 +57,9 @@ VirtualHost "localhost"
 		key = "@DIR@/certs/localhost.key";
 	}
 
--- XEP-0045 rooms, for the group chat tests. Anyone may create one.
+-- XEP-0045 rooms, for the group chat tests. Anyone may create one, and
+-- register with one (§7.10), not only its members.
 Component "conference.localhost" "muc"
 	restrict_room_creation = false
+	allow_unaffiliated_register = true
 	modules_enabled = { "muc_mam" }

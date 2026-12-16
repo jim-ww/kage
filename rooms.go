@@ -1951,6 +1951,71 @@ func (a *adapter) InviteToRoom(accountIdx int, room, who string) error {
 	return client.InviteThroughRoom(ctx, room, who, "")
 }
 
+// RoomRegistration asks room what registering with it takes (XEP-0045
+// §7.10): nothing when we're registered already, else the form's fields as
+// settings, our nick in it filled in.
+func (a *adapter) RoomRegistration(accountIdx int, room string) (ui.RoomRegistration, error) {
+	s, client, err := a.online(accountIdx)
+	if err != nil {
+		return ui.RoomRegistration{}, err
+	}
+	st, ok := s.room(room)
+	if !ok {
+		return ui.RoomRegistration{}, fmt.Errorf("not in %s", room)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), roomInfoTimeout)
+	defer cancel()
+	reg, err := client.RoomRegistration(ctx, room)
+	if err != nil {
+		return ui.RoomRegistration{}, roomRegistrationError(err)
+	}
+	settings := roomSettings(reg.Fields)
+	for i := range settings {
+		if settings[i].Var == roomNickField && settings[i].Value == "" {
+			settings[i].Value = st.nick
+		}
+	}
+	return ui.RoomRegistration{Registered: reg.Registered, Instructions: reg.Instructions, Settings: settings}, nil
+}
+
+// roomNickField is the nick asked for in a room's registration form.
+const roomNickField = "muc#register_roomnick"
+
+// RegisterWithRoom registers with room, its form filled in with values,
+// by field.
+func (a *adapter) RegisterWithRoom(accountIdx int, room string, values map[string]string) error {
+	s, client, err := a.online(accountIdx)
+	if err != nil {
+		return err
+	}
+	if _, ok := s.room(room); !ok {
+		return fmt.Errorf("not in %s", room)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), roomInfoTimeout)
+	defer cancel()
+	return roomRegistrationError(client.RegisterWithRoom(ctx, room, values))
+}
+
+// roomRegistrationError is err from registering with a room, said for the
+// user (XEP-0045 §7.10).
+func roomRegistrationError(err error) error {
+	var se stanza.Error
+	if !errors.As(err, &se) {
+		return err
+	}
+	switch se.Condition {
+	case stanza.Conflict:
+		return errors.New("that nick is someone else's in the room")
+	case stanza.ServiceUnavailable, stanza.FeatureNotImplemented, stanza.NotAllowed, stanza.Forbidden:
+		return errors.New("the room doesn't take registrations")
+	case stanza.RegistrationRequired:
+		return errors.New("the room takes registrations only from its members")
+	case stanza.BadRequest, stanza.NotAcceptable:
+		return errors.New("the room wants more filled in")
+	}
+	return err
+}
+
 // RequestVoice asks room's moderators to let us speak in it (XEP-0045
 // §7.13), where we're a visitor.
 func (a *adapter) RequestVoice(accountIdx int, room string) error {

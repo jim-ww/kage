@@ -68,24 +68,8 @@ func (m *Model) openRoomSettings(accountIdx int, room string, settings []RoomSet
 		if !ok {
 			continue
 		}
-		var field modal.Field
-		switch s.Kind {
-		case "text":
-			field = m.newInput(s.Value, "", label+": ", "")
-		case "secret":
-			in := m.newPasswordInput(label + ": ")
-			in.Model.SetValue(s.Value)
-			in.Model.Placeholder = "none"
-			field = in
-		case "bool":
-			field = m.newToggle(label, s.Value == "1")
-		case "choice":
-			options := make([]modal.ChoiceOption, len(s.Options))
-			for i, o := range s.Options {
-				options[i] = modal.ChoiceOption{Value: o.Value, Label: o.Label}
-			}
-			field = m.newChoice(label, s.Value, options...)
-		default:
+		field := m.settingField(s, label)
+		if field == nil {
 			continue
 		}
 		shown = append(shown, s)
@@ -118,6 +102,29 @@ func (m *Model) openRoomSettings(accountIdx int, room string, settings []RoomSet
 			return func() tea.Msg { return daemon.SaveRoomSettings(accountIdx, room, changed) }
 		},
 	})
+}
+
+// settingField is a form field for s, labeled label; nil for a kind there's
+// none for.
+func (m *Model) settingField(s RoomSetting, label string) modal.Field {
+	switch s.Kind {
+	case "text":
+		return m.newInput(s.Value, "", label+": ", "")
+	case "secret":
+		in := m.newPasswordInput(label + ": ")
+		in.Model.SetValue(s.Value)
+		in.Model.Placeholder = "none"
+		return in
+	case "bool":
+		return m.newToggle(label, s.Value == "1")
+	case "choice":
+		options := make([]modal.ChoiceOption, len(s.Options))
+		for i, o := range s.Options {
+			options[i] = modal.ChoiceOption{Value: o.Value, Label: o.Label}
+		}
+		return m.newChoice(label, s.Value, options...)
+	}
+	return nil
 }
 
 // changedRoomSettings is what values, the form's for settings, change, by

@@ -130,6 +130,8 @@ func init() {
 	handle(inviteToRoomReq{})
 	handle(declineRoomInviteReq{})
 	handle(requestVoiceReq{})
+	handle(roomRegistrationReq{})
+	handle(registerWithRoomReq{})
 	handle(moderateOccupantReq{})
 	handle(roomSettingsReq{})
 	handle(createRoomReq{})
@@ -473,6 +475,25 @@ type inviteToRoomReq struct {
 
 func (c inviteToRoomReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.InviteToRoom(c.AccountIdx, c.Room, c.Who)
+}
+
+type roomRegistrationReq struct {
+	AccountIdx int
+	Room       string
+}
+
+func (c roomRegistrationReq) run(d *daemonServer, _ ipc.ClientID) (ui.RoomRegistration, error) {
+	return d.a.RoomRegistration(c.AccountIdx, c.Room)
+}
+
+type registerWithRoomReq struct {
+	AccountIdx int
+	Room       string
+	Values     map[string]string
+}
+
+func (c registerWithRoomReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.RegisterWithRoom(c.AccountIdx, c.Room, c.Values)
 }
 
 type requestVoiceReq struct {

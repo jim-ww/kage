@@ -25,6 +25,8 @@ type fakeRoomDaemon struct {
 	invites  []string
 	declines []string
 	voice    []string
+	reg      RoomRegistration
+	regs     []map[string]string
 	mods     []string
 	saved    []map[string]string
 	settings []RoomSetting
@@ -45,6 +47,15 @@ func (f *fakeRoomDaemon) SetRoomNick(accountIdx int, room, nick string) tea.Msg 
 func (f *fakeRoomDaemon) SetRoomSubject(accountIdx int, room, subject string) tea.Msg {
 	f.subjects = append(f.subjects, room+" "+subject)
 	return RoomSubjectSetMsg{AccountIdx: accountIdx, Room: room}
+}
+
+func (f *fakeRoomDaemon) RoomRegistration(accountIdx int, room string) tea.Msg {
+	return RoomRegistrationMsg{AccountIdx: accountIdx, Room: room, Registration: f.reg}
+}
+
+func (f *fakeRoomDaemon) RegisterWithRoom(accountIdx int, room string, values map[string]string) tea.Msg {
+	f.regs = append(f.regs, values)
+	return RoomRegisteredMsg{AccountIdx: accountIdx, Room: room}
 }
 
 func (f *fakeRoomDaemon) RequestVoice(accountIdx int, room string) tea.Msg {
@@ -645,5 +656,35 @@ func TestApproveVoiceRequest(t *testing.T) {
 	pressAndDeliver(t, next.(Model), letter('y'))
 	if len(d.mods) != 1 || d.mods[0] != ModVoice+" bob" {
 		t.Errorf("moderation = %v, want voice for bob", d.mods)
+	}
+}
+
+// TestRegisterWithRoom checks registering fills in the room's form with
+// what it asks, and sends every field; a member isn't offered it.
+func TestRegisterWithRoom(t *testing.T) {
+	d := &fakeRoomDaemon{reg: RoomRegistration{Settings: []RoomSetting{
+		{Var: "muc#register_roomnick", Kind: "text", Label: "Nick", Value: "me"},
+		{Var: "muc#register_faqentry", Kind: "text"},
+	}}}
+	m := roomModel(t, d)
+	m = press(t, m, letter('m'))
+	m = pressAndDeliver(t, m, letter('g'))
+	if m.modals.Find(roomRegisterModalID) == nil {
+		t.Fatal("registration form not open")
+	}
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m = press(t, m, letter('x'))
+	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	want := map[string]string{"muc#register_roomnick": "me", "muc#register_faqentry": "x"}
+	if len(d.regs) != 1 || !maps.Equal(d.regs[0], want) {
+		t.Fatalf("registered with %v, want %v", d.regs, want)
+	}
+	if m.modals.Find(roomRegisterModalID) != nil {
+		t.Error("form still open once registered")
+	}
+
+	m.updateChatEverywhere(0, testRoomAddr, func(c *Chat) { c.Occupants = []Occupant{{Nick: "me", Affiliation: "member"}} })
+	if labels := strings.Join(callMenuLabels(press(t, m, letter('m'))), "|"); strings.Contains(labels, "Register") {
+		t.Errorf("a member's menu offers Register: %q", labels)
 	}
 }
