@@ -44,9 +44,16 @@ const (
 // far down; without it, all a peer's receiver reports can tell is
 // struggling or not, and quality goes down a step at a time. A step up has
 // to be tried to find out whether the link takes it: the estimate can't
-// tell, only ever measuring up to what's being sent.
+// tell, only ever measuring up to what's being sent. Below what's sent,
+// an estimate that has only climbed since the quality was last set is
+// congestion control still finding out what the link takes (it starts at
+// initialBitrate, below most qualities), not the link struggling.
 type QualityAdapter struct {
 	ceiling, current VideoQuality
+	// estimate is the last estimate seen; ramping, that each has been
+	// above the one before since the quality was last set.
+	estimate int
+	ramping  bool
 
 	badSince, cleanSince time.Time
 	lastChange, lastUp   time.Time
@@ -55,7 +62,7 @@ type QualityAdapter struct {
 
 // NewQualityAdapter starts at ceiling, the quality picked.
 func NewQualityAdapter(ceiling VideoQuality) *QualityAdapter {
-	return &QualityAdapter{ceiling: ceiling, current: ceiling, wait: probeWait}
+	return &QualityAdapter{ceiling: ceiling, current: ceiling, wait: probeWait, ramping: true}
 }
 
 // Current is the quality to send at.
@@ -74,13 +81,17 @@ func (a *QualityAdapter) SetCeiling(q VideoQuality) {
 func (a *QualityAdapter) Update(s LinkStats, now time.Time) bool {
 	if s.Feedback == LinkFeedbackNone {
 		// Nothing to go by: hold, and start over once there is.
-		a.badSince, a.cleanSince = time.Time{}, time.Time{}
+		a.badSince, a.cleanSince, a.estimate, a.ramping = time.Time{}, time.Time{}, 0, true
 		return false
 	}
+	if a.estimate > 0 && s.Bitrate <= a.estimate {
+		a.ramping = false
+	}
+	a.estimate = s.Bitrate
 	target := qualityRank(a.current)
 	fits := len(videoQualities) - 1
 	bad := s.Congested
-	if s.Feedback == LinkFeedbackTransportCC && s.Bitrate > 0 && s.Bitrate < s.Sent {
+	if s.Feedback == LinkFeedbackTransportCC && s.Bitrate > 0 && s.Bitrate < s.Sent && !a.ramping {
 		bad = true
 		fits = 0
 		for i, q := range videoQualities {
@@ -123,6 +134,6 @@ func (a *QualityAdapter) Update(s LinkStats, now time.Time) bool {
 
 func (a *QualityAdapter) step(rank int, now time.Time) {
 	a.current = videoQualities[rank]
-	a.lastChange = now
+	a.lastChange, a.ramping = now, true
 	a.badSince, a.cleanSince = time.Time{}, time.Time{}
 }

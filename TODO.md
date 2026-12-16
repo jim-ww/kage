@@ -4,7 +4,7 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - ~~group invite auto-accepts invitation? the one seen came from a build without group chats; current builds ask ("Join group chat?"). close if not seen again~~
 - ~~xmpp/: about 55 Lock calls without defer. survivePanic (client.go) recovers a panic, but one between Lock and Unlock leaves the mutex held and the daemon hangs later~~ the three that ran parsing under a lock now defer; the rest only assign or index maps
 - ~~on nixos rebuild, call hangs or something. or one of clients dies. calls end 30 s after losing the connection (armRecoveryDeadline): needs which side hangs, and whose daemon restarted~~
-- in-call video resets selected quality
+- in-call video resets selected quality. likely fixed: congestion control's estimate starts at 1 Mbit/s, so 2 s into video the link adapter took it for a struggling link and dropped medium/high to very low; it now waits while the estimate climbs. confirm in a real call
 - ~~groups: cannot leave~~
 - ~~non-admin participants cannot leave?~~
 

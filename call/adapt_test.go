@@ -87,6 +87,31 @@ func TestQualityAdapterFollowsEstimate(t *testing.T) {
 	}
 }
 
+// TestQualityAdapterEstimateRampingUp checks quality picked above where
+// congestion control's estimate starts is kept while the estimate climbs
+// toward it, and still goes down once it falls.
+func TestQualityAdapterEstimateRampingUp(t *testing.T) {
+	sim := newAdaptSim(VideoQualityMedium)
+	s := LinkStats{Feedback: LinkFeedbackTransportCC, Bitrate: 1_000_000, Sent: 1_800_000}
+	for range 10 {
+		s.Bitrate = s.Bitrate * 108 / 100
+		if changes := sim.run(s, time.Second); len(changes) != 0 {
+			t.Fatalf("quality went to %v with the estimate at %d and rising", sim.a.Current(), s.Bitrate)
+		}
+	}
+	s.Bitrate = 1_200_000
+	sim.run(s, time.Second)
+	// Climbing back, but having fallen: the link is at its limit.
+	var changes []time.Duration
+	for range 4 {
+		s.Bitrate = s.Bitrate * 108 / 100
+		changes = append(changes, sim.run(s, time.Second)...)
+	}
+	if len(changes) != 1 || sim.a.Current() != VideoQualityLow {
+		t.Fatalf("quality %v after %d steps once the estimate fell, want low in one", sim.a.Current(), len(changes))
+	}
+}
+
 // TestQualityAdapterSendingLittle checks a low estimate while sending as
 // little (a still camera picture compresses to next to nothing, and the
 // estimate only measures up to what's sent) isn't taken for a struggling
