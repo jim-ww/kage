@@ -22,6 +22,7 @@ var namespaceSpecs = map[string]string{
 	"http://jabber.org/protocol/muc":                    "0045",
 	"http://jabber.org/protocol/muc#admin":              "0045",
 	"http://jabber.org/protocol/muc#owner":              "0045",
+	"http://jabber.org/protocol/muc#request":            "0045",
 	"http://jabber.org/protocol/muc#roomconfig":         "0045",
 	"http://jabber.org/protocol/muc#user":               "0045",
 	"http://jabber.org/protocol/pubsub#event":           "0060",

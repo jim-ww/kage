@@ -24,6 +24,7 @@ type fakeRoomDaemon struct {
 	subjects []string
 	invites  []string
 	declines []string
+	voice    []string
 	mods     []string
 	saved    []map[string]string
 	settings []RoomSetting
@@ -44,6 +45,11 @@ func (f *fakeRoomDaemon) SetRoomNick(accountIdx int, room, nick string) tea.Msg 
 func (f *fakeRoomDaemon) SetRoomSubject(accountIdx int, room, subject string) tea.Msg {
 	f.subjects = append(f.subjects, room+" "+subject)
 	return RoomSubjectSetMsg{AccountIdx: accountIdx, Room: room}
+}
+
+func (f *fakeRoomDaemon) RequestVoice(accountIdx int, room string) tea.Msg {
+	f.voice = append(f.voice, room)
+	return VoiceRequestedMsg{AccountIdx: accountIdx, Room: room}
 }
 
 func (f *fakeRoomDaemon) DeclineRoomInvite(accountIdx int, room, inviter string) tea.Msg {
@@ -612,5 +618,21 @@ func TestDeclineInvite(t *testing.T) {
 	}
 	if m.modals.Open() || len(d.joins) != 0 {
 		t.Errorf("modal open %v, joins %v", m.modals.Open(), d.joins)
+	}
+}
+
+// TestRequestVoice checks only a visitor is offered to request voice, and
+// picking it asks the daemon.
+func TestRequestVoice(t *testing.T) {
+	d := &fakeRoomDaemon{}
+	m := roomModel(t, d)
+	if labels := strings.Join(callMenuLabels(press(t, m, letter('m'))), "|"); strings.Contains(labels, "Request voice") {
+		t.Errorf("a participant's menu offers Request voice: %q", labels)
+	}
+	m.updateChatEverywhere(0, testRoomAddr, func(c *Chat) { c.Occupants = []Occupant{{Nick: "me", Role: "visitor"}} })
+	m = press(t, m, letter('m'))
+	pressAndDeliver(t, m, letter('r'))
+	if len(d.voice) != 1 || d.voice[0] != testRoomAddr {
+		t.Errorf("voice requests = %v", d.voice)
 	}
 }

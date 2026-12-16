@@ -212,6 +212,13 @@ type RoomInviteDeclinedMsg struct {
 	Reason     string
 }
 
+// VoiceRequestedMsg reports the result of Daemon.RequestVoice.
+type VoiceRequestedMsg struct {
+	AccountIdx int
+	Room       string
+	Err        error
+}
+
 // RoomInviteDeclineSentMsg reports the result of Daemon.DeclineRoomInvite.
 type RoomInviteDeclineSentMsg struct {
 	AccountIdx int

@@ -239,6 +239,11 @@ func (c *ipcClient) InviteToRoom(accountIdx int, room, who string) tea.Msg {
 	return ui.RoomInviteSentMsg{AccountIdx: accountIdx, Room: room, Who: who, Err: err}
 }
 
+func (c *ipcClient) RequestVoice(accountIdx int, room string) tea.Msg {
+	_, err := do(c.conn, requestVoiceReq{AccountIdx: accountIdx, Room: room})
+	return ui.VoiceRequestedMsg{AccountIdx: accountIdx, Room: room, Err: err}
+}
+
 func (c *ipcClient) DeclineRoomInvite(accountIdx int, room, inviter string) tea.Msg {
 	_, err := do(c.conn, declineRoomInviteReq{AccountIdx: accountIdx, Room: room, Inviter: inviter})
 	return ui.RoomInviteDeclineSentMsg{AccountIdx: accountIdx, Room: room, Err: err}

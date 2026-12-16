@@ -27,7 +27,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - XEP-0479 (Compliance Suites 2023), goal Advanced Client everywhere. Self-assessed against kage.doap:
   - Core: Advanced ✓
   - A/V Calling: Advanced ✓
-  - IM: not even Core yet. For Core, finish 0045's occupant use cases (§7, required by footnote 46): registering (§7.10), requesting voice (§7.13). For Advanced, also write bookmarks to private XML storage (XEP-0049) on servers without urn:xmpp:bookmarks:1#compat (footnote 54)
+  - IM: not even Core yet. For Core, finish 0045's occupant use cases (§7, required by footnote 46): registering (§7.10). For Advanced, also write bookmarks to private XML storage (XEP-0049) on servers without urn:xmpp:bookmarks:1#compat (footnote 54)
   - Mobile: Advanced ✓ (push, XEP-0357, is only required "on platforms that disallow long-lasting background connections" (footnote 63), and desktops don't)
   - Web: none. Core and Advanced need the same two things: a WebSocket (RFC 7395) or BOSH (XEP-0206) connection, and finding it with XEP-0156
 - 0004 not done:
@@ -35,7 +35,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - forms sent in messages (e.g. by bots) aren't shown
 - 0045 not done:
   - registering with a room (§7.10)
-  - requesting voice (§7.13)
+  - a voice request (§8.6) isn't shown to moderators to approve
   - destroying a room (§10.9)
   - editing member/admin/owner/ban lists (§9, §10)
 - 0048 not done:

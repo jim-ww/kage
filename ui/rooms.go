@@ -143,6 +143,9 @@ func (m *Model) roomChatMenuItems(chat Chat) []contextMenuItem {
 		{label: pin, key: 'p', run: (*Model).actionTogglePinChat},
 		{label: mute, key: 'm', run: (*Model).actionToggleMuteChat},
 	}
+	if chat.Joined && ownOccupant(chat).Role == "visitor" {
+		items = append(items, contextMenuItem{label: "Request voice", key: 'r', run: (*Model).actionRequestVoice})
+	}
 	if chat.Joined && ownOccupant(chat).Affiliation == "owner" {
 		items = append(items, contextMenuItem{label: "Settings", key: 't', run: (*Model).actionRoomSettings})
 	}
@@ -156,6 +159,17 @@ func (m *Model) roomChatMenuItems(chat Chat) []contextMenuItem {
 		contextMenuItem{label: "Info", key: 'i', run: (*Model).actionChatInfo},
 		contextMenuItem{label: "Leave", key: 'l', run: (*Model).actionLeaveRoom},
 	)
+}
+
+// actionRequestVoice asks the selected room's moderators to let us speak
+// in it.
+func (m *Model) actionRequestVoice() tea.Cmd {
+	chat, ok := m.currentChat()
+	if !ok || !chat.Room {
+		return nil
+	}
+	accountIdx, daemon := m.currentAccount, m.daemon
+	return func() tea.Msg { return daemon.RequestVoice(accountIdx, chat.Address) }
 }
 
 // actionChangeRoomNick asks for our new nick in the selected room.
@@ -717,6 +731,12 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			note += ": " + msg.Reason
 		}
 		return m, m.showNotification(note), true
+
+	case VoiceRequestedMsg:
+		if msg.Err != nil {
+			return m, m.showNotification("requesting voice in " + msg.Room + ": " + msg.Err.Error()), true
+		}
+		return m, m.showNotification("asked the moderators of " + msg.Room + " for voice"), true
 
 	case RoomInviteDeclineSentMsg:
 		if msg.Err != nil {

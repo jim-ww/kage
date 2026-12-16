@@ -104,6 +104,9 @@ type Daemon interface {
 	// InviteToRoom invites someone to a room, making them a member of a
 	// members-only one we administer. Returns RoomInviteSentMsg.
 	InviteToRoom(accountIdx int, room, who string) tea.Msg
+	// RequestVoice asks a room's moderators to let us speak in it, where
+	// we're a visitor. Returns VoiceRequestedMsg.
+	RequestVoice(accountIdx int, room string) tea.Msg
 	// DeclineRoomInvite declines inviter's invitation to room, one the
 	// room relayed (RoomInviteMsg.Mediated). Returns
 	// RoomInviteDeclineSentMsg.

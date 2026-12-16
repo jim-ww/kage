@@ -1951,6 +1951,25 @@ func (a *adapter) InviteToRoom(accountIdx int, room, who string) error {
 	return client.InviteThroughRoom(ctx, room, who, "")
 }
 
+// RequestVoice asks room's moderators to let us speak in it (XEP-0045
+// §7.13), where we're a visitor.
+func (a *adapter) RequestVoice(accountIdx int, room string) error {
+	s, client, err := a.online(accountIdx)
+	if err != nil {
+		return err
+	}
+	st, ok := s.room(room)
+	switch {
+	case !ok:
+		return fmt.Errorf("not in %s", room)
+	case !st.joined:
+		return errors.New("not in the room yet")
+	case st.occupants[st.nick].Role != "visitor":
+		return errors.New("you can already speak in it")
+	}
+	return client.RequestVoice(context.Background(), room)
+}
+
 // DeclineRoomInvite declines inviter's invitation to room, which the room
 // relayed (XEP-0045 §7.8.2).
 func (a *adapter) DeclineRoomInvite(accountIdx int, room, inviter string) error {

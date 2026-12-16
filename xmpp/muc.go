@@ -16,6 +16,7 @@ import (
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp/disco"
 	"mellium.im/xmpp/disco/items"
+	"mellium.im/xmpp/form"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/ping"
 	"mellium.im/xmpp/stanza"
@@ -26,6 +27,8 @@ const (
 	mucNS      = "http://jabber.org/protocol/muc"
 	mucUserNS  = "http://jabber.org/protocol/muc#user"
 	mucOwnerNS = "http://jabber.org/protocol/muc#owner"
+	// mucRequestNS is the FORM_TYPE of a voice request (§7.13, §8.6).
+	mucRequestNS = "http://jabber.org/protocol/muc#request"
 )
 
 // XEP-0045 §12 status codes kage acts on.
@@ -773,6 +776,23 @@ func (c *Client) InviteThroughRoom(ctx context.Context, room, to, reason string)
 	})
 	payload := xmlstream.Wrap(invite, xml.StartElement{Name: xml.Name{Space: mucUserNS, Local: "x"}})
 	return c.session.Send(ctx, stanza.Message{To: roomJID.Bare(), Type: stanza.NormalMessage, ID: randomID()}.Wrap(payload))
+}
+
+// RequestVoice asks room's moderators to let us speak in it, where we're a
+// visitor (XEP-0045 §7.13).
+func (c *Client) RequestVoice(ctx context.Context, room string) error {
+	to, err := jid.Parse(room)
+	if err != nil {
+		return fmt.Errorf("parsing room %q: %w", room, err)
+	}
+	request, ok := form.New(
+		form.Hidden("FORM_TYPE", form.Value(mucRequestNS)),
+		form.List("muc#role", form.Value("participant")),
+	).Submit()
+	if !ok {
+		return errors.New("building the voice request")
+	}
+	return c.session.Send(ctx, stanza.Message{To: to.Bare(), Type: stanza.NormalMessage, ID: randomID()}.Wrap(request))
 }
 
 // DeclineRoomInvite declines inviter's invitation to room, mediated by it
