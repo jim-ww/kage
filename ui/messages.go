@@ -235,6 +235,32 @@ type RoomRegistrationMsg struct {
 	Err          error
 }
 
+// RoomAffiliate is someone on one of a room's affiliation lists: Address
+// an owner, admin, member or, Affiliation "outcast", banned.
+type RoomAffiliate struct {
+	Address     string
+	Affiliation string
+	Nick        string
+	Reason      string
+}
+
+// RoomAffiliationsMsg reports the result of Daemon.RoomAffiliations.
+type RoomAffiliationsMsg struct {
+	AccountIdx int
+	Room       string
+	Affiliates []RoomAffiliate
+	Err        error
+}
+
+// RoomAffiliationSetMsg reports the result of Daemon.SetRoomAffiliation.
+type RoomAffiliationSetMsg struct {
+	AccountIdx  int
+	Room        string
+	Address     string
+	Affiliation string
+	Err         error
+}
+
 // RoomRegisteredMsg reports the result of Daemon.RegisterWithRoom.
 type RoomRegisteredMsg struct {
 	AccountIdx int

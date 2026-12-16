@@ -149,6 +149,9 @@ func (m *Model) roomChatMenuItems(chat Chat) []contextMenuItem {
 	if chat.Joined && ownOccupant(chat).Role == "visitor" {
 		items = append(items, contextMenuItem{label: "Request voice", key: 'r', run: (*Model).actionRequestVoice})
 	}
+	if own := ownOccupant(chat).Affiliation; chat.Joined && (own == "owner" || own == "admin") {
+		items = append(items, contextMenuItem{label: "Members", key: 'b', run: (*Model).actionRoomMembers})
+	}
 	if chat.Joined && ownOccupant(chat).Affiliation == "owner" {
 		items = append(items,
 			contextMenuItem{label: "Settings", key: 't', run: (*Model).actionRoomSettings},
@@ -762,6 +765,12 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, m.showNotification("registering with " + msg.Room + ": " + msg.Err.Error()), true
 		}
 		return m, m.openRoomRegistration(msg.AccountIdx, msg.Room, msg.Registration), true
+
+	case RoomAffiliationsMsg:
+		return m, m.showRoomAffiliations(msg), true
+
+	case RoomAffiliationSetMsg:
+		return m, m.roomAffiliationSet(msg), true
 
 	case RoomRegisteredMsg:
 		return m, m.roomRegistered(msg), true

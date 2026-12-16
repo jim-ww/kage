@@ -31,6 +31,8 @@ type fakeRoomDaemon struct {
 	mods      []string
 	saved     []map[string]string
 	settings  []RoomSetting
+	affs      []RoomAffiliate
+	affSets   []string
 	joinErr   error
 }
 
@@ -96,6 +98,15 @@ func (f *fakeRoomDaemon) LeaveRoom(accountIdx int, room string) tea.Msg {
 func (f *fakeRoomDaemon) DestroyRoom(accountIdx int, room string) tea.Msg {
 	f.destroyed = append(f.destroyed, room)
 	return RoomDestroyedMsg{AccountIdx: accountIdx, Room: room}
+}
+
+func (f *fakeRoomDaemon) RoomAffiliations(accountIdx int, room string) tea.Msg {
+	return RoomAffiliationsMsg{AccountIdx: accountIdx, Room: room, Affiliates: f.affs}
+}
+
+func (f *fakeRoomDaemon) SetRoomAffiliation(accountIdx int, room, address, affiliation string) tea.Msg {
+	f.affSets = append(f.affSets, address+" "+affiliation)
+	return RoomAffiliationSetMsg{AccountIdx: accountIdx, Room: room, Address: address, Affiliation: affiliation}
 }
 
 func (f *fakeRoomDaemon) StartChat(accountIdx int, address string) tea.Msg {
@@ -490,6 +501,55 @@ func TestDestroyRoom(t *testing.T) {
 	pressAndDeliver(t, m, letter('y'))
 	if !slices.Equal(d.destroyed, []string{testRoomAddr}) {
 		t.Errorf("rooms destroyed = %v, want [%s]", d.destroyed, testRoomAddr)
+	}
+}
+
+// TestRoomMembers checks the members screen lists a room's affiliates,
+// offers an admin only what an admin may change, and adds someone.
+func TestRoomMembers(t *testing.T) {
+	d := &fakeRoomDaemon{affs: []RoomAffiliate{
+		{Address: "alice@example.test", Affiliation: "owner"},
+		{Address: "bob@example.test", Affiliation: "member", Nick: "bob"},
+	}}
+	if labels := strings.Join(callMenuLabels(press(t, roomModel(t, d), letter('m'))), "|"); strings.Contains(labels, "Members") {
+		t.Errorf("a participant's menu offers Members: %q", labels)
+	}
+	m := roomModel(t, d)
+	m.updateChatEverywhere(0, testRoomAddr, func(c *Chat) { c.Occupants = []Occupant{{Nick: "me", Affiliation: "admin", Role: "moderator"}} })
+	m = press(t, m, letter('m'))
+	m = pressAndDeliver(t, m, letter('b'))
+	md := m.modals.Find(roomAffiliationsModalID)
+	if md == nil {
+		t.Fatal("members screen not open")
+	}
+	body := md.Body.(*roomAffiliationsBody)
+	if len(body.Items) != 3 || !strings.Contains(body.Items[2].Label, "bob@example.test · member (bob)") {
+		t.Fatalf("items = %+v", body.Items)
+	}
+	// alice, an owner: not an admin's to change.
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if menuOf(m) != nil {
+		t.Fatalf("an admin was offered to change an owner: %s", strings.Join(callMenuLabels(m), "|"))
+	}
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if labels := strings.Join(callMenuLabels(m), "|"); labels != "Ban|Remove from the list" {
+		t.Fatalf("an admin's options for a member = %q", labels)
+	}
+	m = press(t, m, letter('b'))
+	if len(d.affSets) != 0 {
+		t.Fatalf("banned unconfirmed: %v", d.affSets)
+	}
+	m = pressAndDeliver(t, m, letter('y'))
+	m = press(t, m, letter('a'))
+	for _, r := range "carol@example.test" {
+		m = press(t, m, letter(r))
+	}
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	pressAndDeliver(t, m, letter('m'))
+	if want := []string{"bob@example.test outcast", "carol@example.test member"}; !slices.Equal(d.affSets, want) {
+		t.Errorf("changes = %v, want %v", d.affSets, want)
 	}
 }
 

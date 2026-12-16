@@ -131,6 +131,8 @@ func init() {
 	handle(inviteToRoomReq{})
 	handle(declineRoomInviteReq{})
 	handle(requestVoiceReq{})
+	handle(roomAffiliationsReq{})
+	handle(setRoomAffiliationReq{})
 	handle(roomRegistrationReq{})
 	handle(registerWithRoomReq{})
 	handle(moderateOccupantReq{})
@@ -485,6 +487,26 @@ type inviteToRoomReq struct {
 
 func (c inviteToRoomReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.InviteToRoom(c.AccountIdx, c.Room, c.Who)
+}
+
+type roomAffiliationsReq struct {
+	AccountIdx int
+	Room       string
+}
+
+func (c roomAffiliationsReq) run(d *daemonServer, _ ipc.ClientID) ([]ui.RoomAffiliate, error) {
+	return d.a.RoomAffiliations(c.AccountIdx, c.Room)
+}
+
+type setRoomAffiliationReq struct {
+	AccountIdx  int
+	Room        string
+	Address     string
+	Affiliation string
+}
+
+func (c setRoomAffiliationReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.SetRoomAffiliation(c.AccountIdx, c.Room, c.Address, c.Affiliation)
 }
 
 type roomRegistrationReq struct {

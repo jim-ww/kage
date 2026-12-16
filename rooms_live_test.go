@@ -1036,3 +1036,52 @@ func TestDestroyRoomLive(t *testing.T) {
 		t.Error("alice still has the room")
 	}
 }
+
+// TestRoomAffiliationsLive checks an owner edits and reads a room's lists,
+// an admin can't touch an owner, and the last owner can't step down.
+func TestRoomAffiliationsLive(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
+	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
+	aliceJID, bobJID := bareJID(alice.account.JID), bareJID(bob.account.JID)
+	var b [6]byte
+	_, _ = rand.Read(b[:])
+	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
+		t.Fatalf("alice creating the room: %v", err)
+	}
+	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
+		t.Fatalf("bob joining: %v", err)
+	}
+	if _, err := bobA.RoomAffiliations(0, room); err == nil {
+		t.Error("bob, a participant, read the room's lists")
+	}
+	if err := aliceA.SetRoomAffiliation(0, room, bobJID, "admin"); err != nil {
+		t.Fatalf("making bob an admin: %v", err)
+	}
+	if err := aliceA.SetRoomAffiliation(0, room, "spammer@localhost", "outcast"); err != nil {
+		t.Fatalf("banning: %v", err)
+	}
+	eventually(t, 5*time.Second, "bob an admin", func() bool {
+		st, _ := bob.room(room)
+		return st.occupants["bob"].Affiliation == "admin"
+	})
+	list, err := aliceA.RoomAffiliations(0, room)
+	if err != nil {
+		t.Fatalf("alice reading the lists: %v", err)
+	}
+	got := map[string]string{}
+	for _, a := range list {
+		got[a.Address] = a.Affiliation
+	}
+	if got[aliceJID] != "owner" || got[bobJID] != "admin" || got["spammer@localhost"] != "outcast" {
+		t.Errorf("lists = %v", got)
+	}
+	if err := bobA.SetRoomAffiliation(0, room, aliceJID, "member"); err == nil {
+		t.Error("bob, an admin, made the owner a member")
+	}
+	if err := aliceA.SetRoomAffiliation(0, room, aliceJID, "none"); err == nil || err.Error() != "the room needs another owner first" {
+		t.Errorf("the last owner stepping down = %v", err)
+	}
+}

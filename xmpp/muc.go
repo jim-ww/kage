@@ -559,37 +559,18 @@ const mucAdminNS = "http://jabber.org/protocol/muc#admin"
 // encrypted for, online or not. A list the room won't show us is left out;
 // only all of them refused is an error.
 func (c *Client) RoomMembers(ctx context.Context, room string) ([]string, error) {
-	ctx, cancel := c.bound(ctx)
-	defer cancel()
-	to, err := jid.Parse(room)
-	if err != nil {
-		return nil, fmt.Errorf("parsing room %q: %w", room, err)
-	}
 	var members []string
 	var lastErr error
 	got := 0
 	for _, affiliation := range []string{"owner", "admin", "member"} {
-		query := xmlstream.Wrap(
-			xmlstream.Wrap(nil, xml.StartElement{
-				Name: xml.Name{Local: "item"},
-				Attr: []xml.Attr{{Name: xml.Name{Local: "affiliation"}, Value: affiliation}},
-			}),
-			xml.StartElement{Name: xml.Name{Space: mucAdminNS, Local: "query"}},
-		)
-		var resp struct {
-			Items []struct {
-				JID string `xml:"jid,attr"`
-			} `xml:"http://jabber.org/protocol/muc#admin item"`
-		}
-		if err := c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.GetIQ, To: to.Bare()}, &resp); err != nil {
+		list, err := c.AffiliationList(ctx, room, affiliation)
+		if err != nil {
 			lastErr = err
 			continue
 		}
 		got++
-		for _, item := range resp.Items {
-			if j, err := jid.Parse(item.JID); err == nil && item.JID != "" {
-				members = append(members, j.Bare().String())
-			}
+		for _, a := range list {
+			members = append(members, a.JID)
 		}
 	}
 	if got == 0 {
@@ -597,6 +578,54 @@ func (c *Client) RoomMembers(ctx context.Context, room string) ([]string, error)
 	}
 	slices.Sort(members)
 	return slices.Compact(members), nil
+}
+
+// Affiliate is one entry of a room's affiliation list.
+type Affiliate struct {
+	// JID is bare, or a whole server's domain (an outcast may be one).
+	JID         string
+	Affiliation string
+	// Nick is the one registered with the room, if any.
+	Nick   string
+	Reason string
+}
+
+// AffiliationList is everyone room has as affiliation: "owner", "admin",
+// "member" or "outcast" (XEP-0045 §9.1, §9.5, §10.5, §10.8). The room
+// decides who may see which.
+func (c *Client) AffiliationList(ctx context.Context, room, affiliation string) ([]Affiliate, error) {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	to, err := jid.Parse(room)
+	if err != nil {
+		return nil, fmt.Errorf("parsing room %q: %w", room, err)
+	}
+	query := xmlstream.Wrap(
+		xmlstream.Wrap(nil, xml.StartElement{
+			Name: xml.Name{Local: "item"},
+			Attr: []xml.Attr{{Name: xml.Name{Local: "affiliation"}, Value: affiliation}},
+		}),
+		xml.StartElement{Name: xml.Name{Space: mucAdminNS, Local: "query"}},
+	)
+	var resp struct {
+		Items []struct {
+			JID    string `xml:"jid,attr"`
+			Nick   string `xml:"nick,attr"`
+			Reason string `xml:"http://jabber.org/protocol/muc#admin reason"`
+		} `xml:"http://jabber.org/protocol/muc#admin item"`
+	}
+	if err := c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.GetIQ, To: to.Bare()}, &resp); err != nil {
+		return nil, err
+	}
+	var list []Affiliate
+	for _, item := range resp.Items {
+		j, err := jid.Parse(item.JID)
+		if err != nil || item.JID == "" {
+			continue
+		}
+		list = append(list, Affiliate{JID: j.Bare().String(), Affiliation: affiliation, Nick: item.Nick, Reason: item.Reason})
+	}
+	return list, nil
 }
 
 // FormField is one field of a data form (XEP-0004).

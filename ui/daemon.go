@@ -107,6 +107,14 @@ type Daemon interface {
 	// InviteToRoom invites someone to a room, making them a member of a
 	// members-only one we administer. Returns RoomInviteSentMsg.
 	InviteToRoom(accountIdx int, room, who string) tea.Msg
+	// RoomAffiliations reads a room's owners, admins, members and bans, as
+	// many of them as it shows us; slow, run as a tea.Cmd. Returns
+	// RoomAffiliationsMsg.
+	RoomAffiliations(accountIdx int, room string) tea.Msg
+	// SetRoomAffiliation makes address an owner, admin, member or outcast
+	// (banned) of a room, or, "none", none of them; slow, run as a tea.Cmd.
+	// Returns RoomAffiliationSetMsg.
+	SetRoomAffiliation(accountIdx int, room, address, affiliation string) tea.Msg
 	// RoomRegistration asks a room what registering with it takes; slow,
 	// run as a tea.Cmd. Returns RoomRegistrationMsg.
 	RoomRegistration(accountIdx int, room string) tea.Msg

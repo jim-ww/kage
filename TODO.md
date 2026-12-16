@@ -33,8 +33,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - 0004 not done:
   - a room setting's <desc/> and <required/> aren't shown
   - forms sent in messages (e.g. by bots) aren't shown
-- 0045 not done:
-  - editing member/admin/owner/ban lists (§9, §10)
 - 0048 not done:
   - the PEP storage:bookmarks node (XEP-0223), what the current version stores in, isn't read
   - on a server without urn:xmpp:bookmarks:1#compat, rooms bookmarked in kage aren't written to private XML storage, so clients using only that don't see them
@@ -79,7 +77,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - account logount option (that also cleans up OMEMO devices)
 - add image preview for file manager? same way we have avatars
 - ux: open chat composer (textbox) of message size (with limits)
-- group chats, admin: member list (add/remove members, admins, owners - muc#admin affiliations)
 - group chats, admin: moderation - retract others' messages (XEP-0425)
 - group chats: per-room notification setting (all / mentions / none)
 - group chats: room avatars (vcard-temp avatar of the room)

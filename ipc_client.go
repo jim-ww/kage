@@ -244,6 +244,16 @@ func (c *ipcClient) InviteToRoom(accountIdx int, room, who string) tea.Msg {
 	return ui.RoomInviteSentMsg{AccountIdx: accountIdx, Room: room, Who: who, Err: err}
 }
 
+func (c *ipcClient) RoomAffiliations(accountIdx int, room string) tea.Msg {
+	list, err := do(c.conn, roomAffiliationsReq{AccountIdx: accountIdx, Room: room})
+	return ui.RoomAffiliationsMsg{AccountIdx: accountIdx, Room: room, Affiliates: list, Err: err}
+}
+
+func (c *ipcClient) SetRoomAffiliation(accountIdx int, room, address, affiliation string) tea.Msg {
+	_, err := do(c.conn, setRoomAffiliationReq{AccountIdx: accountIdx, Room: room, Address: address, Affiliation: affiliation})
+	return ui.RoomAffiliationSetMsg{AccountIdx: accountIdx, Room: room, Address: address, Affiliation: affiliation, Err: err}
+}
+
 func (c *ipcClient) RoomRegistration(accountIdx int, room string) tea.Msg {
 	reg, err := do(c.conn, roomRegistrationReq{AccountIdx: accountIdx, Room: room})
 	return ui.RoomRegistrationMsg{AccountIdx: accountIdx, Room: room, Registration: reg, Err: err}

@@ -2067,6 +2067,107 @@ func (a *adapter) RequestVoice(accountIdx int, room string) error {
 	return client.RequestVoice(context.Background(), room)
 }
 
+// affiliationRanks is the affiliation lists, in the order they're shown.
+var affiliationRanks = []string{"owner", "admin", "member", "outcast"}
+
+// RoomAffiliations reads room's affiliation lists, which its owners and
+// admins may (XEP-0045 §9.5, §9.8, §10.5, §10.8). A list the room won't
+// show us is left out; only all of them refused is an error.
+func (a *adapter) RoomAffiliations(accountIdx int, room string) ([]ui.RoomAffiliate, error) {
+	s, client, err := a.online(accountIdx)
+	if err != nil {
+		return nil, err
+	}
+	if err := ownsOrAdministers(s, room); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), roomInfoTimeout)
+	defer cancel()
+	var list []ui.RoomAffiliate
+	var lastErr error
+	got := 0
+	for _, affiliation := range affiliationRanks {
+		affiliates, err := client.AffiliationList(ctx, room, affiliation)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		got++
+		slices.SortFunc(affiliates, func(a, b xmpp.Affiliate) int { return strings.Compare(a.JID, b.JID) })
+		for _, af := range affiliates {
+			list = append(list, ui.RoomAffiliate{Address: af.JID, Affiliation: af.Affiliation, Nick: af.Nick, Reason: af.Reason})
+		}
+	}
+	if got == 0 {
+		return nil, affiliationError(lastErr)
+	}
+	return list, nil
+}
+
+// SetRoomAffiliation makes address an owner, admin, member or outcast of
+// room, or none of them (XEP-0045 §9, §10).
+func (a *adapter) SetRoomAffiliation(accountIdx int, room, address, affiliation string) error {
+	s, client, err := a.online(accountIdx)
+	if err != nil {
+		return err
+	}
+	if err := ownsOrAdministers(s, room); err != nil {
+		return err
+	}
+	if affiliation != "none" && !slices.Contains(affiliationRanks, affiliation) {
+		return fmt.Errorf("%q isn't an affiliation", affiliation)
+	}
+	j, err := jid.Parse(strings.TrimSpace(address))
+	if err != nil {
+		return fmt.Errorf("%q isn't an address", address)
+	}
+	who := j.Bare().String()
+	if err := client.SetAffiliation(context.Background(), room, who, affiliation); err != nil {
+		return affiliationError(err)
+	}
+	s.updateRoom(room, func(st *roomState) {
+		if affiliation == "owner" || affiliation == "admin" || affiliation == "member" {
+			st.members[who] = true
+		} else {
+			delete(st.members, who)
+		}
+	})
+	return nil
+}
+
+// ownsOrAdministers says why we can't edit room's affiliation lists, nil
+// when we can.
+func ownsOrAdministers(s *accountSession, room string) error {
+	st, ok := s.room(room)
+	switch own := st.occupants[st.nick].Affiliation; {
+	case !ok:
+		return fmt.Errorf("not in %s", room)
+	case !st.joined:
+		return errors.New("not in the room yet")
+	case own != "owner" && own != "admin":
+		return errors.New("only its owners and admins can")
+	}
+	return nil
+}
+
+// affiliationError says what a room's refusal of an affiliation list or a
+// change to one means.
+func affiliationError(err error) error {
+	var se stanza.Error
+	if !errors.As(err, &se) {
+		return err
+	}
+	switch se.Condition {
+	case stanza.Forbidden, stanza.NotAllowed:
+		return errors.New("the room doesn't let you")
+	case stanza.Conflict:
+		return errors.New("the room needs another owner first")
+	case stanza.NotAcceptable, stanza.JIDMalformed, stanza.BadRequest:
+		return errors.New("the room doesn't take that address")
+	}
+	return err
+}
+
 // DeclineRoomInvite declines inviter's invitation to room, which the room
 // relayed (XEP-0045 §7.8.2).
 func (a *adapter) DeclineRoomInvite(accountIdx int, room, inviter string) error {
