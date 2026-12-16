@@ -728,6 +728,52 @@ func TestLeaveGroupTheOwnerLeftFirst(t *testing.T) {
 	}
 }
 
+// TestLeaveARoomOnTheRoster checks leaving a room whose address is on the
+// roster, as a release without group chats left some, takes it off the
+// roster too, so it doesn't come back as a contact's chat.
+func TestLeaveARoomOnTheRoster(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	aliceA, _ := newRoomTestAccount(ctx, t, tlsConfig)
+	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
+
+	room, err := aliceA.CreateRoom(0, "Plans", "", false, []string{bob.account.JID})
+	if err != nil {
+		t.Fatalf("creating the group: %v", err)
+	}
+	if err := bobA.JoinRoom(0, room, "", ""); err != nil {
+		t.Fatalf("bob joining: %v", err)
+	}
+	// Roster pushes only go to a session that asked for the roster.
+	if _, err := bob.client.Load().FetchRoster(ctx, ""); err != nil {
+		t.Fatalf("fetching bob's roster: %v", err)
+	}
+	if err := bob.client.Load().SetRosterName(ctx, room, "Plans"); err != nil {
+		t.Fatalf("putting the room on bob's roster: %v", err)
+	}
+	eventually(t, 5*time.Second, "the room on bob's roster", func() bool { return bob.inRoster(room) })
+
+	if err := bobA.LeaveRoom(0, room); err != nil {
+		t.Fatalf("bob leaving: %v", err)
+	}
+	if bob.inRoster(room) {
+		t.Error("the room is still on bob's roster after he left")
+	}
+	roster, err := bob.client.Load().FetchRoster(ctx, "")
+	if err != nil {
+		t.Fatalf("fetching bob's roster: %v", err)
+	}
+	for _, c := range roster.Contacts {
+		if c.JID == room {
+			t.Errorf("bob's server roster still has the room: %+v", c)
+		}
+	}
+	time.Sleep(time.Second)
+	if bob.hasChat(room) {
+		t.Error("bob has the room's chat again")
+	}
+}
+
 // TestLegacyBookmarkRetractedElsewhere checks a room an older client
 // bookmarked, joined from there, isn't brought back from there once
 // another client unbookmarks it.

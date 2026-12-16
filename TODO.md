@@ -5,8 +5,8 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - xmpp/: about 55 Lock calls without defer. survivePanic (client.go) recovers a panic, but one between Lock and Unlock leaves the mutex held and the daemon hangs later
 - ~~on nixos rebuild, call hangs or something. or one of clients dies. calls end 30 s after losing the connection (armRecoveryDeadline): needs which side hangs, and whose daemon restarted~~
 - in-call video resets selected quality
-- groups: cannot leave
-- non-admin participants cannot leave?
+- ~~groups: cannot leave~~
+- ~~non-admin participants cannot leave?~~
 
 ## Optimization
 - client takes too long to open chat? even when daemon is warm

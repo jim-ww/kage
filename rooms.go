@@ -1584,6 +1584,14 @@ func (a *adapter) LeaveRoom(accountIdx int, room string) error {
 		slog.Warn("removing legacy room bookmark", "room", room, "err", err)
 	}
 	s.forgetRoom(ctx, a.srv, accountIdx, room)
+	// A release without group chats put some rooms' addresses on the roster
+	// (see connectAccountLocal): left there, the room would come back as a
+	// contact's chat.
+	if s.inRoster(room) {
+		if err := a.RemoveContact(accountIdx, room); err != nil {
+			slog.Warn("removing the room's roster entry", "room", room, "err", err)
+		}
+	}
 	return nil
 }
 
