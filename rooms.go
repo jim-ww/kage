@@ -402,20 +402,30 @@ func enterRooms(ctx context.Context, srv *ipc.Server, accountIdx int, s *account
 		return
 	}
 	for _, addr := range s.roomAddrs() {
-		s.sendJoin(ctx, srv, accountIdx, client, addr)
+		s.sendJoin(ctx, srv, accountIdx, client, addr, false)
 	}
 	s.syncBookmarks(ctx, srv, accountIdx, client)
 }
 
 // sendJoin asks addr what it is, then to enter it, for the history since
-// its newest stored message.
-func (s *accountSession) sendJoin(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, addr string) {
+// its newest stored message. Unless create, a room that doesn't exist (one
+// destroyed since) isn't entered: that would make it again, empty.
+func (s *accountSession) sendJoin(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, addr string, create bool) {
 	if _, ok := s.room(addr); !ok {
 		return
 	}
 	infoCtx, cancel := context.WithTimeout(ctx, roomInfoTimeout)
 	info, err := client.RoomInfo(infoCtx, addr)
 	cancel()
+	if se := (stanza.Error{}); !create && errors.As(err, &se) && se.Condition == stanza.ItemNotFound {
+		slog.Warn("not joining a room that no longer exists", "jid", s.account.JID, "room", addr)
+		s.updateRoom(addr, func(st *roomState) {
+			st.joined, st.joinErr = false, errRoomGone.Error()
+			clear(st.occupants)
+		})
+		s.broadcastRoomState(srv, accountIdx, addr)
+		return
+	}
 	if err != nil {
 		// A room our join is about to create has nothing to say yet.
 		slog.Debug("asking room what it is", "jid", s.account.JID, "room", addr, "err", err)
@@ -445,6 +455,9 @@ func (s *accountSession) sendJoin(ctx context.Context, srv *ipc.Server, accountI
 	}
 	s.broadcastRoomState(srv, accountIdx, addr)
 }
+
+// errRoomGone is a room we were in that doesn't exist anymore.
+var errRoomGone = errors.New("the room no longer exists")
 
 // roomsOffline marks every room left, the stream having ended.
 func (s *accountSession) roomsOffline(srv *ipc.Server, accountIdx int) {
@@ -492,7 +505,7 @@ func (s *accountSession) syncBookmarks(ctx context.Context, srv *ipc.Server, acc
 		s.putRoom(b.Room, b.Name, cmp.Or(b.Nick, defaultNick(s.account.JID)), b.Password, true)
 		s.persistRoom(ctx, b.Room)
 		s.broadcastRoomChat(ctx, srv, accountIdx, b.Room)
-		s.sendJoin(ctx, srv, accountIdx, client, b.Room)
+		s.sendJoin(ctx, srv, accountIdx, client, b.Room, false)
 	}
 	for _, addr := range s.roomAddrs() {
 		if st, ok := s.room(addr); ok && st.bookmarked && !listed[addr] {
@@ -640,7 +653,7 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 		go func() {
 			if client, err := s.liveClient(); err == nil {
 				slog.Warn("the room dropped us; rejoining", "jid", s.account.JID, "room", ev.Room)
-				s.sendJoin(ctx, srv, accountIdx, client, ev.Room)
+				s.sendJoin(ctx, srv, accountIdx, client, ev.Room, false)
 			}
 		}()
 	}
@@ -1416,7 +1429,7 @@ func (a *adapter) joinRoom(accountIdx int, room, name, nick, password string, cr
 	if !known {
 		s.broadcastRoomChat(ctx, a.srv, accountIdx, room)
 	}
-	s.sendJoin(ctx, a.srv, accountIdx, client, room)
+	s.sendJoin(ctx, a.srv, accountIdx, client, room, true)
 
 	select {
 	case err = <-answer:
@@ -1792,7 +1805,7 @@ func selfPingRooms(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 			ctx, cancel := context.WithTimeout(ctx, roomSelfPingTimeout)
 			defer cancel()
 			return client.SelfPing(ctx, room, nick)
-		}, func(room string) { s.sendJoin(ctx, srv, accountIdx, client, room) })
+		}, func(room string) { s.sendJoin(ctx, srv, accountIdx, client, room, false) })
 		for _, room := range s.roomAddrs() {
 			s.broadcastRoomState(srv, accountIdx, room)
 		}

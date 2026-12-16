@@ -39,7 +39,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - declining a mediated invitation (§7.8.2)
   - destroying a room (§10.9)
   - editing member/admin/owner/ban lists (§9, §10)
-  - a destroyed room still bookmarked is recreated empty on the next join
 - 0048 not done:
   - the PEP storage:bookmarks node (XEP-0223), what the current version stores in, isn't read
   - on a server without urn:xmpp:bookmarks:1#compat, rooms bookmarked in kage aren't written to private XML storage, so clients using only that don't see them

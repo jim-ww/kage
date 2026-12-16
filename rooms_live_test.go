@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"encoding/xml"
+	"errors"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -314,7 +315,7 @@ func TestRoomArchiveCatchUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(300 * time.Millisecond)
-	bob.sendJoin(ctx, bobA.srv, 0, client, room)
+	bob.sendJoin(ctx, bobA.srv, 0, client, room, false)
 	eventually(t, 5*time.Second, "bob catching up", func() bool {
 		hist := loadHistory(ctx, bob, room, room)
 		return len(hist) == 4 && hist[3].Content == "four"
@@ -322,6 +323,30 @@ func TestRoomArchiveCatchUp(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	if hist := loadHistory(ctx, bob, room, room); len(hist) != 4 {
 		t.Errorf("history after catching up = %d messages", len(hist))
+	}
+}
+
+// TestGoneRoomNotRecreated checks a bookmarked room that no longer exists
+// isn't made again, empty, by rejoining it.
+func TestGoneRoomNotRecreated(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
+
+	var b [6]byte
+	_, _ = rand.Read(b[:])
+	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	bob.putRoom(room, "Gone", "bob", "", true)
+	client := bob.client.Load()
+	bob.sendJoin(ctx, bobA.srv, 0, client, room, false)
+
+	if st, _ := bob.room(room); st.joined || st.joinErr != errRoomGone.Error() {
+		t.Errorf("room state = joined %v, joinErr %q", st.joined, st.joinErr)
+	}
+	time.Sleep(300 * time.Millisecond)
+	_, err := client.RoomInfo(ctx, room)
+	if se := (stanza.Error{}); !errors.As(err, &se) || se.Condition != stanza.ItemNotFound {
+		t.Errorf("asking the room after rejoining: %v, want item-not-found", err)
 	}
 }
 
