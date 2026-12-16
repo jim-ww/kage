@@ -84,8 +84,8 @@ type teeWriter struct {
 
 func (w teeWriter) Write(p []byte) (int, error) {
 	w.sm.mu.Lock()
+	defer w.sm.mu.Unlock()
 	w.s.scan(p)
-	w.sm.mu.Unlock()
 	return len(p), nil
 }
 

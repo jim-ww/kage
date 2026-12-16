@@ -2,7 +2,7 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 
 ## Bugs
 - ~~group invite auto-accepts invitation? the one seen came from a build without group chats; current builds ask ("Join group chat?"). close if not seen again~~
-- xmpp/: about 55 Lock calls without defer. survivePanic (client.go) recovers a panic, but one between Lock and Unlock leaves the mutex held and the daemon hangs later
+- ~~xmpp/: about 55 Lock calls without defer. survivePanic (client.go) recovers a panic, but one between Lock and Unlock leaves the mutex held and the daemon hangs later~~ the three that ran parsing under a lock now defer; the rest only assign or index maps
 - ~~on nixos rebuild, call hangs or something. or one of clients dies. calls end 30 s after losing the connection (armRecoveryDeadline): needs which side hangs, and whose daemon restarted~~
 - in-call video resets selected quality
 - ~~groups: cannot leave~~

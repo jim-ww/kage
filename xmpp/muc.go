@@ -706,6 +706,19 @@ func (c *Client) InviteToRoom(ctx context.Context, to, room, password, reason st
 // directInviteNS is XEP-0249's namespace.
 const directInviteNS = "jabber:x:conference"
 
+// devicesWithCaps is every full JID of bare's we have caps for.
+func (c *Client) devicesWithCaps(bare jid.JID) []jid.JID {
+	c.capsMu.Lock()
+	defer c.capsMu.Unlock()
+	var devices []jid.JID
+	for full := range c.caps {
+		if j, err := jid.Parse(full); err == nil && j.Bare().Equal(bare) && j.Resourcepart() != "" {
+			devices = append(devices, j)
+		}
+	}
+	return devices
+}
+
 // TakesDirectInvites reports whether who can be sent a direct invitation:
 // not when every device of theirs online with caps says it can't
 // (XEP-0249 §4), which a room can still reach with a mediated one.
@@ -714,15 +727,7 @@ func (c *Client) TakesDirectInvites(ctx context.Context, who string) bool {
 	if err != nil {
 		return true
 	}
-	bare = bare.Bare()
-	var devices []jid.JID
-	c.capsMu.Lock()
-	for full := range c.caps {
-		if j, err := jid.Parse(full); err == nil && j.Bare().Equal(bare) && j.Resourcepart() != "" {
-			devices = append(devices, j)
-		}
-	}
-	c.capsMu.Unlock()
+	devices := c.devicesWithCaps(bare.Bare())
 	if len(devices) == 0 {
 		return true
 	}

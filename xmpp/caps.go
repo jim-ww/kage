@@ -155,6 +155,21 @@ func KeepCapsIn(path string) error {
 	return nil
 }
 
+// storableCaps is every verified caps entry as the caps file keeps it.
+func storableCaps() map[string]storedCaps {
+	verifiedCaps.Lock()
+	defer verifiedCaps.Unlock()
+	stored := make(map[string]storedCaps, len(verifiedCaps.m))
+	for key, d := range verifiedCaps.m {
+		s := storedCaps{Identity: d.Identity}
+		for _, f := range d.Features {
+			s.Features = append(s.Features, f.Var)
+		}
+		stored[key] = s
+	}
+	return stored
+}
+
 // saveCaps writes every verified caps entry to the caps file, if there is
 // one.
 func saveCaps() {
@@ -163,17 +178,7 @@ func saveCaps() {
 	if capsFile.path == "" {
 		return
 	}
-	stored := map[string]storedCaps{}
-	verifiedCaps.Lock()
-	for key, d := range verifiedCaps.m {
-		s := storedCaps{Identity: d.Identity}
-		for _, f := range d.Features {
-			s.Features = append(s.Features, f.Var)
-		}
-		stored[key] = s
-	}
-	verifiedCaps.Unlock()
-	raw, err := json.Marshal(stored)
+	raw, err := json.Marshal(storableCaps())
 	if err == nil {
 		tmp := capsFile.path + ".tmp"
 		if err = os.WriteFile(tmp, raw, 0o600); err == nil {
