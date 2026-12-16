@@ -120,7 +120,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0077.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>2.4</xmpp:version>
-        <xmpp:note>Account creation, where the server asks for no more than a username and a password, and changing the password; not cancelling the account.</xmpp:note>
+        <xmpp:note>Account creation, where the server asks for no more than a username and a password, and changing the password and deleting the account.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

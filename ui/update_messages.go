@@ -1312,6 +1312,9 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		if msg.Index < 0 || msg.Index >= len(m.accounts) {
 			return m, nil, true
 		}
+		if msg.Deleting {
+			return m, m.showNotification("deleting account: " + msg.Err.Error()), true
+		}
 		return m, m.showNotification("removing account: " + msg.Err.Error()), true
 
 	case HistorySyncStartedMsg:

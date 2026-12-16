@@ -38,3 +38,31 @@ func TestChangePasswordLive(t *testing.T) {
 	}
 	c.Close()
 }
+
+// TestCancelRegistrationLive checks the account is gone from the server:
+// it no longer logs in.
+func TestCancelRegistrationLive(t *testing.T) {
+	ctx := context.Background()
+	tlsConfig := devtestTLSConfig(t)
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	addr := "kagetest-" + hex.EncodeToString(b[:]) + "@localhost"
+	if err := Register(ctx, addr, "pw", tlsConfig); err != nil {
+		t.Skipf("registering %s: %v", addr, err)
+	}
+	c, err := Dial(ctx, addr, "pw", tlsConfig)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	if err := c.CancelRegistration(ctx); err != nil {
+		t.Fatalf("cancelling: %v", err)
+	}
+	if !c.Closed() {
+		t.Error("the client isn't closed")
+	}
+	c.Close()
+	if c, err := Dial(ctx, addr, "pw", tlsConfig); err == nil {
+		c.Close()
+		t.Error("the deleted account still logs in")
+	}
+}

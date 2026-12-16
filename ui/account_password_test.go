@@ -77,3 +77,41 @@ func TestAccountPassword(t *testing.T) {
 		t.Error("the form should close on success")
 	}
 }
+
+type fakeAccountDeleter struct {
+	stubDaemon
+	deleted []int
+}
+
+func (f *fakeAccountDeleter) DeleteAccount(idx int) tea.Msg {
+	f.deleted = append(f.deleted, idx)
+	return AccountRemovedMsg{Index: idx}
+}
+
+// TestDeleteAccount checks the account menu's item asks first, then has
+// the daemon delete the account.
+func TestDeleteAccount(t *testing.T) {
+	deleter := &fakeAccountDeleter{}
+	m := newTestModelWithSender(deleter, &fakeAccountAdder{})
+	m.accounts = []Account{{Name: "me@example.org"}}
+	m.currentAccount = 0
+	m.openAccountMenu()
+	idx := -1
+	for i, item := range menuOf(m).items {
+		if item.label == "Delete account from server" {
+			idx = i
+		}
+	}
+	if idx < 0 {
+		t.Fatal("the account menu has no delete item")
+	}
+	menuOf(m).SetCursor(idx)
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if modalTitle(m) != "Delete account from server?" || len(deleter.deleted) != 0 {
+		t.Fatalf("before confirming: modal %q, deleted %v", modalTitle(m), deleter.deleted)
+	}
+	m = press(t, m, tea.KeyPressMsg{Code: 'y', Text: "y"})
+	if len(deleter.deleted) != 1 || deleter.deleted[0] != 0 {
+		t.Fatalf("deleted %v", deleter.deleted)
+	}
+}

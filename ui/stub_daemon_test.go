@@ -71,7 +71,8 @@ func (stubDaemon) SaveVCard(int, map[string]string) tea.Msg                     
 func (stubDaemon) PeerOpenPGPKeys(int, string) tea.Msg                              { return nil }
 func (stubDaemon) SetOpenPGPKeyTrust(int, string, string, DeviceTrust) tea.Msg      { return nil }
 func (stubDaemon) ResetOmemoSession(int, string, OmemoDevice) tea.Msg               { return nil }
-func (stubDaemon) ChangeAccountPassword(int, string) error { return nil }
+func (stubDaemon) ChangeAccountPassword(int, string) error                          { return nil }
+func (stubDaemon) DeleteAccount(int) tea.Msg                                        { return nil }
 func (stubDaemon) ChangeStoragePassword(string) error                               { return nil }
 func (stubDaemon) RotateStorageKey() tea.Msg                                        { return nil }
 func (stubDaemon) SaveState(StateChange) error                                      { return nil }

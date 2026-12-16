@@ -367,6 +367,13 @@ func (c *ipcClient) RemoveAccount(accountIdx int) tea.Msg {
 	return ui.AccountRemovedMsg{Index: accountIdx}
 }
 
+func (c *ipcClient) DeleteAccount(accountIdx int) tea.Msg {
+	if _, err := do(c.conn, deleteAccountReq{AccountIdx: accountIdx}); err != nil {
+		return ui.AccountRemoveErrorMsg{Index: accountIdx, Err: err, Deleting: true}
+	}
+	return ui.AccountRemovedMsg{Index: accountIdx}
+}
+
 // SetAccountStatus only reports success or failure: the change itself
 // reaches every attached TUI as an AccountStatusChangedMsg.
 func (c *ipcClient) SetAccountStatus(accountIdx int, status ui.Presence) tea.Msg {

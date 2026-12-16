@@ -817,6 +817,8 @@ type AccountRemovedMsg struct {
 type AccountRemoveErrorMsg struct {
 	Index int
 	Err   error
+	// Deleting is a failed Daemon.DeleteAccount.
+	Deleting bool
 }
 
 // UntrustedDevicesMsg reports that a message sent to Chat wasn't encrypted

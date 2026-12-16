@@ -342,6 +342,7 @@ func (m *Model) accountRowContextMenuItems(idx int) []contextMenuItem {
 	return append(items,
 		contextMenuItem{label: "Make default", run: func(m *Model) tea.Cmd { return m.actionMakeDefaultAccount(idx) }},
 		contextMenuItem{label: "Remove account", run: func(m *Model) tea.Cmd { return m.actionRemoveAccount(idx) }},
+		contextMenuItem{label: "Delete account from server", run: func(m *Model) tea.Cmd { return m.actionDeleteAccount(idx) }},
 	)
 }
 
@@ -376,6 +377,20 @@ func (m *Model) actionRemoveAccount(idx int) tea.Cmd {
 	return m.confirm("Remove account?",
 		m.accounts[idx].DisplayName()+" — disconnects and drops it from config; local history is kept",
 		(*Model).removeCurrentAccount)
+}
+
+// actionDeleteAccount asks, then has the daemon delete the account at idx
+// from its server and remove it here (see Daemon.DeleteAccount).
+func (m *Model) actionDeleteAccount(idx int) tea.Cmd {
+	if idx < 0 || idx >= len(m.accounts) || idx != m.currentAccount {
+		return nil
+	}
+	return m.confirm("Delete account from server?",
+		m.styles.popupDanger.Render(m.accounts[idx].DisplayName()+" is deleted on its server, with its contacts and what the server keeps for it; this can't be undone.")+" Local history is kept.",
+		func(m *Model) tea.Cmd {
+			deleter := m.daemon
+			return func() tea.Msg { return deleter.DeleteAccount(idx) }
+		})
 }
 
 // removeCurrentAccount runs as a tea.Cmd since it purges the account's

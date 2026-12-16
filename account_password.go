@@ -76,3 +76,40 @@ func passwordChangeError(err error) error {
 	}
 	return err
 }
+
+// DeleteAccount deletes the account from its server (XEP-0077 §3.2), then
+// removes it here as RemoveAccount does. Local history is kept.
+func (a *adapter) DeleteAccount(accountIdx int) error {
+	s, err := a.session(accountIdx)
+	if err != nil {
+		return err
+	}
+	// Before the server is asked: an account gone there but still here
+	// would only fail to log in.
+	if err := config.CheckWritable(a.cfgPath); err != nil {
+		return err
+	}
+	client, err := s.liveClient()
+	if err != nil {
+		return err
+	}
+	if err := client.CancelRegistration(context.Background()); err != nil {
+		return accountDeletionError(err)
+	}
+	return a.dropAccount(s, client, accountIdx)
+}
+
+// accountDeletionError says why the server refused (XEP-0077 §3.2).
+func accountDeletionError(err error) error {
+	var se stanza.Error
+	if !errors.As(err, &se) {
+		return err
+	}
+	switch se.Condition {
+	case stanza.NotAllowed, stanza.Forbidden, stanza.ServiceUnavailable, stanza.FeatureNotImplemented, stanza.NotAuthorized:
+		return errors.New("the server doesn't let its accounts be deleted here")
+	case stanza.RegistrationRequired:
+		return errors.New("the server has no such account")
+	}
+	return err
+}

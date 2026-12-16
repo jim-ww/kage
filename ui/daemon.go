@@ -172,6 +172,9 @@ type Daemon interface {
 	// RemoveAccount disconnects an account and drops it from config; its
 	// local history and keys are kept.
 	RemoveAccount(accountIdx int) tea.Msg
+	// DeleteAccount deletes the account from its server, then removes it as
+	// RemoveAccount does (AccountRemovedMsg or AccountRemoveErrorMsg).
+	DeleteAccount(accountIdx int) tea.Msg
 	// SetAccountStatus sets and saves an account's own presence:
 	// PresenceOffline disconnects it, anything else connects it if needed.
 	SetAccountStatus(accountIdx int, status Presence) tea.Msg

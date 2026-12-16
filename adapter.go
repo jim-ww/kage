@@ -703,6 +703,11 @@ func (a *adapter) RemoveAccount(accountIdx int) error {
 		slog.Warn("purging own device from omemo-v1 device list before removal", "jid", s.account.JID, "err", err)
 	}
 
+	return a.dropAccount(s, client, accountIdx)
+}
+
+// dropAccount disconnects s's account and drops it from config.toml.
+func (a *adapter) dropAccount(s *accountSession, client *xmpp.Client, accountIdx int) error {
 	if err := client.Close(); err != nil {
 		slog.Warn("closing connection on account removal", "jid", s.account.JID, "err", err)
 	}

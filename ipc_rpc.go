@@ -166,6 +166,7 @@ func init() {
 	handle(resetOmemoSessionReq{})
 	handle(changeStoragePasswordReq{})
 	handle(changeAccountPasswordReq{})
+	handle(deleteAccountReq{})
 	handle(rotateStorageKeyReq{})
 	handle(storageJobStatusReq{})
 	handle(saveStateReq{})
@@ -826,6 +827,12 @@ type changeAccountPasswordReq struct {
 
 func (c changeAccountPasswordReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.ChangeAccountPassword(c.AccountIdx, c.Password)
+}
+
+type deleteAccountReq struct{ AccountIdx int }
+
+func (c deleteAccountReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.DeleteAccount(c.AccountIdx)
 }
 
 type rotateStorageKeyReq struct{}
