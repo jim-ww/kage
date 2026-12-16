@@ -80,8 +80,8 @@ func (a *adapter) RetryGPGDecrypt(accountIdx int) error {
 	read := func(ctx context.Context, m openPGPMessage) (xmpp.EnvelopeContent, error) {
 		return readOpenPGP(ctx, s, m)
 	}
-	update := func(ctx context.Context, storeID int64, body string) error {
-		return updateMessageBodyByRowID(ctx, s.keys, s.db, storeID, body)
+	update := func(ctx context.Context, storeID int64, body string, unstyled bool) error {
+		return updateMessageBodyByRowID(ctx, s.keys, s.db, storeID, body, unstyled)
 	}
 	return retryGPGDecrypt(context.Background(), a.srv, accountIdx, s, read, update)
 }
@@ -92,7 +92,7 @@ func (a *adapter) RetryGPGDecrypt(accountIdx int) error {
 func retryGPGDecrypt(
 	ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession,
 	read func(context.Context, openPGPMessage) (xmpp.EnvelopeContent, error),
-	update func(ctx context.Context, storeID int64, body string) error,
+	update func(ctx context.Context, storeID int64, body string, unstyled bool) error,
 ) error {
 	var still []gpgPendingMsg
 	var lastErr error
@@ -106,12 +106,12 @@ func retryGPGDecrypt(
 		if err != nil {
 			body = "[message could not be decrypted: " + err.Error() + "]"
 		}
-		if err := update(ctx, p.storeID, body); err != nil {
+		if err := update(ctx, p.storeID, body, content.Unstyled); err != nil {
 			slog.Warn("storing decrypted gpg message", "jid", s.account.JID, "store_id", p.storeID, "err", err)
 			still, lastErr = append(still, p), err
 			continue
 		}
-		broadcast(srv, ui.MessageDecryptedMsg{AccountIdx: accountIdx, From: p.from, StoreID: p.storeID, Content: body})
+		broadcast(srv, ui.MessageDecryptedMsg{AccountIdx: accountIdx, From: p.from, StoreID: p.storeID, Content: body, Unstyled: content.Unstyled})
 	}
 	s.gpgPending.putBack(still)
 	if len(still) > 0 {

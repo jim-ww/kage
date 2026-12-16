@@ -79,7 +79,7 @@ func (m *Model) applyMessageDecrypted(msg MessageDecryptedMsg) tea.Cmd {
 	if idx < 0 {
 		return nil
 	}
-	msgs[idx].Content = msg.Content
+	msgs[idx].Content, msgs[idx].Unstyled = msg.Content, msg.Unstyled
 	msgs[idx].DecryptFailed = false
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
 	var cmd tea.Cmd

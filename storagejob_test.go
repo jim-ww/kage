@@ -252,7 +252,7 @@ func TestResealingAlongsideNewAndCorrectedMessages(t *testing.T) {
 			id := int64(i + 1)
 			if i%3 == 0 {
 				body := fmt.Sprint("corrected ", id)
-				if err := updateMessageBodyByRowID(ctx, keys, q, id, body); err != nil {
+				if err := updateMessageBodyByRowID(ctx, keys, q, id, body, false); err != nil {
 					t.Errorf("correcting %d: %v", id, err)
 					return
 				}
@@ -351,7 +351,7 @@ func TestRotatingTheStorageKeyAlongsideNewAndCorrectedMessages(t *testing.T) {
 			id := int64(i + 1)
 			if i%3 == 0 {
 				body := fmt.Sprint("corrected ", id)
-				if err := updateMessageBodyByRowID(ctx, keys, q, id, body); err != nil {
+				if err := updateMessageBodyByRowID(ctx, keys, q, id, body, false); err != nil {
 					t.Errorf("correcting %d: %v", id, err)
 					return
 				}

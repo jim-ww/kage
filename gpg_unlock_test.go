@@ -44,11 +44,12 @@ func TestRetryGPGDecrypt(t *testing.T) {
 		case "forged":
 			return xmpp.EnvelopeContent{}, errors.New("signed by key X, which bob@example.test doesn't announce")
 		}
-		return xmpp.EnvelopeContent{Body: "hello"}, nil
+		return xmpp.EnvelopeContent{Body: "hello", Unstyled: true}, nil
 	}
 	updated := map[int64]string{}
-	update := func(_ context.Context, storeID int64, body string) error {
-		updated[storeID] = body
+	unstyled := map[int64]bool{}
+	update := func(_ context.Context, storeID int64, body string, plain bool) error {
+		updated[storeID], unstyled[storeID] = body, plain
 		return nil
 	}
 	err := retryGPGDecrypt(context.Background(), nil, 0, s, read, update)
@@ -57,6 +58,9 @@ func TestRetryGPGDecrypt(t *testing.T) {
 	}
 	if len(updated) != 2 || updated[1] != "hello" || !strings.Contains(updated[3], "doesn't announce") {
 		t.Fatalf("updated %v, want 1 read and 3 refused", updated)
+	}
+	if !unstyled[1] || unstyled[3] {
+		t.Errorf("unstyled %v, want message 1's <unstyled/> kept", unstyled)
 	}
 	left := s.gpgPending.take()
 	if len(left) != 1 || left[0].storeID != 2 {

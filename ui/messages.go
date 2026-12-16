@@ -470,6 +470,7 @@ type MessageDecryptedMsg struct {
 	From       string // bare JID (chat)
 	StoreID    int64
 	Content    string
+	Unstyled   bool // the sender asked for Content not to be styled (XEP-0393)
 }
 
 // GPGLockedMsg reports a gpg message the daemon couldn't decrypt because

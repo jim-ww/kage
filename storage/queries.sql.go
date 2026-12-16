@@ -4828,21 +4828,27 @@ func (q *Queries) UpdateMessageBodyByID(ctx context.Context, arg UpdateMessageBo
 
 const updateMessageBodyByRowID = `-- name: UpdateMessageBodyByRowID :execrows
 UPDATE messages
-SET body = ?1
-WHERE id = ?2 AND keyGen = ?3
+SET body = ?1, unstyled = ?2
+WHERE id = ?3 AND keyGen = ?4
 `
 
 type UpdateMessageBodyByRowIDParams struct {
-	Body   sql.NullString `db:"body"`
-	ID     int64          `db:"id"`
-	KeyGen int64          `db:"key_gen"`
+	Body     sql.NullString `db:"body"`
+	Unstyled bool           `db:"unstyled"`
+	ID       int64          `db:"id"`
+	KeyGen   int64          `db:"key_gen"`
 }
 
-// Writes a message's body alone, sealed under the key generation the row is
-// under, so it stays with its attachment URLs and quote: only if the row is
-// still under key_gen.
+// Writes a message's body, and whether it's unstyled, sealed under the key
+// generation the row is under, so it stays with its attachment URLs and
+// quote: only if the row is still under key_gen.
 func (q *Queries) UpdateMessageBodyByRowID(ctx context.Context, arg UpdateMessageBodyByRowIDParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, updateMessageBodyByRowID, arg.Body, arg.ID, arg.KeyGen)
+	result, err := q.db.ExecContext(ctx, updateMessageBodyByRowID,
+		arg.Body,
+		arg.Unstyled,
+		arg.ID,
+		arg.KeyGen,
+	)
 	if err != nil {
 		return 0, err
 	}

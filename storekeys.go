@@ -273,8 +273,9 @@ func correctMessageBody(ctx context.Context, k *storeKeys, db *storage.Queries, 
 
 var errResealedMeanwhile = errors.New("the message kept being resealed under another storage key")
 
-// updateMessageBodyByRowID is correctMessageBody for the row id.
-func updateMessageBodyByRowID(ctx context.Context, k *storeKeys, db *storage.Queries, id int64, body string) error {
+// updateMessageBodyByRowID is correctMessageBody for the row id, its body
+// unstyled or not (XEP-0393).
+func updateMessageBodyByRowID(ctx context.Context, k *storeKeys, db *storage.Queries, id int64, body string, unstyled bool) error {
 	storageKeyGate.RLock()
 	defer storageKeyGate.RUnlock()
 	for range correctionTries {
@@ -287,7 +288,7 @@ func updateMessageBodyByRowID(ctx context.Context, k *storeKeys, db *storage.Que
 			return err
 		}
 		n, err := db.UpdateMessageBodyByRowID(ctx, storage.UpdateMessageBodyByRowIDParams{
-			ID: id, Body: sql.NullString{String: sealed, Valid: true}, KeyGen: gen,
+			ID: id, Body: sql.NullString{String: sealed, Valid: true}, Unstyled: unstyled, KeyGen: gen,
 		})
 		if err != nil || n > 0 {
 			return err

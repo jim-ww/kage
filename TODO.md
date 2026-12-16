@@ -49,7 +49,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - 0453 not done:
   - no screenshot (schema:screenshot): the site publishes none yet
 - 0393 not done:
-  - a GPG message decrypted later (UpdateMessageBodyByRowID) loses <unstyled/>
   - directives are hidden, though the spec recommends showing them (§6.2)
   - a reply from a client that sends proper fallback markup still loses a leading quote of its own text
 - noted for later audits:
