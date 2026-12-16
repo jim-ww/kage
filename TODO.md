@@ -35,7 +35,8 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - forms sent in messages (e.g. by bots) aren't shown
 - 0077 not done:
   - a server asking more than a username and a password (email, CAPTCHA) can't be registered with; its instructions and URL are only shown in the error
-  - changing the password (§3.3) and cancelling the account (§3.2)
+  - cancelling the account (§3.2)
+  - changing the password when the server answers with a form (§3.3.2)
   - errors with only an old-style code attribute show no reason
 - 0084 not done:
   - an avatar only hosted over HTTP (an <info/> with a url) isn't fetched

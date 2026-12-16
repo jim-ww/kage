@@ -208,3 +208,19 @@ func SetChatFlag(path, accountJID, chatAddress string, flag ui.ChatSetting, on b
 		return nil
 	})
 }
+
+// SetAccountPassword sets the plain text password of the account matching
+// jid in the config file at path ("" for none), preserving everything else.
+// Its password_cmd is removed, as it would still print the old one.
+func SetAccountPassword(path, jid, password string) error {
+	return updateConfigFile(path, func(cfg *Config) error {
+		for i, acct := range cfg.Accounts {
+			if acct.JID == jid {
+				cfg.Accounts[i].Password = password
+				cfg.Accounts[i].PasswordCmd = ""
+				return nil
+			}
+		}
+		return fmt.Errorf("account %s not found in %s", jid, path)
+	})
+}

@@ -924,6 +924,13 @@ type AccountStatusSetMsg struct {
 	Err    error
 }
 
+// AccountPasswordChangedMsg reports a Daemon.ChangeAccountPassword call
+// from the account password form.
+type AccountPasswordChangedMsg struct {
+	AccountIdx int
+	Err        error
+}
+
 // StoragePasswordChangedMsg reports the result of a Daemon
 // call, produced by the "change storage password" popup's submit action.
 type StoragePasswordChangedMsg struct {

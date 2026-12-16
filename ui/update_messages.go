@@ -1404,6 +1404,23 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		}
 		return m, nil, true
 
+	case AccountPasswordChangedMsg:
+		md := m.modals.Find(accountPasswordModalID)
+		if md == nil {
+			if msg.Err != nil {
+				return m, m.showNotification("changing the password: " + msg.Err.Error()), true
+			}
+			return m, nil, true
+		}
+		form := md.Body.(*modal.Form)
+		form.SetBusy("")
+		if msg.Err != nil {
+			form.SetError(msg.Err.Error())
+			return m, nil, true
+		}
+		m.modals.Remove(accountPasswordModalID)
+		return m, m.showNotification("password changed"), true
+
 	case StoragePasswordChangedMsg:
 		md := m.modals.Find(storagePasswordModalID)
 		if md == nil {

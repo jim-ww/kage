@@ -1,0 +1,40 @@
+//go:build integration
+
+package xmpp
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"testing"
+)
+
+// TestChangePasswordLive checks the new password logs in and the old one
+// no longer does.
+func TestChangePasswordLive(t *testing.T) {
+	ctx := context.Background()
+	tlsConfig := devtestTLSConfig(t)
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	addr := "kagetest-" + hex.EncodeToString(b[:]) + "@localhost"
+	if err := Register(ctx, addr, "old", tlsConfig); err != nil {
+		t.Skipf("registering %s: %v", addr, err)
+	}
+	c, err := Dial(ctx, addr, "old", tlsConfig)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	if err := c.ChangePassword(ctx, "new"); err != nil {
+		t.Fatalf("changing: %v", err)
+	}
+	c.Close()
+	if c, err := Dial(ctx, addr, "old", tlsConfig); err == nil {
+		c.Close()
+		t.Error("the old password still logs in")
+	}
+	c, err = Dial(ctx, addr, "new", tlsConfig)
+	if err != nil {
+		t.Fatalf("the new password: %v", err)
+	}
+	c.Close()
+}

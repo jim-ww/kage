@@ -327,6 +327,10 @@ func (m *Model) accountRowContextMenuItems(idx int) []contextMenuItem {
 		}},
 	}
 	items = append(items,
+		contextMenuItem{label: "Account password", run: func(m *Model) tea.Cmd {
+			m.switchAccount(idx)
+			return m.openAccountPassword(idx)
+		}},
 		contextMenuItem{label: "Storage password", run: func(m *Model) tea.Cmd {
 			m.switchAccount(idx)
 			return m.openChangePasswordPopup()

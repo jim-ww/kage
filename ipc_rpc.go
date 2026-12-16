@@ -165,6 +165,7 @@ func init() {
 	handle(setOpenPGPKeyTrustReq{})
 	handle(resetOmemoSessionReq{})
 	handle(changeStoragePasswordReq{})
+	handle(changeAccountPasswordReq{})
 	handle(rotateStorageKeyReq{})
 	handle(storageJobStatusReq{})
 	handle(saveStateReq{})
@@ -816,6 +817,15 @@ type changeStoragePasswordReq struct{ NewPassword string }
 
 func (c changeStoragePasswordReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.ChangeStoragePassword(c.NewPassword)
+}
+
+type changeAccountPasswordReq struct {
+	AccountIdx int
+	Password   string
+}
+
+func (c changeAccountPasswordReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.ChangeAccountPassword(c.AccountIdx, c.Password)
 }
 
 type rotateStorageKeyReq struct{}

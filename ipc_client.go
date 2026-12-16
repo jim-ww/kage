@@ -453,6 +453,11 @@ func (c *ipcClient) PurgeOwnDeviceList(accountIdx int, keep []ui.OmemoDevice) te
 	return msg
 }
 
+func (c *ipcClient) ChangeAccountPassword(accountIdx int, password string) error {
+	_, err := do(c.conn, changeAccountPasswordReq{AccountIdx: accountIdx, Password: password})
+	return err
+}
+
 func (c *ipcClient) ChangeStoragePassword(newPassword string) error {
 	_, err := do(c.conn, changeStoragePasswordReq{NewPassword: newPassword})
 	return err

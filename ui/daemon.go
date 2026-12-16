@@ -204,6 +204,9 @@ type Daemon interface {
 	// new one, for when it's broken (OmemoSessionResetMsg).
 	ResetOmemoSession(accountIdx int, jid string, device OmemoDevice) tea.Msg
 	PurgeOwnDeviceList(accountIdx int, keep []OmemoDevice) tea.Msg
+	// ChangeAccountPassword changes the account's password on its server
+	// and where kage keeps it.
+	ChangeAccountPassword(accountIdx int, password string) error
 	// ChangeStoragePassword sets or changes the local storage password ("" turns
 	// local encryption off).
 	ChangeStoragePassword(newPassword string) error

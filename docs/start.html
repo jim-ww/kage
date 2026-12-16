@@ -57,7 +57,7 @@
 <pre><code>[[accounts]]
 jid = "you@example.com"
 password_cmd = "pass show xmpp/you"</code></pre>
-<p>kage gets each password from the first of these that's set: <a href="config.html#accounts.password_cmd"><code>accounts.password_cmd</code></a>, a command printing it (for a password manager); <a href="config.html#accounts.password"><code>accounts.password</code></a>, written in the file; or your system's keyring, under the service <code>kage</code> and the account's JID.</p>
+<p>kage gets each password from the first of these that's set: <a href="config.html#accounts.password_cmd"><code>accounts.password_cmd</code></a>, a command printing it (for a password manager); <a href="config.html#accounts.password"><code>accounts.password</code></a>, written in the file; or your system's keyring, under the service <code>kage</code> and the account's JID. To change it, pick <em>Account password</em> in the account's menu: it's changed on the server, then where kage found it. One from <a href="config.html#accounts.password_cmd"><code>accounts.password_cmd</code></a> is replaced by the keyring, or by <a href="config.html#accounts.password"><code>accounts.password</code></a> without one, as the command would still print the old one.</p>
 <p>More accounts are added from the accounts pane (<a class="key" href="keys.html#add_account"><kbd>a</kbd></a>).</p>
 
 <h2 id="find-your-way-around">Find your way around</h2>
