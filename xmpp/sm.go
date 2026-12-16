@@ -1,6 +1,7 @@
 package xmpp
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -49,6 +50,13 @@ type streamMgmt struct {
 	bound   jid.JID
 	resumed bool
 
+	// lost is what the previous stream sent that its server hadn't
+	// acknowledged, oldest first, while it's unknown whether this one
+	// resumes it, and kept if it doesn't (see Client.Unacked); lostAcked,
+	// that stream's last acknowledged count.
+	lost      [][]byte
+	lostAcked uint32
+
 	// requestAck asks the server to acknowledge what we sent; called after
 	// we send a message, outside the write that sent it.
 	requestAck func()
@@ -65,6 +73,7 @@ func newStreamMgmt(requestAck func(), prev *streamMgmt) *streamMgmt {
 			sm.inOn, sm.received = true, prev.received
 			sm.outOn, sm.acked, sm.unacked = true, prev.acked, prev.unacked
 		}
+		sm.lost, sm.lostAcked = prev.unacked, prev.acked
 		prev.mu.Unlock()
 	}
 	sm.in.element = sm.read
@@ -297,6 +306,11 @@ func resumeFeature(sm *streamMgmt) xmpp.StreamFeature {
 				return xmpp.Ready, nil, nil
 			case start.Name.Space == smNS && start.Name.Local == "failed":
 				slog.Debug("stream not resumed", "jid", bound.String())
+				// What it says the old stream's server handled of ours
+				// isn't lost (§5).
+				if h, err := ackCount(&start); err == nil {
+					sm.handledBeforeFailure(h)
+				}
 				return 0, nil, nil
 			}
 			return 0, nil, fmt.Errorf("unexpected %s answering <resume/>", start.Name.Local)
@@ -333,8 +347,79 @@ func (sm *streamMgmt) resume(h uint32) ([][]byte, bool) {
 		return nil, false
 	}
 	resend := sm.unacked[n:]
-	sm.acked, sm.unacked, sm.resumed = h, nil, true
+	sm.acked, sm.unacked, sm.resumed, sm.lost = h, nil, true, nil
 	return resend, true
+}
+
+// handledBeforeFailure takes the count of ours the server handled before
+// the stream it refused to resume broke.
+func (sm *streamMgmt) handledBeforeFailure(h uint32) {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
+	if n := h - sm.lostAcked; n <= uint32(len(sm.lost)) {
+		sm.lost, sm.lostAcked = sm.lost[n:], h
+	}
+}
+
+// UnackedMessage is a message the previous stream sent that its server
+// never acknowledged handling.
+type UnackedMessage struct {
+	To, ID, Type string
+	raw          []byte
+}
+
+// Unacked is the messages prev's stream sent that its server never
+// acknowledged, when this stream didn't resume it: each was maybe never
+// delivered (XEP-0198 §4). Resend puts one on this stream as it was.
+func (c *Client) Unacked() []UnackedMessage {
+	if c.sm == nil {
+		return nil
+	}
+	c.sm.mu.Lock()
+	lost := c.sm.lost
+	c.sm.mu.Unlock()
+	var out []UnackedMessage
+	for _, raw := range lost {
+		start, ok := rawStart(raw)
+		if !ok || start.Name.Local != "message" {
+			continue
+		}
+		m := UnackedMessage{raw: raw}
+		for _, a := range start.Attr {
+			switch a.Name.Local {
+			case "to":
+				m.To = a.Value
+			case "id":
+				m.ID = a.Value
+			case "type":
+				m.Type = a.Value
+			}
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+// rawStart is raw's top-level start element.
+func rawStart(raw []byte) (xml.StartElement, bool) {
+	d := xml.NewDecoder(bytes.NewReader(raw))
+	for {
+		tok, err := d.RawToken()
+		if err != nil {
+			return xml.StartElement{}, false
+		}
+		if start, ok := tok.(xml.StartElement); ok {
+			return start, true
+		}
+	}
+}
+
+// Resend sends m again as it was first sent.
+func (c *Client) Resend(m UnackedMessage) error {
+	w := c.session.TokenWriter()
+	defer w.Close()
+	_, err := c.session.Conn().Write(m.raw)
+	return err
 }
 
 // bindFeature binds a resource unless the stream was resumed.

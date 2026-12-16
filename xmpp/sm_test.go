@@ -140,3 +140,44 @@ func TestStreamMgmtResume(t *testing.T) {
 		t.Error("a stream that can't be resumed was carried on")
 	}
 }
+
+// TestStreamMgmtUnacked: when a stream doesn't resume the previous one,
+// the messages that stream's server didn't acknowledge are kept, less those
+// its <failed/> says it handled, and none are once it does resume.
+func TestStreamMgmtUnacked(t *testing.T) {
+	prev := newStreamMgmt(nil, nil)
+	wroteAll(prev, smStream+`<enable xmlns='urn:xmpp:sm:3' resume='true'/>`+
+		`<message id='m1' to='a@x'/><message id='m2' to='a@x' type='chat'><body>hi</body></message>`+
+		`<iq id='q' type='get'/><message id='m3' to='r@muc.x' type='groupchat'><body>yo</body></message>`)
+	prev.id = "s1"
+	prev.ack(1)
+
+	c := &Client{sm: newStreamMgmt(nil, prev)}
+	want := []UnackedMessage{
+		{To: "a@x", ID: "m2", Type: "chat"},
+		{To: "r@muc.x", ID: "m3", Type: "groupchat"},
+	}
+	if got := unackedSansRaw(c.Unacked()); !reflect.DeepEqual(got, want) {
+		t.Errorf("Unacked() = %+v, want %+v", got, want)
+	}
+
+	c.sm.handledBeforeFailure(2)
+	if got := unackedSansRaw(c.Unacked()); !reflect.DeepEqual(got, want[1:]) {
+		t.Errorf("after <failed h='2'/>, Unacked() = %+v, want %+v", got, want[1:])
+	}
+	if raw := string(c.Unacked()[0].raw); raw != `<message id='m3' to='r@muc.x' type='groupchat'><body>yo</body></message>` {
+		t.Errorf("kept %q", raw)
+	}
+
+	c = &Client{sm: newStreamMgmt(nil, prev)}
+	if _, ok := c.sm.resume(1); !ok || len(c.Unacked()) != 0 {
+		t.Errorf("after resuming, Unacked() = %+v", c.Unacked())
+	}
+}
+
+func unackedSansRaw(ms []UnackedMessage) []UnackedMessage {
+	for i := range ms {
+		ms[i].raw = nil
+	}
+	return ms
+}
