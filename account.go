@@ -206,36 +206,32 @@ func (s *accountSession) confirmPendingAcks(ctx context.Context, srv *ipc.Server
 		// superviseAccount reconnects - a half-open one may never error on
 		// its own.
 		slog.Warn("confirming server ack failed; marking batch failed and forcing reconnect", "jid", s.account.JID, "batch", len(pending), "err", err)
+		client.Kill()
+		// A stream that already replaced it resent them (see
+		// resendUnacked).
+		if s.client.Load() != client {
+			return
+		}
 		// A fresh context: ctx's deadline likely just expired in Ping.
 		persistCtx, persistCancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer persistCancel()
 		for _, p := range pending {
-			if _, err := s.db.MarkMessageSendFailed(persistCtx, storage.MarkMessageSendFailedParams{
-				AccountJid: s.account.JID,
-				IDAttr:     nullString(p.id),
-				RosterJid:  nullString(p.to),
-			}); err != nil {
-				slog.Warn("persisting send failure", "jid", s.account.JID, "to", p.to, "err", err)
-			}
-			broadcast(srv, ui.MessageSendFailedMsg{
-				AccountIdx: accountIdx,
-				To:         p.to,
-				MessageID:  p.id,
-			})
+			s.markSendFailed(persistCtx, srv, accountIdx, p.to, p.id)
 		}
-		client.Kill()
 		return
 	}
 
 	persistCtx, persistCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer persistCancel()
 	for _, p := range pending {
-		if _, err := s.db.MarkMessageServerAcked(persistCtx, storage.MarkMessageServerAckedParams{
+		if n, err := s.db.MarkMessageServerAcked(persistCtx, storage.MarkMessageServerAckedParams{
 			AccountJid: s.account.JID,
 			IDAttr:     nullString(p.id),
 			RosterJid:  nullString(p.to),
-		}); err != nil {
-			slog.Warn("persisting server ack", "jid", s.account.JID, "to", p.to, "err", err)
+		}); err != nil || n == 0 {
+			if err != nil {
+				slog.Warn("persisting server ack", "jid", s.account.JID, "to", p.to, "err", err)
+			}
 			continue
 		}
 		broadcast(srv, ui.MessageServerAckedMsg{
@@ -243,6 +239,63 @@ func (s *accountSession) confirmPendingAcks(ctx context.Context, srv *ipc.Server
 			To:         p.to,
 			MessageID:  p.id,
 		})
+	}
+}
+
+// markSendFailed marks our message id to to as never having reached the
+// server.
+func (s *accountSession) markSendFailed(ctx context.Context, srv *ipc.Server, accountIdx int, to, id string) {
+	n, err := s.db.MarkMessageSendFailed(ctx, storage.MarkMessageSendFailedParams{
+		AccountJid: s.account.JID,
+		IDAttr:     nullString(id),
+		RosterJid:  nullString(to),
+	})
+	if err != nil {
+		slog.Warn("persisting send failure", "jid", s.account.JID, "to", to, "err", err)
+	}
+	if n == 0 {
+		return
+	}
+	broadcast(srv, ui.MessageSendFailedMsg{AccountIdx: accountIdx, To: to, MessageID: id})
+}
+
+// unackedResender is the *xmpp.Client resendUnacked needs.
+type unackedResender interface {
+	Unacked() []xmpp.UnackedMessage
+	Resend(xmpp.UnackedMessage) error
+}
+
+// resendUnacked sends again, on a stream that didn't resume the broken one,
+// the messages of ours that stream's server never acknowledged (XEP-0198
+// §4). Those to a room, which isn't rejoined yet, are marked failed.
+func (s *accountSession) resendUnacked(ctx context.Context, a *adapter, client unackedResender) {
+	for _, m := range client.Unacked() {
+		if m.Type == "groupchat" {
+			s.markSendFailed(ctx, a.srv, s.accountIdx, bareJID(m.To), m.ID)
+			continue
+		}
+		if s.isRoomPrivate(m.To) {
+			s.markSendFailed(ctx, a.srv, s.accountIdx, m.To, m.ID)
+			continue
+		}
+		to := bareJID(m.To)
+		// Only messages of ours stored, not yet acknowledged: no chat
+		// states, receipts or the like gone stale.
+		n, err := s.db.MarkMessageResent(ctx, storage.MarkMessageResentParams{
+			AccountJid: s.account.JID,
+			IDAttr:     nullString(m.ID),
+			RosterJid:  nullString(to),
+		})
+		if err != nil || n == 0 {
+			continue
+		}
+		if err := client.Resend(m); err != nil {
+			slog.Warn("resending an unacknowledged message", "jid", s.account.JID, "to", to, "err", err)
+			s.markSendFailed(ctx, a.srv, s.accountIdx, to, m.ID)
+			continue
+		}
+		slog.Debug("resent an unacknowledged message", "jid", s.account.JID, "to", to, "id", m.ID)
+		s.trackForServerAck(a, s.accountIdx, to, m.ID)
 	}
 }
 
@@ -1174,6 +1227,7 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession, pr
 				go s.refreshBlocklist(ctx, a.srv, client)
 				resyncPeerDeviceLists(ctx, s, derefRoster(s.roster.Load()))
 				slog.Debug("account reconnected", "jid", s.account.JID)
+				s.resendUnacked(ctx, a, client)
 				a.flushOutbox(ctx, s)
 				return false
 			}

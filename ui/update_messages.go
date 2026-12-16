@@ -815,7 +815,8 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		if idx < 0 {
 			return m, nil, true
 		}
-		msgs[idx].ServerAcked = true
+		// Failed before, then resent.
+		msgs[idx].ServerAcked, msgs[idx].Failed = true, false
 		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
 			m.refreshViewport()
 		}

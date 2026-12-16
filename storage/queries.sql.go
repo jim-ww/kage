@@ -3652,6 +3652,31 @@ func (q *Queries) MarkMessageEdited(ctx context.Context, arg MarkMessageEditedPa
 	return result.RowsAffected()
 }
 
+const markMessageResent = `-- name: MarkMessageResent :execrows
+UPDATE messages
+SET sendFailed = FALSE
+WHERE accountJID = ?1
+	AND idAttr = ?2
+	AND rosterJID = ?3
+	AND sent = TRUE
+	AND serverAcked = FALSE
+`
+
+type MarkMessageResentParams struct {
+	AccountJid string         `db:"account_jid"`
+	IDAttr     sql.NullString `db:"id_attr"`
+	RosterJid  sql.NullString `db:"roster_jid"`
+}
+
+// One of ours the server never acknowledged, sent again on a new stream.
+func (q *Queries) MarkMessageResent(ctx context.Context, arg MarkMessageResentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markMessageResent, arg.AccountJid, arg.IDAttr, arg.RosterJid)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const markMessageRetracted = `-- name: MarkMessageRetracted :execrows
 UPDATE messages
 SET retracted = TRUE
@@ -3712,6 +3737,7 @@ SET serverAcked = TRUE
 WHERE accountJID = ?1
 	AND idAttr = ?2
 	AND rosterJID = ?3
+	AND sendFailed = FALSE
 `
 
 type MarkMessageServerAckedParams struct {
@@ -3720,6 +3746,7 @@ type MarkMessageServerAckedParams struct {
 	RosterJid  sql.NullString `db:"roster_jid"`
 }
 
+// Not one that failed or bounced since: a resend clears that first.
 func (q *Queries) MarkMessageServerAcked(ctx context.Context, arg MarkMessageServerAckedParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, markMessageServerAcked, arg.AccountJid, arg.IDAttr, arg.RosterJid)
 	if err != nil {

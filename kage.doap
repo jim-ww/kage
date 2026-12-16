@@ -227,9 +227,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0198.html"/>
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.6.3</xmpp:version>
-        <xmpp:note>When a stream can't be resumed, what the server hadn't acknowledged isn't resent.</xmpp:note>
+        <xmpp:note>When a stream can't be resumed, messages the server hadn't acknowledged are resent on the new one; those to a room, not rejoined yet, are shown as failed.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

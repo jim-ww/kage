@@ -27,8 +27,8 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - XEP-0479 (Compliance Suites 2023), goal Advanced Client everywhere. Self-assessed against kage.doap:
   - Core: Advanced ✓
   - A/V Calling: Advanced ✓
-  - IM: not even Core yet. For Core, finish 0045's occupant use cases (§7, required by footnote 46): registering (§7.10), requesting voice (§7.13), declining a mediated invitation (§7.8.2). For Advanced, also write bookmarks to private XML storage (XEP-0049) on servers without urn:xmpp:bookmarks:1#compat (footnote 54), and finish 0198
-  - Mobile: Core once 0198 is finished (its resend after a failed resume). Advanced is the same then: push (XEP-0357) is only required "on platforms that disallow long-lasting background connections" (footnote 63), and desktops don't
+  - IM: not even Core yet. For Core, finish 0045's occupant use cases (§7, required by footnote 46): registering (§7.10), requesting voice (§7.13), declining a mediated invitation (§7.8.2). For Advanced, also write bookmarks to private XML storage (XEP-0049) on servers without urn:xmpp:bookmarks:1#compat (footnote 54)
+  - Mobile: Advanced ✓ (push, XEP-0357, is only required "on platforms that disallow long-lasting background connections" (footnote 63), and desktops don't)
   - Web: none. Core and Advanced need the same two things: a WebSocket (RFC 7395) or BOSH (XEP-0206) connection, and finding it with XEP-0156
 - 0004 not done:
   - a room setting's <desc/> and <required/> aren't shown
@@ -57,8 +57,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - 0191 not done:
   - a message refused because we blocked its recipient shows "not acceptable", not that they're blocked (mellium's stanza.Error drops the <blocked/> condition)
   - a blocked domain, or a full JID, isn't shown on the chats it covers
-- 0198 not done:
-  - stanzas the server hadn't acknowledged when a stream broke and couldn't be resumed aren't resent (§4)
 - 0234 not done:
   - requesting a file (§6.2), several files in one session, ranged transfers
 - 0202 not done:

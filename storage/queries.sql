@@ -251,11 +251,23 @@ WHERE accountJID = sqlc.arg(account_jid)
 	AND rosterJID = sqlc.arg(roster_jid);
 
 -- name: MarkMessageServerAcked :execrows
+-- Not one that failed or bounced since: a resend clears that first.
 UPDATE messages
 SET serverAcked = TRUE
 WHERE accountJID = sqlc.arg(account_jid)
 	AND idAttr = sqlc.arg(id_attr)
-	AND rosterJID = sqlc.arg(roster_jid);
+	AND rosterJID = sqlc.arg(roster_jid)
+	AND sendFailed = FALSE;
+
+-- name: MarkMessageResent :execrows
+-- One of ours the server never acknowledged, sent again on a new stream.
+UPDATE messages
+SET sendFailed = FALSE
+WHERE accountJID = sqlc.arg(account_jid)
+	AND idAttr = sqlc.arg(id_attr)
+	AND rosterJID = sqlc.arg(roster_jid)
+	AND sent = TRUE
+	AND serverAcked = FALSE;
 
 -- name: MarkMessageBounced :execrows
 -- Our message came back from the recipient's server as an error: it was

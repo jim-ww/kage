@@ -99,3 +99,58 @@ func TestStreamResumptionAgainstProsody(t *testing.T) {
 	}
 	waitForMessage(t, resumed, id, 10*time.Second)
 }
+
+// TestUnackedResentAfterFailedResume: a message the broken stream's server
+// never acknowledged is kept when the server won't resume that stream, and
+// reaches its recipient when resent on the new one.
+func TestUnackedResentAfterFailedResume(t *testing.T) {
+	alice, bob := dialAliceBob(t)
+	ctx := context.Background()
+	deadline := time.Now().Add(5 * time.Second)
+	for !alice.Resumable() {
+		if time.Now().After(deadline) {
+			t.Fatal("alice's stream isn't resumable")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	// Written, never handled: lost with the stream, which the server
+	// doesn't know to resume.
+	alice.sm.mu.Lock()
+	alice.sm.unacked = append(alice.sm.unacked, []byte(`<message to='bob@localhost' id='lost-1' type='chat'><body>still here</body></message>`))
+	alice.sm.id = "unknown-to-the-server"
+	alice.sm.mu.Unlock()
+	alice.Kill()
+	for range alice.Events() {
+	}
+
+	next, err := Reconnect(ctx, alice, "alicepw", devtestTLSConfig(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { next.Close() })
+	if next.Resumed() {
+		t.Fatal("resumed a stream the server doesn't know")
+	}
+	unacked := next.Unacked()
+	if len(unacked) != 1 || unacked[0].ID != "lost-1" || unacked[0].To != "bob@localhost" {
+		t.Fatalf("Unacked() = %+v", unacked)
+	}
+	if err := next.Resend(unacked[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	timeout := time.After(5 * time.Second)
+	for {
+		select {
+		case ev := <-bob.Events():
+			if m, ok := ev.(MessageEvent); ok && m.ID == "lost-1" {
+				if m.Body != "still here" {
+					t.Errorf("body %q", m.Body)
+				}
+				return
+			}
+		case <-timeout:
+			t.Fatal("bob never got the resent message")
+		}
+	}
+}
