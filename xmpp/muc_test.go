@@ -149,6 +149,25 @@ func TestRoomInviteDeclined(t *testing.T) {
 	}
 }
 
+// TestVoiceRequest checks a room asking its moderators to let someone speak
+// (XEP-0045 §8.6) is a voice request, not a message.
+func TestVoiceRequest(t *testing.T) {
+	_, events := serveMessage(t, `<message xmlns="jabber:client" from="room@muc.example.test" to="alice@example.test">
+		<x xmlns="jabber:x:data" type="form">
+			<title>Voice request</title>
+			<field var="FORM_TYPE" type="hidden"><value>http://jabber.org/protocol/muc#request</value></field>
+			<field var="muc#role" type="list-single"><value>participant</value></field>
+			<field var="muc#jid" type="jid-single"><value>bob@example.test/pc</value></field>
+			<field var="muc#roomnick" type="text-single"><value>bob</value></field>
+			<field var="muc#request_allow" type="boolean"><value>false</value></field>
+		</x>
+	</message>`)
+	want := VoiceRequestEvent{Room: "room@muc.example.test", Nick: "bob", JID: "bob@example.test"}
+	if len(events) != 1 || events[0] != want {
+		t.Errorf("events = %+v, want %+v", events, want)
+	}
+}
+
 // TestOwnInviteCarbon checks a direct invitation sent from another of our
 // devices isn't taken as one to us.
 func TestOwnInviteCarbon(t *testing.T) {

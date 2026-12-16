@@ -76,7 +76,7 @@ var events = []any{
 	ui.HistorySyncedMsg{}, ui.HistorySyncStartedMsg{}, ui.HistorySyncFinishedMsg{},
 	ui.IncomingCallMsg{}, ui.CallStateMsg{}, ui.MissedCallMsg{},
 	ui.MessageDecryptedMsg{}, ui.GPGLockedMsg{}, ui.AttachmentCachedMsg{},
-	ui.RoomStateMsg{}, ui.RoomInviteMsg{}, ui.RoomInviteDeclinedMsg{}, ui.UntrustedDevicesMsg{},
+	ui.RoomStateMsg{}, ui.RoomInviteMsg{}, ui.RoomInviteDeclinedMsg{}, ui.VoiceRequestMsg{}, ui.UntrustedDevicesMsg{},
 	ui.DeviceTrustChangedMsg{},
 }
 

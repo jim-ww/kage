@@ -154,6 +154,32 @@ type RoomInviteEvent struct {
 
 func (RoomInviteEvent) isEvent() {}
 
+// VoiceRequestEvent is room asking us, a moderator, to let Nick speak
+// (XEP-0045 §8.6).
+type VoiceRequestEvent struct {
+	Room string
+	Nick string
+	JID  string // their bare JID, "" where the room doesn't say
+}
+
+func (VoiceRequestEvent) isEvent() {}
+
+// messageForm is a data form in a message.
+type messageForm struct {
+	Type   string      `xml:"type,attr"`
+	Fields []FormField `xml:"jabber:x:data field"`
+}
+
+// value is field v's value, "" for none.
+func (f *messageForm) value(v string) string {
+	for _, field := range f.Fields {
+		if field.Var == v {
+			return field.Value()
+		}
+	}
+	return ""
+}
+
 // RoomInviteDeclinedEvent is someone we invited through Room declining
 // (XEP-0045 §7.8.2), relayed by the room.
 type RoomInviteDeclinedEvent struct {

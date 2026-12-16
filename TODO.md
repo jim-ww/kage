@@ -35,7 +35,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - forms sent in messages (e.g. by bots) aren't shown
 - 0045 not done:
   - registering with a room (§7.10)
-  - a voice request (§8.6) isn't shown to moderators to approve
   - destroying a room (§10.9)
   - editing member/admin/owner/ban lists (§9, §10)
 - 0048 not done:

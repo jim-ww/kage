@@ -636,3 +636,14 @@ func TestRequestVoice(t *testing.T) {
 		t.Errorf("voice requests = %v", d.voice)
 	}
 }
+
+// TestApproveVoiceRequest checks yes to a voice request gives them voice.
+func TestApproveVoiceRequest(t *testing.T) {
+	d := &fakeRoomDaemon{}
+	m := roomModel(t, d)
+	next, _ := m.Update(VoiceRequestMsg{Room: testRoomAddr, Nick: "bob", JID: "bob@example.test"})
+	pressAndDeliver(t, next.(Model), letter('y'))
+	if len(d.mods) != 1 || d.mods[0] != ModVoice+" bob" {
+		t.Errorf("moderation = %v, want voice for bob", d.mods)
+	}
+}

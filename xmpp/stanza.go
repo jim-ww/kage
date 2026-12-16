@@ -44,6 +44,9 @@ type messageBody struct {
 	OccupantID *occupantIDElem `xml:"urn:xmpp:occupant-id:0 occupant-id"`
 	// DirectInvite is a XEP-0249 invitation.
 	DirectInvite *directInviteElem `xml:"jabber:x:conference x"`
+	// Form is a data form (XEP-0004) the message carries, like a room's
+	// voice request for its moderators.
+	Form *messageForm `xml:"jabber:x:data x"`
 
 	// OriginID/StanzaIDs are XEP-0359 - see their type docs.
 	OriginID  *originIDElem  `xml:"urn:xmpp:sid:0 origin-id"`

@@ -1329,6 +1329,10 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 		if s.newInvite(ev.Room, time.Now()) {
 			broadcast(srv, ui.RoomInviteMsg{AccountIdx: accountIdx, Room: ev.Room, From: ev.From, Reason: ev.Reason, Password: ev.Password, Mediated: ev.Mediated})
 		}
+	case xmpp.VoiceRequestEvent:
+		if s.isRoom(ev.Room) {
+			broadcast(srv, ui.VoiceRequestMsg{AccountIdx: accountIdx, Room: ev.Room, Nick: ev.Nick, JID: ev.JID})
+		}
 	case xmpp.RoomInviteDeclinedEvent:
 		broadcast(srv, ui.RoomInviteDeclinedMsg{AccountIdx: accountIdx, Room: ev.Room, From: ev.From, Reason: ev.Reason})
 	case xmpp.BookmarksChangedEvent:

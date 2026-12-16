@@ -212,6 +212,13 @@ type RoomInviteDeclinedMsg struct {
 	Reason     string
 }
 
+// VoiceRequestMsg is Room asking us, a moderator, to let Nick (JID, where
+// the room says) speak.
+type VoiceRequestMsg struct {
+	AccountIdx      int
+	Room, Nick, JID string
+}
+
 // VoiceRequestedMsg reports the result of Daemon.RequestVoice.
 type VoiceRequestedMsg struct {
 	AccountIdx int

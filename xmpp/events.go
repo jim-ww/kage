@@ -380,6 +380,16 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 			c.enqueue(RoomConfigChangedEvent{Room: msg.From.Bare().String()})
 			return
 		}
+		if f := msg.Form; f != nil && f.Type == "form" && f.value("FORM_TYPE") == mucRequestNS && msg.From.Resourcepart() == "" {
+			if nick := f.value("muc#roomnick"); !outgoing && nick != "" {
+				ev := VoiceRequestEvent{Room: msg.From.Bare().String(), Nick: nick}
+				if j, err := jid.Parse(f.value("muc#jid")); err == nil {
+					ev.JID = j.Bare().String()
+				}
+				c.enqueue(ev)
+			}
+			return
+		}
 		if d := msg.MUCUser; d != nil && d.Decline != nil && msg.From.Resourcepart() == "" {
 			if !outgoing {
 				ev := RoomInviteDeclinedEvent{Room: msg.From.Bare().String(), Reason: d.Decline.Reason}

@@ -732,6 +732,23 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		}
 		return m, m.showNotification(note), true
 
+	case VoiceRequestMsg:
+		if msg.AccountIdx < 0 || msg.AccountIdx >= len(m.accounts) {
+			return m, nil, true
+		}
+		who := msg.Nick
+		if msg.JID != "" {
+			who += " (" + msg.JID + ")"
+		}
+		detail := who + " asks to speak in " + msg.Room
+		if msg.AccountIdx != m.currentAccount {
+			detail += ", as " + m.accounts[msg.AccountIdx].Name
+		}
+		accountIdx, room, nick, d := msg.AccountIdx, msg.Room, msg.Nick, m.daemon
+		return m, m.confirm("Let "+nick+" speak?", detail, func(*Model) tea.Cmd {
+			return func() tea.Msg { return d.ModerateOccupant(accountIdx, room, nick, ModVoice) }
+		}), true
+
 	case VoiceRequestedMsg:
 		if msg.Err != nil {
 			return m, m.showNotification("requesting voice in " + msg.Room + ": " + msg.Err.Error()), true

@@ -899,3 +899,64 @@ func TestDeclineRoomInviteLive(t *testing.T) {
 		t.Fatal("alice never heard bob declined")
 	}
 }
+
+// TestVoiceRequestLive runs a voice request in a moderated room: a visitor
+// asks, the moderator is asked, and approving it lets them speak.
+func TestVoiceRequestLive(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
+	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
+	var b [6]byte
+	_, _ = rand.Read(b[:])
+	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
+		t.Fatalf("alice creating the room: %v", err)
+	}
+	if err := alice.client.Load().SetRoomConfig(ctx, room, map[string]string{"muc#roomconfig_moderatedroom": "1"}); err != nil {
+		t.Fatalf("making the room moderated: %v", err)
+	}
+
+	sockPath := filepath.Join(t.TempDir(), "kage.sock")
+	ln, err := ipc.Listen(sockPath)
+	if err != nil {
+		t.Fatalf("listening on socket: %v", err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go aliceA.srv.Accept(ln, func(ipc.ClientID, any) (any, error) { return nil, nil })
+	requests := make(chan ui.VoiceRequestMsg, 1)
+	conn, err := ipc.Dial(sockPath, func(ev any) {
+		if m, ok := ev.(ui.VoiceRequestMsg); ok {
+			requests <- m
+		}
+	})
+	if err != nil {
+		t.Fatalf("dialing socket: %v", err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	waitForClients(t, aliceA.srv, 1)
+
+	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
+		t.Fatalf("bob joining: %v", err)
+	}
+	role := func() string {
+		st, _ := bob.room(room)
+		return st.occupants["bob"].Role
+	}
+	eventually(t, 5*time.Second, "bob in as a visitor", func() bool { return role() == "visitor" })
+	if err := bobA.RequestVoice(0, room); err != nil {
+		t.Fatalf("bob requesting voice: %v", err)
+	}
+	select {
+	case m := <-requests:
+		if m.Room != room || m.Nick != "bob" || m.JID != bob.account.JID {
+			t.Fatalf("request = %+v, want bob in %s", m, room)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("alice was never asked")
+	}
+	if err := aliceA.ModerateOccupant(0, room, "bob", ui.ModVoice); err != nil {
+		t.Fatalf("giving bob voice: %v", err)
+	}
+	eventually(t, 5*time.Second, "bob a participant", func() bool { return role() == "participant" })
+}
