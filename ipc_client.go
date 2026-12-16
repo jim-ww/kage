@@ -224,6 +224,11 @@ func (c *ipcClient) LeaveRoom(accountIdx int, room string) tea.Msg {
 	return ui.RoomLeftMsg{AccountIdx: accountIdx, Room: room, Err: err}
 }
 
+func (c *ipcClient) DestroyRoom(accountIdx int, room string) tea.Msg {
+	_, err := do(c.conn, destroyRoomReq{AccountIdx: accountIdx, Room: room})
+	return ui.RoomDestroyedMsg{AccountIdx: accountIdx, Room: room, Err: err}
+}
+
 func (c *ipcClient) SetRoomNick(accountIdx int, room, nick string) tea.Msg {
 	_, err := do(c.conn, setRoomNickReq{AccountIdx: accountIdx, Room: room, Nick: nick})
 	return ui.RoomNickSetMsg{AccountIdx: accountIdx, Room: room, Nick: nick, Err: err}

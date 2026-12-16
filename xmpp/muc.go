@@ -326,6 +326,20 @@ func (c *Client) LeaveRoom(ctx context.Context, room, nick string) error {
 	return c.session.Send(ctx, stanza.Presence{To: occupant, Type: stanza.UnavailablePresence}.Wrap(nil))
 }
 
+// DestroyRoom destroys room, which only its owners may (XEP-0045 §10.9):
+// everyone in it is removed.
+func (c *Client) DestroyRoom(ctx context.Context, room string) error {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	to, err := jid.Parse(room)
+	if err != nil {
+		return fmt.Errorf("parsing room %q: %w", room, err)
+	}
+	destroy := xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: mucOwnerNS, Local: "destroy"}})
+	query := xmlstream.Wrap(destroy, xml.StartElement{Name: xml.Name{Space: mucOwnerNS, Local: "query"}})
+	return c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.SetIQ, To: to.Bare()}, nil)
+}
+
 // ConfigureInstantRoom accepts the default configuration of a room our join
 // just created, unlocking it for others (XEP-0045 §10.1.2).
 func (c *Client) ConfigureInstantRoom(ctx context.Context, room string) error {

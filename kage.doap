@@ -59,7 +59,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0045.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.35.6</xmpp:version>
-        <xmpp:note>Not done: destroying a room, editing affiliation lists.</xmpp:note>
+        <xmpp:note>Not done: editing affiliation lists.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

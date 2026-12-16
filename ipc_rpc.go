@@ -124,6 +124,7 @@ func init() {
 	handle(setBlockedReq{})
 	handle(joinRoomReq{})
 	handle(leaveRoomReq{})
+	handle(destroyRoomReq{})
 	handle(startChatReq{})
 	handle(setRoomNickReq{})
 	handle(setRoomSubjectReq{})
@@ -439,6 +440,15 @@ type joinRoomReq struct {
 
 func (c joinRoomReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.JoinRoom(c.AccountIdx, c.Room, c.Nick, c.Password)
+}
+
+type destroyRoomReq struct {
+	AccountIdx int
+	Room       string
+}
+
+func (c destroyRoomReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.DestroyRoom(c.AccountIdx, c.Room)
 }
 
 type leaveRoomReq struct {

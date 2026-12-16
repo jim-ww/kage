@@ -96,6 +96,9 @@ type Daemon interface {
 	// LeaveRoom exits a group chat and drops its bookmark; history stays.
 	// Returns RoomLeftMsg.
 	LeaveRoom(accountIdx int, room string) tea.Msg
+	// DestroyRoom destroys a room we own (everyone in it is removed) and
+	// drops its bookmark; history stays. Returns RoomDestroyedMsg.
+	DestroyRoom(accountIdx int, room string) tea.Msg
 	// SetRoomNick changes our nick in a room. Returns RoomNickSetMsg.
 	SetRoomNick(accountIdx int, room, nick string) tea.Msg
 	// SetRoomSubject changes a room's subject, once the room took it.

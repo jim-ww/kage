@@ -34,7 +34,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - a room setting's <desc/> and <required/> aren't shown
   - forms sent in messages (e.g. by bots) aren't shown
 - 0045 not done:
-  - destroying a room (§10.9)
   - editing member/admin/owner/ban lists (§9, §10)
 - 0048 not done:
   - the PEP storage:bookmarks node (XEP-0223), what the current version stores in, isn't read

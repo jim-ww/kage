@@ -16,21 +16,22 @@ import (
 
 type fakeRoomDaemon struct {
 	fakeSuccessSender
-	joins    []string
-	joinedAs []int
-	starts   []string
-	leaves   []string
-	nicks    []string
-	subjects []string
-	invites  []string
-	declines []string
-	voice    []string
-	reg      RoomRegistration
-	regs     []map[string]string
-	mods     []string
-	saved    []map[string]string
-	settings []RoomSetting
-	joinErr  error
+	joins     []string
+	joinedAs  []int
+	starts    []string
+	leaves    []string
+	destroyed []string
+	nicks     []string
+	subjects  []string
+	invites   []string
+	declines  []string
+	voice     []string
+	reg       RoomRegistration
+	regs      []map[string]string
+	mods      []string
+	saved     []map[string]string
+	settings  []RoomSetting
+	joinErr   error
 }
 
 func (f *fakeRoomDaemon) JoinRoom(accountIdx int, room, nick, password string) tea.Msg {
@@ -90,6 +91,11 @@ func (f *fakeRoomDaemon) SaveRoomSettings(accountIdx int, room string, values ma
 func (f *fakeRoomDaemon) LeaveRoom(accountIdx int, room string) tea.Msg {
 	f.leaves = append(f.leaves, room)
 	return RoomLeftMsg{AccountIdx: accountIdx, Room: room}
+}
+
+func (f *fakeRoomDaemon) DestroyRoom(accountIdx int, room string) tea.Msg {
+	f.destroyed = append(f.destroyed, room)
+	return RoomDestroyedMsg{AccountIdx: accountIdx, Room: room}
 }
 
 func (f *fakeRoomDaemon) StartChat(accountIdx int, address string) tea.Msg {
@@ -464,6 +470,26 @@ func TestLeaveRoomFromItsMenu(t *testing.T) {
 	pressAndDeliver(t, m, letter('y'))
 	if !slices.Equal(d.leaves, []string{testRoomAddr}) {
 		t.Errorf("rooms left = %v, want [%s]", d.leaves, testRoomAddr)
+	}
+}
+
+// TestDestroyRoom checks only an owner is offered to destroy a room, and
+// only once they confirm.
+func TestDestroyRoom(t *testing.T) {
+	d := &fakeRoomDaemon{}
+	m := roomModel(t, d)
+	if labels := strings.Join(callMenuLabels(press(t, m, letter('m'))), "|"); strings.Contains(labels, "Destroy") {
+		t.Errorf("a participant's menu offers Destroy: %q", labels)
+	}
+	m.updateChatEverywhere(0, testRoomAddr, func(c *Chat) { c.Occupants = []Occupant{{Nick: "me", Affiliation: "owner", Role: "moderator"}} })
+	m = press(t, m, letter('m'))
+	m = press(t, m, letter('d'))
+	if len(d.destroyed) != 0 {
+		t.Fatalf("destroyed unconfirmed: %v", d.destroyed)
+	}
+	pressAndDeliver(t, m, letter('y'))
+	if !slices.Equal(d.destroyed, []string{testRoomAddr}) {
+		t.Errorf("rooms destroyed = %v, want [%s]", d.destroyed, testRoomAddr)
 	}
 }
 

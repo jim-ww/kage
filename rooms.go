@@ -1589,6 +1589,39 @@ func (a *adapter) LeaveRoom(accountIdx int, room string) error {
 	if err := client.LeaveRoom(ctx, room, st.nick); err != nil {
 		return err
 	}
+	a.dropRoom(ctx, s, client, accountIdx, room)
+	return nil
+}
+
+// DestroyRoom destroys room, which we own (XEP-0045 §10.9), and drops it as
+// LeaveRoom does.
+func (a *adapter) DestroyRoom(accountIdx int, room string) error {
+	s, client, err := a.online(accountIdx)
+	if err != nil {
+		return err
+	}
+	st, ok := s.room(room)
+	switch {
+	case !ok:
+		return fmt.Errorf("not in %s", room)
+	case !st.joined:
+		return errors.New("not in the room yet")
+	case st.occupants[st.nick].Affiliation != "owner":
+		return errors.New("only its owners can destroy it")
+	}
+	ctx := context.Background()
+	if err := client.DestroyRoom(ctx, room); err != nil {
+		if se := (stanza.Error{}); errors.As(err, &se) && (se.Condition == stanza.Forbidden || se.Condition == stanza.NotAllowed) {
+			return errors.New("the room doesn't let you")
+		}
+		return err
+	}
+	a.dropRoom(ctx, s, client, accountIdx, room)
+	return nil
+}
+
+// dropRoom forgets room we're no longer in, with its bookmarks.
+func (a *adapter) dropRoom(ctx context.Context, s *accountSession, client *xmpp.Client, accountIdx int, room string) {
 	if err := client.RemoveBookmark(ctx, room); err != nil {
 		slog.Warn("removing room bookmark", "room", room, "err", err)
 	}
@@ -1605,7 +1638,6 @@ func (a *adapter) LeaveRoom(accountIdx int, room string) error {
 			slog.Warn("removing the room's roster entry", "room", room, "err", err)
 		}
 	}
-	return nil
 }
 
 // StartChat gives address a chat without asking them for anything, as a

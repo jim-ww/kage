@@ -12,7 +12,7 @@ An invitation asks whether to join. Answering no to one sent through the room te
 
 ## Inside a room
 
-The room's menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list) has its participants, your name in it, its subject, invitations and settings, and, where you may only read along, a request to the moderators to let you speak (a moderator is asked whether to let them), and registering with it, which makes you a member if the room takes it. A participant's menu starts a private chat with them.
+The room's menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list) has its participants, your name in it, its subject, invitations and settings, and, where you may only read along, a request to the moderators to let you speak (a moderator is asked whether to let them), and registering with it, which makes you a member if the room takes it. An owner can also destroy the room there, which takes everyone out of it. A participant's menu starts a private chat with them.
 
 Type `@` and the start of a name to mention someone; `tab` completes it.
 

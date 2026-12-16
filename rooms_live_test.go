@@ -1005,3 +1005,34 @@ func TestRegisterWithRoomLive(t *testing.T) {
 		t.Errorf("asking again = %+v, %v; want registered", reg, err)
 	}
 }
+
+// TestDestroyRoomLive checks only a room's owner may destroy it, and that it
+// takes everyone out, the owner's bookmark and chat with it.
+func TestDestroyRoomLive(t *testing.T) {
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
+	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
+	var b [6]byte
+	_, _ = rand.Read(b[:])
+	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
+		t.Fatalf("alice creating the room: %v", err)
+	}
+	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
+		t.Fatalf("bob joining: %v", err)
+	}
+	if err := bobA.DestroyRoom(0, room); err == nil {
+		t.Fatal("bob, a participant, destroyed the room")
+	}
+	if err := aliceA.DestroyRoom(0, room); err != nil {
+		t.Fatalf("alice destroying the room: %v", err)
+	}
+	eventually(t, 5*time.Second, "bob out of the room", func() bool {
+		st, _ := bob.room(room)
+		return !st.joined && st.joinErr == "the room was destroyed"
+	})
+	if _, ok := alice.room(room); ok {
+		t.Error("alice still has the room")
+	}
+}

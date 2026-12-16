@@ -150,7 +150,10 @@ func (m *Model) roomChatMenuItems(chat Chat) []contextMenuItem {
 		items = append(items, contextMenuItem{label: "Request voice", key: 'r', run: (*Model).actionRequestVoice})
 	}
 	if chat.Joined && ownOccupant(chat).Affiliation == "owner" {
-		items = append(items, contextMenuItem{label: "Settings", key: 't', run: (*Model).actionRoomSettings})
+		items = append(items,
+			contextMenuItem{label: "Settings", key: 't', run: (*Model).actionRoomSettings},
+			contextMenuItem{label: "Destroy", key: 'd', run: (*Model).actionDestroyRoom},
+		)
 	}
 	if !chat.Joined {
 		items = append(items, contextMenuItem{label: "Join again", key: 'j', run: func(m *Model) tea.Cmd {
@@ -260,6 +263,19 @@ func (m *Model) actionLeaveRoom() tea.Cmd {
 	return m.confirm("Leave "+chat.Name+"?", "Its bookmark goes too, on every client. History stays.",
 		func(m *Model) tea.Cmd {
 			return func() tea.Msg { return daemon.LeaveRoom(accountIdx, chat.Address) }
+		})
+}
+
+// actionDestroyRoom destroys the selected room, which we own.
+func (m *Model) actionDestroyRoom() tea.Cmd {
+	chat, ok := m.currentChat()
+	if !ok || !chat.Room {
+		return nil
+	}
+	accountIdx, daemon := m.currentAccount, m.daemon
+	return m.confirm("Destroy "+chat.Name+"?", "Everyone in it is removed, and its bookmark goes, on every client. History stays.",
+		func(m *Model) tea.Cmd {
+			return func() tea.Msg { return daemon.DestroyRoom(accountIdx, chat.Address) }
 		})
 }
 
@@ -700,6 +716,12 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, m.showNotification("leaving " + msg.Room + ": " + msg.Err.Error()), true
 		}
 		return m, m.showNotification("left " + msg.Room), true
+
+	case RoomDestroyedMsg:
+		if msg.Err != nil {
+			return m, m.showNotification("destroying " + msg.Room + ": " + msg.Err.Error()), true
+		}
+		return m, m.showNotification("destroyed " + msg.Room), true
 
 	case RoomInviteMsg:
 		if msg.AccountIdx < 0 || msg.AccountIdx >= len(m.accounts) {

@@ -95,6 +95,13 @@ type RoomLeftMsg struct {
 	Err        error
 }
 
+// RoomDestroyedMsg reports the result of Daemon.DestroyRoom.
+type RoomDestroyedMsg struct {
+	AccountIdx int
+	Room       string
+	Err        error
+}
+
 // RoomNickSetMsg reports the result of Daemon.SetRoomNick.
 type RoomNickSetMsg struct {
 	AccountIdx int
