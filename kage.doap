@@ -74,7 +74,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0048.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.2</xmpp:version>
-        <xmpp:note>Read only: legacy bookmarks are moved to XEP-0402, nothing is written to private XML storage.</xmpp:note>
+        <xmpp:note>Legacy bookmarks in private XML storage are moved to XEP-0402; where the server doesn't keep the two the same (no urn:xmpp:bookmarks:1#compat), rooms bookmarked in kage are written there too. The PEP storage:bookmarks node isn't read.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

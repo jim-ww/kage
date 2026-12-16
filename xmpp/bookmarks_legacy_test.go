@@ -83,3 +83,41 @@ func TestLegacyForeignElements(t *testing.T) {
 		}
 	}
 }
+
+// TestPutLegacyBookmark checks a room is added, or updated keeping what
+// other clients put in its element, and nothing changes when it's there.
+func TestPutLegacyBookmark(t *testing.T) {
+	var s legacyStorage
+	if err := xml.Unmarshal([]byte(`<storage xmlns='storage:bookmarks'><conference jid='a@b' name='A' autojoin='1'><nick>n</nick><x xmlns='urn:foo'/></conference><url name='Site' url='https://example.org'/></storage>`), &s); err != nil {
+		t.Fatal(err)
+	}
+	if putLegacyBookmark(&s, Bookmark{Room: "a@b", Name: "A", Nick: "n", Autojoin: true}) {
+		t.Error("unchanged bookmark reported changed")
+	}
+	if !putLegacyBookmark(&s, Bookmark{Room: "a@b", Name: "A2", Password: "pw", Autojoin: true}) {
+		t.Error("changed bookmark reported unchanged")
+	}
+	if !putLegacyBookmark(&s, Bookmark{Room: "c@d", Nick: "me", Autojoin: true}) {
+		t.Error("new bookmark reported unchanged")
+	}
+	raw, err := xml.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back legacyStorage
+	if err := xml.Unmarshal(raw, &back); err != nil {
+		t.Fatalf("written storage %s: %v", raw, err)
+	}
+	want := []Bookmark{
+		{Room: "a@b", Name: "A2", Password: "pw", Autojoin: true},
+		{Room: "c@d", Nick: "me", Autojoin: true},
+	}
+	if got := legacyBookmarks(back); !slices.Equal(got, want) {
+		t.Errorf("bookmarks = %+v from %s", got, raw)
+	}
+	for _, keep := range []string{"urn:foo", "https://example.org"} {
+		if !strings.Contains(string(raw), keep) {
+			t.Errorf("%s lost: %s", keep, raw)
+		}
+	}
+}

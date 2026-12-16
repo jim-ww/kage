@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"mellium.im/xmlstream"
@@ -148,10 +149,71 @@ func (c *Client) RemoveLegacyBookmark(ctx context.Context, room string) error {
 		return nil
 	}
 	storage.Elements = kept
+	return c.writeLegacyStorage(ctx, storage)
+}
+
+func (c *Client) writeLegacyStorage(ctx context.Context, storage legacyStorage) error {
 	raw, err := xml.Marshal(storage)
 	if err != nil {
 		return err
 	}
 	query := xmlstream.Wrap(xml.NewDecoder(bytes.NewReader(raw)), xml.StartElement{Name: xml.Name{Space: privateNS, Local: "query"}})
 	return c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.SetIQ}, nil)
+}
+
+// publishLegacyBookmark adds or updates b in our legacy bookmarks,
+// keeping what other clients put in its element and the rest as they
+// were. Nothing is written when it's already there as it is.
+func (c *Client) publishLegacyBookmark(ctx context.Context, b Bookmark) error {
+	storage, err := c.legacyStorage(ctx)
+	if err != nil {
+		var se stanza.Error
+		if !errors.As(err, &se) || se.Condition != stanza.ItemNotFound {
+			return fmt.Errorf("fetching legacy bookmarks: %w", err)
+		}
+	}
+	if !putLegacyBookmark(&storage, b) {
+		return nil
+	}
+	return c.writeLegacyStorage(ctx, storage)
+}
+
+// putLegacyBookmark sets b in storage, reporting whether it changed.
+func putLegacyBookmark(storage *legacyStorage, b Bookmark) bool {
+	i := slices.IndexFunc(storage.Elements, func(e legacyElem) bool { return e.conferenceRoom() == b.Room })
+	if i >= 0 && slices.Equal(legacyBookmarks(legacyStorage{Elements: storage.Elements[i : i+1]}), []Bookmark{b}) {
+		return false
+	}
+	var e legacyElem
+	if i >= 0 {
+		e = storage.Elements[i]
+	} else {
+		e = legacyElem{XMLName: xml.Name{Space: legacyBookmarksNS, Local: "conference"}, Attrs: []xml.Attr{{Name: xml.Name{Local: "jid"}, Value: b.Room}}}
+	}
+	e.setAttr("name", b.Name)
+	e.setAttr("autojoin", strconv.FormatBool(b.Autojoin))
+	e.setChild("nick", b.Nick)
+	e.setChild("password", b.Password)
+	if i >= 0 {
+		storage.Elements[i] = e
+	} else {
+		storage.Elements = append(storage.Elements, e)
+	}
+	return true
+}
+
+// setAttr sets e's attribute name to value, dropping it for "".
+func (e *legacyElem) setAttr(name, value string) {
+	e.Attrs = slices.DeleteFunc(slices.Clone(e.Attrs), func(a xml.Attr) bool { return a.Name.Space == "" && a.Name.Local == name })
+	if value != "" {
+		e.Attrs = append(e.Attrs, xml.Attr{Name: xml.Name{Local: name}, Value: value})
+	}
+}
+
+// setChild sets the text of e's child name to value, dropping it for "".
+func (e *legacyElem) setChild(name, value string) {
+	e.Children = slices.DeleteFunc(slices.Clone(e.Children), func(c legacyElem) bool { return c.XMLName.Local == name })
+	if value != "" {
+		e.Children = append(e.Children, legacyElem{XMLName: xml.Name{Space: legacyBookmarksNS, Local: name}, Text: value})
+	}
 }

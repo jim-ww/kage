@@ -27,7 +27,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - XEP-0479 (Compliance Suites 2023), goal Advanced Client everywhere. Self-assessed against kage.doap:
   - Core: Advanced ✓
   - A/V Calling: Advanced ✓
-  - IM: Core ✓. For Advanced, write bookmarks to private XML storage (XEP-0049) on servers without urn:xmpp:bookmarks:1#compat (footnote 54)
+  - IM: Advanced ✓ (bookmarks also go to private XML storage, XEP-0049, on servers without urn:xmpp:bookmarks:1#compat, footnote 54)
   - Mobile: Advanced ✓ (push, XEP-0357, is only required "on platforms that disallow long-lasting background connections" (footnote 63), and desktops don't)
   - Web: none. Core and Advanced need the same two things: a WebSocket (RFC 7395) or BOSH (XEP-0206) connection, and finding it with XEP-0156
 - 0004 not done:
@@ -35,7 +35,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - forms sent in messages (e.g. by bots) aren't shown
 - 0048 not done:
   - the PEP storage:bookmarks node (XEP-0223), what the current version stores in, isn't read
-  - on a server without urn:xmpp:bookmarks:1#compat, rooms bookmarked in kage aren't written to private XML storage, so clients using only that don't see them
 - 0077 not done:
   - a server asking more than a username and a password (email, CAPTCHA) can't be registered with; its instructions and URL are only shown in the error
   - changing the password (§3.3) and cancelling the account (§3.2)
@@ -64,7 +63,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - a reply from a client that sends proper fallback markup still loses a leading quote of its own text
 - 0402 not done:
   - a room's name from disco replaces a name another client gave its bookmark
-  - on a server without publish-options, rooms aren't bookmarked at all: private XML storage isn't written instead
 - noted for later audits:
   - 0384: device list publishes don't use publish-options
   - 0166: a session-initiate's initiator and a session-accept's responder are our bare JID, not the full one

@@ -31,11 +31,19 @@ type BookmarksChangedEvent struct{}
 
 func (BookmarksChangedEvent) isEvent() {}
 
+// compatFeature is the server keeping our bookmarks (XEP-0402) and legacy
+// ones (XEP-0048) in private XML storage (XEP-0049) the same (§5.3).
+const compatFeature = bookmarks.NS + "#compat"
+
 // Bookmarks fetches our bookmarks. A server with no bookmarks node yet has
-// none, not an error.
+// none, not an error. Where PEP can't keep them private, they're only in
+// private XML storage (see PublishBookmark).
 func (c *Client) Bookmarks(ctx context.Context) ([]Bookmark, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
+	if err := c.requirePrivatePEP(ctx); errors.Is(err, ErrNoPEP) || errors.Is(err, ErrNoPrivatePEP) {
+		return c.LegacyBookmarks(ctx)
+	}
 	iter := bookmarks.Fetch(ctx, c.session)
 	defer iter.Close()
 	var out []Bookmark
@@ -60,7 +68,10 @@ func (c *Client) Bookmarks(ctx context.Context) ([]Bookmark, error) {
 }
 
 // PublishBookmark adds or updates b, its node private to us (XEP-0402 §3.2),
-// keeping the extensions other clients gave it (§3.4).
+// keeping the extensions other clients gave it (§3.4). A server that
+// doesn't keep private XML storage (XEP-0049) the same gets it there too,
+// for clients reading only that, and one whose PEP can't keep it private
+// only there (XEP-0479 footnote 54).
 func (c *Client) PublishBookmark(ctx context.Context, b Bookmark) error {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
@@ -68,12 +79,21 @@ func (c *Client) PublishBookmark(ctx context.Context, b Bookmark) error {
 	if err != nil {
 		return fmt.Errorf("parsing room %q: %w", b.Room, err)
 	}
-	if err := c.requirePrivatePEP(ctx); err != nil {
+	b.Room = room.Bare().String()
+	if err := c.requirePrivatePEP(ctx); errors.Is(err, ErrNoPEP) || errors.Is(err, ErrNoPrivatePEP) {
+		return c.publishLegacyBookmark(ctx, b)
+	} else if err != nil {
 		return err
 	}
 	item := bookmarks.Channel{JID: room.Bare(), Name: b.Name, Nick: b.Nick, Password: b.Password, Autojoin: b.Autojoin,
 		Extensions: c.bookmarkExtensions(ctx, room.Bare())}
-	return c.publishWithOptions(ctx, bookmarks.NS, room.Bare().String(), item.TokenReader, bookmarkNodeOptions...)
+	if err := c.publishWithOptions(ctx, bookmarks.NS, b.Room, item.TokenReader, bookmarkNodeOptions...); err != nil {
+		return err
+	}
+	if account, err := c.ownInfo(ctx); err == nil && account.features[compatFeature] {
+		return nil
+	}
+	return c.publishLegacyBookmark(ctx, b)
 }
 
 // bookmarkNodeOptions is how the bookmarks node is configured (XEP-0402
@@ -150,13 +170,17 @@ func (x *innerXML) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 	}
 }
 
-// RemoveBookmark retracts room's bookmark.
+// RemoveBookmark retracts room's bookmark. Where PEP can't keep bookmarks
+// private there's none to retract: see RemoveLegacyBookmark.
 func (c *Client) RemoveBookmark(ctx context.Context, room string) error {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
 	j, err := jid.Parse(room)
 	if err != nil {
 		return fmt.Errorf("parsing room %q: %w", room, err)
+	}
+	if err := c.requirePrivatePEP(ctx); errors.Is(err, ErrNoPEP) || errors.Is(err, ErrNoPrivatePEP) {
+		return nil
 	}
 	return bookmarks.Delete(ctx, c.session, j.Bare())
 }

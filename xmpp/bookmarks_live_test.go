@@ -7,6 +7,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/xml"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -88,5 +90,85 @@ func TestBookmarkNodeReconfiguredLive(t *testing.T) {
 	got, err := c.Bookmarks(ctx)
 	if err != nil || len(got) != 2 {
 		t.Errorf("bookmarks = %+v, %v", got, err)
+	}
+}
+
+// TestBookmarkLegacyFallbackLive checks a server without the compat
+// feature gets bookmarks in private XML storage too, one whose PEP can't
+// keep them private only there, and one with it only in PEP (XEP-0479
+// footnote 54).
+func TestBookmarkLegacyFallbackLive(t *testing.T) {
+	ctx := context.Background()
+	tlsConfig := devtestTLSConfig(t)
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	addr := "kagetest-" + hex.EncodeToString(b[:]) + "@localhost"
+	if err := Register(ctx, addr, "pw", tlsConfig); err != nil {
+		t.Skipf("registering %s: %v", addr, err)
+	}
+	c, err := Dial(ctx, addr, "pw", tlsConfig)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer c.Close()
+	account, err := c.ownInfo(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if account.features[compatFeature] {
+		t.Skip("the server keeps the two stores the same")
+	}
+	withFeatures := func(change func(map[string]bool)) {
+		features := maps.Clone(account.features)
+		change(features)
+		c.mu.Lock()
+		c.account = &accountInfo{pep: account.pep, features: features}
+		c.mu.Unlock()
+	}
+	inLegacy := func(room string) bool {
+		legacy, err := c.LegacyBookmarks(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(legacy, func(b Bookmark) bool { return b.Room == room })
+	}
+	inPEP := func(room string) bool {
+		var found bool
+		iter := bookmarks.Fetch(ctx, c.session)
+		for iter.Next() {
+			found = found || iter.Bookmark().JID.String() == room
+		}
+		iter.Close()
+		return found
+	}
+
+	const both = "both@conference.localhost"
+	if err := c.PublishBookmark(ctx, Bookmark{Room: both, Nick: "n", Autojoin: true}); err != nil {
+		t.Fatalf("publishing: %v", err)
+	}
+	if !inPEP(both) || !inLegacy(both) {
+		t.Errorf("without compat: in PEP %v, in private storage %v", inPEP(both), inLegacy(both))
+	}
+
+	const legacyOnly = "legacy@conference.localhost"
+	withFeatures(func(f map[string]bool) { delete(f, publishOptionsFeature) })
+	if err := c.PublishBookmark(ctx, Bookmark{Room: legacyOnly, Autojoin: true}); err != nil {
+		t.Fatalf("publishing without publish-options: %v", err)
+	}
+	if inPEP(legacyOnly) || !inLegacy(legacyOnly) {
+		t.Errorf("without publish-options: in PEP %v, in private storage %v", inPEP(legacyOnly), inLegacy(legacyOnly))
+	}
+	got, err := c.Bookmarks(ctx)
+	if err != nil || !slices.ContainsFunc(got, func(b Bookmark) bool { return b.Room == legacyOnly }) {
+		t.Errorf("bookmarks without publish-options = %+v, %v", got, err)
+	}
+
+	const pepOnly = "pep@conference.localhost"
+	withFeatures(func(f map[string]bool) { f[compatFeature] = true })
+	if err := c.PublishBookmark(ctx, Bookmark{Room: pepOnly, Autojoin: true}); err != nil {
+		t.Fatalf("publishing with compat: %v", err)
+	}
+	if !inPEP(pepOnly) || inLegacy(pepOnly) {
+		t.Errorf("with compat: in PEP %v, in private storage %v", inPEP(pepOnly), inLegacy(pepOnly))
 	}
 }
