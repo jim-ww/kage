@@ -22,7 +22,6 @@
         # (sidebar width, last opened chat, ...) the app itself persists.
         homeManagerModules.default = import ./nix/hm-module.nix { inherit (inputs) self; };
       };
-
       perSystem =
         { pkgs, ... }:
         let
@@ -43,7 +42,7 @@
         {
           packages.default =
             let
-              v = "0.19.0";
+              v = "0.20.0";
             in
             pkgs.buildGoModule {
               pname = "kage";
