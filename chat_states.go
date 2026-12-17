@@ -102,7 +102,10 @@ func (s *accountSession) chatShown(to string) {
 	last := s.chatStatesSent[to]
 	s.chatStatesSentMu.Unlock()
 	if last == xmpp.ChatStateInactive || last == xmpp.ChatStateGone {
-		s.sendAwayState(to, xmpp.ChatStateActive)
+		// In the background: this runs in a TUI's focus report, which a
+		// starting TUI waits on before asking for its snapshot, and a write
+		// to a stalled stream can take as long as it takes to notice.
+		go s.sendAwayState(to, xmpp.ChatStateActive)
 	}
 }
 
