@@ -162,7 +162,7 @@ func collectComposedSendResult(t *testing.T, cmd tea.Cmd) ComposedSendResultMsg 
 	found := false
 	var walk func(tea.Cmd)
 	walk = func(c tea.Cmd) {
-		if c == nil {
+		if c == nil || isTimerCmd(c) {
 			return
 		}
 		msg := c()

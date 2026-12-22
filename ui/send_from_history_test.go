@@ -9,7 +9,7 @@ import (
 
 // collectMsgs runs cmd, flattening batches, and returns every message.
 func collectMsgs(cmd tea.Cmd) []tea.Msg {
-	if cmd == nil {
+	if cmd == nil || isTimerCmd(cmd) {
 		return nil
 	}
 	msg := cmd()

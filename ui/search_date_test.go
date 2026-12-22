@@ -78,7 +78,7 @@ func windowMsg(t *testing.T, cmd tea.Cmd) HistoryWindowMsg {
 			return msg, true
 		case tea.BatchMsg:
 			for _, c := range msg {
-				if c != nil {
+				if c != nil && !isTimerCmd(c) {
 					if w, ok := find(c()); ok {
 						return w, true
 					}

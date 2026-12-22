@@ -17,7 +17,7 @@ import (
 // Needed here so Daemon side effects (which ride inline func()
 // tea.Msg closures batched alongside the list-item refresh) actually fire.
 func runCmd(cmd tea.Cmd) {
-	if cmd == nil || isIdleTimerCmd(cmd) {
+	if cmd == nil || isTimerCmd(cmd) {
 		return
 	}
 	msg := cmd()
@@ -28,17 +28,17 @@ func runCmd(cmd tea.Cmd) {
 	}
 }
 
-// isIdleTimerCmd reports whether cmd is the idle-activity tea.Tick command
-// that Model.Update batches onto every keyboard/mouse message (see
-// isActivityMsg in update.go). Tests asserting "no cmd" after a keypress
-// need to exclude it, since invoking it would block on notifyIdleTimeout's
-// real 10-minute timer.
-func isIdleTimerCmd(cmd tea.Cmd) bool {
+// isTimerCmd reports whether cmd waits out a timer: a tea.Tick, such as
+// the idle-activity one Model.Update batches onto every keyboard/mouse
+// message (see isActivityMsg in update.go), or a text input's cursor blink.
+// Running one would block for its real duration, up to notifyIdleTimeout's
+// 10 minutes.
+func isTimerCmd(cmd tea.Cmd) bool {
 	if cmd == nil {
 		return false
 	}
 	name := runtime.FuncForPC(reflect.ValueOf(cmd).Pointer()).Name()
-	return strings.Contains(name, "bubbletea/v2.Tick.func1")
+	return strings.Contains(name, "bubbletea/v2.Tick.func1") || strings.Contains(name, "cursor.(*Model).Blink.func1")
 }
 
 // nonIdleCmd runs cmd, unwrapping any tea.BatchMsg, and returns the first
@@ -46,7 +46,7 @@ func isIdleTimerCmd(cmd tea.Cmd) bool {
 // timer was the only thing batched. Sub-commands identified as the idle
 // timer are never invoked.
 func nonIdleCmd(cmd tea.Cmd) tea.Msg {
-	if cmd == nil || isIdleTimerCmd(cmd) {
+	if cmd == nil || isTimerCmd(cmd) {
 		return nil
 	}
 	msg := cmd()

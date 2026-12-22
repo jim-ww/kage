@@ -34,7 +34,7 @@ func pngServer(t *testing.T, w, h int) (*httptest.Server, *atomic.Int32) {
 // media work, which is all these tests' Updates return.
 func runBatch(t *testing.T, m Model, cmd tea.Cmd) Model {
 	t.Helper()
-	if cmd == nil {
+	if cmd == nil || isTimerCmd(cmd) {
 		return m
 	}
 	msg := cmd()

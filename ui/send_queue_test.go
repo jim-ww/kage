@@ -15,7 +15,7 @@ import (
 // command still running after a moment (a notification's timer) is left to
 // itself.
 func runCmds(cmd tea.Cmd) []tea.Msg {
-	if cmd == nil {
+	if cmd == nil || isTimerCmd(cmd) {
 		return nil
 	}
 	done := make(chan tea.Msg, 1)

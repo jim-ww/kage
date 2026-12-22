@@ -52,9 +52,9 @@ func newFocusTestModel(t *testing.T) (Model, *recordingFocusReporter) {
 // which is what the real Program loop does and what makes the deferred
 // SetFocusState closure actually fire - Update only returns commands, it
 // never runs them. The idle timer is skipped: invoking it would block on
-// notifyIdleTimeout's real 10-minute tick (see isIdleTimerCmd).
+// notifyIdleTimeout's real 10-minute tick (see isTimerCmd).
 func drainCmds(cmd tea.Cmd) {
-	if cmd == nil || isIdleTimerCmd(cmd) {
+	if cmd == nil || isTimerCmd(cmd) {
 		return
 	}
 	msg := cmd()

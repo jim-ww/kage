@@ -20,7 +20,7 @@ type fakeStoragePasswordChanger struct {
 // type T it produces, skipping the idle timer.
 func findMsg[T any](cmd tea.Cmd) (T, bool) {
 	var zero T
-	if cmd == nil || isIdleTimerCmd(cmd) {
+	if cmd == nil || isTimerCmd(cmd) {
 		return zero, false
 	}
 	msg := cmd()

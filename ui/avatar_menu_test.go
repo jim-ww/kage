@@ -206,7 +206,7 @@ func updated(t *testing.T, m Model, msg tea.Msg) Model {
 // containsAvatarPublished reports whether cmd yields an AvatarPublishedMsg,
 // looking inside a batch since Update batches its commands.
 func containsAvatarPublished(cmd tea.Cmd) bool {
-	if cmd == nil {
+	if cmd == nil || isTimerCmd(cmd) {
 		return false
 	}
 	switch msg := cmd().(type) {
