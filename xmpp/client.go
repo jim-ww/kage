@@ -162,7 +162,8 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 		roster.Versioning(),
 		csiFeature,
 	}
-	session, err := xmpp.NewSession(ctx, j.Domain(), j, streamConn{conn}, 0, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
+	sc, state := newStreamConn(conn)
+	session, err := xmpp.NewSession(ctx, j.Domain(), j, sc, state, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
 		return xmpp.StreamConfig{Features: features, TeeIn: c.sm.inTee(), TeeOut: c.sm.outTee()}
 	}))
 	if err != nil {
