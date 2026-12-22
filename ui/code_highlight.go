@@ -38,7 +38,10 @@ func highlightCode(lang, code string) (string, error) {
 	}
 
 	var buf bytes.Buffer
-	if err := formatters.TTY256.Format(&buf, style, iterator); err != nil {
+	// Truecolor, which the renderer brings down to what the terminal
+	// shows: TTY256 matches every style entry to the palette again on each
+	// call, 17x the time for a one-word span.
+	if err := formatters.TTY16m.Format(&buf, style, iterator); err != nil {
 		return "", err
 	}
 	return strings.TrimRight(buf.String(), "\n"), nil
