@@ -967,9 +967,12 @@ func (m Model) openCurrentChat() (tea.Model, tea.Cmd) {
 	if msgs := m.currentMessages(); len(msgs) > 0 {
 		m.selectedMsg = len(msgs) - 1
 	}
+	// Saving it writes state.yaml through to disk: off the UI goroutine.
+	var saveCmd tea.Cmd
 	if m.currentAccount >= 0 && m.currentAccount < len(m.accounts) {
 		if chat, ok := m.currentChat(); ok {
-			_ = m.daemon.SaveState(LastChat{AccountJID: m.accounts[m.currentAccount].Name, ChatAddress: chat.Address})
+			d, last := m.daemon, LastChat{AccountJID: m.accounts[m.currentAccount].Name, ChatAddress: chat.Address}
+			saveCmd = m.lastChatSave.send(func() { _ = d.SaveState(last) })
 		}
 	}
 	draftCmd := m.swapComposeDraft(m.currentAccount, m.currentChatIndex())
@@ -978,7 +981,7 @@ func (m Model) openCurrentChat() (tea.Model, tea.Cmd) {
 	m.refreshViewport()
 	m.viewport.GotoBottom()
 	unreadCmd := m.resetChatUnread(m.currentAccount, m.currentChatIndex())
-	return m, tea.Batch(draftCmd, unreadCmd, m.input.Focus(), jumpCmd)
+	return m, tea.Batch(draftCmd, unreadCmd, m.input.Focus(), jumpCmd, saveCmd)
 }
 
 // canEdit returns true only when selectedMsg is an "IsMe" message and isn't

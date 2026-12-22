@@ -207,6 +207,8 @@ type Model struct {
 	focused bool
 	// focusReport keeps focus reports to the daemon in order.
 	focusReport *focusReporter
+	// lastChatSave keeps saves of the chat last opened in order.
+	lastChatSave *orderedSender
 
 	// idle is set after notifyIdleTimeout without input, so a chat left on
 	// screen still gets notified. lastActivity is the last input's time;
@@ -420,6 +422,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		lastClickedMsgIdx:      -1,
 		focused:                true,
 		focusReport:            &focusReporter{},
+		lastChatSave:           &orderedSender{},
 		openChatAccountIdx:     -1,
 		loadingHistoryWindow:   make(map[int]bool),
 		pendingOpenChatAddress: openLastChatAddress,
