@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -24,6 +25,7 @@ type lastFrame struct {
 
 // View implements tea.Model.
 func (m Model) View() tea.View {
+	defer logSlowFrame("view", nil, time.Now())
 	if f := m.lastFrame; f != nil {
 		if f.reuse && f.ok {
 			f.reuse = false

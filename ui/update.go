@@ -179,6 +179,7 @@ func normalizeKey(msg tea.Msg) tea.Msg {
 
 // Update implements tea.Model.
 func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
+	defer logSlowFrame("update", msg, time.Now())
 	// Captured before the idle bookkeeping below, which mutates m.idle. The
 	// state reported to the daemon is focused && !idle, so reading "old"
 	// after that mutation made every idle transition compare equal to itself
