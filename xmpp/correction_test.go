@@ -8,14 +8,10 @@ import (
 	"time"
 )
 
-// TestReplaceIDSurvivesEncryptedMessage verifies the <replace/> element (sent
-// unencrypted alongside the OMEMO payload, same as <reply/>, see Send's
-// opts.Encrypted case) is still parsed into MessageEvent.ReplaceID for an
-// encrypted message. Previously handleStanza's msg.Encrypted != nil branch
-// never looked at msg.Replace at all, so an OMEMO edit's ReplaceID was lost
-// on the live path and got stored as a brand-new message instead of
-// correcting the original (see events.go's handleIncomingMessage).
-func TestReplaceIDSurvivesEncryptedMessage(t *testing.T) {
+// TestReplaceIDSurvivesLegacyOmemoMessage: a legacy OMEMO message's
+// <replace/> is beside the payload, not encrypted, so it's read before any
+// decryption (an empty envelope will do).
+func TestReplaceIDSurvivesLegacyOmemoMessage(t *testing.T) {
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
@@ -30,20 +26,17 @@ func TestReplaceIDSurvivesEncryptedMessage(t *testing.T) {
 	}
 	defer bob.Close()
 
-	// A real OMEMO payload isn't needed here - handleStanza's parsing of
-	// <replace/> happens before any decryption is attempted, so an empty
-	// envelope is enough to exercise the code path under test.
 	id, err := alice.Send(ctx, "bob@localhost", "", SendOptions{
-		Encrypted: &OmemoEncryptedElem{},
-		ReplaceID: "original-msg-id",
+		EncryptedV1: &OmemoEncryptedElemV1{},
+		ReplaceID:   "original-msg-id",
 	})
 	if err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 
 	me := waitForMessage(t, bob, id, 5*time.Second)
-	if me.Encrypted == nil {
-		t.Fatal("MessageEvent.Encrypted is nil, want the OMEMO envelope")
+	if me.EncryptedV1 == nil {
+		t.Fatal("MessageEvent.EncryptedV1 is nil, want the OMEMO envelope")
 	}
 	if me.ReplaceID != "original-msg-id" {
 		t.Fatalf("ReplaceID = %q, want %q", me.ReplaceID, "original-msg-id")
