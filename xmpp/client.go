@@ -162,7 +162,7 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 		roster.Versioning(),
 		csiFeature,
 	}
-	session, err := xmpp.NewSession(ctx, j.Domain(), j, conn, 0, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
+	session, err := xmpp.NewSession(ctx, j.Domain(), j, streamConn{conn}, 0, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
 		return xmpp.StreamConfig{Features: features, TeeIn: c.sm.inTee(), TeeOut: c.sm.outTee()}
 	}))
 	if err != nil {
@@ -427,15 +427,17 @@ func (c *Client) forwardEvents() {
 func (c *Client) Close() error {
 	c.closed.Store(true)
 	// Gracefully unavailable first (RFC 6121 §4.5.1): contacts and rooms
-	// get it as sent, not one the server makes up. Best-effort.
-	ctx, cancel := context.WithTimeout(context.Background(), closePresenceTimeout)
+	// get it as sent, not one the server makes up. Best-effort: a stream
+	// stuck that long is killed.
+	stuck := time.AfterFunc(closePresenceTimeout, c.Kill)
+	defer stuck.Stop()
+	ctx := context.Background()
 	if err := c.session.Send(ctx, stanza.Presence{Type: stanza.UnavailablePresence}.Wrap(nil)); err != nil {
 		slog.Debug("sending unavailable presence before closing", "jid", c.JID.String(), "err", err)
 	}
 	if c.sm != nil {
 		c.sendFinalAck(ctx)
 	}
-	cancel()
 	if err := c.session.Close(); err != nil {
 		return err
 	}

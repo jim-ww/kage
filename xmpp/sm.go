@@ -437,9 +437,7 @@ func bindFeature() xmpp.StreamFeature {
 
 // requestAck sends an <r/> (§4).
 func (c *Client) requestAck() {
-	ctx, cancel := context.WithTimeout(context.Background(), closePresenceTimeout)
-	defer cancel()
-	if err := c.session.Send(ctx, smElement("r", nil)); err != nil {
+	if err := c.session.Send(context.Background(), smElement("r", nil)); err != nil {
 		slog.Debug("requesting a stream management ack", "jid", c.JID.String(), "err", err)
 	}
 }
