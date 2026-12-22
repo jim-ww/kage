@@ -1,17 +1,4 @@
 https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Dino
-
-## Bugs
-- ~~cant accept direct file transfer after one failure "interrupted", even though, for sender appears normal, as if waiting for client to accept~~ the receiver's daemon restarted and forgot the offer; the sender now fails an unanswered offer once that device goes offline. confirm in real use
-- ~~chat list: presense popup covers open modals (from inside per-chat context menu) (and doesnt hide)~~
-- ~~chat: send/receive file chat status (progress bar) covering chat inputbox badly~~
-- ~~yes/no modal didnt accept capslocked 'Y'~~
-- ~~group invite auto-accepts invitation? the one seen came from a build without group chats; current builds ask ("Join group chat?"). close if not seen again~~
-- ~~xmpp/: about 55 Lock calls without defer. survivePanic (client.go) recovers a panic, but one between Lock and Unlock leaves the mutex held and the daemon hangs later~~ the three that ran parsing under a lock now defer; the rest only assign or index maps
-- ~~on nixos rebuild, call hangs or something. or one of clients dies. calls end 30 s after losing the connection (armRecoveryDeadline): needs which side hangs, and whose daemon restarted~~
-- in-call video resets selected quality. likely fixed: congestion control's estimate starts at 1 Mbit/s, so 2 s into video the link adapter took it for a struggling link and dropped medium/high to very low; it now waits while the estimate climbs. confirm in a real call
-- ~~groups: cannot leave~~
-- ~~non-admin participants cannot leave?~~
-
 ## Optimization
 - client takes too long to open chat? even when daemon is warm
 - optimization speed up cursor message selection in chat and for scrolling
