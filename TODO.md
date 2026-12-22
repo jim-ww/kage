@@ -3,7 +3,7 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 ## Bugs
 - cant accept direct file transfer after one failure "interrupted", even though, for sender appears normal, as if waiting for client to accept
 - ~~chat list: presense popup covers open modals (from inside per-chat context menu) (and doesnt hide)~~
-- chat: send/receive file chat status (progress bar) covering chat inputbox badly
+- ~~chat: send/receive file chat status (progress bar) covering chat inputbox badly~~
 - ~~yes/no modal didnt accept capslocked 'Y'~~
 - ~~group invite auto-accepts invitation? the one seen came from a build without group chats; current builds ask ("Join group chat?"). close if not seen again~~
 - ~~xmpp/: about 55 Lock calls without defer. survivePanic (client.go) recovers a panic, but one between Lock and Unlock leaves the mutex held and the daemon hangs later~~ the three that ran parsing under a lock now defer; the rest only assign or index maps

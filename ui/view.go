@@ -137,7 +137,14 @@ func (m Model) render() tea.View {
 		toastLines = append(toastLines, m.noticeText)
 	}
 	if len(toastLines) > 0 {
-		rendered = overlayBottomRight(rendered, m.styles.noticeToast(m.width, strings.Join(toastLines, "\n")))
+		toast := m.styles.noticeToast(m.width, strings.Join(toastLines, "\n"))
+		// Above the compose box, which a transfer would otherwise cover
+		// for as long as it runs.
+		bottom := m.height - toastMarginBottom
+		if z := m.zone.Get(zonePaneInput); !z.IsZero() {
+			bottom = z.StartY
+		}
+		rendered = overlayBottomRight(rendered, toast, bottom)
 	}
 	if popup, x, y, ok := m.renderDeviceHoverPopup(); ok {
 		rendered = overlayAt(rendered, popup, x, y)
@@ -366,13 +373,16 @@ func (m Model) renderCallBar(width int) string {
 	return m.styles.callBarLine(width, m.styles.callBarText(status+strings.Repeat(" ", gap))+btns)
 }
 
-// overlayBottomRight splices toast on top of base, anchored a small margin
-// off the bottom-right corner of the screen.
-func overlayBottomRight(base, toast string) string {
-	const marginBottom, marginRight = 2, 2
-	baseLines, toastLines := strings.Split(base, "\n"), strings.Split(toast, "\n")
+// toastMarginBottom is how many rows off the bottom of the screen a toast
+// ends when there's no compose box to end above.
+const toastMarginBottom = 2
+
+// overlayBottomRight splices toast on top of base, a small margin off its
+// right edge, its last row just above row bottom.
+func overlayBottomRight(base, toast string, bottom int) string {
+	const marginRight = 2
 	x := max(0, cells.BlockWidth(base)-cells.BlockWidth(toast)-marginRight)
-	y := max(0, len(baseLines)-len(toastLines)-marginBottom)
+	y := max(0, bottom-strings.Count(toast, "\n")-1)
 	return overlayAt(base, toast, x, y)
 }
 
