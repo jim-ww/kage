@@ -2425,12 +2425,13 @@ func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, a
 		}
 		res, err := client.FetchRoomArchive(pageCtx, room, cursor, max)
 		cancel()
-		if err != nil {
+		if err != nil && !(cursor != "" && xmpp.ArchiveIDUnknown(err)) {
 			slog.Warn("reading room archive", "jid", s.account.JID, "room", room, "after", cursor, "err", err)
 			return
 		}
-		// One the room no longer knows: start over from its latest.
-		if cursor != "" && len(res.Items) == 0 && res.Last == "" && !res.Complete {
+		// One the room no longer knows (item-not-found, or an empty page
+		// for it): start over from its latest.
+		if cursor != "" && (err != nil || len(res.Items) == 0 && res.Last == "" && !res.Complete) {
 			cursor = ""
 			continue
 		}

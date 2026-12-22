@@ -365,3 +365,45 @@ func assertContainsAll(t *testing.T, page xmpp.ArchivePage, want []string) {
 		}
 	}
 }
+
+// TestMAMSyncRecoversFromAnArchiveIDTheServerDoesntKnow checks a sync whose
+// cursor names an archive ID the server never had (an archive wiped, or the
+// account moved) still fetches what came after the cursor's time: the
+// server answers item-not-found (XEP-0313 §5.1.2), and the sync goes on
+// from the cursor's time instead of stopping.
+func TestMAMSyncRecoversFromAnArchiveIDTheServerDoesntKnow(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
+	tlsConfig := devtestTLSConfig(t)
+	ctx := context.Background()
+
+	sess, _ := newBackfillSession(t, "alice-unknown-cursor.db", aliceAcc, bobAcc)
+	alice := dialLive(t, ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
+	sess.client.Store(alice)
+	bob := dialLive(t, ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
+
+	before := time.Now().Add(-time.Minute)
+	prefix := backfillPrefix("unknown-cursor")
+	missed := []string{prefix + "after the cursor's time", prefix + "and another"}
+	sendAll(t, ctx, bob, aliceAcc.jid, missed)
+
+	if err := sess.db.UpsertMamSyncCursor(ctx, storage.UpsertMamSyncCursorParams{
+		AccountJid: aliceAcc.jid,
+		RosterJid:  bobAcc.jid,
+		ArchiveID:  "an-id-this-server-never-had",
+		LastSentAt: before.Unix(),
+	}); err != nil {
+		t.Fatalf("storing the cursor: %v", err)
+	}
+	syncArchive(ctx, nil, 0, sess)
+
+	stored := map[string]bool{}
+	for _, r := range storedBodies(t, ctx, sess, bobAcc.jid, prefix) {
+		stored[r.Body.String] = true
+	}
+	for _, want := range missed {
+		if !stored[want] {
+			t.Errorf("%q not fetched after a cursor the server doesn't know", want)
+		}
+	}
+}

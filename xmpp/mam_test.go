@@ -220,3 +220,18 @@ func TestDecodeMAMFinStable(t *testing.T) {
 		}
 	}
 }
+
+// TestMAMErrorReply: an archive query's error reply is its error, not an
+// empty page - item-not-found, for an archive ID the server doesn't know
+// (XEP-0313 §5.1.2), told apart by ArchiveIDUnknown.
+func TestMAMErrorReply(t *testing.T) {
+	raw := `<iq xmlns="jabber:client" type="error" id="q4"><error type="cancel"><item-not-found xmlns="urn:ietf:params:xml:ns:xmpp-stanzas"/></error></iq>`
+	_, err := decodeMAMFin(xml.NewDecoder(strings.NewReader(raw)))
+	if !ArchiveIDUnknown(err) {
+		t.Fatalf("item-not-found reply: %v", err)
+	}
+	raw = `<iq xmlns="jabber:client" type="error" id="q5"><error type="cancel"><feature-not-implemented xmlns="urn:ietf:params:xml:ns:xmpp-stanzas"/></error></iq>`
+	if _, err := decodeMAMFin(xml.NewDecoder(strings.NewReader(raw))); err == nil || ArchiveIDUnknown(err) {
+		t.Fatalf("feature-not-implemented reply: %v", err)
+	}
+}

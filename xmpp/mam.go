@@ -371,11 +371,23 @@ drain:
 	return page, nil
 }
 
+// ArchiveIDUnknown reports whether err, from fetching an archive page, is
+// the server's answer that it doesn't know the archive ID the page was to
+// start after (XEP-0313 §5.1.2).
+func ArchiveIDUnknown(err error) bool {
+	var se stanza.Error
+	return errors.As(err, &se) && se.Condition == stanza.ItemNotFound
+}
+
 // decodeMAMFin reads a MAM response's <fin/>: whether it's complete, and the
-// RSM <last>. r is the whole <iq>, so the <fin> is nested in it.
+// RSM <last>. r is the whole <iq>, so the <fin> is nested in it. An error
+// reply is its stanza.Error: item-not-found for an archive ID the server
+// doesn't know (XEP-0313 §5.1.2).
 func decodeMAMFin(r xml.TokenReader) (ArchivePage, error) {
 	var resp struct {
-		Fin struct {
+		Type stanza.IQType `xml:"type,attr"`
+		Err  *stanzaError  `xml:"error"`
+		Fin  struct {
 			Complete bool   `xml:"complete,attr"`
 			Stable   string `xml:"stable,attr"`
 			Last     string `xml:"http://jabber.org/protocol/rsm set>last"`
@@ -383,6 +395,12 @@ func decodeMAMFin(r xml.TokenReader) (ArchivePage, error) {
 	}
 	if err := xml.NewTokenDecoder(r).Decode(&resp); err != nil {
 		return ArchivePage{}, fmt.Errorf("decoding mam fin: %w", err)
+	}
+	if resp.Type == stanza.ErrorIQ {
+		if resp.Err == nil {
+			return ArchivePage{}, stanza.Error{Type: stanza.Cancel, Condition: stanza.UndefinedCondition}
+		}
+		return ArchivePage{}, resp.Err.Error
 	}
 	unstable := resp.Fin.Stable == "false" || resp.Fin.Stable == "0"
 	return ArchivePage{Complete: resp.Fin.Complete, Unstable: unstable, Last: resp.Fin.Last}, nil

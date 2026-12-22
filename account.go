@@ -1594,12 +1594,13 @@ func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int,
 		res, err := client.FetchArchive(pageCtx, peerJID, cursor.archiveID, pageSize)
 		cancel()
 		slog.Debug("mam page fetched", "jid", s.account.JID, "peer", peerJID, "page", page, "elapsed", time.Since(pageStart), "after", prev.archiveID, "items", len(res.Items), "last", res.Last, "complete", res.Complete, "err", err)
-		if err != nil {
+		if err != nil && !(cursor.archiveID != "" && xmpp.ArchiveIDUnknown(err)) {
 			break // no MAM here
 		}
-		if len(res.Items) == 0 && res.Last == "" {
-			// A server can stop resolving an old cursor id and answer with
-			// an empty page; retry from its time instead.
+		if err != nil || (len(res.Items) == 0 && res.Last == "") {
+			// The server no longer knows the cursor's id (item-not-found,
+			// XEP-0313 §5.1.2), or answers an empty page for it as some
+			// do; retry from its time instead.
 			if cursor.archiveID == "" {
 				break
 			}
