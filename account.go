@@ -673,6 +673,9 @@ func (s *accountSession) onlineResources(bareJID string) []string {
 // connectAndSuperviseAccount reports an account's stored chats first, then
 // connects, backfills through MAM (XEP-0313) and supervises the connection.
 func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter, idx int, acct config.Account, queries *storage.Queries, k *storeKeys) {
+	// Only here, once per daemon: listAccounts builds this again for every
+	// TUI attaching, when transfers may well be under way.
+	interruptFileTransfers(ctx, queries, acct.JID)
 	slog.Debug("connectAccountLocal starting", "jid", acct.JID)
 	start := time.Now()
 	sess, uiAcct, err := connectAccountLocal(ctx, acct, queries, k)
@@ -778,10 +781,6 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 		keys:       k,
 		omemoReady: make(chan struct{}),
 	}
-	if err := queries.InterruptFileTransfers(ctx, acct.JID); err != nil {
-		slog.Warn("marking unfinished file transfers", "jid", acct.JID, "err", err)
-	}
-
 	rows, err := queries.ListRoster(ctx, acct.JID)
 	if err != nil {
 		return nil, ui.Account{}, fmt.Errorf("account %s: loading local roster: %w", acct.JID, err)
@@ -1042,6 +1041,14 @@ func resyncPeerDeviceLists(ctx context.Context, s *accountSession, roster map[st
 				slog.Debug("resynced omemo-v1 device list on connect", "peer", peerJID, "jid", s.account.JID)
 			}
 		}
+	}
+}
+
+// interruptFileTransfers marks the transfers a daemon that stopped left
+// unfinished as failed: nothing carries them on.
+func interruptFileTransfers(ctx context.Context, queries *storage.Queries, accountJID string) {
+	if err := queries.InterruptFileTransfers(ctx, accountJID); err != nil {
+		slog.Warn("marking unfinished file transfers", "jid", accountJID, "err", err)
 	}
 }
 

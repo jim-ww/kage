@@ -1,6 +1,5 @@
 https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Dino
 ## Optimization
-- client takes too long to open chat? even when daemon is warm
 - optimization speed up cursor message selection in chat and for scrolling
 - lags on big window scale
 
