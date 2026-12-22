@@ -384,6 +384,31 @@ func TestSendFileDirectDeclined(t *testing.T) {
 	f.waitState(sent, "cancelled")
 }
 
+// TestFileOfferPeerWentOffline: an offer not yet answered fails once the
+// device it's offered to goes offline, which a daemon restarting does,
+// forgetting what it was offered.
+func TestFileOfferPeerWentOffline(t *testing.T) {
+	ctx, alice, _, path, _ := directSendTest(t)
+	f := &fileOfferTest{t: t}
+	// Bob's daemon answers disco only once it's listening.
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		_, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true)
+		if err == nil {
+			break
+		}
+		if err != errNoFileDevice || time.Now().After(deadline) {
+			t.Fatal(err)
+		}
+	}
+	sent := onlyTransfer(t, alice)
+	alice.transferPeerWentOffline("bob@localhost/elsewhere")
+	alice.transferPeerWentOffline("carol@localhost")
+	time.Sleep(100 * time.Millisecond)
+	f.waitState(sent, "offered")
+	alice.transferPeerWentOffline(sent.remoteJID)
+	f.waitState(sent, "failed")
+}
+
 // TestSendFileDirectNoDevice: with no device of theirs taking files
 // directly, nothing is sent.
 func TestSendFileDirectNoDevice(t *testing.T) {

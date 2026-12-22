@@ -828,6 +828,26 @@ func (t *fileTransfer) handleJingle(ctx context.Context, ev xmpp.JingleEvent) {
 	}
 }
 
+// transferPeerWentOffline fails every offer not yet answered whose peer
+// device is fullJID (or every device of a bare JID) gone unavailable: a
+// daemon that restarted forgot what it was offered, and would never answer.
+func (s *accountSession) transferPeerWentOffline(fullJID string) {
+	s.transfers.Range(func(_, v any) bool {
+		t := v.(*fileTransfer)
+		if t.remoteJID != fullJID && bareJID(t.remoteJID) != fullJID {
+			return true
+		}
+		t.mu.Lock()
+		offered := t.state == "offered"
+		t.mu.Unlock()
+		if offered {
+			slog.Info("file transfer peer went offline", "sid", t.sid, "peer", fullJID)
+			go t.failWith(xmpp.ReasonConnectivityError, "they went offline")
+		}
+		return true
+	})
+}
+
 // failWith ends the transfer as failed for text, telling the peer cond.
 func (t *fileTransfer) failWith(cond, text string) {
 	t.mu.Lock()

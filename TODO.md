@@ -1,7 +1,7 @@
 https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Dino
 
 ## Bugs
-- cant accept direct file transfer after one failure "interrupted", even though, for sender appears normal, as if waiting for client to accept
+- ~~cant accept direct file transfer after one failure "interrupted", even though, for sender appears normal, as if waiting for client to accept~~ the receiver's daemon restarted and forgot the offer; the sender now fails an unanswered offer once that device goes offline. confirm in real use
 - ~~chat list: presense popup covers open modals (from inside per-chat context menu) (and doesnt hide)~~
 - ~~chat: send/receive file chat status (progress bar) covering chat inputbox badly~~
 - ~~yes/no modal didnt accept capslocked 'Y'~~

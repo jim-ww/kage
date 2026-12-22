@@ -1278,6 +1278,7 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 		s.setRosterPresence(from, resource, presence)
 		if !ev.Available {
 			s.peerWentOffline(ctx, ev.From)
+			s.transferPeerWentOffline(ev.From)
 		}
 		broadcast(srv, ui.PresenceMsg{
 			AccountIdx: accountIdx,
