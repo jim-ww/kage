@@ -139,10 +139,12 @@ var DefaultKeyMap = KeyMap{
 	SaveMsg:      NewBinding([]string{"ctrl+s"}, "save links/attachments"),
 	SaveMsgAs:    NewBinding([]string{"ctrl+shift+s"}, "save links/attachments as"),
 	ReactMsg:     NewBinding([]string{"ctrl+t"}, "react"),
-	ConfirmYes:   NewBinding([]string{"y"}, "yes"),
-	ConfirmNo:    NewBinding([]string{"n", "esc"}, "no"),
-	AddAccount:   NewBinding([]string{"a"}, "add account"),
-	AttachFile:   NewBinding([]string{"ctrl+f"}, "attach file"),
+	// Upper case too: a terminal without the Kitty protocol sends caps
+	// lock's y as Y, like shift+y.
+	ConfirmYes: NewBinding([]string{"y", "Y"}, "yes"),
+	ConfirmNo:  NewBinding([]string{"n", "N", "esc"}, "no"),
+	AddAccount: NewBinding([]string{"a"}, "add account"),
+	AttachFile: NewBinding([]string{"ctrl+f"}, "attach file"),
 	// Not a bare letter: the file picker's filter takes typed letters.
 	// Reused from SaveMsg's binding is fine: the file picker intercepts all
 	// input while open, so SaveMsg never sees a keypress in that state.

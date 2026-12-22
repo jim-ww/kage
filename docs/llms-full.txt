@@ -471,8 +471,8 @@ Keys are written as kage sees them: `a`, `ctrl+a`, `alt+a`, `enter`, `esc`, `tab
 
 | Keys | Does | Name |
 | --- | --- | --- |
-| `y` | answer yes to a question | `confirm_yes` |
-| `n` `esc` | answer no to a question | `confirm_no` |
+| `y` `Y` | answer yes to a question | `confirm_yes` |
+| `n` `N` `esc` | answer no to a question | `confirm_no` |
 
 # Configuration
 

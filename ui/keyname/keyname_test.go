@@ -27,6 +27,9 @@ func TestOf(t *testing.T) {
 		{"legacy ukrainian", tea.KeyPressMsg{Code: 'і', Text: "і"}, "s"},
 		{"legacy greek", tea.KeyPressMsg{Code: 'κ', Text: "κ"}, "k"},
 		{"legacy hebrew", tea.KeyPressMsg{Code: 'ח', Text: "ח"}, "j"},
+		{"kitty caps lock letter", tea.KeyPressMsg{Code: 'y', Mod: tea.ModCapsLock, Text: "Y"}, "y"},
+		{"kitty caps lock shift letter", tea.KeyPressMsg{Code: 'g', Mod: tea.ModCapsLock | tea.ModShift, Text: "g"}, "G"},
+		{"kitty caps lock cyrillic", tea.KeyPressMsg{Code: 'н', BaseCode: 'y', Mod: tea.ModCapsLock, Text: "Н"}, "y"},
 		{"special key", tea.KeyPressMsg{Code: tea.KeyEnter}, "enter"},
 	} {
 		if got := Of(tc.k); got != tc.want {

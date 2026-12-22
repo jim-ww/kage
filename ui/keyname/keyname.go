@@ -42,7 +42,7 @@ func isPunct(r rune) bool {
 // Physical is msg as the PC-101 key at the same position would have sent
 // it, and whether that differs from msg.
 func Physical(msg tea.KeyMsg) (tea.KeyPressMsg, bool) {
-	k := msg.Key()
+	k, uncapped := uncap(msg.Key())
 	base := k.BaseCode
 	if base == 0 && k.Code > unicode.MaxASCII {
 		if p, ok := lookup(k.Code); ok {
@@ -54,14 +54,14 @@ func Physical(msg tea.KeyMsg) (tea.KeyPressMsg, bool) {
 		}
 	}
 	if base == 0 || base == k.Code || base > unicode.MaxASCII || !unicode.IsPrint(base) {
-		return tea.KeyPressMsg(k), false
+		return tea.KeyPressMsg(k), uncapped
 	}
 	modified := k.Mod&^(tea.ModShift|tea.ModCapsLock|tea.ModNumLock) != 0
 	switch {
 	case k.Code > unicode.MaxASCII && k.Code <= unicode.MaxRune && unicode.IsPrint(k.Code):
 	case modified && isPunct(k.Code) && isPunct(base):
 	default:
-		return tea.KeyPressMsg(k), false
+		return tea.KeyPressMsg(k), uncapped
 	}
 	p := tea.Key{Code: base, BaseCode: base, Mod: k.Mod, IsRepeat: k.IsRepeat}
 	if k.Mod.Contains(tea.ModShift) {
@@ -79,6 +79,24 @@ func Physical(msg tea.KeyMsg) (tea.KeyPressMsg, bool) {
 		}
 	}
 	return tea.KeyPressMsg(p), true
+}
+
+// uncap is k as typed without caps lock, and whether that differs: a
+// terminal that reports caps lock (the Kitty protocol) sends caps+y as
+// Text "Y", which would otherwise read as shift+y.
+func uncap(k tea.Key) (tea.Key, bool) {
+	if !k.Mod.Contains(tea.ModCapsLock) || k.Text == "" || !unicode.IsLower(k.Code) {
+		return k, false
+	}
+	text := string(k.Code)
+	if k.Mod.Contains(tea.ModShift) {
+		text = string(unicode.ToUpper(k.Code))
+	}
+	if text == k.Text {
+		return k, false
+	}
+	k.Text = text
+	return k, true
 }
 
 // Of is msg's name as key bindings spell it ("ctrl+e", "j", "G"), by

@@ -315,8 +315,8 @@ password_cmd = "pass show xmpp/user"
 # copy_draft = ["ctrl+shift+y"] # copy the message being written
 # undo = ["ctrl+z"] # undo a change to the message being written
 # redo = ["ctrl+shift+z"] # redo it
-# confirm_yes = ["y"] # answer yes to a question
-# confirm_no = ["n", "esc"] # answer no to a question
+# confirm_yes = ["y", "Y"] # answer yes to a question
+# confirm_no = ["n", "N", "esc"] # answer no to a question
 
 
 # The colors kage draws with. By default they're the terminal's own, its
