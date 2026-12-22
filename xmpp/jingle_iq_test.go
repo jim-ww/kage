@@ -2,9 +2,16 @@ package xmpp
 
 import (
 	"bytes"
+	"context"
 	"encoding/xml"
+	"io"
+	"net"
 	"strings"
 	"testing"
+	"time"
+
+	"mellium.im/xmpp"
+	"mellium.im/xmpp/stream"
 
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/stanza"
@@ -131,5 +138,60 @@ func TestJingleGroupMarshaled(t *testing.T) {
 	}
 	if !strings.Contains(string(b), `<group xmlns="urn:xmpp:jingle:apps:grouping:0" semantics="BUNDLE"><content name="0"></content></group>`) {
 		t.Errorf("marshaled %s", b)
+	}
+}
+
+// TestJingleInitiatorAndResponderAreFullJIDs: a session-initiate names us
+// as initiator, and a session-accept as responder, by full JID (XEP-0166
+// §7.1).
+func TestJingleInitiatorAndResponderAreFullJIDs(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ours, theirs := net.Pipe()
+	defer ours.Close()
+	defer theirs.Close()
+	me := jid.MustParse("me@example.test/laptop")
+	ready := func(context.Context, *stream.Info, *stream.Info, *xmpp.Session, any) (xmpp.SessionState, io.ReadWriter, any, error) {
+		return xmpp.Ready, nil, nil, nil
+	}
+	session, err := xmpp.NewSession(ctx, me.Domain(), me, ours, xmpp.Ready, ready)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Client{JID: me.Bare(), session: session}
+
+	sent := make(chan JingleIQ, 2)
+	go func() {
+		dec := xml.NewDecoder(theirs)
+		for range 2 {
+			var iq struct {
+				Jingle JingleIQ `xml:"urn:xmpp:jingle:1 jingle"`
+			}
+			for {
+				tok, err := dec.Token()
+				if err != nil {
+					return
+				}
+				if start, ok := tok.(xml.StartElement); ok && start.Name.Local == "iq" {
+					if err := dec.DecodeElement(&iq, &start); err != nil {
+						return
+					}
+					break
+				}
+			}
+			sent <- iq.Jingle
+		}
+	}()
+	if err := c.SendSessionInitiate(ctx, "peer@example.test/phone", JingleIQ{SID: "s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-sent; got.Initiator != me.String() {
+		t.Errorf("initiator %q, want %q", got.Initiator, me)
+	}
+	if err := c.SendSessionAccept(ctx, "peer@example.test/phone", JingleIQ{SID: "s2"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-sent; got.Responder != me.String() {
+		t.Errorf("responder %q, want %q", got.Responder, me)
 	}
 }

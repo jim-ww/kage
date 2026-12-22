@@ -373,18 +373,19 @@ func (c *Client) sendJingleIQ(ctx context.Context, to string, jingle JingleIQ) e
 }
 
 // SendSessionInitiate sends a XEP-0166 session-initiate, the offer. It sets
-// Action and Initiator.
+// Action and Initiator, our full JID (§7.1).
 func (c *Client) SendSessionInitiate(ctx context.Context, to string, jingle JingleIQ) error {
 	jingle.Action = JingleActionSessionInitiate
-	jingle.Initiator = c.JID.String()
+	jingle.Initiator = c.FullJID()
 	return c.sendJingleIQ(ctx, to, jingle)
 }
 
 // SendSessionAccept sends a XEP-0166 session-accept: our answer to an
-// incoming session-initiate, naming our chosen codec and transport.
+// incoming session-initiate, naming our chosen codec and transport, and
+// us as Responder by full JID (§7.1).
 func (c *Client) SendSessionAccept(ctx context.Context, to string, jingle JingleIQ) error {
 	jingle.Action = JingleActionSessionAccept
-	jingle.Responder = c.JID.String()
+	jingle.Responder = c.FullJID()
 	return c.sendJingleIQ(ctx, to, jingle)
 }
 

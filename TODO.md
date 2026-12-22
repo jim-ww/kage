@@ -35,7 +35,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - a reply from a client that sends proper fallback markup still loses a leading quote of its own text
 - noted for later audits:
   - 0384: device list publishes don't use publish-options
-  - 0166: a session-initiate's initiator and a session-accept's responder are our bare JID, not the full one
 
 ## Features
 - auto adjust video/audio call quality on bad internet connection
