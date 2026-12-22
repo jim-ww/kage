@@ -3,9 +3,6 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - optimization speed up cursor message selection in chat and for scrolling
 - lags on big window scale
 
-## Refactor
-- update mellium lib: https://codeberg.org/mellium/xmpp/releases/tag/v0.23.0
-
 ## Release notes
 - going back to a release before attachment links and quotes were sealed at rest (1d629c8) shows them as base64: export the history with `kage export` before downgrading
 - going back to a release before storage data keys were wrapped by the password (0262d09) can't open an encrypted history: export it with `kage export` before downgrading
