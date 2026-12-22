@@ -386,9 +386,10 @@ func overlayBottomCenter(base, content string, marginBottom int) string {
 }
 
 // renderDeviceHoverPopup builds the hovered chat's online devices box, laid
-// over the frame. ok is false with nothing to show.
+// over the frame. ok is false with nothing to show, or while a menu, screen
+// or prompt is open: laid over everything, it would cover them.
 func (m Model) renderDeviceHoverPopup() (popup string, x, y int, ok bool) {
-	if m.hover == nil || m.hover.devicesID == "" || m.hover.id != m.hover.devicesID {
+	if m.modals.Open() || m.hover == nil || m.hover.devicesID == "" || m.hover.id != m.hover.devicesID {
 		return "", 0, 0, false
 	}
 	idx, isChatZone := chatIndexFromZone(m.hover.devicesID)
