@@ -17,7 +17,6 @@ import (
 	"mellium.im/sasl"
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp"
-	"mellium.im/xmpp/dial"
 	"mellium.im/xmpp/disco"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/mux"
@@ -150,7 +149,7 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 		prevSM = prev.sm
 	}
 	c.sm = newStreamMgmt(c.requestAck, prevSM)
-	conn, err := dial.Client(ctx, "tcp", j)
+	conn, err := dialStream(ctx, j, tlsConfig)
 	if err != nil {
 		return nil, fmt.Errorf("dialing %s: %w", j, err)
 	}
@@ -162,8 +161,7 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 		roster.Versioning(),
 		csiFeature,
 	}
-	sc, state := newStreamConn(conn)
-	session, err := xmpp.NewSession(ctx, j.Domain(), j, sc, state, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
+	session, err := xmpp.NewSession(ctx, j.Domain(), j, conn, 0, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
 		return xmpp.StreamConfig{Features: features, TeeIn: c.sm.inTee(), TeeOut: c.sm.outTee()}
 	}))
 	if err != nil {

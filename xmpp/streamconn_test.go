@@ -1,14 +1,17 @@
 package xmpp
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"fmt"
 	"math/big"
 	"net"
+	"slices"
 	"testing"
 	"time"
 
@@ -41,55 +44,124 @@ func TestStreamConnIgnoresAbortDeadline(t *testing.T) {
 	}
 }
 
-// TestDirectTLSStreamNegotiates: a stream on a connection dialed with direct
-// TLS (XEP-0368), where the server offers no StartTLS, gets through SASL to
-// a bound session through streamConn's wrapper.
-func TestDirectTLSStreamNegotiates(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	clientRaw, serverRaw := net.Pipe()
-	defer clientRaw.Close()
-	defer serverRaw.Close()
-
-	serverErr := make(chan error, 1)
-	go func() {
-		conn := tls.Server(serverRaw, &tls.Config{Certificates: []tls.Certificate{selfSignedCert(t)}})
-		s, err := xmpp.ReceiveSession(ctx, conn, xmpp.Secure, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
-			return xmpp.StreamConfig{Features: []xmpp.StreamFeature{
-				xmpp.SASLServer(func(*sasl.Negotiator) bool { return true }, sasl.Plain),
-				xmpp.BindResource(),
-			}}
-		}))
-		if err == nil {
-			// Keep the stream open while the client checks its state.
-			go s.Serve(nil)
+// TestStreamNegotiatesWithChannelBinding: through streamConn, a stream
+// teed like Connect's gets TLS - direct (XEP-0368) or by StartTLS - and
+// authenticates, and the TLS state its session hands SCRAM-*-PLUS binds to
+// the same channel as the server's end (RFC 9266's tls-exporter). mellium's
+// SASL server has no -PLUS to check that itself.
+func TestStreamNegotiatesWithChannelBinding(t *testing.T) {
+	for _, direct := range []bool{true, false} {
+		name := "starttls"
+		if direct {
+			name = "direct"
 		}
-		serverErr <- err
-	}()
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			clientRaw, serverRaw := net.Pipe()
+			defer clientRaw.Close()
+			defer serverRaw.Close()
 
-	cfg := &tls.Config{InsecureSkipVerify: true}
-	clientTLS := tls.Client(clientRaw, cfg)
-	conn, state := newStreamConn(clientTLS)
-	me := jid.MustParse("me@example.com")
-	s, err := xmpp.NewSession(ctx, me.Domain(), me, conn, state, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
-		return xmpp.StreamConfig{Features: []xmpp.StreamFeature{
-			xmpp.BindResource(),
-			xmpp.StartTLS(cfg),
-			xmpp.SASL("", "secret", sasl.Plain),
-		}}
-	}))
-	if err != nil {
-		t.Fatalf("negotiating over direct TLS: %v", err)
+			serverCfg := &tls.Config{Certificates: []tls.Certificate{selfSignedCert(t)}, NextProtos: []string{"xmpp-client"}}
+			serverErr := make(chan error, 1)
+			serverState := make(chan tls.ConnectionState, 1)
+			go func() {
+				var conn net.Conn = serverRaw
+				state := xmpp.SessionState(0)
+				if direct {
+					conn, state = tls.Server(serverRaw, serverCfg), xmpp.Secure
+				}
+				s, err := xmpp.ReceiveSession(ctx, conn, state, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
+					return xmpp.StreamConfig{Features: []xmpp.StreamFeature{
+						xmpp.StartTLS(serverCfg),
+						// mellium's SCRAM server never finishes: PLAIN.
+						xmpp.SASLServer(func(*sasl.Negotiator) bool { return true }, sasl.Plain),
+						xmpp.BindResource(),
+					}}
+				}))
+				if err == nil {
+					serverState <- s.ConnectionState()
+					go s.Serve(nil)
+				}
+				serverErr <- err
+			}()
+
+			clientCfg := &tls.Config{ServerName: "example.com", InsecureSkipVerify: true}
+			var conn net.Conn = streamConn{clientRaw}
+			if direct {
+				conn = tls.Client(conn, directTLSConfig(clientCfg, "example.com"))
+			}
+			var in, out bytes.Buffer
+			me := jid.MustParse("me@example.com")
+			s, err := xmpp.NewSession(ctx, me.Domain(), me, conn, 0, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
+				return xmpp.StreamConfig{
+					Features: []xmpp.StreamFeature{
+						xmpp.BindResource(),
+						xmpp.StartTLS(clientCfg),
+						xmpp.SASL("", "secret", sasl.ScramSha256Plus, sasl.ScramSha256, sasl.Plain),
+					},
+					TeeIn: &in, TeeOut: &out,
+				}
+			}))
+			if err != nil {
+				t.Fatalf("negotiating: %v", err)
+			}
+			defer s.Close()
+			if err := <-serverErr; err != nil {
+				t.Fatalf("server: %v", err)
+			}
+			if s.State()&(xmpp.Secure|xmpp.Authn|xmpp.Ready) != xmpp.Secure|xmpp.Authn|xmpp.Ready {
+				t.Errorf("session state %v, want secure, authenticated and ready", s.State())
+			}
+			const label = "EXPORTER-Channel-Binding"
+			cs := s.ConnectionState()
+			client, err := cs.ExportKeyingMaterial(label, nil, 32)
+			if err != nil {
+				t.Fatalf("client channel binding: %v", err)
+			}
+			st := <-serverState
+			server, err := st.ExportKeyingMaterial(label, nil, 32)
+			if err != nil {
+				t.Fatalf("server channel binding: %v", err)
+			}
+			if !bytes.Equal(client, server) {
+				t.Error("client and server channel binding differ")
+			}
+		})
 	}
-	defer s.Close()
-	if err := <-serverErr; err != nil {
-		t.Fatalf("server: %v", err)
+}
+
+// TestDialCandidates: direct TLS records first, then StartTLS ones; the
+// conventional ports stand in for missing records, not for a service a "."
+// record says isn't offered.
+func TestDialCandidates(t *testing.T) {
+	srv := func(port uint16) *net.SRV { return &net.SRV{Target: "xmpp.example.com", Port: port} }
+	describe := func(cs []dialCandidate) []string {
+		var out []string
+		for _, c := range cs {
+			out = append(out, fmt.Sprintf("%s:%d tls=%v", c.srv.Target, c.srv.Port, c.directTLS))
+		}
+		return out
 	}
-	if s.State()&(xmpp.Secure|xmpp.Authn|xmpp.Ready) != xmpp.Secure|xmpp.Authn|xmpp.Ready {
-		t.Errorf("session state %v, want secure, authenticated and ready", s.State())
-	}
-	if s.ConnectionState().Version == 0 {
-		t.Error("no TLS connection state for channel binding")
+	for _, tc := range []struct {
+		name                   string
+		tlsAddrs, plainAddrs   []*net.SRV
+		tlsAbsent, plainAbsent bool
+		want                   []string
+	}{
+		{"both", []*net.SRV{srv(443)}, []*net.SRV{srv(5222)}, false, false,
+			[]string{"xmpp.example.com:443 tls=true", "xmpp.example.com:5222 tls=false"}},
+		{"no records", nil, nil, false, false,
+			[]string{"example.com:5222 tls=false", "example.com:5223 tls=true"}},
+		{"direct tls not offered", nil, nil, true, false,
+			[]string{"example.com:5222 tls=false"}},
+		{"starttls only by record", nil, []*net.SRV{srv(5222)}, false, false,
+			[]string{"xmpp.example.com:5222 tls=false", "example.com:5223 tls=true"}},
+	} {
+		got := describe(dialCandidates("example.com", tc.tlsAddrs, tc.plainAddrs, tc.tlsAbsent, tc.plainAbsent))
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
 
