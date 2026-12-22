@@ -4,9 +4,7 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/tls"
-	"encoding/hex"
 	"path/filepath"
 	"testing"
 	"time"
@@ -73,32 +71,6 @@ func waitForSubs(t *testing.T, sess *accountSession, peer string, d time.Duratio
 		time.Sleep(50 * time.Millisecond)
 	}
 	return last
-}
-
-// newThrowawayAccount registers a fresh account via XEP-0077 in-band
-// registration (devtest's Prosody has allow_registration and mod_register)
-// and returns its bare JID and password.
-//
-// The shared alice/bob devtest accounts are deliberately avoided. They make
-// this test both non-deterministic and hostile to its neighbours: it
-// inherits whatever subscription state the previous run left (a run starting
-// with the two already subscribed produces no subscription request at all
-// and asserts nothing), and tearing their roster down mid-run disrupts every
-// other live test using the same pair - `go test ./...` runs packages in
-// parallel, so xmpp's own alice/bob tests are running at the same time. A
-// pair of accounts nothing else knows about removes both problems.
-func newThrowawayAccount(ctx context.Context, t *testing.T, tlsConfig *tls.Config) (jid, password string) {
-	t.Helper()
-	var b [8]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		t.Fatalf("generating throwaway account name: %v", err)
-	}
-	name := hex.EncodeToString(b[:])
-	jid, password = "kagetest-"+name+"@localhost", "pw-"+name
-	if err := xmpp.Register(ctx, jid, password, tlsConfig); err != nil {
-		t.Skipf("devtest prosody would not register %s (run setup.sh after a template change): %v", jid, err)
-	}
-	return jid, password
 }
 
 // TestSubscriptionIsReciprocatedAndRosterPushApplied is the end-to-end

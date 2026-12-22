@@ -18,7 +18,7 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - lags on big window scale
 
 ## Refactor
-- live tests share the alice/bob devtest accounts, so `go test -tags integration ./...` is flaky two ways: packages run in parallel and fight over the same roster/archive, and MAM paging tests depend on an archive that grows every run. give each test its own throwaway accounts (see newThrowawayAccount) or reset devtest/prosody/data per run
+- live tests share the alice/bob devtest accounts, so `go test -tags integration ./...` is flaky two ways: packages run in parallel and fight over the same roster/archive, and MAM paging tests depend on an archive that grows every run. give each test its own throwaway accounts (see newThrowawayAccount) or reset devtest/prosody/data per run. also, bob's offline messages pile up, so a fresh login can take >10s to see anything. done: filetransfer_live_test.go
 - update mellium lib: https://codeberg.org/mellium/xmpp/releases/tag/v0.23.0
 
 ## Release notes

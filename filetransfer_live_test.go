@@ -35,12 +35,15 @@ func newFileOfferTest(t *testing.T) *fileOfferTest {
 	t.Setenv("XDG_DOWNLOAD_DIR", dir)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
-	alice, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	tlsConfig := devtestTLSConfig(t)
+	aliceJID, alicePW := newThrowawayAccount(ctx, t, tlsConfig)
+	bobJID, bobPW := newThrowawayAccount(ctx, t, tlsConfig)
+	alice, err := xmpp.Dial(ctx, aliceJID, alicePW, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	t.Cleanup(func() { alice.Close() })
-	bob := newCallTestSession(t, ctx, "bob@localhost", "bobpw")
+	bob := newCallTestSession(t, ctx, bobJID, bobPW)
 	go listen(ctx, nil, 0, bob)
 	data := make([]byte, 20*xmpp.IBBBlockSize+77)
 	rand.Read(data)
@@ -234,12 +237,15 @@ func directSendTest(t *testing.T) (ctx context.Context, alice, bob *accountSessi
 	t.Setenv("XDG_DOWNLOAD_DIR", t.TempDir())
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
-	alice = newCallTestSession(t, ctx, "alice@localhost", "alicepw")
-	bob = newCallTestSession(t, ctx, "bob@localhost", "bobpw")
+	tlsConfig := devtestTLSConfig(t)
+	aliceJID, alicePW := newThrowawayAccount(ctx, t, tlsConfig)
+	bobJID, bobPW := newThrowawayAccount(ctx, t, tlsConfig)
+	alice = newCallTestSession(t, ctx, aliceJID, alicePW)
+	bob = newCallTestSession(t, ctx, bobJID, bobPW)
 	go listen(ctx, nil, 0, alice)
 	go listen(ctx, nil, 0, bob)
-	bobJID := bob.client.Load().FullJID()
-	alice.setRosterPresence("bob@localhost", bobJID[len("bob@localhost/"):], ui.PresenceOnline)
+	bobFull := bob.client.Load().FullJID()
+	alice.setRosterPresence(bobJID, bobFull[len(bobJID)+1:], ui.PresenceOnline)
 	data = make([]byte, 30*xmpp.IBBBlockSize+5)
 	rand.Read(data)
 	path = filepath.Join(t.TempDir(), "notes.txt")
@@ -268,14 +274,14 @@ func onlyTransfer(t *testing.T, s *accountSession) *fileTransfer {
 // sent once asked to go unencrypted.
 func TestSendFileDirect(t *testing.T) {
 	ctx, alice, bob, path, data := directSendTest(t)
-	if why, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, false); why == "" || err != nil {
+	if why, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), bob.account.JID, path, false); why == "" || err != nil {
 		t.Fatalf("encrypted without OMEMO: why %q, err %v", why, err)
 	}
 	alice.transfers.Range(func(any, any) bool {
 		t.Fatal("a transfer started though it couldn't be encrypted")
 		return false
 	})
-	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true); err != nil {
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), bob.account.JID, path, true); err != nil {
 		t.Fatal(err)
 	}
 	sent := onlyTransfer(t, alice)
@@ -337,7 +343,7 @@ func TestSendFileDirectFallsBack(t *testing.T) {
 	timeout := p2pConnectTimeout
 	p2pConnectTimeout = time.Millisecond
 	t.Cleanup(func() { p2pConnectTimeout = timeout })
-	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true); err != nil {
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), bob.account.JID, path, true); err != nil {
 		t.Fatal(err)
 	}
 	sent := onlyTransfer(t, alice)
@@ -363,7 +369,7 @@ func TestSendFileDirectFallsBack(t *testing.T) {
 func TestSendFileDirectDeclined(t *testing.T) {
 	ctx, alice, bob, path, _ := directSendTest(t)
 	f := &fileOfferTest{t: t}
-	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true); err != nil {
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), bob.account.JID, path, true); err != nil {
 		t.Fatal(err)
 	}
 	sent := onlyTransfer(t, alice)
@@ -372,7 +378,7 @@ func TestSendFileDirectDeclined(t *testing.T) {
 	}
 	f.waitState(sent, "declined")
 
-	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true); err != nil {
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), bob.account.JID, path, true); err != nil {
 		t.Fatal(err)
 	}
 	sent = onlyTransfer(t, alice)
@@ -388,20 +394,13 @@ func TestSendFileDirectDeclined(t *testing.T) {
 // device it's offered to goes offline, which a daemon restarting does,
 // forgetting what it was offered.
 func TestFileOfferPeerWentOffline(t *testing.T) {
-	ctx, alice, _, path, _ := directSendTest(t)
+	ctx, alice, bob, path, _ := directSendTest(t)
 	f := &fileOfferTest{t: t}
-	// Bob's daemon answers disco only once it's listening.
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
-		_, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true)
-		if err == nil {
-			break
-		}
-		if err != errNoFileDevice || time.Now().After(deadline) {
-			t.Fatal(err)
-		}
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), bob.account.JID, path, true); err != nil {
+		t.Fatal(err)
 	}
 	sent := onlyTransfer(t, alice)
-	alice.transferPeerWentOffline("bob@localhost/elsewhere")
+	alice.transferPeerWentOffline(bob.account.JID + "/elsewhere")
 	alice.transferPeerWentOffline("carol@localhost")
 	time.Sleep(100 * time.Millisecond)
 	f.waitState(sent, "offered")
@@ -412,14 +411,14 @@ func TestFileOfferPeerWentOffline(t *testing.T) {
 // TestSendFileDirectNoDevice: with no device of theirs taking files
 // directly, nothing is sent.
 func TestSendFileDirectNoDevice(t *testing.T) {
-	ctx, alice, _, path, _ := directSendTest(t)
-	alice.setRosterPresence("bob@localhost", "nowhere", ui.PresenceOnline)
+	ctx, alice, bob, path, _ := directSendTest(t)
+	alice.setRosterPresence(bob.account.JID, "nowhere", ui.PresenceOnline)
 	alice.mutateRoster(func(entries map[string]rosterEntry) {
-		e := entries["bob@localhost"]
+		e := entries[bob.account.JID]
 		e.Resources = nil
-		entries["bob@localhost"] = e
+		entries[bob.account.JID] = e
 	})
-	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, true); err != errNoFileDevice {
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), bob.account.JID, path, true); err != errNoFileDevice {
 		t.Errorf("err = %v, want %v", err, errNoFileDevice)
 	}
 }
@@ -433,7 +432,7 @@ func TestReceiveFileKeyUnreadable(t *testing.T) {
 		FileTransfer: &xmpp.FileTransferDescription{File: xmpp.JingleFile{Name: "a.bin", Size: int64(len(f.data))}},
 		IBB:          &xmpp.IBBTransport{BlockSize: xmpp.IBBBlockSize, SID: "ibb-1"},
 		Security: xmpp.NewOmemoSecurity("f", xmpp.EncodeOmemoMessageV1(&omemolib.EncryptedMessage{
-			Sender: omemolib.Device{JID: "alice@localhost", ID: 1},
+			Sender: omemolib.Device{JID: f.alice.JID.Bare().String(), ID: 1},
 			Keys:   []omemolib.RecipientKey{{Device: 12345, Data: []byte("not a key")}},
 			IV:     make([]byte, 12),
 		})),
@@ -458,7 +457,7 @@ func TestSendFileDirectEncrypted(t *testing.T) {
 	if alice.omemoV1() == nil || bob.omemoV1() == nil {
 		t.Fatal("no legacy OMEMO")
 	}
-	if why, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), "bob@localhost", path, false); why != "" || err != nil {
+	if why, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), bob.account.JID, path, false); why != "" || err != nil {
 		t.Fatalf("not sent encrypted: why %q, err %v", why, err)
 	}
 	sent := onlyTransfer(t, alice)
