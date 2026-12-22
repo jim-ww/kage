@@ -117,6 +117,9 @@ func runDaemonProcess(cfgPath string, debug bool, debugXML bool) error {
 	if err != nil {
 		return err
 	}
+	// Like the TUI: started by `kage daemon start` (a systemd unit, say),
+	// no --debug was passed on.
+	debug = debug || os.Getenv("KAGE_DEBUG") != "" || cfg.Debug
 	setupLog(debug)
 	setupXMLLog(debugXML)
 	if cfg.HistoryPageSize > 0 {
