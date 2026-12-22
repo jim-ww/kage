@@ -22,11 +22,14 @@ func Open(path string) (*sql.DB, *Queries, error) {
 	// pooled connection database/sql opens, not just the first — WAL lets
 	// readers proceed alongside a writer instead of erroring immediately, and
 	// busy_timeout makes a genuine writer/writer conflict retry for a while
-	// instead of failing fast with SQLITE_BUSY. SetMaxOpenConns(1) on top
+	// instead of failing fast with SQLITE_BUSY. synchronous NORMAL, what WAL
+	// is meant to run with, syncs to disk at checkpoints rather than every
+	// commit: never corrupting, at worst losing the last commits to a power
+	// cut, which the server's archive has anyway. SetMaxOpenConns(1) on top
 	// serializes all access through one connection, which for a small local
 	// desktop database is simpler and cheaper than tuning around real
 	// concurrent writers.
-	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, nil, fmt.Errorf("opening %s: %w", path, err)
 	}
