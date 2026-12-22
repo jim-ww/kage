@@ -2297,7 +2297,7 @@ func roomSettings(fields []xmpp.FormField) []ui.RoomSetting {
 		if !ok || f.Var == "" || f.Var == "FORM_TYPE" {
 			continue
 		}
-		setting := ui.RoomSetting{Var: f.Var, Kind: kind, Label: f.Label, Value: f.Value()}
+		setting := ui.RoomSetting{Var: f.Var, Kind: kind, Label: f.Label, Value: f.Value(), Desc: strings.TrimSpace(f.Desc), Required: f.Required != nil}
 		if kind == "bool" {
 			setting.Value = "0"
 			if v := f.Value(); v == "1" || v == "true" {

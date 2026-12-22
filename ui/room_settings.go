@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/jim-ww/kage/ui/modal"
@@ -63,10 +65,14 @@ func (m *Model) openRoomSettings(accountIdx int, room string, settings []RoomSet
 	}
 	var shown []RoomSetting
 	var fields []modal.Field
+	var descs []string
 	for _, s := range settings {
 		label, ok := labels[s.Var]
 		if !ok {
 			continue
+		}
+		if s.Required && s.Kind != "bool" && s.Kind != "choice" {
+			label += " (required)"
 		}
 		field := m.settingField(s, label)
 		if field == nil {
@@ -74,6 +80,7 @@ func (m *Model) openRoomSettings(accountIdx int, room string, settings []RoomSet
 		}
 		shown = append(shown, s)
 		fields = append(fields, field)
+		descs = append(descs, s.Desc)
 	}
 	if len(fields) == 0 {
 		return m.showNotification("the room offers no settings kage knows")
@@ -83,6 +90,7 @@ func (m *Model) openRoomSettings(accountIdx int, room string, settings []RoomSet
 		name = chat.Name
 	}
 	form := m.newForm("Members only, with addresses visible to anyone, makes it a private room: its messages are encrypted.", "save", fields...)
+	form.Descs = descs
 	_, protectable := byVar[passwordProtectedVar]
 	daemon := m.daemon
 	return m.openModal(&modal.Modal[*Model]{
@@ -90,6 +98,10 @@ func (m *Model) openRoomSettings(accountIdx int, room string, settings []RoomSet
 		Title: name + " · Settings",
 		Body:  form,
 		OnAct: func(m *Model, v any) tea.Cmd {
+			if i := missingRoomSetting(shown, v.([]string)); i >= 0 {
+				form.SetError(labels[shown[i].Var] + " can't be empty")
+				return nil
+			}
 			changed := changedRoomSettings(shown, v.([]string))
 			if secret, ok := changed["muc#roomconfig_roomsecret"]; ok && protectable {
 				changed[passwordProtectedVar] = boolSetting(secret != "")
@@ -125,6 +137,17 @@ func (m *Model) settingField(s RoomSetting, label string) modal.Field {
 		return m.newChoice(label, s.Value, options...)
 	}
 	return nil
+}
+
+// missingRoomSetting is the index of the first required text setting
+// values leaves empty, or -1. A toggle or a choice always has a value.
+func missingRoomSetting(settings []RoomSetting, values []string) int {
+	for i, s := range settings {
+		if s.Required && (s.Kind == "text" || s.Kind == "secret") && strings.TrimSpace(values[i]) == "" {
+			return i
+		}
+	}
+	return -1
 }
 
 // changedRoomSettings is what values, the form's for settings, change, by

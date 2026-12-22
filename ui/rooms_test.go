@@ -10,6 +10,7 @@ import (
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jim-ww/kage/ui/modal"
 )
@@ -624,6 +625,42 @@ func TestRoomSettings(t *testing.T) {
 	}
 	if m.modals.Find(roomSettingsModalID) != nil {
 		t.Error("settings screen still open after saving")
+	}
+}
+
+// TestRoomSettingsDescAndRequired: the focused setting's description from
+// the room shows under it, a required one says so in its label, and saving
+// with it empty is refused (XEP-0004 §3.2).
+func TestRoomSettingsDescAndRequired(t *testing.T) {
+	d := &fakeRoomDaemon{settings: []RoomSetting{
+		{Var: "muc#roomconfig_roomname", Kind: "text", Value: "Tea", Desc: "Shown in the room list", Required: true},
+		{Var: "muc#roomconfig_membersonly", Kind: "bool", Value: "0", Desc: "Only members may join"},
+	}}
+	m := roomModel(t, d)
+	m.updateChatEverywhere(0, testRoomAddr, func(c *Chat) { c.Occupants = []Occupant{{Nick: "me", Affiliation: "owner", Role: "moderator"}} })
+	m = press(t, m, letter('m'))
+	m = pressAndDeliver(t, m, letter('t'))
+	md := m.modals.Find(roomSettingsModalID)
+	if md == nil {
+		t.Fatal("settings screen not open")
+	}
+	form := md.Body.(*modal.Form)
+	view := ansi.Strip(form.View())
+	if !strings.Contains(view, "Name (required)") || !strings.Contains(view, "Shown in the room list") || strings.Contains(view, "Only members may join") {
+		t.Fatalf("form with the name focused:\n%s", view)
+	}
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	if view := ansi.Strip(form.View()); strings.Contains(view, "Shown in the room list") || !strings.Contains(view, "Only members may join") {
+		t.Fatalf("form with members only focused:\n%s", view)
+	}
+
+	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
+	for range 3 {
+		m = press(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
+	}
+	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if len(d.saved) != 0 || !strings.Contains(form.Err(), "Name") {
+		t.Fatalf("saved %v with the name empty, error %q", d.saved, form.Err())
 	}
 }
 

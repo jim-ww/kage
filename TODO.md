@@ -17,7 +17,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - Mobile: Advanced ✓ (push, XEP-0357, is only required "on platforms that disallow long-lasting background connections" (footnote 63), and desktops don't)
   - Web: none. Core and Advanced need the same two things: a WebSocket (RFC 7395) or BOSH (XEP-0206) connection, and finding it with XEP-0156
 - 0004 not done:
-  - a room setting's <desc/> and <required/> aren't shown
   - forms sent in messages (e.g. by bots) aren't shown
 - 0077 not done:
   - a server asking more than a username and a password (email, CAPTCHA) can't be registered with; its instructions and URL are only shown in the error

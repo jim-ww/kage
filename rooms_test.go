@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -819,12 +820,13 @@ func TestRoomSettingsFieldTypes(t *testing.T) {
 		{Var: "future", Type: "text-fancy", Values: []string{"b"}},
 		{Var: "admins", Type: "jid-multi"},
 		{Var: "on", Type: "boolean", Values: []string{"true"}},
+		{Var: "name", Type: "text-single", Desc: " Shown to everyone\n", Required: &struct{}{}},
 	}
 	var got []string
 	for _, s := range roomSettings(fields) {
-		got = append(got, s.Var+"="+s.Kind+":"+s.Value)
+		got = append(got, fmt.Sprintf("%s=%s:%s %q %v", s.Var, s.Kind, s.Value, s.Desc, s.Required))
 	}
-	want := []string{"untyped=text:a", "future=text:b", "on=bool:1"}
+	want := []string{`untyped=text:a "" false`, `future=text:b "" false`, `on=bool:1 "" false`, `name=text: "Shown to everyone" true`}
 	if !slices.Equal(got, want) {
 		t.Errorf("roomSettings = %v, want %v", got, want)
 	}

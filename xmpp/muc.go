@@ -634,6 +634,10 @@ type FormField struct {
 	Var   string `xml:"var,attr"`
 	Type  string `xml:"type,attr"`
 	Label string `xml:"label,attr"`
+	// Desc says what the field is for (XEP-0004 §3.2).
+	Desc string `xml:"jabber:x:data desc"`
+	// Required is set when the form isn't valid without it.
+	Required *struct{} `xml:"jabber:x:data required"`
 	// Values are its values: one, except for a -multi field.
 	Values  []string     `xml:"jabber:x:data value"`
 	Options []FormOption `xml:"jabber:x:data option"`

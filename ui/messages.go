@@ -139,6 +139,10 @@ type OccupantModeratedMsg struct {
 type RoomSetting struct {
 	Var, Kind, Label, Value string
 	Options                 []RoomSettingOption
+	// Desc is the room's word on what the setting does; Required, that
+	// it can't be left empty (XEP-0004 §3.2).
+	Desc     string
+	Required bool
 }
 
 // RoomSettingOption is one of a choice setting's options.

@@ -22,7 +22,10 @@ type Form struct {
 	Fields []Field
 	// SubmitLabel names what enter does in the hint row ("ok" if empty).
 	SubmitLabel string
-	Styles      FormStyles
+	// Descs say what each field is for, shown under the focused one; ""
+	// or missing for none.
+	Descs  []string
+	Styles FormStyles
 
 	hidden []bool
 	focus  int
@@ -33,9 +36,11 @@ type Form struct {
 	id     string
 }
 
-// FormStyles style a Form's note and its error and status lines.
+// FormStyles style a Form's note, its fields' descriptions and its error
+// and status lines.
 type FormStyles struct {
 	Note   lipgloss.Style
+	Desc   lipgloss.Style
 	Error  lipgloss.Style
 	Status lipgloss.Style
 }
@@ -47,6 +52,7 @@ func NewForm(note string, fields ...Field) *Form {
 		Fields: fields,
 		Styles: FormStyles{
 			Note:   lipgloss.NewStyle().Faint(true),
+			Desc:   lipgloss.NewStyle().Faint(true),
 			Error:  lipgloss.NewStyle().Bold(true),
 			Status: lipgloss.NewStyle().Italic(true),
 		},
@@ -183,6 +189,11 @@ func (f *Form) View() string {
 			field = f.zone.Mark(f.fieldID(i), field)
 		}
 		lines = append(lines, field)
+		if i == f.focus {
+			if desc := f.desc(i); desc != "" {
+				lines = append(lines, f.Styles.Desc.Render(desc))
+			}
+		}
 	}
 	switch {
 	case f.status != "":
@@ -191,6 +202,17 @@ func (f *Form) View() string {
 		lines = append(lines, "", f.Styles.Error.Render(f.err))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// desc is field i's description, wrapped to the form's width.
+func (f *Form) desc(i int) string {
+	if i >= len(f.Descs) || f.Descs[i] == "" {
+		return ""
+	}
+	if f.width > 0 {
+		return lipgloss.NewStyle().Width(f.width).Render(f.Descs[i])
+	}
+	return f.Descs[i]
 }
 
 func (f *Form) SetSize(width, height int) {
