@@ -964,6 +964,7 @@ func (m Model) openCurrentChat() (tea.Model, tea.Cmd) {
 		m.accounts[m.currentAccount].HistoryNewer[chatIdx] {
 		jumpCmd = m.jumpToLatestMessage()
 	}
+	oldSel := m.selectedMsg
 	if msgs := m.currentMessages(); len(msgs) > 0 {
 		m.selectedMsg = len(msgs) - 1
 	}
@@ -978,7 +979,7 @@ func (m Model) openCurrentChat() (tea.Model, tea.Cmd) {
 	draftCmd := m.swapComposeDraft(m.currentAccount, m.currentChatIndex())
 	m.updateSizes()
 	// After updateSizes: the draft changes the viewport's height.
-	m.refreshViewport()
+	m.refreshViewportFor(oldSel)
 	m.viewport.GotoBottom()
 	unreadCmd := m.resetChatUnread(m.currentAccount, m.currentChatIndex())
 	return m, tea.Batch(draftCmd, unreadCmd, m.input.Focus(), jumpCmd, saveCmd)

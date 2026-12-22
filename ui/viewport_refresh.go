@@ -8,6 +8,7 @@ func (m *Model) refreshViewport() {
 	// refreshViewportSelection splice single rows into m.viewportLines), so
 	// this is the one place the per-row render cache has to be dropped.
 	clear(m.rowCache().rows)
+	m.renderedFor = viewportStamp{}
 	if m.currentChatIndex() < 0 {
 		m.msgOffsets = nil
 		m.viewportLines = nil
@@ -28,6 +29,47 @@ func (m *Model) refreshViewport() {
 	m.msgOffsets = offsets
 	m.viewportLines = strings.Split(content, "\n")
 	m.viewport.SetContentLines(m.viewportLines)
+	m.renderedFor = m.viewportStamp()
+}
+
+// viewportStamp identifies what a full refreshViewport rendered: the chat,
+// its width and the window of messages loaded. Every change to a shown
+// message goes through refreshViewport (or splices a row, see
+// refreshViewportSelection), so lines rendered under a stamp still equal
+// are current.
+type viewportStamp struct {
+	accountIdx  int
+	address     string
+	width       int
+	count       int
+	first, last msgRef
+}
+
+func (m *Model) viewportStamp() viewportStamp {
+	chat, ok := m.currentChat()
+	if !ok {
+		return viewportStamp{}
+	}
+	msgs := m.currentMessages()
+	st := viewportStamp{accountIdx: m.currentAccount, address: chat.Address, width: m.messageAreaWidth(), count: len(msgs)}
+	if len(msgs) > 0 {
+		st.first, st.last = refMessage(msgs[0]), refMessage(msgs[len(msgs)-1])
+	}
+	return st
+}
+
+// refreshViewportFor brings the viewport to the current chat with oldSel
+// the selection it was rendered with: only the selected rows when it
+// already shows this chat as it is (the chat list's cursor settling on it
+// rendered it), else in full.
+func (m *Model) refreshViewportFor(oldSel int) {
+	if st := m.viewportStamp(); st.address == "" || st != m.renderedFor {
+		m.refreshViewport()
+		return
+	}
+	if oldSel != m.selectedMsg {
+		m.refreshViewportSelection(oldSel, m.selectedMsg)
+	}
 }
 
 // refreshViewportKeepBottom is refreshViewport for content that grew on its

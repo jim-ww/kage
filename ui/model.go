@@ -117,6 +117,9 @@ type Model struct {
 	// msgRowCache memoizes individual rendered message rows — see
 	// msgRowCacheState's doc comment.
 	msgRowCache *msgRowCacheState
+	// renderedFor is what the viewport's lines were last fully rendered
+	// for; see viewportStamp.
+	renderedFor viewportStamp
 	// chatListViewCache memoizes the chat list's body, see chatListBody.
 	chatListViewCache *chatListCacheEntry
 
