@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"mellium.im/xmlstream"
-	"mellium.im/xmpp"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/pubsub"
 	"mellium.im/xmpp/stanza"
@@ -448,8 +447,6 @@ func (t omemoTransport) FetchBundle(ctx context.Context, dev omemolib.Device) (o
 func (t omemoTransport) PublishBundle(ctx context.Context, bundle omemolib.Bundle) error {
 	return t.c.PublishOmemoBundle(ctx, bundle)
 }
-
-var _ = xmpp.Session{} // keep mellium.im/xmpp import used if the above ever trims down
 
 // DeleteOmemoBundle retracts deviceID's bundle from our bundles node (and
 // deletes the node kage used to publish it to) — used when an OMEMO device

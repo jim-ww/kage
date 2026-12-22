@@ -317,10 +317,6 @@ func (c *Client) FetchOpenPGPKey(ctx context.Context, peerJID, fingerprint strin
 	return data, nil
 }
 
-// pubsubOwnerNS is the XEP-0060 owner-use-case namespace, which mellium's
-// pubsub package doesn't cover (it exposes item retract, not node delete).
-const pubsubOwnerNS = "http://jabber.org/protocol/pubsub#owner"
-
 // deleteNode deletes one of our own PEP nodes outright (XEP-0060 §8.4),
 // rather than just retracting its current item: a node left behind empty
 // still answers disco and still shows up as a published-but-contentless
@@ -339,6 +335,6 @@ func (c *Client) deleteNode(ctx context.Context, node string) error {
 				Attr: []xml.Attr{{Name: xml.Name{Local: "node"}, Value: node}},
 			},
 		),
-		xml.StartElement{Name: xml.Name{Space: pubsubOwnerNS, Local: "pubsub"}},
+		xml.StartElement{Name: xml.Name{Space: pubsub.NSOwner, Local: "pubsub"}},
 	), stanza.IQ{Type: stanza.SetIQ}, nil)
 }
