@@ -31,15 +31,7 @@ func Open(path string) (*sql.DB, *Queries, error) {
 		return nil, nil, fmt.Errorf("opening %s: %w", path, err)
 	}
 	db.SetMaxOpenConns(1)
-	if err := renameColumns(context.Background(), db); err != nil {
-		db.Close()
-		return nil, nil, err
-	}
-	if _, err := db.ExecContext(context.Background(), schema); err != nil {
-		db.Close()
-		return nil, nil, fmt.Errorf("applying schema: %w", err)
-	}
-	if err := addColumns(context.Background(), db); err != nil {
+	if err := migrate(context.Background(), db); err != nil {
 		db.Close()
 		return nil, nil, err
 	}
@@ -57,14 +49,32 @@ var renamedColumns = []struct{ table, from, to string }{
 	{"chatDraft", "encrypted", "keyGen"},
 }
 
-// renameColumns renames, in one transaction, each column of renamedColumns
-// that its table still has under the old name.
-func renameColumns(ctx context.Context, db *sql.DB) error {
+// migrate brings the database up to schema.sql in one transaction: on a
+// new database, one write to disk rather than one per table and index.
+func migrate(ctx context.Context, db *sql.DB) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("renaming columns: %w", err)
+		return fmt.Errorf("migrating: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op once Commit has succeeded
+	if err := renameColumns(ctx, tx); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, schema); err != nil {
+		return fmt.Errorf("applying schema: %w", err)
+	}
+	if err := addColumns(ctx, tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("migrating: %w", err)
+	}
+	return nil
+}
+
+// renameColumns renames each column of renamedColumns that its table still
+// has under the old name.
+func renameColumns(ctx context.Context, tx *sql.Tx) error {
 	for _, c := range renamedColumns {
 		var old int
 		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM pragma_table_info(?) WHERE name = ?", c.table, c.from).Scan(&old); err != nil {
@@ -76,9 +86,6 @@ func renameColumns(ctx context.Context, db *sql.DB) error {
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s RENAME COLUMN %s TO %s", c.table, c.from, c.to)); err != nil {
 			return fmt.Errorf("renaming %s.%s to %s: %w", c.table, c.from, c.to, err)
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("renaming columns: %w", err)
 	}
 	return nil
 }
@@ -111,9 +118,9 @@ var addedColumns = []struct{ table, column, decl string }{
 	{"omemoSession", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
 }
 
-func addColumns(ctx context.Context, db *sql.DB) error {
+func addColumns(ctx context.Context, tx *sql.Tx) error {
 	for _, c := range addedColumns {
-		_, err := db.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", c.table, c.column, c.decl))
+		_, err := tx.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", c.table, c.column, c.decl))
 		if err != nil && !strings.Contains(err.Error(), "duplicate column name") {
 			return fmt.Errorf("adding %s.%s: %w", c.table, c.column, err)
 		}
