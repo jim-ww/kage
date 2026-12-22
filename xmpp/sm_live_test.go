@@ -15,19 +15,21 @@ import (
 // TestStreamMgmtAgainstProsody: a message alice sends is acknowledged by the
 // server, and bob, who got it, has it counted as handled.
 func TestStreamMgmtAgainstProsody(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	ctx := context.Background()
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	defer alice.Close()
-	bob, err := Dial(ctx, "bob@localhost", "bobpw", devtestTLSConfig(t))
+	bob, err := Dial(ctx, bobAcc.jid, bobAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
 	defer bob.Close()
 
-	id, err := alice.Send(ctx, "bob@localhost", "acknowledge this", SendOptions{})
+	id, err := alice.Send(ctx, bobAcc.jid, "acknowledge this", SendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,12 +57,14 @@ func TestStreamMgmtAgainstProsody(t *testing.T) {
 // stream is resumed on the same address, and a message sent to her while it
 // was down arrives on it.
 func TestStreamResumptionAgainstProsody(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	ctx := context.Background()
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
-	bob, err := Dial(ctx, "bob@localhost", "bobpw", devtestTLSConfig(t))
+	bob, err := Dial(ctx, bobAcc.jid, bobAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
@@ -86,7 +90,7 @@ func TestStreamResumptionAgainstProsody(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resumed, err := Reconnect(ctx, alice, "alicepw", devtestTLSConfig(t))
+	resumed, err := Reconnect(ctx, alice, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("reconnecting alice: %v", err)
 	}
@@ -104,7 +108,9 @@ func TestStreamResumptionAgainstProsody(t *testing.T) {
 // never acknowledged is kept when the server won't resume that stream, and
 // reaches its recipient when resent on the new one.
 func TestUnackedResentAfterFailedResume(t *testing.T) {
-	alice, bob := dialAliceBob(t)
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
+	alice, bob := dialAliceBob(t, aliceAcc, bobAcc)
 	ctx := context.Background()
 	deadline := time.Now().Add(5 * time.Second)
 	for !alice.Resumable() {
@@ -116,14 +122,14 @@ func TestUnackedResentAfterFailedResume(t *testing.T) {
 	// Written, never handled: lost with the stream, which the server
 	// doesn't know to resume.
 	alice.sm.mu.Lock()
-	alice.sm.unacked = append(alice.sm.unacked, []byte(`<message to='bob@localhost' id='lost-1' type='chat'><body>still here</body></message>`))
+	alice.sm.unacked = append(alice.sm.unacked, []byte(`<message to='`+bobAcc.jid+`' id='lost-1' type='chat'><body>still here</body></message>`))
 	alice.sm.id = "unknown-to-the-server"
 	alice.sm.mu.Unlock()
 	alice.Kill()
 	for range alice.Events() {
 	}
 
-	next, err := Reconnect(ctx, alice, "alicepw", devtestTLSConfig(t))
+	next, err := Reconnect(ctx, alice, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +138,7 @@ func TestUnackedResentAfterFailedResume(t *testing.T) {
 		t.Fatal("resumed a stream the server doesn't know")
 	}
 	unacked := next.Unacked()
-	if len(unacked) != 1 || unacked[0].ID != "lost-1" || unacked[0].To != "bob@localhost" {
+	if len(unacked) != 1 || unacked[0].ID != "lost-1" || unacked[0].To != bobAcc.jid {
 		t.Fatalf("Unacked() = %+v", unacked)
 	}
 	if err := next.Resend(unacked[0]); err != nil {

@@ -15,21 +15,23 @@ import (
 // omemolib deals in, through the wire's 33-byte DJB-type-prefixed encoding
 // (see serializeLegacyKey/parseLegacyKey).
 func TestOmemoBundleV1RoundTrip(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	defer alice.Close()
-	bob, err := Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob, err := Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
 	defer bob.Close()
 
-	dev := omemolib.Device{JID: "alice@localhost", ID: 42}
+	dev := omemolib.Device{JID: aliceAcc.jid, ID: 42}
 	want := omemolib.Bundle{
 		Device:      dev,
 		IdentityKey: bytes.Repeat([]byte{0x11}, 32),

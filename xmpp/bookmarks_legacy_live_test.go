@@ -4,8 +4,6 @@ package xmpp
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/xml"
 	"slices"
 	"strings"
@@ -20,13 +18,8 @@ import (
 func TestLegacyBookmarksLive(t *testing.T) {
 	ctx := context.Background()
 	tlsConfig := devtestTLSConfig(t)
-	var b [8]byte
-	_, _ = rand.Read(b[:])
-	addr := "kagetest-" + hex.EncodeToString(b[:]) + "@localhost"
-	if err := Register(ctx, addr, "pw", tlsConfig); err != nil {
-		t.Skipf("registering %s: %v", addr, err)
-	}
-	c, err := Dial(ctx, addr, "pw", tlsConfig)
+	acc := newAccount(t)
+	c, err := Dial(ctx, acc.jid, acc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -66,13 +59,8 @@ func TestLegacyBookmarksLive(t *testing.T) {
 func TestPEPLegacyBookmarksLive(t *testing.T) {
 	ctx := context.Background()
 	tlsConfig := devtestTLSConfig(t)
-	var b [8]byte
-	_, _ = rand.Read(b[:])
-	addr := "kagetest-" + hex.EncodeToString(b[:]) + "@localhost"
-	if err := Register(ctx, addr, "pw", tlsConfig); err != nil {
-		t.Skipf("registering %s: %v", addr, err)
-	}
-	c, err := Dial(ctx, addr, "pw", tlsConfig)
+	acc := newAccount(t)
+	c, err := Dial(ctx, acc.jid, acc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}

@@ -11,8 +11,9 @@ import (
 // TestICEServicesAgainstProsody checks the devtest server's TURN service
 // (mod_turn_external, pointing at devtest/turn) is listed with credentials.
 func TestICEServicesAgainstProsody(t *testing.T) {
+	aliceAcc := newAccount(t)
 	ctx := context.Background()
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}

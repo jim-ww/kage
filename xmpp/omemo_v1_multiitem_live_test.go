@@ -45,15 +45,17 @@ func publishDeviceListItemV1(ctx context.Context, c *Client, itemID string, devi
 // devices together, in case a differently-behaved PEP service ever does hand
 // back more than one item.
 func TestFetchOmemoDeviceListV1MultipleItems(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	defer alice.Close()
-	bob, err := Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob, err := Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
@@ -65,8 +67,9 @@ func TestFetchOmemoDeviceListV1MultipleItems(t *testing.T) {
 	if err := publishDeviceListItemV1(ctx, alice, "current-item", []uint32{999}); err != nil {
 		t.Fatalf("publish current item: %v", err)
 	}
+	alice.makeNodeOpen(ctx, omemoV1DevicesNode) // as PublishOmemoDeviceListV1 leaves it
 
-	got, err := bob.FetchOmemoDeviceListV1(ctx, "alice@localhost")
+	got, err := bob.FetchOmemoDeviceListV1(ctx, aliceAcc.jid)
 	if err != nil {
 		t.Fatalf("FetchOmemoDeviceListV1: %v", err)
 	}

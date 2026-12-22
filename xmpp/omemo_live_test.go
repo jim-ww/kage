@@ -13,9 +13,9 @@ import (
 	"mellium.im/xmpp/stanza"
 )
 
-func testOmemoBundle(id omemolib.DeviceID, fill byte) omemolib.Bundle {
+func testOmemoBundle(owner string, id omemolib.DeviceID, fill byte) omemolib.Bundle {
 	return omemolib.Bundle{
-		Device:      omemolib.Device{JID: "alice@localhost", ID: id},
+		Device:      omemolib.Device{JID: owner, ID: id},
 		IdentityKey: bytes.Repeat([]byte{fill}, 32),
 		SignedPreKey: omemolib.SignedPreKey{
 			ID:        7,
@@ -26,16 +26,16 @@ func testOmemoBundle(id omemolib.DeviceID, fill byte) omemolib.Bundle {
 	}
 }
 
-func dialAliceBob(t *testing.T) (alice, bob *Client) {
+func dialAliceBob(t *testing.T, aliceAcc, bobAcc testAccount) (alice, bob *Client) {
 	t.Helper()
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	t.Cleanup(func() { alice.Close() })
-	bob, err = Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob, err = Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
@@ -47,15 +47,16 @@ func dialAliceBob(t *testing.T) (alice, bob *Client) {
 // device id, every one kept even where the node existed configured to keep
 // one (XEP-0384 §5.3.2), and fetched by anyone.
 func TestOmemoBundlesNode(t *testing.T) {
-	alice, bob := dialAliceBob(t)
+	aliceAcc := newAccount(t)
+	alice, bob := dialAliceBob(t, aliceAcc, newAccount(t))
 	ctx := context.Background()
 	_ = alice.deleteNode(ctx, omemoBundlesNode)
 	// A node as PEP creates it by default: one item, presence access.
-	if _, err := pubsub.Publish(ctx, alice.session, omemoBundlesNode, "1", omemoBundleTokens(testOmemoBundle(1, 0x01))); err != nil {
+	if _, err := pubsub.Publish(ctx, alice.session, omemoBundlesNode, "1", omemoBundleTokens(testOmemoBundle(aliceAcc.jid, 1, 0x01))); err != nil {
 		t.Fatalf("creating node: %v", err)
 	}
 
-	a, b := testOmemoBundle(101, 0x10), testOmemoBundle(102, 0x20)
+	a, b := testOmemoBundle(aliceAcc.jid, 101, 0x10), testOmemoBundle(aliceAcc.jid, 102, 0x20)
 	for _, bundle := range []omemolib.Bundle{a, b} {
 		if err := alice.PublishOmemoBundle(ctx, bundle); err != nil {
 			t.Fatalf("PublishOmemoBundle(%d): %v", bundle.Device.ID, err)
@@ -63,7 +64,7 @@ func TestOmemoBundlesNode(t *testing.T) {
 	}
 
 	ids := map[string]bool{}
-	iter := pubsub.FetchIQ(ctx, stanza.IQ{To: jid.MustParse("alice@localhost")}, bob.session, pubsub.Query{Node: omemoBundlesNode})
+	iter := pubsub.FetchIQ(ctx, stanza.IQ{To: jid.MustParse(aliceAcc.jid)}, bob.session, pubsub.Query{Node: omemoBundlesNode})
 	for iter.Next() {
 		id, _ := iter.Item()
 		ids[id] = true
@@ -97,9 +98,10 @@ func TestOmemoBundlesNode(t *testing.T) {
 // TestOmemoBundleOldNode checks a bundle still at the node of its own kage
 // used to publish it to is found, and that publishing it again moves it.
 func TestOmemoBundleOldNode(t *testing.T) {
-	alice, bob := dialAliceBob(t)
+	aliceAcc := newAccount(t)
+	alice, bob := dialAliceBob(t, aliceAcc, newAccount(t))
 	ctx := context.Background()
-	want := testOmemoBundle(103, 0x30)
+	want := testOmemoBundle(aliceAcc.jid, 103, 0x30)
 	old := omemoWireV2.bundleNode(want.Device.ID)
 	if _, err := pubsub.Publish(ctx, alice.session, old, omemoItemID, omemoBundleTokens(want)); err != nil {
 		t.Fatalf("publishing to old node: %v", err)

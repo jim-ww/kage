@@ -15,16 +15,18 @@ import (
 // lists both OMEMO protocols' "+notify" features - without this, contacts
 // have no way to learn we support OMEMO (see disco.go).
 func TestDiscoInfoAdvertisesOmemo(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	defer alice.Close()
-	bob, err := Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob, err := Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
@@ -56,11 +58,13 @@ func TestDiscoInfoAdvertisesOmemo(t *testing.T) {
 // we support anything (disco#info to a bare JID is answered by the server,
 // never forwarded to us; see disco.go's discoCaps doc comment).
 func TestPresenceAdvertisesCaps(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	bob, err := Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob, err := Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
@@ -85,7 +89,7 @@ func TestPresenceAdvertisesCaps(t *testing.T) {
 		}
 	}()
 
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}

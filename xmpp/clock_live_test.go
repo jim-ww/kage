@@ -11,8 +11,9 @@ import (
 // TestMeasureClockAgainstProsody checks the server's time reply is read: a
 // server on this host shares our clock, so it measures no offset.
 func TestMeasureClockAgainstProsody(t *testing.T) {
+	aliceAcc := newAccount(t)
 	ctx := context.Background()
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}

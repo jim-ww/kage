@@ -13,11 +13,12 @@ import (
 // server's actual answer is - the caller-facing contract is "false and no
 // hang" on an unsupporting server, not any particular boolean.
 func TestInvisibleSupportedNoError(t *testing.T) {
+	aliceAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -41,11 +42,12 @@ func TestInvisibleSupportedNoError(t *testing.T) {
 // which would fail if the cache were bypassed and the second call had to wait
 // out a slow/timing-out disco query.
 func TestInvisibleSupportedCaches(t *testing.T) {
+	aliceAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -65,11 +67,12 @@ func TestInvisibleSupportedCaches(t *testing.T) {
 // TestInvisibleRoundTrip goes invisible and visible again on a server
 // with XEP-0186.
 func TestInvisibleRoundTrip(t *testing.T) {
+	aliceAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}

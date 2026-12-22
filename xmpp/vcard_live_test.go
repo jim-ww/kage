@@ -21,6 +21,7 @@ import (
 // TestVCardLive saves our vCard and reads it back, as ourselves and as
 // someone else, and checks someone without one reads as empty (XEP-0054).
 func TestVCardLive(t *testing.T) {
+	aliceAcc := newAccount(t)
 	ctx := context.Background()
 	tlsConfig := devtestTLSConfig(t)
 	var b [8]byte
@@ -53,7 +54,7 @@ func TestVCardLive(t *testing.T) {
 		t.Fatalf("saving again: %v", err)
 	}
 
-	other, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	other, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}

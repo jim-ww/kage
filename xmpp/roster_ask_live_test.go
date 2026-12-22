@@ -12,8 +12,9 @@ import (
 // attribute: a contact we sent a request to who hasn't answered must read
 // as pending, not just "none".
 func TestRosterReportsPendingRequest(t *testing.T) {
+	aliceAcc := newAccount(t)
 	ctx := context.Background()
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -44,9 +45,10 @@ func TestRosterReportsPendingRequest(t *testing.T) {
 // fetch of the current version comes back unchanged, one of an older
 // version brings the roster (or its changes, as pushes).
 func TestRosterVersioning(t *testing.T) {
+	aliceAcc := newAccount(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}

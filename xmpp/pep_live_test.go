@@ -14,7 +14,8 @@ import (
 // each node configured as XEP-0373 §4 and §6.2 have it, and a key is read
 // from its node's newest item.
 func TestPublishOpenPGPKey(t *testing.T) {
-	alice, bob := dialAliceBob(t)
+	aliceAcc := newAccount(t)
+	alice, bob := dialAliceBob(t, aliceAcc, newAccount(t))
 	ctx := context.Background()
 	const fprA, fprB = "1357B01865B2503C18453D208CAC2A9678548E35", "67819B343B2AB70DED9320872C6464AF2A8E4C02"
 	clear := func() {
@@ -35,7 +36,7 @@ func TestPublishOpenPGPKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	keys, err := bob.FetchOpenPGPKeyMetadata(ctx, "alice@localhost")
+	keys, err := bob.FetchOpenPGPKeyMetadata(ctx, aliceAcc.jid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,7 @@ func TestPublishOpenPGPKey(t *testing.T) {
 		}
 	}
 
-	data, err := bob.FetchOpenPGPKey(ctx, "alice@localhost", fprA)
+	data, err := bob.FetchOpenPGPKey(ctx, aliceAcc.jid, fprA)
 	if err != nil {
 		t.Fatal(err)
 	}

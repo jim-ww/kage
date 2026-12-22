@@ -12,14 +12,15 @@ import (
 // TestBlocklistRoundTrip blocks and unblocks a JID, checking the
 // blocklist and the push each change brings to another of our streams.
 func TestBlocklistRoundTrip(t *testing.T) {
+	aliceAcc := newAccount(t)
 	ctx := context.Background()
 	tlsConfig := devtestTLSConfig(t)
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	defer alice.Close()
-	other, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	other, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice's second stream: %v", err)
 	}

@@ -12,21 +12,23 @@ import (
 // <replace/> is beside the payload, not encrypted, so it's read before any
 // decryption (an empty envelope will do).
 func TestReplaceIDSurvivesLegacyOmemoMessage(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	defer alice.Close()
-	bob, err := Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob, err := Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
 	defer bob.Close()
 
-	id, err := alice.Send(ctx, "bob@localhost", "", SendOptions{
+	id, err := alice.Send(ctx, bobAcc.jid, "", SendOptions{
 		EncryptedV1: &OmemoEncryptedElemV1{},
 		ReplaceID:   "original-msg-id",
 	})

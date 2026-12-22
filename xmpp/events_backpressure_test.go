@@ -35,15 +35,17 @@ import (
 // IQ round-trip (fetching a device list) on that same connection still
 // completes instead of hanging.
 func TestUndrainedEventsChannelDoesNotDeadlockClient(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	defer alice.Close()
-	bob, err := Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob, err := Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
@@ -56,7 +58,7 @@ func TestUndrainedEventsChannelDoesNotDeadlockClient(t *testing.T) {
 	// after it").
 	const flood = 40 // > the 32-slot buffer
 	for i := 0; i < flood; i++ {
-		if _, err := bob.Send(ctx, "alice@localhost", "flood", SendOptions{}); err != nil {
+		if _, err := bob.Send(ctx, aliceAcc.jid, "flood", SendOptions{}); err != nil {
 			t.Fatalf("bob send #%d: %v", i, err)
 		}
 	}
@@ -67,7 +69,7 @@ func TestUndrainedEventsChannelDoesNotDeadlockClient(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := alice.FetchOmemoDeviceListV1(ctx, "bob@localhost")
+		_, err := alice.FetchOmemoDeviceListV1(ctx, bobAcc.jid)
 		done <- err
 	}()
 

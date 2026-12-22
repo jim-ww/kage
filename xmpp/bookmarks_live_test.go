@@ -4,8 +4,6 @@ package xmpp
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/xml"
 	"maps"
 	"slices"
@@ -23,13 +21,8 @@ import (
 func TestBookmarkExtensionsKeptLive(t *testing.T) {
 	ctx := context.Background()
 	tlsConfig := devtestTLSConfig(t)
-	var b [8]byte
-	_, _ = rand.Read(b[:])
-	addr := "kagetest-" + hex.EncodeToString(b[:]) + "@localhost"
-	if err := Register(ctx, addr, "pw", tlsConfig); err != nil {
-		t.Skipf("registering %s: %v", addr, err)
-	}
-	c, err := Dial(ctx, addr, "pw", tlsConfig)
+	acc := newAccount(t)
+	c, err := Dial(ctx, acc.jid, acc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -62,13 +55,8 @@ func TestBookmarkExtensionsKeptLive(t *testing.T) {
 func TestBookmarkNodeReconfiguredLive(t *testing.T) {
 	ctx := context.Background()
 	tlsConfig := devtestTLSConfig(t)
-	var b [8]byte
-	_, _ = rand.Read(b[:])
-	addr := "kagetest-" + hex.EncodeToString(b[:]) + "@localhost"
-	if err := Register(ctx, addr, "pw", tlsConfig); err != nil {
-		t.Skipf("registering %s: %v", addr, err)
-	}
-	c, err := Dial(ctx, addr, "pw", tlsConfig)
+	acc := newAccount(t)
+	c, err := Dial(ctx, acc.jid, acc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -100,13 +88,8 @@ func TestBookmarkNodeReconfiguredLive(t *testing.T) {
 func TestBookmarkLegacyFallbackLive(t *testing.T) {
 	ctx := context.Background()
 	tlsConfig := devtestTLSConfig(t)
-	var b [8]byte
-	_, _ = rand.Read(b[:])
-	addr := "kagetest-" + hex.EncodeToString(b[:]) + "@localhost"
-	if err := Register(ctx, addr, "pw", tlsConfig); err != nil {
-		t.Skipf("registering %s: %v", addr, err)
-	}
-	c, err := Dial(ctx, addr, "pw", tlsConfig)
+	acc := newAccount(t)
+	c, err := Dial(ctx, acc.jid, acc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}

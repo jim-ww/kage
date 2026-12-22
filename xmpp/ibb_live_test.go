@@ -13,14 +13,16 @@ import (
 // TestIBBAgainstProsody: what alice sends bob over a bytestream arrives
 // whole, through the server.
 func TestIBBAgainstProsody(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	defer alice.Close()
-	bob, err := Dial(ctx, "bob@localhost", "bobpw", devtestTLSConfig(t))
+	bob, err := Dial(ctx, bobAcc.jid, bobAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}

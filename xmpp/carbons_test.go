@@ -18,11 +18,13 @@ import (
 // XEP-0280 carbons (enabled in Dial) is what makes the second resource see
 // the message anyway, via a <forwarded/> copy.
 func TestCarbonsDeliverToSecondResource(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
 	// alice1 is the "primary" resource - analogous to the TUI.
-	alice1, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice1, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice1: %v", err)
 	}
@@ -31,20 +33,20 @@ func TestCarbonsDeliverToSecondResource(t *testing.T) {
 	// alice2 is a second simultaneous resource for the same bare JID. It
 	// never sends or receives directly; it should only ever see bob's
 	// message as a carbon copy.
-	alice2, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice2, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice2: %v", err)
 	}
 	defer alice2.Close()
 
-	bob, err := Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob, err := Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
 	defer bob.Close()
 
 	const body = "carbons regression check"
-	id, err := bob.Send(ctx, "alice@localhost", body, SendOptions{})
+	id, err := bob.Send(ctx, aliceAcc.jid, body, SendOptions{})
 	if err != nil {
 		t.Fatalf("Send: %v", err)
 	}
@@ -54,8 +56,8 @@ func TestCarbonsDeliverToSecondResource(t *testing.T) {
 		t.Fatalf("alice2 (second resource) got body %q, want %q", ev.Body, body)
 	}
 	from, _, _ := strings.Cut(ev.From, "/")
-	if from != "bob@localhost" {
-		t.Fatalf("alice2 got From %q, want bob@localhost", ev.From)
+	if from != bobAcc.jid {
+		t.Fatalf("alice2 got From %q, want %s", ev.From, bobAcc.jid)
 	}
 }
 
@@ -66,10 +68,12 @@ func TestCarbonsDeliverToSecondResource(t *testing.T) {
 // the real conversation instead of showing up in it. Outgoing/To exist so
 // callers can route by the correct party.
 func TestCarbonsSentRoutesByTo(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	alice1, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice1, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice1: %v", err)
 	}
@@ -77,20 +81,20 @@ func TestCarbonsSentRoutesByTo(t *testing.T) {
 
 	// alice2 never sends anything itself - it should learn about alice1's
 	// outgoing message purely via the "sent" carbon.
-	alice2, err := Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice2, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice2: %v", err)
 	}
 	defer alice2.Close()
 
-	bob, err := Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob, err := Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
 	defer bob.Close()
 
 	const body = "sent-carbon routing check"
-	id, err := alice1.Send(ctx, "bob@localhost", body, SendOptions{})
+	id, err := alice1.Send(ctx, bobAcc.jid, body, SendOptions{})
 	if err != nil {
 		t.Fatalf("Send: %v", err)
 	}
@@ -103,8 +107,8 @@ func TestCarbonsSentRoutesByTo(t *testing.T) {
 		t.Fatal("alice2's sent-carbon copy has Outgoing = false, want true")
 	}
 	to, _, _ := strings.Cut(ev.To, "/")
-	if to != "bob@localhost" {
-		t.Fatalf("alice2 got To %q, want bob@localhost", ev.To)
+	if to != bobAcc.jid {
+		t.Fatalf("alice2 got To %q, want %s", ev.To, bobAcc.jid)
 	}
 }
 

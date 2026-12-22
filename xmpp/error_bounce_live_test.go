@@ -14,15 +14,17 @@ import (
 // carry the original payload - our own <composing/>, reaction, body - which
 // read as theirs showed a contact typing whenever we typed.
 func TestErrorBouncesAreNotIncoming(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	ctx := context.Background()
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	defer alice.Close()
 
 	sent := map[string]bool{}
-	for _, to := range []string{"nobody-here@localhost", "someone@unresolvable.invalid", "bob@localhost/no-such-resource"} {
+	for _, to := range []string{"nobody-here@localhost", "someone@unresolvable.invalid", bobAcc.jid + "/no-such-resource"} {
 		if err := alice.SendChatState(ctx, to, ChatStateComposing, SendOptions{}); err != nil {
 			t.Fatalf("chat state to %s: %v", to, err)
 		}
@@ -65,8 +67,9 @@ func TestErrorBouncesAreNotIncoming(t *testing.T) {
 // TestBlockedRecipientBounce checks a message to someone we blocked comes
 // back saying so (XEP-0191 §3.5).
 func TestBlockedRecipientBounce(t *testing.T) {
+	aliceAcc := newAccount(t)
 	ctx := context.Background()
-	alice, err := Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	alice, err := Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
