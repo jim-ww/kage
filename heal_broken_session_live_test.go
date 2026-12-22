@@ -18,10 +18,12 @@ import (
 // key-transport reply reaches the device that needed it, and that device
 // alone, even when the cached device list for its owner doesn't have it.
 func TestHealBrokenSessionReachesDevice(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	aliceClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	aliceClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -33,7 +35,7 @@ func TestHealBrokenSessionReachesDevice(t *testing.T) {
 	}
 
 	aliceSess := &accountSession{
-		account: config.Account{JID: "alice@localhost", Password: "alicepw"},
+		account: config.Account{JID: aliceAcc.jid, Password: aliceAcc.pw},
 		db:      aliceDB,
 	}
 	aliceSess.client.Store(aliceClient)
@@ -42,16 +44,16 @@ func TestHealBrokenSessionReachesDevice(t *testing.T) {
 		t.Fatal("setupOmemo(alice): omemoMgrV1 is nil")
 	}
 
-	bob := newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
+	bob := newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
 	bobDevice := bob.omemoV1().LocalDevice()
 
 	// Seed a stale, non-empty cache for bob that's missing his real device.
 	store := aliceSess.omemoStore(omemolib.ProtocolV1)
-	if err := store.SetDevices(ctx, "bob@localhost", []omemolib.DeviceID{999999}); err != nil {
+	if err := store.SetDevices(ctx, bobAcc.jid, []omemolib.DeviceID{999999}); err != nil {
 		t.Fatalf("seeding stale device cache: %v", err)
 	}
 
-	if err := healBrokenSession(ctx, aliceSess, aliceSess.omemoV1(), omemolib.ProtocolV1, bobDevice, "bob@localhost"); err != nil {
+	if err := healBrokenSession(ctx, aliceSess, aliceSess.omemoV1(), omemolib.ProtocolV1, bobDevice, bobAcc.jid); err != nil {
 		t.Fatalf("healBrokenSession: %v", err)
 	}
 
@@ -71,7 +73,7 @@ func TestHealBrokenSessionReachesDevice(t *testing.T) {
 			if !ok || msgEv.EncryptedV1 == nil {
 				continue
 			}
-			enc, err := xmpp.DecodeOmemoMessageV1(msgEv.EncryptedV1, "alice@localhost")
+			enc, err := xmpp.DecodeOmemoMessageV1(msgEv.EncryptedV1, aliceAcc.jid)
 			if err != nil {
 				t.Fatal(err)
 			}

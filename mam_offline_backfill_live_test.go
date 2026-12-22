@@ -27,17 +27,17 @@ func backfillPrefix(name string) string {
 
 // newBackfillSession builds alice's kage-side session: her own storage, and a
 // roster holding just bob, which is what syncArchive iterates.
-func newBackfillSession(t *testing.T, dbName string) (*accountSession, *sql.DB) {
+func newBackfillSession(t *testing.T, dbName string, aliceAcc, bobAcc testAccount) (*accountSession, *sql.DB) {
 	t.Helper()
 	dbConn, queries, err := storage.Open(filepath.Join(t.TempDir(), dbName))
 	if err != nil {
 		t.Fatalf("open alice storage: %v", err)
 	}
 	sess := &accountSession{
-		account: config.Account{JID: "alice@localhost", Password: "alicepw"},
+		account: config.Account{JID: aliceAcc.jid, Password: aliceAcc.pw},
 		db:      queries,
 	}
-	sess.roster.Store(&map[string]rosterEntry{"bob@localhost": {Subs: "both"}})
+	sess.roster.Store(&map[string]rosterEntry{bobAcc.jid: {Subs: "both"}})
 	return sess, dbConn
 }
 
@@ -66,11 +66,11 @@ func sendAll(t *testing.T, ctx context.Context, client *xmpp.Client, peerJID str
 
 // storedBodies returns the bodies of alice's stored messages with bob that
 // carry prefix, oldest first.
-func storedBodies(t *testing.T, ctx context.Context, sess *accountSession, prefix string) []storage.Message {
+func storedBodies(t *testing.T, ctx context.Context, sess *accountSession, bobJID, prefix string) []storage.Message {
 	t.Helper()
 	rows, err := sess.db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{
-		AccountJid: "alice@localhost",
-		RosterJid:  nullString("bob@localhost"),
+		AccountJid: sess.account.JID,
+		RosterJid:  nullString(bobJID),
 	})
 	if err != nil {
 		t.Fatalf("ListMessagesByRoster: %v", err)
@@ -97,12 +97,14 @@ func storedBodies(t *testing.T, ctx context.Context, sess *accountSession, prefi
 // behind, so the reconnect exercises the incremental resume path this broke
 // on rather than a first-ever walk from an empty cursor.
 func TestMAMBackfillsPeerMessagesReceivedWhileOffline(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	sess, _ := newBackfillSession(t, "alice-offline-backfill.db")
+	sess, _ := newBackfillSession(t, "alice-offline-backfill.db", aliceAcc, bobAcc)
 
-	kage := dialLive(t, ctx, "alice@localhost", "alicepw", tlsConfig)
+	kage := dialLive(t, ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	sess.client.Store(kage)
 	syncArchive(ctx, nil, 0, sess) // catch up, exactly like a real session start
 
@@ -111,7 +113,7 @@ func TestMAMBackfillsPeerMessagesReceivedWhileOffline(t *testing.T) {
 		t.Fatalf("close alice (kage): %v", err)
 	}
 
-	bob := dialLive(t, ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob := dialLive(t, ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 
 	prefix := backfillPrefix("offline-backfill")
 	want := []string{
@@ -121,15 +123,15 @@ func TestMAMBackfillsPeerMessagesReceivedWhileOffline(t *testing.T) {
 		prefix + "fourth",
 		prefix + "last one",
 	}
-	sendAll(t, ctx, bob, "alice@localhost", want)
+	sendAll(t, ctx, bob, aliceAcc.jid, want)
 
 	// alice reopens kage. connectAccountLive's callers all follow it with
 	// syncArchive; that is the whole recovery mechanism for this window.
-	kage2 := dialLive(t, ctx, "alice@localhost", "alicepw", tlsConfig)
+	kage2 := dialLive(t, ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	sess.client.Store(kage2)
 	syncArchive(ctx, nil, 0, sess)
 
-	got := storedBodies(t, ctx, sess, prefix)
+	got := storedBodies(t, ctx, sess, bobAcc.jid, prefix)
 	if len(got) != len(want) {
 		bodies := make([]string, len(got))
 		for i, r := range got {
@@ -160,10 +162,12 @@ func TestMAMBackfillsPeerMessagesReceivedWhileOffline(t *testing.T) {
 // sent: devtest's archive keeps every earlier run's messages too, and walked
 // from its start, those soon outnumber any page budget.
 func TestMAMPagingWalksEveryPageViaRSMLast(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	bob := dialLive(t, ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob := dialLive(t, ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 
 	prefix := backfillPrefix("rsm-last-paging")
 	want := []string{
@@ -176,9 +180,9 @@ func TestMAMPagingWalksEveryPageViaRSMLast(t *testing.T) {
 	// A second's slack: the server stamps archived messages by its own
 	// clock, which may be a little behind ours.
 	sentFrom := time.Now().Add(-time.Second)
-	sendAll(t, ctx, bob, "alice@localhost", want)
+	sendAll(t, ctx, bob, aliceAcc.jid, want)
 
-	alice := dialLive(t, ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice := dialLive(t, ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 
 	const perPage = 2
 	var got []string
@@ -188,9 +192,9 @@ func TestMAMPagingWalksEveryPageViaRSMLast(t *testing.T) {
 		var res xmpp.ArchivePage
 		var err error
 		if pages == 0 {
-			res, err = alice.FetchArchiveSince(ctx, "bob@localhost", sentFrom, perPage)
+			res, err = alice.FetchArchiveSince(ctx, bobAcc.jid, sentFrom, perPage)
 		} else {
-			res, err = alice.FetchArchive(ctx, "bob@localhost", after, perPage)
+			res, err = alice.FetchArchive(ctx, bobAcc.jid, after, perPage)
 		}
 		if err != nil {
 			t.Fatalf("FetchArchive(after=%q): %v", after, err)
@@ -240,33 +244,35 @@ func TestMAMPagingWalksEveryPageViaRSMLast(t *testing.T) {
 // resolve one of its own valid ids on demand, so the poisoning is done on the
 // local side instead.
 func TestMAMCursorRecoversWithoutAStoredRowForItsArchiveID(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	sess, dbConn := newBackfillSession(t, "alice-cursor-recovery.db")
+	sess, dbConn := newBackfillSession(t, "alice-cursor-recovery.db", aliceAcc, bobAcc)
 
-	alice := dialLive(t, ctx, "alice@localhost", "alicepw", tlsConfig)
+	alice := dialLive(t, ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	sess.client.Store(alice)
 
-	bob := dialLive(t, ctx, "bob@localhost", "bobpw", tlsConfig)
+	bob := dialLive(t, ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 
 	// One message establishes a real cursor pointing at a real archive item.
 	prefix := backfillPrefix("cursor-recovery")
-	sendAll(t, ctx, bob, "alice@localhost", []string{prefix + "the message the cursor will park on"})
+	sendAll(t, ctx, bob, aliceAcc.jid, []string{prefix + "the message the cursor will park on"})
 	syncArchive(ctx, nil, 0, sess)
 
-	cursors, err := sess.db.ListMamSyncCursors(ctx, "alice@localhost")
+	cursors, err := sess.db.ListMamSyncCursors(ctx, aliceAcc.jid)
 	if err != nil {
 		t.Fatalf("ListMamSyncCursors: %v", err)
 	}
 	var cur storage.ListMamSyncCursorsRow
 	for _, c := range cursors {
-		if c.Rosterjid == "bob@localhost" {
+		if c.Rosterjid == bobAcc.jid {
 			cur = c
 		}
 	}
 	if cur.Archiveid == "" {
-		t.Fatalf("no mam cursor recorded for bob@localhost after syncing; cursors=%+v", cursors)
+		t.Fatalf("no mam cursor recorded for bob after syncing; cursors=%+v", cursors)
 	}
 	if cur.Lastsentat == 0 {
 		t.Fatalf("cursor %q recorded no timestamp; recovery would have nothing to anchor on", cur.Archiveid)
@@ -277,11 +283,11 @@ func TestMAMCursorRecoversWithoutAStoredRowForItsArchiveID(t *testing.T) {
 	// undecryptable.
 	if _, err := dbConn.ExecContext(ctx,
 		"DELETE FROM messages WHERE accountJID = ? AND archiveID = ?",
-		"alice@localhost", cur.Archiveid); err != nil {
+		aliceAcc.jid, cur.Archiveid); err != nil {
 		t.Fatalf("deleting the cursor's messages row: %v", err)
 	}
 	if _, err := sess.db.GetMessageDelayByArchiveID(ctx, storage.GetMessageDelayByArchiveIDParams{
-		AccountJid: "alice@localhost",
+		AccountJid: aliceAcc.jid,
 		ArchiveID:  sql.NullString{String: cur.Archiveid, Valid: true},
 	}); err == nil {
 		t.Fatal("the cursor's archive id still resolves in the messages table; the poisoned state was not reproduced")
@@ -290,10 +296,10 @@ func TestMAMCursorRecoversWithoutAStoredRowForItsArchiveID(t *testing.T) {
 	// Messages arriving after the cursor went bad are the ones a wedged sync
 	// can never reach.
 	missed := []string{prefix + "sent after the cursor went bad", prefix + "and another"}
-	sendAll(t, ctx, bob, "alice@localhost", missed)
+	sendAll(t, ctx, bob, aliceAcc.jid, missed)
 
 	t.Run("recovers from the cursor's own timestamp", func(t *testing.T) {
-		page, ok := sess.recoverMAMCursor(ctx, alice, "bob@localhost",
+		page, ok := sess.recoverMAMCursor(ctx, alice, bobAcc.jid,
 			mamCursor{archiveID: cur.Archiveid, sentAt: cur.Lastsentat}, 50)
 		if !ok {
 			t.Fatal("recoverMAMCursor gave up even though the cursor carries its own timestamp - this is the regression: it used to insist on a messages row that, by construction, is not there")
@@ -306,7 +312,7 @@ func TestMAMCursorRecoversWithoutAStoredRowForItsArchiveID(t *testing.T) {
 		// with its messages row gone there is nothing left to anchor a <start>
 		// date on - so the archive gets re-walked from the beginning instead
 		// of the contact being abandoned.
-		page, ok := sess.recoverMAMCursor(ctx, alice, "bob@localhost",
+		page, ok := sess.recoverMAMCursor(ctx, alice, bobAcc.jid,
 			mamCursor{archiveID: cur.Archiveid, sentAt: 0}, 50)
 		if !ok {
 			t.Fatal("recoverMAMCursor gave up on a legacy cursor instead of re-walking the archive")
@@ -319,8 +325,8 @@ func TestMAMCursorRecoversWithoutAStoredRowForItsArchiveID(t *testing.T) {
 	// Finally, the whole point: a normal sync from the poisoned cursor has to
 	// end up with the missed messages in storage.
 	if err := sess.db.UpsertMamSyncCursor(ctx, storage.UpsertMamSyncCursorParams{
-		AccountJid: "alice@localhost",
-		RosterJid:  "bob@localhost",
+		AccountJid: aliceAcc.jid,
+		RosterJid:  bobAcc.jid,
 		ArchiveID:  cur.Archiveid,
 		LastSentAt: cur.Lastsentat,
 	}); err != nil {
@@ -328,7 +334,7 @@ func TestMAMCursorRecoversWithoutAStoredRowForItsArchiveID(t *testing.T) {
 	}
 	syncArchive(ctx, nil, 0, sess)
 
-	got := storedBodies(t, ctx, sess, prefix)
+	got := storedBodies(t, ctx, sess, bobAcc.jid, prefix)
 	var bodies []string
 	for _, r := range got {
 		bodies = append(bodies, r.Body.String)

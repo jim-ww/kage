@@ -38,11 +38,12 @@ func newGPGTestSession(ctx context.Context, t *testing.T, jid, pass, keyID strin
 // TestGPGChatWithoutKeyRefusesToSend: a gpg chat whose peer has no key
 // sends nothing, rather than the message in plaintext.
 func TestGPGChatWithoutKeyRefusesToSend(t *testing.T) {
+	aliceAcc := newAccount(t)
 	ctx := context.Background()
 	t.Setenv("GNUPGHOME", t.TempDir())
-	alice := newGPGTestSession(ctx, t, "alice@localhost", "alicepw", "")
+	alice := newGPGTestSession(ctx, t, aliceAcc.jid, aliceAcc.pw, "")
 	const peer = "nobody@localhost"
-	if err := alice.db.SetChatEncryptionMode(ctx, storage.SetChatEncryptionModeParams{AccountJid: "alice@localhost", RosterJid: peer, Mode: "gpg"}); err != nil {
+	if err := alice.db.SetChatEncryptionMode(ctx, storage.SetChatEncryptionModeParams{AccountJid: aliceAcc.jid, RosterJid: peer, Mode: "gpg"}); err != nil {
 		t.Fatal(err)
 	}
 	a := &adapter{sessions: []*accountSession{alice}, useGPG: true}
@@ -74,12 +75,13 @@ func genOpenPGPKey(t *testing.T, uid string) string {
 
 // openPGPPair is alice and bob, each with a key of their own in one
 // keyring, announced, in a gpg chat with each other.
-func openPGPPair(ctx context.Context, t *testing.T) (a *adapter, alice, bob *accountSession) {
+func openPGPPair(ctx context.Context, t *testing.T, aliceAcc, bobAcc testAccount) (a *adapter, alice, bob *accountSession) {
 	t.Helper()
+	befriend(t, aliceAcc, bobAcc)
 	t.Setenv("GNUPGHOME", t.TempDir())
 	t.Cleanup(func() { exec.Command("gpgconf", "--kill", "gpg-agent").Run() })
-	alice = newGPGTestSession(ctx, t, "alice@localhost", "alicepw", genOpenPGPKey(t, "xmpp:alice@localhost"))
-	bob = newGPGTestSession(ctx, t, "bob@localhost", "bobpw", genOpenPGPKey(t, "xmpp:bob@localhost"))
+	alice = newGPGTestSession(ctx, t, aliceAcc.jid, aliceAcc.pw, genOpenPGPKey(t, "xmpp:"+aliceAcc.jid))
+	bob = newGPGTestSession(ctx, t, bobAcc.jid, bobAcc.pw, genOpenPGPKey(t, "xmpp:"+bobAcc.jid))
 	for _, s := range []*accountSession{alice, bob} {
 		publishOwnGPGKey(ctx, s)
 		t.Cleanup(func() {
@@ -99,33 +101,35 @@ func openPGPPair(ctx context.Context, t *testing.T) (a *adapter, alice, bob *acc
 // TestOpenPGPMessages: messages, a reply and a correction go both ways
 // signed and encrypted, to keys found over PEP (XEP-0373, XEP-0374).
 func TestOpenPGPMessages(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	ctx := context.Background()
-	a, alice, bob := openPGPPair(ctx, t)
+	a, alice, bob := openPGPPair(ctx, t, aliceAcc, bobAcc)
 
-	id, err := a.send(ctx, 0, "bob@localhost", "hello bob", ui.SendOptions{})
+	id, err := a.send(ctx, 0, bobAcc.jid, "hello bob", ui.SendOptions{})
 	if err != nil {
 		t.Fatalf("alice sending: %v", err)
 	}
-	if got := receiveNthChatMessage(ctx, t, bob, "alice@localhost", 1); got != "hello bob" {
+	if got := receiveNthChatMessage(ctx, t, bob, aliceAcc.jid, 1); got != "hello bob" {
 		t.Fatalf("bob got %q", got)
 	}
-	rows, _ := bob.db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: "bob@localhost", RosterJid: nullString("alice@localhost")})
+	rows, _ := bob.db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: bobAcc.jid, RosterJid: nullString(aliceAcc.jid)})
 	if !rows[0].E2eencrypted || rows[0].E2eemethod.String != "gpg" {
 		t.Errorf("bob's row = %+v, want it encrypted with gpg", rows[0])
 	}
 
-	if _, err := a.send(ctx, 1, "alice@localhost", "hi alice", ui.SendOptions{ReplyToID: id, QuotedBody: "hello bob"}); err != nil {
+	if _, err := a.send(ctx, 1, aliceAcc.jid, "hi alice", ui.SendOptions{ReplyToID: id, QuotedBody: "hello bob"}); err != nil {
 		t.Fatalf("bob replying: %v", err)
 	}
-	if got := receiveNthChatMessage(ctx, t, alice, "bob@localhost", 2); got != "hi alice" {
+	if got := receiveNthChatMessage(ctx, t, alice, bobAcc.jid, 2); got != "hi alice" {
 		t.Fatalf("alice got %q", got)
 	}
-	rows, _ = alice.db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: "alice@localhost", RosterJid: nullString("bob@localhost")})
+	rows, _ = alice.db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: aliceAcc.jid, RosterJid: nullString(bobAcc.jid)})
 	if last := rows[len(rows)-1]; last.Replytoidattr.String != id {
 		t.Errorf("alice's row replies to %q, want %q", last.Replytoidattr.String, id)
 	}
 
-	if _, err := a.send(ctx, 0, "bob@localhost", "hello, bob", ui.SendOptions{ReplaceID: id}); err != nil {
+	if _, err := a.send(ctx, 0, bobAcc.jid, "hello, bob", ui.SendOptions{ReplaceID: id}); err != nil {
 		t.Fatalf("alice correcting: %v", err)
 	}
 	deadline := time.Now().Add(15 * time.Second)
@@ -135,7 +139,7 @@ func TestOpenPGPMessages(t *testing.T) {
 			dispatchEvent(ctx, nil, 0, bob, ev)
 		case <-time.After(time.Second):
 		}
-		rows, _ := bob.db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: "bob@localhost", RosterJid: nullString("alice@localhost")})
+		rows, _ := bob.db.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: bobAcc.jid, RosterJid: nullString(aliceAcc.jid)})
 		if len(rows) == 2 && rows[0].Body.String == "hello, bob" && rows[0].Edited {
 			break
 		}
@@ -149,11 +153,13 @@ func TestOpenPGPMessages(t *testing.T) {
 // doesn't announce isn't shown, nor one by a key the user blocked, and a
 // contact whose only key is blocked gets nothing (XEP-0373 §3.2, §9).
 func TestOpenPGPForgedAndBlocked(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	ctx := context.Background()
-	a, alice, bob := openPGPPair(ctx, t)
+	a, alice, bob := openPGPPair(ctx, t, aliceAcc, bobAcc)
 	mallory := genOpenPGPKey(t, "xmpp:mallory@localhost")
 
-	sealed, err := xmpp.SealSigncrypt(xmpp.EnvelopeContent{Body: "forged"}, "bob@localhost")
+	sealed, err := xmpp.SealSigncrypt(xmpp.EnvelopeContent{Body: "forged"}, bobAcc.jid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,27 +167,27 @@ func TestOpenPGPForgedAndBlocked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := alice.client.Load().Send(ctx, "bob@localhost", "", xmpp.SendOptions{OpenPGP: ct}); err != nil {
+	if _, err := alice.client.Load().Send(ctx, bobAcc.jid, "", xmpp.SendOptions{OpenPGP: ct}); err != nil {
 		t.Fatal(err)
 	}
-	if got := receiveNthChatMessage(ctx, t, bob, "alice@localhost", 1); !strings.Contains(got, "doesn't announce") {
+	if got := receiveNthChatMessage(ctx, t, bob, aliceAcc.jid, 1); !strings.Contains(got, "doesn't announce") {
 		t.Fatalf("bob got %q, want it refused", got)
 	}
 
-	keys, err := a.PeerOpenPGPKeys(1, "alice@localhost")
+	keys, err := a.PeerOpenPGPKeys(1, aliceAcc.jid)
 	if err != nil || len(keys.Keys) != 1 || keys.Keys[0].Fingerprint != alice.account.GPGKeyID || !keys.Keys[0].Announced {
 		t.Fatalf("bob lists alice's keys as %+v, %v", keys.Keys, err)
 	}
-	if err := a.SetOpenPGPKeyTrust(1, "alice@localhost", alice.account.GPGKeyID, ui.DeviceBlocked); err != nil {
+	if err := a.SetOpenPGPKeyTrust(1, aliceAcc.jid, alice.account.GPGKeyID, ui.DeviceBlocked); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.send(ctx, 0, "bob@localhost", "blocked", ui.SendOptions{}); err != nil {
+	if _, err := a.send(ctx, 0, bobAcc.jid, "blocked", ui.SendOptions{}); err != nil {
 		t.Fatalf("alice sending: %v", err)
 	}
-	if got := receiveNthChatMessage(ctx, t, bob, "alice@localhost", 2); !strings.Contains(got, "which you blocked") {
+	if got := receiveNthChatMessage(ctx, t, bob, aliceAcc.jid, 2); !strings.Contains(got, "which you blocked") {
 		t.Fatalf("bob got %q, want it refused", got)
 	}
-	if _, err := a.send(ctx, 1, "alice@localhost", "to nobody", ui.SendOptions{}); err == nil || !strings.Contains(err.Error(), "no OpenPGP key") {
+	if _, err := a.send(ctx, 1, aliceAcc.jid, "to nobody", ui.SendOptions{}); err == nil || !strings.Contains(err.Error(), "no OpenPGP key") {
 		t.Fatalf("bob sending to alice's blocked key: %v, want refused", err)
 	}
 }
@@ -190,13 +196,15 @@ func TestOpenPGPForgedAndBlocked(t *testing.T) {
 // another client, is announced again (XEP-0373 §6.3), and a contact's
 // key change reaches us as a push (§4.5).
 func TestOpenPGPKeyEnforcement(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	ctx := context.Background()
-	_, alice, bob := openPGPPair(ctx, t)
-	if _, _, err := openPGPRecipients(ctx, bob, "alice@localhost"); err != nil {
+	_, alice, bob := openPGPPair(ctx, t, aliceAcc, bobAcc)
+	if _, _, err := openPGPRecipients(ctx, bob, aliceAcc.jid); err != nil {
 		t.Fatal(err)
 	}
 
-	other, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	other, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,11 +214,11 @@ func TestOpenPGPKeyEnforcement(t *testing.T) {
 	}
 
 	announced := func() bool {
-		keys, err := other.FetchOpenPGPKeyMetadata(ctx, "alice@localhost")
+		keys, err := other.FetchOpenPGPKeyMetadata(ctx, aliceAcc.jid)
 		return err == nil && slices.ContainsFunc(keys, func(k xmpp.OpenPGPKeyMetadata) bool { return k.Fingerprint == alice.account.GPGKeyID })
 	}
 	unannounced := func() bool {
-		rows, _ := bob.db.ListOpenPGPKeys(ctx, storage.ListOpenPGPKeysParams{AccountJid: "bob@localhost", Jid: "alice@localhost"})
+		rows, _ := bob.db.ListOpenPGPKeys(ctx, storage.ListOpenPGPKeysParams{AccountJid: bobAcc.jid, Jid: aliceAcc.jid})
 		return len(rows) == 1 && !rows[0].Announced
 	}
 	sawWithdrawn, reannounced := false, false

@@ -22,17 +22,19 @@ import (
 // already work - this proves it does, against a real Prosody devicelist
 // publish/fetch round trip, not just by reading the SQL.
 func TestStaleDeviceDroppedAfterRemovalFromPeerDeviceList(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	alice := newOmemoTestSession(ctx, t, "alice@localhost", "alicepw", tlsConfig)
-	bobGen1 := newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
+	alice := newOmemoTestSession(ctx, t, aliceAcc.jid, aliceAcc.pw, tlsConfig)
+	bobGen1 := newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
 	oldDevice := bobGen1.omemoV1().LocalDevice()
 
-	if err := alice.omemoV1().SyncDevices(ctx, "bob@localhost"); err != nil {
+	if err := alice.omemoV1().SyncDevices(ctx, bobAcc.jid); err != nil {
 		t.Fatalf("alice initial SyncDevices(bob): %v", err)
 	}
-	msg1, _, err := alice.omemoV1().EncryptMessage(ctx, "bob@localhost", []byte("before removal"))
+	msg1, _, err := alice.omemoV1().EncryptMessage(ctx, bobAcc.jid, []byte("before removal"))
 	if err != nil {
 		t.Fatalf("alice encrypt (before removal): %v", err)
 	}
@@ -48,21 +50,21 @@ func TestStaleDeviceDroppedAfterRemovalFromPeerDeviceList(t *testing.T) {
 	// Fingerprints" screen), republishing with only the new one - unlike
 	// plain rotation, this simulates the old ID actually disappearing from
 	// the published list entirely, not just a second one being added.
-	bobGen2 := newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
+	bobGen2 := newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
 	newDevice := bobGen2.omemoV1().LocalDevice()
 	client := bobGen2.client.Load()
 	if err := client.PublishOmemoDeviceListV1(ctx, omemolib.DeviceList{
-		JID:     "bob@localhost",
+		JID:     bobAcc.jid,
 		Devices: []omemolib.DeviceID{newDevice.ID},
 	}); err != nil {
 		t.Fatalf("publishing bob's replacement device list: %v", err)
 	}
 
-	if err := alice.omemoV1().SyncDevices(ctx, "bob@localhost"); err != nil {
+	if err := alice.omemoV1().SyncDevices(ctx, bobAcc.jid); err != nil {
 		t.Fatalf("alice post-removal SyncDevices(bob): %v", err)
 	}
 
-	msg2, _, err := alice.omemoV1().EncryptMessage(ctx, "bob@localhost", []byte("after removal"))
+	msg2, _, err := alice.omemoV1().EncryptMessage(ctx, bobAcc.jid, []byte("after removal"))
 	if err != nil {
 		t.Fatalf("alice encrypt (after removal): %v", err)
 	}

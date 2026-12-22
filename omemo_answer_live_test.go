@@ -14,13 +14,15 @@ import (
 // TestKeyExchangeAnswered checks a message that builds a session gets an
 // empty message back from the device it was for (XEP-0384 §6).
 func TestKeyExchangeAnswered(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
-	alice := newOmemoTestSession(ctx, t, "alice@localhost", "alicepw", tlsConfig)
-	bob := newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
-	alice.roster.Store(&map[string]rosterEntry{"bob@localhost": {Subs: "both"}})
+	alice := newOmemoTestSession(ctx, t, aliceAcc.jid, aliceAcc.pw, tlsConfig)
+	bob := newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
+	alice.roster.Store(&map[string]rosterEntry{bobAcc.jid: {Subs: "both"}})
 	a := &adapter{sessions: []*accountSession{alice}}
-	if _, err := a.send(ctx, 0, "bob@localhost", "hi", ui.SendOptions{}); err != nil {
+	if _, err := a.send(ctx, 0, bobAcc.jid, "hi", ui.SendOptions{}); err != nil {
 		t.Fatalf("send: %v", err)
 	}
 	if got, err := receiveOneChatMessage(ctx, t, bob); err != nil || got != "hi" {
@@ -37,7 +39,7 @@ func TestKeyExchangeAnswered(t *testing.T) {
 			if !ok || msg.EncryptedV1 == nil {
 				continue
 			}
-			enc, err := xmpp.DecodeOmemoMessageV1(msg.EncryptedV1, "bob@localhost")
+			enc, err := xmpp.DecodeOmemoMessageV1(msg.EncryptedV1, bobAcc.jid)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -31,13 +31,15 @@ import (
 // in devtest/prosody/prosody.cfg.lua.tmpl) - the piece of the original bug
 // report that couldn't be settled by reading kage's own debug.log alone.
 func TestMAMBackfillsOwnMessagesSentFromAnotherDeviceWhileOffline(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
 	// --- alice's kage session ("desktop"): connects once just so its own
 	// MAM sync cursor starts empty/caught-up, same as a real first run,
 	// then disconnects - standing in for "kage is closed".
-	kageClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	kageClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice (kage): %v", err)
 	}
@@ -46,11 +48,11 @@ func TestMAMBackfillsOwnMessagesSentFromAnotherDeviceWhileOffline(t *testing.T) 
 		t.Fatalf("open alice storage: %v", err)
 	}
 	aliceSess := &accountSession{
-		account: config.Account{JID: "alice@localhost", Password: "alicepw"},
+		account: config.Account{JID: aliceAcc.jid, Password: aliceAcc.pw},
 		db:      aliceDB,
 	}
 	aliceSess.client.Store(kageClient)
-	aliceSess.roster.Store(&map[string]rosterEntry{"bob@localhost": {Subs: "both"}})
+	aliceSess.roster.Store(&map[string]rosterEntry{bobAcc.jid: {Subs: "both"}})
 
 	// kage "closes": drop the connection entirely, exactly like the daemon
 	// exiting or the machine sleeping.
@@ -61,7 +63,7 @@ func TestMAMBackfillsOwnMessagesSentFromAnotherDeviceWhileOffline(t *testing.T) 
 	// --- alice's phone: a second, independent live connection to the same
 	// bare JID (the server assigns it its own resource) - kage never sees
 	// this session or any live event from it.
-	phoneClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	phoneClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice (phone): %v", err)
 	}
@@ -75,7 +77,7 @@ func TestMAMBackfillsOwnMessagesSentFromAnotherDeviceWhileOffline(t *testing.T) 
 	prefix := fmt.Sprintf("mam-backfill-%d ", time.Now().UnixNano())
 	sentBodies := []string{prefix + "hey from my phone", prefix + "still here", prefix + "third one"}
 	for _, body := range sentBodies {
-		if _, err := phoneClient.Send(ctx, "bob@localhost", body, xmpp.SendOptions{}); err != nil {
+		if _, err := phoneClient.Send(ctx, bobAcc.jid, body, xmpp.SendOptions{}); err != nil {
 			t.Fatalf("phone send %q: %v", body, err)
 		}
 	}
@@ -88,7 +90,7 @@ func TestMAMBackfillsOwnMessagesSentFromAnotherDeviceWhileOffline(t *testing.T) 
 	// --- kage reconnects and runs the same archive sync a real reconnect
 	// triggers (account.go's connectAccountLive callers all follow it with
 	// syncArchive).
-	kageClient2, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	kageClient2, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice (kage, reconnect): %v", err)
 	}
@@ -98,8 +100,8 @@ func TestMAMBackfillsOwnMessagesSentFromAnotherDeviceWhileOffline(t *testing.T) 
 	syncArchive(ctx, nil, 0, aliceSess)
 
 	allRows, err := aliceDB.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{
-		AccountJid: "alice@localhost",
-		RosterJid:  nullString("bob@localhost"),
+		AccountJid: aliceAcc.jid,
+		RosterJid:  nullString(bobAcc.jid),
 	})
 	if err != nil {
 		t.Fatalf("ListMessagesByRoster: %v", err)
@@ -111,7 +113,7 @@ func TestMAMBackfillsOwnMessagesSentFromAnotherDeviceWhileOffline(t *testing.T) 
 		}
 	}
 	if len(rows) != len(sentBodies) {
-		t.Fatalf("got %d messages backfilled for bob@localhost matching this run's prefix, want %d (out of %d total rows; rows=%+v)", len(rows), len(sentBodies), len(allRows), rows)
+		t.Fatalf("got %d messages backfilled for bob matching this run's prefix, want %d (out of %d total rows; rows=%+v)", len(rows), len(sentBodies), len(allRows), rows)
 	}
 	for i, row := range rows {
 		if !row.Sent {

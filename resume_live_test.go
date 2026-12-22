@@ -17,10 +17,11 @@ import (
 // reconnectWithBackoff resumes the stream (XEP-0198) rather than starting a
 // new one.
 func TestReconnectResumesBrokenStream(t *testing.T) {
+	aliceAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	client, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	client, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -29,7 +30,7 @@ func TestReconnectResumesBrokenStream(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &accountSession{
-		account:   config.Account{JID: "alice@localhost", Password: "alicepw"},
+		account:   config.Account{JID: aliceAcc.jid, Password: aliceAcc.pw},
 		db:        db,
 		tlsConfig: tlsConfig,
 	}

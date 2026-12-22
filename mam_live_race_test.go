@@ -38,6 +38,8 @@ import (
 // syncArchiveForContact backfill of it - and asserts exactly one correctly
 // decrypted message ends up stored, not zero, not duplicated, not corrupted.
 func TestMAMBackfillVsLiveMessageRaceDoesNotCorruptDecrypt(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
@@ -46,7 +48,7 @@ func TestMAMBackfillVsLiveMessageRaceDoesNotCorruptDecrypt(t *testing.T) {
 		t.Fatalf("open bob storage: %v", err)
 	}
 	bobSess := &accountSession{
-		account:   config.Account{JID: "bob@localhost", Password: "bobpw"},
+		account:   config.Account{JID: bobAcc.jid, Password: bobAcc.pw},
 		db:        bobDB,
 		tlsConfig: tlsConfig,
 	}
@@ -54,7 +56,7 @@ func TestMAMBackfillVsLiveMessageRaceDoesNotCorruptDecrypt(t *testing.T) {
 	// Bob comes online once just long enough to publish his OMEMO identity
 	// (device list + bundle), then goes "offline" - closing the client, but
 	// keeping the same on-disk identity/prekey state for reuse below.
-	bobClient1, err := xmpp.Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bobClient1, err := xmpp.Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob (first time): %v", err)
 	}
@@ -67,7 +69,7 @@ func TestMAMBackfillVsLiveMessageRaceDoesNotCorruptDecrypt(t *testing.T) {
 
 	// Alice sends while bob is offline - this message only ever reaches him
 	// via MAM archive replay, never a genuine live push.
-	aliceClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	aliceClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -76,7 +78,7 @@ func TestMAMBackfillVsLiveMessageRaceDoesNotCorruptDecrypt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open alice storage: %v", err)
 	}
-	aliceSess := &accountSession{account: config.Account{JID: "alice@localhost", Password: "alicepw"}, db: aliceDB}
+	aliceSess := &accountSession{account: config.Account{JID: aliceAcc.jid, Password: aliceAcc.pw}, db: aliceDB}
 	aliceSess.client.Store(aliceClient)
 	setupOmemo(ctx, aliceSess)
 	a := &adapter{sessions: []*accountSession{aliceSess}}
@@ -84,14 +86,14 @@ func TestMAMBackfillVsLiveMessageRaceDoesNotCorruptDecrypt(t *testing.T) {
 	// A second's slack: the server stamps archived messages by its own
 	// clock, which may be a little behind ours.
 	sentFrom := time.Now().Add(-time.Second)
-	sentID, err := a.send(ctx, 0, "bob@localhost", "race message", ui.SendOptions{})
+	sentID, err := a.send(ctx, 0, bobAcc.jid, "race message", ui.SendOptions{})
 	if err != nil {
 		t.Fatalf("alice send while bob offline: %v", err)
 	}
 
 	// Bob reconnects - a fresh client, OMEMO managers rebuilt against it,
 	// same as any real reconnect/relaunch.
-	bobClient2, err := xmpp.Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bobClient2, err := xmpp.Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob (second time): %v", err)
 	}
@@ -105,7 +107,7 @@ func TestMAMBackfillVsLiveMessageRaceDoesNotCorruptDecrypt(t *testing.T) {
 	// earlier run's history too - find this test's own message by stanza
 	// ID, from when it was sent, rather than assuming it's the most recent
 	// item.
-	am, err := findArchivedByID(ctx, t, bobClient2, "alice@localhost", sentID, sentFrom)
+	am, err := findArchivedByID(ctx, t, bobClient2, aliceAcc.jid, sentID, sentFrom)
 	if err != nil {
 		t.Fatalf("finding this test's message in bob's MAM archive: %v", err)
 	}
@@ -135,14 +137,14 @@ func TestMAMBackfillVsLiveMessageRaceDoesNotCorruptDecrypt(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		<-start
-		syncArchiveForContact(ctx, nil, 0, bobSess, bobClient2, "alice@localhost", mamCursor{}, false, false)
+		syncArchiveForContact(ctx, nil, 0, bobSess, bobClient2, aliceAcc.jid, mamCursor{}, false, false)
 	}()
 	close(start)
 	wg.Wait()
 
 	rows, err := bobDB.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{
-		AccountJid: "bob@localhost",
-		RosterJid:  nullString("alice@localhost"),
+		AccountJid: bobAcc.jid,
+		RosterJid:  nullString(aliceAcc.jid),
 	})
 	if err != nil {
 		t.Fatalf("listing bob's stored messages: %v", err)

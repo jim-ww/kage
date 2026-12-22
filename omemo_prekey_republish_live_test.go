@@ -17,20 +17,22 @@ import (
 // session with one of our one-time prekeys, the bundle we publish stops
 // offering it (XEP-0384 §5.6).
 func TestBundleRepublishedOncePreKeyUsed(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
-	alice := newOmemoTestSession(ctx, t, "alice@localhost", "alicepw", tlsConfig)
-	bob := newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
-	alice.roster.Store(&map[string]rosterEntry{"bob@localhost": {Subs: "both"}})
+	alice := newOmemoTestSession(ctx, t, aliceAcc.jid, aliceAcc.pw, tlsConfig)
+	bob := newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
+	alice.roster.Store(&map[string]rosterEntry{bobAcc.jid: {Subs: "both"}})
 	a := &adapter{sessions: []*accountSession{alice}}
-	if _, err := a.send(ctx, 0, "bob@localhost", "hi", ui.SendOptions{}); err != nil {
+	if _, err := a.send(ctx, 0, bobAcc.jid, "hi", ui.SendOptions{}); err != nil {
 		t.Fatalf("send: %v", err)
 	}
 	if got, err := receiveOneChatMessage(ctx, t, bob); err != nil || got != "hi" {
 		t.Fatalf("bob got %q, %v", got, err)
 	}
 
-	observer, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	observer, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}

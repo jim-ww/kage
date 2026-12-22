@@ -31,17 +31,19 @@ import (
 // today's answer is "yes, silently accepted", and that needs to stay a
 // conscious decision.
 func TestTrustIsSilentlyAcceptedOnIdentityKeyChange(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	alice := newOmemoTestSession(ctx, t, "alice@localhost", "alicepw", tlsConfig)
-	bobReal := newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
+	alice := newOmemoTestSession(ctx, t, aliceAcc.jid, aliceAcc.pw, tlsConfig)
+	bobReal := newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
 	bobDevice := bobReal.omemoV1().LocalDevice()
 
-	if err := alice.omemoV1().SyncDevices(ctx, "bob@localhost"); err != nil {
+	if err := alice.omemoV1().SyncDevices(ctx, bobAcc.jid); err != nil {
 		t.Fatalf("alice initial SyncDevices(bob): %v", err)
 	}
-	msg1, _, err := alice.omemoV1().EncryptMessage(ctx, "bob@localhost", []byte("before key swap"))
+	msg1, _, err := alice.omemoV1().EncryptMessage(ctx, bobAcc.jid, []byte("before key swap"))
 	if err != nil {
 		t.Fatalf("alice encrypt (before key swap): %v", err)
 	}
@@ -54,17 +56,17 @@ func TestTrustIsSilentlyAcceptedOnIdentityKeyChange(t *testing.T) {
 	// brand new identity key bobReal never generated. A real attacker doing
 	// this wouldn't need bob's actual client - just his account credentials,
 	// which is exactly the threat TOFU-without-verification can't catch.
-	attackerClient, err := xmpp.Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	attackerClient, err := xmpp.Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
-		t.Fatalf("dial attacker (as bob@localhost): %v", err)
+		t.Fatalf("dial attacker (as bob): %v", err)
 	}
 	t.Cleanup(func() { attackerClient.Close() })
 	_, attackerDB, err := storage.Open(filepath.Join(t.TempDir(), "attacker.db"))
 	if err != nil {
 		t.Fatalf("open attacker storage: %v", err)
 	}
-	attackerStore := kageomemo.NewStore(attackerDB, "bob@localhost", omemolib.ProtocolV1, nil)
-	if err := omemolib.InitIdentity(ctx, attackerStore, "bob@localhost", bobDevice.ID, omemolib.ProtocolV1); err != nil {
+	attackerStore := kageomemo.NewStore(attackerDB, bobAcc.jid, omemolib.ProtocolV1, nil)
+	if err := omemolib.InitIdentity(ctx, attackerStore, bobAcc.jid, bobDevice.ID, omemolib.ProtocolV1); err != nil {
 		t.Fatalf("forging attacker identity for bob's device %d: %v", bobDevice.ID, err)
 	}
 	attackerMgr, err := omemolib.NewManager(ctx, attackerStore, attackerClient.OmemoTransportV1(), omemolib.ProtocolV1,
@@ -84,7 +86,7 @@ func TestTrustIsSilentlyAcceptedOnIdentityKeyChange(t *testing.T) {
 		t.Fatalf("alice ResetSession(bob): %v", err)
 	}
 
-	msg2, _, err := alice.omemoV1().EncryptMessage(ctx, "bob@localhost", []byte("after key swap"))
+	msg2, _, err := alice.omemoV1().EncryptMessage(ctx, bobAcc.jid, []byte("after key swap"))
 	if err != nil {
 		// This is the behavior actually under test: today, this must NOT
 		// error - there is no trust check capable of rejecting an unknown

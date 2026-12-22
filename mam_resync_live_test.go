@@ -18,6 +18,8 @@ import (
 // an earlier sync skipped, from the ratchet's skipped-message key a later
 // message left behind, and leaves the stored MAM cursor alone.
 func TestResyncRecoversSkippedMessage(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
@@ -25,8 +27,8 @@ func TestResyncRecoversSkippedMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bobSess := &accountSession{account: config.Account{JID: "bob@localhost", Password: "bobpw"}, db: bobDB, tlsConfig: tlsConfig}
-	bobClient, err := xmpp.Dial(ctx, "bob@localhost", "bobpw", tlsConfig)
+	bobSess := &accountSession{account: config.Account{JID: bobAcc.jid, Password: bobAcc.pw}, db: bobDB, tlsConfig: tlsConfig}
+	bobClient, err := xmpp.Dial(ctx, bobAcc.jid, bobAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial bob: %v", err)
 	}
@@ -39,8 +41,8 @@ func TestResyncRecoversSkippedMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	aliceSess := &accountSession{account: config.Account{JID: "alice@localhost", Password: "alicepw"}, db: aliceDB, tlsConfig: tlsConfig}
-	aliceClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	aliceSess := &accountSession{account: config.Account{JID: aliceAcc.jid, Password: aliceAcc.pw}, db: aliceDB, tlsConfig: tlsConfig}
+	aliceClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -79,18 +81,18 @@ func TestResyncRecoversSkippedMessage(t *testing.T) {
 
 	// A session both ways, so what follows are plain ratchet messages, not
 	// prekey ones.
-	deliver(bobSess, bobClient, "alice@localhost", send(alice, "bob@localhost", "hello"))
-	deliver(aliceSess, aliceClient, "bob@localhost", send(bob, "alice@localhost", "hi"))
+	deliver(bobSess, bobClient, aliceAcc.jid, send(alice, bobAcc.jid, "hello"))
+	deliver(aliceSess, aliceClient, bobAcc.jid, send(bob, aliceAcc.jid, "hi"))
 
-	missed := send(alice, "bob@localhost", "missed message")
-	deliver(bobSess, bobClient, "alice@localhost", send(alice, "bob@localhost", "later message"))
+	missed := send(alice, bobAcc.jid, "missed message")
+	deliver(bobSess, bobClient, aliceAcc.jid, send(alice, bobAcc.jid, "later message"))
 
-	if n := syncArchiveForContact(ctx, nil, 0, bobSess, bobClient, "alice@localhost", mamCursor{}, true, false); n < 1 {
+	if n := syncArchiveForContact(ctx, nil, 0, bobSess, bobClient, aliceAcc.jid, mamCursor{}, true, false); n < 1 {
 		t.Errorf("resync recovered %d messages, want at least 1", n)
 	}
 
 	rows, err := bobDB.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{
-		AccountJid: "bob@localhost", RosterJid: nullString("alice@localhost"), StanzaType: "chat",
+		AccountJid: bobAcc.jid, RosterJid: nullString(aliceAcc.jid), StanzaType: "chat",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +107,7 @@ func TestResyncRecoversSkippedMessage(t *testing.T) {
 		t.Errorf("missed message stored as %q, want it once, decrypted", bodies)
 	}
 
-	cursors, err := bobDB.ListMamSyncCursors(ctx, "bob@localhost")
+	cursors, err := bobDB.ListMamSyncCursors(ctx, bobAcc.jid)
 	if err != nil {
 		t.Fatal(err)
 	}

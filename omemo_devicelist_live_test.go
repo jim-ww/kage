@@ -58,19 +58,21 @@ func newOmemoTestSession(ctx context.Context, t *testing.T, jid, pass string, tl
 // Manager.SyncDevices persists it, (4) a subsequent encrypt actually reaches
 // Bob's live device.
 func TestOmemoV1DeviceRotationWhilePeerOffline(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	alice := newOmemoTestSession(ctx, t, "alice@localhost", "alicepw", tlsConfig)
+	alice := newOmemoTestSession(ctx, t, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 
-	bobGen1 := newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
+	bobGen1 := newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
 	origBobDevice := bobGen1.omemoV1().LocalDevice()
 
-	if err := alice.omemoV1().SyncDevices(ctx, "bob@localhost"); err != nil {
+	if err := alice.omemoV1().SyncDevices(ctx, bobAcc.jid); err != nil {
 		t.Fatalf("alice initial SyncDevices(bob): %v", err)
 	}
 
-	msg1, _, err := alice.omemoV1().EncryptMessage(ctx, "bob@localhost", []byte("hello before rotation"))
+	msg1, _, err := alice.omemoV1().EncryptMessage(ctx, bobAcc.jid, []byte("hello before rotation"))
 	if err != nil {
 		t.Fatalf("alice encrypt (pre-rotation): %v", err)
 	}
@@ -86,7 +88,7 @@ func TestOmemoV1DeviceRotationWhilePeerOffline(t *testing.T) {
 	// device ID, which republishes bob's PEP device-list node. Alice does
 	// NOT reconnect or receive any live push here - this is the "changed
 	// while we were offline" scenario.
-	bobGen2 := newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
+	bobGen2 := newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
 	newBobDevice := bobGen2.omemoV1().LocalDevice()
 
 	if newBobDevice.ID == origBobDevice.ID {
@@ -96,11 +98,11 @@ func TestOmemoV1DeviceRotationWhilePeerOffline(t *testing.T) {
 	// This is the exact call resyncPeerDeviceLists makes for every roster
 	// contact on every connect - the only mechanism that can recover from a
 	// rotation that happened while we were offline.
-	if err := alice.omemoV1().SyncDevices(ctx, "bob@localhost"); err != nil {
+	if err := alice.omemoV1().SyncDevices(ctx, bobAcc.jid); err != nil {
 		t.Fatalf("alice post-rotation SyncDevices(bob): %v", err)
 	}
 
-	msg2, _, err := alice.omemoV1().EncryptMessage(ctx, "bob@localhost", []byte("hello after rotation"))
+	msg2, _, err := alice.omemoV1().EncryptMessage(ctx, bobAcc.jid, []byte("hello after rotation"))
 	if err != nil {
 		t.Fatalf("alice encrypt (post-rotation): %v", err)
 	}

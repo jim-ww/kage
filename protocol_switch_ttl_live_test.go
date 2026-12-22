@@ -28,25 +28,27 @@ import (
 // device-list state, which every other live test in this package also
 // mutates against the same shared account.
 func TestOmemoProtocolStaysPinnedUntilTTLExpiry(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	alice := newOmemoTestSession(ctx, t, "alice@localhost", "alicepw", tlsConfig)
-	newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig) // publishes both v1 and v2 for bob@localhost
+	alice := newOmemoTestSession(ctx, t, aliceAcc.jid, aliceAcc.pw, tlsConfig)
+	newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig) // publishes both v1 and v2 for bob
 
 	// Seed a fresh "already resolved to v1" cache entry, as if an earlier
 	// probe had run moments ago - regardless of what bob's account
 	// currently actually publishes.
 	if err := alice.db.SetOmemoPeerProtocol(ctx, storage.SetOmemoPeerProtocolParams{
-		AccountJid: "alice@localhost",
-		PeerJid:    "bob@localhost",
+		AccountJid: aliceAcc.jid,
+		PeerJid:    bobAcc.jid,
 		Protocol:   "v1",
 		ProbedAt:   time.Now().Unix(),
 	}); err != nil {
 		t.Fatalf("seeding fresh cached protocol negotiation: %v", err)
 	}
 
-	protocol := resolveOmemoProtocol(ctx, alice, "bob@localhost")
+	protocol := resolveOmemoProtocol(ctx, alice, bobAcc.jid)
 	if protocol != omemolib.ProtocolV1 {
 		t.Fatalf("protocol with a fresh cached v1 entry = %v, want ProtocolV1 (must not re-probe within the TTL)", protocol)
 	}
@@ -55,15 +57,15 @@ func TestOmemoProtocolStaysPinnedUntilTTLExpiry(t *testing.T) {
 	// actually passing, and confirm it now re-probes bob's real (both v1
 	// and v2 published) state and prefers v2.
 	if err := alice.db.SetOmemoPeerProtocol(ctx, storage.SetOmemoPeerProtocolParams{
-		AccountJid: "alice@localhost",
-		PeerJid:    "bob@localhost",
+		AccountJid: aliceAcc.jid,
+		PeerJid:    bobAcc.jid,
 		Protocol:   "v1",
 		ProbedAt:   time.Now().Add(-(omemoPeerProtocolTTL + time.Hour)).Unix(),
 	}); err != nil {
 		t.Fatalf("backdating cached protocol negotiation: %v", err)
 	}
 
-	protocol = resolveOmemoProtocol(ctx, alice, "bob@localhost")
+	protocol = resolveOmemoProtocol(ctx, alice, bobAcc.jid)
 	if protocol != omemolib.ProtocolV2 {
 		t.Fatalf("protocol after TTL expiry = %v, want ProtocolV2 (bob publishes both, v2 preferred)", protocol)
 	}

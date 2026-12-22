@@ -21,10 +21,12 @@ import (
 // set immediately after adapter.send returns, only after the ping confirms
 // it.
 func TestServerAckMarksMessageAfterDebounce(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	client, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	client, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -35,16 +37,16 @@ func TestServerAckMarksMessageAfterDebounce(t *testing.T) {
 		t.Fatalf("storage.Open: %v", err)
 	}
 	if err := q.SetChatEncryptionMode(ctx, storage.SetChatEncryptionModeParams{
-		AccountJid: "alice@localhost", RosterJid: "bob@localhost", Mode: "none",
+		AccountJid: aliceAcc.jid, RosterJid: bobAcc.jid, Mode: "none",
 	}); err != nil {
 		t.Fatalf("SetChatEncryptionMode: %v", err)
 	}
 
-	sess := &accountSession{account: config.Account{JID: "alice@localhost"}, db: q}
+	sess := &accountSession{account: config.Account{JID: aliceAcc.jid}, db: q}
 	sess.client.Store(client)
 	a := &adapter{sessions: []*accountSession{sess}}
 
-	id, err := a.send(ctx, 0, "bob@localhost", "hello bob", ui.SendOptions{})
+	id, err := a.send(ctx, 0, bobAcc.jid, "hello bob", ui.SendOptions{})
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}
@@ -55,7 +57,7 @@ func TestServerAckMarksMessageAfterDebounce(t *testing.T) {
 	// Immediately after send returns, ServerAcked must NOT be set yet - it's
 	// only supposed to flip once confirmPendingAcks's debounced ping (fired
 	// ackDebounce after the send, on its own goroutine) actually completes.
-	acked, err := messageServerAcked(ctx, q, "alice@localhost", "bob@localhost", id)
+	acked, err := messageServerAcked(ctx, q, aliceAcc.jid, bobAcc.jid, id)
 	if err != nil {
 		t.Fatalf("checking ServerAcked immediately after send: %v", err)
 	}
@@ -65,7 +67,7 @@ func TestServerAckMarksMessageAfterDebounce(t *testing.T) {
 
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		acked, err := messageServerAcked(ctx, q, "alice@localhost", "bob@localhost", id)
+		acked, err := messageServerAcked(ctx, q, aliceAcc.jid, bobAcc.jid, id)
 		if err != nil {
 			t.Fatalf("checking ServerAcked: %v", err)
 		}
@@ -86,10 +88,12 @@ func TestServerAckMarksMessageAfterDebounce(t *testing.T) {
 // checking they all become ServerAcked together, shortly after the last one
 // (not the first).
 func TestServerAckBatchesBurstIntoOnePing(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	client, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	client, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -100,19 +104,19 @@ func TestServerAckBatchesBurstIntoOnePing(t *testing.T) {
 		t.Fatalf("storage.Open: %v", err)
 	}
 	if err := q.SetChatEncryptionMode(ctx, storage.SetChatEncryptionModeParams{
-		AccountJid: "alice@localhost", RosterJid: "bob@localhost", Mode: "none",
+		AccountJid: aliceAcc.jid, RosterJid: bobAcc.jid, Mode: "none",
 	}); err != nil {
 		t.Fatalf("SetChatEncryptionMode: %v", err)
 	}
 
-	sess := &accountSession{account: config.Account{JID: "alice@localhost"}, db: q}
+	sess := &accountSession{account: config.Account{JID: aliceAcc.jid}, db: q}
 	sess.client.Store(client)
 	a := &adapter{sessions: []*accountSession{sess}}
 
 	const n = 5
 	ids := make([]string, n)
 	for i := range n {
-		id, err := a.send(ctx, 0, "bob@localhost", "burst message", ui.SendOptions{})
+		id, err := a.send(ctx, 0, bobAcc.jid, "burst message", ui.SendOptions{})
 		if err != nil {
 			t.Fatalf("send %d: %v", i, err)
 		}
@@ -131,7 +135,7 @@ func TestServerAckBatchesBurstIntoOnePing(t *testing.T) {
 	for {
 		allAcked := true
 		for _, id := range ids {
-			acked, err := messageServerAcked(ctx, q, "alice@localhost", "bob@localhost", id)
+			acked, err := messageServerAcked(ctx, q, aliceAcc.jid, bobAcc.jid, id)
 			if err != nil {
 				t.Fatalf("checking ServerAcked: %v", err)
 			}
@@ -156,10 +160,12 @@ func TestServerAckBatchesBurstIntoOnePing(t *testing.T) {
 // a response. ServerAcked must stay false rather than the old behavior of
 // treating "Send returned nil" as proof of delivery.
 func TestServerAckLeftUnsetWhenConnectionDropsBeforePing(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	client, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	client, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -169,16 +175,16 @@ func TestServerAckLeftUnsetWhenConnectionDropsBeforePing(t *testing.T) {
 		t.Fatalf("storage.Open: %v", err)
 	}
 	if err := q.SetChatEncryptionMode(ctx, storage.SetChatEncryptionModeParams{
-		AccountJid: "alice@localhost", RosterJid: "bob@localhost", Mode: "none",
+		AccountJid: aliceAcc.jid, RosterJid: bobAcc.jid, Mode: "none",
 	}); err != nil {
 		t.Fatalf("SetChatEncryptionMode: %v", err)
 	}
 
-	sess := &accountSession{account: config.Account{JID: "alice@localhost"}, db: q}
+	sess := &accountSession{account: config.Account{JID: aliceAcc.jid}, db: q}
 	sess.client.Store(client)
 	a := &adapter{sessions: []*accountSession{sess}}
 
-	id, err := a.send(ctx, 0, "bob@localhost", "about to drop", ui.SendOptions{})
+	id, err := a.send(ctx, 0, bobAcc.jid, "about to drop", ui.SendOptions{})
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}
@@ -189,7 +195,7 @@ func TestServerAckLeftUnsetWhenConnectionDropsBeforePing(t *testing.T) {
 	client.Close()
 
 	time.Sleep(1 * time.Second) // past ackDebounce, long enough for confirmPendingAcks to have run and given up
-	acked, err := messageServerAcked(ctx, q, "alice@localhost", "bob@localhost", id)
+	acked, err := messageServerAcked(ctx, q, aliceAcc.jid, bobAcc.jid, id)
 	if err != nil {
 		t.Fatalf("checking ServerAcked: %v", err)
 	}

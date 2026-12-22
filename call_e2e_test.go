@@ -133,18 +133,20 @@ func waitCallState(t *testing.T, s *accountSession, want callState, timeout time
 // pion in isolation - call/loopback_test.go's TestLoopbackVideoFromStart
 // already proves pion itself handles a video-from-start offer/answer fine).
 func TestCallVideoFromStartReachesConnected(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	skipIfNoCallNetwork(t)
 	useNullCallAudio(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	alice := newCallTestSession(t, ctx, "alice@localhost", "alicepw")
-	bob := newCallTestSession(t, ctx, "bob@localhost", "bobpw")
+	alice := newCallTestSession(t, ctx, aliceAcc.jid, aliceAcc.pw)
+	bob := newCallTestSession(t, ctx, bobAcc.jid, bobAcc.pw)
 
 	go listen(ctx, nil, 0, alice)
 	go listen(ctx, nil, 0, bob)
 
-	if _, err := alice.doStartCall(ctx, nil, 0, "bob@localhost", true /* autoVideo */, false /* useCamera */); err != nil {
+	if _, err := alice.doStartCall(ctx, nil, 0, bobAcc.jid, true /* autoVideo */, false /* useCamera */); err != nil {
 		t.Fatalf("alice: starting video call: %v", err)
 	}
 	t.Cleanup(func() {
@@ -169,18 +171,20 @@ func TestCallVideoFromStartReachesConnected(t *testing.T) {
 // TestCallVideoFromStartReachesConnected: a plain audio call between the
 // same two accounts, which the historical logs show reliably connecting.
 func TestCallAudioOnlyReachesConnected(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	skipIfNoCallNetwork(t)
 	useNullCallAudio(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	alice := newCallTestSession(t, ctx, "alice@localhost", "alicepw")
-	bob := newCallTestSession(t, ctx, "bob@localhost", "bobpw")
+	alice := newCallTestSession(t, ctx, aliceAcc.jid, aliceAcc.pw)
+	bob := newCallTestSession(t, ctx, bobAcc.jid, bobAcc.pw)
 
 	go listen(ctx, nil, 0, alice)
 	go listen(ctx, nil, 0, bob)
 
-	if err := alice.startCall(ctx, nil, 0, "bob@localhost"); err != nil {
+	if err := alice.startCall(ctx, nil, 0, bobAcc.jid); err != nil {
 		t.Fatalf("alice: starting call: %v", err)
 	}
 	t.Cleanup(func() {
@@ -204,22 +208,24 @@ func TestCallAudioOnlyReachesConnected(t *testing.T) {
 // TestCallTieBreakConnectsOneCall checks two accounts calling each other at
 // once end up in one call (XEP-0353 §4.1): the lower session ID's.
 func TestCallTieBreakConnectsOneCall(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	skipIfNoCallNetwork(t)
 	useNullCallAudio(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	alice := newCallTestSession(t, ctx, "alice@localhost", "alicepw")
-	bob := newCallTestSession(t, ctx, "bob@localhost", "bobpw")
+	alice := newCallTestSession(t, ctx, aliceAcc.jid, aliceAcc.pw)
+	bob := newCallTestSession(t, ctx, bobAcc.jid, bobAcc.pw)
 
 	go listen(ctx, nil, 0, alice)
 	go listen(ctx, nil, 0, bob)
 
-	aliceCall, err := alice.doStartCall(ctx, nil, 0, "bob@localhost", false, false)
+	aliceCall, err := alice.doStartCall(ctx, nil, 0, bobAcc.jid, false, false)
 	if err != nil {
 		t.Fatalf("alice: starting call: %v", err)
 	}
-	bobCall, err := bob.doStartCall(ctx, nil, 0, "alice@localhost", false, false)
+	bobCall, err := bob.doStartCall(ctx, nil, 0, aliceAcc.jid, false, false)
 	if err != nil {
 		t.Fatalf("bob: starting call: %v", err)
 	}
@@ -248,21 +254,23 @@ func TestCallTieBreakConnectsOneCall(t *testing.T) {
 // TestCallPlainJingleConnects checks a call started with a session-initiate
 // alone, as from a client without XEP-0353, rings and connects.
 func TestCallPlainJingleConnects(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	skipIfNoCallNetwork(t)
 	useNullCallAudio(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	alice := newCallTestSession(t, ctx, "alice@localhost", "alicepw")
-	bob := newCallTestSession(t, ctx, "bob@localhost", "bobpw")
+	alice := newCallTestSession(t, ctx, aliceAcc.jid, aliceAcc.pw)
+	bob := newCallTestSession(t, ctx, bobAcc.jid, bobAcc.pw)
 	// Bob takes calls without a propose only from who sees his presence.
-	bob.roster.Store(&map[string]rosterEntry{"alice@localhost": {Subs: "both"}})
+	bob.roster.Store(&map[string]rosterEntry{aliceAcc.jid: {Subs: "both"}})
 
 	go listen(ctx, nil, 0, alice)
 	go listen(ctx, nil, 0, bob)
 
 	c := &callSession{
-		sess: alice, client: alice.client.Load(), peer: "bob@localhost",
+		sess: alice, client: alice.client.Load(), peer: bobAcc.jid,
 		remoteJID: bob.client.Load().JID.String(), sid: callSID(), state: callProposing,
 		contentName: jingleContentName, done: make(chan struct{}), plain: true,
 	}

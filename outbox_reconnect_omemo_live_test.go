@@ -28,10 +28,12 @@ import (
 // that's worth proving directly since it's a distinct code path with its
 // own accountIdx plumbing.
 func TestOutboxFlushAfterReconnectEncryptsForDeviceAddedDuringOutage(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	aliceClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	aliceClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -41,20 +43,20 @@ func TestOutboxFlushAfterReconnectEncryptsForDeviceAddedDuringOutage(t *testing.
 		t.Fatalf("open alice storage: %v", err)
 	}
 	aliceSess := &accountSession{
-		account:   config.Account{JID: "alice@localhost", Password: "alicepw"},
+		account:   config.Account{JID: aliceAcc.jid, Password: aliceAcc.pw},
 		db:        aliceDB,
 		tlsConfig: tlsConfig,
 	}
 	aliceSess.client.Store(aliceClient)
-	aliceSess.roster.Store(&map[string]rosterEntry{"bob@localhost": {Subs: "both"}})
+	aliceSess.roster.Store(&map[string]rosterEntry{bobAcc.jid: {Subs: "both"}})
 	setupOmemo(ctx, aliceSess)
 	if aliceSess.omemoV1() == nil {
 		t.Fatal("setupOmemo(alice): omemoMgrV1 is nil")
 	}
 	a := &adapter{sessions: []*accountSession{aliceSess}}
 
-	newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
-	if err := aliceSess.omemoV1().SyncDevices(ctx, "bob@localhost"); err != nil {
+	newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
+	if err := aliceSess.omemoV1().SyncDevices(ctx, bobAcc.jid); err != nil {
 		t.Fatalf("alice initial SyncDevices(bob): %v", err)
 	}
 
@@ -62,10 +64,10 @@ func TestOutboxFlushAfterReconnectEncryptsForDeviceAddedDuringOutage(t *testing.
 	aliceClient.Close()
 
 	// Bob adds a second real device while alice is offline.
-	bobGen2 := newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
+	bobGen2 := newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
 
 	// A send attempted while still offline queues instead of failing.
-	if _, err := a.send(ctx, 0, "bob@localhost", "queued during outage", ui.SendOptions{LocalID: "local-1"}); err != ui.ErrQueued {
+	if _, err := a.send(ctx, 0, bobAcc.jid, "queued during outage", ui.SendOptions{LocalID: "local-1"}); err != ui.ErrQueued {
 		t.Fatalf("a.send while offline = %v, want ui.ErrQueued", err)
 	}
 

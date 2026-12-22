@@ -32,19 +32,19 @@ func attachTestIPCClient(t *testing.T, sockPath string) (*ipcClient, chan any) {
 
 // newTestDaemon spins up a real adapter+daemonServer+ipc.Server (the same
 // wiring --background mode builds, see daemon_ipc_test.go) around a live
-// alice@localhost session, listening on a fresh Unix socket. Returns the
+// alice session, listening on a fresh Unix socket. Returns the
 // socket path for attachTestIPCClient to dial, and the accountSession itself
 // so callers can seed storage (e.g. chat encryption mode) before connecting
 // clients.
-func newTestDaemon(t *testing.T, aliceClient *xmpp.Client) (sockPath string, sess *accountSession) {
+func newTestDaemon(t *testing.T, aliceAcc testAccount, aliceClient *xmpp.Client) (sockPath string, sess *accountSession) {
 	t.Helper()
-	sockPath, sess, _ = newTestDaemonWithServer(t, aliceClient)
+	sockPath, sess, _ = newTestDaemonWithServer(t, aliceAcc, aliceClient)
 	return sockPath, sess
 }
 
 // newTestDaemonWithServer is newTestDaemon also handing back the ipc.Server,
 // for a test that runs the account's event loop (listen) against it.
-func newTestDaemonWithServer(t *testing.T, aliceClient *xmpp.Client) (sockPath string, sess *accountSession, srv *ipc.Server) {
+func newTestDaemonWithServer(t *testing.T, aliceAcc testAccount, aliceClient *xmpp.Client) (sockPath string, sess *accountSession, srv *ipc.Server) {
 	t.Helper()
 	dir := t.TempDir()
 	dbConn, aliceDB, err := storage.Open(filepath.Join(dir, "alice.db"))
@@ -55,7 +55,7 @@ func newTestDaemonWithServer(t *testing.T, aliceClient *xmpp.Client) (sockPath s
 
 	srv = ipc.NewServer()
 	aliceSess := &accountSession{
-		account:    config.Account{JID: "alice@localhost", Password: "alicepw"},
+		account:    config.Account{JID: aliceAcc.jid, Password: aliceAcc.pw},
 		db:         aliceDB,
 		accountIdx: 0,
 	}
@@ -97,23 +97,25 @@ func newTestDaemonWithServer(t *testing.T, aliceClient *xmpp.Client) (sockPath s
 // to ui/update_messages.go's IncomingMessageMsg handling, which is what
 // stops that from double-rendering the sender's own optimistic echo).
 func TestSendNotifiesOtherAttachedClients(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	aliceClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	aliceClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	t.Cleanup(func() { aliceClient.Close() })
 
-	sockPath, aliceSess := newTestDaemon(t, aliceClient)
+	sockPath, aliceSess := newTestDaemon(t, aliceAcc, aliceClient)
 
 	// This test is about the daemon->attached-clients broadcast, not
 	// encryption - keep the send unencrypted so it doesn't also need a real
 	// OMEMO setup (resolveEncryptionMode otherwise defaults new chats to
 	// omemo-v1, which send() refuses to fall back to plaintext for).
 	if err := aliceSess.db.SetChatEncryptionMode(ctx, storage.SetChatEncryptionModeParams{
-		AccountJid: "alice@localhost", RosterJid: "bob@localhost", Mode: "none",
+		AccountJid: aliceAcc.jid, RosterJid: bobAcc.jid, Mode: "none",
 	}); err != nil {
 		t.Fatalf("SetChatEncryptionMode: %v", err)
 	}
@@ -121,7 +123,7 @@ func TestSendNotifiesOtherAttachedClients(t *testing.T) {
 	clientA, eventsA := attachTestIPCClient(t, sockPath)
 	_, eventsB := attachTestIPCClient(t, sockPath)
 
-	res, err := do(clientA.conn, sendReq{AccountIdx: 0, To: "bob@localhost", Body: "hello from instance A"})
+	res, err := do(clientA.conn, sendReq{AccountIdx: 0, To: bobAcc.jid, Body: "hello from instance A"})
 	if err != nil {
 		t.Fatalf("Send RPC: %v", err)
 	}
@@ -132,8 +134,8 @@ func TestSendNotifiesOtherAttachedClients(t *testing.T) {
 	for name, events := range map[string]chan any{"B (sibling)": eventsB, "A (sender)": eventsA} {
 		var got ui.IncomingMessageMsg
 		awaitEvent(t, events, &got, 10*time.Second)
-		if got.AccountIdx != 0 || got.From != "bob@localhost" {
-			t.Errorf("client %s: AccountIdx/From = %d/%q, want 0/bob@localhost", name, got.AccountIdx, got.From)
+		if got.AccountIdx != 0 || got.From != bobAcc.jid {
+			t.Errorf("client %s: AccountIdx/From = %d/%q, want 0/%s", name, got.AccountIdx, got.From, bobAcc.jid)
 		}
 		if !got.Message.IsMe {
 			t.Errorf("client %s: Message.IsMe = false, want true", name)
@@ -166,16 +168,18 @@ func TestSendNotifiesOtherAttachedClients(t *testing.T) {
 // SendFile/UploadFile) - so exercising the failure path here covers the
 // success path's broadcast too.
 func TestFileTransferDoneReachesOtherAttachedClients(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
-	aliceClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	aliceClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	t.Cleanup(func() { aliceClient.Close() })
 
-	sockPath, _ := newTestDaemon(t, aliceClient)
+	sockPath, _ := newTestDaemon(t, aliceAcc, aliceClient)
 
 	clientA, _ := attachTestIPCClient(t, sockPath)
 	_, eventsB := attachTestIPCClient(t, sockPath)
@@ -187,7 +191,7 @@ func TestFileTransferDoneReachesOtherAttachedClients(t *testing.T) {
 
 	// Expected to fail (no upload service on devtest/prosody) - what matters
 	// is client B still hears about it.
-	do(clientA.conn, uploadFileReq{AccountIdx: 0, To: "bob@localhost", Path: path})
+	do(clientA.conn, uploadFileReq{AccountIdx: 0, To: bobAcc.jid, Path: path})
 
 	var done ui.FileTransferDoneMsg
 	awaitEvent(t, eventsB, &done, 15*time.Second)
@@ -203,38 +207,40 @@ func TestFileTransferDoneReachesOtherAttachedClients(t *testing.T) {
 // that did it, and nothing else - a second attached TUI kept showing the
 // old text until it reloaded from storage.
 func TestOwnEditsReachOtherAttachedClients(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	ctx := context.Background()
-	aliceClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	aliceClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	t.Cleanup(func() { aliceClient.Close() })
 
-	sockPath, aliceSess := newTestDaemon(t, aliceClient)
+	sockPath, aliceSess := newTestDaemon(t, aliceAcc, aliceClient)
 	if err := aliceSess.db.SetChatEncryptionMode(ctx, storage.SetChatEncryptionModeParams{
-		AccountJid: "alice@localhost", RosterJid: "bob@localhost", Mode: "none",
+		AccountJid: aliceAcc.jid, RosterJid: bobAcc.jid, Mode: "none",
 	}); err != nil {
 		t.Fatalf("SetChatEncryptionMode: %v", err)
 	}
 	clientA, _ := attachTestIPCClient(t, sockPath)
 	_, eventsB := attachTestIPCClient(t, sockPath)
 
-	sent, err := do(clientA.conn, sendReq{AccountIdx: 0, To: "bob@localhost", Body: "typo"})
+	sent, err := do(clientA.conn, sendReq{AccountIdx: 0, To: bobAcc.jid, Body: "typo"})
 	if err != nil || sent.ID == "" {
 		t.Fatalf("Send: %+v %v", sent, err)
 	}
 
-	if _, err := do(clientA.conn, sendReq{AccountIdx: 0, To: "bob@localhost", Body: "fixed",
+	if _, err := do(clientA.conn, sendReq{AccountIdx: 0, To: bobAcc.jid, Body: "fixed",
 		Opts: ui.SendOptions{ReplaceID: sent.ID}}); err != nil {
 		t.Fatalf("correction: %v", err)
 	}
 	var corrected ui.MessageCorrectedMsg
 	awaitEvent(t, eventsB, &corrected, 10*time.Second)
-	if corrected.ReplaceID != sent.ID || corrected.NewContent != "fixed" || corrected.From != "bob@localhost" {
+	if corrected.ReplaceID != sent.ID || corrected.NewContent != "fixed" || corrected.From != bobAcc.jid {
 		t.Fatalf("correction seen by B: %+v", corrected)
 	}
 
-	if _, err := do(clientA.conn, sendReq{AccountIdx: 0, To: "bob@localhost",
+	if _, err := do(clientA.conn, sendReq{AccountIdx: 0, To: bobAcc.jid,
 		Opts: ui.SendOptions{ReactionTargetID: sent.ID, Reactions: []string{"👍"}}}); err != nil {
 		t.Fatalf("reaction: %v", err)
 	}
@@ -244,7 +250,7 @@ func TestOwnEditsReachOtherAttachedClients(t *testing.T) {
 		t.Fatalf("reaction seen by B: %+v", reactions)
 	}
 
-	if _, err := do(clientA.conn, sendReq{AccountIdx: 0, To: "bob@localhost",
+	if _, err := do(clientA.conn, sendReq{AccountIdx: 0, To: bobAcc.jid,
 		Opts: ui.SendOptions{RetractID: sent.ID}}); err != nil {
 		t.Fatalf("retraction: %v", err)
 	}
@@ -254,7 +260,7 @@ func TestOwnEditsReachOtherAttachedClients(t *testing.T) {
 		t.Fatalf("retraction seen by B: %+v", retracted)
 	}
 
-	if err := clientA.MarkRetracted(0, "bob@localhost", "someone-elses-message"); err != nil {
+	if err := clientA.MarkRetracted(0, bobAcc.jid, "someone-elses-message"); err != nil {
 		t.Fatalf("MarkRetracted: %v", err)
 	}
 	awaitEvent(t, eventsB, &retracted, 10*time.Second)
@@ -267,8 +273,10 @@ func TestOwnEditsReachOtherAttachedClients(t *testing.T) {
 // mute and hidden state, and the account's own status, changed from one
 // attached TUI must show in the others too.
 func TestSettingsReachOtherAttachedClients(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	ctx := context.Background()
-	aliceClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	aliceClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -276,17 +284,17 @@ func TestSettingsReachOtherAttachedClients(t *testing.T) {
 	// SetAccountStatus signals "the" daemon to reload, found through the
 	// config dir's lock file - keep that away from any real one.
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	sockPath, _ := newTestDaemon(t, aliceClient)
+	sockPath, _ := newTestDaemon(t, aliceAcc, aliceClient)
 
 	clientA, _ := attachTestIPCClient(t, sockPath)
 	_, eventsB := attachTestIPCClient(t, sockPath)
 
-	if err := clientA.SetChatEncryption(0, "bob@localhost", "none"); err != nil {
+	if err := clientA.SetChatEncryption(0, bobAcc.jid, "none"); err != nil {
 		t.Fatal(err)
 	}
 	var setting ui.ChatSettingMsg
 	awaitEvent(t, eventsB, &setting, 5*time.Second)
-	if setting.Setting != ui.ChatEncryption || setting.Mode != "none" || setting.ChatAddress != "bob@localhost" {
+	if setting.Setting != ui.ChatEncryption || setting.Mode != "none" || setting.ChatAddress != bobAcc.jid {
 		t.Fatalf("encryption seen by B: %+v", setting)
 	}
 
@@ -304,19 +312,20 @@ func TestSettingsReachOtherAttachedClients(t *testing.T) {
 // bounces is marked failed, with the reason, in every attached TUI - not
 // left looking sent, and not read as the recipient talking to us.
 func TestBouncedMessageMarkedFailed(t *testing.T) {
+	aliceAcc := newAccount(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	aliceClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", devtestTLSConfig(t))
+	aliceClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, devtestTLSConfig(t))
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
 	t.Cleanup(func() { aliceClient.Close() })
-	sockPath, aliceSess, srv := newTestDaemonWithServer(t, aliceClient)
+	sockPath, aliceSess, srv := newTestDaemonWithServer(t, aliceAcc, aliceClient)
 	go listen(ctx, srv, 0, aliceSess)
 
 	const to = "nobody-here@localhost"
 	if err := aliceSess.db.SetChatEncryptionMode(ctx, storage.SetChatEncryptionModeParams{
-		AccountJid: "alice@localhost", RosterJid: to, Mode: "none",
+		AccountJid: aliceAcc.jid, RosterJid: to, Mode: "none",
 	}); err != nil {
 		t.Fatal(err)
 	}

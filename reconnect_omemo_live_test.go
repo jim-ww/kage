@@ -39,13 +39,15 @@ import (
 //     device, and bob's gen2 client must be able to decrypt it - proving
 //     the post-reconnect resync actually reached the live server.
 func TestReconnectResyncsOmemoDeviceListsForNewPeerDevice(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
 	tlsConfig := devtestTLSConfig(t)
 	ctx := context.Background()
 
 	// --- alice: wired the same way connectAccountLive wires a live account,
 	// so reconnectWithBackoff (which reads sess.account/sess.tlsConfig/
 	// sess.useKeyring directly) has everything it needs.
-	aliceClient, err := xmpp.Dial(ctx, "alice@localhost", "alicepw", tlsConfig)
+	aliceClient, err := xmpp.Dial(ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	if err != nil {
 		t.Fatalf("dial alice: %v", err)
 	}
@@ -57,12 +59,12 @@ func TestReconnectResyncsOmemoDeviceListsForNewPeerDevice(t *testing.T) {
 	}
 
 	aliceSess := &accountSession{
-		account:   config.Account{JID: "alice@localhost", Password: "alicepw"},
+		account:   config.Account{JID: aliceAcc.jid, Password: aliceAcc.pw},
 		db:        aliceDB,
 		tlsConfig: tlsConfig,
 	}
 	aliceSess.client.Store(aliceClient)
-	aliceSess.roster.Store(&map[string]rosterEntry{"bob@localhost": {Subs: "both"}})
+	aliceSess.roster.Store(&map[string]rosterEntry{bobAcc.jid: {Subs: "both"}})
 	setupOmemo(ctx, aliceSess)
 	if aliceSess.omemoV1() == nil {
 		t.Fatal("setupOmemo(alice): omemoMgrV1 is nil")
@@ -70,12 +72,12 @@ func TestReconnectResyncsOmemoDeviceListsForNewPeerDevice(t *testing.T) {
 	a := &adapter{sessions: []*accountSession{aliceSess}}
 
 	// --- bob, gen1: a normal live client/session, same as any real contact.
-	bobGen1 := newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
+	bobGen1 := newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
 	bobGen1Device := bobGen1.omemoV1().LocalDevice()
 
 	// 1. alice -> bob, pre-reconnect: cache is empty, so EncryptMessage's own
 	// devicesFor auto-sync picks up bob's gen1 device with no help needed.
-	if _, err := a.send(ctx, 0, "bob@localhost", "hello before reconnect", ui.SendOptions{}); err != nil {
+	if _, err := a.send(ctx, 0, bobAcc.jid, "hello before reconnect", ui.SendOptions{}); err != nil {
 		t.Fatalf("alice send #1: %v", err)
 	}
 	body1, err := receiveOneChatMessage(ctx, t, bobGen1)
@@ -89,7 +91,7 @@ func TestReconnectResyncsOmemoDeviceListsForNewPeerDevice(t *testing.T) {
 	// 2. bob "reinstalls": second live client, same JID, fresh identity/
 	// device ID - alice never disconnects or gets a chance to react to any
 	// live push about it before her own reconnect below.
-	bobGen2 := newOmemoTestSession(ctx, t, "bob@localhost", "bobpw", tlsConfig)
+	bobGen2 := newOmemoTestSession(ctx, t, bobAcc.jid, bobAcc.pw, tlsConfig)
 	bobGen2Device := bobGen2.omemoV1().LocalDevice()
 	if bobGen2Device.ID == bobGen1Device.ID {
 		t.Fatalf("expected bob's regenerated device ID to differ from %d, got the same", bobGen1Device.ID)
@@ -112,7 +114,7 @@ func TestReconnectResyncsOmemoDeviceListsForNewPeerDevice(t *testing.T) {
 	// cached from step 1 (non-empty), so EncryptMessage's own auto-sync
 	// won't fire - only the connect-time resync reconnectWithBackoff is
 	// supposed to trigger can pick up gen2 here.
-	if _, err := a.send(ctx, 0, "bob@localhost", "hello after reconnect", ui.SendOptions{}); err != nil {
+	if _, err := a.send(ctx, 0, bobAcc.jid, "hello after reconnect", ui.SendOptions{}); err != nil {
 		t.Fatalf("alice send #2: %v", err)
 	}
 	body2, err := receiveOneChatMessage(ctx, t, bobGen2)

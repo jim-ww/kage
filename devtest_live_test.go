@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"syscall"
 	"testing"
@@ -117,4 +118,68 @@ func newThrowawayAccount(ctx context.Context, t *testing.T, tlsConfig *tls.Confi
 		client.Close()
 	})
 	return jid, password
+}
+
+// testAccount is an account on the devtest server.
+type testAccount struct{ jid, pw string }
+
+// newAccount is newThrowawayAccount for a test that needs no context of its
+// own for it.
+func newAccount(t *testing.T) testAccount {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	jid, pw := newThrowawayAccount(ctx, t, devtestTLSConfig(t))
+	return testAccount{jid, pw}
+}
+
+// befriend subscribes a and b to each other's presence, as contacts of long
+// standing are: what PEP notifications (XEP-0163 §4.3.2) and calls without a
+// propose need.
+func befriend(t *testing.T, a, b testAccount) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	tlsConfig := devtestTLSConfig(t)
+	var clients [2]*xmpp.Client
+	for i, acc := range []testAccount{a, b} {
+		c, err := xmpp.Dial(ctx, acc.jid, acc.pw, tlsConfig)
+		if err != nil {
+			t.Fatalf("dial %s: %v", acc.jid, err)
+		}
+		defer c.Close()
+		go func() {
+			for range c.Events() {
+			}
+		}()
+		clients[i] = c
+	}
+	// Each approves the other before asking (RFC 6121 §3.4), so neither
+	// request waits for an answer.
+	for i, peer := range []testAccount{b, a} {
+		if err := clients[i].ApproveSubscription(ctx, peer.jid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, peer := range []testAccount{b, a} {
+		if err := clients[i].AddContact(ctx, peer.jid, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, peer := range []testAccount{b, a} {
+		for {
+			r, err := clients[i].FetchRoster(ctx, "")
+			if err != nil {
+				t.Fatalf("fetching roster: %v", err)
+			}
+			if slices.ContainsFunc(r.Contacts, func(c xmpp.Contact) bool { return c.JID == peer.jid && c.Subscription == "both" }) {
+				break
+			}
+			select {
+			case <-ctx.Done():
+				t.Fatalf("%s and %s never got subscribed to each other", a.jid, b.jid)
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+	}
 }
