@@ -220,7 +220,9 @@ func (c *Client) enableCarbons(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return rc.Close()
+	defer rc.Close()
+	// The reply is handed over as it came, a refusal too.
+	return iqReplyError(rc)
 }
 
 // SetPresence sets our <show/> ("" for online), with our caps as Dial does.
