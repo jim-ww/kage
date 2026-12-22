@@ -271,7 +271,7 @@ func TestCallPlainJingleConnects(t *testing.T) {
 
 	c := &callSession{
 		sess: alice, client: alice.client.Load(), peer: bobAcc.jid,
-		remoteJID: bob.client.Load().JID.String(), sid: callSID(), state: callProposing,
+		remoteJID: bob.client.Load().FullJID(), sid: callSID(), state: callProposing,
 		contentName: jingleContentName, done: make(chan struct{}), plain: true,
 	}
 	alice.callMu.Lock()
