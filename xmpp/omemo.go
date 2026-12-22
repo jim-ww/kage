@@ -76,18 +76,31 @@ func (c *Client) publishOmemoDeviceList(ctx context.Context, w omemoWire, list o
 	if err := c.requirePEP(ctx); err != nil {
 		return err
 	}
-	children := make([]xml.TokenReader, len(list.Devices))
-	for i, id := range list.Devices {
-		children[i] = xmlstream.Wrap(nil, xml.StartElement{
-			Name: xml.Name{Space: w.ns, Local: "device"},
-			Attr: []xml.Attr{{Name: xml.Name{Local: "id"}, Value: strconv.FormatUint(uint64(id), 10)}},
-		})
+	// A func, as a retried publish reads it again.
+	elem := func() xml.TokenReader {
+		children := make([]xml.TokenReader, len(list.Devices))
+		for i, id := range list.Devices {
+			children[i] = xmlstream.Wrap(nil, xml.StartElement{
+				Name: xml.Name{Space: w.ns, Local: "device"},
+				Attr: []xml.Attr{{Name: xml.Name{Local: "id"}, Value: strconv.FormatUint(uint64(id), 10)}},
+			})
+		}
+		return xmlstream.Wrap(
+			xmlstream.MultiReader(children...),
+			xml.StartElement{Name: xml.Name{Space: w.ns, Local: w.listElem}},
+		)
 	}
-	elem := xmlstream.Wrap(
-		xmlstream.MultiReader(children...),
-		xml.StartElement{Name: xml.Name{Space: w.ns, Local: w.listElem}},
-	)
-	if _, err := pubsub.Publish(ctx, c.session, w.devicesNode, w.itemID, elem); err != nil {
+	// Open to anyone, or contacts can't encrypt to us (XEP-0384 §5.3.1):
+	// with publish-options where the server has them, else by configuring
+	// the node after.
+	account, err := c.ownInfo(ctx)
+	if err == nil && account.features[publishOptionsFeature] {
+		if err := c.publishWithOptions(ctx, w.devicesNode, w.itemID, elem, nodeOption{"pubsub#access_model", "open"}); err != nil {
+			return fmt.Errorf("publishing %s device list: %w", w.name, err)
+		}
+		return nil
+	}
+	if _, err := pubsub.Publish(ctx, c.session, w.devicesNode, w.itemID, elem()); err != nil {
 		return fmt.Errorf("publishing %s device list: %w", w.name, err)
 	}
 	c.makeNodeOpen(ctx, w.devicesNode)

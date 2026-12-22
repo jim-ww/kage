@@ -33,8 +33,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - 0393 not done:
   - directives are hidden, though the spec recommends showing them (§6.2)
   - a reply from a client that sends proper fallback markup still loses a leading quote of its own text
-- noted for later audits:
-  - 0384: device list publishes don't use publish-options
 
 ## Features
 - auto adjust video/audio call quality on bad internet connection

@@ -5,9 +5,12 @@ package xmpp
 import (
 	"bytes"
 	"context"
+	"encoding/xml"
+	"slices"
 	"testing"
 
 	omemolib "github.com/jim-ww/omemo-go"
+	"mellium.im/xmlstream"
 	"mellium.im/xmpp/jid"
 	"mellium.im/xmpp/pubsub"
 	"mellium.im/xmpp/stanza"
@@ -125,4 +128,34 @@ func TestOmemoBundleOldNode(t *testing.T) {
 	}
 	iter.Close()
 	_ = alice.DeleteOmemoBundle(ctx, want.Device.ID)
+}
+
+// TestOmemoDeviceListOpen checks either protocol's device list, published
+// to a node PEP made with presence access, ends up open to anyone (XEP-0384
+// §5.3.1): someone not in the roster fetches it.
+func TestOmemoDeviceListOpen(t *testing.T) {
+	for _, w := range []omemoWire{omemoWireV2, omemoWireV1} {
+		t.Run(w.name, func(t *testing.T) {
+			aliceAcc := newAccount(t)
+			alice, bob := dialAliceBob(t, aliceAcc, newAccount(t))
+			ctx := context.Background()
+			if _, err := pubsub.Publish(ctx, alice.session, w.devicesNode, w.itemID, xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: w.ns, Local: w.listElem}})); err != nil {
+				t.Fatalf("creating node: %v", err)
+			}
+			if _, err := bob.fetchOmemoDeviceList(ctx, w, aliceAcc.jid); err == nil {
+				t.Log("the node PEP made is already open to strangers; the test checks less")
+			}
+			want := omemolib.DeviceList{JID: aliceAcc.jid, Devices: []omemolib.DeviceID{101, 102}}
+			if err := alice.publishOmemoDeviceList(ctx, w, want); err != nil {
+				t.Fatalf("publishing: %v", err)
+			}
+			got, err := bob.fetchOmemoDeviceList(ctx, w, aliceAcc.jid)
+			if err != nil {
+				t.Fatalf("fetching as a stranger: %v", err)
+			}
+			if !slices.Equal(got.Devices, want.Devices) {
+				t.Errorf("devices = %v, want %v", got.Devices, want.Devices)
+			}
+		})
+	}
 }
