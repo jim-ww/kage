@@ -423,6 +423,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0368.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.0</xmpp:version>
+        <xmpp:note>Direct TLS records are tried before StartTLS ones, with the xmpp-client ALPN protocol and certificates checked as for StartTLS; ports 5222 and 5223 only when the domain has no SRV records.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

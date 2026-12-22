@@ -73,9 +73,11 @@ func dialStream(ctx context.Context, j jid.JID, tlsConfig *tls.Config) (net.Conn
 	return nil, err
 }
 
-// dialCandidates orders the addresses to try: direct TLS records first,
-// then StartTLS ones, then the conventional ports for a service whose
-// records are missing - but not for one a "." record says isn't offered.
+// dialCandidates orders the addresses to try: direct TLS records first
+// (XEP-0368 lets a client prefer one kind), then StartTLS ones. The
+// conventional ports stand in only when neither lookup answered: not after
+// any SRV answer (RFC 6120 §3.2.1), and never once a "." record said a
+// service isn't offered (XEP-0368 §5).
 func dialCandidates(domain string, tlsAddrs, plainAddrs []*net.SRV, tlsAbsent, plainAbsent bool) []dialCandidate {
 	var out []dialCandidate
 	for _, srv := range tlsAddrs {
@@ -84,14 +86,14 @@ func dialCandidates(domain string, tlsAddrs, plainAddrs []*net.SRV, tlsAbsent, p
 	for _, srv := range plainAddrs {
 		out = append(out, dialCandidate{srv: srv})
 	}
-	// StartTLS's fallback first: RFC 6120 asks for it, 5223 is convention.
-	if !plainAbsent && len(plainAddrs) == 0 {
-		out = append(out, dialCandidate{srv: &net.SRV{Target: domain, Port: 5222}})
+	if len(out) > 0 || tlsAbsent || plainAbsent {
+		return out
 	}
-	if !tlsAbsent && len(tlsAddrs) == 0 {
-		out = append(out, dialCandidate{srv: &net.SRV{Target: domain, Port: 5223}, directTLS: true})
+	// StartTLS's first: RFC 6120 §3.2.2 asks for it, 5223 is convention.
+	return []dialCandidate{
+		{srv: &net.SRV{Target: domain, Port: 5222}},
+		{srv: &net.SRV{Target: domain, Port: 5223}, directTLS: true},
 	}
-	return out
 }
 
 // lookupXMPPService looks up service's SRV records for domain. absent

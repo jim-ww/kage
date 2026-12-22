@@ -132,8 +132,8 @@ func TestStreamNegotiatesWithChannelBinding(t *testing.T) {
 }
 
 // TestDialCandidates: direct TLS records first, then StartTLS ones; the
-// conventional ports stand in for missing records, not for a service a "."
-// record says isn't offered.
+// conventional ports only when no lookup answered (RFC 6120 §3.2.1), never
+// after a "." record (XEP-0368 §5).
 func TestDialCandidates(t *testing.T) {
 	srv := func(port uint16) *net.SRV { return &net.SRV{Target: "xmpp.example.com", Port: port} }
 	describe := func(cs []dialCandidate) []string {
@@ -153,10 +153,15 @@ func TestDialCandidates(t *testing.T) {
 			[]string{"xmpp.example.com:443 tls=true", "xmpp.example.com:5222 tls=false"}},
 		{"no records", nil, nil, false, false,
 			[]string{"example.com:5222 tls=false", "example.com:5223 tls=true"}},
-		{"direct tls not offered", nil, nil, true, false,
-			[]string{"example.com:5222 tls=false"}},
-		{"starttls only by record", nil, []*net.SRV{srv(5222)}, false, false,
-			[]string{"xmpp.example.com:5222 tls=false", "example.com:5223 tls=true"}},
+		{"starttls records only", nil, []*net.SRV{srv(5222)}, false, false,
+			[]string{"xmpp.example.com:5222 tls=false"}},
+		{"direct tls records only", []*net.SRV{srv(5223)}, nil, false, false,
+			[]string{"xmpp.example.com:5223 tls=true"}},
+		{"direct tls not offered, no starttls records", nil, nil, true, false, nil},
+		{"direct tls not offered", nil, []*net.SRV{srv(5222)}, true, false,
+			[]string{"xmpp.example.com:5222 tls=false"}},
+		{"starttls not offered", []*net.SRV{srv(5223)}, nil, false, true,
+			[]string{"xmpp.example.com:5223 tls=true"}},
 	} {
 		got := describe(dialCandidates("example.com", tc.tlsAddrs, tc.plainAddrs, tc.tlsAbsent, tc.plainAbsent))
 		if !slices.Equal(got, tc.want) {

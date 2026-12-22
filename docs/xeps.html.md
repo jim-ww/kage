@@ -63,7 +63,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0357](https://xmpp.org/extensions/xep-0357.html) Push Notifications | wontfix | kage's background service stays connected, so it needs no push service to wake it. |
 | [XEP-0359](https://xmpp.org/extensions/xep-0359.html) Unique and Stable Stanza IDs | complete (0.7.0) |  |
 | [XEP-0363](https://xmpp.org/extensions/xep-0363.html) HTTP File Upload | complete (1.2.0) |  |
-| [XEP-0368](https://xmpp.org/extensions/xep-0368.html) SRV records for XMPP over TLS | complete (1.1.0) |  |
+| [XEP-0368](https://xmpp.org/extensions/xep-0368.html) SRV records for XMPP over TLS | complete (1.1.0) | Direct TLS records are tried before StartTLS ones, with the xmpp-client ALPN protocol and certificates checked as for StartTLS; ports 5222 and 5223 only when the domain has no SRV records. |
 | [XEP-0373](https://xmpp.org/extensions/xep-0373.html) OpenPGP for XMPP | partial (0.7.0) | Uses the system gpg. The secret key is never backed up to the server (§5). |
 | [XEP-0374](https://xmpp.org/extensions/xep-0374.html) OpenPGP for XMPP Instant Messaging | complete (0.2.0) | <signcrypt/> only. |
 | [XEP-0380](https://xmpp.org/extensions/xep-0380.html) Explicit Message Encryption | complete (0.4.0) |  |
