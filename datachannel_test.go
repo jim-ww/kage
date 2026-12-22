@@ -122,7 +122,7 @@ func TestDataChannelNoConnection(t *testing.T) {
 	if err := a.accepted(answer); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.channel(context.Background(), 2*time.Second); err != errNoDirectConnection {
+	if _, err := a.channel(context.Background(), 200*time.Millisecond); err != errNoDirectConnection {
 		t.Errorf("err = %v, want %v", err, errNoDirectConnection)
 	}
 }

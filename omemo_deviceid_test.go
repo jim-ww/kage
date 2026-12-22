@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -195,17 +196,18 @@ func TestRotateOutOfRangeDeviceIDLeavesValidIDAlone(t *testing.T) {
 // the original bug was entirely in how kage drew the number.
 func TestSetupOmemoGeneratesAddressableDeviceIDs(t *testing.T) {
 	ctx := context.Background()
+	_, q, err := storage.Open(filepath.Join(t.TempDir(), "omemo.db"))
+	if err != nil {
+		t.Fatalf("open storage: %v", err)
+	}
 	for i := range 64 {
-		_, q, err := storage.Open(filepath.Join(t.TempDir(), "omemo.db"))
-		if err != nil {
-			t.Fatalf("open storage: %v", err)
-		}
-		store := kageomemo.NewStore(q, "me@example.test", omemolib.ProtocolV1, nil)
+		jid := fmt.Sprintf("me%d@example.test", i)
+		store := kageomemo.NewStore(q, jid, omemolib.ProtocolV1, nil)
 		id, err := omemolib.GenerateDeviceID()
 		if err != nil {
 			t.Fatalf("GenerateDeviceID: %v", err)
 		}
-		if err := omemolib.InitIdentity(ctx, store, "me@example.test", id, omemolib.ProtocolV1); err != nil {
+		if err := omemolib.InitIdentity(ctx, store, jid, id, omemolib.ProtocolV1); err != nil {
 			t.Fatalf("iteration %d: InitIdentity(%d): %v", i, id, err)
 		}
 	}
