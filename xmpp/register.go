@@ -47,12 +47,19 @@ func Register(ctx context.Context, address, password string, tlsConfig *tls.Conf
 
 	var regErr error
 	var offered bool
-	session, err := xmpp.DialClientSession(
-		ctx, j,
+	conn, err := dialStream(ctx, j, tlsConfig)
+	if err != nil {
+		return fmt.Errorf("dialing %s: %w", j, err)
+	}
+	features := []xmpp.StreamFeature{
 		requiredStartTLS(tlsConfig),
 		registerFeature(username, password, &regErr, &offered),
-	)
+	}
+	session, err := xmpp.NewSession(ctx, j.Domain(), j, conn, 0, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
+		return xmpp.StreamConfig{Features: features}
+	}))
 	if err != nil {
+		conn.Close()
 		return fmt.Errorf("dialing %s: %w", j, err)
 	}
 	closeErr := session.Close()
