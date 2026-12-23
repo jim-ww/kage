@@ -662,6 +662,16 @@ func (m Model) paginationView() string {
 	return strings.Repeat(" ", draw.Width(row)) + "\n" + row
 }
 
+// PageItems are the items on the page shown, the index of the first, and
+// the row of View it starts at; each takes the delegate's height and
+// spacing after it.
+func (m Model) PageItems() (items []Item, first, top int) {
+	all := m.VisibleItems()
+	start, end := m.Paginator.GetSliceBounds(len(all))
+	start = min(start, end)
+	return all[start:end], start, lineCount(m.titleView())
+}
+
 func (m Model) populatedView() string {
 	items := m.VisibleItems()
 	if len(items) == 0 {

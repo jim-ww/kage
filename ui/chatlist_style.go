@@ -89,12 +89,14 @@ func (d *chatDelegate) Render(w io.Writer, m *rowlist.Model, index int, item row
 
 func newChatListDelegate(colors uiColors, zm *zone.Manager, mouseEnabled bool, hv *hoverState) rowlist.Delegate {
 	delegate := chatDelegate{Styles: newItemStyles()}
+	// Room for the rows' avatars, drawn over it (drawChatListAvatars).
+	pad := rowAvatarSpace()
 	delegate.Styles.NormalTitle = delegate.Styles.NormalTitle.
 		Foreground(colors.themFg).
-		PaddingLeft(1)
+		PaddingLeft(1 + pad)
 	delegate.Styles.NormalDesc = delegate.Styles.NormalDesc.
 		Foreground(colors.textMuted).
-		PaddingLeft(1)
+		PaddingLeft(1 + pad)
 	// PaddingLeft(0), not 1: the delegate truncates title/desc
 	// text to m.width minus NormalTitle's padding alone, regardless of which
 	// style ends up rendering the row — so SelectedTitle/Desc must consume
@@ -106,14 +108,14 @@ func newChatListDelegate(colors uiColors, zm *zone.Manager, mouseEnabled bool, h
 		BorderForeground(colors.borderA).
 		Foreground(colors.themFg).
 		Bold(true).
-		PaddingLeft(0)
+		PaddingLeft(pad)
 	delegate.Styles.SelectedDesc = delegate.Styles.SelectedDesc.
 		Border(sty.NormalBorder(), false, false, false, true).
 		BorderForeground(colors.borderA).
 		Foreground(colors.textMuted).
-		PaddingLeft(0)
-	delegate.Styles.DimmedTitle = delegate.Styles.DimmedTitle.Foreground(colors.time)
-	delegate.Styles.DimmedDesc = delegate.Styles.DimmedDesc.Foreground(colors.time)
+		PaddingLeft(pad)
+	delegate.Styles.DimmedTitle = delegate.Styles.DimmedTitle.Foreground(colors.time).PaddingLeft(2 + pad)
+	delegate.Styles.DimmedDesc = delegate.Styles.DimmedDesc.Foreground(colors.time).PaddingLeft(2 + pad)
 	delegate.Styles.FilterMatch = delegate.Styles.FilterMatch.Foreground(colors.filterMatch).Bold(true)
 	if !mouseEnabled {
 		return newPtrDelegate(&delegate)

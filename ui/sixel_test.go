@@ -214,11 +214,10 @@ func startSixelAvatar(t *testing.T, on bool) *driver {
 
 func TestSixelAvatarPanel(t *testing.T) {
 	d := startSixelAvatar(t, true)
-	imgs := frameImagesOf(d)
-	if len(imgs) != 1 {
-		t.Fatalf("%d pictures, want the avatar panel's", len(imgs))
+	img, ok := imageKeyed(frameImagesOf(d), "avatar-panel")
+	if !ok {
+		t.Fatalf("no avatar panel picture: %+v", frameImagesOf(d))
 	}
-	img := imgs[0]
 	if img.X+img.Cols > d.m.sidebarWidth() {
 		t.Errorf("avatar picture at %+v, outside the sidebar (%d wide)", img, d.m.sidebarWidth())
 	}
@@ -239,15 +238,15 @@ func TestSixelAvatarPanelOff(t *testing.T) {
 // another picture, under another key.
 func TestSixelAvatarPanelOtherContact(t *testing.T) {
 	d := startSixelAvatar(t, true)
-	first := frameImagesOf(d)
-	if len(first) != 1 {
+	first, ok := imageKeyed(frameImagesOf(d), "avatar-panel")
+	if !ok {
 		t.Fatal("no avatar picture")
 	}
 	SetAvatarImage("bob@example.test", goldenImage(64, 32))
 	d.key("ctrl+l")
 	d.settleRender()
-	after := frameImagesOf(d)
-	if len(after) != 1 || after[0].Key == first[0].Key || after[0].Src == first[0].Src {
+	after, ok := imageKeyed(frameImagesOf(d), "avatar-panel")
+	if !ok || after.Key == first.Key || after.Src == first.Src {
 		t.Errorf("new avatar drawn as %+v, was %+v", after, first)
 	}
 }
@@ -259,8 +258,12 @@ func TestSixelAvatarPanelAnimated(t *testing.T) {
 	setAvatarFrames("bob@example.test", []image.Image{goldenImage(64, 64), goldenImage(32, 32)}, []time.Duration{time.Second, time.Second})
 	setAvatarsAnimated(true)
 	d.key("ctrl+l")
-	if imgs := frameImagesOf(d); len(imgs) != 0 {
-		t.Errorf("animated avatar drawn in pixels: %+v", imgs)
+	if img, ok := imageKeyed(frameImagesOf(d), "avatar-panel"); ok {
+		t.Errorf("animated avatar drawn in pixels: %+v", img)
+	}
+	// Its chat row has the first frame, still.
+	if img, ok := imageKeyed(frameImagesOf(d), "avatar-row:bob"); !ok || img.Src.Bounds().Dx() != 64 {
+		t.Errorf("row avatar of an animated avatar: %+v", img)
 	}
 }
 
@@ -332,5 +335,50 @@ func TestSixelAvatarCandidate(t *testing.T) {
 	}
 	if b := img.Src.Bounds(); b.Dx() <= avatarPreviewMaxEdge {
 		t.Errorf("decoded at %v, no more than for half-blocks", b)
+	}
+}
+
+// TestSixelChatListAvatars: with pictures in pixels, a chat's row has its
+// avatar, two rows tall and square in the terminal's cells, left of the
+// name; without, rows are as they were.
+func TestSixelChatListAvatars(t *testing.T) {
+	d := startSixelAvatar(t, true)
+	img, ok := imageKeyed(frameImagesOf(d), "avatar-row:bob@example.test")
+	if !ok {
+		t.Fatalf("no avatar in Bob's row: %+v", frameImagesOf(d))
+	}
+	// 10x20 cells: two rows are 40 pixels, four columns.
+	if img.Rows != 2 || img.Cols != 4 || img.X != 1 || img.X+img.Cols > d.m.sidebarWidth() {
+		t.Errorf("row avatar at %+v", img)
+	}
+	// Bob's name starts after it and a gap.
+	g := d.m.Frame()
+	if c := g.At(img.X+img.Cols, img.Y); c.Text != " " {
+		t.Errorf("no gap after the avatar: %q", c.Text)
+	}
+	if _, ok := imageKeyed(frameImagesOf(d), "avatar-row:carol"); ok {
+		t.Error("Carol, without an avatar, has one in her row")
+	}
+
+	off := startSixelAvatar(t, false)
+	if _, ok := imageKeyed(frameImagesOf(off), "avatar-row:"); ok {
+		t.Error("row avatars without sixel")
+	}
+}
+
+// TestSixelChatListAvatarsDisabled: list_avatars_disabled leaves rows as
+// they were.
+func TestSixelChatListAvatarsDisabled(t *testing.T) {
+	t.Cleanup(func() { setSixelPreviews(false, 0, 0); setListAvatars(true) })
+	w := with(chatWorld, func(w *goldenWorld) {
+		w.before = func(t testing.TB) { avatarFile(t, "bob@example.test", goldenImage(256, 256)) }
+		w.display.SixelPreviews = true
+		w.display.SixelCellWidth, w.display.SixelCellHeight = 10, 20
+		w.display.ListAvatarsDisabled = true
+	})
+	d := w().start(t, 100, 40)
+	d.settleRender()
+	if img, ok := imageKeyed(frameImagesOf(d), "avatar-row:"); ok {
+		t.Errorf("row avatar drawn while disabled: %+v", img)
 	}
 }

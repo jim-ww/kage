@@ -112,6 +112,9 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 	} else {
 		draw.Blit(bodyRegion, scanned)
 	}
+	if m.selectedView != viewAccounts && len(m.chats.Items()) > 0 {
+		m.drawChatListAvatars(bodyRegion)
+	}
 }
 
 // drawChatStatus draws the chat column's top row: the chat list toggle,

@@ -241,6 +241,12 @@ boolean · default `false`
 
 Draws previews and the avatar panel with characters even in a terminal that shows sixel graphics.
 
+### `list_avatars_disabled`
+
+boolean · default `false`
+
+Leaves avatars out of the chat list's rows. They are shown only in a terminal that shows sixel graphics: at the size of a row, characters can't draw a face.
+
 ### `preview_names_shown`
 
 boolean · default `false`

@@ -151,6 +151,11 @@ password_cmd = "pass show xmpp/user"
 # that shows sixel graphics.
 # previews_sixel_disabled = false
 
+# Leaves avatars out of the chat list's rows. They are shown only in a
+# terminal that shows sixel graphics: at the size of a row, characters can't
+# draw a face.
+# list_avatars_disabled = false
+
 # Keeps a previewed attachment's name line above its picture. Off by
 # default: the picture is the attachment, and one with no preview yet still
 # shows its name.

@@ -146,6 +146,10 @@ type MediaConfig struct {
 	// MediaPreviewsSixelDisabled draws previews and the avatar panel with
 	// characters even in a terminal that shows sixel graphics.
 	MediaPreviewsSixelDisabled bool `toml:"previews_sixel_disabled,omitempty"`
+	// ListAvatarsDisabled leaves avatars out of the chat list's rows. They
+	// are shown only in a terminal that shows sixel graphics: at the size
+	// of a row, characters can't draw a face.
+	ListAvatarsDisabled bool `toml:"list_avatars_disabled,omitempty"`
 	// MediaPreviewNamesShown keeps a previewed attachment's name line
 	// above its picture. Off by default: the picture is the attachment,
 	// and one with no preview yet still shows its name.

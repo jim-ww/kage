@@ -243,3 +243,102 @@ func allHalfBlocks(g *draw.Grid, r draw.Rect) bool {
 	}
 	return true
 }
+
+// Avatars in the chat list's rows: two rows tall, left of the name and
+// the last message, drawn only in pixels - at that size half-blocks are a
+// smear of four pixels by four. The rows make room for them (see
+// newChatListDelegate) only when pictures are drawn in pixels at all.
+
+// listAvatarsOn is the config's leave for them; see
+// DisplayOptions.ListAvatarsDisabled.
+var listAvatarsOn atomic.Bool
+
+func setListAvatars(on bool) { listAvatarsOn.Store(on) }
+
+// rowAvatarRows is a row avatar's height: a chat's two rows.
+const rowAvatarRows = 2
+
+// rowAvatarCols is a row avatar's width, 0 for none: square in the
+// terminal's cells.
+func rowAvatarCols() int {
+	if !sixelOn.Load() || !listAvatarsOn.Load() {
+		return 0
+	}
+	cw, ch := int(sixelCellW.Load()), int(sixelCellH.Load())
+	if cw <= 0 || ch <= 0 {
+		return 2 * rowAvatarRows
+	}
+	return max(2, (rowAvatarRows*ch*2+cw)/(2*cw))
+}
+
+// rowAvatarSpace is the columns a chat row gives its avatar: the avatar
+// and a gap after it.
+func rowAvatarSpace() int {
+	if c := rowAvatarCols(); c > 0 {
+		return c + 1
+	}
+	return 0
+}
+
+// rowAvatarSource is address's avatar for its chat row: the kept picture
+// (plenty at that size), an animated one's first frame, which the row
+// doesn't play.
+func rowAvatarSource(address string) (image.Image, bool) {
+	key := strings.ToLower(address)
+	avatarMu.RLock()
+	defer avatarMu.RUnlock()
+	if a := avatarAnims[key]; a != nil && len(a.frames) > 0 {
+		return a.frames[0], true
+	}
+	img, ok := avatarPictures[key]
+	return img, ok && img != nil
+}
+
+// rowAvatarBlocks caches each row avatar's half-blocks, by picture and
+// size.
+var rowAvatarBlocks = map[rowAvatarKey]string{}
+
+type rowAvatarKey struct {
+	src  image.Image
+	cols int
+}
+
+// drawChatListAvatars draws the avatar of each chat shown in the list,
+// body being the list's area, in the room its rows leave.
+func (m Model) drawChatListAvatars(body draw.Region) {
+	cols := rowAvatarCols()
+	if cols <= 0 || !avatarsEnabled() {
+		return
+	}
+	items, _, top := m.chats.PageItems()
+	area := body.Bounds()
+	for i, item := range items {
+		chat, ok := item.(Chat)
+		if !ok {
+			continue
+		}
+		src, ok := rowAvatarSource(chat.Address)
+		if !ok {
+			continue
+		}
+		k := rowAvatarKey{src, cols}
+		blocks, ok := rowAvatarBlocks[k]
+		if !ok {
+			if len(rowAvatarBlocks) > 256 {
+				clear(rowAvatarBlocks)
+			}
+			blocks = renderImageBlocks(src, cols, rowAvatarRows)
+			rowAvatarBlocks[k] = blocks
+		}
+		r := body.Sub(draw.Rect{X: 1, Y: top + i*rowAvatarRows, W: cols, H: rowAvatarRows})
+		text := imageMarker("avatar-row:"+strings.ToLower(chat.Address), src, cols, rowAvatarRows) + blocks
+		if f := m.lastFrame; f != nil {
+			at := r.Bounds()
+			draw.BlitMarked(r, text, func(x, y, id int) {
+				f.spots = append(f.spots, imageSpot{x: at.X + x, y: at.Y + y, id: id, area: area})
+			})
+		} else {
+			draw.Blit(r, text)
+		}
+	}
+}
