@@ -617,9 +617,20 @@ strings.
 ## Progress
 
 - [ ] Phase 0: baseline (BASELINE = `f9e50b26`)
-- [ ] Phase 1: test seam
-- [ ] Phase 2: groundwork
+- [x] Phase 1: test seam
+- [x] Phase 2: groundwork (2.1-2.4; 2.5-2.6 moved to phase 7, 2.7 into 3.3.6)
 - [ ] Phase 3: canvas composition, panes ported
+  - [x] 3.1 `ui/draw`; 3.2 frame on a grid, floating panels blitted onto it
+  - [x] footer, call bar; sidebar frame and account bar; chat status row;
+        viewport frame (scrollbar, zone, jump button)
+  - [ ] compose box chrome; messages (lines still blitted); avatar panel,
+        toasts and device popup (still blitted); modal frame and bodies;
+        pickers; chat and accounts lists (with 4.3)
+  - Native panes record zones with `zone.Manager.Set`; string parts still
+    blitted have their markers scanned where they land (`ScanAt`).
+    `padStyle` is lipgloss's padding (colours and reverse, no text
+    attributes); `PrintANSI` is lipgloss nesting (an inner reset drops the
+    outer style).
 - [ ] Phase 4: own widgets
 - [ ] Phase 5: tcell loop
 - [ ] Phase 6: old stack removed
