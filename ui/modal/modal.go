@@ -440,12 +440,24 @@ func (s *Stack[H]) sizeTop() {
 }
 
 func (s *Stack[H]) overflows(m *Modal[H]) bool {
-	return strings.Count(m.Body.View(), "\n")+1 > s.bodyHeight()
+	return max(1, bodyRows(m.Body)) > s.bodyHeight()
 }
 
 func (s *Stack[H]) scrollBy(m *Modal[H], n int) {
-	lines := strings.Count(m.Body.View(), "\n") + 1
+	lines := max(1, bodyRows(m.Body))
 	m.scroll = max(0, min(m.scroll+n, lines-s.bodyHeight()))
+}
+
+// bodyRows is how many rows body takes: none for an empty one.
+func bodyRows(body Component) int {
+	if d := drawerOf(body); d != nil {
+		return d.Rows()
+	}
+	view := body.View()
+	if view == "" {
+		return 0
+	}
+	return strings.Count(view, "\n") + 1
 }
 
 // ── View ────────────────────────────────────────────────────────────────

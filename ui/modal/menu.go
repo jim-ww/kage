@@ -1,6 +1,7 @@
 package modal
 
 import (
+	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
@@ -247,3 +248,70 @@ func (m *Menu) Bind(z *zone.Manager, id string) { m.zone, m.id = z, id }
 func (m *Menu) Hints() []Hint {
 	return []Hint{KeyHint(enterKey, "select")}
 }
+
+// rows is the items in view, or the empty text's row. Not Drawer's Rows:
+// bodies embedding a Menu draw their own way (see drawerOf).
+func (m *Menu) rows() int {
+	if len(m.Items) == 0 {
+		if m.Empty == "" {
+			return 0
+		}
+		return 1
+	}
+	return min(len(m.Items), m.scroll+m.visible()) - m.scroll
+}
+
+// draw draws one item per row, its label left and its key right; the
+// cursor's row in one style throughout.
+func (m *Menu) draw(r draw.Region, first int) {
+	if len(m.Items) == 0 {
+		r.Print(0, 0, m.Empty, draw.FromLipgloss(m.Styles.Key))
+		return
+	}
+	width := m.width
+	if width <= 0 {
+		width = m.PreferredWidth()
+	}
+	_, h := r.Size()
+	end := min(len(m.Items), m.scroll+m.visible())
+	at := r.Bounds()
+	for row := 0; row < h; row++ {
+		i := m.scroll + first + row
+		if i >= end {
+			break
+		}
+		item := m.Items[i]
+		key := ""
+		if item.Key != 0 {
+			key = string(item.Key)
+		}
+		label := item.Label
+		if room := width - draw.Width(key) - 1; draw.Width(label) > room {
+			label = truncate(label, max(1, room))
+		}
+		gap := max(1, width-draw.Width(label)-draw.Width(key))
+		style := m.Styles.Item
+		switch {
+		case i == m.cursor:
+			style = m.Styles.Cursor
+		case i == m.hover:
+			style = m.Styles.Hover
+		}
+		st := draw.FromLipgloss(style)
+		keySt := draw.FromLipgloss(m.Styles.Key)
+		if i == m.cursor {
+			keySt = st
+		}
+		x := r.Print(0, row, label+strings.Repeat(" ", gap), st)
+		x += r.Print(x, row, key, keySt)
+		if m.zone != nil {
+			m.zone.Set(m.itemID(i), zone.ZoneInfo{StartX: at.X, StartY: at.Y + row, EndX: at.X + x - 1, EndY: at.Y + row})
+		}
+	}
+}
+
+// menuDrawer is a Menu shown as a modal's whole body.
+type menuDrawer struct{ *Menu }
+
+func (m menuDrawer) Rows() int                     { return m.rows() }
+func (m menuDrawer) Draw(r draw.Region, first int) { m.draw(r, first) }

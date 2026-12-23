@@ -7,6 +7,25 @@ import (
 	"github.com/jim-ww/kage/ui/zone"
 )
 
+// Drawer is a body drawn into cells, rather than laid out from its View.
+type Drawer interface {
+	// Rows is how many rows the body takes; its View is never asked for.
+	Rows() int
+	// Draw draws the body's rows from first on into r.
+	Draw(r draw.Region, first int)
+}
+
+// drawerOf is body as a Drawer, nil if it's laid out from its View.
+func drawerOf(body Component) Drawer {
+	switch b := body.(type) {
+	case *Menu:
+		return menuDrawer{b}
+	case Drawer:
+		return b
+	}
+	return nil
+}
+
 // Draw draws the top modal into r, the space modals are shown in, centred
 // in it as View lays it out. Its body is laid out from View's lines, each
 // starting in base: what unstyled text at the start of a line has.
@@ -20,16 +39,28 @@ func (s *Stack[H]) Draw(r draw.Region, base draw.Style) {
 	cols, _ := s.chrome()
 	inner := max(1, width-cols)
 
+	drawer := drawerOf(top.Body)
+	native := drawer != nil
 	var body []string
-	if view := top.Body.View(); view != "" {
-		body = strings.Split(view, "\n")
+	rows := 0
+	if native {
+		rows = drawer.Rows()
+		if rows > s.bodyHeight() {
+			rows = max(0, min(rows, top.scroll+s.bodyHeight())-top.scroll)
+		}
+	} else {
+		if view := top.Body.View(); view != "" {
+			body = strings.Split(view, "\n")
+		}
+		if len(body) > s.bodyHeight() {
+			end := min(len(body), top.scroll+s.bodyHeight())
+			body = body[top.scroll:end]
+		}
+		rows = len(body)
 	}
-	if len(body) > s.bodyHeight() {
-		end := min(len(body), top.scroll+s.bodyHeight())
-		body = body[top.scroll:end]
-	}
-	for top.Fill && len(body) < s.bodyHeight() {
-		body = append(body, "")
+	bodyRows := rows
+	if top.Fill {
+		bodyRows = max(rows, s.bodyHeight())
 	}
 	title := st.Title.Render(truncate(top.Title, max(1, inner-2)))
 	hintList, kept := s.hints(top)
@@ -39,7 +70,7 @@ func (s *Stack[H]) Draw(r draw.Region, base draw.Style) {
 	}
 	hints := s.hintRow(hintList, kept, max(1, hintWidth))
 
-	height := len(body) + 2
+	height := bodyRows + 2
 	// Centred in the stack's size as lipgloss.Place does, at the corner
 	// when it doesn't fit.
 	x0, y0 := max(0, (s.width-width)/2), max(0, (s.height-height)/2)
@@ -72,17 +103,36 @@ func (s *Stack[H]) Draw(r draw.Region, base draw.Style) {
 			frame.Print(x, y, " "+strings.Repeat("─", fill)+right, border)
 		}
 		edge(0, "╭", title, "╮")
-		for i, l := range body {
-			x := frame.Print(0, i+1, "│ ", border)
-			line(x, i+1, padTo(l, inner))
-			frame.Print(x+inner, i+1, " │", border)
+		for i := range bodyRows {
+			frame.Print(0, i+1, "│ ", border)
+			frame.Print(2+inner, i+1, " │", border)
 		}
+		s.drawBody(frame.Sub(draw.Rect{X: 2, Y: 1, W: inner, H: bodyRows}), top, drawer, body, line, 2)
 		edge(height-1, "╰", hints, "╯")
 		return
 	}
 	line(0, 0, padTo(title, inner))
-	for i, l := range body {
-		line(0, i+1, padTo(l, inner))
-	}
+	s.drawBody(frame.Sub(draw.Rect{Y: 1, W: inner, H: bodyRows}), top, drawer, body, line, 0)
 	line(0, height-1, padTo(hints, inner))
+}
+
+// drawBody draws the body into r: natively, or its lines padded to r's
+// width.
+func (s *Stack[H]) drawBody(r draw.Region, top *Modal[H], drawer Drawer, body []string, line func(x, y int, s0 string) int, x0 int) {
+	w, h := r.Size()
+	if drawer != nil {
+		first := 0
+		if drawer.Rows() > s.bodyHeight() {
+			first = top.scroll
+		}
+		drawer.Draw(r, first)
+		return
+	}
+	for i := range h {
+		l := ""
+		if i < len(body) {
+			l = body[i]
+		}
+		line(x0, i+1, padTo(l, w))
+	}
 }
