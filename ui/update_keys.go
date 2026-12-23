@@ -259,7 +259,7 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 	// exact condition here and handle the keypress ourselves (jump to
 	// column 0, matching what the library should do) instead of forwarding
 	// it into the buggy Update().
-	case matchesKey(msg, fromBubbles(m.keys.InputAreaKeys.WordBackward)):
+	case matchesKey(msg, m.keys.InputAreaKeys.WordBackward):
 		if m.selectedView == viewChat && m.input.Line() == 0 {
 			lines := strings.SplitN(m.composeValue(), "\n", 2)
 			line := []rune(lines[0])

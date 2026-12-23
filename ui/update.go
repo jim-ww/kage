@@ -362,7 +362,7 @@ func (m Model) Update(msg Msg) (retModel tea.Model, retCmd Cmd) {
 			}
 		}
 		if !completed {
-			*m.input, cmd = m.input.Update(event.ToTea(termTextInput(msg)))
+			*m.input, cmd = m.input.Update(termTextInput(msg))
 			cmds = append(cmds, cmd)
 		}
 		if wasMultiline && isDownKey && m.composeValue() == oldValue &&

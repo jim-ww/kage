@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/textarea"
+	"github.com/jim-ww/kage/ui/textarea"
 )
 
 // TestRenderMessagePlainBodyHasOwnColor guards against a regression where the
@@ -80,10 +80,10 @@ func TestTextAreaCursorLineForegroundMatchesText(t *testing.T) {
 	applyTextAreaStyles(&ta, styles.colors)
 	taStyles := ta.Styles()
 
-	if got, want := taStyles.Focused.CursorLine.GetForeground(), taStyles.Focused.Text.GetForeground(); got != want {
+	if got, want := taStyles.Focused.CursorLine.Fg, taStyles.Focused.Text.Fg; got != want {
 		t.Fatalf("focused cursor line foreground %v does not match text foreground %v", got, want)
 	}
-	if got, want := taStyles.Blurred.CursorLine.GetForeground(), taStyles.Blurred.Text.GetForeground(); got != want {
+	if got, want := taStyles.Blurred.CursorLine.Fg, taStyles.Blurred.Text.Fg; got != want {
 		t.Fatalf("blurred cursor line foreground %v does not match text foreground %v", got, want)
 	}
 }

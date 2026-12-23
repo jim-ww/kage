@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"charm.land/bubbles/v2/list"
-	"charm.land/bubbles/v2/textarea"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/jim-ww/kage/ui/draw"
+	"github.com/jim-ww/kage/ui/textarea"
 	"github.com/jim-ww/kage/ui/textinput"
 
 	"github.com/jim-ww/kage/ui/cells"
@@ -218,16 +218,17 @@ func applyTextInputStyles(ti *textinput.Model, colors uiColors) {
 }
 
 func applyTextAreaStyles(ta *textarea.Model, colors uiColors) {
+	c := draw.FromColor
 	taStyles := ta.Styles()
-	taStyles.Focused.Prompt = taStyles.Focused.Prompt.Foreground(colors.accentCyan)
-	taStyles.Focused.Text = taStyles.Focused.Text.Foreground(colors.themFg)
-	taStyles.Focused.Placeholder = taStyles.Focused.Placeholder.Foreground(colors.time)
-	taStyles.Focused.CursorLine = taStyles.Focused.CursorLine.UnsetBackground().Foreground(colors.themFg)
-	taStyles.Blurred.Prompt = taStyles.Blurred.Prompt.Foreground(colors.borderD)
-	taStyles.Blurred.Text = taStyles.Blurred.Text.Foreground(colors.textMuted)
-	taStyles.Blurred.Placeholder = taStyles.Blurred.Placeholder.Foreground(colors.time)
-	taStyles.Blurred.CursorLine = taStyles.Blurred.CursorLine.UnsetBackground().Foreground(colors.textMuted)
-	taStyles.Cursor.Color = colors.accentCyan
+	taStyles.Focused.Prompt = taStyles.Focused.Prompt.Foreground(c(colors.accentCyan))
+	taStyles.Focused.Text = taStyles.Focused.Text.Foreground(c(colors.themFg))
+	taStyles.Focused.Placeholder = taStyles.Focused.Placeholder.Foreground(c(colors.time))
+	taStyles.Focused.CursorLine = draw.Style{Fg: c(colors.themFg)}
+	taStyles.Blurred.Prompt = taStyles.Blurred.Prompt.Foreground(c(colors.borderD))
+	taStyles.Blurred.Text = taStyles.Blurred.Text.Foreground(c(colors.textMuted))
+	taStyles.Blurred.Placeholder = taStyles.Blurred.Placeholder.Foreground(c(colors.time))
+	taStyles.Blurred.CursorLine = draw.Style{Fg: c(colors.textMuted)}
+	taStyles.CursorColor = c(colors.accentCyan)
 	ta.SetStyles(taStyles)
 }
 

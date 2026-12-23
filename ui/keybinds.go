@@ -6,9 +6,9 @@ import (
 	bubbleskey "charm.land/bubbles/v2/key"
 
 	"charm.land/bubbles/v2/list"
-	"charm.land/bubbles/v2/textarea"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/textarea"
 	"github.com/jim-ww/kage/ui/textinput"
 )
 
@@ -76,7 +76,7 @@ type KeyMap struct {
 // kept as a fallback that works in effectively every terminal.
 func defaultInputAreaKeys() textarea.KeyMap {
 	km := textarea.DefaultKeyMap()
-	km.InsertNewline = bubbleskey.NewBinding(bubbleskey.WithKeys("shift+enter", "alt+enter"), bubbleskey.WithHelp("shift+enter", "new line"))
+	km.InsertNewline = key.NewBinding(key.WithKeys("shift+enter", "alt+enter"), key.WithHelp("shift+enter", "new line"))
 	// ctrl+left/right alongside the defaults (alt+left/right) — the more
 	// familiar word-jump binding in terminals/editors outside the readline
 	// tradition, and free to bind here (nothing else in the app claims

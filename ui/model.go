@@ -6,8 +6,7 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	"charm.land/bubbles/v2/textarea"
-	"charm.land/bubbles/v2/textinput"
+	"github.com/jim-ww/kage/ui/textarea"
 
 	"github.com/jim-ww/kage/ui/cells"
 	"github.com/jim-ww/kage/ui/filepicker"
@@ -351,7 +350,6 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		}
 		return ""
 	})
-	ti.ShowLineNumbers = false
 	ti.KeyMap = keys.InputAreaKeys
 	ti.DynamicHeight = true
 	ti.MaxContentHeight = composeMaxContentHeight
@@ -472,7 +470,7 @@ const DefaultNoticeDuration = 3 * time.Second
 // Init implements tea.Model.
 func (m Model) Init() Cmd {
 	// The idle timer New armed.
-	cmds := []Cmd{textinput.Blink, func() Msg { return openPendingChatMsg{} }, idleTimer(notifyIdleTimeout)}
+	cmds := []Cmd{textarea.Blink, func() Msg { return openPendingChatMsg{} }, idleTimer(notifyIdleTimeout)}
 	if m.call != nil && m.call.ticking {
 		// New started the attached call's tick chain but can't return it.
 		cmds = append(cmds, callTick(m.call.startedAt, m.call.sid))
