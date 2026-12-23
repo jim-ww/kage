@@ -657,7 +657,7 @@ rest), 4 and 6 then remove lipgloss, Bubbles and x/ansi.
   - `ui/sty` styles text as lipgloss did (side-by-side tested); nothing in
     `ui/` imports lipgloss
 - [x] Phase 5: tcell loop
-- [ ] Phase 6: old stack removed
+- [x] Phase 6: old stack removed
   - [x] `ui/termbg` asks for the background (OSC 11) in place of
         `lipgloss.BackgroundColor`
   - [x] `ui/runtime` decodes input itself (ultraviolet's reader ported:
@@ -669,8 +669,13 @@ rest), 4 and 6 then remove lipgloss, Bubbles and x/ansi.
         styled-string-to-cells layout; side-by-side tests
   - [x] no production package imports charm.land or charmbracelet;
         cross-compiles for windows and darwin with cgo off
-  - [ ] delete the parity tests and `ui/uitest/teaconv` (the last importers
-        of the old stack), `go mod tidy`, `vendorHash`
+  - [x] parity tests and `ui/uitest/teaconv` deleted after the final runs
+        (key names kept as a digest recorded while they matched Bubble
+        Tea's); `go mod tidy`: nothing from charm.land or charmbracelet is
+        left in go.mod; `vendorHash` updated, `nix build` OK
+  - Final checks: unit tests, `go test -tags integration ./...` (prosody +
+    TURN) all pass; tmux compare vs BASELINE 94/102, the 8 left being the
+    accepted ZWJ-row diff; benchmarks above.
 - [ ] Phase 7: cleanups (optional)
 
 ## Performance notes

@@ -1,20 +1,25 @@
 package keyname
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
-// TestKeyNamesMatchBubbleTea checks Key names every key press as Bubble
-// Tea did, so bindings in config.toml keep matching: every named key and a
-// spread of characters, under every combination of modifiers, with and
-// without text and a base code.
-func TestKeyNamesMatchBubbleTea(t *testing.T) {
+// keyNamesDigest is the digest of every name keyNames gives, recorded
+// while they matched Bubble Tea's, which config.toml bindings were written
+// against.
+const keyNamesDigest = "d89209a48b70ab90b333a87a68f3beba67726e80b723abb4ed557e046810872e"
+
+// keyNames is String and Keystroke of every named key and a spread of
+// characters, under every combination of modifiers, with and without text
+// and a base code.
+func keyNames(yield func(k Key, name, keystroke string)) int {
 	var codes []rune
 	for c := range keyTypeString {
 		codes = append(codes, c)
 	}
+	sortRunes(codes)
 	for c := rune(0); c < 0x80; c++ {
 		codes = append(codes, c)
 	}
@@ -32,23 +37,40 @@ func TestKeyNamesMatchBubbleTea(t *testing.T) {
 			for _, text := range []string{"", " ", string(code), "ab", "Й"} {
 				for _, base := range []rune{0, 'q', '/'} {
 					k := Key{Text: text, Mod: mod, Code: code, BaseCode: base, ShiftedCode: code}
-					want := tea.Key(toTea(k)).String()
-					if got := k.String(); got != want {
-						t.Fatalf("%+v: String %q, Bubble Tea %q", k, got, want)
-					}
-					if got, want := k.Keystroke(), tea.Key(toTea(k)).Keystroke(); got != want {
-						t.Fatalf("%+v: Keystroke %q, Bubble Tea %q", k, got, want)
-					}
-					if back := fromTea(toTea(k)); back != k {
-						t.Fatalf("%+v: round trip gave %+v", k, back)
-					}
+					yield(k, k.String(), k.Keystroke())
 					n++
 				}
 			}
 		}
 	}
+	return n
+}
+
+func sortRunes(r []rune) {
+	for i := 1; i < len(r); i++ {
+		for j := i; j > 0 && r[j] < r[j-1]; j-- {
+			r[j], r[j-1] = r[j-1], r[j]
+		}
+	}
+}
+
+func namesDigest() (string, int) {
+	h := sha256.New()
+	n := keyNames(func(_ Key, name, keystroke string) {
+		h.Write([]byte(name + "\x00" + keystroke + "\x00"))
+	})
+	return hex.EncodeToString(h.Sum(nil)), n
+}
+
+// TestKeyNamesUnchanged checks keys are named as they were, so bindings in
+// config.toml keep matching.
+func TestKeyNamesUnchanged(t *testing.T) {
+	got, n := namesDigest()
 	if n < 100000 {
 		t.Fatalf("only %d cases", n)
+	}
+	if got != keyNamesDigest {
+		t.Fatalf("key names changed: digest %s, want %s", got, keyNamesDigest)
 	}
 }
 
@@ -65,13 +87,4 @@ func TestParse(t *testing.T) {
 			t.Errorf("Parse(%q) accepted", bad)
 		}
 	}
-}
-
-func toTea(k Key) tea.KeyPressMsg {
-	return tea.KeyPressMsg{Text: k.Text, Mod: tea.KeyMod(k.Mod), Code: k.Code, ShiftedCode: k.ShiftedCode, BaseCode: k.BaseCode, IsRepeat: k.IsRepeat}
-}
-
-func fromTea(msg tea.KeyMsg) Key {
-	k := msg.Key()
-	return Key{Text: k.Text, Mod: Mod(k.Mod), Code: k.Code, ShiftedCode: k.ShiftedCode, BaseCode: k.BaseCode, IsRepeat: k.IsRepeat}
 }
