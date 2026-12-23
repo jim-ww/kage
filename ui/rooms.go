@@ -622,6 +622,7 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			c.Nick, c.Subject, c.Joined, c.JoinError, c.Occupants = msg.Nick, msg.Subject, msg.Joined, msg.JoinError, msg.Occupants
 			c.Private, c.EncryptionMode = msg.Private, msg.EncryptionMode
 			c.MaxReactions, c.AllowedReactions = msg.MaxReactions, msg.AllowedReactions
+			c.Moderation = msg.Moderation
 			// Who left isn't typing anymore.
 			c.TypingNicks = slices.DeleteFunc(slices.Clone(c.TypingNicks), func(nick string) bool {
 				return !slices.ContainsFunc(msg.Occupants, func(o Occupant) bool { return o.Nick == nick })
@@ -673,6 +674,12 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 	case RoomSubjectSetMsg:
 		if msg.Err != nil {
 			return m, m.showNotification("changing the subject: " + msg.Err.Error()), true
+		}
+		return m, nil, true
+
+	case MessageModeratedMsg:
+		if msg.Err != nil {
+			return m, m.showNotification("removing the message: " + msg.Err.Error()), true
 		}
 		return m, nil, true
 

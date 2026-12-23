@@ -350,6 +350,9 @@ type Chat struct {
 	// us, 0 for any; AllowedReactions the only emoji it takes, nil for any.
 	MaxReactions     int
 	AllowedReactions []string
+	// Moderation is set if the room's moderators can remove anyone's
+	// message (XEP-0425).
+	Moderation bool
 
 	// PrivateRoom marks a private chat with an occupant of that room
 	// (XEP-0045 §7.5), Address being their occupant JID room/nick.

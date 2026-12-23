@@ -399,6 +399,9 @@ type RoomInfo struct {
 	// RetractMaxAge is how old a message the room still takes a
 	// retraction of (XEP-0424 §2), 0 for any.
 	RetractMaxAge time.Duration
+	// Moderation is set if its moderators can retract anyone's message
+	// (XEP-0425).
+	Moderation bool
 	// MaxReactions is how many reactions on a message the room takes of
 	// each occupant, 0 for any; AllowedReactions the only emoji it takes,
 	// nil for any (XEP-0444 §2.2).
@@ -473,6 +476,8 @@ func roomInfoOf(info disco.Info) RoomInfo {
 			out.MAM = true
 		case sidNS:
 			out.StanzaIDs = true
+		case moderateNS:
+			out.Moderation = true
 		}
 	}
 	if out.MAM {
@@ -855,6 +860,22 @@ func (c *Client) InviteThroughRoom(ctx context.Context, room, to, reason string)
 	})
 	payload := xmlstream.Wrap(invite, xml.StartElement{Name: xml.Name{Space: mucUserNS, Local: "x"}})
 	return c.session.Send(ctx, stanza.Message{To: roomJID.Bare(), Type: stanza.NormalMessage, ID: randomID()}.Wrap(payload))
+}
+
+// Moderate retracts the message room gave stanzaID for everyone in it, as
+// one of its moderators (XEP-0425 §3); the room then announces it.
+func (c *Client) Moderate(ctx context.Context, room, stanzaID string) error {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	to, err := jid.Parse(room)
+	if err != nil {
+		return fmt.Errorf("parsing room %q: %w", room, err)
+	}
+	moderate := xmlstream.Wrap(
+		xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Space: retractNS, Local: "retract"}}),
+		xml.StartElement{Name: xml.Name{Space: moderateNS, Local: "moderate"}, Attr: []xml.Attr{{Name: xml.Name{Local: "id"}, Value: stanzaID}}},
+	)
+	return c.session.UnmarshalIQElement(ctx, moderate, stanza.IQ{Type: stanza.SetIQ, To: to.Bare()}, nil)
 }
 
 // RequestVoice asks room's moderators to let us speak in it, where we're a

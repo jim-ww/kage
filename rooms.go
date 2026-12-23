@@ -325,6 +325,7 @@ func applyRoomState(chat *ui.Chat, st roomState) {
 	chat.Occupants = sortedOccupants(st.occupants)
 	chat.Private = st.info.Private()
 	chat.MaxReactions, chat.AllowedReactions = st.info.MaxReactions, st.info.AllowedReactions
+	chat.Moderation = st.info.Moderation
 }
 
 func sortedOccupants(m map[string]ui.Occupant) []ui.Occupant {
@@ -381,6 +382,7 @@ func (s *accountSession) broadcastRoomState(srv *ipc.Server, accountIdx int, add
 			EncryptionMode:   s.roomEncryptionMode(context.Background(), addr),
 			MaxReactions:     st.info.MaxReactions,
 			AllowedReactions: st.info.AllowedReactions,
+			Moderation:       st.info.Moderation,
 		})
 	})
 }
@@ -2097,6 +2099,31 @@ func (a *adapter) RequestVoice(accountIdx int, room string) error {
 		return errors.New("you can already speak in it")
 	}
 	return client.RequestVoice(context.Background(), room)
+}
+
+// ModerateMessage retracts someone's message id in room for everyone, as
+// one of its moderators (XEP-0425), by the stanza ID the room gave it.
+func (a *adapter) ModerateMessage(accountIdx int, room, id string) error {
+	s, client, err := a.online(accountIdx)
+	if err != nil {
+		return err
+	}
+	st, ok := s.room(room)
+	switch {
+	case !ok:
+		return fmt.Errorf("not in %s", room)
+	case !st.joined:
+		return errors.New("not in the room yet")
+	case !st.info.Moderation:
+		return errors.New("the room doesn't let its moderators remove messages")
+	case st.occupants[st.nick].Role != "moderator":
+		return errors.New("only the room's moderators can remove others' messages")
+	}
+	ref := s.roomStanzaID(context.Background(), room, id)
+	if ref == "" {
+		return errors.New("the room gave the message no ID to remove it by")
+	}
+	return client.Moderate(context.Background(), room, ref)
 }
 
 // affiliationRanks is the affiliation lists, in the order they're shown.

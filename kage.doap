@@ -530,9 +530,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0425.html"/>
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.3.2</xmpp:version>
-        <xmpp:note>A moderator's retraction hides the message, taken only from the room and by the stanza ID it gave; its content is never deleted. Moderating isn't offered yet.</xmpp:note>
+        <xmpp:note>A moderator's retraction hides the message, taken only from the room and by the stanza ID it gave; its content is never deleted. Moderators can remove others' messages, from the message's menu.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

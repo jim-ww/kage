@@ -124,6 +124,9 @@ type Daemon interface {
 	// RequestVoice asks a room's moderators to let us speak in it, where
 	// we're a visitor. Returns VoiceRequestedMsg.
 	RequestVoice(accountIdx int, room string) tea.Msg
+	// ModerateMessage removes someone's message id in a room for everyone,
+	// as one of its moderators. Returns MessageModeratedMsg.
+	ModerateMessage(accountIdx int, room, id string) tea.Msg
 	// DeclineRoomInvite declines inviter's invitation to room, one the
 	// room relayed (RoomInviteMsg.Mediated). Returns
 	// RoomInviteDeclineSentMsg.

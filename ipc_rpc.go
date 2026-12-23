@@ -131,6 +131,7 @@ func init() {
 	handle(inviteToRoomReq{})
 	handle(declineRoomInviteReq{})
 	handle(requestVoiceReq{})
+	handle(moderateMessageReq{})
 	handle(roomAffiliationsReq{})
 	handle(setRoomAffiliationReq{})
 	handle(roomRegistrationReq{})
@@ -537,6 +538,15 @@ type requestVoiceReq struct {
 
 func (c requestVoiceReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.RequestVoice(c.AccountIdx, c.Room)
+}
+
+type moderateMessageReq struct {
+	AccountIdx int
+	Room, ID   string
+}
+
+func (c moderateMessageReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.ModerateMessage(c.AccountIdx, c.Room, c.ID)
 }
 
 type declineRoomInviteReq struct {

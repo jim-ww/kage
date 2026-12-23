@@ -33,7 +33,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - account logount option (that also cleans up OMEMO devices)
 - add image preview for file manager? same way we have avatars
 - ux: open chat composer (textbox) of message size (with limits)
-- group chats, admin: moderation - retract others' messages (XEP-0425)
 - group chats: per-room notification setting (all / mentions / none)
 - group chats: room avatars (vcard-temp avatar of the room)
 - group chats: browse a server's public rooms (disco#items on its conference service) and search search.jabber.network

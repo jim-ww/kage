@@ -399,6 +399,33 @@ func (m *Model) actionDeleteMessage() tea.Cmd {
 		(*Model).deleteSelectedMessage)
 }
 
+// canModerate reports whether msg, someone else's in the open room, can be
+// removed for everyone by us, one of its moderators (XEP-0425).
+func (m Model) canModerate(msg Message) bool {
+	chat, ok := m.currentChat()
+	if !ok || !chat.Room || !chat.Moderation || !chat.Joined || msg.IsMe || msg.Retracted || msg.ID == "" {
+		return false
+	}
+	return slices.ContainsFunc(chat.Occupants, func(o Occupant) bool { return o.Nick == chat.Nick && o.Role == "moderator" })
+}
+
+// actionModerateMessage asks to remove the selected message for everyone
+// in the room; it's flagged once the room announces it.
+func (m *Model) actionModerateMessage() tea.Cmd {
+	msgs := m.currentMessages()
+	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) || !m.canModerate(msgs[m.selectedMsg]) {
+		return nil
+	}
+	msg := msgs[m.selectedMsg]
+	chat, _ := m.currentChat()
+	accountIdx, daemon := m.currentAccount, m.daemon
+	// Nothing makes every client honor it (XEP-0425 §6).
+	return m.confirm("Remove for everyone?", fmt.Sprintf("%s: %s\nClients that don't support removal keep showing it.", msg.Author, previewText(MessagePreviewContent(msg), previewLen)),
+		func(*Model) tea.Cmd {
+			return func() tea.Msg { return daemon.ModerateMessage(accountIdx, chat.Address, msg.ID) }
+		})
+}
+
 // actionRetryMessage resends a failed message under its LocalID, so a
 // MessageSendResolvedMsg for a queued retry still finds it.
 func (m *Model) actionRetryMessage() tea.Cmd {

@@ -221,6 +221,9 @@ type oobElem struct {
 // retractNS is XEP-0424's namespace.
 const retractNS = "urn:xmpp:message-retract:1"
 
+// moderateNS is moderated message retraction (XEP-0425).
+const moderateNS = "urn:xmpp:message-moderate:1"
+
 // stylingNS is XEP-0393's namespace.
 const stylingNS = "urn:xmpp:styling:0"
 

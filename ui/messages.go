@@ -126,6 +126,14 @@ const (
 	ModUnmoderator = "unmoderator"
 )
 
+// MessageModeratedMsg reports the result of Daemon.ModerateMessage; the
+// message itself is flagged when the room announces it.
+type MessageModeratedMsg struct {
+	AccountIdx int
+	Room, ID   string
+	Err        error
+}
+
 // OccupantModeratedMsg reports the result of Daemon.ModerateOccupant.
 type OccupantModeratedMsg struct {
 	AccountIdx         int
@@ -203,6 +211,8 @@ type RoomStateMsg struct {
 	EncryptionMode   string
 	MaxReactions     int
 	AllowedReactions []string
+	// Moderation is as Chat's.
+	Moderation bool
 }
 
 // RoomInviteMsg is an invitation to Room from From. A Mediated one, sent

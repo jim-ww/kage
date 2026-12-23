@@ -182,6 +182,9 @@ func (m *Model) messageContextMenuItems(idx int) []contextMenuItem {
 		contextMenuItem{label: "Info", run: (*Model).actionInfoMessage},
 		contextMenuItem{label: deleteLabel, run: (*Model).actionDeleteMessage},
 	)
+	if m.canModerate(msgs[idx]) {
+		items = append(items, contextMenuItem{label: "Remove for everyone", run: (*Model).actionModerateMessage})
+	}
 	return items
 }
 

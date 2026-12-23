@@ -58,3 +58,18 @@ func TestRoomInfoReactionRestrictions(t *testing.T) {
 		})
 	}
 }
+
+// TestRoomInfoModeration checks a room saying its moderators can retract
+// messages (XEP-0425 §2) is told apart.
+func TestRoomInfoModeration(t *testing.T) {
+	for feature, want := range map[string]bool{"urn:xmpp:message-moderate:1": true, "urn:xmpp:message-retract:1": false} {
+		var info disco.Info
+		raw := `<query xmlns="http://jabber.org/protocol/disco#info"><identity category="conference" type="text" name="Room"/><feature var="` + feature + `"/></query>`
+		if err := xml.Unmarshal([]byte(raw), &info); err != nil {
+			t.Fatal(err)
+		}
+		if got := roomInfoOf(info).Moderation; got != want {
+			t.Errorf("%s: Moderation = %v, want %v", feature, got, want)
+		}
+	}
+}

@@ -77,7 +77,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0420](https://xmpp.org/extensions/xep-0420.html) Stanza Content Encryption | partial (0.5.0) | OMEMO 2's profile only. |
 | [XEP-0421](https://xmpp.org/extensions/xep-0421.html) Occupant identifiers for semi-anonymous MUCs | complete (1.0.1) |  |
 | [XEP-0424](https://xmpp.org/extensions/xep-0424.html) Message Retraction | complete (0.6.0) | A retraction received hides the message; its content is never deleted. |
-| [XEP-0425](https://xmpp.org/extensions/xep-0425.html) Moderated Message Retraction | partial (0.3.2) | A moderator's retraction hides the message, taken only from the room and by the stanza ID it gave; its content is never deleted. Moderating isn't offered yet. |
+| [XEP-0425](https://xmpp.org/extensions/xep-0425.html) Moderated Message Retraction | complete (0.3.2) | A moderator's retraction hides the message, taken only from the room and by the stanza ID it gave; its content is never deleted. Moderators can remove others' messages, from the message's menu. |
 | [XEP-0426](https://xmpp.org/extensions/xep-0426.html) Character counting in message bodies | complete (0.3.0) |  |
 | [XEP-0428](https://xmpp.org/extensions/xep-0428.html) Fallback Indication | complete (0.2.1) |  |
 | [XEP-0444](https://xmpp.org/extensions/xep-0444.html) Message Reactions | complete (0.2.1) |  |
