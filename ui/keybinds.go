@@ -3,11 +3,9 @@ package ui
 import (
 	"strings"
 
-	bubbleskey "charm.land/bubbles/v2/key"
-
-	"charm.land/bubbles/v2/list"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/rowlist"
 	"github.com/jim-ww/kage/ui/textarea"
 	"github.com/jim-ww/kage/ui/textinput"
 )
@@ -60,7 +58,7 @@ type KeyMap struct {
 	ToggleComposeExpand key.Binding // Ctrl+` — grow the compose box to ~half the chat pane, or shrink it back
 	Help                key.Binding // Ctrl+H — open the full-keybindings help popup
 	SearchChat          key.Binding // Ctrl+/ — search messages in the open chat
-	ListKeys            list.KeyMap
+	ListKeys            rowlist.KeyMap
 	TextInputKeys       textinput.KeyMap
 	InputAreaKeys       textarea.KeyMap
 }
@@ -189,7 +187,7 @@ var DefaultKeyMap = KeyMap{
 		key.WithHelp("ctrl+/", "search"),
 	),
 
-	ListKeys:      list.DefaultKeyMap(),
+	ListKeys:      rowlist.DefaultKeyMap(),
 	TextInputKeys: textinput.DefaultKeyMap(),
 	InputAreaKeys: defaultInputAreaKeys(),
 }
@@ -260,16 +258,6 @@ var Keybinds = []Keybind{
 // physical key on non-Latin layouts (see keyname).
 func matchesKey(msg keyname.Key, b key.Binding) bool { return keyname.Matches(msg, b) }
 
-// fromBubbles is a binding of a Bubbles widget's keymap (the list, text
-// input and compose box, until they're replaced) as a key.Binding.
-func fromBubbles(b bubbleskey.Binding) key.Binding {
-	opts := []key.BindingOpt{key.WithKeys(b.Keys()...), key.WithHelp(b.Help().Key, b.Help().Desc)}
-	if !b.Enabled() && b.Keys() != nil {
-		opts = append(opts, key.WithDisabled())
-	}
-	return key.NewBinding(opts...)
-}
-
 // matchesLetter is matchesKey's counterpart for call sites that switch on a
 // raw letter instead of a key.Binding.
 func matchesLetter(msg keyname.Key, r rune) bool { return keyname.Of(msg) == string(r) }
@@ -330,14 +318,14 @@ func (k *KeyMap) viewEntries(view selectedView, hasPendingAttachments bool) []he
 		}
 	case viewChats:
 		return []helpEntry{
-			{fromBubbles(k.ListKeys.CursorUp), "up"},
-			{fromBubbles(k.ListKeys.CursorDown), "down"},
+			{k.ListKeys.CursorUp, "up"},
+			{k.ListKeys.CursorDown, "down"},
 			{k.ChatOpen, "open"},
 			{k.RenameChat, "rename"},
 			{k.PinChat, "pin"},
 			{k.ChatMenu, "menu"},
 			{k.HideChat, "hide chat"},
-			{fromBubbles(k.ListKeys.Filter), "filter"},
+			{k.ListKeys.Filter, "filter"},
 			{k.ToggleSidebar, "hide chats"},
 		}
 	case viewChat:

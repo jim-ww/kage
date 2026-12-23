@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // mutateFieldForTest gives a field a different value of its own type,
@@ -59,7 +59,7 @@ func TestChatListKeyCoversEverythingRendered(t *testing.T) {
 	m.updateSizes()
 
 	keyFor := func(c Chat) string {
-		m.chats.SetItems([]list.Item{c})
+		m.chats.SetItems([]rowlist.Item{c})
 		return m.chatListViewKey()
 	}
 	// What a row actually draws from: DefaultDelegate renders Title and

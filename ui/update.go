@@ -13,9 +13,9 @@ import (
 
 	"github.com/jim-ww/kage/ui/event"
 
-	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // pasteAsFileThreshold is the length above which a paste into the compose
@@ -300,7 +300,7 @@ func (m Model) Update(msg Msg) (retModel tea.Model, retCmd Cmd) {
 	// to existing files, rather than typed/pasted prose, as a drop and stage
 	// them as pending attachments of the open chat, wherever focus is.
 	if pasteMsg, ok := msg.(event.Paste); ok && m.currentChatIndex() >= 0 &&
-		!(m.selectedView == viewChats && m.chats.FilterState() == list.Filtering) {
+		!(m.selectedView == viewChats && m.chats.FilterState() == rowlist.Filtering) {
 		if paths, ok := droppedFilePaths(pasteMsg.Content); ok {
 			for _, path := range paths {
 				m.stageAttachment(path)
@@ -328,7 +328,7 @@ func (m Model) Update(msg Msg) (retModel tea.Model, retCmd Cmd) {
 				listMsg = p
 			}
 		}
-		*m.chats, cmd = m.chats.Update(event.ToTea(listMsg))
+		*m.chats, cmd = m.chats.Update(listMsg)
 		cmds = append(cmds, cmd)
 		if m.chats.Index() != prev {
 			m.chatSwitchGen++

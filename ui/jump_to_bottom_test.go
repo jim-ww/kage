@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // newTestModelWithManyMessages builds a model with a single open chat
@@ -20,7 +20,7 @@ func newTestModelWithManyMessages(n int) Model {
 	m.updateSizes()
 	chat := Chat{Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)

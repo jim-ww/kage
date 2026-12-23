@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 
 	"github.com/jim-ww/kage/ui/zone"
 )
@@ -51,7 +51,7 @@ func newScrollBoundaryTestModel(t *testing.T, n int) (*Model, *spyHistoryLoader)
 		HistoryMore: map[int]bool{0: true},
 	}}
 	m.currentAccount = 0
-	m.chats.SetItems([]list.Item{chat})
+	m.chats.SetItems([]rowlist.Item{chat})
 	m.chats.Select(0)
 	m.selectedView = viewChat
 	m.selectedMsg = n - 1

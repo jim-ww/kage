@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 
 	"github.com/jim-ww/kage/ui/viewport"
 	"github.com/jim-ww/kage/ui/zone"
@@ -35,7 +35,7 @@ func TestRenderMessagesWithOffsetsMatchesLineSplit(t *testing.T) {
 	chat := Chat{Name: "bob", Address: "bob@example.com"}
 	zm := zone.New()
 	delegate := newChatListDelegate(styles.colors, zm, false, &hoverState{})
-	l := list.New([]list.Item{chat}, delegate, 0, 0)
+	l := rowlist.New([]rowlist.Item{chat}, delegate, 0, 0)
 	l.Select(0)
 
 	m := Model{

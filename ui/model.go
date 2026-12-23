@@ -5,7 +5,7 @@ import (
 	"os/exec"
 	"time"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 	"github.com/jim-ww/kage/ui/textarea"
 
 	"github.com/jim-ww/kage/ui/cells"
@@ -57,7 +57,7 @@ type Model struct {
 	timeLayout string
 
 	// hover is the zone under the pointer. A pointer, shared with the chat
-	// list delegate, which only sees list.Model.
+	// list delegate, which only sees rowlist.Model.
 	hover *hoverState
 
 	// hoverGen counts hover changes, see hoverDevicesRevealMsg.
@@ -100,7 +100,7 @@ type Model struct {
 	currentAccount int
 	// chats, input and filePicker are pointers: Model is passed by value
 	// everywhere, and these are several KB each.
-	chats *list.Model
+	chats *rowlist.Model
 
 	// viewportFrameCache is renderSidebar's counterpart for the message
 	// pane's border/frame — see viewportFrameCacheEntry's doc comment.
@@ -325,16 +325,11 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 	if startAccount < 0 || startAccount >= len(accounts) {
 		startAccount = 0
 	}
-	var initialChats []list.Item
+	var initialChats []rowlist.Item
 	if len(accounts) > 0 {
 		initialChats = chatItems(accounts[startAccount].Chats)
 	}
-	l := list.New(initialChats, delegate, 0, 0)
-	l.SetShowTitle(false)
-	l.SetShowStatusBar(false)
-	l.SetShowHelp(false) // superseded by the app-wide footer hint
-	// The list would quit the program on esc/q; KeyMap handles those.
-	l.DisableQuitKeybindings()
+	l := rowlist.New(initialChats, delegate, 0, 0)
 	l.InfiniteScrolling = true
 	// The scrollbar shows the page instead.
 	l.SetShowPagination(display.ScrollbarDisabled)

@@ -5,10 +5,10 @@ import (
 	"io"
 	"strings"
 
-	"charm.land/bubbles/v2/list"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/jim-ww/kage/ui/draw"
+	"github.com/jim-ww/kage/ui/rowlist"
 	"github.com/jim-ww/kage/ui/textarea"
 	"github.com/jim-ww/kage/ui/textinput"
 
@@ -19,17 +19,83 @@ import (
 	"github.com/jim-ww/kage/ui/zone"
 )
 
-func newChatListDelegate(colors uiColors, zm *zone.Manager, mouseEnabled bool, hv *hoverState) list.ItemDelegate {
-	delegate := list.NewDefaultDelegate()
-	delegate.SetSpacing(0)
-	delegate.SetHeight(2)
+// itemStyles are a chat row's title and description styles: plain,
+// under the cursor, dimmed while an empty filter is typed, and a filter's
+// matched letters.
+type itemStyles struct {
+	NormalTitle, NormalDesc     lipgloss.Style
+	SelectedTitle, SelectedDesc lipgloss.Style
+	DimmedTitle, DimmedDesc     lipgloss.Style
+	FilterMatch                 lipgloss.Style
+}
+
+func newItemStyles() (s itemStyles) {
+	s.NormalTitle = lipgloss.NewStyle().Foreground(lipgloss.Color("#dddddd")).Padding(0, 0, 0, 2)
+	s.NormalDesc = s.NormalTitle.Foreground(lipgloss.Color("#777777"))
+	s.SelectedTitle = lipgloss.NewStyle().
+		Border(lipgloss.NormalBorder(), false, false, false, true).
+		BorderForeground(lipgloss.Color("#AD58B4")).
+		Foreground(lipgloss.Color("#EE6FF8")).
+		Padding(0, 0, 0, 1)
+	s.SelectedDesc = s.SelectedTitle.Foreground(lipgloss.Color("#AD58B4"))
+	s.DimmedTitle = lipgloss.NewStyle().Foreground(lipgloss.Color("#777777")).Padding(0, 0, 0, 2)
+	s.DimmedDesc = s.DimmedTitle.Foreground(lipgloss.Color("#4D4D4D"))
+	s.FilterMatch = lipgloss.NewStyle().Underline(true)
+	return s
+}
+
+// chatDelegate draws a chat as two rows, its title over its description,
+// each cut to the list's width.
+type chatDelegate struct {
+	Styles itemStyles
+}
+
+func (d *chatDelegate) Render(w io.Writer, m *rowlist.Model, index int, item rowlist.Item) {
+	i, ok := item.(interface {
+		Title() string
+		Description() string
+	})
+	if !ok || m.Width() <= 0 {
+		return
+	}
+	s := &d.Styles
+	textwidth := m.Width() - s.NormalTitle.GetPaddingLeft() - s.NormalTitle.GetPaddingRight()
+	title := ansi.Truncate(i.Title(), textwidth, "…")
+	desc := ansi.Truncate(strings.Split(i.Description(), "\n")[0], textwidth, "…")
+	var matched []int
+	if m.Filtered(index) {
+		matched = m.MatchesForItem(index)
+	}
+	emptyFilter := m.FilterState() == rowlist.Filtering && m.FilterValue() == ""
+	isFiltered := m.FilterState() == rowlist.Filtering || m.FilterState() == rowlist.FilterApplied
+	switch {
+	case emptyFilter:
+		title, desc = s.DimmedTitle.Render(title), s.DimmedDesc.Render(desc)
+	case index == m.Index() && m.FilterState() != rowlist.Filtering:
+		if isFiltered {
+			unmatched := s.SelectedTitle.Inline(true)
+			title = lipgloss.StyleRunes(title, matched, unmatched.Inherit(s.FilterMatch), unmatched)
+		}
+		title, desc = s.SelectedTitle.Render(title), s.SelectedDesc.Render(desc)
+	default:
+		if isFiltered {
+			unmatched := s.NormalTitle.Inline(true)
+			title = lipgloss.StyleRunes(title, matched, unmatched.Inherit(s.FilterMatch), unmatched)
+		}
+		title, desc = s.NormalTitle.Render(title), s.NormalDesc.Render(desc)
+	}
+	fmt.Fprintf(w, "%s\n%s", title, desc)
+}
+
+func newChatListDelegate(colors uiColors, zm *zone.Manager, mouseEnabled bool, hv *hoverState) rowlist.Delegate {
+	delegate := chatDelegate{Styles: newItemStyles()}
 	delegate.Styles.NormalTitle = delegate.Styles.NormalTitle.
 		Foreground(colors.themFg).
 		PaddingLeft(1)
 	delegate.Styles.NormalDesc = delegate.Styles.NormalDesc.
 		Foreground(colors.textMuted).
 		PaddingLeft(1)
-	// PaddingLeft(0), not 1: the list.DefaultDelegate truncates title/desc
+	// PaddingLeft(0), not 1: the delegate truncates title/desc
 	// text to m.width minus NormalTitle's padding alone, regardless of which
 	// style ends up rendering the row — so SelectedTitle/Desc must consume
 	// the same total 1 column of left decoration as NormalTitle's padding
@@ -70,28 +136,17 @@ func newChatListDelegate(colors uiColors, zm *zone.Manager, mouseEnabled bool, h
 	}
 }
 
-// ptrDelegate is a list.DefaultDelegate behind a pointer, answering Height,
-// Spacing and Update itself: DefaultDelegate's methods have value receivers,
-// and the list calls Height/Spacing several times per row per frame, each
-// call copying the whole ~4.7KB delegate (styles included).
+// ptrDelegate is a chatDelegate behind a pointer: two rows per chat, none
+// between.
 type ptrDelegate struct {
-	*list.DefaultDelegate
-	height, spacing int
+	*chatDelegate
 }
 
-func newPtrDelegate(d *list.DefaultDelegate) ptrDelegate {
-	return ptrDelegate{DefaultDelegate: d, height: d.Height(), spacing: d.Spacing()}
-}
+func newPtrDelegate(d *chatDelegate) ptrDelegate { return ptrDelegate{d} }
 
-func (d ptrDelegate) Height() int  { return d.height }
-func (d ptrDelegate) Spacing() int { return d.spacing }
-
-func (d ptrDelegate) Update(msg Msg, m *list.Model) Cmd {
-	if d.UpdateFunc == nil {
-		return nil
-	}
-	return d.UpdateFunc(msg, m)
-}
+func (d ptrDelegate) Height() int                    { return 2 }
+func (d ptrDelegate) Spacing() int                   { return 0 }
+func (d ptrDelegate) Update(Msg, *rowlist.Model) Cmd { return nil }
 
 // zoneChatListDelegate wraps DefaultDelegate's rendering with a bubblezone
 // mark per row so clicks/wheel events can be mapped back to the chat at
@@ -101,13 +156,13 @@ func (d ptrDelegate) Update(msg Msg, m *list.Model) Cmd {
 // no zone markers are ever emitted into the rendered output.
 type zoneChatListDelegate struct {
 	ptrDelegate
-	hoverSelected *list.DefaultDelegate // used when the hovered row is also the selected one
+	hoverSelected *chatDelegate // used when the hovered row is also the selected one
 	colors        uiColors
 	zone          *zone.Manager
 	hover         *hoverState
 }
 
-func (d *zoneChatListDelegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
+func (d *zoneChatListDelegate) Render(w io.Writer, m *rowlist.Model, index int, item rowlist.Item) {
 	hovered := d.hover.id == zoneChatItem(index)
 	selected := index == m.Index()
 
@@ -119,10 +174,10 @@ func (d *zoneChatListDelegate) Render(w io.Writer, m list.Model, index int, item
 		if chat, ok := item.(Chat); ok {
 			sb.WriteString(renderHoverChatRow(chat, d.colors, m.Width()))
 		} else {
-			d.DefaultDelegate.Render(&sb, m, index, item)
+			d.chatDelegate.Render(&sb, m, index, item)
 		}
 	default:
-		d.DefaultDelegate.Render(&sb, m, index, item)
+		d.chatDelegate.Render(&sb, m, index, item)
 	}
 	fmt.Fprint(w, d.zone.Mark(zoneChatItem(index), padLinesToWidth(sb.String(), m.Width())))
 }
@@ -163,7 +218,7 @@ func padLinesToWidth(content string, width int) string {
 // newChatListDelegate) but dimmer. It can't be done by tweaking a
 // DefaultDelegate copy's NormalTitle/NormalDesc the way Selected is: the
 // library always computes truncation width from NormalTitle's *padding*
-// alone (never its border, see bubbles' list.DefaultDelegate.Render), so a
+// alone (never its border, see chatDelegate.Render), so a
 // NormalTitle carrying a border instead of padding under-truncates by
 // exactly the border's width and the row wraps. Selected sidesteps this
 // because SelectedTitle is a distinct style from the one truncation is
@@ -187,21 +242,8 @@ func renderHoverChatRow(c Chat, colors uiColors, width int) string {
 	return title + "\n" + desc
 }
 
-func applyChatListStyles(l *list.Model, colors uiColors) {
-	l.Styles.HelpStyle = l.Styles.HelpStyle.Foreground(colors.time)
-	l.Styles.NoItems = l.Styles.NoItems.Foreground(colors.time)
-	l.Styles.PaginationStyle = l.Styles.PaginationStyle.Foreground(colors.time)
-	l.Styles.DefaultFilterCharacterMatch = l.Styles.DefaultFilterCharacterMatch.Foreground(colors.filterMatch).Bold(true)
-
-	filterStyles := l.Styles.Filter
-	filterStyles.Focused.Prompt = filterStyles.Focused.Prompt.Foreground(colors.accentCyan)
-	filterStyles.Focused.Text = filterStyles.Focused.Text.Foreground(colors.themFg)
-	filterStyles.Focused.Placeholder = filterStyles.Focused.Placeholder.Foreground(colors.time)
-	filterStyles.Blurred.Prompt = filterStyles.Blurred.Prompt.Foreground(colors.accentCyan)
-	filterStyles.Blurred.Text = filterStyles.Blurred.Text.Foreground(colors.themFg)
-	filterStyles.Blurred.Placeholder = filterStyles.Blurred.Placeholder.Foreground(colors.time)
-	filterStyles.Cursor.Color = colors.accentCyan
-	l.Styles.Filter = filterStyles
+func applyChatListStyles(l *rowlist.Model, colors uiColors) {
+	l.Styles.NoItems = draw.Style{Fg: draw.FromColor(colors.time)}
 }
 
 func applyTextInputStyles(ti *textinput.Model, colors uiColors) {

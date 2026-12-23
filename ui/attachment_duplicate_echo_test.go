@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // TestAttachmentBatchDoesNotDuplicateBroadcastMessages covers the duplicate
@@ -38,7 +38,7 @@ func TestAttachmentBatchDoesNotDuplicateBroadcastMessages(t *testing.T) {
 		Chats:    []Chat{chat},
 		Messages: map[int][]Message{0: {}},
 	}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedView = viewChat
@@ -98,7 +98,7 @@ func TestSingleFileSendDoesNotDuplicateBroadcast(t *testing.T) {
 		Chats:    []Chat{chat},
 		Messages: map[int][]Message{0: {}},
 	}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedView = viewChat

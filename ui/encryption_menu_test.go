@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // fakeChatEncryptionSender is a minimal Daemon + Daemon
@@ -51,7 +51,7 @@ func TestActionSetChatEncryptionForcesOmemoV1(t *testing.T) {
 	chat := Chat{Address: "bob@localhost"}
 	m := newTestModelWithSender(sender, &fakeAccountAdder{})
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)

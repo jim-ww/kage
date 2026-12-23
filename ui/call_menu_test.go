@@ -2,9 +2,10 @@ package ui
 
 import (
 	"fmt"
-	"github.com/jim-ww/kage/ui/draw"
 	"strings"
 	"testing"
+
+	"github.com/jim-ww/kage/ui/draw"
 
 	"charm.land/lipgloss/v2"
 )

@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // remapChatIndices re-keys every piece of per-chat state that is keyed by
@@ -93,8 +93,8 @@ func (m *Model) removeChatAt(accountIdx, chatIdx int) bool {
 
 // chatItems is chats as the Bubbles list holds them, until the chat list
 // is its own widget.
-func chatItems(chats []Chat) []list.Item {
-	items := make([]list.Item, len(chats))
+func chatItems(chats []Chat) []rowlist.Item {
+	items := make([]rowlist.Item, len(chats))
 	for i, c := range chats {
 		items[i] = c
 	}

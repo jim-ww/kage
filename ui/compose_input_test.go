@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 func shiftEnterKey() keyEvent {
@@ -162,7 +162,7 @@ func TestComposeUpDownCursorVsMessageNav(t *testing.T) {
 	m := newTestModel(&fakeAccountAdder{})
 	m.selectedView = viewChat
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)
@@ -210,7 +210,7 @@ func TestComposeUpDownSoftWrapCountsAsMultiline(t *testing.T) {
 	m := newTestModel(&fakeAccountAdder{})
 	m.selectedView = viewChat
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)
@@ -243,7 +243,7 @@ func TestComposeEnterSendsNotNewline(t *testing.T) {
 	m := newTestModelWithSender(newFakeDraftSaver(), &fakeAccountAdder{})
 	m.selectedView = viewChat
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)
@@ -348,7 +348,7 @@ func TestComposeYankDraft(t *testing.T) {
 	m := newTestModel(&fakeAccountAdder{})
 	m.selectedView = viewChat
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)
@@ -423,7 +423,7 @@ func TestComposeClickPositionsCursor(t *testing.T) {
 	m := newTestModel(&fakeAccountAdder{})
 	chat := Chat{Address: "bob@example.com"}
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)

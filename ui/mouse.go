@@ -2,10 +2,11 @@ package ui
 
 import (
 	"fmt"
-	"github.com/jim-ww/kage/ui/event"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jim-ww/kage/ui/event"
 
 	tea "charm.land/bubbletea/v2"
 

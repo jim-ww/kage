@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 type sendCall struct {
@@ -97,7 +97,7 @@ func TestAttachmentWaitsForItsCaption(t *testing.T) {
 	m := newTestModelWithSender(sender, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: nil}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.stageAttachment(path)
@@ -219,7 +219,7 @@ func TestFilePickerEnterStagesAttachmentWithoutUploading(t *testing.T) {
 	m := newTestModelWithSender(sender, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.filePicker.CurrentDirectory = dir
@@ -283,7 +283,7 @@ func TestFilePickerPopupShrinksWhenAttachmentsRowAppears(t *testing.T) {
 	m.updateSizes()
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.filePicker.CurrentDirectory = dir
@@ -317,7 +317,7 @@ func TestTabCyclesSelectedAttachmentAndBackspaceRemovesIt(t *testing.T) {
 	m.selectedView = viewChat
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.stageAttachment(filepath.Join(dir, "a.txt"))
@@ -372,7 +372,7 @@ func TestSendWithAttachmentAndReplySendsCaptionSeparately(t *testing.T) {
 			0: {{ID: "orig-id", Author: "Bob", Content: "hi there"}},
 		},
 	}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedMsg = 0
@@ -474,7 +474,7 @@ func TestMultiAttachmentSendSplitsIntoSeparateMessages(t *testing.T) {
 			0: {{ID: "orig-id", Author: "Bob", Content: "hi there"}},
 		},
 	}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedMsg = 0
@@ -563,7 +563,7 @@ func TestAttachedSendQueuesWhenOffline(t *testing.T) {
 	m := newTestModelWithSender(sender, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: nil}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.stageAttachment(pathA)
@@ -644,7 +644,7 @@ func TestQueuedAttachmentResolvesPlaceholderWithoutDuplicating(t *testing.T) {
 	m := newTestModelWithSender(&fakeFileSender{uploadQueued: true}, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: nil}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 
@@ -709,7 +709,7 @@ func TestFailedAttachmentSendIsRetryable(t *testing.T) {
 	m.selectedView = viewChat
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.stageAttachment(path)
@@ -775,7 +775,7 @@ func TestComposedSendFailureDoesNotAddMessage(t *testing.T) {
 	m := newTestModel(nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 
@@ -799,7 +799,7 @@ func TestOpenMsgOpensSelectedPendingAttachment(t *testing.T) {
 	m.selectedView = viewChat
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.stageAttachment(path)
@@ -891,7 +891,7 @@ func TestActionOpenMessageMarksAttachmentVsPlainLink(t *testing.T) {
 		Attachments: []string{"https://upload.example.test/report.pdf"},
 	}}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedMsg = 0
@@ -926,7 +926,7 @@ func TestActionOpenMessageSingleAttachmentTreatedAsAttachment(t *testing.T) {
 		Attachments: []string{"https://upload.example.test/report.pdf"},
 	}}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedMsg = 0
@@ -956,7 +956,7 @@ func TestDeletePromptShowsFilenameNotRawURLForAttachment(t *testing.T) {
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	msgs := []Message{{Author: "Bob", Content: "https://upload.example.test/files/x/photo.jpg", Attachments: []string{"https://upload.example.test/files/x/photo.jpg"}}}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedMsg = 0
@@ -1026,7 +1026,7 @@ func TestFileSendResultAddsAttachmentToTargetChat(t *testing.T) {
 		Chats:    []Chat{chat},
 		Messages: map[int][]Message{},
 	}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 
@@ -1054,7 +1054,7 @@ func TestFileSendResultInitializesMissingMessageMap(t *testing.T) {
 	m := newTestModel(nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 
@@ -1074,7 +1074,7 @@ func TestIncomingMessageInitializesMissingMessageMap(t *testing.T) {
 	m := newTestModel(nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 
@@ -1104,7 +1104,7 @@ func TestDraggedFilePastedIntoChatStagesAttachment(t *testing.T) {
 	m.selectedView = viewChat
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 
@@ -1136,7 +1136,7 @@ func TestDraggedFileWithChatListFocusedStagesAttachment(t *testing.T) {
 	m := newTestModelWithSender(&fakeFileSender{}, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedView = viewChats
@@ -1170,7 +1170,7 @@ func TestMultiFileDroppedIntoChatStagesEachAttachment(t *testing.T) {
 		m.selectedView = viewChat
 		chat := Chat{Name: "Bob", Address: "bob@example.test"}
 		m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-		if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+		if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 			_ = cmd()
 		}
 		return m
@@ -1212,7 +1212,7 @@ func TestPastedTextThatIsNotAFilePathGoesToInput(t *testing.T) {
 	m.selectedView = viewChat
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 
@@ -1228,7 +1228,7 @@ func TestLongPastedTextIsStagedAsAttachment(t *testing.T) {
 	m.selectedView = viewChat
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 
@@ -1256,7 +1256,7 @@ func TestBinaryPastedContentIsStagedAsAttachment(t *testing.T) {
 	m.selectedView = viewChat
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 
@@ -1290,7 +1290,7 @@ func TestPasteImageKeybindStartsClipboardRead(t *testing.T) {
 	m.selectedView = viewChat
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 
@@ -1361,7 +1361,7 @@ func TestFileSendFailureDoesNotAddMessage(t *testing.T) {
 	m := newTestModel(nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 func pasteTestModel(t *testing.T) Model {
@@ -93,7 +93,7 @@ func TestPasteIntoChatListFilter(t *testing.T) {
 	m := pasteTestModel(t)
 	m.setSelectedView(viewChats)
 	m = updated(t, m, keyText("/"))
-	if m.chats.FilterState() != list.Filtering {
+	if m.chats.FilterState() != rowlist.Filtering {
 		t.Fatal("test setup: / did not start filtering")
 	}
 	if m = paste(m, "bob"); m.chats.FilterValue() != "bob" {

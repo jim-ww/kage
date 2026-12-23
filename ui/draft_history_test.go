@@ -4,7 +4,7 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // fakeDraftSaver is a stub Daemon+Daemon: Send always succeeds,
@@ -94,7 +94,7 @@ func TestComposeUndoHistoryClearedOnSend(t *testing.T) {
 	m := newTestModelWithSender(newFakeDraftSaver(), &fakeAccountAdder{})
 	m.selectedView = viewChat
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)
@@ -122,7 +122,7 @@ func TestDraftSavedOnChatSwitch(t *testing.T) {
 	chatA := Chat{Address: "alice@localhost"}
 	chatB := Chat{Address: "bob@localhost", Draft: "already typed for bob"}
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chatA, chatB}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chatA, chatB}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chatA, chatB}); cmd != nil {
 		runCmd(cmd)
 	}
 
@@ -169,7 +169,7 @@ func TestDraftClearedOnSend(t *testing.T) {
 	m := newTestModelWithSender(saver, &fakeAccountAdder{})
 	chat := Chat{Address: "bob@localhost", Draft: "leftover"}
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		runCmd(cmd)
 	}
 	m.chats.Select(0)
@@ -211,7 +211,7 @@ func TestDraftDebounceSaveWhileTyping(t *testing.T) {
 	m := newTestModelWithSender(saver, &fakeAccountAdder{})
 	chat := Chat{Address: "bob@localhost"}
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		runCmd(cmd)
 	}
 	m.chats.Select(0)
@@ -250,7 +250,7 @@ func TestFlushDraftOnExit(t *testing.T) {
 	m := newTestModelWithSender(saver, &fakeAccountAdder{})
 	chat := Chat{Address: "bob@localhost"}
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		runCmd(cmd)
 	}
 	m.chats.Select(0)
@@ -278,7 +278,7 @@ func TestFlushDraftNoopWhenUnchanged(t *testing.T) {
 	m := newTestModelWithSender(saver, &fakeAccountAdder{})
 	chat := Chat{Address: "bob@localhost", Draft: "already saved"}
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		runCmd(cmd)
 	}
 	m.chats.Select(0)
@@ -299,7 +299,7 @@ func newDraftSyncModel(t *testing.T, draft string) Model {
 	m := newTestModelWithSender(newFakeDraftSaver(), &fakeAccountAdder{})
 	chat := Chat{Address: "bob@localhost", Draft: draft}
 	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		runCmd(cmd)
 	}
 	m.chats.Select(0)

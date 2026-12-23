@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // runCmds runs cmd's commands once each and returns what they produced. A
@@ -60,7 +60,7 @@ func modelWithChat(d Daemon) Model {
 	m := newTestModelWithSender(d, nil)
 	chat := Chat{Address: "bob@example.test", EncryptionMode: "omemo-v1"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)

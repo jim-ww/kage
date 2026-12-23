@@ -5,10 +5,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/keyname"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // updateKeyMsg handles every keyname.Key. handled is false only when the key
@@ -20,9 +19,9 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 	// ── Chat list filter input intercepts all input until dismissed ────
 	// Otherwise keys typed into the filter (e.g. "l") get matched against
 	// global bindings like ChatOpen first and never reach the list.
-	if m.selectedView == viewChats && m.chats.FilterState() == list.Filtering {
+	if m.selectedView == viewChats && m.chats.FilterState() == rowlist.Filtering {
 		var cmd Cmd
-		*m.chats, cmd = m.chats.Update(event.ToTea(msg))
+		*m.chats, cmd = m.chats.Update(msg)
 		return m, cmd, true
 	}
 

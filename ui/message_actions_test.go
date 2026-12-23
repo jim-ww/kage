@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 var errTestSend = errors.New("simulated send failure")
@@ -78,7 +78,7 @@ func TestDeleteUnsentMessageRemovesItOutright(t *testing.T) {
 			chat := Chat{Address: "bob@example.test"}
 			msgs := []Message{{Author: "Bob", Content: "hi"}, tt.target}
 			m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
-			if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+			if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 				_ = cmd()
 			}
 			m.selectedMsg = 1
@@ -120,7 +120,7 @@ func TestSendCurrentInputMarksQueuedPending(t *testing.T) {
 	m := newTestModelWithSender(&fakeErrSender{err: ErrQueued}, nil)
 	chat := Chat{Address: "bob@example.test", EncryptionMode: "omemo-v1"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)
@@ -161,7 +161,7 @@ func TestMessageSendResolvedReconcilesPendingMessage(t *testing.T) {
 		m := newTestModelWithSender(&fakeErrSender{err: ErrQueued}, nil)
 		chat := Chat{Address: "bob@example.test"}
 		m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-		if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+		if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 			_ = cmd()
 		}
 		m.chats.Select(0)
@@ -198,7 +198,7 @@ func TestMessageSendResolvedReconcilesPendingMessage(t *testing.T) {
 		m := newTestModelWithSender(&fakeErrSender{err: ErrQueued}, nil)
 		chat := Chat{Address: "bob@example.test"}
 		m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-		if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+		if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 			_ = cmd()
 		}
 		m.chats.Select(0)
@@ -238,7 +238,7 @@ func TestSendCurrentInputMarksRealFailure(t *testing.T) {
 	m := newTestModelWithSender(&fakeErrSender{err: errTestSend}, nil)
 	chat := Chat{Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)
@@ -290,7 +290,7 @@ func TestSendCurrentInputMarksLocalEchoEncrypted(t *testing.T) {
 			m := newTestModelWithSender(sender, nil)
 			chat := Chat{Address: "bob@example.test", EncryptionMode: tt.mode}
 			m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-			if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+			if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 				_ = cmd()
 			}
 			m.chats.Select(0)
@@ -347,7 +347,7 @@ func newTestModelWithMessages(msgs []Message, searcher Daemon) Model {
 	m.daemon = searcher
 	chat := Chat{Address: "bob@example.test"}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.chats.Select(0)
@@ -468,7 +468,7 @@ func TestDeleteRetractedMessagePurgesIt(t *testing.T) {
 		{Author: "me", Content: "oops", IsMe: true, ID: "m2", Retracted: true},
 	}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedMsg = 1
@@ -518,7 +518,7 @@ func TestDeleteNotRetractedMessageAsksForRetraction(t *testing.T) {
 	chat := Chat{Address: "bob@example.test"}
 	msgs := []Message{{Author: "me", Content: "hello", IsMe: true, ID: "m1"}}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedMsg = 0
@@ -554,7 +554,7 @@ func TestMessagePurgedMsgRemovesMessage(t *testing.T) {
 		{Author: "Bob", Content: "gone", ID: "m2", Retracted: true},
 	}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedMsg = 1
@@ -582,7 +582,7 @@ func TestPurgePromptShowsOriginalPreview(t *testing.T) {
 	chat := Chat{Address: "bob@example.test"}
 	msgs := []Message{{Author: "Bob", Content: long, ID: "m1", Retracted: true}}
 	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedMsg = 0

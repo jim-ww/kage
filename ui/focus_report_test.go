@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // recordingFocusReporter captures every focus state the UI pushes to the
@@ -39,7 +39,7 @@ func newFocusTestModel(t *testing.T) (Model, *recordingFocusReporter) {
 		Messages: map[int][]Message{},
 	}}
 	m.currentAccount = 0
-	m.chats.SetItems([]list.Item{chat})
+	m.chats.SetItems([]rowlist.Item{chat})
 	m.chats.Select(0)
 	m.selectedView = viewChat
 	m.daemon = reporter

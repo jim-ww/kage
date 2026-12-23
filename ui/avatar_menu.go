@@ -1,7 +1,5 @@
 package ui
 
-import ()
-
 // The avatar menu: publishing or removing this account's own avatar
 // (XEP-0084, see the daemon's avatars.go).
 //

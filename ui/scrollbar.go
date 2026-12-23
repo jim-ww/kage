@@ -1,9 +1,10 @@
 package ui
 
 import (
-	"github.com/jim-ww/kage/ui/event"
 	"math"
 	"strings"
+
+	"github.com/jim-ww/kage/ui/event"
 )
 
 // scrollbarWidth is the column right of the messages the scrollbar takes,

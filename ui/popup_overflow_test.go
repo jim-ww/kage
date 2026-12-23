@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // TestPopupsFitChatArea renders every text-heavy popup at a range of
@@ -44,7 +44,7 @@ func TestPopupsFitChatArea(t *testing.T) {
 			m := newTestModel(&fakeAccountAdder{})
 			m.accounts = []Account{{Name: "me", Chats: []Chat{chat}}}
 			m.currentAccount = 0
-			if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+			if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 				_ = cmd()
 			}
 			m.selectedView = viewChat

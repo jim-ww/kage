@@ -1,7 +1,5 @@
 package ui
 
-import ()
-
 // Pinning a chat holds it at the top of the chat list: pinned chats sort as
 // a block above every unpinned one, activity-sorted among themselves (see
 // sortChatsByActivity). It's purely local ordering — nothing is sent, the

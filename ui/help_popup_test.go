@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // TestHelpPopupOpensAndCloses guards the ctrl+h full-keybindings modal.
@@ -47,7 +47,7 @@ func TestSearchChatOpensOnAllCtrlSlashVariants(t *testing.T) {
 		m.selectedView = viewChat
 		chat := Chat{Address: "bob@example.test"}
 		m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-		if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+		if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 			_ = cmd()
 		}
 		m.chats.Select(0)

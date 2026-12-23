@@ -1,9 +1,10 @@
 package ui
 
 import (
-	"github.com/jim-ww/kage/ui/keyname"
 	"reflect"
 	"testing"
+
+	"github.com/jim-ww/kage/ui/keyname"
 
 	"github.com/jim-ww/kage/ui/key"
 )

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/list"
+	"github.com/jim-ww/kage/ui/rowlist"
 )
 
 // newEditTestModel builds a chat of three messages - two from Bob, then one
@@ -27,7 +27,7 @@ func newEditTestModel(t *testing.T, sender Daemon) Model {
 			},
 		},
 	}}
-	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
 	m.selectedView = viewChat
