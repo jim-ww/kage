@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"charm.land/bubbles/v2/key"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/key"
 
 	"github.com/jim-ww/kage/ui/cells"
 )

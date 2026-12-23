@@ -1,0 +1,244 @@
+"a"	key "a" name="a" code='a' text="a" mod=0 shifted='\x00' base='\x00' repeat=false
+"A"	key "A" name="A" code='a' text="A" mod=1 shifted='A' base='\x00' repeat=false
+"j"	key "j" name="j" code='j' text="j" mod=0 shifted='\x00' base='\x00' repeat=false
+"G"	key "G" name="G" code='g' text="G" mod=1 shifted='G' base='\x00' repeat=false
+"/"	key "/" name="/" code='/' text="/" mod=0 shifted='\x00' base='\x00' repeat=false
+"?"	key "?" name="?" code='?' text="?" mod=0 shifted='\x00' base='\x00' repeat=false
+" "	key "space" name="space" code=' ' text=" " mod=0 shifted='\x00' base='\x00' repeat=false
+"1"	key "1" name="1" code='1' text="1" mod=0 shifted='\x00' base='\x00' repeat=false
+"й"	key "й" name="q" code='й' text="й" mod=0 shifted='\x00' base='\x00' repeat=false
+"Й"	key "Й" name="Q" code='Й' text="Й" mod=0 shifted='\x00' base='\x00' repeat=false
+"日"	key "日" name="日" code='日' text="日" mod=0 shifted='\x00' base='\x00' repeat=false
+"é"	key "é" name="2" code='é' text="é" mod=0 shifted='\x00' base='\x00' repeat=false
+"😀"	key "😀" name="😀" code='😀' text="😀" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x00"	key "ctrl+space" name="ctrl+space" code=' ' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x01"	key "ctrl+a" name="ctrl+a" code='a' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x02"	key "ctrl+b" name="ctrl+b" code='b' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x03"	key "ctrl+c" name="ctrl+c" code='c' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x04"	key "ctrl+d" name="ctrl+d" code='d' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x05"	key "ctrl+e" name="ctrl+e" code='e' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x06"	key "ctrl+f" name="ctrl+f" code='f' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\a"	key "ctrl+g" name="ctrl+g" code='g' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\b"	key "ctrl+h" name="ctrl+h" code='h' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\t"	key "tab" name="tab" code='\t' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\n"	key "ctrl+j" name="ctrl+j" code='j' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\v"	key "ctrl+k" name="ctrl+k" code='k' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\f"	key "ctrl+l" name="ctrl+l" code='l' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\r"	key "enter" name="enter" code='\r' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x0e"	key "ctrl+n" name="ctrl+n" code='n' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x0f"	key "ctrl+o" name="ctrl+o" code='o' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x10"	key "ctrl+p" name="ctrl+p" code='p' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x11"	key "ctrl+q" name="ctrl+q" code='q' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x12"	key "ctrl+r" name="ctrl+r" code='r' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x13"	key "ctrl+s" name="ctrl+s" code='s' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x14"	key "ctrl+t" name="ctrl+t" code='t' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x15"	key "ctrl+u" name="ctrl+u" code='u' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x16"	key "ctrl+v" name="ctrl+v" code='v' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x17"	key "ctrl+w" name="ctrl+w" code='w' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x18"	key "ctrl+x" name="ctrl+x" code='x' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x19"	key "ctrl+y" name="ctrl+y" code='y' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1a"	key "ctrl+z" name="ctrl+z" code='z' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b"	key "esc" name="esc" code='\x1b' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1c"	key "ctrl+\\" name="ctrl+\\" code='\\' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1d"	key "ctrl+]" name="ctrl+]" code=']' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1e"	key "ctrl+^" name="ctrl+^" code='^' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1f"	key "ctrl+_" name="ctrl+_" code='_' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x7f"	key "backspace" name="backspace" code='\x7f' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1ba"	key "alt+a" name="alt+a" code='a' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1bA"	key "alt+shift+a" name="alt+shift+a" code='a' text="" mod=3 shifted='A' base='\x00' repeat=false
+"\x1bj"	key "alt+j" name="alt+j" code='j' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b\r"	key "alt+enter" name="alt+enter" code='\r' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b\x7f"	key "alt+backspace" name="alt+backspace" code='\x7f' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b\x1b"	key "alt+esc" name="alt+esc" code='\x1b' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1bb"	key "alt+b" name="alt+b" code='b' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1bf"	key "alt+f" name="alt+f" code='f' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b>"	key "alt+>" name="alt+>" code='>' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b/"	key "alt+/" name="alt+/" code='/' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b[A"	key "up" name="up" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1bOA"	key "up" name="up" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;2A"	key "shift+up" name="shift+up" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;3A"	key "alt+up" name="alt+up" code='�' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;5A"	key "ctrl+up" name="ctrl+up" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;6A"	key "ctrl+shift+up" name="ctrl+shift+up" code='�' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;7A"	key "ctrl+alt+up" name="ctrl+alt+up" code='�' text="" mod=6 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;8A"	key "ctrl+alt+shift+up" name="ctrl+alt+shift+up" code='�' text="" mod=7 shifted='\x00' base='\x00' repeat=false
+"\x1b[B"	key "down" name="down" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1bOB"	key "down" name="down" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;2B"	key "shift+down" name="shift+down" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;3B"	key "alt+down" name="alt+down" code='�' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;5B"	key "ctrl+down" name="ctrl+down" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;6B"	key "ctrl+shift+down" name="ctrl+shift+down" code='�' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;7B"	key "ctrl+alt+down" name="ctrl+alt+down" code='�' text="" mod=6 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;8B"	key "ctrl+alt+shift+down" name="ctrl+alt+shift+down" code='�' text="" mod=7 shifted='\x00' base='\x00' repeat=false
+"\x1b[C"	key "right" name="right" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1bOC"	key "right" name="right" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;2C"	key "shift+right" name="shift+right" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;3C"	key "alt+right" name="alt+right" code='�' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;5C"	key "ctrl+right" name="ctrl+right" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;6C"	key "ctrl+shift+right" name="ctrl+shift+right" code='�' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;7C"	key "ctrl+alt+right" name="ctrl+alt+right" code='�' text="" mod=6 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;8C"	key "ctrl+alt+shift+right" name="ctrl+alt+shift+right" code='�' text="" mod=7 shifted='\x00' base='\x00' repeat=false
+"\x1b[D"	key "left" name="left" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1bOD"	key "left" name="left" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;2D"	key "shift+left" name="shift+left" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;3D"	key "alt+left" name="alt+left" code='�' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;5D"	key "ctrl+left" name="ctrl+left" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;6D"	key "ctrl+shift+left" name="ctrl+shift+left" code='�' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;7D"	key "ctrl+alt+left" name="ctrl+alt+left" code='�' text="" mod=6 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;8D"	key "ctrl+alt+shift+left" name="ctrl+alt+shift+left" code='�' text="" mod=7 shifted='\x00' base='\x00' repeat=false
+"\x1b[H"	key "home" name="home" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1bOH"	key "home" name="home" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;2H"	key "shift+home" name="shift+home" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;3H"	key "alt+home" name="alt+home" code='�' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;5H"	key "ctrl+home" name="ctrl+home" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;6H"	key "ctrl+shift+home" name="ctrl+shift+home" code='�' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;7H"	key "ctrl+alt+home" name="ctrl+alt+home" code='�' text="" mod=6 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;8H"	key "ctrl+alt+shift+home" name="ctrl+alt+shift+home" code='�' text="" mod=7 shifted='\x00' base='\x00' repeat=false
+"\x1b[F"	key "end" name="end" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1bOF"	key "end" name="end" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;2F"	key "shift+end" name="shift+end" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;3F"	key "alt+end" name="alt+end" code='�' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;5F"	key "ctrl+end" name="ctrl+end" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;6F"	key "ctrl+shift+end" name="ctrl+shift+end" code='�' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;7F"	key "ctrl+alt+end" name="ctrl+alt+end" code='�' text="" mod=6 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;8F"	key "ctrl+alt+shift+end" name="ctrl+alt+shift+end" code='�' text="" mod=7 shifted='\x00' base='\x00' repeat=false
+"\x1b[1~"	key "home" name="home" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;5~"	key "ctrl+home" name="ctrl+home" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;2~"	key "shift+home" name="shift+home" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[2~"	key "insert" name="insert" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[2;5~"	key "ctrl+insert" name="ctrl+insert" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[2;2~"	key "shift+insert" name="shift+insert" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[3~"	key "delete" name="delete" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[3;5~"	key "ctrl+delete" name="ctrl+delete" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[3;2~"	key "shift+delete" name="shift+delete" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[4~"	key "end" name="end" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[4;5~"	key "ctrl+end" name="ctrl+end" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[4;2~"	key "shift+end" name="shift+end" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[5~"	key "pgup" name="pgup" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[5;5~"	key "ctrl+pgup" name="ctrl+pgup" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[5;2~"	key "shift+pgup" name="shift+pgup" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[6~"	key "pgdown" name="pgdown" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[6;5~"	key "ctrl+pgdown" name="ctrl+pgdown" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[6;2~"	key "shift+pgdown" name="shift+pgdown" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[7~"	key "home" name="home" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[7;5~"	key "ctrl+home" name="ctrl+home" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[7;2~"	key "shift+home" name="shift+home" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[8~"	key "end" name="end" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[8;5~"	key "ctrl+end" name="ctrl+end" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[8;2~"	key "shift+end" name="shift+end" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[11~"	key "f1" name="f1" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[11;5~"	key "ctrl+f1" name="ctrl+f1" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[11;2~"	key "shift+f1" name="shift+f1" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[12~"	key "f2" name="f2" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[12;5~"	key "ctrl+f2" name="ctrl+f2" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[12;2~"	key "shift+f2" name="shift+f2" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[13~"	key "f3" name="f3" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[13;5~"	key "ctrl+f3" name="ctrl+f3" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[13;2~"	key "shift+f3" name="shift+f3" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[14~"	key "f4" name="f4" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[14;5~"	key "ctrl+f4" name="ctrl+f4" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[14;2~"	key "shift+f4" name="shift+f4" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[15~"	key "f5" name="f5" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[15;5~"	key "ctrl+f5" name="ctrl+f5" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[15;2~"	key "shift+f5" name="shift+f5" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[17~"	key "f6" name="f6" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[17;5~"	key "ctrl+f6" name="ctrl+f6" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[17;2~"	key "shift+f6" name="shift+f6" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[18~"	key "f7" name="f7" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[18;5~"	key "ctrl+f7" name="ctrl+f7" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[18;2~"	key "shift+f7" name="shift+f7" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[19~"	key "f8" name="f8" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[19;5~"	key "ctrl+f8" name="ctrl+f8" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[19;2~"	key "shift+f8" name="shift+f8" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[20~"	key "f9" name="f9" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[20;5~"	key "ctrl+f9" name="ctrl+f9" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[20;2~"	key "shift+f9" name="shift+f9" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[21~"	key "f10" name="f10" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[21;5~"	key "ctrl+f10" name="ctrl+f10" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[21;2~"	key "shift+f10" name="shift+f10" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[23~"	key "f11" name="f11" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[23;5~"	key "ctrl+f11" name="ctrl+f11" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[23;2~"	key "shift+f11" name="shift+f11" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[24~"	key "f12" name="f12" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[24;5~"	key "ctrl+f12" name="ctrl+f12" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[24;2~"	key "shift+f12" name="shift+f12" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1bOP"	key "f1" name="f1" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1bOQ"	key "f2" name="f2" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1bOR"	key "f3" name="f3" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1bOS"	key "f4" name="f4" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[Z"	key "shift+tab" name="shift+tab" code='\t' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[1;5P"	key "ctrl+f1" name="ctrl+f1" code='�' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[27;5;105~"	key "ctrl+i" name="ctrl+i" code='i' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[27;5;109~"	key "ctrl+m" name="ctrl+m" code='m' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[27;2;13~"	key "shift+enter" name="shift+enter" code='\r' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[27;6;69~"	key "ctrl+shift+E" name="ctrl+shift+E" code='E' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[27;5;47~"	key "ctrl+/" name="ctrl+/" code='/' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[13;2u"	key "shift+enter" name="shift+enter" code='\r' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[13;3u"	key "alt+enter" name="alt+enter" code='\r' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b[13;5u"	key "ctrl+enter" name="ctrl+enter" code='\r' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[9;2u"	key "shift+tab" name="shift+tab" code='\t' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[9;5u"	key "ctrl+tab" name="ctrl+tab" code='\t' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[127;5u"	key "ctrl+backspace" name="ctrl+backspace" code='\x7f' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[127;3u"	key "alt+backspace" name="alt+backspace" code='\x7f' text="" mod=2 shifted='\x00' base='\x00' repeat=false
+"\x1b[27u"	key "esc" name="esc" code='\x1b' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[27;5u"	key "ctrl+esc" name="ctrl+esc" code='\x1b' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[96;5u"	key "ctrl+`" name="ctrl+`" code='`' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[101;5u"	key "ctrl+e" name="ctrl+e" code='e' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[101;6u"	key "ctrl+shift+e" name="ctrl+shift+e" code='e' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[47;5u"	key "ctrl+/" name="ctrl+/" code='/' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[47;6u"	key "ctrl+shift+/" name="ctrl+shift+/" code='/' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[92;5u"	key "ctrl+\\" name="ctrl+\\" code='\\' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[92;6u"	key "ctrl+shift+\\" name="ctrl+shift+\\" code='\\' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[122;5u"	key "ctrl+z" name="ctrl+z" code='z' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[122;6u"	key "ctrl+shift+z" name="ctrl+shift+z" code='z' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[106;5u"	key "ctrl+j" name="ctrl+j" code='j' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[107;5u"	key "ctrl+k" name="ctrl+k" code='k' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[97;5u"	key "ctrl+a" name="ctrl+a" code='a' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[116;5u"	key "ctrl+t" name="ctrl+t" code='t' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[116;6u"	key "ctrl+shift+t" name="ctrl+shift+t" code='t' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[104;5u"	key "ctrl+h" name="ctrl+h" code='h' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[105;5u"	key "ctrl+i" name="ctrl+i" code='i' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[109;5u"	key "ctrl+m" name="ctrl+m" code='m' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[121;6u"	key "ctrl+shift+y" name="ctrl+shift+y" code='y' text="" mod=5 shifted='\x00' base='\x00' repeat=false
+"\x1b[1081;5u"	key "ctrl+й" name="ctrl+q" code='й' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[1081;1u"	key "й" name="q" code='й' text="й" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[32;5u"	key "ctrl+space" name="ctrl+space" code=' ' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[32;2u"	key "shift+space" name="shift+space" code=' ' text=" " mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[63;5u"	key "ctrl+?" name="ctrl+?" code='?' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[59;5u"	key "ctrl+;" name="ctrl+;" code=';' text="" mod=4 shifted='\x00' base='\x00' repeat=false
+"\x1b[1081::113;5u"	key "ctrl+q" name="ctrl+q" code='й' text="" mod=4 shifted='q' base='q' repeat=false
+"\x1b[1081::113;1;1081u"	key "й" name="q" code='й' text="й" mod=0 shifted='q' base='q' repeat=false
+"\x1b[1049:1081:113;2;1049u"	key "Й" name="Q" code='Й' text="Й" mod=1 shifted='q' base='q' repeat=false
+"\x1b[1094::119;5u"	key "ctrl+w" name="ctrl+w" code='ц' text="" mod=4 shifted='w' base='w' repeat=false
+"\x1b[113;1;113u"	key "q" name="q" code='q' text="q" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[113;2;81u"	key "Q" name="Q" code='q' text="Q" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[113:81;2;81u"	key "Q" name="Q" code='q' text="Q" mod=1 shifted='Q' base='\x00' repeat=false
+"\x1b[113;65;81u"	key "Q" name="q" code='q' text="Q" mod=64 shifted='\x00' base='\x00' repeat=false
+"\x1b[113;65:1;81u"	key "Q" name="q" code='q' text="Q" mod=64 shifted='\x00' base='\x00' repeat=false
+"\x1b[113;1:2;113u"	key "q" name="q" code='q' text="q" mod=0 shifted='\x00' base='\x00' repeat=true
+"\x1b[113;1:3u"	key-release "q"
+"\x1b[47:63:47;6u"	key "ctrl+shift+/" name="ctrl+shift+/" code='/' text="" mod=5 shifted='/' base='/' repeat=false
+"\x1b[46::47;5u"	key "ctrl+." name="ctrl+/" code='.' text="" mod=4 shifted='/' base='/' repeat=false
+"\x1b[1102::46;5u"	key "ctrl+." name="ctrl+." code='ю' text="" mod=4 shifted='.' base='.' repeat=false
+"\x1b[13;1:3u"	key-release "enter"
+"\x1b[57399u"	key "0" name="0" code='�' text="0" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[57441;2u"	key "leftshift" name="leftshift" code='�' text="" mod=1 shifted='\x00' base='\x00' repeat=false
+"\x1b[57361u"	key "printscreen" name="printscreen" code='�' text="" mod=0 shifted='\x00' base='\x00' repeat=false
+"\x1b[I"	focus
+"\x1b[O"	blur
+"\x1b[<0;10;5M"	mouse-press x=9 y=4 button=left mod=0
+"\x1b[<0;10;5m"	mouse-release x=9 y=4 button=left mod=0
+"\x1b[<2;10;5M"	mouse-press x=9 y=4 button=right mod=0
+"\x1b[<2;10;5m"	mouse-release x=9 y=4 button=right mod=0
+"\x1b[<1;10;5M"	mouse-press x=9 y=4 button=middle mod=0
+"\x1b[<35;12;6M"	mouse-motion x=11 y=5 button=none mod=0
+"\x1b[<32;12;6M"	mouse-motion x=11 y=5 button=left mod=0
+"\x1b[<64;3;4M"	mouse-wheel x=2 y=3 button=wheelup mod=0
+"\x1b[<65;3;4M"	mouse-wheel x=2 y=3 button=wheeldown mod=0
+"\x1b[<66;3;4M"	mouse-wheel x=2 y=3 button=wheelleft mod=0
+"\x1b[<67;3;4M"	mouse-wheel x=2 y=3 button=wheelright mod=0
+"\x1b[<4;10;5M"	mouse-press x=9 y=4 button=left mod=1
+"\x1b[<8;10;5M"	mouse-press x=9 y=4 button=left mod=2
+"\x1b[<16;10;5M"	mouse-press x=9 y=4 button=left mod=4
+"\x1b[<0;1;1M"	mouse-press x=0 y=0 button=left mod=0
+"\x1b[<0;200;60M"	mouse-press x=199 y=59 button=left mod=0

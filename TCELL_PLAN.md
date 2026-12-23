@@ -315,6 +315,16 @@ Each item is its own commit, with traces and goldens green.
    - Test: every name in `DefaultKeyMap` and in the docs round-trips, and a
      table of terminal sequences → names matches the old `msg.String()`
      (captured from the old code in this commit).
+   - *As built:* `ui/key` mirrors `bubbles/key`'s API (so call sites only
+     changed their import); `keyname.Key` has Bubble Tea's codes, so
+     `FromTea`/`Tea` copy fields, and its naming is tested against tea's
+     over ~230k keys. `keyname.Parse` turns a binding name into a key.
+     `keyname.Matches/Of/Physical` still take tea key messages, as thin
+     wrappers over `MatchesKey/Name/PhysicalKey`: they flip to `Key` with
+     the loop in phase 5. The Bubbles widgets' own keymaps (list, text
+     input, textarea) stay Bubbles bindings until phase 4, bridged by
+     `fromBubbles`. `ui/testdata/input_sequences.txt` is the old reader's
+     decoding of ~240 raw key, mouse and focus sequences, for phase 5.
 2. **Own mouse and paste event types.** `ui.MouseEvent{X, Y, Button,
    Action(press/release/motion/wheel), Mod}` and `ui.PasteEvent`, converted
    at the entry point. All handlers switch on these.

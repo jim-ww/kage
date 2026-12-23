@@ -23,8 +23,8 @@ import (
 	"sync/atomic"
 	"unicode"
 
-	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/key"
 )
 
 // usShifted is the character shift gives on each PC-101 punctuation key.
@@ -39,32 +39,43 @@ func isPunct(r rune) bool {
 	return ok && !unicode.IsDigit(r)
 }
 
-// Physical is msg as the PC-101 key at the same position would have sent
-// it, and whether that differs from msg.
-func Physical(msg tea.KeyMsg) (tea.KeyPressMsg, bool) {
-	k, uncapped := uncap(msg.Key())
+// FromTea is a Bubble Tea key press as a Key.
+func FromTea(msg tea.KeyMsg) Key {
+	k := msg.Key()
+	return Key{Text: k.Text, Mod: Mod(k.Mod), Code: k.Code, ShiftedCode: k.ShiftedCode, BaseCode: k.BaseCode, IsRepeat: k.IsRepeat}
+}
+
+// Tea is k as a Bubble Tea key press.
+func (k Key) Tea() tea.KeyPressMsg {
+	return tea.KeyPressMsg{Text: k.Text, Mod: tea.KeyMod(k.Mod), Code: k.Code, ShiftedCode: k.ShiftedCode, BaseCode: k.BaseCode, IsRepeat: k.IsRepeat}
+}
+
+// PhysicalKey is k as the PC-101 key at the same position would have sent
+// it, and whether that differs from k.
+func PhysicalKey(k Key) (Key, bool) {
+	k, uncapped := uncap(k)
 	base := k.BaseCode
 	if base == 0 && k.Code > unicode.MaxASCII {
 		if p, ok := lookup(k.Code); ok {
 			base = p.key
 			if p.shift {
 				// A legacy terminal reports shift+й as Й, with no shift.
-				k.Mod |= tea.ModShift
+				k.Mod |= ModShift
 			}
 		}
 	}
 	if base == 0 || base == k.Code || base > unicode.MaxASCII || !unicode.IsPrint(base) {
-		return tea.KeyPressMsg(k), uncapped
+		return k, uncapped
 	}
-	modified := k.Mod&^(tea.ModShift|tea.ModCapsLock|tea.ModNumLock) != 0
+	modified := k.Mod&^(ModShift|ModCapsLock|ModNumLock) != 0
 	switch {
 	case k.Code > unicode.MaxASCII && k.Code <= unicode.MaxRune && unicode.IsPrint(k.Code):
 	case modified && isPunct(k.Code) && isPunct(base):
 	default:
-		return tea.KeyPressMsg(k), uncapped
+		return k, uncapped
 	}
-	p := tea.Key{Code: base, BaseCode: base, Mod: k.Mod, IsRepeat: k.IsRepeat}
-	if k.Mod.Contains(tea.ModShift) {
+	p := Key{Code: base, BaseCode: base, Mod: k.Mod, IsRepeat: k.IsRepeat}
+	if k.Mod.Contains(ModShift) {
 		if s, ok := usShifted[base]; ok {
 			p.ShiftedCode = s
 		} else {
@@ -78,18 +89,24 @@ func Physical(msg tea.KeyMsg) (tea.KeyPressMsg, bool) {
 			p.Text = string(base)
 		}
 	}
-	return tea.KeyPressMsg(p), true
+	return p, true
+}
+
+// Physical is PhysicalKey for a Bubble Tea key press.
+func Physical(msg tea.KeyMsg) (tea.KeyPressMsg, bool) {
+	p, ok := PhysicalKey(FromTea(msg))
+	return p.Tea(), ok
 }
 
 // uncap is k as typed without caps lock, and whether that differs: a
 // terminal that reports caps lock (the Kitty protocol) sends caps+y as
 // Text "Y", which would otherwise read as shift+y.
-func uncap(k tea.Key) (tea.Key, bool) {
-	if !k.Mod.Contains(tea.ModCapsLock) || k.Text == "" || !unicode.IsLower(k.Code) {
+func uncap(k Key) (Key, bool) {
+	if !k.Mod.Contains(ModCapsLock) || k.Text == "" || !unicode.IsLower(k.Code) {
 		return k, false
 	}
 	text := string(k.Code)
-	if k.Mod.Contains(tea.ModShift) {
+	if k.Mod.Contains(ModShift) {
 		text = string(unicode.ToUpper(k.Code))
 	}
 	if text == k.Text {
@@ -99,24 +116,30 @@ func uncap(k tea.Key) (tea.Key, bool) {
 	return k, true
 }
 
-// Of is msg's name as key bindings spell it ("ctrl+e", "j", "G"), by
-// physical key where Physical applies.
-func Of(msg tea.KeyMsg) string {
-	if p, ok := Physical(msg); ok {
+// Name is k's name as key bindings spell it ("ctrl+e", "j", "G"), by
+// physical key where PhysicalKey applies.
+func Name(k Key) string {
+	if p, ok := PhysicalKey(k); ok {
 		return p.String()
 	}
-	return msg.String()
+	return k.String()
 }
 
-// Matches is key.Matches, also matching by physical key where Physical
-// applies.
-func Matches(msg tea.KeyMsg, b ...key.Binding) bool {
-	if key.Matches(msg, b...) {
+// MatchesKey is key.Matches, also matching by physical key where
+// PhysicalKey applies.
+func MatchesKey(k Key, b ...key.Binding) bool {
+	if key.Matches(k, b...) {
 		return true
 	}
-	p, ok := Physical(msg)
+	p, ok := PhysicalKey(k)
 	return ok && key.Matches(p, b...)
 }
+
+// Of is Name for a Bubble Tea key press.
+func Of(msg tea.KeyMsg) string { return Name(FromTea(msg)) }
+
+// Matches is MatchesKey for a Bubble Tea key press.
+func Matches(msg tea.KeyMsg, b ...key.Binding) bool { return MatchesKey(FromTea(msg), b...) }
 
 // pc101Keys are the PC-101 alphanumeric keys, in keymaps' order.
 var pc101Keys = []rune("`1234567890-=qwertyuiop[]asdfghjkl;'\\zxcvbnm,./")

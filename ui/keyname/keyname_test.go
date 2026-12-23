@@ -3,8 +3,8 @@ package keyname
 import (
 	"testing"
 
-	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/key"
 )
 
 func TestOf(t *testing.T) {

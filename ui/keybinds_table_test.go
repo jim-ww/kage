@@ -1,10 +1,11 @@
 package ui
 
 import (
+	"github.com/jim-ww/kage/ui/keyname"
 	"reflect"
 	"testing"
 
-	"charm.land/bubbles/v2/key"
+	"github.com/jim-ww/kage/ui/key"
 )
 
 // TestKeybindsCoverKeyMap checks every key.Binding in KeyMap can be rebound
@@ -35,6 +36,20 @@ func TestKeybindsCoverKeyMap(t *testing.T) {
 		}
 		if _, ok := covered[f.Addr().Interface().(*key.Binding)]; !ok {
 			t.Errorf("KeyMap.%s has no entry in Keybinds", v.Type().Field(i).Name)
+		}
+	}
+}
+
+// TestDefaultKeysAreKeyNames checks every key a default binding lists is
+// a name some key press has, so none is dead on arrival.
+func TestDefaultKeysAreKeyNames(t *testing.T) {
+	km := DefaultKeyMap
+	for _, kb := range Keybinds {
+		for _, name := range kb.Binding(&km).Keys() {
+			k, ok := keyname.Parse(name)
+			if !ok || k.String() != name {
+				t.Errorf("%s: %q isn't a key name (parsed %+v, %t)", kb.Name, name, k, ok)
+			}
 		}
 	}
 }
