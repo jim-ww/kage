@@ -18,6 +18,7 @@
 package modal
 
 import (
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -170,6 +171,43 @@ type Stack[H any] struct {
 	modals        []*Modal[H]
 	width, height int
 	hoverHint     int // index into the top modal's hints under the pointer, or -1
+	// memo keeps bodies' views for one frame (see Frame); shared by the
+	// stack's copies made while it's drawn.
+	memo *viewMemo
+}
+
+// viewMemo is bodies' views while a frame is drawn.
+type viewMemo struct {
+	on    bool
+	views map[Component]string
+}
+
+// Frame runs draw with each body's view taken once: a frame asks for it
+// for its layout, its rows, its hints and its drawing, and nothing changes
+// a body while it's drawn.
+func (s *Stack[H]) Frame(draw func()) {
+	if s.memo == nil {
+		s.memo = &viewMemo{views: map[Component]string{}}
+	}
+	s.memo.on = true
+	defer func() {
+		s.memo.on = false
+		clear(s.memo.views)
+	}()
+	draw()
+}
+
+// bodyView is body's view, from the frame's memo while one is drawn.
+func (s *Stack[H]) bodyView(body Component) string {
+	if s.memo == nil || !s.memo.on || !reflect.TypeOf(body).Comparable() {
+		return body.View()
+	}
+	v, ok := s.memo.views[body]
+	if !ok {
+		v = body.View()
+		s.memo.views[body] = v
+	}
+	return v
 }
 
 var (
@@ -408,7 +446,7 @@ func (s *Stack[H]) frameWidth(m *Modal[H]) int {
 	if w, ok := m.Body.(Widther); ok {
 		want = w.PreferredWidth()
 	} else {
-		want = sty.Width(m.Body.View())
+		want = sty.Width(s.bodyView(m.Body))
 	}
 	// Wide enough for its hints too, where the space allows: dropping
 	// them is for small screens, not for short bodies.
@@ -441,12 +479,24 @@ func (s *Stack[H]) sizeTop() {
 }
 
 func (s *Stack[H]) overflows(m *Modal[H]) bool {
-	return max(1, bodyRows(m.Body)) > s.bodyHeight()
+	return max(1, s.rows(m.Body)) > s.bodyHeight()
 }
 
 func (s *Stack[H]) scrollBy(m *Modal[H], n int) {
-	lines := max(1, bodyRows(m.Body))
+	lines := max(1, s.rows(m.Body))
 	m.scroll = max(0, min(m.scroll+n, lines-s.bodyHeight()))
+}
+
+// rows is bodyRows, the view taken from the frame's memo.
+func (s *Stack[H]) rows(body Component) int {
+	if d := drawerOf(body); d != nil {
+		return d.Rows()
+	}
+	view := s.bodyView(body)
+	if view == "" {
+		return 0
+	}
+	return strings.Count(view, "\n") + 1
 }
 
 // bodyRows is how many rows body takes: none for an empty one.
@@ -559,7 +609,7 @@ func (s *Stack[H]) View() string {
 	inner := max(1, width-cols)
 
 	var body []string // none at all for an empty body: a question needing no detail
-	if view := top.Body.View(); view != "" {
+	if view := s.bodyView(top.Body); view != "" {
 		body = strings.Split(view, "\n")
 	}
 	if len(body) > s.bodyHeight() {

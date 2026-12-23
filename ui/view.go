@@ -71,6 +71,13 @@ func (m Model) drawFrame() *draw.Grid { return m.drawFrameInto(nil) }
 // drawFrameInto draws the whole screen into g's cells (a new grid if g is
 // nil), returning the grid drawn.
 func (m Model) drawFrameInto(g *draw.Grid) *draw.Grid {
+	var out *draw.Grid
+	m.modals.Frame(func() { out = m.drawFrameModals(g) })
+	return out
+}
+
+// drawFrameModals is drawFrameInto, within the modals' frame.
+func (m Model) drawFrameModals(g *draw.Grid) *draw.Grid {
 	if m.width == 0 {
 		g := draw.NewGrid(len("loading..."), 1)
 		g.Region().Print(0, 0, "loading...", draw.Style{})

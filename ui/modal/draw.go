@@ -59,7 +59,7 @@ func (s *Stack[H]) Draw(r draw.Region, base draw.Style) {
 			rows = max(0, min(rows, top.scroll+s.bodyHeight())-top.scroll)
 		}
 	} else {
-		if view := top.Body.View(); view != "" {
+		if view := s.bodyView(top.Body); view != "" {
 			body = strings.Split(view, "\n")
 		}
 		if len(body) > s.bodyHeight() {
