@@ -130,8 +130,17 @@ func (m Model) render() tea.View {
 	root := m.styles.rootView(joinVertical(rootRows...))
 
 	rendered := m.zone.Scan(root)
+	// The frame is cells from here on: what isn't drawn into them natively
+	// yet is laid out from its string.
+	height := m.termHeight
+	if height <= 0 { // no size yet: as tall as the frame
+		height = strings.Count(rendered, "\n") + 1
+	}
+	frame := draw.NewGrid(m.width, height)
+	screen := frame.Region()
+	draw.Blit(screen, rendered)
 	if panel, px, py, ok := m.avatarPanelOverlay(sidebarBody); ok {
-		rendered = overlayAtWidth(rendered, panel, px, py, m.sidebarContentWidth())
+		blitAt(screen, panel, px, py, m.sidebarContentWidth())
 	}
 	var toastLines []string
 	if transferLines := m.renderTransferLines(); len(transferLines) > 0 {
@@ -147,20 +156,16 @@ func (m Model) render() tea.View {
 		if z := m.zone.Get(zonePaneInput); !z.IsZero() {
 			bottom = z.StartY
 		}
-		rendered = overlayBottomRight(rendered, toast, bottom)
+		const marginRight = 2
+		w := cells.BlockWidth(toast)
+		x := max(0, cells.BlockWidth(rendered)-w-marginRight)
+		y := max(0, bottom-strings.Count(toast, "\n")-1)
+		blitAt(screen, toast, x, y, w)
 	}
 	if popup, x, y, ok := m.renderDeviceHoverPopup(); ok {
-		rendered = overlayAt(rendered, popup, x, y)
+		blitAt(screen, popup, x, y, cells.BlockWidth(popup))
 	}
 
-	// The frame is cells from here on: what isn't drawn into them natively
-	// yet is laid out from its string.
-	height := m.termHeight
-	if height <= 0 { // no size yet: as tall as the frame
-		height = strings.Count(rendered, "\n") + 1
-	}
-	frame := draw.NewGrid(m.width, height)
-	draw.Blit(frame.Region(), rendered)
 	v := tea.NewView(frame.ANSI())
 	v.AltScreen = true
 	v.ReportFocus = true
@@ -388,13 +393,9 @@ func (m Model) renderCallBar(width int) string {
 // ends when there's no compose box to end above.
 const toastMarginBottom = 2
 
-// overlayBottomRight splices toast on top of base, a small margin off its
-// right edge, its last row just above row bottom.
-func overlayBottomRight(base, toast string, bottom int) string {
-	const marginRight = 2
-	x := max(0, cells.BlockWidth(base)-cells.BlockWidth(toast)-marginRight)
-	y := max(0, bottom-strings.Count(toast, "\n")-1)
-	return overlayAt(base, toast, x, y)
+// blitAt draws content, width columns wide, over r at (x, y).
+func blitAt(r draw.Region, content string, x, y, width int) {
+	draw.Blit(r.Sub(draw.Rect{X: x, Y: y, W: width, H: strings.Count(content, "\n") + 1}), content)
 }
 
 // overlayBottomCenter splices content on top of base, horizontally centered
