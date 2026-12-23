@@ -1895,6 +1895,8 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			if protocol == omemolib.ProtocolV2 {
 				am.ReplyToID, am.ReplaceID = content.ReplyToID, content.ReplaceID
 				am.Unstyled = am.Unstyled || content.Unstyled
+			} else {
+				body = stripReplyQuote(body, am.ReplyToID)
 			}
 		}
 	} else if am.OpenPGP != nil {
@@ -1918,7 +1920,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 	if decryptFailed && walk.resync {
 		return mamItemOutcome{}
 	}
-	body = stripMediaThumbnail(stripReplyQuote(body, am.ReplyToID))
+	body = stripMediaThumbnail(body)
 	oobURLs = messageAttachments(oobURLs, body)
 	sent := bareJID(am.From) == ownBare
 	quotedAuthor, quotedPreview := resolveReplyQuote(ctx, s, peerJID, name, am.ReplyToID)

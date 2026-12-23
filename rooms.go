@@ -1262,12 +1262,16 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 			return nil, true
 		}
 		body, decryptFailed = content.Body, failed
-		if ev.Encrypted != nil && !failed {
+		switch {
+		case failed:
+		case ev.Encrypted != nil:
 			ev.ReplyToID, ev.ReplaceID = content.ReplyToID, content.ReplaceID
 			ev.Unstyled = ev.Unstyled || content.Unstyled
+		default:
+			body = stripReplyQuote(body, ev.ReplyToID)
 		}
 	}
-	body = stripMediaThumbnail(stripReplyQuote(body, ev.ReplyToID))
+	body = stripMediaThumbnail(body)
 	ev.OOBURLs = messageAttachments(ev.OOBURLs, body)
 
 	if ev.ReplaceID != "" {
@@ -1720,7 +1724,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 	case ev.Unreadable != "":
 		body, ev.OOBURLs, decryptFailed = unreadableBody(ev.Unreadable), nil, true
 	}
-	body = stripMediaThumbnail(stripReplyQuote(body, ev.ReplyToID))
+	body = stripMediaThumbnail(body)
 	ev.OOBURLs = messageAttachments(ev.OOBURLs, body)
 
 	if ev.ReplaceID != "" {

@@ -205,6 +205,8 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			if protocol == omemolib.ProtocolV2 {
 				msgEv.ReplyToID, msgEv.ReplaceID = content.ReplyToID, content.ReplaceID
 				msgEv.Unstyled = msgEv.Unstyled || content.Unstyled
+			} else {
+				body = stripReplyQuote(body, msgEv.ReplyToID)
 			}
 			if !msgEv.Outgoing {
 				// Writing encrypted again takes back an opt-out (§5.7).
@@ -244,7 +246,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			msgEv.Unstyled = msgEv.Unstyled || content.Unstyled
 		}
 	}
-	body = stripMediaThumbnail(stripReplyQuote(body, msgEv.ReplyToID))
+	body = stripMediaThumbnail(body)
 	oobURLs = messageAttachments(oobURLs, body)
 
 	from := peer // chats are keyed by bare JID (roster entries); From with a resource never matches
@@ -439,9 +441,10 @@ func notifyPreview(body string, attachments []string, unstyled bool) string {
 }
 
 // stripReplyQuote removes the leading "> " quote block from the body of a
-// reply to replyToID: an encrypted reply carries its quote in the text,
-// which a <fallback> can't mark up in ciphertext. Any other message's
-// quote is the sender's own (XEP-0393 §6.1.3), kept.
+// reply to replyToID, decrypted from legacy OMEMO: its quote is in the
+// ciphertext, out of reach of the <fallback> markup beside it. Every other
+// body has its quote marked (XEP-0461), and a quote it still starts with
+// is the sender's own (XEP-0393 §6.1.3), kept.
 func stripReplyQuote(body, replyToID string) string {
 	if replyToID == "" {
 		return body

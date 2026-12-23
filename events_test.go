@@ -1,8 +1,17 @@
 package main
 
 import (
+	"context"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/storage"
+	"github.com/jim-ww/kage/ui"
+	"github.com/jim-ww/kage/xmpp"
+	omemolib "github.com/jim-ww/omemo-go"
 )
 
 // TestStripReplyQuote checks a leading quote block is dropped only from a
@@ -104,5 +113,37 @@ func TestNotifyPreviewUnstyled(t *testing.T) {
 	}
 	if got := notifyPreview("*not bold*", nil, true); got != "*not bold*" {
 		t.Errorf("unstyled = %q", got)
+	}
+}
+
+// TestReplyKeepsItsOwnLeadingQuote checks a reply whose quote of what it
+// answers was marked as fallback (XEP-0461), and so already cut, keeps a
+// quote its own text starts with (XEP-0393 §6.1.3), live and from the
+// archive.
+func TestReplyKeepsItsOwnLeadingQuote(t *testing.T) {
+	const body = "> the plan was Friday\nit moved to Monday"
+	srv, events := attachedClient(t)
+	_, q, err := storage.Open(filepath.Join(t.TempDir(), "kage.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &accountSession{account: config.Account{JID: "me@example.com"}, db: q}
+
+	handleIncomingMessage(context.Background(), srv, 0, s, xmpp.MessageEvent{
+		ID: "m1", From: "bob@example.com/pc", Body: body, ReplyToID: "m0", SentAt: time.Now(),
+	})
+	var added ui.ChatAddedMsg
+	awaitEvent(t, events, &added, 5*time.Second)
+	var incoming ui.IncomingMessageMsg
+	awaitEvent(t, events, &incoming, 5*time.Second)
+	if incoming.Message.Content != body {
+		t.Errorf("live reply content = %q, want %q", incoming.Message.Content, body)
+	}
+
+	walk := &mamWalk{healed: map[omemolib.Device]bool{}}
+	out := s.processMAMItem(context.Background(), nil, 0, "bob@example.com", "me@example.com", "bob",
+		xmpp.ArchivedMessage{ArchiveID: "a2", ID: "m2", From: "bob@example.com/pc", To: "me@example.com", Body: body, ReplyToID: "m0", SentAt: time.Now()}, walk)
+	if out.msg == nil || out.msg.Content != body {
+		t.Errorf("archived reply = %+v, want content %q", out.msg, body)
 	}
 }

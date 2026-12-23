@@ -102,7 +102,7 @@ func retryGPGDecrypt(
 			still, lastErr = append(still, p), err
 			continue
 		}
-		body := stripMediaThumbnail(stripReplyQuote(content.Body, content.ReplyToID))
+		body := stripMediaThumbnail(content.Body)
 		if err != nil {
 			body = "[message could not be decrypted: " + err.Error() + "]"
 		}
