@@ -65,28 +65,6 @@ func (m Model) scrollbarThumb(height int) (start, end int, ok bool) {
 	return start, end, true
 }
 
-// renderScrollbar is the scrollbar's column, height rows tall; blank when
-// there's nothing to scroll.
-func (m Model) renderScrollbar(height int) string {
-	start, end, ok := m.scrollbarThumb(height)
-	if d := m.scrollDrag; ok && d != nil && d.pending {
-		// Held where it's dragged until that part of history loads.
-		size := end - start
-		start = clamp(d.row, 0, height-size)
-		end = start + size
-	}
-	rows := make([]string, height)
-	thumb := m.styles.scrollbarThumb.Render("┃")
-	for i := range rows {
-		if ok && i >= start && i < end {
-			rows[i] = thumb
-		} else {
-			rows[i] = " "
-		}
-	}
-	return strings.Join(rows, "\n")
-}
-
 // scrollDrag is a drag of the scrollbar under way. Where it points into
 // history that isn't loaded, nothing moves until it's let go: then that
 // part loads (see endScrollDrag).

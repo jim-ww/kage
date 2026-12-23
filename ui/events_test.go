@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/uitest/grid"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -133,6 +134,16 @@ func evBlur() tea.BlurMsg { return tea.BlurMsg{} }
 
 // screenText is m's frame as plain text.
 func screenText(m Model) string { return ansi.Strip(m.View().Content) }
+
+// screenCell is what m's frame shows at (x, y).
+func screenCell(m Model, x, y int) string {
+	frame := m.View().Content
+	g := grid.FromANSI(frame, m.width, strings.Count(frame, "\n")+1)
+	if x < 0 || y < 0 || x >= g.W || y >= g.H {
+		return ""
+	}
+	return g.At(x, y).Text
+}
 
 // plainText is a rendered piece of the UI with its styling dropped.
 func plainText(s string) string { return ansi.Strip(s) }

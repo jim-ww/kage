@@ -286,24 +286,6 @@ func (s *uiStyles) renderAttachmentChip(icon, name string, selected, hovered boo
 	return st.Render(label)
 }
 
-// renderJumpToBottomButton renders the "jump to latest" button over the
-// compose box, faint until hovered, with keyLabel, its key.
-func (s *uiStyles) renderJumpToBottomButton(hovered bool, keyLabel string) string {
-	st := lipgloss.NewStyle().
-		Foreground(s.colors.themFg).
-		Background(s.colors.buttonBg).
-		Padding(0, 1).
-		Faint(true)
-	if hovered {
-		st = st.Faint(false).Reverse(true)
-	}
-	label := "↓ jump to latest"
-	if keyLabel != "" {
-		label += " " + keyLabel
-	}
-	return st.Render(label)
-}
-
 // plainTextLine colors line with the body foreground, unless it's styled
 // already: an outer color would stop at its resets. A styled line is closed
 // with a reset, since wrapping can split a styled run (an underlined URL)

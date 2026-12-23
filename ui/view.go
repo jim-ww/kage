@@ -105,6 +105,10 @@ func (m Model) render() tea.View {
 	}
 	if cw := m.chatAreaWidth(); cw > 0 {
 		m.drawChatStatus(screen.Sub(draw.Rect{X: sw, W: cw, H: 1}))
+		if !m.modals.Open() {
+			rows := strings.Count(m.viewportFrame(), "\n") + 1
+			m.drawViewport(screen.Sub(draw.Rect{X: sw, Y: chatStatusHeight, W: cw, H: rows}))
+		}
 	}
 	frameRows := strings.Count(rendered, "\n") + 1
 	footerY := frameRows - len(footerLines)
@@ -277,20 +281,12 @@ func (m Model) renderChatArea(colors uiColors) string {
 	case m.modals.Open():
 		viewportArea = m.modals.View()
 	default:
-		viewportHeight := m.popupAreaHeight()
-		viewportArea = m.renderViewportFrame(viewportFrameCacheEntry{
-			width:   m.messageAreaWidth(),
-			height:  viewportHeight,
-			content: m.viewport.View(),
-		})
-		if !m.scrollbarDisabled {
-			viewportArea = joinHorizontal(viewportArea, m.renderScrollbar(viewportHeight))
-		}
-		viewportArea = m.zone.Mark(zonePaneViewport, viewportArea)
-		if m.currentChatIndex() >= 0 && m.scrolledPastFirstPage() {
-			btn := m.zone.Mark(zoneJumpToBottom, m.styles.renderJumpToBottomButton(m.isHovered(zoneJumpToBottom), caretKey(shortestKey(m.keys.JumpLatest))))
-			viewportArea = overlayBottomCenter(viewportArea, btn, 1)
-		}
+		// Drawn later (drawViewport), into its rows left blank here.
+		frame := m.viewportFrame()
+		rows := strings.Count(frame, "\n") + 1
+		// As wide as the frame came out; see drawViewport.
+		line := strings.Repeat(" ", max(m.messageAreaWidth(), cells.BlockWidth(frame))+m.scrollbarWidth())
+		viewportArea = strings.TrimSuffix(strings.Repeat(line+"\n", rows), "\n")
 	}
 
 	// The status row, drawn later (drawChatStatus).
@@ -347,6 +343,65 @@ func (m Model) drawCallBar(r draw.Region) {
 	}
 }
 
+// viewportFrame is the messages' visible lines, framed to the message
+// area.
+func (m Model) viewportFrame() string {
+	return m.renderViewportFrame(viewportFrameCacheEntry{
+		width:   m.messageAreaWidth(),
+		height:  m.popupAreaHeight(),
+		content: m.viewport.View(),
+	})
+}
+
+// drawViewport draws the messages into r: their lines (strings until
+// they're drawn natively, their zones scanned where they land), the
+// scrollbar right of them, and the jump-to-latest button over them when
+// scrolled up.
+func (m Model) drawViewport(r draw.Region) {
+	w, h := r.Size()
+	frame := m.viewportFrame()
+	// As wide as the lines came out: the old layout measured a tab as no
+	// columns where lipgloss renders four spaces, so tab-indented code
+	// widens the frame and pushes the scrollbar out of sight. Kept for
+	// now; see TCELL_PLAN.md's known bugs.
+	frameWidth := max(m.messageAreaWidth(), cells.BlockWidth(frame))
+	lines := r.Sub(draw.Rect{W: frameWidth, H: h})
+	at := lines.Bounds()
+	draw.Blit(lines, m.zone.ScanAt(frame, at.X, at.Y))
+	if !m.scrollbarDisabled && frameWidth < w {
+		start, end, ok := m.scrollbarThumb(m.popupAreaHeight())
+		if d := m.scrollDrag; ok && d != nil && d.pending {
+			// Held where it's dragged until that part of history loads.
+			size := end - start
+			start = clamp(d.row, 0, m.popupAreaHeight()-size)
+			end = start + size
+		}
+		for y := start; ok && y < end; y++ {
+			r.Set(frameWidth, y, "┃", 1, fg(m.styles.colors.textMuted))
+		}
+	}
+	// To the scrollbar's column, wherever it fell: scrollbarTrack finds it
+	// at the zone's right edge.
+	m.setZone(zonePaneViewport, r, draw.Rect{W: frameWidth + m.scrollbarWidth(), H: h})
+	if m.currentChatIndex() >= 0 && m.scrolledPastFirstPage() {
+		label := "↓ jump to latest"
+		if key := caretKey(shortestKey(m.keys.JumpLatest)); key != "" {
+			label += " " + key
+		}
+		st := draw.Style{Fg: draw.FromColor(m.styles.colors.themFg), Bg: draw.FromColor(m.styles.colors.buttonBg), Attrs: draw.Faint}
+		if m.isHovered(zoneJumpToBottom) {
+			st.Attrs = draw.Reverse
+		}
+		bw := draw.Width(label) + 2
+		// Centred on the frame as wide as it came out.
+		btn := r.Sub(draw.Rect{X: max(0, (frameWidth+m.scrollbarWidth()-bw)/2), Y: max(0, h-1-1), W: bw, H: 1})
+		btn.Fill(padStyle(st))
+		btn.Print(1, 0, label, st)
+		at := btn.Bounds()
+		m.zone.Set(zoneJumpToBottom, zone.ZoneInfo{StartX: at.X, StartY: at.Y, EndX: at.X + at.W - 1, EndY: at.Y})
+	}
+}
+
 // toastMarginBottom is how many rows off the bottom of the screen a toast
 // ends when there's no compose box to end above.
 const toastMarginBottom = 2
@@ -354,15 +409,6 @@ const toastMarginBottom = 2
 // blitAt draws content, width columns wide, over r at (x, y).
 func blitAt(r draw.Region, content string, x, y, width int) {
 	draw.Blit(r.Sub(draw.Rect{X: x, Y: y, W: width, H: strings.Count(content, "\n") + 1}), content)
-}
-
-// overlayBottomCenter splices content on top of base, horizontally centered
-// and anchored marginBottom rows off the bottom edge of base.
-func overlayBottomCenter(base, content string, marginBottom int) string {
-	baseLines, contentLines := strings.Split(base, "\n"), strings.Split(content, "\n")
-	x := max(0, (cells.BlockWidth(base)-cells.BlockWidth(content))/2)
-	y := max(0, len(baseLines)-len(contentLines)-marginBottom)
-	return overlayAt(base, content, x, y)
 }
 
 // renderDeviceHoverPopup builds the hovered chat's online devices box, laid
@@ -423,34 +469,6 @@ func (m Model) renderDeviceHoverPopup() (popup string, x, y int, ok bool) {
 		y = max(0, m.height-popupHeight)
 	}
 	return popup, x, y, true
-}
-
-// overlayAt splices content on top of base at cell position (x, y). base is
-// the already fully rendered (ANSI-styled) block; content is composited
-// line-by-line with ansi.Cut so it doesn't break escape codes or
-// wide-character boundaries in whatever base content it covers.
-func overlayAt(base, content string, x, y int) string {
-	return overlayAtWidth(base, content, x, y, cells.BlockWidth(content))
-}
-
-// overlayAtWidth is overlayAt for content of known width, saving measuring
-// it - most of the cost for the avatar panel.
-func overlayAtWidth(base, content string, x, y, contentWidth int) string {
-	baseLines := strings.Split(base, "\n")
-	contentLines := strings.Split(content, "\n")
-
-	for i, contentLine := range contentLines {
-		row := y + i
-		if row >= len(baseLines) {
-			break
-		}
-		bg := baseLines[row]
-		bgWidth := cells.Width(bg)
-		left := ansi.Cut(bg, 0, min(x, bgWidth))
-		right := ansi.Cut(bg, min(x+contentWidth, bgWidth), bgWidth)
-		baseLines[row] = left + contentLine + right
-	}
-	return strings.Join(baseLines, "\n")
 }
 
 // wrapFooterHint wraps a helpHint to width in at most maxLines rows, ending

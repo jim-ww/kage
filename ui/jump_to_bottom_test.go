@@ -39,20 +39,20 @@ func newTestModelWithManyMessages(n int) Model {
 func TestJumpToBottomButtonShowsOnlyPastFirstPage(t *testing.T) {
 	m := newTestModelWithManyMessages(50)
 
-	atBottom := m.renderChatArea(m.styles.colors)
+	atBottom := screenText(m)
 	if strings.Contains(atBottom, "jump to latest") {
 		t.Fatal("jump-to-latest button shown while already at the bottom")
 	}
 
 	height := m.viewport.Height()
 	m.viewport.SetYOffset(m.viewport.TotalLineCount() - height - 1)
-	withinFirstPage := m.renderChatArea(m.styles.colors)
+	withinFirstPage := screenText(m)
 	if strings.Contains(withinFirstPage, "jump to latest") {
 		t.Fatal("jump-to-latest button shown while still within the first page scrolled up")
 	}
 
 	m.viewport.GotoTop()
-	pastFirstPage := m.renderChatArea(m.styles.colors)
+	pastFirstPage := screenText(m)
 	if !strings.Contains(pastFirstPage, "jump to latest") {
 		t.Fatal("jump-to-latest button not shown after scrolling past the first page")
 	}

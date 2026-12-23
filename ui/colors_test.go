@@ -4,7 +4,6 @@ import (
 	"github.com/jim-ww/kage/ui/draw"
 	"strings"
 	"testing"
-
 )
 
 func TestPresenceLabelInvisible(t *testing.T) {

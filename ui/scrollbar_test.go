@@ -142,7 +142,7 @@ func TestScrollbarDragIntoUnloadedHistoryLoadsIt(t *testing.T) {
 		t.Fatal("history loaded mid-drag")
 	}
 	// Drawn where dragged, though nothing moved yet.
-	if !strings.HasPrefix(plainText(m.renderScrollbar(h)), "┃") {
+	if screenCell(m, x, y) != "┃" {
 		t.Error("thumb not drawn where it's dragged")
 	}
 	m = updated(t, m, evRelease(x, y))

@@ -633,3 +633,13 @@ Known bugs in the old UI, captured as they are, to list here once fixed:
 
 - the chat list's filter matches leak their colours as stray escape text
   (`chatlist/filter-applied`).
+- tab-indented code is laid out with tabs as no columns but rendered as
+  four spaces, so the viewport frame comes out four columns too wide and
+  the scrollbar (and the jump button's centring, the toast's position and
+  the scrollbar's hit column) shift with it, the scrollbar out of sight
+  (`chat/open` and every frame showing the fixture's Go snippet).
+  `drawViewport` reproduces it until message rendering is native.
+- on resize the old render caches can keep a message laid out at the old
+  width: a wrapped line loses its padding and the scrollbar lands mid-row
+  (seen in tmux at 50x20 after starting at 120x40). The harness starts each
+  TUI at its size to avoid it.
