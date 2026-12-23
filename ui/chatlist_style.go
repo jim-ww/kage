@@ -227,10 +227,14 @@ func padLinesToWidth(content string, width int) string {
 // measured against; hover-only has no such second style to reuse, so this
 // truncates manually to the same width-minus-1 budget every other row uses.
 func renderHoverChatRow(c Chat, colors uiColors, width int) string {
-	textWidth := max(1, width-1) // 1 col for the left border, matching every other row's 1-col pad/border budget
+	// 1 col for the left border, matching every other row's 1-col
+	// pad/border budget, and the avatar's room (drawChatListAvatars).
+	pad := rowAvatarSpace()
+	textWidth := max(1, width-1-pad)
 	border := sty.NewStyle().
 		Border(sty.NormalBorder(), false, false, false, true).
-		BorderForeground(colors.borderD)
+		BorderForeground(colors.borderD).
+		PaddingLeft(pad)
 
 	title := border.Foreground(colors.themFg).Bold(true).
 		Render(ansi.Truncate(c.Title(), textWidth, "…"))
