@@ -305,6 +305,11 @@ type DisplayOptions struct {
 	// TransferProgressHidden are the parts of a transfer's progress line
 	// left out.
 	TransferProgressHidden []TransferPart
+	// SixelPreviews draws media and link previews in pixels too, for a
+	// terminal that shows sixel graphics; SixelCellWidth and
+	// SixelCellHeight are its cell size in pixels, 0 if it didn't say.
+	SixelPreviews                   bool
+	SixelCellWidth, SixelCellHeight int
 }
 
 // New builds the initial Model. initialCallState is a call already in
@@ -314,6 +319,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 	setAvatarsAnimated(display.AvatarsAnimated)
 	setMediaPreviewsEnabled(!display.MediaPreviewsDisabled)
 	setMediaPreviewHeight(display.MediaPreviewHeight)
+	setSixelPreviews(display.SixelPreviews && !display.MediaPreviewsDisabled, display.SixelCellWidth, display.SixelCellHeight)
 	mediaPreviewNamesShown.Store(display.MediaPreviewNamesShown)
 	setLinkPreviewsEnabled(display.LinkPreviews)
 	styles := newUIStyles(theme)

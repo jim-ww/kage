@@ -3,6 +3,8 @@ package ansi
 import (
 	"bytes"
 	"image/color"
+	"strconv"
+	"strings"
 )
 
 // Text attributes, as cells carry them.
@@ -581,6 +583,12 @@ func (t *Tracker) Feed(seq string) {
 // for text without carriage returns (overwriting what's drawn); with
 // them, use Render.
 func RenderFunc(str string, w, h int, emit func(x, y int, c Cell, pen int)) {
+	RenderMarked(str, w, h, emit, nil)
+}
+
+// RenderMarked is RenderFunc, also calling mark with where each image
+// marker (ImageMarker) inside the area lands.
+func RenderMarked(str string, w, h int, emit func(x, y int, c Cell, pen int), mark func(x, y, id int)) {
 	if w <= 0 || h <= 0 {
 		return
 	}
@@ -629,6 +637,8 @@ func RenderFunc(str string, w, h int, emit func(x, y int, c Cell, pen int)) {
 			if params, prefix, intermed, final := csiParams(seq); final == 'm' && prefix == 0 && intermed == 0 {
 				ReadStyle(params, &pen)
 				ver++
+			} else if id, ok := parseImageMarker(seq); ok && mark != nil && x < w && y < h {
+				mark(x, y, id)
 			}
 		case hasOscPrefix(seq):
 			if data := oscData(seq); oscCmd(data) == 8 {
@@ -659,4 +669,19 @@ func RenderFunc(str string, w, h int, emit func(x, y int, c Cell, pen int)) {
 		last.Text += string(pending)
 		put(lastX, lastY, last, lastVer)
 	}
+}
+
+// ImageMarker is the sequence marking where image id's top left corner is
+// in laid-out text: a private CSI (intermediate '#', final 'i') no
+// terminal acts on, zero-width wherever text is measured. It never
+// reaches the terminal: text is laid out on cells first.
+func ImageMarker(id int) string { return "\x1b[" + strconv.Itoa(id) + "#i" }
+
+// parseImageMarker is the id of the image seq marks, if it's a marker.
+func parseImageMarker(seq string) (int, bool) {
+	if len(seq) < 5 || !strings.HasPrefix(seq, "\x1b[") || !strings.HasSuffix(seq, "#i") {
+		return 0, false
+	}
+	id, err := strconv.Atoi(seq[2 : len(seq)-2])
+	return id, err == nil && id >= 0
 }

@@ -20,7 +20,22 @@ func Blit(r Region, s string) {
 		return
 	}
 	r.Fill(Style{})
-	blitOnBlank(r, s, w, h)
+	blitOnBlank(r, s, w, h, nil)
+}
+
+// BlitMarked is Blit, calling mark with where each image marker
+// (ansi.ImageMarker) lands in r. Text that overwrites itself reports none.
+func BlitMarked(r Region, s string, mark func(x, y, id int)) {
+	w, h := r.Size()
+	if w <= 0 || h <= 0 {
+		return
+	}
+	if strings.IndexByte(s, '\r') >= 0 {
+		blitBuffered(r, s, w, h)
+		return
+	}
+	r.Fill(Style{})
+	blitOnBlank(r, s, w, h, mark)
 }
 
 // BlitOnBlank is Blit into a region known to be blank.
@@ -33,16 +48,16 @@ func BlitOnBlank(r Region, s string) {
 		blitBuffered(r, s, w, h)
 		return
 	}
-	blitOnBlank(r, s, w, h)
+	blitOnBlank(r, s, w, h, nil)
 }
 
-func blitOnBlank(r Region, s string, w, h int) {
+func blitOnBlank(r Region, s string, w, h int, mark func(x, y, id int)) {
 	ver := -1
 	var (
 		st    Style
 		plain bool
 	)
-	ansi.RenderFunc(s, w, h, func(x, y int, c ansi.Cell, v int) {
+	ansi.RenderMarked(s, w, h, func(x, y int, c ansi.Cell, v int) {
 		if v != ver {
 			ver, st = v, fromPen(c.Pen, c.URL)
 			plain = st == Style{}
@@ -56,7 +71,7 @@ func blitOnBlank(r Region, s string, w, h int) {
 			text = " "
 		}
 		r.Set(x, y, text, c.Width, st)
-	})
+	}, mark)
 }
 
 // blitBuffered is Blit for text that overwrites itself: laid out on its

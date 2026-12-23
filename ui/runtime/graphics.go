@@ -1,0 +1,240 @@
+package runtime
+
+import (
+	"bytes"
+	"image"
+	"image/draw"
+	"io"
+	"strconv"
+	"sync"
+
+	xdraw "golang.org/x/image/draw"
+
+	"github.com/mattn/go-sixel"
+)
+
+// Image is a picture the frame wants drawn in pixels over a block of its
+// cells: Cols by Rows from (X, Y). The cells hold its character rendering,
+// which stays on screen until the picture is ready, and wherever it can't
+// be drawn.
+type Image struct {
+	X, Y, Cols, Rows int
+	// Key names Src at this size; the same Key is the same picture.
+	Key string
+	Src image.Image
+}
+
+// Graphics is how pictures are drawn: sixel, when the terminal shows it.
+type Graphics struct {
+	Sixel bool
+	// CellWidth and CellHeight are a cell's size in pixels as the terminal
+	// reported it, used when the tty doesn't say.
+	CellWidth, CellHeight int
+}
+
+// SetGraphics sets how pictures are drawn; before Run.
+func (p *Program) SetGraphics(g Graphics) { p.graphics = g }
+
+// sixelBand is the rows of pixels a sixel character covers: an image's
+// height is cut to a multiple of it, so no band spills into the row of
+// cells below.
+const sixelBand = 6
+
+// gfxCacheBytes bounds the encoded pictures kept.
+const gfxCacheBytes = 32 << 20
+
+// placement is a picture on screen: drawn over its cells, which are
+// locked so tcell doesn't draw over it.
+type placement struct {
+	x, y, cols, rows int
+	key              string
+}
+
+// gfx draws a frame's pictures over its cells.
+type gfx struct {
+	mu sync.Mutex
+	// encoded is pictures ready to send, by key and pixel size; pending,
+	// those being encoded.
+	encoded map[string][]byte
+	order   []string
+	size    int
+	pending map[string]bool
+	// failed is pictures that can't be encoded: left to their cells.
+	failed map[string]bool
+	// placed is what's on screen now.
+	placed map[placement]bool
+	// encode encodes off the loop and calls done; replaceable in tests.
+	encode func(key string, src image.Image, w, h int, done func([]byte))
+	// ready is called, from any goroutine, when a picture is encoded.
+	ready func()
+}
+
+func newGfx(ready func()) *gfx {
+	g := &gfx{encoded: map[string][]byte{}, pending: map[string]bool{}, failed: map[string]bool{}, placed: map[placement]bool{}, ready: ready}
+	g.encode = func(_ string, src image.Image, w, h int, done func([]byte)) {
+		go func() { done(encodeSixel(src, w, h)) }()
+	}
+	return g
+}
+
+// sizedKey is a picture's key at a pixel size.
+func sizedKey(key string, w, h int) string {
+	return key + "@" + strconv.Itoa(w) + "x" + strconv.Itoa(h)
+}
+
+// get is the encoded picture, starting its encoding if it isn't yet.
+func (g *gfx) get(img Image, w, h int) ([]byte, bool) {
+	k := sizedKey(img.Key, w, h)
+	g.mu.Lock()
+	if b, ok := g.encoded[k]; ok {
+		g.mu.Unlock()
+		return b, true
+	}
+	start := !g.pending[k] && !g.failed[k] && img.Src != nil
+	if start {
+		g.pending[k] = true
+	}
+	g.mu.Unlock()
+	if start {
+		g.encode(k, img.Src, w, h, func(b []byte) {
+			g.mu.Lock()
+			delete(g.pending, k)
+			if b != nil {
+				g.store(k, b)
+			} else {
+				g.failed[k] = true
+			}
+			g.mu.Unlock()
+			if b != nil && g.ready != nil {
+				g.ready()
+			}
+		})
+		// Done already, if the encoding didn't have to wait.
+		g.mu.Lock()
+		b, ok := g.encoded[k]
+		g.mu.Unlock()
+		return b, ok
+	}
+	return nil, false
+}
+
+// store keeps b under k, dropping the oldest pictures past the bound.
+func (g *gfx) store(k string, b []byte) {
+	g.encoded[k] = b
+	g.order = append(g.order, k)
+	g.size += len(b)
+	for g.size > gfxCacheBytes && len(g.order) > 1 {
+		old := g.order[0]
+		g.order = g.order[1:]
+		g.size -= len(g.encoded[old])
+		delete(g.encoded, old)
+	}
+}
+
+// encodeSixel is src scaled to w by h pixels, as sixel; nil if it can't
+// be encoded. Transparent pixels show the terminal's background.
+func encodeSixel(src image.Image, w, h int) []byte {
+	if src == nil || w <= 0 || h <= 0 {
+		return nil
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	if b := src.Bounds(); b.Dx() == w && b.Dy() == h {
+		draw.Draw(dst, dst.Bounds(), src, b.Min, draw.Src)
+	} else {
+		xdraw.CatmullRom.Scale(dst, dst.Bounds(), src, b, xdraw.Src, nil)
+	}
+	var buf bytes.Buffer
+	enc := sixel.NewEncoder(&buf)
+	if err := enc.Encode(dst); err != nil {
+		return nil
+	}
+	return buf.Bytes()
+}
+
+// screenLocker is the part of tcell's screen pictures need.
+type screenLocker interface {
+	LockRegion(x, y, w, h int, lock bool)
+}
+
+// plan is a frame's pictures that can be drawn now: on screen whole, with
+// a known cell size, their encoding ready.
+func (g *gfx) plan(images []Image, cw, ch, sw, sh int) (map[placement][]byte, []Image) {
+	ready := map[placement][]byte{}
+	var waiting []Image
+	if cw <= 0 || ch <= 0 {
+		return ready, nil
+	}
+	for _, img := range images {
+		// Whole and on screen, above the last row: drawing a picture
+		// that reaches the last row would scroll the screen.
+		if img.Cols <= 0 || img.Rows <= 0 || img.X < 0 || img.Y < 0 || img.X+img.Cols > sw || img.Y+img.Rows >= sh {
+			continue
+		}
+		w, h := img.Cols*cw, img.Rows*ch/sixelBand*sixelBand
+		if h <= 0 {
+			continue
+		}
+		b, ok := g.get(img, w, h)
+		if !ok {
+			waiting = append(waiting, img)
+			continue
+		}
+		ready[placement{img.X, img.Y, img.Cols, img.Rows, sizedKey(img.Key, w, h)}] = b
+	}
+	return ready, waiting
+}
+
+// unplaceGone unlocks the cells of pictures no longer drawn where they
+// were, so tcell draws them again.
+func (g *gfx) unplaceGone(s screenLocker, ready map[placement][]byte) {
+	for pl := range g.placed {
+		if _, ok := ready[pl]; !ok {
+			s.LockRegion(pl.x, pl.y, pl.cols, pl.rows, false)
+			delete(g.placed, pl)
+		}
+	}
+}
+
+// placeNew draws the pictures not on screen yet over their cells (blank
+// by now) and locks those cells. The cursor is saved and restored around
+// each: tcell keeps track of where it left it.
+func (g *gfx) placeNew(s screenLocker, w io.Writer, ready map[placement][]byte) {
+	var out bytes.Buffer
+	for pl, b := range ready {
+		if g.placed[pl] {
+			continue
+		}
+		s.LockRegion(pl.x, pl.y, pl.cols, pl.rows, true)
+		g.placed[pl] = true
+		out.WriteString("\x1b7\x1b[")
+		out.WriteString(strconv.Itoa(pl.y + 1))
+		out.WriteByte(';')
+		out.WriteString(strconv.Itoa(pl.x + 1))
+		out.WriteByte('H')
+		out.Write(b)
+		out.WriteString("\x1b8")
+	}
+	if out.Len() > 0 {
+		_, _ = w.Write(out.Bytes())
+	}
+}
+
+// forget drops what's on screen, after the screen was cleared and drawn
+// again (resize, coming back from another program): every picture is
+// drawn again.
+func (g *gfx) forget(s screenLocker) {
+	for pl := range g.placed {
+		s.LockRegion(pl.x, pl.y, pl.cols, pl.rows, false)
+	}
+	clear(g.placed)
+}
+
+// covers reports whether a picture ready to draw covers cell (x, y).
+func covers(ready map[placement][]byte, x, y int) bool {
+	for pl := range ready {
+		if x >= pl.x && x < pl.x+pl.cols && y >= pl.y && y < pl.y+pl.rows {
+			return true
+		}
+	}
+	return false
+}

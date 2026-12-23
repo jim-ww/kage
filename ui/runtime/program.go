@@ -32,6 +32,9 @@ type Frame struct {
 	Grid *draw.Grid
 	// Mouse turns mouse reporting on, every motion included.
 	Mouse bool
+	// Images are pictures to draw over the grid's cells, in pixels, where
+	// the terminal can (see SetGraphics).
+	Images []Image
 }
 
 // kittyFlags are the Kitty keyboard protocol's flags pushed on start:
@@ -49,6 +52,13 @@ type Program struct {
 	screen tcell.Screen
 	tty    *teeTty
 	mouse  bool
+	// graphics is how pictures are drawn; gfx, what's drawn.
+	graphics Graphics
+	gfx      *gfx
+	// gfxOut is where pictures are written: the terminal.
+	gfxOut io.Writer
+	// cellW and cellH are a cell's size in pixels, 0 if unknown.
+	cellW, cellH int
 }
 
 // NewProgram is a program running app.
@@ -82,6 +92,9 @@ func (p *Program) Run() (err error) {
 		return fmt.Errorf("opening the screen: %w", err)
 	}
 	p.screen = screen
+	p.gfxOut = p.tty
+	p.gfx = newGfx(func() { p.Send(gfxReadyMsg{}) })
+	p.updateCellSize()
 	screen.HideCursor()
 	screen.EnablePaste()
 	screen.EnableFocus()
@@ -134,6 +147,16 @@ func (p *Program) handle(msg Msg) (updated, quit bool) {
 	switch m := msg.(type) {
 	case QuitMsg:
 		return false, true
+	case gfxReadyMsg:
+		// A picture's encoding is ready: drawn at the next paint.
+		return true, false
+	case resizeMsg:
+		// The screen is drawn again from scratch: so are its pictures.
+		p.gfx.forget(p.screen)
+		p.screen.Sync()
+		p.updateCellSize()
+		p.run(p.app.Update(WindowSizeMsg{Width: m.w, Height: m.h}))
+		return true, false
 	case BatchMsg:
 		go p.runBatch(m)
 		return false, false
@@ -204,9 +227,16 @@ func (p *Program) paint(f Frame) {
 	}
 	g := f.Grid
 	sw, sh := p.screen.Size()
+	var ready map[placement][]byte
+	if p.graphics.Sixel && p.gfx != nil {
+		ready, _ = p.gfx.plan(f.Images, p.cellW, p.cellH, sw, sh)
+		p.gfx.unplaceGone(p.screen, ready)
+	}
 	for y := 0; y < sh; y++ {
 		for x := 0; x < sw; {
-			if g == nil || x >= g.W || y >= g.H {
+			if g == nil || x >= g.W || y >= g.H || len(ready) > 0 && covers(ready, x, y) {
+				// Off the grid, or under a picture: blank, which is what
+				// shows of a picture's cells past its last band of pixels.
 				p.screen.Put(x, y, " ", tcell.StyleDefault)
 				x++
 				continue
@@ -221,6 +251,29 @@ func (p *Program) paint(f Frame) {
 		}
 	}
 	p.screen.Show()
+	if len(ready) > 0 {
+		p.gfx.placeNew(p.screen, p.gfxOut, ready)
+	}
+}
+
+// gfxReadyMsg is a picture's encoding being ready.
+type gfxReadyMsg struct{}
+
+// resizeMsg is the terminal's new size, from tcell.
+type resizeMsg struct{ w, h int }
+
+// updateCellSize reads a cell's size in pixels from the terminal, else
+// takes what it reported at start.
+func (p *Program) updateCellSize() {
+	p.cellW, p.cellH = p.graphics.CellWidth, p.graphics.CellHeight
+	if p.tty == nil {
+		return
+	}
+	if ws, err := p.tty.WindowSize(); err == nil {
+		if w, h := ws.CellDimensions(); w > 0 && h > 0 {
+			p.cellW, p.cellH = w, h
+		}
+	}
 }
 
 func tcellColor(c draw.Color) tcolor.Color {
@@ -284,8 +337,7 @@ func (p *Program) watchScreen(ctx context.Context) {
 		case ev := <-p.screen.EventQ():
 			if e, ok := ev.(*tcell.EventResize); ok {
 				w, h := e.Size()
-				p.screen.Sync()
-				p.Send(WindowSizeMsg{Width: w, Height: h})
+				p.Send(resizeMsg{w: w, h: h})
 			}
 		}
 	}
@@ -309,6 +361,7 @@ func (p *Program) exec(m execMsg) {
 		err = rerr
 	}
 	p.enableKeyboard()
+	p.gfx.forget(p.screen)
 	p.screen.Sync()
 	if m.fn != nil {
 		p.Send(m.fn(err))

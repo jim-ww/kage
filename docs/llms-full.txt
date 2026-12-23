@@ -709,7 +709,13 @@ Stops drawing image and video attachments in the chat. Only downloaded attachmen
 
 integer · default `10`
 
-Caps a preview's height in rows, which is also its resolution (two pixels per row).
+Caps a preview's height in rows. Drawn with characters, that's also its resolution (two pixels per row); a terminal showing sixel graphics draws it at full resolution.
+
+### `previews_sixel_disabled`
+
+boolean · default `false`
+
+Draws previews with characters even in a terminal that shows sixel graphics.
 
 ### `preview_names_shown`
 

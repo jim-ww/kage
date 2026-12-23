@@ -68,6 +68,9 @@ func mediaPreviewMaxSize() (cols, rows int) {
 // kept: the widest preview, and twice its rows in pixels, is all one ever
 // samples.
 func mediaThumbEdge() int {
+	if sixelOn.Load() {
+		return sixelThumbEdge()
+	}
 	cols, rows := mediaPreviewMaxSize()
 	return max(cols, 2*rows)
 }
@@ -325,6 +328,9 @@ func renderThumbBlock(key string, thumb mediaThumb, maxCols int) string {
 		return block
 	}
 	block = renderImageBlocks(thumb.img, cols, rows)
+	if sixelOn.Load() && block != "" {
+		block = imageMarker(key, thumb.img, cols, rows) + block
+	}
 	mediaThumbMu.Lock()
 	if len(mediaBlockCache) >= mediaBlockCacheLimit {
 		clear(mediaBlockCache)

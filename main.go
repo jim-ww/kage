@@ -277,15 +277,22 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	// terminal blank for as long as that took - seconds against a slow
 	// server. The snapshot arrives as ui.AccountsSnapshotMsg below.
 	theme := cfg.ResolvedTheme()
-	if theme.AppBg == "" {
-		// The terminal's background, for the shades a theme of its own
-		// colors can't name (see ui.TerminalTheme) - asked before the TUI
-		// takes over the terminal and its replies.
-		if info, err := termquery.Ask(os.Stdin, os.Stdout); err == nil && info.Background != nil {
-			r, g, b, _ := info.Background.RGBA()
-			theme.AppBg = fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
+	wantSixel := !cfg.MediaPreviewsDisabled && !cfg.MediaPreviewsSixelDisabled
+	var term termquery.Info
+	if theme.AppBg == "" || wantSixel {
+		// Asked before the TUI takes over the terminal and its replies.
+		if info, err := termquery.Ask(os.Stdin, os.Stdout); err == nil {
+			term = info
 		}
 	}
+	if theme.AppBg == "" && term.Background != nil {
+		// The terminal's background, for the shades a theme of its own
+		// colors can't name (see ui.TerminalTheme).
+		r, g, b, _ := term.Background.RGBA()
+		theme.AppBg = fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
+	}
+	display.SixelPreviews = wantSixel && term.Sixel
+	display.SixelCellWidth, display.SixelCellHeight = term.CellWidth, term.CellHeight
 	model := ui.New(nil, startAccountIdx, keyMap, theme, client, !cfg.MouseDisabled, cfg.State.SidebarWidth, cfg.State.SidebarHidden, openLastChatAddress, cfg.State.InputHeight, cfg.State.ReactionEmojiUsage, display, nil)
 	model.SetGPGUnlock(gpg.UnlockCommand)
 	if len(cfg.Accounts) == 0 {
@@ -299,6 +306,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	}
 	app := ui.NewApp(model)
 	p := runtime.NewProgram(app)
+	p.SetGraphics(runtime.Graphics{Sixel: display.SixelPreviews, CellWidth: term.CellWidth, CellHeight: term.CellHeight})
 	client.setProgram(p)
 
 	// p.Send blocks until p.Run's loop is draining, so this goroutine simply

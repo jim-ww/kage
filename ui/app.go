@@ -21,7 +21,12 @@ func (a *App) Update(msg Msg) Cmd {
 
 // Frame implements runtime.App.
 func (a *App) Frame() runtime.Frame {
-	return runtime.Frame{Grid: a.m.Frame(), Mouse: a.m.mouseEnabled && a.m.width > 0}
+	grid := a.m.Frame()
+	var images []runtime.Image
+	if f := a.m.lastFrame; f != nil {
+		images = f.images
+	}
+	return runtime.Frame{Grid: grid, Mouse: a.m.mouseEnabled && a.m.width > 0, Images: images}
 }
 
 // Model is the model as it is now, e.g. after the program quit.

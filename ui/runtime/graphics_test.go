@@ -1,0 +1,193 @@
+package runtime
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v3"
+	"github.com/gdamore/tcell/v3/vt"
+
+	"github.com/jim-ww/kage/ui/draw"
+)
+
+// gfxProgram is a program on a mock 40x12 terminal drawing sixel, with
+// encoding done at once into "<key>" bytes.
+func gfxProgram(t *testing.T) (*Program, vt.MockTerm, *bytes.Buffer) {
+	t.Helper()
+	mt := vt.NewMockTerm(vt.MockOptSize{X: 40, Y: 12})
+	scr, err := tcell.NewTerminfoScreenFromTty(mt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := scr.Init(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(scr.Fini)
+	out := &bytes.Buffer{}
+	p := &Program{screen: scr, gfxOut: out, graphics: Graphics{Sixel: true}, cellW: 10, cellH: 20}
+	p.gfx = newGfx(nil)
+	p.gfx.encode = func(key string, _ image.Image, _, _ int, done func([]byte)) { done([]byte("<" + key + ">")) }
+	return p, mt, out
+}
+
+// halfBlocks is a 40x12 frame of dots with a cols by rows block of
+// half-blocks at (x, y).
+func halfBlocks(x, y, cols, rows int) *draw.Grid {
+	g := draw.NewGrid(40, 12)
+	g.Region().Fill(draw.Style{})
+	for yy := range 12 {
+		g.Region().Print(0, yy, strings.Repeat(".", 40), draw.Style{})
+	}
+	for yy := y; yy < y+rows; yy++ {
+		g.Region().Print(x, yy, strings.Repeat("▀", cols), draw.Style{Fg: draw.RGB(1, 2, 3)})
+	}
+	return g
+}
+
+func pic() image.Image {
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	img.Set(0, 0, color.White)
+	return img
+}
+
+func cellText(mt vt.MockTerm, x, y int) string {
+	return mt.GetCell(vt.Coord{X: vt.Col(x), Y: vt.Row(y)}).C
+}
+
+func TestPicturesDrawnMovedAndRemoved(t *testing.T) {
+	p, mt, out := gfxProgram(t)
+	img := Image{X: 2, Y: 1, Cols: 4, Rows: 3, Key: "a", Src: pic()}
+	f := Frame{Grid: halfBlocks(2, 1, 4, 3), Images: []Image{img}}
+
+	p.paint(f)
+	// 3 rows of 20 pixels, cut to whole sixel bands: 60, already whole.
+	want := "\x1b7\x1b[2;3H<a@40x60>\x1b8"
+	if got := out.String(); got != want {
+		t.Fatalf("first paint wrote %q, want %q", got, want)
+	}
+	if c := cellText(mt, 3, 2); c != " " && c != "" {
+		t.Errorf("cell under the picture shows %q, want blank", c)
+	}
+
+	out.Reset()
+	p.paint(f)
+	if out.Len() != 0 {
+		t.Errorf("an unchanged picture was sent again: %q", out)
+	}
+
+	// Moved: drawn at the new place, the old cells drawn again.
+	out.Reset()
+	moved := Frame{Grid: halfBlocks(10, 4, 4, 3), Images: []Image{{X: 10, Y: 4, Cols: 4, Rows: 3, Key: "a", Src: pic()}}}
+	p.paint(moved)
+	if got := out.String(); got != "\x1b7\x1b[5;11H<a@40x60>\x1b8" {
+		t.Errorf("moved picture wrote %q", got)
+	}
+	if c := cellText(mt, 3, 2); c != "." {
+		t.Errorf("cell the picture left shows %q, want the frame's", c)
+	}
+
+	// Gone (covered, scrolled away): its cells show the frame again.
+	out.Reset()
+	p.paint(Frame{Grid: halfBlocks(10, 4, 4, 3)})
+	if out.Len() != 0 {
+		t.Errorf("removing a picture wrote %q", out)
+	}
+	if c := cellText(mt, 11, 5); c != "▀" {
+		t.Errorf("cell the picture left shows %q, want its half-block", c)
+	}
+}
+
+func TestPicturesAfterScreenRedrawn(t *testing.T) {
+	p, _, out := gfxProgram(t)
+	f := Frame{Grid: halfBlocks(2, 1, 4, 3), Images: []Image{{X: 2, Y: 1, Cols: 4, Rows: 3, Key: "a", Src: pic()}}}
+	p.paint(f)
+	out.Reset()
+	p.gfx.forget(p.screen)
+	p.screen.Sync()
+	p.paint(f)
+	if !strings.Contains(out.String(), "<a@40x60>") {
+		t.Errorf("after the screen was drawn again, the picture wasn't: %q", out)
+	}
+}
+
+func TestPicturesNotDrawn(t *testing.T) {
+	for name, tc := range map[string]struct {
+		img          Image
+		cellW, cellH int
+		sixel        bool
+	}{
+		"reaching the last row":  {Image{X: 0, Y: 9, Cols: 4, Rows: 3, Key: "a"}, 10, 20, true},
+		"past the right edge":    {Image{X: 38, Y: 0, Cols: 4, Rows: 3, Key: "a"}, 10, 20, true},
+		"off the top":            {Image{X: 0, Y: -1, Cols: 4, Rows: 3, Key: "a"}, 10, 20, true},
+		"unknown cell size":      {Image{X: 0, Y: 0, Cols: 4, Rows: 3, Key: "a"}, 0, 0, true},
+		"under a band of pixels": {Image{X: 0, Y: 0, Cols: 4, Rows: 1, Key: "a"}, 10, 5, true},
+		"sixel off":              {Image{X: 0, Y: 0, Cols: 4, Rows: 3, Key: "a"}, 10, 20, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, _, out := gfxProgram(t)
+			p.cellW, p.cellH, p.graphics.Sixel = tc.cellW, tc.cellH, tc.sixel
+			tc.img.Src = pic()
+			p.paint(Frame{Grid: halfBlocks(0, 0, 4, 3), Images: []Image{tc.img}})
+			if out.Len() != 0 {
+				t.Errorf("wrote %q", out)
+			}
+		})
+	}
+}
+
+// TestPictureWaitsForEncoding: until a picture is encoded its cells show
+// the frame's; once it is, the next paint draws it, and a picture that
+// can't be encoded isn't tried again.
+func TestPictureWaitsForEncoding(t *testing.T) {
+	p, mt, out := gfxProgram(t)
+	var done func([]byte)
+	calls := 0
+	p.gfx.encode = func(_ string, _ image.Image, _, _ int, d func([]byte)) { calls++; done = d }
+	f := Frame{Grid: halfBlocks(2, 1, 4, 3), Images: []Image{{X: 2, Y: 1, Cols: 4, Rows: 3, Key: "a", Src: pic()}}}
+	p.paint(f)
+	p.paint(f)
+	if out.Len() != 0 || calls != 1 {
+		t.Fatalf("before encoding: wrote %q, %d encodes", out, calls)
+	}
+	if c := cellText(mt, 3, 2); c != "▀" {
+		t.Errorf("cell shows %q before the picture is ready, want its half-block", c)
+	}
+	done([]byte("<pix>"))
+	p.paint(f)
+	if !strings.Contains(out.String(), "<pix>") {
+		t.Errorf("after encoding wrote %q", out)
+	}
+
+	p2, _, out2 := gfxProgram(t)
+	calls = 0
+	p2.gfx.encode = func(_ string, _ image.Image, _, _ int, d func([]byte)) { calls++; d(nil) }
+	p2.paint(f)
+	p2.paint(f)
+	if out2.Len() != 0 || calls != 1 {
+		t.Errorf("failed encoding: wrote %q, %d encodes", out2, calls)
+	}
+}
+
+func TestEncodeSixel(t *testing.T) {
+	b := encodeSixel(pic(), 20, 12)
+	if !bytes.HasPrefix(b, []byte("\x1bP")) || !bytes.HasSuffix(b, []byte("\x1b\\")) {
+		t.Fatalf("not a sixel: %q", b)
+	}
+	if encodeSixel(nil, 20, 12) != nil || encodeSixel(pic(), 0, 12) != nil {
+		t.Error("encoded nothing into something")
+	}
+}
+
+func TestGfxCacheBounded(t *testing.T) {
+	g := newGfx(nil)
+	big := make([]byte, gfxCacheBytes/3)
+	for _, k := range []string{"a", "b", "c", "d"} {
+		g.store(k, big)
+	}
+	if _, ok := g.encoded["a"]; ok || g.size > gfxCacheBytes {
+		t.Errorf("cache holds %d bytes, oldest kept: %v", g.size, ok)
+	}
+}

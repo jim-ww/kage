@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/ui/ansi"
+	"github.com/jim-ww/kage/ui/runtime"
 	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/cells"
@@ -17,6 +18,10 @@ import (
 // lastFrame is Model.lastFrame.
 type lastFrame struct {
 	grid *draw.Grid
+	// images are the frame's previews drawn in pixels; spots, where their
+	// markers landed while it was drawn.
+	images []runtime.Image
+	spots  []imageSpot
 	// blits keeps the layout of the texts drawn unchanged frame after
 	// frame (the frame's own, the sidebar's).
 	blits draw.BlitCache
@@ -44,7 +49,12 @@ func (m Model) Frame() *draw.Grid {
 	}
 	// The last frame's cells are drawn over: the loop only ever shows the
 	// latest frame.
+	f.spots = f.spots[:0]
 	f.grid, f.reuse = m.drawFrameInto(f.grid), false
+	f.images = nil
+	if len(f.spots) > 0 {
+		f.images = frameImages(f.grid, f.spots)
+	}
 	return f.grid
 }
 
@@ -412,7 +422,14 @@ func (m Model) drawViewport(r draw.Region) {
 	frameWidth := max(m.messageAreaWidth(), cells.BlockWidth(frame))
 	lines := r.Sub(draw.Rect{W: frameWidth, H: h})
 	at := lines.Bounds()
-	draw.Blit(lines, m.zone.ScanAt(frame, at.X, at.Y))
+	if f := m.lastFrame; f != nil && sixelOn.Load() {
+		area := r.Bounds()
+		draw.BlitMarked(lines, m.zone.ScanAt(frame, at.X, at.Y), func(x, y, id int) {
+			f.spots = append(f.spots, imageSpot{x: at.X + x, y: at.Y + y, id: id, area: area})
+		})
+	} else {
+		draw.Blit(lines, m.zone.ScanAt(frame, at.X, at.Y))
+	}
 	if !m.scrollbarDisabled && frameWidth < w {
 		start, end, ok := m.scrollbarThumb(m.popupAreaHeight())
 		if d := m.scrollDrag; ok && d != nil && d.pending {

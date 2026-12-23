@@ -315,8 +315,15 @@ the chat. Only downloaded attachments are ever previewed.
 </div>
 <div class="opt" id="media.preview_height">
 <div class="opt-head"><a href="#media.preview_height">preview_height</a><span class="meta">integer · default <code>10</code></span></div>
-<p>Caps a preview&apos;s height in rows, which is also its
-resolution (two pixels per row).
+<p>Caps a preview&apos;s height in rows. Drawn with
+characters, that&apos;s also its resolution (two pixels per row); a
+terminal showing sixel graphics draws it at full resolution.
+
+</div>
+<div class="opt" id="media.previews_sixel_disabled">
+<div class="opt-head"><a href="#media.previews_sixel_disabled">previews_sixel_disabled</a><span class="meta">boolean · default <code>false</code></span></div>
+<p>Draws previews with characters even in a
+terminal that shows sixel graphics.
 
 </div>
 <div class="opt" id="media.preview_names_shown">

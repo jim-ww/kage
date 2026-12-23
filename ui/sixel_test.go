@@ -1,0 +1,155 @@
+package ui
+
+import (
+	"image"
+	"strings"
+	"testing"
+
+	"github.com/jim-ww/kage/ui/draw"
+	"github.com/jim-ww/kage/ui/runtime"
+)
+
+// sixelWorld is a chat with Bob's downloaded picture, previews drawn in
+// pixels on 10x20-pixel cells when on.
+func sixelWorld(on bool) func() goldenWorld {
+	return with(chatWorld, bobMsgs(
+		Message{ID: "i1", StoreID: 1, Author: "Bob", SentAt: ts(14, 9, 0), Content: imageURL, Attachments: []string{imageURL}},
+		Message{ID: "i2", StoreID: 2, Author: "alice@example.test", IsMe: true, SentAt: ts(14, 9, 1), Content: "nice photo", ServerAcked: true},
+	), withImage, func(w *goldenWorld) {
+		w.display.SixelPreviews = on
+		w.display.SixelCellWidth, w.display.SixelCellHeight = 10, 20
+	})
+}
+
+// frameImagesOf is the pictures m's next frame draws in pixels.
+func frameImagesOf(d *driver) []runtime.Image {
+	d.settleRender()
+	app := NewApp(d.m)
+	return app.Frame().Images
+}
+
+func startSixel(t *testing.T, on bool) *driver {
+	t.Helper()
+	t.Cleanup(func() { setSixelPreviews(false, 0, 0) })
+	return sixelWorld(on)().start(t, 80, 24)
+}
+
+func TestSixelPreviewPlaced(t *testing.T) {
+	d := startSixel(t, true)
+	imgs := frameImagesOf(d)
+	if len(imgs) != 1 {
+		t.Fatalf("%d pictures, want the preview", len(imgs))
+	}
+	img := imgs[0]
+	g := d.m.Frame()
+	for y := img.Y; y < img.Y+img.Rows; y++ {
+		for x := img.X; x < img.X+img.Cols; x++ {
+			if c := g.At(x, y); c.Text != upperHalfBlock {
+				t.Fatalf("picture at %+v covers %q at (%d,%d)", img, c.Text, x, y)
+			}
+		}
+	}
+	// Above and to the left of it, not the preview.
+	if c := g.At(img.X-1, img.Y); c.Text == upperHalfBlock {
+		t.Errorf("the preview starts left of the picture")
+	}
+	// Decoded at the pixels the widest preview needs on these cells, not
+	// at the half-blocks' resolution.
+	if b := img.Src.Bounds(); max(b.Dx(), b.Dy()) <= img.Cols {
+		t.Errorf("decoded at %v, too small for pixels", b)
+	}
+}
+
+func TestSixelPreviewOff(t *testing.T) {
+	d := startSixel(t, false)
+	if imgs := frameImagesOf(d); len(imgs) != 0 {
+		t.Errorf("sixel off drew %d pictures", len(imgs))
+	}
+	if strings.Contains(d.m.viewportFrame(), "#i") {
+		t.Error("sixel off still marks previews")
+	}
+}
+
+func TestSixelPreviewUnderScreen(t *testing.T) {
+	d := startSixel(t, true)
+	if len(frameImagesOf(d)) != 1 {
+		t.Fatal("no picture to cover")
+	}
+	d.key("ctrl+h") // help: a screen over the messages
+	if imgs := frameImagesOf(d); len(imgs) != 0 {
+		t.Errorf("%d pictures drawn under the help screen", len(imgs))
+	}
+	d.key("esc")
+	if len(frameImagesOf(d)) != 1 {
+		t.Error("the picture didn't come back after the screen closed")
+	}
+}
+
+// TestFrameImagesChecked: a marker counts only with its whole preview in
+// the area it was drawn in and every cell still a half-block.
+func TestFrameImagesChecked(t *testing.T) {
+	t.Cleanup(func() { setSixelPreviews(false, 0, 0) })
+	src := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	id := markerID(t, imageMarker("test:pic", src, 3, 2))
+	grid := func() *draw.Grid {
+		g := draw.NewGrid(10, 6)
+		for y := 1; y < 3; y++ {
+			g.Region().Print(2, y, strings.Repeat(upperHalfBlock, 3), draw.Style{})
+		}
+		return g
+	}
+	area := draw.Rect{X: 0, Y: 0, W: 10, H: 5}
+	if imgs := frameImages(grid(), []imageSpot{{x: 2, y: 1, id: id, area: area}}); len(imgs) != 1 || imgs[0].Cols != 3 || imgs[0].Rows != 2 {
+		t.Errorf("whole preview: %+v", imgs)
+	}
+	if imgs := frameImages(grid(), []imageSpot{{x: 2, y: 1, id: id, area: draw.Rect{W: 10, H: 2}}}); len(imgs) != 0 {
+		t.Errorf("preview cut by its area drawn: %+v", imgs)
+	}
+	covered := grid()
+	covered.Region().Print(3, 2, "x", draw.Style{})
+	if imgs := frameImages(covered, []imageSpot{{x: 2, y: 1, id: id, area: area}}); len(imgs) != 0 {
+		t.Errorf("preview drawn over drawn: %+v", imgs)
+	}
+	if imgs := frameImages(grid(), []imageSpot{{x: 2, y: 1, id: id + 1000, area: area}}); len(imgs) != 0 {
+		t.Errorf("unknown marker drawn: %+v", imgs)
+	}
+	if imgs := frameImages(grid(), []imageSpot{{x: 8, y: 1, id: id, area: area}}); len(imgs) != 0 {
+		t.Errorf("preview past the grid drawn: %+v", imgs)
+	}
+}
+
+// markerID is the id marker marks, as drawing reports it.
+func markerID(t *testing.T, marker string) int {
+	t.Helper()
+	var got []int
+	draw.BlitMarked(draw.NewGrid(1, 1).Region(), marker+"x", func(_, _, id int) { got = append(got, id) })
+	if len(got) != 1 {
+		t.Fatalf("%q reported %v", marker, got)
+	}
+	return got[0]
+}
+
+// TestSixelPreviewUnderMenu: a menu opened on the picture (right-click)
+// hides it while open: whatever pictures are drawn, none has a cell of the
+// menu over it.
+func TestSixelPreviewUnderMenu(t *testing.T) {
+	d := startSixel(t, true)
+	imgs := frameImagesOf(d)
+	if len(imgs) != 1 {
+		t.Fatal("no picture to open a menu on")
+	}
+	img := imgs[0]
+	d.rightClick(img.X+1, img.Y+1)
+	if !d.m.modals.Open() && !strings.Contains(plainText(d.m.View()), "Reply") {
+		t.Fatal("no menu opened")
+	}
+	g := d.m.Frame()
+	menuOver := !allHalfBlocks(g, draw.Rect{X: img.X, Y: img.Y, W: img.Cols, H: img.Rows})
+	after := frameImagesOf(d)
+	if menuOver && len(after) != 0 {
+		t.Errorf("picture drawn with the menu over it: %+v", after)
+	}
+	if !menuOver {
+		t.Logf("menu opened beside the picture: %d drawn", len(after))
+	}
+}

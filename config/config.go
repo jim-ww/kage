@@ -139,9 +139,13 @@ type MediaConfig struct {
 	// MediaPreviewsDisabled stops drawing image and video attachments in
 	// the chat. Only downloaded attachments are ever previewed.
 	MediaPreviewsDisabled bool `toml:"previews_disabled,omitempty"`
-	// MediaPreviewHeight caps a preview's height in rows, which is also its
-	// resolution (two pixels per row).
+	// MediaPreviewHeight caps a preview's height in rows. Drawn with
+	// characters, that's also its resolution (two pixels per row); a
+	// terminal showing sixel graphics draws it at full resolution.
 	MediaPreviewHeight int `toml:"preview_height,omitempty"`
+	// MediaPreviewsSixelDisabled draws previews with characters even in a
+	// terminal that shows sixel graphics.
+	MediaPreviewsSixelDisabled bool `toml:"previews_sixel_disabled,omitempty"`
 	// MediaPreviewNamesShown keeps a previewed attachment's name line
 	// above its picture. Off by default: the picture is the attachment,
 	// and one with no preview yet still shows its name.
