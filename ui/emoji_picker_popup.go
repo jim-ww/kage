@@ -2,6 +2,7 @@ package ui
 
 import (
 	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/event"
 
 	"github.com/jim-ww/kage/ui/emojipicker"
 	"github.com/jim-ww/kage/ui/modal"
@@ -21,7 +22,7 @@ func (b *emojiPickerBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
 		if picked, ok := b.picker.DidConfirm(msg); ok {
 			return nil, modal.Submit(picked)
 		}
-	case tea.MouseMotionMsg:
+	case event.MouseMotion:
 		if i, ok := b.pickedUnderMouse(msg); ok {
 			b.picker.SetPickedHover(i)
 		} else {
@@ -31,7 +32,7 @@ func (b *emojiPickerBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
 			}
 		}
 		return nil, modal.Continue
-	case tea.MouseClickMsg:
+	case event.MouseClick:
 		// Checked before the grid: a picked emoji whose grid cell has
 		// scrolled out of view (query narrowed it away) is still shown in
 		// the "Picked:" row, and clicking it there removes it without
@@ -73,7 +74,7 @@ func (b *emojiPickerBody) Hints() []modal.Hint {
 // pickedUnderMouse is the index into the picker's Selection() the mouse is
 // over, if it's over a picked chip - checked against the "Picked: ..."
 // row's zone marks (see emojipicker.Model.PickedZoneID).
-func (b *emojiPickerBody) pickedUnderMouse(msg tea.MouseMsg) (int, bool) {
+func (b *emojiPickerBody) pickedUnderMouse(msg event.MouseMsg) (int, bool) {
 	if b.zone == nil {
 		return 0, false
 	}
@@ -96,7 +97,7 @@ func (b *emojiPickerBody) pickedUnderMouse(msg tea.MouseMsg) (int, bool) {
 // outside its (slightly mismeasured) hitbox - intermittently, only for the
 // specific glyphs affected. Snapping to the nearest same-row cell turns that
 // into "always picks the intended glyph" instead of "click does nothing".
-func (b *emojiPickerBody) cellUnderMouse(msg tea.MouseMsg) (int, bool) {
+func (b *emojiPickerBody) cellUnderMouse(msg event.MouseMsg) (int, bool) {
 	if b.zone == nil {
 		return 0, false
 	}

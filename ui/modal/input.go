@@ -3,6 +3,7 @@ package modal
 import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/event"
 )
 
 var enterKey = tea.KeyPressMsg{Code: tea.KeyEnter}
@@ -30,7 +31,7 @@ func (in *Input) Update(msg tea.Msg) (tea.Cmd, Outcome) {
 		return nil, Submit(in.Model.Value())
 	}
 	var cmd tea.Cmd
-	in.Model, cmd = in.Model.Update(msg)
+	in.Model, cmd = in.Model.Update(event.ToTea(msg))
 	return cmd, Continue
 }
 
@@ -42,7 +43,7 @@ func (in *Input) Value() string { return in.Model.Value() }
 // UpdateField takes msg as a Form field: enter is the form's.
 func (in *Input) UpdateField(msg tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
-	in.Model, cmd = in.Model.Update(msg)
+	in.Model, cmd = in.Model.Update(event.ToTea(msg))
 	return cmd
 }
 

@@ -1,10 +1,9 @@
 package zone
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 func TestScanStripsMarkersAndRecordsBounds(t *testing.T) {
@@ -50,8 +49,8 @@ func TestDisabledMarksNothing(t *testing.T) {
 
 func TestInBoundsAndPos(t *testing.T) {
 	z := &ZoneInfo{StartX: 2, StartY: 1, EndX: 4, EndY: 1}
-	in := tea.MouseClickMsg{X: 3, Y: 1}
-	if !z.InBounds(in) || z.InBounds(tea.MouseClickMsg{X: 5, Y: 1}) {
+	in := event.MouseClick{X: 3, Y: 1}
+	if !z.InBounds(in) || z.InBounds(event.MouseClick{X: 5, Y: 1}) {
 		t.Fatal("InBounds is wrong at the zone's edge")
 	}
 	if x, y := z.Pos(in); x != 1 || y != 0 {

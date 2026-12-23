@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/jim-ww/kage/ui/event"
 	"strings"
 	"time"
 
@@ -46,7 +47,7 @@ type filePickerBody struct {
 
 func (b *filePickerBody) rowID(i int) string { return fmt.Sprintf("%s-row-%d", b.id, i) }
 
-func (b *filePickerBody) rowAt(msg tea.MouseMsg) int {
+func (b *filePickerBody) rowAt(msg event.MouseMsg) int {
 	if b.zone == nil {
 		return -1
 	}
@@ -77,20 +78,20 @@ func (b *filePickerBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
 			return cmd, modal.Act(filePickerDisabled{})
 		}
 		return cmd, modal.Continue
-	case tea.MouseMotionMsg:
+	case event.MouseMotion:
 		if row := b.rowAt(msg); row >= 0 {
 			b.picker.SelectRow(row)
 		}
 		return nil, modal.Continue
-	case tea.MouseWheelMsg:
+	case event.MouseWheel:
 		key := tea.KeyPressMsg{Code: tea.KeyDown}
-		if msg.Button == tea.MouseWheelUp {
+		if msg.Button == event.MouseWheelUp {
 			key = tea.KeyPressMsg{Code: tea.KeyUp}
 		}
 		return b.picker.Update(key), modal.Continue
-	case tea.MouseClickMsg:
+	case event.MouseClick:
 		return b.click(msg)
-	case tea.MouseMsg:
+	case event.MouseMsg:
 		return nil, modal.Continue
 	}
 	// Directory reads arrive as messages of the picker's own.
@@ -101,8 +102,8 @@ func (b *filePickerBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
 // right away if it's a directory (a click there can never be a final
 // pick), and on a second click within the double-click window otherwise.
 // Opening goes through the same Enter the keyboard uses.
-func (b *filePickerBody) click(msg tea.MouseClickMsg) (tea.Cmd, modal.Outcome) {
-	if msg.Button != tea.MouseLeft || b.zone == nil {
+func (b *filePickerBody) click(msg event.MouseClick) (tea.Cmd, modal.Outcome) {
+	if msg.Button != event.MouseLeft || b.zone == nil {
 		return nil, modal.Continue
 	}
 	switch {

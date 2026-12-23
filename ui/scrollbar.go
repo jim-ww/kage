@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"math"
 	"strings"
 
@@ -138,7 +139,7 @@ func (m Model) scrollbarTrack() (x, y, height int, ok bool) {
 }
 
 // onScrollbar reports whether mouse is on the scrollbar.
-func (m Model) onScrollbar(mouse tea.MouseMsg) bool {
+func (m Model) onScrollbar(mouse event.MouseMsg) bool {
 	x, y, height, ok := m.scrollbarTrack()
 	p := mouse.Mouse()
 	return ok && p.X == x && p.Y >= y && p.Y < y+height
@@ -283,7 +284,7 @@ func (m Model) withChatListScrollbar(body string) string {
 
 // onChatListScrollbar reports whether mouse is on the chat list's
 // scrollbar.
-func (m Model) onChatListScrollbar(mouse tea.MouseMsg) bool {
+func (m Model) onChatListScrollbar(mouse event.MouseMsg) bool {
 	z := m.zone.Get(zoneChatListScrollbar)
 	if z.IsZero() || m.modals.Open() {
 		return false

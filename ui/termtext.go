@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -47,7 +48,7 @@ func termTextInput(msg tea.Msg) tea.Msg {
 	case tea.KeyPressMsg:
 		k.Text = termText(k.Text)
 		return k
-	case tea.PasteMsg:
+	case event.Paste:
 		k.Content = termText(k.Content)
 		return k
 	}

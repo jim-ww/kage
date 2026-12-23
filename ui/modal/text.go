@@ -1,6 +1,7 @@
 package modal
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strconv"
 	"strings"
 
@@ -128,7 +129,7 @@ func (t *Text) move(dir int) {
 
 func (t *Text) lineID(i int) string { return t.id + "-line-" + strconv.Itoa(i) }
 
-func (t *Text) lineAt(msg tea.MouseMsg) int {
+func (t *Text) lineAt(msg event.MouseMsg) int {
 	if t.zone == nil {
 		return -1
 	}
@@ -162,17 +163,17 @@ func (t *Text) Update(msg tea.Msg) (tea.Cmd, Outcome) {
 				return nil, Act(t.Lines[t.selected].Value)
 			}
 		}
-	case tea.MouseWheelMsg:
+	case event.MouseWheel:
 		switch msg.Button {
-		case tea.MouseWheelUp:
+		case event.MouseWheelUp:
 			t.scrollBy(-1)
-		case tea.MouseWheelDown:
+		case event.MouseWheelDown:
 			t.scrollBy(1)
 		}
-	case tea.MouseMotionMsg:
+	case event.MouseMotion:
 		t.hover = t.lineAt(msg)
-	case tea.MouseClickMsg:
-		if i := t.lineAt(msg); i >= 0 && msg.Button == tea.MouseLeft {
+	case event.MouseClick:
+		if i := t.lineAt(msg); i >= 0 && msg.Button == event.MouseLeft {
 			t.selected = i
 			return nil, Act(t.Lines[i].Value)
 		}

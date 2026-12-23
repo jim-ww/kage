@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/jim-ww/kage/ui/event"
 	"strings"
 	"time"
 
@@ -415,8 +416,8 @@ func (m *Model) callBarInput(msg tea.Msg) (tea.Cmd, bool) {
 		if matchesKey(msg, m.keys.CallMenu) {
 			return m.openCallMenu(), true
 		}
-	case tea.MouseClickMsg:
-		if msg.Button != tea.MouseLeft {
+	case event.MouseClick:
+		if msg.Button != event.MouseLeft {
 			return nil, false
 		}
 		for _, b := range m.callBarButtons() {

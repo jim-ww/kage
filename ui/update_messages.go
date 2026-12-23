@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/jim-ww/kage/ui/event"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -288,28 +289,28 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		m.focused = false
 		return m, nil, true
 
-	case tea.MouseClickMsg:
+	case event.MouseClick:
 		if !m.mouseEnabled {
 			return m, nil, true
 		}
 		model, cmd := m.handleMouseClick(msg)
 		return model.(Model), cmd, true
 
-	case tea.MouseWheelMsg:
+	case event.MouseWheel:
 		if !m.mouseEnabled {
 			return m, nil, true
 		}
 		model, cmd := m.handleMouseWheel(msg)
 		return model.(Model), cmd, true
 
-	case tea.MouseMotionMsg:
+	case event.MouseMotion:
 		if !m.mouseEnabled {
 			return m, nil, true
 		}
 		model, cmd := m.handleMouseMotion(msg)
 		return model.(Model), cmd, true
 
-	case tea.MouseReleaseMsg:
+	case event.MouseRelease:
 		if !m.mouseEnabled {
 			return m, nil, true
 		}

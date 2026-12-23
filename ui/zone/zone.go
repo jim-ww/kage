@@ -6,11 +6,10 @@
 package zone
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strconv"
 	"strings"
 	"sync"
-
-	tea "charm.land/bubbletea/v2"
 
 	"github.com/jim-ww/kage/ui/cells"
 )
@@ -26,7 +25,7 @@ type ZoneInfo struct {
 func (z *ZoneInfo) IsZero() bool { return z == nil }
 
 // InBounds reports whether msg's position is inside z.
-func (z *ZoneInfo) InBounds(msg tea.MouseMsg) bool {
+func (z *ZoneInfo) InBounds(msg event.MouseMsg) bool {
 	if z.IsZero() || z.StartX > z.EndX || z.StartY > z.EndY {
 		return false
 	}
@@ -35,7 +34,7 @@ func (z *ZoneInfo) InBounds(msg tea.MouseMsg) bool {
 }
 
 // Pos is msg's position relative to z's top left, or -1, -1 outside it.
-func (z *ZoneInfo) Pos(msg tea.MouseMsg) (x, y int) {
+func (z *ZoneInfo) Pos(msg event.MouseMsg) (x, y int) {
 	if !z.InBounds(msg) {
 		return -1, -1
 	}

@@ -1,6 +1,7 @@
 package datepicker
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strings"
 	"testing"
 	"time"
@@ -107,17 +108,17 @@ func TestMouseHoverAndClick(t *testing.T) {
 	zm.Scan(m.View())
 
 	z := mustZone(t, zm, m.dayZoneID(date(2026, time.June, 3)))
-	m, _ = m.Update(tea.MouseMotionMsg{X: z.StartX, Y: z.StartY})
+	m, _ = m.Update(event.MouseMotion{X: z.StartX, Y: z.StartY})
 	if !m.hover.Equal(date(2026, time.June, 3)) {
 		t.Fatal("hovering 3 June didn't highlight it")
 	}
-	m, cmd := m.Update(tea.MouseClickMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseLeft})
+	m, cmd := m.Update(event.MouseClick{X: z.StartX, Y: z.StartY, Button: event.MouseLeft})
 	if got := picked(t, cmd); !got.Date.Equal(date(2026, time.June, 3)) {
 		t.Fatalf("clicked 3 June, picked %s", got.Date.Format(time.DateOnly))
 	}
 
 	nz := mustZone(t, zm, m.ID+"-next")
-	m, _ = m.Update(tea.MouseClickMsg{X: nz.StartX, Y: nz.StartY, Button: tea.MouseLeft})
+	m, _ = m.Update(event.MouseClick{X: nz.StartX, Y: nz.StartY, Button: event.MouseLeft})
 	if m.Cursor().Month() != time.July {
 		t.Fatalf("› went to %s, want July", m.Cursor().Month())
 	}

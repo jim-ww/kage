@@ -1,6 +1,7 @@
 package modal
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strconv"
 	"strings"
 
@@ -84,7 +85,7 @@ func (t *Tabs) titleID(i int) string { return t.id + "-tab-" + strconv.Itoa(i) }
 // body may mark its whole area with exactly the prefix it's given.
 func (t *Tabs) bodyID(i int) string { return t.id + "-body-" + strconv.Itoa(i) }
 
-func (t *Tabs) titleAt(msg tea.MouseMsg) int {
+func (t *Tabs) titleAt(msg event.MouseMsg) int {
 	if t.zone == nil {
 		return -1
 	}
@@ -105,11 +106,11 @@ func (t *Tabs) Update(msg tea.Msg) (tea.Cmd, Outcome) {
 		if msg.String() == "shift+tab" {
 			return t.Select((t.active + len(t.Tabs) - 1) % len(t.Tabs)), Continue
 		}
-	case tea.MouseClickMsg:
+	case event.MouseClick:
 		if i := t.titleAt(msg); i >= 0 {
 			return t.Select(i), Continue
 		}
-	case tea.MouseMotionMsg:
+	case event.MouseMotion:
 		t.hover = t.titleAt(msg)
 	}
 	cmd, outcome := t.Tabs[t.active].Body.Update(msg)

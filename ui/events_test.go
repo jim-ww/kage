@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -91,38 +92,38 @@ func keyText(s string) tea.KeyPressMsg { return tea.KeyPressMsg{Text: s, Code: r
 // keyCode is a key press of code alone.
 func keyCode(code rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: code} }
 
-func evClick(x, y int) tea.MouseClickMsg {
-	return tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft}
+func evClick(x, y int) event.MouseClick {
+	return event.MouseClick{X: x, Y: y, Button: event.MouseLeft}
 }
 
 // evMousePress is a press reporting no button.
-func evMousePress(x, y int) tea.MouseClickMsg { return tea.MouseClickMsg{X: x, Y: y} }
+func evMousePress(x, y int) event.MouseClick { return event.MouseClick{X: x, Y: y} }
 
-func evRightClick(x, y int) tea.MouseClickMsg {
-	return tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseRight}
+func evRightClick(x, y int) event.MouseClick {
+	return event.MouseClick{X: x, Y: y, Button: event.MouseRight}
 }
 
-func evRelease(x, y int) tea.MouseReleaseMsg {
-	return tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft}
+func evRelease(x, y int) event.MouseRelease {
+	return event.MouseRelease{X: x, Y: y, Button: event.MouseLeft}
 }
 
 // evMotion is the pointer moving with no button held.
-func evMotion(x, y int) tea.MouseMotionMsg { return tea.MouseMotionMsg{X: x, Y: y} }
+func evMotion(x, y int) event.MouseMotion { return event.MouseMotion{X: x, Y: y} }
 
 // evDrag is the pointer moving with the left button held.
-func evDrag(x, y int) tea.MouseMotionMsg {
-	return tea.MouseMotionMsg{X: x, Y: y, Button: tea.MouseLeft}
+func evDrag(x, y int) event.MouseMotion {
+	return event.MouseMotion{X: x, Y: y, Button: event.MouseLeft}
 }
 
-func evWheelUp(x, y int) tea.MouseWheelMsg {
-	return tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelUp}
+func evWheelUp(x, y int) event.MouseWheel {
+	return event.MouseWheel{X: x, Y: y, Button: event.MouseWheelUp}
 }
 
-func evWheelDown(x, y int) tea.MouseWheelMsg {
-	return tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelDown}
+func evWheelDown(x, y int) event.MouseWheel {
+	return event.MouseWheel{X: x, Y: y, Button: event.MouseWheelDown}
 }
 
-func evPaste(s string) tea.PasteMsg { return tea.PasteMsg{Content: s} }
+func evPaste(s string) event.Paste { return event.Paste{Content: s} }
 
 func evResize(w, h int) tea.WindowSizeMsg { return tea.WindowSizeMsg{Width: w, Height: h} }
 

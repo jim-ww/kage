@@ -1,6 +1,7 @@
 package modal
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strconv"
 	"strings"
 
@@ -109,7 +110,7 @@ func (m *Menu) show(i int) {
 
 func (m *Menu) itemID(i int) string { return m.id + "-item-" + strconv.Itoa(i) }
 
-func (m *Menu) itemAt(msg tea.MouseMsg) int {
+func (m *Menu) itemAt(msg event.MouseMsg) int {
 	if m.zone == nil {
 		return -1
 	}
@@ -168,18 +169,18 @@ func (m *Menu) Update(msg tea.Msg) (tea.Cmd, Outcome) {
 			return nil, Continue
 		}
 		m.show(m.cursor)
-	case tea.MouseMotionMsg:
+	case event.MouseMotion:
 		m.hover = m.itemAt(msg)
-	case tea.MouseClickMsg:
-		if i := m.itemAt(msg); i >= 0 && msg.Button == tea.MouseLeft {
+	case event.MouseClick:
+		if i := m.itemAt(msg); i >= 0 && msg.Button == event.MouseLeft {
 			m.cursor = i
 			return nil, m.pick(i)
 		}
-	case tea.MouseWheelMsg:
+	case event.MouseWheel:
 		switch msg.Button {
-		case tea.MouseWheelUp:
+		case event.MouseWheelUp:
 			m.scroll = max(0, m.scroll-1)
-		case tea.MouseWheelDown:
+		case event.MouseWheelDown:
 			m.scroll = max(0, min(m.scroll+1, len(m.Items)-m.visible()))
 		}
 	}

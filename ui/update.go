@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -159,7 +160,7 @@ func splitQuotedTokens(s string) []string {
 // receive with nobody actually at the keyboard — see Model.idle.
 func isActivityMsg(msg tea.Msg) bool {
 	switch msg.(type) {
-	case tea.KeyMsg, tea.MouseClickMsg, tea.MouseWheelMsg, tea.MouseMotionMsg, tea.MouseReleaseMsg, tea.FocusMsg:
+	case tea.KeyMsg, event.MouseClick, event.MouseWheel, event.MouseMotion, event.MouseRelease, tea.FocusMsg:
 		return true
 	default:
 		return false
@@ -179,6 +180,8 @@ func normalizeKey(msg tea.Msg) tea.Msg {
 
 // Update implements tea.Model.
 func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
+	// Mouse and paste in the UI's own types from here on.
+	msg = event.FromTea(msg)
 	defer logSlowFrame("update", msg, time.Now())
 	// Captured before the idle bookkeeping below, which mutates m.idle. The
 	// state reported to the daemon is focused && !idle, so reading "old"
@@ -207,7 +210,7 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 		// switching panes or sessions, a terminal that only reports the
 		// blur), which left messages counted unread mid-conversation.
 		switch msg.(type) {
-		case tea.KeyMsg, tea.MouseClickMsg:
+		case tea.KeyMsg, event.MouseClick:
 			m.focused = true
 		}
 		m.lastActivity = time.Now()
@@ -295,7 +298,7 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 	// file's absolute path(s) as text. Treat a paste that resolves entirely
 	// to existing files, rather than typed/pasted prose, as a drop and stage
 	// them as pending attachments of the open chat, wherever focus is.
-	if pasteMsg, ok := msg.(tea.PasteMsg); ok && m.currentChatIndex() >= 0 &&
+	if pasteMsg, ok := msg.(event.Paste); ok && m.currentChatIndex() >= 0 &&
 		!(m.selectedView == viewChats && m.chats.FilterState() == list.Filtering) {
 		if paths, ok := droppedFilePaths(pasteMsg.Content); ok {
 			for _, path := range paths {
@@ -324,14 +327,14 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 				listMsg = p
 			}
 		}
-		*m.chats, cmd = m.chats.Update(listMsg)
+		*m.chats, cmd = m.chats.Update(event.ToTea(listMsg))
 		cmds = append(cmds, cmd)
 		if m.chats.Index() != prev {
 			m.chatSwitchGen++
 			cmds = append(cmds, chatSwitchTimer(m.chatSwitchGen))
 		}
 	case viewChat:
-		if pasteMsg, ok := msg.(tea.PasteMsg); ok {
+		if pasteMsg, ok := msg.(event.Paste); ok {
 			// A long paste (log dump, code, config) or a binary one (e.g.
 			// an image copied in a browser landing here as raw bytes) is
 			// unreadable and unwieldy inline — stage it as an attachment
@@ -358,7 +361,7 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 			}
 		}
 		if !completed {
-			*m.input, cmd = m.input.Update(termTextInput(msg))
+			*m.input, cmd = m.input.Update(event.ToTea(termTextInput(msg)))
 			cmds = append(cmds, cmd)
 		}
 		if wasMultiline && isDownKey && m.composeValue() == oldValue &&

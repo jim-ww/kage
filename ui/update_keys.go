@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strings"
 	"time"
 	"unicode"
@@ -20,7 +21,7 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	// global bindings like ChatOpen first and never reach the list.
 	if m.selectedView == viewChats && m.chats.FilterState() == list.Filtering {
 		var cmd tea.Cmd
-		*m.chats, cmd = m.chats.Update(msg)
+		*m.chats, cmd = m.chats.Update(event.ToTea(msg))
 		return m, cmd, true
 	}
 

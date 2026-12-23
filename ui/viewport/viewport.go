@@ -4,6 +4,7 @@
 package viewport
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -71,11 +72,11 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		case "pgdown":
 			m.SetYOffset(m.yOffset + m.height)
 		}
-	case tea.MouseWheelMsg:
+	case event.MouseWheel:
 		switch msg.Button {
-		case tea.MouseWheelUp:
+		case event.MouseWheelUp:
 			m.SetYOffset(m.yOffset - wheelDelta)
-		case tea.MouseWheelDown:
+		case event.MouseWheelDown:
 			m.SetYOffset(m.yOffset + wheelDelta)
 		}
 	}

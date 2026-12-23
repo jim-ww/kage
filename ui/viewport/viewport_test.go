@@ -1,6 +1,7 @@
 package viewport
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strings"
 	"testing"
 
@@ -68,11 +69,11 @@ func TestUpdatePagesAndWheels(t *testing.T) {
 	if m.YOffset() != 3 {
 		t.Fatalf("pgdown: YOffset = %d, want 3", m.YOffset())
 	}
-	m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	m.Update(event.MouseWheel{Button: event.MouseWheelDown})
 	if m.YOffset() != 3+wheelDelta {
 		t.Fatalf("wheel down: YOffset = %d, want %d", m.YOffset(), 3+wheelDelta)
 	}
-	m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	m.Update(event.MouseWheel{Button: event.MouseWheelUp})
 	m.Update(tea.KeyPressMsg{Code: tea.KeyPgUp})
 	if m.YOffset() != 0 {
 		t.Fatalf("wheel up, pgup: YOffset = %d, want 0", m.YOffset())

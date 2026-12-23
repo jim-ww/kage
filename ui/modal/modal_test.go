@@ -1,6 +1,7 @@
 package modal
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strconv"
 	"strings"
 	"testing"
@@ -48,8 +49,8 @@ func draw(t *testing.T, s *Stack[*host], zm *zone.Manager, zoneID string) *zone.
 	return z
 }
 
-func click(z *zone.ZoneInfo) tea.MouseClickMsg {
-	return tea.MouseClickMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseLeft}
+func click(z *zone.ZoneInfo) event.MouseClick {
+	return event.MouseClick{X: z.StartX, Y: z.StartY, Button: event.MouseLeft}
 }
 
 func typeText(s *Stack[*host], h *host, text string) {
@@ -84,7 +85,7 @@ func TestInputMouseOnly(t *testing.T) {
 	s.Update(h, click(draw(t, s, zm, s.hintID(len(hints)-1))))
 	open(s, "Rename", NewInput("", ""))
 	draw(t, s, zm, s.frameID())
-	s.Update(h, tea.MouseClickMsg{X: 0, Y: 0, Button: tea.MouseLeft})
+	s.Update(h, event.MouseClick{X: 0, Y: 0, Button: event.MouseLeft})
 	if s.Open() || h.canceled != 2 {
 		t.Fatalf("esc's hint and a click outside: canceled %d times, want 2", h.canceled)
 	}
@@ -201,7 +202,7 @@ func TestOtherMessagesReachTheProgram(t *testing.T) {
 	if _, consumed := s.Update(h, incoming{}); consumed {
 		t.Fatal("a non-input message was swallowed by the modal")
 	}
-	if _, consumed := s.Update(h, tea.PasteMsg{Content: "x"}); !consumed {
+	if _, consumed := s.Update(h, event.Paste{Content: "x"}); !consumed {
 		t.Fatal("a paste leaked past the modal")
 	}
 }

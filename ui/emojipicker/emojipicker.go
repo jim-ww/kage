@@ -5,6 +5,7 @@ package emojipicker
 
 import (
 	"fmt"
+	"github.com/jim-ww/kage/ui/event"
 	"slices"
 	"sort"
 	"strconv"
@@ -246,7 +247,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	oldQuery := m.query.Value()
 	var cmd tea.Cmd
-	m.query, cmd = m.query.Update(msg)
+	m.query, cmd = m.query.Update(event.ToTea(msg))
 	if m.query.Value() != oldQuery {
 		m.cursor = 0
 		m.refresh()

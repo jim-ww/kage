@@ -18,6 +18,7 @@
 package modal
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strconv"
 	"strings"
 
@@ -285,8 +286,8 @@ func (s *Stack[H]) Update(h H, msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		return s.key(h, top, msg), true
-	case tea.MouseClickMsg:
-		if msg.Button != tea.MouseLeft {
+	case event.MouseClick:
+		if msg.Button != event.MouseLeft {
 			return nil, true
 		}
 		if i := s.hintAt(msg); i >= 0 {
@@ -301,20 +302,20 @@ func (s *Stack[H]) Update(h H, msg tea.Msg) (tea.Cmd, bool) {
 			}
 		}
 		return s.body(h, top, msg), true
-	case tea.MouseMotionMsg:
+	case event.MouseMotion:
 		s.hoverHint = s.hintAt(msg)
 		return s.body(h, top, msg), true
-	case tea.MouseWheelMsg:
+	case event.MouseWheel:
 		if s.overflows(top) {
-			if msg.Button == tea.MouseWheelUp {
+			if msg.Button == event.MouseWheelUp {
 				s.scrollBy(top, -1)
-			} else if msg.Button == tea.MouseWheelDown {
+			} else if msg.Button == event.MouseWheelDown {
 				s.scrollBy(top, 1)
 			}
 			return nil, true
 		}
 		return s.body(h, top, msg), true
-	case tea.MouseMsg, tea.PasteMsg:
+	case event.MouseMsg, event.Paste:
 		return s.body(h, top, msg), true
 	}
 	cmd, outcome := top.Body.Update(msg)
@@ -471,7 +472,7 @@ func (s *Stack[H]) hints(m *Modal[H]) (hints []Hint, kept int) {
 	return append(hints, KeyHint(escKey, "close")), kept
 }
 
-func (s *Stack[H]) hintAt(msg tea.MouseMsg) int {
+func (s *Stack[H]) hintAt(msg event.MouseMsg) int {
 	if s.Zone == nil || s.Top() == nil {
 		return -1
 	}

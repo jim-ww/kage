@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/jim-ww/kage/ui/event"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -59,7 +60,7 @@ type desktopVolumeBody struct {
 
 func (b *desktopVolumeBody) cellID(i int) string { return fmt.Sprintf("%s-cell-%d", b.id, i) }
 
-func (b *desktopVolumeBody) cellAt(msg tea.MouseMsg) int {
+func (b *desktopVolumeBody) cellAt(msg event.MouseMsg) int {
 	if b.zone == nil {
 		return -1
 	}
@@ -86,17 +87,17 @@ func (b *desktopVolumeBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
 		case msg.String() == "space" || matchesLetter(msg, callKeyDesktop):
 			return nil, modal.Act(desktopAudioToggled{})
 		}
-	case tea.MouseClickMsg:
-		if i := b.cellAt(msg); i >= 0 && msg.Button == tea.MouseLeft {
+	case event.MouseClick:
+		if i := b.cellAt(msg); i >= 0 && msg.Button == event.MouseLeft {
 			return nil, modal.Act(desktopVolumeSet((i + 1) * desktopVolumeStep))
 		}
-	case tea.MouseMotionMsg:
+	case event.MouseMotion:
 		b.hover = b.cellAt(msg)
-	case tea.MouseWheelMsg:
+	case event.MouseWheel:
 		switch msg.Button {
-		case tea.MouseWheelUp, tea.MouseWheelRight:
+		case event.MouseWheelUp, event.MouseWheelRight:
 			return b.step(1)
-		case tea.MouseWheelDown, tea.MouseWheelLeft:
+		case event.MouseWheelDown, event.MouseWheelLeft:
 			return b.step(-1)
 		}
 	}

@@ -328,6 +328,14 @@ Each item is its own commit, with traces and goldens green.
 2. **Own mouse and paste event types.** `ui.MouseEvent{X, Y, Button,
    Action(press/release/motion/wheel), Mod}` and `ui.PasteEvent`, converted
    at the entry point. All handlers switch on these.
+   - *As built:* `ui/event` (a leaf package, as the widget packages need
+     it) mirrors tea's shapes instead of one event with an action field, so
+     the switch was renames: `event.MouseClick`, `MouseRelease`,
+     `MouseMotion`, `MouseWheel`, the `event.MouseMsg` interface, buttons,
+     and `event.Paste`. `Model.Update` converts on entry (`event.FromTea`);
+     the five places a message reaches a Bubbles widget (compose box, list,
+     its filter, modal inputs, emoji query) convert back with `event.ToTea`
+     until phase 4.
 3. **`ui.Msg`/`ui.Cmd`/`Batch`/`Tick`/`Quit`/`Exec`.** These are type
    aliases at first (`type Cmd = tea.Cmd`) so the change is a rename; the
    Daemon interface, `ipc_client.go` and `ipc_events.go` use them. Later

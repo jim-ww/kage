@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/jim-ww/kage/ui/event"
 	"strconv"
 	"strings"
 	"time"
@@ -75,7 +76,7 @@ func messageIndexFromZone(id string) (int, bool) {
 // messageIndexAtMouse maps a mouse position to a message by the viewport's
 // offset and m.msgOffsets, not bubblezone's message zones: a zone whose end
 // marker is scrolled out of view keeps stale bounds.
-func (m Model) messageIndexAtMouse(mouse tea.MouseMsg) (int, bool) {
+func (m Model) messageIndexAtMouse(mouse event.MouseMsg) (int, bool) {
 	if len(m.msgOffsets) == 0 {
 		return 0, false
 	}
@@ -112,7 +113,7 @@ func chatIndexFromZone(id string) (int, bool) {
 // zoneRowContains reports whether mouse is within z's rows and [0, maxX).
 // z.EndX can't be trusted: the sidebar's lipgloss border miscounts zone
 // markers and cuts the row's zone short.
-func zoneRowContains(z *zone.ZoneInfo, mouse tea.MouseMsg, maxX int) bool {
+func zoneRowContains(z *zone.ZoneInfo, mouse event.MouseMsg, maxX int) bool {
 	if z.IsZero() {
 		return false
 	}
@@ -211,7 +212,7 @@ func (m Model) isReactKeyHovered(i int) bool {
 
 // handleMouseMotion updates what's hovered. In a chat, hovering a message
 // selects it, as the chat list cursor follows the mouse.
-func (m Model) handleMouseMotion(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
+func (m Model) handleMouseMotion(msg event.MouseMotion) (tea.Model, tea.Cmd) {
 	if m.resizingSidebar {
 		if z := m.zone.Get(zonePaneSidebar); !z.IsZero() {
 			m.sidebarWidthOverride = msg.Mouse().X - z.StartX
@@ -372,7 +373,7 @@ func (m Model) motionState() motionFrameState {
 
 // zoneUnderMouse is the most specific zone under mouse, "" for none, in
 // handleLeftClick's order; only the context menu's while one is open.
-func (m Model) zoneUnderMouse(mouse tea.MouseMsg) string {
+func (m Model) zoneUnderMouse(mouse event.MouseMsg) string {
 	// The call bar's own buttons take priority the same way zoneSendButton
 	// etc. do — it's a fixed status-bar area, so it should win over anything
 	// happening to render underneath it.
@@ -431,8 +432,8 @@ func (m Model) zoneUnderMouse(mouse tea.MouseMsg) string {
 // handleMouseClick routes a click to the context menu (if one is open), or
 // otherwise dispatches by button: left click acts directly, right click
 // opens a context menu of actions for whatever was clicked.
-func (m Model) handleMouseClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
-	if msg.Mouse().Button == tea.MouseLeft {
+func (m Model) handleMouseClick(msg event.MouseClick) (tea.Model, tea.Cmd) {
+	if msg.Mouse().Button == event.MouseLeft {
 		// The border is one column; the blank one right of it grabs it too.
 		if z := m.zone.Get(zonePaneSidebar); !z.IsZero() && (msg.Mouse().X == z.EndX || msg.Mouse().X == z.EndX+1) &&
 			msg.Mouse().Y >= z.StartY && msg.Mouse().Y <= z.EndY {
@@ -454,9 +455,9 @@ func (m Model) handleMouseClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	}
 
 	switch msg.Mouse().Button {
-	case tea.MouseLeft:
+	case event.MouseLeft:
 		return m.handleLeftClick(msg)
-	case tea.MouseRight:
+	case event.MouseRight:
 		return m.handleRightClick(msg)
 	}
 	return m, nil
@@ -464,7 +465,7 @@ func (m Model) handleMouseClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 
 // onInputBorder reports whether mouse grabs the input box's one-row top
 // border: on it, or on the row above it when nothing clickable is there.
-func (m Model) onInputBorder(mouse tea.MouseMsg) bool {
+func (m Model) onInputBorder(mouse event.MouseMsg) bool {
 	z := m.zone.Get(zonePaneInput)
 	p := mouse.Mouse()
 	if z.IsZero() || p.X < z.StartX || p.X > z.EndX {
@@ -515,7 +516,7 @@ func (m *Model) loadPastScrolledEdge() tea.Cmd {
 }
 
 // handleMouseRelease ends a border or scrollbar drag, saving the size.
-func (m Model) handleMouseRelease(msg tea.MouseReleaseMsg) (tea.Model, tea.Cmd) {
+func (m Model) handleMouseRelease(msg event.MouseRelease) (tea.Model, tea.Cmd) {
 	switch {
 	case m.scrollDrag != nil:
 		return m, m.endScrollDrag()
@@ -536,7 +537,7 @@ func (m Model) handleMouseRelease(msg tea.MouseReleaseMsg) (tea.Model, tea.Cmd) 
 }
 
 // handleLeftClick acts on the zone clicked, falling back to its pane.
-func (m Model) handleLeftClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
+func (m Model) handleLeftClick(msg event.MouseClick) (tea.Model, tea.Cmd) {
 	for _, b := range m.callBarButtons() {
 		if m.zone.Get(b.zone).InBounds(msg) {
 			return m, b.run(&m)
@@ -731,7 +732,7 @@ func (m Model) handleLeftClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 // positionInputCursorAt moves the compose cursor to the clicked character.
 // The textarea can't place it at a screen position, so it walks there: down
 // from the top to the wrapped line, then right by the click's column.
-func (m *Model) positionInputCursorAt(msg tea.MouseClickMsg, z *zone.ZoneInfo) {
+func (m *Model) positionInputCursorAt(msg event.MouseClick, z *zone.ZoneInfo) {
 	mouse := msg.Mouse()
 	clickRow := mouse.Y - z.StartY
 	clickCol := mouse.X - z.StartX
@@ -757,7 +758,7 @@ func (m *Model) positionInputCursorAt(msg tea.MouseClickMsg, z *zone.ZoneInfo) {
 
 // handleRightClick selects what was clicked, as a left-click would, and
 // opens its menu, whose actions act on the selection.
-func (m Model) handleRightClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
+func (m Model) handleRightClick(msg event.MouseClick) (tea.Model, tea.Cmd) {
 	for i := range m.accounts {
 		if m.zone.Get(zoneAccountRow(i)).InBounds(msg) {
 			m.setSelectedView(viewAccounts)
@@ -810,14 +811,14 @@ func (m *Model) selectChatItem(i int) {
 // handleMouseWheel scrolls whichever pane the wheel event landed over: the
 // chat list in the sidebar, or the message viewport. Swallowed entirely
 // while a context menu is open, so it can't scroll what's underneath it.
-func (m Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
+func (m Model) handleMouseWheel(msg event.MouseWheel) (tea.Model, tea.Cmd) {
 	mouse := msg.Mouse()
 
 	if m.zone.Get(zonePaneSidebar).InBounds(msg) {
 		switch mouse.Button {
-		case tea.MouseWheelUp:
+		case event.MouseWheelUp:
 			m.chats.CursorUp()
-		case tea.MouseWheelDown:
+		case event.MouseWheelDown:
 			m.chats.CursorDown()
 		default:
 			return m, nil
@@ -836,9 +837,9 @@ func (m Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
 		// The textarea only scrolls by moving its cursor.
 		for range inputWheelScrollLines {
 			switch mouse.Button {
-			case tea.MouseWheelUp:
+			case event.MouseWheelUp:
 				m.input.CursorUp()
-			case tea.MouseWheelDown:
+			case event.MouseWheelDown:
 				m.input.CursorDown()
 			}
 		}

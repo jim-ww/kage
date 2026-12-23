@@ -8,6 +8,7 @@
 package datepicker
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strconv"
 	"strings"
 	"time"
@@ -187,7 +188,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 			m.picked = cmd != nil
 			return m, cmd
 		}
-	case tea.MouseMotionMsg:
+	case event.MouseMotion:
 		m.hover, m.hoverNav = time.Time{}, 0
 		if m.Zone == nil {
 			break
@@ -197,8 +198,8 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		} else {
 			m.hoverNav = m.navAt(msg)
 		}
-	case tea.MouseClickMsg:
-		if m.Zone == nil || msg.Button != tea.MouseLeft {
+	case event.MouseClick:
+		if m.Zone == nil || msg.Button != event.MouseLeft {
 			break
 		}
 		if day, ok := m.dayAt(msg); ok {
@@ -209,14 +210,14 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		if dir := m.navAt(msg); dir != 0 {
 			m.SetCursor(addMonths(m.cursor, dir))
 		}
-	case tea.MouseWheelMsg:
+	case event.MouseWheel:
 		if m.Zone == nil || !m.Zone.Get(m.ID).InBounds(msg) {
 			break
 		}
 		switch msg.Button {
-		case tea.MouseWheelUp:
+		case event.MouseWheelUp:
 			m.SetCursor(addMonths(m.cursor, -1))
-		case tea.MouseWheelDown:
+		case event.MouseWheelDown:
 			m.SetCursor(addMonths(m.cursor, 1))
 		}
 	}
@@ -232,7 +233,7 @@ func (m Model) pick(day time.Time) tea.Cmd {
 }
 
 // dayAt is the enabled day of the shown month under the pointer, if any.
-func (m Model) dayAt(msg tea.MouseMsg) (time.Time, bool) {
+func (m Model) dayAt(msg event.MouseMsg) (time.Time, bool) {
 	first := firstOfMonth(m.cursor)
 	for d := first; d.Month() == first.Month(); d = d.AddDate(0, 0, 1) {
 		if m.enabled(d) && m.Zone.Get(m.dayZoneID(d)).InBounds(msg) {
@@ -243,7 +244,7 @@ func (m Model) dayAt(msg tea.MouseMsg) (time.Time, bool) {
 }
 
 // navAt is -1 or +1 when ‹ or › is under the pointer, else 0.
-func (m Model) navAt(msg tea.MouseMsg) int {
+func (m Model) navAt(msg event.MouseMsg) int {
 	switch {
 	case m.Zone.Get(m.ID + "-prev").InBounds(msg):
 		return -1

@@ -1,6 +1,7 @@
 package modal
 
 import (
+	"github.com/jim-ww/kage/ui/event"
 	"strconv"
 	"strings"
 
@@ -133,7 +134,7 @@ func (f *Form) Update(msg tea.Msg) (tea.Cmd, Outcome) {
 		case "enter":
 			return nil, Act(f.Values())
 		}
-	case tea.MouseClickMsg:
+	case event.MouseClick:
 		if f.zone != nil {
 			for i := range f.Fields {
 				if !f.hidden[i] && f.zone.Get(f.fieldID(i)).InBounds(msg) {
@@ -146,7 +147,7 @@ func (f *Form) Update(msg tea.Msg) (tea.Cmd, Outcome) {
 			}
 		}
 		return nil, Continue
-	case tea.MouseMsg:
+	case event.MouseMsg:
 		return nil, Continue
 	}
 	return f.Fields[f.focus].UpdateField(msg), Continue
