@@ -1,8 +1,11 @@
 package modal
 
 import (
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/runtime"
@@ -89,4 +92,35 @@ func keyPress(s string) tea.KeyPressMsg {
 		return tea.KeyPressMsg{Code: r[0], Text: s}
 	}
 	return tea.KeyPressMsg{Text: s}
+}
+
+// lines is Detail as View lays it out, wrapped to the width (tabs as four
+// spaces, as lipgloss renders them), for drawing. ok is false for a styled
+// Detail, which is laid out from View.
+func (c *Confirm) lines() (lines []string, ok bool) {
+	if strings.Contains(c.Detail, "\x1b") {
+		return nil, false
+	}
+	if c.width <= 0 {
+		if c.Detail == "" {
+			return nil, true
+		}
+		return strings.Split(c.Detail, "\n"), true
+	}
+	return strings.Split(draw.Wrap(strings.ReplaceAll(c.Detail, "\t", "    "), c.width), "\n"), true
+}
+
+// confirmDrawer is a Confirm with a plain Detail, drawn into cells.
+type confirmDrawer struct {
+	*Confirm
+	lines []string
+}
+
+func (c confirmDrawer) Rows() int { return len(c.lines) }
+
+func (c confirmDrawer) Draw(r draw.Region, first int) {
+	_, h := r.Size()
+	for row := 0; row < h && first+row < len(c.lines); row++ {
+		r.Print(0, row, c.lines[first+row], draw.Style{})
+	}
 }

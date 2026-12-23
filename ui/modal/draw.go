@@ -22,6 +22,10 @@ func drawerOf(body Component) Drawer {
 		return menuDrawer{b}
 	case *Text:
 		return textDrawer{b}
+	case *Confirm:
+		if lines, ok := b.lines(); ok {
+			return confirmDrawer{b, lines}
+		}
 	case Drawer:
 		return b
 	}
