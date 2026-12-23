@@ -3,6 +3,7 @@
 //
 //	helper seed                 roster alice <-> bob and carol, both ways
 //	helper send FROM TO BODY    log FROM in, send BODY to TO, log out
+//	helper sendfile FROM TO URL the same, URL marked as a file (XEP-0066)
 //	helper find TEXT            where TEXT shows in the capture on stdin, as "X Y"
 //	helper same W H A B         exit 0 if captures A and B look the same
 //
@@ -51,16 +52,21 @@ func run(args []string) error {
 		return same(args[1:])
 	case "seed":
 		return seed(ctx)
-	case "send":
+	case "send", "sendfile":
 		if len(args) != 4 {
-			return fmt.Errorf("usage: helper send FROM TO BODY")
+			return fmt.Errorf("usage: helper send|sendfile FROM TO BODY")
 		}
 		c, err := login(ctx, args[1])
 		if err != nil {
 			return err
 		}
 		defer c.Close()
-		if _, err := c.Send(ctx, args[2]+"@localhost", args[3], xmpp.SendOptions{}); err != nil {
+		var opts xmpp.SendOptions
+		if args[0] == "sendfile" {
+			// The body is a file's URL, marked as such (XEP-0066).
+			opts.OOBURLs = []string{args[3]}
+		}
+		if _, err := c.Send(ctx, args[2]+"@localhost", args[3], opts); err != nil {
 			return err
 		}
 		// Let the server take it before the stream closes.

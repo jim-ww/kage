@@ -23,6 +23,7 @@
 #   resize W H
 #   focus in|out
 #   incoming FROM BODY     FROM (bob, carol) sends BODY to alice
+#   incoming-file FROM URL FROM sends the file at URL to alice
 #   wait-for TEXT          until TEXT is on screen
 #   sleep MS
 #   capture NAME           settle, then save NAME.ansi, NAME.cursor, NAME.size
@@ -269,6 +270,9 @@ do_line() {
 	incoming)
 		local from="${rest%% *}" body="${rest#* }"
 		"$helper" send "$from" alice "$body" ;;
+	incoming-file)
+		local from="${rest%% *}" url="${rest#* }"
+		"$helper" sendfile "$from" alice "$url" ;;
 	wait-for) wait_for "$rest" ;;
 	mask) printf '%s\n' "$rest" >>"$out/masks" ;;
 	sleep) sleep "$(awk "BEGIN{print $rest/1000}")" ;;
