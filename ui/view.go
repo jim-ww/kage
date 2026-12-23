@@ -129,7 +129,17 @@ func (m Model) drawFrame() *draw.Grid {
 	}
 	if cw := m.chatAreaWidth(); cw > 0 {
 		m.drawChatStatus(screen.Sub(draw.Rect{X: sw, W: cw, H: 1}))
-		if !m.modals.Open() {
+		if m.modals.Open() {
+			// At the left edge, unstyled text starts in the root's colour,
+			// as every line of the frame string did; past the sidebar,
+			// its last reset has dropped it.
+			var base draw.Style
+			if sw == 0 {
+				base = fg(colors.themFg)
+			}
+			rows := strings.Count(m.modals.View(), "\n") + 1
+			m.modals.Draw(screen.Sub(draw.Rect{X: sw, Y: chatStatusHeight, W: cw, H: rows}), base)
+		} else {
 			rows := strings.Count(m.viewportFrame(), "\n") + 1
 			m.drawViewport(screen.Sub(draw.Rect{X: sw, Y: chatStatusHeight, W: cw, H: rows}))
 		}
@@ -286,7 +296,8 @@ func (m Model) renderChatArea(colors uiColors) string {
 	var viewportArea string
 	switch {
 	case m.modals.Open():
-		viewportArea = m.modals.View()
+		// Drawn later (modals.Draw), into a block the size its string took.
+		viewportArea = blankBlock(m.modals.View())
 	default:
 		// Drawn later (drawViewport), into its rows left blank here.
 		frame := m.viewportFrame()
@@ -348,6 +359,12 @@ func (m Model) drawCallBar(r draw.Region) {
 		}
 		x += w
 	}
+}
+
+// blankBlock is spaces in the shape of rendered s: as many lines, as wide.
+func blankBlock(s string) string {
+	line := strings.Repeat(" ", cells.BlockWidth(s))
+	return strings.TrimSuffix(strings.Repeat(line+"\n", strings.Count(s, "\n")+1), "\n")
 }
 
 // viewportFrame is the messages' visible lines, framed to the message

@@ -146,3 +146,27 @@ func (s Style) Background(c Color) Style { s.Bg = c; return s }
 
 // With is s with attributes a added.
 func (s Style) With(a Attr) Style { s.Attrs |= a; return s }
+
+// FromLipgloss is a lipgloss style's colours and attributes as a Style,
+// for drawing with styles still defined as lipgloss ones.
+func FromLipgloss(st lipgloss.Style) Style {
+	out := Style{Fg: FromColor(st.GetForeground()), Bg: FromColor(st.GetBackground())}
+	flags := []struct {
+		on bool
+		a  Attr
+	}{{st.GetBold(), Bold}, {st.GetFaint(), Faint}, {st.GetItalic(), Italic}, {st.GetBlink(), Blink},
+		{st.GetReverse(), Reverse}, {st.GetStrikethrough(), Strike}}
+	for _, f := range flags {
+		if f.on {
+			out.Attrs |= f.a
+		}
+	}
+	if st.GetUnderline() {
+		out.Underline = Underline(st.GetUnderlineStyle())
+		if out.Underline == UnderlineNone {
+			out.Underline = UnderlineSingle
+		}
+		out.UL = FromColor(st.GetUnderlineColor())
+	}
+	return out
+}

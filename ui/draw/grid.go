@@ -208,6 +208,9 @@ func writeStyleChange(sb *strings.Builder, from, to Style) {
 	sb.WriteString(sgr(to))
 }
 
+// SGR is the full SGR sequence for st, from a reset.
+func SGR(st Style) string { return sgr(st) }
+
 // sgr is the full SGR sequence for st, from a reset.
 func sgr(st Style) string {
 	params := []string{"0"}

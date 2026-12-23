@@ -47,8 +47,8 @@ func TestToggleAndChoiceBothWays(t *testing.T) {
 	}
 
 	// Clicks flip and cycle.
-	s.Update(h, click(draw(t, s, zm, form.fieldID(1))))
-	s.Update(h, click(draw(t, s, zm, form.fieldID(2))))
+	s.Update(h, click(renderZones(t, s, zm, form.fieldID(1))))
+	s.Update(h, click(renderZones(t, s, zm, form.fieldID(2))))
 	if toggle.On || choice.Value() != "anyone" || form.Focused() != 2 {
 		t.Errorf("after clicks: toggle %v, choice %q, focus %d", toggle.On, choice.Value(), form.Focused())
 	}

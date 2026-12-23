@@ -38,9 +38,9 @@ func open(s *Stack[*host], title string, body Component) {
 	})
 }
 
-// draw renders the stack's view through the zone manager and waits for
+// renderZones renders the stack's view through the zone manager and waits for
 // zone to be recorded (bubblezone records asynchronously).
-func draw(t *testing.T, s *Stack[*host], zm *zone.Manager, zoneID string) *zone.ZoneInfo {
+func renderZones(t *testing.T, s *Stack[*host], zm *zone.Manager, zoneID string) *zone.ZoneInfo {
 	t.Helper()
 	zm.Scan(s.View())
 	z := zm.Get(zoneID)
@@ -76,16 +76,16 @@ func TestInputMouseOnly(t *testing.T) {
 	h := &host{}
 	open(s, "Rename", NewInput("bob", ""))
 	// The hint row's "enter ok" is a button doing what enter does.
-	s.Update(h, click(draw(t, s, zm, s.hintID(0))))
+	s.Update(h, click(renderZones(t, s, zm, s.hintID(0))))
 	if s.Open() || len(h.submitted) != 1 || h.submitted[0] != "bob" {
 		t.Fatalf("clicking enter's hint: submitted=%v", h.submitted)
 	}
 	// So is esc's, and clicking outside closes too.
 	open(s, "Rename", NewInput("", ""))
 	hints, _ := s.hints(s.Top())
-	s.Update(h, click(draw(t, s, zm, s.hintID(len(hints)-1))))
+	s.Update(h, click(renderZones(t, s, zm, s.hintID(len(hints)-1))))
 	open(s, "Rename", NewInput("", ""))
-	draw(t, s, zm, s.frameID())
+	renderZones(t, s, zm, s.frameID())
 	s.Update(h, event.MouseClick{X: 0, Y: 0, Button: event.MouseLeft})
 	if s.Open() || h.canceled != 2 {
 		t.Fatalf("esc's hint and a click outside: canceled %d times, want 2", h.canceled)
@@ -100,9 +100,9 @@ func TestConfirmBothWays(t *testing.T) {
 	open(s, "Delete?", NewConfirm("bob: hi"))
 	s.Update(h, tea.KeyPressMsg{Code: 'n', Text: "n"})
 	open(s, "Delete?", NewConfirm("bob: hi"))
-	s.Update(h, click(draw(t, s, zm, s.hintID(0)))) // "y yes"
+	s.Update(h, click(renderZones(t, s, zm, s.hintID(0)))) // "y yes"
 	open(s, "Delete?", NewConfirm("bob: hi"))
-	s.Update(h, click(draw(t, s, zm, s.hintID(1)))) // "n no"
+	s.Update(h, click(renderZones(t, s, zm, s.hintID(1)))) // "n no"
 	if len(h.submitted) != 2 || h.canceled != 2 {
 		t.Fatalf("y, n, click yes, click no: submitted %v, canceled %d", h.submitted, h.canceled)
 	}
@@ -130,7 +130,7 @@ func TestTabsBothWays(t *testing.T) {
 	if tabs.Active() != 1 {
 		t.Fatal("tab didn't switch tabs")
 	}
-	s.Update(h, click(draw(t, s, zm, tabs.titleID(0))))
+	s.Update(h, click(renderZones(t, s, zm, tabs.titleID(0))))
 	if tabs.Active() != 0 {
 		t.Fatal("clicking a tab's title didn't switch to it")
 	}
@@ -142,7 +142,7 @@ func TestTabsBothWays(t *testing.T) {
 
 	open(s, "Search", tabs)
 	tabs.Select(1)
-	day3 := draw(t, s, zm, tabs.bodyID(1)+"-day-20260603")
+	day3 := renderZones(t, s, zm, tabs.bodyID(1)+"-day-20260603")
 	s.Update(h, click(day3))
 	if r, ok := h.submitted[1].(TabResult); !ok || r.Tab != 1 || !r.Value.(time.Time).Equal(day.AddDate(0, 0, -7)) {
 		t.Fatalf("clicking 3 June submitted %#v", h.submitted[1])
@@ -234,7 +234,7 @@ func TestMenuBothWays(t *testing.T) {
 	s.Update(h, tea.KeyPressMsg{Code: 'r', Text: "r"})
 	open(s, "Message", NewMenu(items...))
 	menu := s.Top().Body.(*Menu)
-	s.Update(h, click(draw(t, s, zm, menu.itemID(2))))
+	s.Update(h, click(renderZones(t, s, zm, menu.itemID(2))))
 	if len(h.submitted) != 3 || h.submitted[0] != 1 || h.submitted[1] != 1 || h.submitted[2] != 2 {
 		t.Fatalf("↓ enter, r, click Info: submitted %v, want [1 1 2]", h.submitted)
 	}
@@ -272,7 +272,7 @@ func TestFormBothWaysAndBusy(t *testing.T) {
 		t.Fatalf("type, tab, type, enter: acted %v, open %v - want [bob pw] and still open", acted, s.Open())
 	}
 	// A click focuses a field.
-	s.Update(h, click(draw(t, s, zm, form.fieldID(0))))
+	s.Update(h, click(renderZones(t, s, zm, form.fieldID(0))))
 	typeText(s, h, "!")
 	if form.Values()[0] != "bob!" {
 		t.Fatalf("after clicking the first field and typing: %v", form.Values())
