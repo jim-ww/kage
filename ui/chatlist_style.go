@@ -197,7 +197,7 @@ func padLinesToWidth(content string, width int) string {
 			padding := strings.Repeat(" ", pad)
 			if strings.Contains(line, "\x1b[") {
 				// ansi.Wrap can split a styled run mid-line (e.g. a
-				// character-by-character underline+color span - lipgloss
+				// character-by-character underline+color span - sty
 				// emits per-rune SGR codes for Underline) without closing it
 				// before the line boundary, leaving that style's SGR state
 				// still "open" for anything appended after. Without an

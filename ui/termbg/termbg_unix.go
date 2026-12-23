@@ -13,7 +13,7 @@ import (
 )
 
 // Background asks the terminal on in and out for its background colour,
-// trying each as both ends as lipgloss did (one of them must be a tty).
+// trying each as both ends (one of them must be a tty).
 func Background(in, out *os.File) (color.Color, error) {
 	if !term.IsTerminal(int(in.Fd())) || !term.IsTerminal(int(out.Fd())) {
 		return nil, errors.New("termbg: not a terminal")

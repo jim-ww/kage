@@ -91,8 +91,7 @@ func (m *Model) removeChatAt(accountIdx, chatIdx int) bool {
 	return true
 }
 
-// chatItems is chats as the Bubbles list holds them, until the chat list
-// is its own widget.
+// chatItems is chats as the chat list holds them.
 func chatItems(chats []Chat) []rowlist.Item {
 	items := make([]rowlist.Item, len(chats))
 	for i, c := range chats {

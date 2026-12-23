@@ -594,7 +594,7 @@ func styled(s string, st draw.Style) string {
 	return draw.SGR(st) + s + "\x1b[m"
 }
 
-// padBlock pads every line of s to the widest one's width, as lipgloss
+// padBlock pads every line of s to the widest one's width, as sty
 // lays out a block.
 func padBlock(lines []string) []string {
 	w := 0

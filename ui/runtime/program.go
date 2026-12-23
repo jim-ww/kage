@@ -100,9 +100,8 @@ func (p *Program) Run() (err error) {
 	p.Send(WindowSizeMsg{Width: w, Height: h})
 	p.run(p.app.Init())
 
-	// The frame is computed after every update, as Bubble Tea viewed the
-	// model after each (what's on screen, click zones included, follows
-	// every message), and painted when the queue empties or at the frame
+	// The frame is computed after every update (what's on screen, click
+	// zones included, follows every message), and painted when the queue empties or at the frame
 	// rate while busy.
 	frame := p.app.Frame()
 	var lastPaint time.Time
@@ -150,7 +149,7 @@ func (p *Program) handle(msg Msg) (updated, quit bool) {
 	return true, false
 }
 
-// run runs cmd off the loop and posts its message, as Bubble Tea does.
+// run runs cmd off the loop and posts its message.
 func (p *Program) run(cmd Cmd) {
 	if cmd == nil {
 		return

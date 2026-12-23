@@ -11,7 +11,7 @@ import (
 const nbsp = ' '
 
 // Wrap word-wraps plain text s to limit columns, breaking a word longer
-// than that, and keeping s's newlines: lines as lipgloss's Width lays them
+// than that, and keeping s's newlines: lines as sty's Width lays them
 // out (x/ansi's Wrap with no extra breakpoints, whose rules this follows
 // to the letter, hyphens and odd whitespace included).
 func Wrap(s string, limit int) string {

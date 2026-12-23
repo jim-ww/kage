@@ -17,7 +17,7 @@ import (
 
 // ── Model ─────────────────────────────────────────────────────────────────────
 
-// Model is the top-level Bubble Tea model for the app.
+// Model is the top-level UI model for the app.
 type Model struct {
 	width, height int
 	termHeight    int // raw terminal rows from the last WindowSizeMsg; height is derived from this minus the footer's actual (view-dependent) row count

@@ -110,7 +110,7 @@ func (m *Model) showFailedAttachmentPlaceholder(msg ComposedSendResultMsg) (Cmd,
 }
 
 // startAttachedSend uploads every staged attachment and sends each as its
-// own single-attachment message, as a single Bubble Tea command — uploading
+// own single-attachment message, as a single command — uploading
 // (like SendFile) can take a while, so it must not block Update(). Multiple
 // files aren't combined into one message: other clients (verified against
 // Dino) only read the first XEP-0066 <x xmlns='jabber:x:oob'>/attachment
@@ -143,7 +143,7 @@ func (m *Model) retryAttachedSend(to string, reply SendOptions, paths []string, 
 }
 
 // sendAttachments uploads every path in turn and sends each as its own
-// single-attachment message, as a single Bubble Tea command — uploading
+// single-attachment message, as a single command — uploading
 // (like SendFile) can take a while, so it must not block Update(). Multiple
 // files aren't combined into one message: other clients (verified against
 // Dino) only read the first XEP-0066 <x xmlns='jabber:x:oob'>/attachment

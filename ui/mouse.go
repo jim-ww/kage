@@ -110,7 +110,7 @@ func chatIndexFromZone(id string) (int, bool) {
 }
 
 // zoneRowContains reports whether mouse is within z's rows and [0, maxX).
-// z.EndX can't be trusted: the sidebar's lipgloss border miscounts zone
+// z.EndX can't be trusted: the sidebar's sty border miscounts zone
 // markers and cuts the row's zone short.
 func zoneRowContains(z *zone.ZoneInfo, mouse event.MouseMsg, maxX int) bool {
 	if z.IsZero() {

@@ -1,4 +1,4 @@
-// Package datepicker is a self-contained Bubble Tea component for picking a
+// Package datepicker is a self-contained UI component for picking a
 // calendar day: a month grid driven by the keyboard (arrows/hjkl move by
 // day and week, pgup/pgdown by month) and, given a bubblezone manager, by
 // the mouse too (hover highlights a day, click picks it, ‹ › and the wheel
@@ -71,7 +71,7 @@ func DefaultKeyMap() KeyMap {
 	}
 }
 
-// Styles are the lipgloss styles the picker renders with. Day styles are
+// Styles are the text styles the picker renders with. Day styles are
 // applied to the 2-column day number, so a background fills the cell.
 type Styles struct {
 	Header   sty.Style // month and year

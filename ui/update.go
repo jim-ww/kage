@@ -296,7 +296,7 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 	}
 
 	// Dragging a file onto most terminal emulators isn't a distinct
-	// bubbletea event — the terminal just bracketed-pastes the dropped
+	// input event — the terminal just bracketed-pastes the dropped
 	// file's absolute path(s) as text. Treat a paste that resolves entirely
 	// to existing files, rather than typed/pasted prose, as a drop and stage
 	// them as pending attachments of the open chat, wherever focus is.

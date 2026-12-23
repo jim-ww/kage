@@ -247,7 +247,7 @@ func (m Model) composeMultiline() bool {
 		(m.input.LineCount() > 1 || m.input.LineInfo().Height > 1)
 }
 
-// fixStuckComposeCursorDown works around bubbles v2.1.0's CursorDown never
+// fixStuckComposeCursorDown works around the editor's CursorDown never
 // leaving a wrapped row that exactly fills the width without spaces: it
 // clamps one rune short. A cursor at len(line), on the row boundary, is
 // reported on the next row.

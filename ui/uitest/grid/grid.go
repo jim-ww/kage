@@ -99,7 +99,7 @@ func (g Grid) Text() string {
 
 // FromANSI lays a rendered frame (lines of text with SGR and OSC 8
 // sequences) out on a w×h grid the way a terminal would, measuring
-// graphemes as lipgloss does. Lines and columns past the grid are dropped.
+// graphemes as ui/ansi does. Lines and columns past the grid are dropped.
 func FromANSI(s string, w, h int) Grid {
 	g := Grid{W: w, H: h, Cells: make([]Cell, w*h)}
 	for i, c := range ansi.Render(s, w, h) {

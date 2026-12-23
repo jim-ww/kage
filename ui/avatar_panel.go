@@ -143,7 +143,7 @@ func (m Model) renderAvatarPanel(width, freeRows int) string {
 // writeCentered writes line indented so that its lineWidth columns sit in
 // the middle of width. The width is passed in rather than measured because
 // the picture's lines are tens of kilobytes of escape sequences apiece:
-// centering them with lipgloss's Width().Align() — which rescans the string
+// centering them with sty's Width().Align() — which rescans the string
 // for grapheme widths, as does every style layered over it afterwards —
 // cost more than rendering the picture in the first place, and a window
 // resize paid it on every size message.
@@ -169,7 +169,7 @@ func writeCentered(sb *strings.Builder, line string, lineWidth, width int) {
 // Drawn as an overlay rather than joined into the sidebar's content because
 // the picture is tens of kilobytes of escape sequences, and everything the
 // sidebar's content passes through afterwards — the list style, the panel
-// style, the bordered box, the join with the chat pane — is a lipgloss
+// style, the bordered box, the join with the chat pane — is a sty
 // Render that rescans all of it for grapheme widths. Overlaying costs one
 // pass over the frame's own lines instead, and keeps the picture out of the
 // sidebar's render cache key, so scrolling the chat list no longer

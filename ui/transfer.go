@@ -42,7 +42,7 @@ type transferProgressChanMsg struct {
 // listenForTransferChan returns a Cmd that reads exactly one message off ch
 // and returns it verbatim. Used by a download's Cmd to drain a
 // background goroutine's progress + terminal messages one at a time into
-// the Bubble Tea update loop, since a Cmd can otherwise only ever return a
+// the UI update loop, since a Cmd can otherwise only ever return a
 // single message.
 func listenForTransferChan(ch chan Msg) Cmd {
 	return func() Msg {

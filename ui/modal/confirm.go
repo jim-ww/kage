@@ -94,7 +94,7 @@ func keyPress(s string) keyname.Key {
 }
 
 // lines is Detail as View lays it out, wrapped to the width (tabs as four
-// spaces, as lipgloss renders them), for drawing. ok is false for a styled
+// spaces, as sty renders them), for drawing. ok is false for a styled
 // Detail, which is laid out from View.
 func (c *Confirm) lines() (lines []string, ok bool) {
 	if strings.Contains(c.Detail, "\x1b") {

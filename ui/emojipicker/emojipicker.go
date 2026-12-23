@@ -1,4 +1,4 @@
-// Package emojipicker is a Bubble Tea component for picking one or more
+// Package emojipicker is a UI component for picking one or more
 // emoji: a query box over a grid, seeded with a "recent" ranking, else
 // common reactions. It deals in plain strings, knowing nothing of kage.
 package emojipicker
@@ -72,7 +72,7 @@ func DefaultKeyMap() KeyMap {
 	}
 }
 
-// Styles are the lipgloss styles the picker renders with.
+// Styles are the text styles the picker renders with.
 type Styles struct {
 	Title       sty.Style
 	Query       sty.Style
@@ -102,7 +102,7 @@ func DefaultStyles() Styles {
 	}
 }
 
-// Model is the emoji picker's Bubble Tea sub-model. Zero value isn't
+// Model is the emoji picker. Zero value isn't
 // usable - construct with New.
 type Model struct {
 	KeyMap      KeyMap

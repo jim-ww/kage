@@ -1,8 +1,6 @@
-// Package filepicker provides a file picker component for Bubble Tea
-// applications. It is a fork of charm.land/bubbles/v2/filepicker with
-// support for sorting by creation/modification time (ascending/descending),
-// toggled with a keybinding, since upstream hardcodes name sorting and
-// keeps sort state in unexported fields we can't override from outside.
+// Package filepicker is a file picker. It began as a fork of Bubbles'
+// filepicker (MIT, Charmbracelet, Inc), for sorting by creation or
+// modification time (ascending or descending), toggled with a key.
 package filepicker
 
 import (
@@ -705,7 +703,7 @@ func (m *Model) SortLabel() string {
 // fileRow holds everything View needs to render one visible entry, computed
 // up front so the name column can be left-padded to a common width (letting
 // size/date land in a straight column at the end of the line, not wrapped
-// mid-value the way a lipgloss Width-constrained style would).
+// mid-value the way a sty Width-constrained style would).
 type fileRow struct {
 	idx      int
 	entry    *entry

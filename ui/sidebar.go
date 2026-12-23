@@ -7,7 +7,7 @@ import (
 	"github.com/jim-ww/kage/ui/zone"
 )
 
-// padStyle is how lipgloss paints a style's padding: its colours and
+// padStyle is how sty paints a style's padding: its colours and
 // reverse video, not its text attributes.
 func padStyle(st draw.Style) draw.Style {
 	st.Attrs &= draw.Reverse

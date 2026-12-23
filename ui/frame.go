@@ -12,7 +12,7 @@ import (
 
 // Frame-sized blocks are measured line by line on every View, and
 // ansi.StringWidth segments graphemes even for plain ASCII. These are
-// lipgloss's JoinVertical(Left)/JoinHorizontal(Top) and a foreground-only
+// sty's JoinVertical(Left)/JoinHorizontal(Top) and a foreground-only
 // Render, byte for byte (see frame_test.go), measuring with cells.Width.
 
 // lineWidths caches cells.Width of the lines frames are built of: the same
@@ -47,7 +47,7 @@ func lineWidth(s string) int {
 	return w
 }
 
-// blockLines is lipgloss's getLines with lineWidth.
+// blockLines is sty's getLines with lineWidth.
 func blockLines(s string) (lines []string, widest int) {
 	s = strings.ReplaceAll(s, "\t", "    ")
 	s = strings.ReplaceAll(s, "\r\n", "\n")
@@ -118,7 +118,7 @@ func joinHorizontal(strs ...string) string {
 	return b.String()
 }
 
-// fgBlock renders a block like a lipgloss style setting only a foreground:
+// fgBlock renders a block like a sty style setting only a foreground:
 // sgr is that style's escape sequence, empty for NoColor.
 type fgBlock struct{ sgr string }
 
@@ -134,7 +134,7 @@ func newFgBlock(st sty.Style) fgBlock {
 // Render is st.Render(s) for newFgBlock(st).
 func (f fgBlock) Render(s string) string {
 	if f.sgr == "" {
-		// lipgloss replaces \r\n again when aligning, which with no escapes
+		// sty replaces \r\n again when aligning, which with no escapes
 		// between catches a \r left before one.
 		s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r\n", "\n")
 	}

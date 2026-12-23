@@ -350,7 +350,7 @@ func (s *uiStyles) viewportFrame(width, height int, content string) string {
 }
 
 // viewportFramePresized is viewportFrame for content of the frame's size,
-// sparing lipgloss re-scanning it (see renderViewportFrame).
+// sparing sty re-scanning it (see renderViewportFrame).
 func (s *uiStyles) viewportFramePresized(content string) string {
 	return newFgBlock(s.viewportArea).Render(content)
 }

@@ -164,7 +164,7 @@ func newRootCmd() *cobra.Command {
 
 // runTUI is what kage does with no subcommand: load config, run the setup
 // wizard if no accounts exist yet, make sure the background daemon is up,
-// and launch the Bubble Tea program.
+// and launch the UI.
 func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	launchStart := time.Now()
 	cfg, err := config.Load(cfgPath)

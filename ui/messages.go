@@ -454,7 +454,7 @@ type SentMessage struct {
 	Attachments []string
 }
 
-// IncomingMessageMsg is sent into the Bubble Tea loop when a message arrives
+// IncomingMessageMsg is sent into the UI loop when a message arrives
 // from the network for one of the configured accounts.
 type IncomingMessageMsg struct {
 	AccountIdx int
@@ -532,7 +532,7 @@ type MessagePurgedMsg struct {
 	MessageID  string // ID of the message that was erased
 }
 
-// MessageDeliveredMsg is sent into the Bubble Tea loop when a XEP-0184
+// MessageDeliveredMsg is sent into the UI loop when a XEP-0184
 // delivery receipt arrives for a message we sent.
 type MessageDeliveredMsg struct {
 	AccountIdx int
@@ -560,7 +560,7 @@ type MessageSendFailedMsg struct {
 	Reason string
 }
 
-// MessageReactionsMsg is sent into the Bubble Tea loop when a XEP-0444
+// MessageReactionsMsg is sent into the UI loop when a XEP-0444
 // reaction-set update arrives for a message already shown for one of the
 // configured accounts. Reactions is the full recomputed aggregate to
 // display, replacing whatever was there before.
@@ -571,7 +571,7 @@ type MessageReactionsMsg struct {
 	Reactions  []Reaction
 }
 
-// PresenceMsg is sent into the Bubble Tea loop when a contact's presence
+// PresenceMsg is sent into the UI loop when a contact's presence
 // changes for one of the configured accounts.
 type PresenceMsg struct {
 	AccountIdx int
@@ -657,7 +657,7 @@ type DeviceNameMsg struct {
 	Name       string
 }
 
-// TypingMsg is sent into the Bubble Tea loop when a contact's XEP-0085 chat
+// TypingMsg is sent into the UI loop when a contact's XEP-0085 chat
 // state changes for one of the configured accounts.
 type TypingMsg struct {
 	AccountIdx int
@@ -803,7 +803,7 @@ func idleTimer(d time.Duration) Cmd {
 	})
 }
 
-// AccountAddedMsg is sent into the Bubble Tea loop once Daemon.AddAccount
+// AccountAddedMsg is sent into the UI loop once Daemon.AddAccount
 // has connected the new account and it's ready to show in the sidebar.
 type AccountAddedMsg struct {
 	Account Account
@@ -816,7 +816,7 @@ type AccountAppearedMsg struct {
 	Account Account
 }
 
-// AccountAddErrorMsg is sent into the Bubble Tea loop when Daemon.AddAccount
+// AccountAddErrorMsg is sent into the UI loop when Daemon.AddAccount
 // fails; the add-account form stays open so the user can correct and retry.
 type AccountAddErrorMsg struct {
 	Err error
@@ -828,7 +828,7 @@ type AccountRemovedMsg struct {
 	Index int
 }
 
-// AccountRemoveErrorMsg is sent into the Bubble Tea loop when
+// AccountRemoveErrorMsg is sent into the UI loop when
 // Daemon.RemoveAccount fails.
 type AccountRemoveErrorMsg struct {
 	Index int

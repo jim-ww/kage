@@ -52,7 +52,7 @@ func (c Color) Palette() int {
 // IsDefault reports whether c is the terminal's default.
 func (c Color) IsDefault() bool { return c.kind == colorDefault }
 
-// FromColor is a color.Color (a theme's, lipgloss's) as a Color: nil and
+// FromColor is a color.Color (a theme's, sty's) as a Color: nil and
 // colours with no alpha are the default.
 func FromColor(c color.Color) Color {
 	switch c := c.(type) {

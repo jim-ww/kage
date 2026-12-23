@@ -1,7 +1,7 @@
 package keyname
 
-// Generated from ultraviolet's key.go (the codes Bubble Tea reports), so a
-// Key converts from tea's field by field. Names are as config.toml spells
+// The codes the terminal input decoder (ui/runtime) reports, as
+// ultraviolet's, which it replaced, did. Names are as config.toml spells
 // keys.
 
 import "unicode"

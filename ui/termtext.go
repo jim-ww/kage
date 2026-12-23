@@ -8,7 +8,7 @@ import (
 )
 
 // Halfwidth katakana voiced/semi-voiced sound marks (ﾞ U+FF9E, ﾟ U+FF9F,
-// as in ｶﾞ or the kaomoji (ﾟДﾟ)) are grapheme extenders: lipgloss and the
+// as in ｶﾞ or the kaomoji (ﾟДﾟ)) are grapheme extenders: sty and the
 // textarea measure "(ﾟ" as one cell, while a terminal draws them as two.
 // Every row holding one comes out a cell wider than laid out, pushing the
 // layout and the cursor off. Shown as look-alikes that every width table

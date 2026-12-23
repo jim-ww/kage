@@ -231,7 +231,7 @@ func (m Model) renderViewportFrame(want viewportFrameCacheEntry) string {
 		return c.rendered
 	}
 	// The viewport already sizes its view; when that's the frame's size,
-	// lipgloss's sizing passes would only re-scan it unchanged (see
+	// sty's sizing passes would only re-scan it unchanged (see
 	// TestViewportFramePresizedMatchesSizedRender).
 	if m.viewport.Width() == want.width && m.viewport.Height() == want.height {
 		want.rendered = m.styles.viewportFramePresized(want.content)
@@ -363,7 +363,7 @@ func (m Model) drawViewport(r draw.Region) {
 	w, h := r.Size()
 	frame := m.viewportFrame()
 	// As wide as the lines came out: the old layout measured a tab as no
-	// columns where lipgloss renders four spaces, so tab-indented code
+	// columns where sty renders four spaces, so tab-indented code
 	// widens the frame and pushes the scrollbar out of sight. Kept for
 	// now; see TCELL_PLAN.md's known bugs.
 	frameWidth := max(m.messageAreaWidth(), cells.BlockWidth(frame))

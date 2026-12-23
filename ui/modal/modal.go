@@ -1,4 +1,4 @@
-// Package modal is one overlay system for a Bubble Tea program: a Stack of
+// Package modal is one overlay system for the UI: a Stack of
 // Modals, each a frame (a title, a body, a row of hints) around a
 // Component - a text input, a yes/no question, a calendar, tabs of other
 // components, anything implementing the interface. The Stack routes all

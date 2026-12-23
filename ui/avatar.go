@@ -170,7 +170,7 @@ func renderImageBlocks(img image.Image, cols, rows int) string {
 		return ""
 	}
 	pixelRows := rows * 2
-	// SGR written directly, as lipgloss would, without a Render per cell.
+	// SGR written directly, as sty would, without a Render per cell.
 	var sb strings.Builder
 	sb.Grow(rows * (cols*32 + 4))
 	for row := 0; row < rows; row++ {

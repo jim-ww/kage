@@ -81,7 +81,7 @@ func (s *Stack[H]) Draw(r draw.Region, base draw.Style) {
 	hints := s.hintRow(hintList, kept, max(1, hintWidth))
 
 	height := bodyRows + 2
-	// Centred in the stack's size as lipgloss.Place does, at the corner
+	// Centred in the stack's size as sty.Place does, at the corner
 	// when it doesn't fit.
 	x0, y0 := max(0, (s.width-width)/2), max(0, (s.height-height)/2)
 	frame := r.Sub(draw.Rect{X: x0, Y: y0, W: width, H: height})
