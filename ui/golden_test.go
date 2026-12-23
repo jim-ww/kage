@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -112,6 +114,7 @@ func (w goldenWorld) start(t testing.TB, width, height int) *driver {
 	t.Helper()
 	goldenHome = makeGoldenHome(t)
 	resetRenderGlobals(t)
+	offline(t)
 	if w.before != nil {
 		w.before(t)
 	}
@@ -277,4 +280,20 @@ func makeGoldenHome(t testing.TB) string {
 		}
 	}
 	return dir
+}
+
+// offline makes every HTTP request fail at once for the test, so what a
+// frame shows never waits on, or depends on, the network (attachment sizes,
+// link cards).
+func offline(t testing.TB) {
+	t.Helper()
+	old := http.DefaultClient.Transport
+	http.DefaultClient.Transport = failingTransport{}
+	t.Cleanup(func() { http.DefaultClient.Transport = old })
+}
+
+type failingTransport struct{}
+
+func (failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("offline")
 }
