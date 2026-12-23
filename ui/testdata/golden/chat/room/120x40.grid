@@ -1,0 +1,101 @@
+grid 120 40
+| alice@example.test        ⋯ │  ◧          dev <dev@conference.example.test> · 4 in the room · kage development         |
+|                    online ● │        ─── Sat 14 Mar ───                                                                |
+|                             │   dave merged the tcell branch                                                           |
+|│📌 # dev                    │        09:58                                                                             |
+|│dave: merged                │    eve @alice can you review #42?                                                        |
+| ● Bob                       │        09:59                                                                             |
+| failed one                  │  alice alice: on it                                                                      |
+| ◐ Carol Longname-Hyphenate… │        10:00  ✓                                                                          |
+| (3) see you tomorrow then   │▌   eve * eve waves                                                                       |
+| ○ erin@example.test         │▌       10:01                                                                             |
+| asks to see your status     │                                                                                          |
+| ⊘ Frank ⊘                   │                                                                                          |
+| ok                          │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │──────────────────────────────────────────────────────────────────────────────────────────|
+|                             │ › message...                                                                📎    Send   |
+|                                                                                                                        |
+| enter send · ^R reply · ^E edit · ^Shift+D delete · ^Shift+T retry · ^T react · ^/ search · ^Y yank · ^I info · ^X     |
+wide
+3 1 2
+37 107 2
+styles
+1 attrs=bold
+2 fg=p8
+3 fg=p6 attrs=reverse
+4 fg=p6 attrs=bold,reverse
+5 fg=p6 attrs=bold
+6 fg=p7 attrs=bold
+7 fg=p10 attrs=bold
+8 fg=p5
+9 fg=p1
+10 fg=p7
+11 fg=p5 attrs=reverse
+12 fg=p10
+13 fg=p6
+14 fg=p136
+15 attrs=italic
+16 fg=p9
+runs
+0 1+18:1 29+1:2 30+1:3 31+3:4 34+1:3 43+68:5
+1 20+7:6 27+1:7 29+1:2 38+18:2
+2 29+1:2 33+4:8
+3 0+1:9 1+1:1 3+1:1 4+1:7 29+1:2 38+5:2
+4 0+1:9 1+12:10 29+1:2 34+3:11
+5 1+1:12 29+1:2 38+5:2
+6 1+10:10 29+1:2 32+5:13
+7 1+1:14 29+1:2 38+5:2 45+1:2
+8 1+25:10 29+1:2 30+1:9 34+3:8 38+11:15
+9 1+1:2 29+1:2 30+1:9 38+5:2
+10 1+23:10 29+1:2
+11 1+1:16 29+1:2
+12 1+2:10 29+1:2
+13 29+1:2
+14 29+1:2
+15 29+1:2
+16 29+1:2
+17 29+1:2
+18 29+1:2
+19 29+1:2
+20 29+1:2
+21 29+1:2
+22 29+1:2
+23 29+1:2
+24 29+1:2
+25 29+1:2
+26 29+1:2
+27 29+1:2
+28 29+1:2
+29 29+1:2
+30 29+1:2
+31 29+1:2
+32 29+1:2
+33 29+1:2
+34 29+1:2
+35 29+1:2
+36 29+1:2 30+90:13
+37 29+1:2 31+2:13 33+1:3 34+9:2 111+1:3 112+6:4 118+1:3
+39 1+114:2

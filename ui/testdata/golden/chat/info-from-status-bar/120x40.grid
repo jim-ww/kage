@@ -1,0 +1,100 @@
+grid 120 40
+| alice@example.test        ⋯ │  ◧                                 Bob <bob@example.test>                                |
+|                    online ● │                                                                                          |
+|                             │                                                                                          |
+| 📌 # dev                    │                                                                                          |
+| dave: merged                │                                                                                          |
+|│● Bob                       │                                                                                          |
+|│failed one                  │                                                                                          |
+| ◐ Carol Longname-Hyphenate… │                                                                                          |
+| (3) see you tomorrow then   │                                                                                          |
+| ○ erin@example.test         │                                                                                          |
+| asks to see your status     │                            ╭─ Bob ──────────────────────────╮                            |
+| ⊘ Frank ⊘                   │                            │ Address: bob@example.test      │                            |
+| ok                          │                            │ Presence: ● online             │                            |
+|                             │                            │ Subscription: both ways        │                            |
+|                             │                            │ Encryption: omemo-v1 (default) │                            |
+|                             │                            │ Notifications: on              │                            |
+|                             │                            │ Last message: 2026-03-14 15:02 │                            |
+|                             │                            │ Name: Bob Builder              │                            |
+|                             │                            │ Nickname: bob                  │                            |
+|                             │                            │ Email: bob@example.org         │                            |
+|                             │                            │ Link: https://bob.example.org  │                            |
+|                             │                            │ Organization: Builders Ltd     │                            |
+|                             │                            │ Time zone: Europe/Kyiv         │                            |
+|                             │                            │ About:                         │                            |
+|                             │                            │   Can we fix it? Yes we can.   │                            |
+|                             │                            ╰─ enter copy · esc close ───────╯                            |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │──────────────────────────────────────────────────────────────────────────────────────────|
+|                             │ › message...                                                                📎    Send   |
+|                                                                                                                        |
+| enter send · ^R reply · ^E edit · ^Shift+D delete · ^Shift+T retry · ^T react · ^/ search · ^Y yank · ^I info · ^X     |
+wide
+3 1 2
+37 107 2
+styles
+1 attrs=bold
+2 fg=p8
+3 fg=p6 attrs=reverse
+4 fg=p6 attrs=bold,reverse
+5 fg=p6 attrs=bold
+6 fg=p7 attrs=bold
+7 fg=p10 attrs=bold
+8 fg=p10
+9 fg=p7
+10 fg=p1
+11 fg=p136
+12 fg=p1 attrs=bold
+13 fg=p9
+14 attrs=reverse
+15 fg=p6
+runs
+0 1+18:1 29+1:2 30+1:3 31+3:4 34+1:3 66+22:5
+1 20+7:6 27+1:7 29+1:2
+2 29+1:2
+3 4+1:8 29+1:2
+4 1+12:9 29+1:2
+5 0+1:10 1+1:7 29+1:2
+6 0+1:10 1+10:9 29+1:2
+7 1+1:11 29+1:2
+8 1+25:9 29+1:2
+9 1+1:2 29+1:2
+10 1+23:9 29+1:2 58+3:10 61+3:12 64+28:10
+11 1+1:13 29+1:2 58+2:10 60+25:14 90+2:10
+12 1+2:9 29+1:2 58+2:10 70+1:8 90+2:10
+13 29+1:2 58+2:10 90+2:10
+14 29+1:2 58+2:10 90+2:10
+15 29+1:2 58+2:10 90+2:10
+16 29+1:2 58+2:10 90+2:10
+17 29+1:2 58+2:10 90+2:10
+18 29+1:2 58+2:10 90+2:10
+19 29+1:2 58+2:10 90+2:10
+20 29+1:2 58+2:10 90+2:10
+21 29+1:2 58+2:10 90+2:10
+22 29+1:2 58+2:10 90+2:10
+23 29+1:2 58+2:10 90+2:10
+24 29+1:2 58+2:10 90+2:10
+25 29+1:2 58+3:10 61+5:5 67+7:2 74+3:5 78+5:2 83+9:10
+26 29+1:2
+27 29+1:2
+28 29+1:2
+29 29+1:2
+30 29+1:2
+31 29+1:2
+32 29+1:2
+33 29+1:2
+34 29+1:2
+35 29+1:2
+36 29+1:2 30+90:15
+37 29+1:2 31+2:15 33+1:3 34+9:2 111+1:3 112+6:4 118+1:3
+39 1+114:2

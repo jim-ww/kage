@@ -1,0 +1,53 @@
+grid 50 20
+|  ◨             Bob <bob@example.test>            |
+|        ╭─ Bob ──────────────────────────╮        |
+|        │ Address: bob@example.test      │        |
+|        │ Presence: ● online             │        |
+|        │ Subscription: both ways        │        |
+|        │ Encryption: omemo-v1 (default) │        |
+|        │ Notifications: on              │        |
+|        │ Last message: 2026-03-14 15:02 │        |
+|        │ Name: Bob Builder              │        |
+|        │ Nickname: bob                  │        |
+|        │ Email: bob@example.org         │        |
+|        │ Link: https://bob.example.org  │        |
+|        │ Organization: Builders Ltd     │        |
+|        │ Time zone: Europe/Kyiv         │        |
+|        │ About:                         │        |
+|        ╰─ enter copy · esc close ───────╯        |
+|──────────────────────────────────────────────────|
+| › message...                        📎    Send   |
+|                                                  |
+| enter send · ^R reply · ^E edit · ^Shift+D       |
+wide
+17 37 2
+styles
+1 fg=p6 attrs=reverse
+2 fg=p6 attrs=bold,reverse
+3 fg=p6 attrs=bold
+4 fg=p1
+5 fg=p1 attrs=bold
+6 attrs=reverse
+7 fg=p10
+8 fg=p8
+9 fg=p6
+runs
+0 0+1:1 1+3:2 4+1:1 16+22:3
+1 8+3:4 11+3:5 14+28:4
+2 8+2:4 10+25:6 40+2:4
+3 8+2:4 20+1:7 40+2:4
+4 8+2:4 40+2:4
+5 8+2:4 40+2:4
+6 8+2:4 40+2:4
+7 8+2:4 40+2:4
+8 8+2:4 40+2:4
+9 8+2:4 40+2:4
+10 8+2:4 40+2:4
+11 8+2:4 40+2:4
+12 8+2:4 40+2:4
+13 8+2:4 40+2:4
+14 8+2:4 40+2:4
+15 8+3:4 11+5:3 17+7:8 24+3:3 28+5:8 33+9:4
+16 0+50:9
+17 1+2:9 3+1:1 4+9:8 41+1:1 42+6:2 48+1:1
+19 1+42:8

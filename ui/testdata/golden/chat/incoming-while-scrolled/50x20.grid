@@ -1,0 +1,53 @@
+grid 50 20
+|  ◨             Bob <bob@example.test>            |
+|▌   Bob numbered message ··········               |
+|▌       14:05                                     |
+|  alice numbered message                          |
+|        14:06  ✓                                  |
+|    Bob numbered message ·                        |
+|        14:07                                     |
+|    Bob numbered message ··                       |
+|        14:08                                     |
+|  alice numbered message ···                      |
+|        14:09  ✓                                  |
+|    Bob numbered message ····                     |
+|        15:10                                     |
+|    Bob numbered message ·····                   ┃|
+|        15:11 ↓ jump to latest ^End              ┃|
+|  alice numbered message ······                   |
+|──────────────────────────────────────────────────|
+| › message...                        📎    Send   |
+|                                                  |
+| enter send · ^R reply · ^E edit · ^Shift+D       |
+wide
+17 37 2
+styles
+1 fg=p6 attrs=reverse
+2 fg=p6 attrs=bold,reverse
+3 fg=p6 attrs=bold
+4 fg=p1
+5 fg=p5
+6 fg=p8
+7 fg=p6
+8 fg=p7
+9 attrs=faint
+runs
+0 0+1:1 1+3:2 4+1:1 16+22:3
+1 0+1:4 4+3:5
+2 0+1:4 8+5:6
+3 2+5:7
+4 8+5:6 15+1:6
+5 4+3:5
+6 8+5:6
+7 4+3:5
+8 8+5:6
+9 2+5:7
+10 8+5:6 15+1:6
+11 4+3:5
+12 8+5:6
+13 4+3:5 49+1:8
+14 8+5:6 14+21:9 49+1:8
+15 2+5:7
+16 0+50:7
+17 1+2:7 3+1:1 4+9:6 41+1:1 42+6:2 48+1:1
+19 1+42:6

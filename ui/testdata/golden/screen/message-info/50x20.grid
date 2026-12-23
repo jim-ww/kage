@@ -1,0 +1,43 @@
+grid 50 20
+|  ◨             Bob <bob@example.test>            |
+|                                                  |
+|                                                  |
+|                                                  |
+|                                                  |
+|╭─ Message info ─────────────────────────────────╮|
+|│ From:  alice@example.test (you)                │|
+|│ Sent:  2026-03-14 08:00:00                     │|
+|│ Length: 14 chars                               │|
+|│ Encryption: None (plaintext)                   │|
+|│ Reply to: ↪ Bob: look at this bold and italic… │|
+|╰─ esc close ────────────────────────────────────╯|
+|                                                  |
+|                                                  |
+|                                                  |
+|                                                  |
+|──────────────────────────────────────────────────|
+| › message...                        📎    Send   |
+|                                                  |
+| enter send · ^R reply · ^E edit · ^Shift+D       |
+wide
+17 37 2
+styles
+1 fg=p6 attrs=reverse
+2 fg=p6 attrs=bold,reverse
+3 fg=p6 attrs=bold
+4 fg=p1
+5 fg=p1 attrs=bold
+6 fg=p8
+7 fg=p6
+runs
+0 0+1:1 1+3:2 4+1:1 16+22:3
+5 0+3:4 3+12:5 15+35:4
+6 0+2:4 48+2:4
+7 0+2:4 48+2:4
+8 0+2:4 48+2:4
+9 0+2:4 48+2:4
+10 0+2:4 48+2:4
+11 0+3:4 3+3:3 7+5:6 12+38:4
+16 0+50:7
+17 1+2:7 3+1:1 4+9:6 41+1:1 42+6:2 48+1:1
+19 1+42:6

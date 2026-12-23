@@ -1,0 +1,48 @@
+grid 50 20
+|  ◨             Bob <bob@example.test>            |
+|                                                  |
+|                                                  |
+|          ╭─ Call with Bob ────────────╮          |
+|          │ Mute                     m │          |
+|          │ Start camera             c │          |
+|          │ Share screen             s │          |
+|          │ Video quality (medium)   q │          |
+|          │ Keypad tones             k │          |
+|          │ Audio devices            d │          |
+|          │ Hang up                  h │          |
+|          ╰─ enter select · esc close ─╯          |
+|                                                  |
+|                                                  |
+|                                                  |
+|──────────────────────────────────────────────────|
+| › message...                        📎    Send   |
+| 📞 Bob · … [^G m 🎤 on] [^G h hang up] [^G menu] |
+|                                                  |
+| enter send · ^R reply · ^E edit · ^Shift+D       |
+wide
+16 37 2
+17 1 2
+17 18 2
+styles
+1 fg=p6 attrs=reverse
+2 fg=p6 attrs=bold,reverse
+3 fg=p6 attrs=bold
+4 fg=p1
+5 fg=p1 attrs=bold
+6 fg=p8
+7 fg=p6
+runs
+0 0+1:1 1+3:2 4+1:1 16+22:3
+3 10+3:4 13+13:5 26+14:4
+4 10+2:4 12+26:1 38+2:4
+5 10+2:4 37+1:6 38+2:4
+6 10+2:4 37+1:6 38+2:4
+7 10+2:4 37+1:6 38+2:4
+8 10+2:4 37+1:6 38+2:4
+9 10+2:4 37+1:6 38+2:4
+10 10+2:4 37+1:6 38+2:4
+11 10+3:4 13+5:3 19+9:6 28+3:3 32+5:6 37+3:4
+15 0+50:7
+16 1+2:7 3+1:1 4+9:6 41+1:1 42+6:2 48+1:1
+17 0+1:1 1+1:2 3+16:2 20+29:2 49+1:1
+19 1+42:6

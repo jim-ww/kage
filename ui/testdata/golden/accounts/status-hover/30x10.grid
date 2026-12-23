@@ -1,0 +1,31 @@
+grid 30 10
+| alice@example.test        ⋯ │|
+|                    online ● │|
+|                            ┃│|
+| 📌 # dev                   ┃│|
+| dave: merged                │|
+|│● Bob                       │|
+|│failed one                  │|
+|                             │|
+|                              |
+| k up · j down · l open · r   |
+wide
+3 1 2
+styles
+1 attrs=bold
+2 fg=p1
+3 fg=p6 attrs=bold
+4 fg=p10 attrs=bold
+5 fg=p7
+6 fg=p10
+7 fg=p8
+runs
+0 1+18:1 29+1:2
+1 20+7:3 27+1:4 29+1:2
+2 28+1:5 29+1:2
+3 4+1:6 28+1:5 29+1:2
+4 1+12:5 29+1:2
+5 0+1:2 1+1:4 29+1:2
+6 0+1:2 1+10:5 29+1:2
+7 29+1:2
+9 1+26:7

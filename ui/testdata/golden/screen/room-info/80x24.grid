@@ -1,0 +1,67 @@
+grid 80 24
+| alice@example…  ⋯ │  ◧   dev <dev@conference.example.test> · 4 in the room · … |
+|          online ● │                                                            |
+|                   │                                                            |
+|│📌 # dev          │                                                            |
+|│dave: merged      │                                                            |
+| ● Bob             │                                                            |
+| failed one        │╭─ dev ────────────────────────────────────────────────────╮|
+| ◐ Carol Longname… ││ Address: dev@conference.example.test                     │|
+| (3) see you tomo… ││ Link: xmpp:dev@conference.example.test?join              │|
+| ○ erin@example.t… ││ Nick: alice                                              │|
+| asks to see your… ││ Status: 4 in the room · kage development                 │|
+| ⊘ Frank ⊘         ││ Subject: kage development                                │|
+| ok                ││ Encryption: none: the room isn't private (members-only,… │|
+|                   ││ Notifications: on mentions                               │|
+|                   │╰─ enter copy · esc close ─────────────────────────────────╯|
+|                   │                                                            |
+|                   │                                                            |
+|                   │                                                            |
+|                   │                                                            |
+|                   │                                                            |
+|                   │────────────────────────────────────────────────────────────|
+|                   │ › message...                                  📎    Send   |
+|                                                                                |
+| k up · j down · l open · r rename · p pin · m menu · h hide chat · / filter ·  |
+wide
+3 1 2
+21 67 2
+styles
+1 attrs=bold
+2 fg=p1
+3 fg=p6 attrs=reverse
+4 fg=p6 attrs=bold,reverse
+5 fg=p6 attrs=bold
+6 fg=p7 attrs=bold
+7 fg=p10 attrs=bold
+8 fg=p7
+9 fg=p10
+10 fg=p1 attrs=bold
+11 fg=p136
+12 attrs=reverse
+13 fg=p8
+14 fg=p9
+runs
+0 1+14:1 19+1:2 20+1:3 21+3:4 24+1:3 26+53:5
+1 10+7:6 17+1:7 19+1:2
+2 19+1:2
+3 0+1:2 1+1:1 3+1:1 4+1:7 19+1:2
+4 0+1:2 1+12:8 19+1:2
+5 1+1:9 19+1:2
+6 1+10:8 19+4:2 23+3:10 26+54:2
+7 1+1:11 19+3:2 22+36:12 78+2:2
+8 1+17:8 19+3:2 78+2:2
+9 1+1:13 19+3:2 78+2:2
+10 1+17:8 19+3:2 78+2:2
+11 1+1:14 19+3:2 78+2:2
+12 1+2:8 19+3:2 78+2:2
+13 19+3:2 78+2:2
+14 19+4:2 23+5:5 29+7:13 36+3:5 40+5:13 45+35:2
+15 19+1:2
+16 19+1:2
+17 19+1:2
+18 19+1:2
+19 19+1:2
+20 19+1:2 20+60:13
+21 19+1:2 21+12:13 33+33:8 71+1:3 72+6:4 78+1:3
+23 1+77:13

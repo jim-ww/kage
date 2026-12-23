@@ -1,0 +1,54 @@
+grid 50 20
+| alice@example.test                            ⋯ │|
+|                                        online ● │|
+|                                                 │|
+| 📌 # dev                                        │|
+| dave: merged                                    │|
+|│● Bob                                           │|
+|│failed one                                      │|
+|│◐ Carol Longname-Hyphenated 🔕                  │|
+|│(3) see you tomorrow then                       │|
+| ○ erin@example.test                             │|
+| asks to see your status                         │|
+| ⊘ Frank ⊘                                       │|
+| ok                                              │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                  |
+| k up · j down · l open · r rename · p pin · m    |
+wide
+3 1 2
+7 29 2
+styles
+1 attrs=bold
+2 fg=p1
+3 fg=p7 attrs=bold
+4 fg=p10 attrs=bold
+5 fg=p10
+6 fg=p7
+7 fg=p8
+8 fg=p136 attrs=bold
+9 fg=p9
+runs
+0 1+18:1 49+1:2
+1 40+7:3 47+1:4 49+1:2
+2 49+1:2
+3 4+1:5 49+1:2
+4 1+12:6 49+1:2
+5 0+1:2 1+1:4 49+1:2
+6 0+1:2 1+10:6 49+1:2
+7 0+1:7 1+1:8 49+1:2
+8 0+1:7 1+25:6 49+1:2
+9 1+1:7 49+1:2
+10 1+23:6 49+1:2
+11 1+1:9 49+1:2
+12 1+2:6 49+1:2
+13 49+1:2
+14 49+1:2
+15 49+1:2
+16 49+1:2
+17 49+1:2
+19 1+45:7

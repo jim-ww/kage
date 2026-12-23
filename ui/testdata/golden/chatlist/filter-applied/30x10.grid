@@ -1,0 +1,29 @@
+grid 30 10
+| alice@example.test        ⋯ │|
+|                    online ● │|
+|                             │|
+|│[92m● Bob                   │|
+|│failed one                  │|
+| 8;5;136m◐ Carol Longname-   │|
+|Hyphenate…                   │|
+| (3) see you tomorrow then   │|
+|                             │|
+|                              |
+wide
+styles
+1 attrs=bold
+2 fg=p1
+3 fg=p7 attrs=bold
+4 fg=p10 attrs=bold
+5 attrs=bold underline=single
+6 fg=p7
+runs
+0 1+18:1 29+1:2
+1 20+7:3 27+1:4 29+1:2
+2 29+1:2
+3 0+1:2 1+1:5 2+4:1 29+1:2
+4 0+1:2 1+10:6 29+1:2
+5 1+1:5 29+1:2
+6 29+1:2
+7 1+25:6 29+1:2
+8 29+1:2

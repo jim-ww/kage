@@ -1,0 +1,36 @@
+grid 30 10
+|  ◨   Bob <bob@example.test>  |
+|        18:02                 |
+|▌   Bob func main() {         |
+|▌           fmt.Println("hi") |
+|▌     ↓ jump to latest ^End   |
+|▌       18:03                 |
+|──────────────────────────────|
+| › message...    📎    Send   |
+|                              |
+| enter send · ^R reply · ^E   |
+wide
+7 17 2
+styles
+1 fg=p6 attrs=reverse
+2 fg=p6 attrs=bold,reverse
+3 fg=p6 attrs=bold
+4 fg=p8
+5 fg=p1
+6 fg=p5
+7 fg=#66d9ef
+8 fg=#f8f8f2
+9 fg=#a6e22e
+10 fg=#e6db74
+11 attrs=faint
+12 fg=p6
+runs
+0 0+1:1 1+3:2 4+1:1 6+22:3
+1 8+5:4
+2 0+1:5 4+3:6 8+4:7 12+1:8 13+4:9 17+4:8
+3 0+1:5 8+4:8 12+3:9 15+1:8 16+7:9 23+1:8 24+4:10 28+1:8
+4 0+1:5 6+21:11
+5 0+1:5 8+5:4
+6 0+30:12
+7 1+2:12 3+1:1 4+9:4 21+1:1 22+6:2 28+1:1
+9 1+26:4

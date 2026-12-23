@@ -1,0 +1,67 @@
+grid 80 24
+| alice@example…  ⋯ │  ◧                  Bob <bob@example.test>                 |
+|          online ● │                                                            |
+|                   │                                                            |
+| 📌 # dev          │                                                            |
+| dave: merged      │                                                            |
+|│● Bob             │                                                            |
+|│failed one        │                                                            |
+| ◐ Carol Longname… │                                                            |
+| (3) see you tomo… │╭─ Erase this message for good? ───────────────────────────╮|
+| ○ erin@example.t… ││ Bob: this one was taken back                             │|
+| asks to see your… ││ Wipes the original from local storage. Can't be undone;  │|
+| ⊘ Frank ⊘         ││ the peer's copy stays.                                   │|
+| ok                │╰─ y yes · n no · esc close ───────────────────────────────╯|
+|                   │                                                            |
+|                   │                                                            |
+|                   │                                                            |
+|                   │                                                            |
+|                   │                                                            |
+|                   │                                                            |
+|                   │                                                            |
+|                   │────────────────────────────────────────────────────────────|
+|                   │ › message...                                  📎    Send   |
+|                                                                                |
+| enter send · ^R reply · ^E edit · ^Shift+D delete · ^Shift+T retry · ^T react  |
+wide
+3 1 2
+21 67 2
+styles
+1 attrs=bold
+2 fg=p8
+3 fg=p6 attrs=reverse
+4 fg=p6 attrs=bold,reverse
+5 fg=p6 attrs=bold
+6 fg=p7 attrs=bold
+7 fg=p10 attrs=bold
+8 fg=p10
+9 fg=p7
+10 fg=p1
+11 fg=p136
+12 fg=p1 attrs=bold
+13 fg=p9
+14 fg=p6
+runs
+0 1+14:1 19+1:2 20+1:3 21+3:4 24+1:3 41+22:5
+1 10+7:6 17+1:7 19+1:2
+2 19+1:2
+3 4+1:8 19+1:2
+4 1+12:9 19+1:2
+5 0+1:10 1+1:7 19+1:2
+6 0+1:10 1+10:9 19+1:2
+7 1+1:11 19+1:2
+8 1+17:9 19+1:2 20+3:10 23+28:12 51+29:10
+9 1+1:2 19+1:2 20+2:10 78+2:10
+10 1+17:9 19+1:2 20+2:10 78+2:10
+11 1+1:13 19+1:2 20+2:10 78+2:10
+12 1+2:9 19+1:2 20+3:10 23+1:5 25+6:2 31+1:5 33+5:2 38+3:5 42+5:2 47+33:10
+13 19+1:2
+14 19+1:2
+15 19+1:2
+16 19+1:2
+17 19+1:2
+18 19+1:2
+19 19+1:2
+20 19+1:2 20+60:14
+21 19+1:2 21+2:14 23+1:3 24+9:2 71+1:3 72+6:4 78+1:3
+23 1+77:2

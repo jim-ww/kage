@@ -1,0 +1,31 @@
+grid 30 10
+| alice@example.test        ⋯ │|
+|                    online ● │|
+|                             │|
+|│⊘ Frank ⊘                   │|
+|│ok                          │|
+|                             │|
+|                             │|
+|  5/45                       │|
+|                              |
+| k up · j down · l open · r   |
+wide
+styles
+1 attrs=bold
+2 fg=p1
+3 fg=p7 attrs=bold
+4 fg=p10 attrs=bold
+5 fg=p9 attrs=bold
+6 fg=p7
+7 fg=#5c5c5c
+8 fg=p8
+runs
+0 1+18:1 29+1:2
+1 20+7:3 27+1:4 29+1:2
+2 29+1:2
+3 0+1:2 1+1:5 29+1:2
+4 0+1:2 1+2:6 29+1:2
+5 29+1:2
+6 29+1:2
+7 2+4:7 29+1:2
+9 1+26:8

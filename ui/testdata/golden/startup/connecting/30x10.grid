@@ -1,0 +1,28 @@
+grid 30 10
+| alice@example.test        ⋯ │|
+|               connecting… ● │|
+| connecting...               │|
+|                             │|
+|                             │|
+|                             │|
+|                             │|
+|                             │|
+|                              |
+| k up · j down · l open · r   |
+wide
+styles
+1 attrs=bold
+2 fg=p1
+3 fg=p7 attrs=bold
+4 fg=p10 attrs=bold
+5 fg=p8
+runs
+0 1+18:1 29+1:2
+1 15+12:3 27+1:4 29+1:2
+2 29+1:2
+3 29+1:2
+4 29+1:2
+5 29+1:2
+6 29+1:2
+7 29+1:2
+9 1+26:5

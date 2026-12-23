@@ -1,0 +1,68 @@
+grid 80 24
+| alice@example…  ⋯ │  ◧                  Bob <bob@example.test>                 |
+|          online ● │                                                            |
+|                   │             ╭─ Bob ──────────────────────────╮             |
+| 📌 # dev          │             │ Address: bob@example.test      │             |
+| dave: merged      │             │ Presence: ● online             │             |
+|│● Bob             │             │ Subscription: both ways        │             |
+|│failed one        │             │ Encryption: omemo-v1 (default) │             |
+| ◐ Carol Longname… │             │ Notifications: on              │             |
+| (3) see you tomo… │             │ Last message: 2026-03-14 15:02 │             |
+| ○ erin@example.t… │             │ Name: Bob Builder              │             |
+| asks to see your… │             │ Nickname: bob                  │             |
+| ⊘ Frank ⊘         │             │ Email: bob@example.org         │             |
+| ok                │             │ Link: https://bob.example.org  │             |
+|                   │             │ Organization: Builders Ltd     │             |
+|                   │             │ Time zone: Europe/Kyiv         │             |
+|                   │             │ About:                         │             |
+|                   │             │   Can we fix it? Yes we can.   │             |
+|                   │             ╰─ enter copy · esc close ───────╯             |
+|                   │                                                            |
+|                   │                                                            |
+|                   │────────────────────────────────────────────────────────────|
+|                   │ › message...                                  📎    Send   |
+|                                                                                |
+| enter send · ^R reply · ^E edit · ^Shift+D delete · ^Shift+T retry · ^T react  |
+wide
+3 1 2
+21 67 2
+styles
+1 attrs=bold
+2 fg=p8
+3 fg=p6 attrs=reverse
+4 fg=p6 attrs=bold,reverse
+5 fg=p6 attrs=bold
+6 fg=p7 attrs=bold
+7 fg=p10 attrs=bold
+8 fg=p1
+9 fg=p1 attrs=bold
+10 fg=p10
+11 attrs=reverse
+12 fg=p7
+13 fg=p136
+14 fg=p9
+15 fg=p6
+runs
+0 1+14:1 19+1:2 20+1:3 21+3:4 24+1:3 41+22:5
+1 10+7:6 17+1:7 19+1:2
+2 19+1:2 33+3:8 36+3:9 39+28:8
+3 4+1:10 19+1:2 33+2:8 35+25:11 65+2:8
+4 1+12:12 19+1:2 33+2:8 45+1:10 65+2:8
+5 0+1:8 1+1:7 19+1:2 33+2:8 65+2:8
+6 0+1:8 1+10:12 19+1:2 33+2:8 65+2:8
+7 1+1:13 19+1:2 33+2:8 65+2:8
+8 1+17:12 19+1:2 33+2:8 65+2:8
+9 1+1:2 19+1:2 33+2:8 65+2:8
+10 1+17:12 19+1:2 33+2:8 65+2:8
+11 1+1:14 19+1:2 33+2:8 65+2:8
+12 1+2:12 19+1:2 33+2:8 65+2:8
+13 19+1:2 33+2:8 65+2:8
+14 19+1:2 33+2:8 65+2:8
+15 19+1:2 33+2:8 65+2:8
+16 19+1:2 33+2:8 65+2:8
+17 19+1:2 33+3:8 36+5:5 42+7:2 49+3:5 53+5:2 58+9:8
+18 19+1:2
+19 19+1:2
+20 19+1:2 20+60:15
+21 19+1:2 21+2:15 23+1:3 24+9:2 71+1:3 72+6:4 78+1:3
+23 1+77:2

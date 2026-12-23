@@ -1,0 +1,99 @@
+grid 120 40
+| alice@example.test        ⋯ │  ◧          dev <dev@conference.example.test> · 4 in the room · kage development         |
+|                    online ● │                                                                                          |
+|                             │                                                                                          |
+|│📌 # dev                    │                                                                                          |
+|│dave: merged                │                                                                                          |
+| ● Bob                       │                                                                                          |
+| failed one                  │                                                                                          |
+| ◐ Carol Longname-Hyphenate… │                                                                                          |
+| (3) see you tomorrow then   │                                                                                          |
+| ○ erin@example.test         │                                                                                          |
+| asks to see your status     │                                                                                          |
+| ⊘ Frank ⊘                   │                                                                                          |
+| ok                          │                                                                                          |
+|                             │                                                                                          |
+|                             │               ╭─ dev · Settings ─────────────────────────────────────────╮               |
+|                             │               │ Members only, with addresses visible to anyone, makes it │               |
+|                             │               │ a private room: its messages are encrypted.              │               |
+|                             │               │                                                          │               |
+|                             │               │ Name: dev                                                │               |
+|                             │               │ Description: kage development                            │               |
+|                             │               │ [x] Kept when everyone leaves                            │               |
+|                             │               │ Addresses visible to: Moderators                         │               |
+|                             │               ╰─ enter save · tab next field · esc close ────────────────╯               |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                        ╭──────────────────────────────╮  |
+|                             │                                                        │ reading the room's settings… │  |
+|                             │                                                        ╰──────────────────────────────╯  |
+|                             │──────────────────────────────────────────────────────────────────────────────────────────|
+|                             │ › message...                                                                📎    Send   |
+|                                                                                                                        |
+| k up · j down · l open · r rename · p pin · m menu · h hide chat · / filter · ^Shift+\ hide chats · tab switch focus · |
+wide
+3 1 2
+37 107 2
+styles
+1 attrs=bold
+2 fg=p1
+3 fg=p6 attrs=reverse
+4 fg=p6 attrs=bold,reverse
+5 fg=p6 attrs=bold
+6 fg=p7 attrs=bold
+7 fg=p10 attrs=bold
+8 fg=p7
+9 fg=p10
+10 fg=p136
+11 fg=p8
+12 fg=p9
+13 fg=p1 attrs=bold
+14 fg=p6
+runs
+0 1+18:1 29+1:2 30+1:3 31+3:4 34+1:3 43+68:5
+1 20+7:6 27+1:7 29+1:2
+2 29+1:2
+3 0+1:2 1+1:1 3+1:1 4+1:7 29+1:2
+4 0+1:2 1+12:8 29+1:2
+5 1+1:9 29+1:2
+6 1+10:8 29+1:2
+7 1+1:10 29+1:2
+8 1+25:8 29+1:2
+9 1+1:11 29+1:2
+10 1+23:8 29+1:2
+11 1+1:12 29+1:2
+12 1+2:8 29+1:2
+13 29+1:2
+14 29+1:2 45+3:2 48+14:13 62+43:2
+15 29+1:2 45+2:2 47+56:8 103+2:2
+16 29+1:2 45+2:2 47+56:8 103+2:2
+17 29+1:2 45+2:2 103+2:2
+18 29+1:2 45+2:2 47+6:14 56+1:3 103+2:2
+19 29+1:2 45+2:2 47+13:11 60+43:8 103+2:2
+20 29+1:2 45+2:2 103+2:2
+21 29+1:2 45+2:2 103+2:2
+22 29+1:2 45+3:2 48+5:5 54+7:11 61+3:5 65+13:11 78+3:5 82+5:11 87+18:2
+23 29+1:2
+24 29+1:2
+25 29+1:2
+26 29+1:2
+27 29+1:2
+28 29+1:2
+29 29+1:2
+30 29+1:2
+31 29+1:2
+32 29+1:2
+33 29+1:2 86+32:14
+34 29+1:2 86+1:14 88+28:1 117+1:14
+35 29+1:2 86+32:14
+36 29+1:2 30+90:11
+37 29+1:2 31+12:11 43+63:8 111+1:3 112+6:4 118+1:3
+39 1+118:11

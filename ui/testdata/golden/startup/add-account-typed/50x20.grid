@@ -1,0 +1,44 @@
+grid 50 20
+|  ◨                                               |
+|                                                  |
+|                                                  |
+|                                                  |
+|                                                  |
+|╭─ Add account ──────────────────────────────────╮|
+|│ Log in to an existing account.                 │|
+|│                                                │|
+|│ JID:      alice@example.test                   │|
+|│ Password: *******                              │|
+|│ GPG key:  (optional) own gpg key fingerprint   │|
+|╰─ enter add · tab next field · esc close ───────╯|
+|                                                  |
+|                                                  |
+|                                                  |
+|                                                  |
+|──────────────────────────────────────────────────|
+| › message...                        📎    Send   |
+|                                                  |
+| up prev account · down next account · enter      |
+wide
+17 37 2
+styles
+1 fg=p6 attrs=reverse
+2 fg=p6 attrs=bold,reverse
+3 fg=p1
+4 fg=p1 attrs=bold
+5 fg=p7
+6 fg=p8
+7 fg=p6
+8 fg=p6 attrs=bold
+runs
+0 0+1:1 1+3:2 4+1:1
+5 0+3:3 3+11:4 14+36:3
+6 0+2:3 2+46:5 48+2:3
+7 0+2:3 48+2:3
+8 0+2:3 2+10:6 12+36:5 48+2:3
+9 0+2:3 2+10:7 19+1:1 48+2:3
+10 0+2:3 2+46:6 48+2:3
+11 0+3:3 3+5:8 9+6:6 15+3:8 19+13:6 32+3:8 36+5:6 41+9:3
+16 0+50:6
+17 1+12:6 13+23:5 41+1:1 42+6:2 48+1:1
+19 1+43:6

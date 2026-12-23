@@ -1,0 +1,51 @@
+grid 50 20
+| alice@example.test                            ⋯ │|
+|                                        online ● │|
+|                                                 │|
+|│[92m● Bob                                       │|
+|│failed one                                      │|
+| 8;5;136m◐ Carol Longname-Hyphenated 🔕          │|
+| (3) see you tomorrow then                       │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                 │|
+|                                                  |
+| k up · j down · l open · r rename · p pin · m    |
+wide
+5 37 2
+styles
+1 attrs=bold
+2 fg=p1
+3 fg=p7 attrs=bold
+4 fg=p10 attrs=bold
+5 attrs=bold underline=single
+6 fg=p7
+7 fg=p8
+runs
+0 1+18:1 49+1:2
+1 40+7:3 47+1:4 49+1:2
+2 49+1:2
+3 0+1:2 1+1:5 2+4:1 49+1:2
+4 0+1:2 1+10:6 49+1:2
+5 1+1:5 49+1:2
+6 1+25:6 49+1:2
+7 49+1:2
+8 49+1:2
+9 49+1:2
+10 49+1:2
+11 49+1:2
+12 49+1:2
+13 49+1:2
+14 49+1:2
+15 49+1:2
+16 49+1:2
+17 49+1:2
+19 1+45:7
