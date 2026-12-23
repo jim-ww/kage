@@ -1,0 +1,15 @@
+# Escape timing and alt combinations.
+key esc j
+capture esc-then-j
+key enter
+type word one two
+key alt+left alt+left
+capture alt-left
+key alt+backspace
+capture alt-backspace
+key esc
+key ctrl+\
+capture focus-chats
+key ctrl+shift+\
+capture toggle-sidebar
+key ctrl+shift+\

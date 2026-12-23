@@ -65,3 +65,31 @@ func TestDiffAndMasks(t *testing.T) {
 		t.Fatalf("size diff = %s", d)
 	}
 }
+
+func TestDiffIgnoresInvisible(t *testing.T) {
+	a := FromANSI("x  \x1b[7m \x1b[m", 4, 1)
+	b := FromANSI("x\x1b[31;1m  \x1b[m\x1b[7m \x1b[m", 4, 1)
+	if d := Diff(a, b); d != "" {
+		t.Fatalf("styled blanks differ: %s", d)
+	}
+	c := FromANSI("x \x1b[4m \x1b[m ", 4, 1)
+	if d := Diff(a, c); d == "" {
+		t.Fatal("an underlined blank shows, yet no diff")
+	}
+	e := FromANSI("x   ", 4, 1)
+	if d := Diff(a, e); d == "" {
+		t.Fatal("a reverse blank shows, yet no diff")
+	}
+}
+
+func TestBlinkMask(t *testing.T) {
+	on := FromANSI("› \x1b[7;36mm\x1b[m\x1b[90message\x1b[m", 12, 1)
+	off := FromANSI("› \x1b[90mmessage\x1b[m", 12, 1)
+	if d := Diff(on, off, BlinkMask(on, off)); d != "" {
+		t.Fatalf("blink phases differ: %s", d)
+	}
+	three := FromANSI("› \x1b[7mm\x1b[m\x1b[90m\x1b[7me\x1b[ms\x1b[7ms\x1b[m", 12, 1)
+	if d := Diff(three, off, BlinkMask(three, off)); d == "" {
+		t.Fatal("three reverse cells masked as cursors")
+	}
+}

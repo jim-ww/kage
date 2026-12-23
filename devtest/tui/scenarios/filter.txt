@@ -1,0 +1,14 @@
+# The chat list filter. What it shows while filtering isn't captured: the
+# list mangles the matches' colours into stray escape text (a bubbles bug),
+# which tmux parses differently by timing. The in-process goldens have it.
+key esc
+key /
+type ca
+key enter
+key esc
+capture cleared
+key /
+type zz
+key esc
+key esc
+capture cancelled

@@ -1,0 +1,11 @@
+# The reaction picker.
+key up up up up up up
+key ctrl+t
+capture picker
+type fire
+capture query
+key esc
+key ctrl+t
+key right tab
+capture picked
+key esc

@@ -1,0 +1,5 @@
+# Terminal focus reports.
+focus out
+capture blurred
+focus in
+capture focused

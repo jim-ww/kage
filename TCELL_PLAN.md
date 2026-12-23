@@ -226,6 +226,29 @@ These are the safety net for phases 2–5.
   daemon if feasible, else skipped and covered in-process).
 - Record the baseline jj revision here once phase 0 lands: `BASELINE = <rev>`.
 
+**As built** (see `devtest/tui/README.md`):
+
+- `BASELINE = f9e50b26` (jj `wssrvvzu`, "docs: tcell rewrite plan"), the
+  last revision with only the old UI; `compare.sh` builds it with
+  `git archive`.
+- Every run has its own Prosody (fresh copy of data seeded by
+  `prepare.sh`), home under `/tmp/kage-tui-run`, daemon and tmux server.
+  History is `devtest/tui/fixture.json`; a saved last chat (bob) makes the
+  landing chat deterministic (with none, it races the list's sorting).
+- The pane runs with `TERM=xterm-256color` and `COLORTERM=truecolor`:
+  under a `tmux*` TERM colorprofile ignores COLORTERM and downsamples to
+  256 colours, which would hide small colour differences.
+- Captures settle when the screen looks the same for 600ms. The
+  comparison ignores invisible differences (fg/attrs of a blank cell
+  without reverse, underline or strike), up to two cells differing only by
+  reverse video (blinking virtual cursors), and scenario `mask`s, used only
+  for wall-clock message times.
+- The chat list while filtering isn't captured in tmux: the old list leaks
+  its match colours as stray escape text (a bubbles bug), parsed by tmux
+  differently by write timing. In-process goldens keep it.
+- Mouse steps target text on screen (`click-text`, `drag-text`), so one
+  script serves every size.
+
 **Phase 0 exit:** goldens and traces are committed, the tmux harness runs
 baseline vs baseline with zero diffs (proving it's deterministic), and 3
 consecutive runs are stable.
@@ -550,7 +573,7 @@ strings.
 
 ## Progress
 
-- [ ] Phase 0: baseline (BASELINE = `<rev>`)
+- [ ] Phase 0: baseline (BASELINE = `f9e50b26`)
 - [ ] Phase 1: test seam
 - [ ] Phase 2: groundwork
 - [ ] Phase 3: canvas composition, panes ported
@@ -562,3 +585,8 @@ strings.
 ## Accepted visual diffs
 
 (none yet)
+
+Known bugs in the old UI, captured as they are, to list here once fixed:
+
+- the chat list's filter matches leak their colours as stray escape text
+  (`chatlist/filter-applied`).

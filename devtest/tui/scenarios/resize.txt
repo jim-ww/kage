@@ -1,0 +1,11 @@
+# Resizing across the narrow layout and back.
+resize 80 24
+capture r80
+resize 50 20
+capture r50
+key esc
+capture r50-list
+resize 30 10
+capture r30
+resize 120 40
+capture r120

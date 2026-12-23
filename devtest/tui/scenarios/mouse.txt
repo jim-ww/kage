@@ -1,0 +1,18 @@
+# Clicks, hover, wheel and drags.
+move-text answer below
+capture hover-message
+wheel-text up answer below
+wheel-text up answer below
+wheel-text up answer below
+capture wheel-up
+wheel-text down numbered
+capture wheel-down
+click-text Carol
+capture click-chat
+click-text Bob
+drag-text 6 0 │last
+capture drag-sidebar
+drag-text 0 -4 ──────────
+capture drag-input
+click-text Send
+capture click-send

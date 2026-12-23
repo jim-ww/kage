@@ -1,0 +1,22 @@
+# Help, info and search.
+key ctrl+h
+capture help
+key pgdown
+capture help-down
+key esc
+key up up up up up up
+key ctrl+i
+capture message-info
+key esc
+key ctrl+/
+type look
+capture search
+key enter
+capture results
+key esc
+key ctrl+/
+key tab
+capture date
+key left up
+capture date-moved
+key esc

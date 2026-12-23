@@ -1,0 +1,8 @@
+# The first screen, the chat list and the open chat.
+capture start
+key esc
+capture list
+key down
+capture list-down
+key enter
+capture chat

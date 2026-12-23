@@ -63,11 +63,25 @@ func rowColumns(g Grid, y int) (string, []int) {
 	return sb.String(), cols
 }
 
+// visible is c with what can't be seen dropped: on a blank cell with no
+// reverse video, underline or strikethrough, the foreground colour and the
+// text attributes don't show.
+func visible(c Cell) Cell {
+	if c.Text == " " && c.Attrs&(Reverse|Strike) == 0 && c.Underline == UnderlineNone {
+		c.Fg, c.UL = "", ""
+		c.Attrs &= Conceal
+	}
+	return c
+}
+
+// Same reports whether two cells look the same.
+func Same(a, b Cell) bool { return visible(a) == visible(b) }
+
 // maxDiffCells caps how many differing cells Diff describes.
 const maxDiffCells = 40
 
-// Diff describes how got differs from want, "" when they match outside
-// the masks.
+// Diff describes how got differs from want, "" when they look the same
+// (see Same) outside the masks.
 func Diff(want, got Grid, masks ...Mask) string {
 	if want.W != got.W || want.H != got.H {
 		return fmt.Sprintf("size: want %dx%d, got %dx%d", want.W, want.H, got.W, got.H)
@@ -89,7 +103,7 @@ func Diff(want, got Grid, masks ...Mask) string {
 				continue
 			}
 			w, g := want.Cells[i], got.Cells[i]
-			if w == g {
+			if Same(w, g) {
 				continue
 			}
 			rowDiffers = true
@@ -151,4 +165,28 @@ func show(c Color) string {
 		return "default"
 	}
 	return string(c)
+}
+
+// maxBlinking is how many virtual cursors can blink at once: the compose
+// box's and a modal's text field's.
+const maxBlinking = 2
+
+// BlinkMask masks the cells of blinking virtual cursors caught in a
+// different phase in a and b: those (at most maxBlinking, else none)
+// showing the same text with reverse video on one side only.
+func BlinkMask(a, b Grid) Mask {
+	if a.W != b.W || a.H != b.H {
+		return Mask{}
+	}
+	var found []Rect
+	for i := range a.Cells {
+		ca, cb := a.Cells[i], b.Cells[i]
+		if ca.Text == cb.Text && (ca.Attrs^cb.Attrs)&Reverse != 0 {
+			found = append(found, Rect{X: i % a.W, Y: i / a.W, W: 1, H: 1})
+		}
+	}
+	if len(found) > maxBlinking {
+		return Mask{}
+	}
+	return Mask{Rects: found}
 }

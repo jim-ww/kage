@@ -1,0 +1,17 @@
+# Moving around with the keyboard: list, accounts, chat.
+key esc
+key j
+capture list-j
+key k
+key tab
+capture accounts
+key tab
+key l
+capture opened
+key esc
+key down
+key right
+capture right-opens
+key esc
+key esc
+capture esc-twice

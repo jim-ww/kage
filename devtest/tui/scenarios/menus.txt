@@ -1,0 +1,16 @@
+# Menus by right click, key and click.
+rclick-text answer below
+capture message-menu
+key esc
+key esc
+key m
+capture chat-menu
+key down down
+capture chat-menu-moved
+key esc
+key ctrl+a
+capture account-menu
+key esc
+click-text online ●
+capture status-menu
+key esc

@@ -1,0 +1,14 @@
+# The file picker, and attaching what it picks.
+key ctrl+f
+capture picker
+key ctrl+s
+capture sorted
+type re
+capture filtered
+key ctrl+shift+e
+key esc
+key ctrl+f
+click-text Documents
+click-text Documents
+capture subdir
+key esc

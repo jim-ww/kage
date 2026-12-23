@@ -1,0 +1,18 @@
+# Selecting and paging through messages.
+key up
+capture select-last
+key up up up up
+capture select-up
+key ctrl+k ctrl+k
+key ctrl+j
+capture ctrl-kj
+key ctrl+u
+capture half-up
+key ctrl+d
+key pgup
+capture pgup
+key pgdown
+key ctrl+end
+capture latest
+key esc
+capture deselect

@@ -1,0 +1,117 @@
+// Command compare diffs two directories of devtest/tui captures cell by
+// cell: every NAME.ansi (and NAME.cursor) in WANT against the one of the
+// same name in GOT.
+//
+//	compare WANT GOT
+//
+// Exits non-zero on any difference or capture missing from either side.
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/jim-ww/kage/ui/uitest/grid"
+)
+
+func main() {
+	if len(os.Args) != 3 {
+		fmt.Fprintln(os.Stderr, "usage: compare WANT GOT")
+		os.Exit(2)
+	}
+	failed, err := compareDirs(os.Args[1], os.Args[2])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "compare:", err)
+		os.Exit(2)
+	}
+	if failed {
+		os.Exit(1)
+	}
+}
+
+func compareDirs(want, got string) (bool, error) {
+	names := map[string]bool{}
+	for _, dir := range []string{want, got} {
+		matches, err := filepath.Glob(filepath.Join(dir, "*.ansi"))
+		if err != nil {
+			return false, err
+		}
+		for _, m := range matches {
+			names[strings.TrimSuffix(filepath.Base(m), ".ansi")] = true
+		}
+	}
+	sorted := make([]string, 0, len(names))
+	for n := range names {
+		sorted = append(sorted, n)
+	}
+	sort.Strings(sorted)
+	failed := false
+	for _, n := range sorted {
+		if msg := compareOne(want, got, n); msg != "" {
+			failed = true
+			fmt.Printf("── %s\n%s\n", n, msg)
+		}
+	}
+	return failed, nil
+}
+
+func compareOne(wantDir, gotDir, name string) string {
+	w, err := load(filepath.Join(wantDir, name+".ansi"))
+	if err != nil {
+		return err.Error()
+	}
+	g, err := load(filepath.Join(gotDir, name+".ansi"))
+	if err != nil {
+		return err.Error()
+	}
+	// The compose box's virtual cursor blinks: either capture may have
+	// caught it off.
+	msg := grid.Diff(w, g, append(masks(wantDir), grid.BlinkMask(w, g))...)
+	if msg != "" {
+		msg += "want:\n" + w.Text() + "\ngot:\n" + g.Text() + "\n"
+	}
+	wc, _ := os.ReadFile(filepath.Join(wantDir, name+".cursor"))
+	gc, _ := os.ReadFile(filepath.Join(gotDir, name+".cursor"))
+	if strings.TrimSpace(string(wc)) != strings.TrimSpace(string(gc)) {
+		msg += fmt.Sprintf("cursor (x y shown): want %s, got %s\n", strings.TrimSpace(string(wc)), strings.TrimSpace(string(gc)))
+	}
+	return msg
+}
+
+// masks are the scenario's mask lines (run.sh writes them to masks).
+func masks(dir string) []grid.Mask {
+	data, err := os.ReadFile(filepath.Join(dir, "masks"))
+	if err != nil {
+		return nil
+	}
+	var m grid.Mask
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		if line != "" {
+			m.Patterns = append(m.Patterns, regexp.MustCompile(line))
+		}
+	}
+	return []grid.Mask{m}
+}
+
+// load parses a capture-pane -p -e -N capture, one line per row, at the
+// pane size saved beside it (NAME.size).
+func load(path string) (grid.Grid, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return grid.Grid{}, err
+	}
+	size, err := os.ReadFile(strings.TrimSuffix(path, ".ansi") + ".size")
+	if err != nil {
+		return grid.Grid{}, err
+	}
+	var w, h int
+	if _, err := fmt.Sscanf(string(size), "%d %d", &w, &h); err != nil {
+		return grid.Grid{}, fmt.Errorf("%s.size: %w", path, err)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	return grid.FromANSI(strings.Join(lines, "\n"), w, h), nil
+}

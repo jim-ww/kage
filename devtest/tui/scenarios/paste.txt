@@ -1,0 +1,10 @@
+# Bracketed paste: text, lines, a file path.
+paste pasted text
+capture text
+paste \nline two\nline three
+capture lines
+key ctrl+shift+e
+paste /tmp/kage-tui-run/home/report.pdf
+capture staged
+key backspace
+capture removed

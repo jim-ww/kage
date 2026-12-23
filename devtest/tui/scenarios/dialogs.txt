@@ -1,0 +1,26 @@
+# Prompts, confirms and forms.
+key up up up
+key ctrl+shift+d
+capture delete-confirm
+key n
+key esc
+key r
+capture rename
+type  (work)
+capture rename-typed
+key esc
+key ctrl+a
+key down down down down
+key enter
+capture join-room
+type lounge@conference.localhost
+key tab
+capture join-room-typed
+key esc
+key tab
+key a
+capture add-account
+key esc
+key c
+capture contacts
+key esc
