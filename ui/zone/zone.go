@@ -109,7 +109,13 @@ func (m *Manager) Get(id string) *ZoneInfo {
 
 // Scan strips the markers from frame and makes the zones they delimit the
 // ones Get reports, replacing the previous frame's.
-func (m *Manager) Scan(frame string) string {
+func (m *Manager) Scan(frame string) string { return m.scan(frame, 0, 0, true) }
+
+// ScanAt is Scan for a part of the frame drawn at (x, y), not the whole of
+// it: its zones are added to the frame's.
+func (m *Manager) ScanAt(part string, x, y int) string { return m.scan(part, x, y, false) }
+
+func (m *Manager) scan(frame string, dx, dy int, replace bool) string {
 	var (
 		out       strings.Builder
 		copied    int // frame[:copied] is in out, markers dropped
@@ -142,11 +148,11 @@ func (m *Manager) Scan(frame string) string {
 				continue
 			}
 			if z, started := open[id]; started {
-				z.EndX, z.EndY = x(i)-1, y
+				z.EndX, z.EndY = dx+x(i)-1, dy+y
 				zones[id] = z
 				delete(open, id)
 			} else {
-				open[id] = &ZoneInfo{StartX: x(i), StartY: y}
+				open[id] = &ZoneInfo{StartX: dx + x(i), StartY: dy + y}
 			}
 			out.WriteString(frame[copied:i])
 			copied = end
@@ -157,7 +163,13 @@ func (m *Manager) Scan(frame string) string {
 	out.WriteString(frame[copied:])
 
 	m.mu.Lock()
-	m.zones = zones
+	if replace {
+		m.zones = zones
+	} else {
+		for id, z := range zones {
+			m.zones[id] = z
+		}
+	}
 	m.mu.Unlock()
 	return out.String()
 }

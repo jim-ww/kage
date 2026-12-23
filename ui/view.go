@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"image/color"
 	"strings"
 	"time"
 
@@ -12,8 +11,8 @@ import (
 
 	"github.com/jim-ww/kage/ui/cells"
 	"github.com/jim-ww/kage/ui/draw"
-	"github.com/jim-ww/kage/ui/zone"
 	"github.com/jim-ww/kage/ui/modal"
+	"github.com/jim-ww/kage/ui/zone"
 )
 
 // lastFrame is Model.lastFrame.
@@ -52,41 +51,7 @@ func (m Model) render() tea.View {
 	sw := m.sidebarWidth()
 	scw := m.sidebarContentWidth()
 
-	// ── Sidebar ────────────────────────────────────────────────────────────
-	sidebarBorder := colors.borderD
-	if m.selectedView == viewChats || m.selectedView == viewAccounts {
-		sidebarBorder = colors.borderA
-	}
-	accountOpen := m.selectedView == viewAccounts
-	accountRow := lipgloss.NewStyle().Background(colors.panelEdge).Foreground(colors.statusFg)
-	accountHovered := m.isHovered(zoneAccountBarName)
-	switch {
-	case accountOpen:
-		accountRow = onAccent(colors.borderA)
-	case accountHovered:
-		accountRow = accountRow.Foreground(colors.accentCyan)
-	}
-	// Built first, so the name is laid out in what the button leaves.
-	menuBtn := m.zone.Mark(zoneAccountMenuButton, m.styles.renderAccountMenuButton(m.icons, accountRow, m.isHovered(zoneAccountMenuButton)))
-	nameWidth := max(1, scw-cells.BlockWidth(menuBtn))
-	accountName, accountStatus := m.renderAccountBar(nameWidth, scw, accountHovered, accountOpen)
-	nameRow := m.zone.Mark(zoneAccountBarName, m.styles.accountBarNameRow(nameWidth, accountRow, accountName)) + menuBtn
-	statusRow := ""
-	if accountOpen {
-		// Only shown while the accounts panel itself is open — it's an
-		// accounts-scoped action, and stays out of the way (full-width status
-		// text) the rest of the time.
-		keyIconHovered := m.isHovered(zoneStoragePasswordButton)
-		keyIcon := m.zone.Mark(zoneStoragePasswordButton, m.styles.renderStoragePasswordButton(m.icons, keyIconHovered))
-		keyIconWidth := cells.BlockWidth(keyIcon)
-		statusHovered := m.isHovered(zoneAccountBarStatus)
-		statusText := m.zone.Mark(zoneAccountBarStatus, m.styles.accountBarStatusRow(max(1, scw-keyIconWidth), accountStatus, statusHovered))
-		statusRow = keyIcon + statusText
-	} else {
-		statusHovered := m.isHovered(zoneAccountBarStatus)
-		statusRow = m.zone.Mark(zoneAccountBarStatus, m.styles.accountBarStatusRow(scw, accountStatus, statusHovered))
-	}
-	statusLine := nameRow + "\n" + statusRow
+	// ── Sidebar: drawn below, into the rows left blank for it ─────────────
 	sidebarBody := m.chatListBody()
 	switch {
 	case m.selectedView == viewAccounts:
@@ -98,18 +63,13 @@ func (m Model) render() tea.View {
 	if m.selectedView != viewAccounts && !m.scrollbarDisabled {
 		sidebarList = m.withChatListScrollbar(sidebarBody)
 	}
+	// Laid out as the old box did, which wraps a line too long and grows
+	// past its height rather than cut anything.
+	sidebarInner := m.styles.sidebarInner(scw, max(0, m.height-sidebarStatusHeight), sidebarList)
+	sidebarRows := sidebarStatusHeight + strings.Count(sidebarInner, "\n") + 1
 	sidebar := ""
 	if sw > 0 {
-		innerHeight := max(0, m.height-sidebarStatusHeight)
-		sidebar = m.zone.Mark(zonePaneSidebar, m.renderSidebar(sidebarCacheEntry{
-			statusLine: statusLine,
-			body:       sidebarList,
-			width:      scw,
-			height:     innerHeight,
-			boxWidth:   sw,
-			boxHeight:  m.height,
-			border:     sidebarBorder,
-		}))
+		sidebar = strings.TrimSuffix(strings.Repeat(strings.Repeat(" ", sw)+"\n", sidebarRows), "\n")
 	}
 
 	chatArea := ""
@@ -140,6 +100,9 @@ func (m Model) render() tea.View {
 	frame := draw.NewGrid(m.width, height)
 	screen := frame.Region()
 	draw.Blit(screen, rendered)
+	if sw > 0 {
+		m.drawSidebar(screen.Sub(draw.Rect{W: sw, H: sidebarRows}), sidebarInner)
+	}
 	frameRows := strings.Count(rendered, "\n") + 1
 	footerY := frameRows - len(footerLines)
 	m.drawFooter(screen.Sub(draw.Rect{Y: footerY, W: m.width, H: len(footerLines)}), footerLines)
@@ -191,20 +154,6 @@ func (m Model) render() tea.View {
 		v.MouseMode = tea.MouseModeAllMotion
 	}
 	return v
-}
-
-// sidebarCacheEntry is every input of the rendered sidebar (see
-// renderSidebar). The colors used are comparable values, so == compares
-// them.
-type sidebarCacheEntry struct {
-	statusLine string
-	body       string
-	width      int
-	height     int
-	boxWidth   int
-	boxHeight  int
-	border     color.Color
-	rendered   string
 }
 
 // chatListCacheEntry memoizes m.chats.View()'s output against a key built
@@ -262,21 +211,6 @@ func (m Model) chatListViewKey() string {
 			chat.Room, chat.Joined, chat.JoinError, chat.SubscriptionRequest)
 	}
 	return sb.String()
-}
-
-// renderSidebar renders the sidebar, reusing the previous frame's when every
-// input is the same (see Model.sidebarRenderCache).
-func (m Model) renderSidebar(want sidebarCacheEntry) string {
-	c := m.sidebarRenderCache
-	if c.statusLine == want.statusLine && c.body == want.body && c.width == want.width &&
-		c.height == want.height && c.boxWidth == want.boxWidth && c.boxHeight == want.boxHeight &&
-		c.border == want.border {
-		return c.rendered
-	}
-	inner := joinVertical(want.statusLine, m.styles.sidebarInner(want.width, want.height, want.body))
-	want.rendered = m.styles.sidebarBox(want.boxWidth, want.boxHeight, want.border, inner)
-	*c = want
-	return want.rendered
 }
 
 // viewportFrameCacheEntry is every input of the framed message viewport

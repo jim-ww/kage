@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"strconv"
 
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -54,6 +55,8 @@ func FromColor(c color.Color) Color {
 		return Indexed(uint8(c))
 	case Color:
 		return c
+	case lipgloss.NoColor:
+		return Default
 	}
 	r, g, b, a := c.RGBA()
 	if a == 0 {

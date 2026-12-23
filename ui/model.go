@@ -103,10 +103,6 @@ type Model struct {
 	// everywhere, and these are several KB each.
 	chats *list.Model
 
-	// sidebarRenderCache memoizes the rendered sidebar, keyed on its inputs'
-	// values rather than invalidated where chat-list state changes, so it
-	// can't go stale.
-	sidebarRenderCache *sidebarCacheEntry
 	// viewportFrameCache is renderSidebar's counterpart for the message
 	// pane's border/frame — see viewportFrameCacheEntry's doc comment.
 	viewportFrameCache *viewportFrameCacheEntry
@@ -410,7 +406,6 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		autofocus:              display.Autofocus,
 		currentAccount:         startAccount,
 		chats:                  &l,
-		sidebarRenderCache:     &sidebarCacheEntry{},
 		viewportFrameCache:     &viewportFrameCacheEntry{},
 		lastFrame:              &lastFrame{},
 		msgRowCache:            newMsgRowCacheState(),

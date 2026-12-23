@@ -185,33 +185,10 @@ func newUIStyles(theme Theme) *uiStyles {
 	}
 }
 
-// accountBarNameRow and accountBarStatusRow render the account bar's rows,
-// separately so each is its own zone and color.
-func (s *uiStyles) accountBarNameRow(width int, st lipgloss.Style, name string) string {
-	return s.sidebarStatus.
-		Inherit(st).
-		Width(width).
-		Render(name)
-}
-
 // onAccent is text on a block of accent: the accent reversed, so the text is
 // in the terminal's background color, readable with any theme.
 func onAccent(accent color.Color) lipgloss.Style {
 	return lipgloss.NewStyle().Foreground(accent).Reverse(true)
-}
-
-// accountBarStatusRow renders just the account bar's status row, tinting it
-// on hover.
-func (s *uiStyles) accountBarStatusRow(width int, status string, hovered bool) string {
-	fg := s.colors.textMuted
-	if hovered {
-		fg = s.colors.accentCyan
-	}
-	return s.sidebarStatus.
-		Width(width).
-		Align(lipgloss.Right).
-		Foreground(fg).
-		Render(status)
 }
 
 // chatStatusLine renders the chat pane's status bar (peer name/presence,
@@ -229,14 +206,6 @@ func (s *uiStyles) sidebarInner(width, height int, content string) string {
 		Width(width).
 		Height(height).
 		Render(s.sidebarList.Width(width).Render(content))
-}
-
-func (s *uiStyles) sidebarBox(width, height int, border color.Color, content string) string {
-	return s.sidebar.
-		Width(width).
-		Height(height).
-		BorderForeground(border).
-		Render(content)
 }
 
 func (s *uiStyles) inputInnerBox(width int, content string) string {
@@ -277,23 +246,6 @@ func attachButtonLabel(icons bool) string {
 // plus its Padding(0, 1).
 func attachButtonWidth(icons bool) int {
 	return cells.BlockWidth(attachButtonLabel(icons)) + 2
-}
-
-// renderStoragePasswordButton renders the storage password button of the
-// open accounts panel.
-func (s *uiStyles) renderStoragePasswordButton(icons, hovered bool) string {
-	label := "[k]"
-	if icons {
-		label = "🔑"
-	}
-	st := lipgloss.NewStyle().
-		Foreground(s.colors.themFg).
-		Background(s.colors.buttonBg).
-		Padding(0, 1)
-	if hovered {
-		st = st.Reverse(true)
-	}
-	return st.Render(label)
 }
 
 // renderMsgActionKey renders a message's reply or react glyph, dim, cyan
@@ -371,20 +323,6 @@ func (s *uiStyles) renderJumpToBottomButton(hovered bool, keyLabel string) strin
 	label := "↓ jump to latest"
 	if keyLabel != "" {
 		label += " " + keyLabel
-	}
-	return st.Render(label)
-}
-
-// renderAccountMenuButton draws the account bar's menu button, in the bar's
-// colors.
-func (s *uiStyles) renderAccountMenuButton(icons bool, row lipgloss.Style, hovered bool) string {
-	label := " ⋯ "
-	if !icons {
-		label = " ... "
-	}
-	st := row
-	if hovered {
-		st = st.Foreground(s.colors.accentCyan).Bold(true)
 	}
 	return st.Render(label)
 }

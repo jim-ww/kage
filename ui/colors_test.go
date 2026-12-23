@@ -1,10 +1,10 @@
 package ui
 
 import (
+	"github.com/jim-ww/kage/ui/draw"
 	"strings"
 	"testing"
 
-	"charm.land/lipgloss/v2"
 )
 
 func TestPresenceLabelInvisible(t *testing.T) {
@@ -64,11 +64,13 @@ func TestTerminalThemeNeverStacksPaletteColors(t *testing.T) {
 		"menu highlight": s.contextMenuItemHover.Render("Copy"),
 		"attach button":  s.attachButton.Render("+"),
 		"dim button":     s.dimButton.Render("▾"),
-		"account button": s.renderAccountMenuButton(true, lipgloss.NewStyle().Background(s.colors.panelEdge), false),
 	} {
 		if strings.Contains(out, "[4") || strings.Contains(out, ";4") || strings.Contains(out, "48;") || strings.Contains(out, "[10") {
 			t.Errorf("%s has a background color: %q", name, out)
 		}
+	}
+	if !draw.FromColor(s.colors.panelEdge).IsDefault() {
+		t.Errorf("the account bar has a background color: %v", s.colors.panelEdge)
 	}
 	if out := s.sendButton.Render("Send"); !strings.Contains(out, "7;") && !strings.Contains(out, ";7") {
 		t.Errorf("send button isn't reverse video: %q", out)

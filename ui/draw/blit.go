@@ -46,3 +46,16 @@ func fromUV(st uv.Style, link uv.Link) Style {
 }
 
 func fromUVColor(c color.Color) Color { return FromColor(c) }
+
+// PrintANSI is Print for s carrying its own SGR sequences (a pre-styled
+// glyph inside text): they apply on top of base, and a reset in s drops
+// base too, as when lipgloss nests one rendered string in another.
+func (r Region) PrintANSI(x, y int, s string, base Style) int {
+	w, _ := r.Size()
+	cols := min(Width(s), max(0, w-x))
+	if cols <= 0 {
+		return 0
+	}
+	Blit(r.Sub(Rect{X: x, Y: y, W: cols, H: 1}), sgr(base)+s)
+	return cols
+}
