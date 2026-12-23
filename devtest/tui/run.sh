@@ -278,7 +278,11 @@ wait_for "online"
 wait_for "last one from me"
 settle
 if [[ "$width" != 120 || "$height" != 40 ]]; then
+	# A fresh TUI at the scenario's size, on the daemon that's online: a
+	# resize would leave the old build's caches holding the old width.
 	t resize-window -t k -x "$width" -y "$height"
+	t respawn-pane -k -t k "${envargs[@]}" "exec '$bin' -c '$cfg'"
+	wait_for "last one from me"
 	settle
 fi
 

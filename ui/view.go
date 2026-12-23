@@ -103,6 +103,9 @@ func (m Model) render() tea.View {
 	if sw > 0 {
 		m.drawSidebar(screen.Sub(draw.Rect{W: sw, H: sidebarRows}), sidebarInner)
 	}
+	if cw := m.chatAreaWidth(); cw > 0 {
+		m.drawChatStatus(screen.Sub(draw.Rect{X: sw, W: cw, H: 1}))
+	}
 	frameRows := strings.Count(rendered, "\n") + 1
 	footerY := frameRows - len(footerLines)
 	m.drawFooter(screen.Sub(draw.Rect{Y: footerY, W: m.width, H: len(footerLines)}), footerLines)
@@ -290,12 +293,8 @@ func (m Model) renderChatArea(colors uiColors) string {
 		}
 	}
 
-	// In narrow mode the list is hidden whenever the chat shows.
-	listHidden := m.sidebarHidden || m.narrow()
-	toggleBtn := m.zone.Mark(zoneToggleSidebar, m.styles.renderSidebarToggleButton(listHidden, m.isHovered(zoneToggleSidebar)))
-	statusWidth := max(0, m.chatAreaWidth()-cells.BlockWidth(toggleBtn))
-	chatStatus := joinHorizontal(toggleBtn, m.zone.Mark(zoneChatStatusBar, m.styles.chatStatusLine(statusWidth, m.renderChatStatusBar(statusWidth))))
-	return joinVertical(chatStatus, viewportArea, inputBox)
+	// The status row, drawn later (drawChatStatus).
+	return joinVertical(strings.Repeat(" ", m.chatAreaWidth()), viewportArea, inputBox)
 }
 
 // drawCallBar draws the call bar's one row: status, then buttons, the

@@ -109,3 +109,28 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 	at := bodyRegion.Bounds()
 	draw.Blit(bodyRegion, m.zone.ScanAt(body, at.X, at.Y))
 }
+
+// drawChatStatus draws the chat column's top row: the chat list toggle,
+// then the chat's name and status, centred.
+func (m Model) drawChatStatus(r draw.Region) {
+	w, _ := r.Size()
+	accent := draw.FromColor(m.styles.colors.accentCyan)
+	icon := " ◧ "
+	// In narrow mode the list is hidden whenever the chat shows.
+	if m.sidebarHidden || m.narrow() {
+		icon = " ◨ "
+	}
+	btnWidth := draw.Width(icon) + 2
+	btn := r.Sub(draw.Rect{W: btnWidth, H: 1})
+	btn.Fill(draw.Style{Fg: accent, Attrs: draw.Reverse})
+	btn.Print(1, 0, icon, draw.Style{Fg: accent, Attrs: draw.Reverse | draw.Bold})
+	m.setZone(zoneToggleSidebar, r, draw.Rect{W: btnWidth, H: 1})
+
+	statusWidth := max(0, w-btnWidth)
+	label := m.renderChatStatusBar(statusWidth)
+	inner := max(0, statusWidth-2)
+	lw := min(draw.Width(label), inner)
+	status := r.Sub(draw.Rect{X: btnWidth, W: statusWidth, H: 1})
+	status.Sub(draw.Rect{X: 1 + (inner-lw)/2, W: lw, H: 1}).PrintANSI(0, 0, label, draw.Style{Attrs: draw.Bold})
+	m.setZone(zoneChatStatusBar, r, draw.Rect{X: btnWidth, W: statusWidth, H: 1})
+}

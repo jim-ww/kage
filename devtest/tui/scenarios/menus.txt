@@ -11,6 +11,7 @@ key esc
 key ctrl+a
 capture account-menu
 key esc
+key esc
 click-text online ●
 capture status-menu
 key esc

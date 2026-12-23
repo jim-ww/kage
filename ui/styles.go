@@ -191,16 +191,6 @@ func onAccent(accent color.Color) lipgloss.Style {
 	return lipgloss.NewStyle().Foreground(accent).Reverse(true)
 }
 
-// chatStatusLine renders the chat pane's status bar (peer name/presence,
-// typing indicator) centered; the content is expected to already be colored
-// (see renderChatStatusBar) to match our own messages' "» [time]" glyph.
-func (s *uiStyles) chatStatusLine(width int, content string) string {
-	return s.sidebarStatus.
-		Width(width).
-		Align(lipgloss.Center).
-		Render(content)
-}
-
 func (s *uiStyles) sidebarInner(width, height int, content string) string {
 	return s.sidebarPanel.
 		Width(width).
@@ -294,19 +284,6 @@ func (s *uiStyles) renderAttachmentChip(icon, name string, selected, hovered boo
 		st = st.Reverse(true)
 	}
 	return st.Render(label)
-}
-
-// renderSidebarToggleButton renders the chat list toggle.
-func (s *uiStyles) renderSidebarToggleButton(hidden, hovered bool) string {
-	icon := " ◧ "
-	if hidden {
-		icon = " ◨ "
-	}
-	st := s.sendButton
-	if hovered {
-		st = st.Reverse(true)
-	}
-	return st.Render(icon)
 }
 
 // renderJumpToBottomButton renders the "jump to latest" button over the
