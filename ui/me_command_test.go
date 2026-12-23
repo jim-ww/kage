@@ -18,8 +18,8 @@ func TestMeCommand(t *testing.T) {
 	}
 
 	out := render("/me shrugs *a lot*")
-	if !strings.Contains(ansi.Strip(out), "* bob shrugs a lot") {
-		t.Errorf("/me message = %q, want \"* bob shrugs a lot\"", ansi.Strip(out))
+	if !strings.Contains(ansi.Strip(out), "* bob shrugs *a lot*") {
+		t.Errorf("/me message = %q, want \"* bob shrugs *a lot*\"", ansi.Strip(out))
 	}
 	if !strings.Contains(out, "\x1b[3m") {
 		t.Errorf("/me message not in italics: %q", out)

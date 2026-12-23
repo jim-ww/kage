@@ -62,21 +62,23 @@ func formatMessageBody(content string) string {
 	content = termText(content)
 	return styleBody(content, styler{
 		text: styleText,
+		// A span's directives are shown, styled as its text (§8).
 		span: func(dir byte, inner string) string {
+			d := string(dir)
 			switch dir {
 			case '*':
-				return boldStyle.Render(inner)
+				return boldStyle.Render(d + inner + d)
 			case '_':
-				return italicStyle.Render(inner)
+				return italicStyle.Render(d + inner + d)
 			case '~':
-				return strikeStyle.Render(inner)
+				return strikeStyle.Render(d + inner + d)
 			}
 			// No language tag on an inline span (unlike a block): let
 			// highlightCode guess from content.
 			if h, err := highlightCode("", inner); err == nil {
-				return h
+				return d + h + d
 			}
-			return inner
+			return d + inner + d
 		},
 		pre: func(lang, code string) string {
 			if h, err := highlightCode(lang, code); err == nil {

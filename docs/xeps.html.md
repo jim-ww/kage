@@ -69,7 +69,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0380](https://xmpp.org/extensions/xep-0380.html) Explicit Message Encryption | complete (0.4.0) |  |
 | [XEP-0384](https://xmpp.org/extensions/xep-0384.html) OMEMO Encryption | complete (0.9.1) | OMEMO 2 and legacy OMEMO (eu.siacs.conversations.axolotl); group chats use legacy OMEMO, which every client in them speaks. |
 | [XEP-0391](https://xmpp.org/extensions/xep-0391.html) Jingle Encrypted Transports | complete (0.1.2) | With legacy OMEMO key transport (XEP-0396), as OMEMO 2's carries no key, and AES-128-GCM. An offer whose key can't be decrypted is refused, never taken unencrypted. |
-| [XEP-0393](https://xmpp.org/extensions/xep-0393.html) Message Styling | complete (1.1.1) |  |
+| [XEP-0393](https://xmpp.org/extensions/xep-0393.html) Message Styling | complete (1.1.1) | Span directives are shown, styled as the text they mark (§8); a quotation's '>' is drawn as a bar, and a preformatted block's fence lines aren't shown. |
 | [XEP-0396](https://xmpp.org/extensions/xep-0396.html) Jingle Encrypted Transports - OMEMO | complete (0.2.0) | Legacy OMEMO only: OMEMO 2's key transports carry no key. |
 | [XEP-0398](https://xmpp.org/extensions/xep-0398.html) User Avatar to vCard-Based Avatars Conversion | complete (1.0.0) | Our avatar is published over PEP only; vCard photos are only read. |
 | [XEP-0402](https://xmpp.org/extensions/xep-0402.html) PEP Native Bookmarks | complete (1.2.0) | Bookmarks without autojoin aren't shown. |

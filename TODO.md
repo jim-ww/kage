@@ -26,8 +26,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - requesting a file (§6.2), several files in one session, ranged transfers
 - 0453 not done:
   - no screenshot (schema:screenshot): the site publishes none yet
-- 0393 not done:
-  - directives are hidden, though the spec recommends showing them (§6.2)
 
 ## Features
 - auto adjust video/audio call quality on bad internet connection
