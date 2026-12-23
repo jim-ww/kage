@@ -1,5 +1,5 @@
 # Menus by right click, key and click.
-rclick-text answer below
+rclick-text last one from me
 capture message-menu
 key esc
 key esc

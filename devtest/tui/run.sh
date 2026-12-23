@@ -17,6 +17,9 @@
 #   click-text TEXT / rclick-text TEXT / move-text TEXT   on where TEXT shows
 #   drag-text DX DY TEXT   drag from where TEXT shows, by DX DY
 #   wheel-text up|down TEXT
+#   wheel-below up|down N TEXT   N rows below where TEXT shows
+#   require-width N        skip the rest below width N (narrow mode has no
+#                          sidebar to point at)
 #   resize W H
 #   focus in|out
 #   incoming FROM BODY     FROM (bob, carol) sends BODY to alice
@@ -254,6 +257,12 @@ do_line() {
 		read -r x y <<<"$(text_at "$text")"
 		do_line drag "$x $y $((x + dx)) $((y + dy))" ;;
 	wheel-text) do_line wheel "${rest%% *} $(text_at "${rest#* }")" ;;
+	wheel-below)
+		local dir n text x y
+		dir="${rest%% *}" rest="${rest#* }"
+		n="${rest%% *}" text="${rest#* }"
+		read -r x y <<<"$(text_at "$text")"
+		do_line wheel "$dir $x $((y + n))" ;;
 	resize) set -- $rest; t resize-window -t k -x "$1" -y "$2" ;;
 	focus)
 		if [[ "$rest" == in ]]; then t send-keys -t k -H 1b 5b 49; else t send-keys -t k -H 1b 5b 4f; fi ;;
@@ -292,5 +301,9 @@ while IFS= read -r line || [[ -n "$line" ]]; do
 	cmd="${line%% *}"
 	rest=""
 	[[ "$line" == *" "* ]] && rest="${line#* }"
+	if [[ "$cmd" == require-width ]]; then
+		((width >= rest)) || break
+		continue
+	fi
 	do_line "$cmd" "$rest"
 done <"$scenario"

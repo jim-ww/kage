@@ -1,18 +1,22 @@
 # Clicks, hover, wheel and drags.
-move-text answer below
+move-text last one from me
 capture hover-message
-wheel-text up answer below
-wheel-text up answer below
-wheel-text up answer below
+wheel-below up 3 Bob <bob@localhost>
+wheel-below up 3 Bob <bob@localhost>
+wheel-below up 3 Bob <bob@localhost>
 capture wheel-up
-wheel-text down numbered
+wheel-below down 3 Bob <bob@localhost>
 capture wheel-down
+click-text Send
+capture click-send
+key esc
 click-text Carol
 capture click-chat
+key esc
 click-text Bob
+capture click-bob
+require-width 60
 drag-text 6 0 │last
 capture drag-sidebar
 drag-text 0 -4 ──────────
 capture drag-input
-click-text Send
-capture click-send

@@ -76,10 +76,20 @@ func compareOne(wantDir, gotDir, name string) string {
 	}
 	wc, _ := os.ReadFile(filepath.Join(wantDir, name+".cursor"))
 	gc, _ := os.ReadFile(filepath.Join(gotDir, name+".cursor"))
-	if strings.TrimSpace(string(wc)) != strings.TrimSpace(string(gc)) {
-		msg += fmt.Sprintf("cursor (x y shown): want %s, got %s\n", strings.TrimSpace(string(wc)), strings.TrimSpace(string(gc)))
+	if want, got := cursorShown(string(wc)), cursorShown(string(gc)); want != got {
+		msg += fmt.Sprintf("cursor (x y, or hidden): want %s, got %s\n", want, got)
 	}
 	return msg
+}
+
+// cursorShown is a .cursor file's "x y shown" as where the cursor shows,
+// or "hidden": where a hidden cursor sits doesn't show.
+func cursorShown(f string) string {
+	var x, y, shown int
+	if _, err := fmt.Sscan(f, &x, &y, &shown); err != nil || shown == 0 {
+		return "hidden"
+	}
+	return fmt.Sprintf("%d %d", x, y)
 }
 
 // masks are the scenario's mask lines (run.sh writes them to masks).
