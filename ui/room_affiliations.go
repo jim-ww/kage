@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
@@ -60,7 +60,7 @@ func (m *Model) showRoomAffiliations(msg RoomAffiliationsMsg) Cmd {
 		menu.MatchKey = matchesLetter
 		menu.ActOnPick = true
 		menu.Styles.Cursor = onAccent(m.styles.colors.accentCyan)
-		menu.Styles.Hover = lipgloss.NewStyle().Foreground(m.styles.colors.accentCyan)
+		menu.Styles.Hover = sty.NewStyle().Foreground(m.styles.colors.accentCyan)
 		body = &roomAffiliationsBody{Menu: menu, accountIdx: msg.AccountIdx, room: msg.Room}
 		name := msg.Room
 		if chat, ok := m.chatByAddress(msg.AccountIdx, msg.Room); ok && chat.Name != "" {

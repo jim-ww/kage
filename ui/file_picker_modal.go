@@ -8,8 +8,8 @@ import (
 	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/keyname"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/cells"
 	"github.com/jim-ww/kage/ui/filepicker"
@@ -129,9 +129,9 @@ func (b *filePickerBody) click(msg event.MouseClick) (Cmd, modal.Outcome) {
 
 func (b *filePickerBody) navButton(glyph, id string, enabled bool) string {
 	if !enabled {
-		return lipgloss.NewStyle().Foreground(b.colors.time).Render(glyph)
+		return sty.NewStyle().Foreground(b.colors.time).Render(glyph)
 	}
-	out := lipgloss.NewStyle().Foreground(b.colors.themFg).Bold(true).Render(glyph)
+	out := sty.NewStyle().Foreground(b.colors.themFg).Bold(true).Render(glyph)
 	if b.zone != nil {
 		out = b.zone.Mark(id, out)
 	}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 // shortcutMenu opens a menu whose items record which one ran into *ran.
@@ -109,11 +109,11 @@ func TestContextMenuRowsNeverWrap(t *testing.T) {
 	}
 	short := open("Copy")
 	long := open("start " + strings.Repeat("x", 300) + " end")
-	if lipgloss.Height(long) != lipgloss.Height(short) || strings.Contains(long, " end") {
+	if sty.Height(long) != sty.Height(short) || strings.Contains(long, " end") {
 		t.Fatalf("long label wrapped:\n%s", long)
 	}
 	fits := "Default ALSA Output (currently PipeWire)"
-	if popup := open(fits); !strings.Contains(popup, fits) || lipgloss.Height(popup) != lipgloss.Height(short) {
+	if popup := open(fits); !strings.Contains(popup, fits) || sty.Height(popup) != sty.Height(short) {
 		t.Fatalf("label that fits got cut or wrapped:\n%s", popup)
 	}
 }

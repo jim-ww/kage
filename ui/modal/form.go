@@ -8,7 +8,7 @@ import (
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 	"github.com/jim-ww/kage/ui/textinput"
 
 	"github.com/jim-ww/kage/ui/zone"
@@ -42,10 +42,10 @@ type Form struct {
 // FormStyles style a Form's note, its fields' descriptions and its error
 // and status lines.
 type FormStyles struct {
-	Note   lipgloss.Style
-	Desc   lipgloss.Style
-	Error  lipgloss.Style
-	Status lipgloss.Style
+	Note   sty.Style
+	Desc   sty.Style
+	Error  sty.Style
+	Status sty.Style
 }
 
 // NewForm is a form of fields under note.
@@ -54,10 +54,10 @@ func NewForm(note string, fields ...Field) *Form {
 		Note:   note,
 		Fields: fields,
 		Styles: FormStyles{
-			Note:   lipgloss.NewStyle().Faint(true),
-			Desc:   lipgloss.NewStyle().Faint(true),
-			Error:  lipgloss.NewStyle().Bold(true),
-			Status: lipgloss.NewStyle().Italic(true),
+			Note:   sty.NewStyle().Faint(true),
+			Desc:   sty.NewStyle().Faint(true),
+			Error:  sty.NewStyle().Bold(true),
+			Status: sty.NewStyle().Italic(true),
 		},
 		hidden: make([]bool, len(fields)),
 	}
@@ -162,7 +162,7 @@ func (f *Form) CursorLine() int {
 	if f.Note != "" {
 		note := f.Note
 		if f.width > 0 {
-			note = lipgloss.NewStyle().Width(f.width).Render(note)
+			note = sty.NewStyle().Width(f.width).Render(note)
 		}
 		line = strings.Count(note, "\n") + 2
 	}
@@ -179,7 +179,7 @@ func (f *Form) View() string {
 	if f.Note != "" {
 		note := f.Note
 		if f.width > 0 {
-			note = lipgloss.NewStyle().Width(f.width).Render(note)
+			note = sty.NewStyle().Width(f.width).Render(note)
 		}
 		lines = append(lines, f.Styles.Note.Render(note), "")
 	}
@@ -213,7 +213,7 @@ func (f *Form) desc(i int) string {
 		return ""
 	}
 	if f.width > 0 {
-		return lipgloss.NewStyle().Width(f.width).Render(f.Descs[i])
+		return sty.NewStyle().Width(f.width).Render(f.Descs[i])
 	}
 	return f.Descs[i]
 }

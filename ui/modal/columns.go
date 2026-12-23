@@ -3,7 +3,7 @@ package modal
 import (
 	"strings"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 // Section is a titled block of lines for Columns.
@@ -25,14 +25,14 @@ type Columns struct {
 	Sections []Section
 	// Gap is the space between columns (3 if zero).
 	Gap        int
-	TitleStyle lipgloss.Style
+	TitleStyle sty.Style
 
 	height int // the height it was last given, which sets its columns
 }
 
 // NewColumns lays out sections.
 func NewColumns(sections ...Section) *Columns {
-	c := &Columns{Text: NewText(), Sections: sections, TitleStyle: lipgloss.NewStyle().Bold(true)}
+	c := &Columns{Text: NewText(), Sections: sections, TitleStyle: sty.NewStyle().Bold(true)}
 	c.layout(0, 0)
 	return c
 }
@@ -69,9 +69,9 @@ func (c *Columns) gap() int {
 }
 
 func sectionWidth(s Section) int {
-	w := lipgloss.Width(s.Title) + len(" (cont.)")
+	w := sty.Width(s.Title) + len(" (cont.)")
 	for _, l := range s.Lines {
-		w = max(w, lipgloss.Width(l))
+		w = max(w, sty.Width(l))
 	}
 	return w
 }
@@ -141,7 +141,7 @@ func (c *Columns) layout(width, height int) {
 				cell = col[r]
 			}
 			if i < len(cols)-1 {
-				cell += strings.Repeat(" ", max(0, colWidth-lipgloss.Width(cell))) + pad
+				cell += strings.Repeat(" ", max(0, colWidth-sty.Width(cell))) + pad
 			}
 			b.WriteString(cell)
 		}

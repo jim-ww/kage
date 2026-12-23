@@ -9,7 +9,7 @@ import (
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/zone"
 )
@@ -46,9 +46,9 @@ type Tabs struct {
 
 // TabStyles are the title row's styles.
 type TabStyles struct {
-	Active   lipgloss.Style
-	Inactive lipgloss.Style
-	Hover    lipgloss.Style
+	Active   sty.Style
+	Inactive sty.Style
+	Hover    sty.Style
 }
 
 // NewTabs shows tabs, the first one first.
@@ -56,9 +56,9 @@ func NewTabs(tabs ...Tab) *Tabs {
 	return &Tabs{
 		Tabs: tabs,
 		Styles: TabStyles{
-			Active:   lipgloss.NewStyle().Bold(true).Underline(true),
-			Inactive: lipgloss.NewStyle().Faint(true),
-			Hover:    lipgloss.NewStyle().Reverse(true),
+			Active:   sty.NewStyle().Bold(true).Underline(true),
+			Inactive: sty.NewStyle().Faint(true),
+			Hover:    sty.NewStyle().Reverse(true),
 		},
 		hover: -1,
 	}
@@ -169,7 +169,7 @@ func (t *Tabs) PreferredWidth() int {
 		if p, ok := tab.Body.(Widther); ok {
 			w = max(w, p.PreferredWidth())
 		} else {
-			w = max(w, lipgloss.Width(tab.Body.View()))
+			w = max(w, sty.Width(tab.Body.View()))
 		}
 	}
 	return w
@@ -239,10 +239,10 @@ func (t tabsDrawer) Draw(r draw.Region, first int) {
 			case i == t.hover:
 				style = t.Styles.Hover
 			}
-			r.PrintLipgloss(x, 0, tab.Title, style)
+			r.PrintSty(x, 0, tab.Title, style)
 			tw := draw.Width(tab.Title)
 			if x <= w-1 && w-1 < x+tw {
-				ellipsis = draw.FromLipgloss(style)
+				ellipsis = draw.FromSty(style)
 			}
 			if t.zone != nil && tw > 0 {
 				if x < w {

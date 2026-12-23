@@ -8,8 +8,8 @@ import (
 	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/zone"
 )
@@ -51,10 +51,10 @@ type Menu struct {
 
 // MenuStyles style a Menu's rows.
 type MenuStyles struct {
-	Item   lipgloss.Style
-	Cursor lipgloss.Style
-	Hover  lipgloss.Style
-	Key    lipgloss.Style
+	Item   sty.Style
+	Cursor sty.Style
+	Hover  sty.Style
+	Key    sty.Style
 }
 
 // NewMenu lists items, the cursor on the first.
@@ -62,10 +62,10 @@ func NewMenu(items ...MenuItem) *Menu {
 	return &Menu{
 		Items: items,
 		Styles: MenuStyles{
-			Item:   lipgloss.NewStyle(),
-			Cursor: lipgloss.NewStyle().Reverse(true),
-			Hover:  lipgloss.NewStyle().Underline(true),
-			Key:    lipgloss.NewStyle().Faint(true),
+			Item:   sty.NewStyle(),
+			Cursor: sty.NewStyle().Reverse(true),
+			Hover:  sty.NewStyle().Underline(true),
+			Key:    sty.NewStyle().Faint(true),
 		},
 		hover: -1,
 	}
@@ -206,10 +206,10 @@ func (m *Menu) View() string {
 			key = string(item.Key)
 		}
 		label := item.Label
-		if room := width - lipgloss.Width(key) - 1; lipgloss.Width(label) > room {
+		if room := width - sty.Width(key) - 1; sty.Width(label) > room {
 			label = truncate(label, max(1, room))
 		}
-		gap := max(1, width-lipgloss.Width(label)-lipgloss.Width(key))
+		gap := max(1, width-sty.Width(label)-sty.Width(key))
 		style := m.Styles.Item
 		switch {
 		case i == m.cursor:
@@ -238,7 +238,7 @@ func (m *Menu) SetSize(width, height int) {
 func (m *Menu) PreferredWidth() int {
 	w := 0
 	for _, item := range m.Items {
-		w = max(w, lipgloss.Width(item.Label)+3)
+		w = max(w, sty.Width(item.Label)+3)
 	}
 	return w
 }
@@ -265,7 +265,7 @@ func (m *Menu) rows() int {
 // cursor's row in one style throughout.
 func (m *Menu) draw(r draw.Region, first int) {
 	if len(m.Items) == 0 {
-		r.Print(0, 0, m.Empty, draw.FromLipgloss(m.Styles.Key))
+		r.Print(0, 0, m.Empty, draw.FromSty(m.Styles.Key))
 		return
 	}
 	width := m.width
@@ -297,8 +297,8 @@ func (m *Menu) draw(r draw.Region, first int) {
 		case i == m.hover:
 			style = m.Styles.Hover
 		}
-		st := draw.FromLipgloss(style)
-		keySt := draw.FromLipgloss(m.Styles.Key)
+		st := draw.FromSty(style)
+		keySt := draw.FromSty(m.Styles.Key)
 		if i == m.cursor {
 			keySt = st
 		}

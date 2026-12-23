@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/cells"
 	"github.com/jim-ww/kage/ui/draw"
@@ -456,8 +456,8 @@ func (m Model) renderDeviceHoverPopup() (popup string, x, y int, ok bool) {
 
 	// No background: the styled text inside has none, and would show
 	// patches of the terminal's.
-	box := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
+	box := sty.NewStyle().
+		Border(sty.RoundedBorder()).
 		BorderForeground(m.styles.colors.accentCyan).
 		Padding(0, 1)
 	popup = box.Render(strings.Join(lines, "\n"))
@@ -486,7 +486,7 @@ func footerLineCount(hint string, width, maxLines int) int {
 }
 
 func footerWrapLines(hint string, width, maxLines int) []string {
-	wrapped := lipgloss.Wrap(hint, width, "")
+	wrapped := sty.Wrap(hint, width, "")
 	lines := strings.Split(wrapped, "\n")
 	if len(lines) <= maxLines {
 		return lines
@@ -574,7 +574,7 @@ func (m *Model) openHelp() Cmd {
 		sections = append(sections, modal.Section{Title: section.Title, Lines: lines})
 	}
 	body := modal.NewColumns(sections...)
-	body.TitleStyle = lipgloss.NewStyle().Bold(true).Foreground(m.styles.colors.accentCyan)
+	body.TitleStyle = sty.NewStyle().Bold(true).Foreground(m.styles.colors.accentCyan)
 	// As wide as its columns, however many the height makes - not capped
 	// at a dialog's width.
 	return m.openModal(&modal.Modal[*Model]{Title: "Help", Body: body, MaxWidth: 1 << 16})

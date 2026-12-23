@@ -1,9 +1,9 @@
 package modal
 
 import (
-	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/runtime"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/datepicker"
 	"github.com/jim-ww/kage/ui/zone"
@@ -32,7 +32,7 @@ func (d *Date) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 
 // View is the calendar, centered in the width it's given.
 func (d *Date) View() string {
-	return lipgloss.PlaceHorizontal(max(d.width, datepicker.Width), lipgloss.Center, d.Picker.View())
+	return sty.PlaceHorizontal(max(d.width, datepicker.Width), sty.Center, d.Picker.View())
 }
 
 func (d *Date) SetSize(width, _ int) { d.width = width }

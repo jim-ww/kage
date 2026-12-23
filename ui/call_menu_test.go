@@ -7,7 +7,7 @@ import (
 
 	"github.com/jim-ww/kage/ui/draw"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 // fakeCallController records every Daemon call as a string, e.g.
@@ -243,7 +243,7 @@ func TestCallBarIsOneRow(t *testing.T) {
 			m := callTestModel(&fakeCallController{})
 			m, _ = m.handleCallStateMsg(st)
 			bar := callBarText(m, w)
-			if h := lipgloss.Height(bar); h != 1 {
+			if h := sty.Height(bar); h != 1 {
 				t.Fatalf("%s at width %d: %d rows\n%s", st.State, w, h, bar)
 			}
 			if got := textWidth(bar); got != w {

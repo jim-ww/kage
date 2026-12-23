@@ -6,25 +6,25 @@ import (
 	"strconv"
 	"strings"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 // Presence colors are fixed semantics, independent of the theme — "online"
 // should read as green and "do not disturb" as red in every theme.
 var (
-	presenceOnlineStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))  // green
-	presenceChatStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))  // bright cyan
-	presenceAwayStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("136")) // amber/brown
-	presenceXAStyle        = lipgloss.NewStyle().Foreground(lipgloss.Color("208")) // orange
-	presenceDNDStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))   // red
-	presenceOfflineStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))   // gray
-	presenceInvisibleStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("13"))  // magenta — distinct from offline's gray, since this is our own status, not how contacts see us
+	presenceOnlineStyle    = sty.NewStyle().Foreground(sty.Color("10"))  // green
+	presenceChatStyle      = sty.NewStyle().Foreground(sty.Color("14"))  // bright cyan
+	presenceAwayStyle      = sty.NewStyle().Foreground(sty.Color("136")) // amber/brown
+	presenceXAStyle        = sty.NewStyle().Foreground(sty.Color("208")) // orange
+	presenceDNDStyle       = sty.NewStyle().Foreground(sty.Color("9"))   // red
+	presenceOfflineStyle   = sty.NewStyle().Foreground(sty.Color("8"))   // gray
+	presenceInvisibleStyle = sty.NewStyle().Foreground(sty.Color("13"))  // magenta — distinct from offline's gray, since this is our own status, not how contacts see us
 )
 
 // presenceGlyphs maps each Presence to its (style, symbol) pair, shared by
 // presenceGlyph/presenceGlyphOn so the two never drift out of sync.
 var presenceGlyphs = map[Presence]struct {
-	style  lipgloss.Style
+	style  sty.Style
 	symbol string
 }{
 	PresenceOnline:    {presenceOnlineStyle, "●"},
@@ -128,35 +128,35 @@ func newUIColors(theme Theme) uiColors {
 		panelEdge = tint(theme, 0.45)
 	}
 	return uiColors{
-		appBg:       lipgloss.Color(appBg),
-		panelEdge:   lipgloss.Color(panelEdge),
-		themFg:      lipgloss.Color(theme.ThemFg),
-		textMuted:   lipgloss.Color(theme.TextMuted),
-		time:        lipgloss.Color(theme.Time),
-		borderD:     lipgloss.Color(theme.BorderD),
-		borderA:     lipgloss.Color(theme.BorderA),
-		accentCyan:  lipgloss.Color(theme.AccentCyan),
-		replyFg:     lipgloss.Color(theme.ReplyFg),
-		popupDanger: lipgloss.Color(theme.PopupDanger),
-		filterMatch: lipgloss.Color(theme.FilterMatch),
-		nickMe:      lipgloss.Color(theme.NickMe),
-		nickThem:    lipgloss.Color(theme.NickThem),
-		statusFg:    lipgloss.Color(theme.StatusFg),
-		noticeBg:    lipgloss.Color(noticeBg),
-		noticeFg:    lipgloss.Color(theme.NoticeFg),
+		appBg:       sty.Color(appBg),
+		panelEdge:   sty.Color(panelEdge),
+		themFg:      sty.Color(theme.ThemFg),
+		textMuted:   sty.Color(theme.TextMuted),
+		time:        sty.Color(theme.Time),
+		borderD:     sty.Color(theme.BorderD),
+		borderA:     sty.Color(theme.BorderA),
+		accentCyan:  sty.Color(theme.AccentCyan),
+		replyFg:     sty.Color(theme.ReplyFg),
+		popupDanger: sty.Color(theme.PopupDanger),
+		filterMatch: sty.Color(theme.FilterMatch),
+		nickMe:      sty.Color(theme.NickMe),
+		nickThem:    sty.Color(theme.NickThem),
+		statusFg:    sty.Color(theme.StatusFg),
+		noticeBg:    sty.Color(noticeBg),
+		noticeFg:    sty.Color(theme.NoticeFg),
 		// rowHoverBg is a hover highlight barely a shade off the app
 		// background - blending most of the way toward it rather than using
 		// borderD outright, which reads as a jarringly bright box around the
 		// row instead of a subtle "this one's highlighted" cue.
-		rowHoverBg: lipgloss.Color(tint(theme, 0.22)),
+		rowHoverBg: sty.Color(tint(theme, 0.22)),
 		// dimButtonBg is a subtler button background than attachButton's
 		// borderD - just enough to read as "this is a button" without
 		// competing with the message text around it.
-		dimButtonBg: lipgloss.Color(tint(theme, 0.45)),
+		dimButtonBg: sty.Color(tint(theme, 0.45)),
 		// buttonBg is a button's block: BorderD itself when that's a known
 		// color, else the background a step off (see tint) - never a
 		// palette color behind palette-colored text.
-		buttonBg: lipgloss.Color(tint(theme, 1)),
+		buttonBg: sty.Color(tint(theme, 1)),
 	}
 }
 

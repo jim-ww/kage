@@ -5,8 +5,8 @@ import (
 	"image/color"
 	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/cells"
 )
@@ -28,118 +28,118 @@ const (
 
 type uiStyles struct {
 	colors                uiColors
-	messageTime           lipgloss.Style
-	messageReply          lipgloss.Style
-	messageDeleted        lipgloss.Style
-	messageFlash          lipgloss.Style
-	messageSelectedPrefix lipgloss.Style
-	messageHoverPrefix    lipgloss.Style
-	messageNickMe         lipgloss.Style
-	messageNickThem       lipgloss.Style
-	messageMention        lipgloss.Style
-	messageBar            lipgloss.Style
-	messageMuted          lipgloss.Style
-	sidebarStatus         lipgloss.Style
-	sidebarPanel          lipgloss.Style
-	sidebarList           lipgloss.Style
-	sidebar               lipgloss.Style
-	inputInner            lipgloss.Style
-	inputBox              lipgloss.Style
-	viewportBody          lipgloss.Style
-	plainText             lipgloss.Style
-	notice                lipgloss.Style
-	viewportArea          lipgloss.Style
-	scrollbarThumb        lipgloss.Style
-	root                  lipgloss.Style
-	popup                 lipgloss.Style
-	popupDanger           lipgloss.Style
-	footer                lipgloss.Style
-	accountNormal         lipgloss.Style
-	accountSelected       lipgloss.Style
-	accountHover          lipgloss.Style
-	sendButton            lipgloss.Style
-	attachButton          lipgloss.Style
-	dimButton             lipgloss.Style
-	contextMenuItem       lipgloss.Style
-	contextMenuItemHover  lipgloss.Style
-	callBar               lipgloss.Style
+	messageTime           sty.Style
+	messageReply          sty.Style
+	messageDeleted        sty.Style
+	messageFlash          sty.Style
+	messageSelectedPrefix sty.Style
+	messageHoverPrefix    sty.Style
+	messageNickMe         sty.Style
+	messageNickThem       sty.Style
+	messageMention        sty.Style
+	messageBar            sty.Style
+	messageMuted          sty.Style
+	sidebarStatus         sty.Style
+	sidebarPanel          sty.Style
+	sidebarList           sty.Style
+	sidebar               sty.Style
+	inputInner            sty.Style
+	inputBox              sty.Style
+	viewportBody          sty.Style
+	plainText             sty.Style
+	notice                sty.Style
+	viewportArea          sty.Style
+	scrollbarThumb        sty.Style
+	root                  sty.Style
+	popup                 sty.Style
+	popupDanger           sty.Style
+	footer                sty.Style
+	accountNormal         sty.Style
+	accountSelected       sty.Style
+	accountHover          sty.Style
+	sendButton            sty.Style
+	attachButton          sty.Style
+	dimButton             sty.Style
+	contextMenuItem       sty.Style
+	contextMenuItemHover  sty.Style
+	callBar               sty.Style
 }
 
 func newUIStyles(theme Theme) *uiStyles {
 	colors := newUIColors(theme)
 	return &uiStyles{
 		colors: colors,
-		messageTime: lipgloss.NewStyle().
+		messageTime: sty.NewStyle().
 			Foreground(colors.time),
-		messageReply: lipgloss.NewStyle().
+		messageReply: sty.NewStyle().
 			Foreground(colors.replyFg).
 			Italic(true),
-		messageDeleted: lipgloss.NewStyle().
+		messageDeleted: sty.NewStyle().
 			Foreground(colors.textMuted).
 			Faint(true).
 			Italic(true),
-		messageFlash: lipgloss.NewStyle().
+		messageFlash: sty.NewStyle().
 			Background(colors.noticeBg).
 			Foreground(colors.noticeFg).
 			Bold(true),
-		messageSelectedPrefix: lipgloss.NewStyle().
+		messageSelectedPrefix: sty.NewStyle().
 			Foreground(colors.borderA),
-		messageHoverPrefix: lipgloss.NewStyle().
+		messageHoverPrefix: sty.NewStyle().
 			Foreground(colors.textMuted),
-		messageNickMe: lipgloss.NewStyle().
+		messageNickMe: sty.NewStyle().
 			Foreground(colors.nickMe),
-		messageNickThem: lipgloss.NewStyle().
+		messageNickThem: sty.NewStyle().
 			Foreground(colors.nickThem),
 		messageMention: onAccent(colors.nickThem),
 		// messageBar draws the selected-message left-edge indicator - red,
 		// reusing the same semantic color as popupDanger/DND rather than
 		// adding a new theme field just for this one glyph.
-		messageBar: lipgloss.NewStyle().
+		messageBar: sty.NewStyle().
 			Foreground(colors.popupDanger),
-		messageMuted: lipgloss.NewStyle().
+		messageMuted: sty.NewStyle().
 			Foreground(colors.textMuted),
-		sidebarStatus: lipgloss.NewStyle().
+		sidebarStatus: sty.NewStyle().
 			Bold(true).
 			Padding(0, 1),
-		sidebarPanel: lipgloss.NewStyle().
+		sidebarPanel: sty.NewStyle().
 			Foreground(colors.themFg),
-		sidebarList: lipgloss.NewStyle().
+		sidebarList: sty.NewStyle().
 			Foreground(colors.themFg),
-		sidebar: lipgloss.NewStyle().
+		sidebar: sty.NewStyle().
 			Foreground(colors.themFg).
-			Border(lipgloss.NormalBorder(), false, true, false, false),
-		inputInner: lipgloss.NewStyle().
+			Border(sty.NormalBorder(), false, true, false, false),
+		inputInner: sty.NewStyle().
 			Foreground(colors.themFg),
-		inputBox: lipgloss.NewStyle().
+		inputBox: sty.NewStyle().
 			Foreground(colors.themFg).
-			Border(lipgloss.NormalBorder(), true, false, false, false).
+			Border(sty.NormalBorder(), true, false, false, false).
 			Padding(0, 1),
 		// No Foreground: around styled text, it'd color what follows each
 		// embedded reset.
-		viewportBody: lipgloss.NewStyle(),
-		plainText: lipgloss.NewStyle().
+		viewportBody: sty.NewStyle(),
+		plainText: sty.NewStyle().
 			Foreground(colors.themFg),
-		notice: lipgloss.NewStyle().
+		notice: sty.NewStyle().
 			Foreground(colors.noticeFg).
 			Background(colors.noticeBg).
-			Border(lipgloss.RoundedBorder()).
+			Border(sty.RoundedBorder()).
 			BorderForeground(colors.accentCyan).
 			Padding(0, 1).
 			Bold(true),
-		viewportArea: lipgloss.NewStyle().
+		viewportArea: sty.NewStyle().
 			Foreground(colors.themFg),
-		scrollbarThumb: lipgloss.NewStyle().
+		scrollbarThumb: sty.NewStyle().
 			Foreground(colors.textMuted),
-		root: lipgloss.NewStyle().
+		root: sty.NewStyle().
 			Foreground(colors.themFg),
-		popup: lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder()).
+		popup: sty.NewStyle().
+			Border(sty.RoundedBorder()).
 			Foreground(colors.themFg).
 			Padding(1, 4),
-		popupDanger: lipgloss.NewStyle().
+		popupDanger: sty.NewStyle().
 			Foreground(colors.popupDanger).
 			Bold(true),
-		footer: lipgloss.NewStyle().
+		footer: sty.NewStyle().
 			Foreground(colors.time).
 			Padding(0, 1),
 		// callBar mirrors footer's plain look — it sits in the same kind of
@@ -148,16 +148,16 @@ func newUIStyles(theme Theme) *uiStyles {
 		callBar: onAccent(colors.accentCyan).
 			Padding(0, 1).
 			Bold(true),
-		accountNormal: lipgloss.NewStyle().
+		accountNormal: sty.NewStyle().
 			Foreground(colors.themFg).
 			PaddingLeft(1),
-		accountSelected: lipgloss.NewStyle().
-			Border(lipgloss.NormalBorder(), false, false, false, true).
+		accountSelected: sty.NewStyle().
+			Border(sty.NormalBorder(), false, false, false, true).
 			BorderForeground(colors.borderA).
 			Foreground(colors.themFg).
 			Bold(true).
 			PaddingLeft(1),
-		accountHover: lipgloss.NewStyle().
+		accountHover: sty.NewStyle().
 			Foreground(colors.themFg).
 			Underline(true).
 			PaddingLeft(1),
@@ -167,16 +167,16 @@ func newUIStyles(theme Theme) *uiStyles {
 		// attachButton is deliberately calmer than sendButton (send is the
 		// primary action) and un-bold/less padded so it doesn't visually
 		// compete with it.
-		attachButton: lipgloss.NewStyle().
+		attachButton: sty.NewStyle().
 			Foreground(colors.themFg).
 			Background(colors.buttonBg).
 			Padding(0, 1),
 		// dimButton is small in-row controls at rest.
-		dimButton: lipgloss.NewStyle().
+		dimButton: sty.NewStyle().
 			Foreground(colors.textMuted).
 			Background(colors.dimButtonBg).
 			Padding(0, 1),
-		contextMenuItem: lipgloss.NewStyle().
+		contextMenuItem: sty.NewStyle().
 			Foreground(colors.themFg).
 			PaddingLeft(1),
 		contextMenuItemHover: onAccent(colors.accentCyan).
@@ -187,8 +187,8 @@ func newUIStyles(theme Theme) *uiStyles {
 
 // onAccent is text on a block of accent: the accent reversed, so the text is
 // in the terminal's background color, readable with any theme.
-func onAccent(accent color.Color) lipgloss.Style {
-	return lipgloss.NewStyle().Foreground(accent).Reverse(true)
+func onAccent(accent color.Color) sty.Style {
+	return sty.NewStyle().Foreground(accent).Reverse(true)
 }
 
 func (s *uiStyles) sidebarInner(width, height int, content string) string {
@@ -317,7 +317,7 @@ func (s *uiStyles) renderDateDivider(label string) string {
 // rowBackgroundTint tints a rendered row's background, reapplied after
 // every reset so it covers the whole row.
 func (s *uiStyles) rowBackgroundTint(line string) string {
-	bgCode, _, ok := strings.Cut(lipgloss.NewStyle().Background(s.colors.rowHoverBg).Render("\x00"), "\x00")
+	bgCode, _, ok := strings.Cut(sty.NewStyle().Background(s.colors.rowHoverBg).Render("\x00"), "\x00")
 	if !ok {
 		return line
 	}

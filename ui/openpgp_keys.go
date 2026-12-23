@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
@@ -165,7 +165,7 @@ func (m *Model) openOpenPGPKeys(accountIdx int, jid, who string) Cmd {
 	menu.Empty = "no keys announced"
 	menu.MatchKey = matchesLetter
 	menu.Styles.Cursor = onAccent(m.styles.colors.accentCyan)
-	menu.Styles.Hover = lipgloss.NewStyle().Foreground(m.styles.colors.accentCyan)
+	menu.Styles.Hover = sty.NewStyle().Foreground(m.styles.colors.accentCyan)
 	body := &openPGPKeysBody{Menu: menu, accountIdx: accountIdx, jid: jid, status: "loading…", styles: m.styles}
 	cmd := m.openModal(&modal.Modal[*Model]{
 		ID:    openPGPKeysModalID,

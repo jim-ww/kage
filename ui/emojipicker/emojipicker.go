@@ -12,11 +12,11 @@ import (
 
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/enescakir/emoji"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/sty"
 	"github.com/jim-ww/kage/ui/textinput"
 	"github.com/sahilm/fuzzy"
 
@@ -74,15 +74,15 @@ func DefaultKeyMap() KeyMap {
 
 // Styles are the lipgloss styles the picker renders with.
 type Styles struct {
-	Title       lipgloss.Style
-	Query       lipgloss.Style
-	Cell        lipgloss.Style
-	CellCursor  lipgloss.Style
-	CellPicked  lipgloss.Style
-	PickedRow   lipgloss.Style // the "Picked: ..." summary line, always shown regardless of query
-	PickedHover lipgloss.Style // a single picked chip within PickedRow, under the pointer (see SetPickedHover)
-	Footer      lipgloss.Style
-	Placeholder lipgloss.Style
+	Title       sty.Style
+	Query       sty.Style
+	Cell        sty.Style
+	CellCursor  sty.Style
+	CellPicked  sty.Style
+	PickedRow   sty.Style // the "Picked: ..." summary line, always shown regardless of query
+	PickedHover sty.Style // a single picked chip within PickedRow, under the pointer (see SetPickedHover)
+	Footer      sty.Style
+	Placeholder sty.Style
 }
 
 // DefaultStyles returns plain default styles. CellPicked has no text
@@ -90,15 +90,15 @@ type Styles struct {
 // glyph. A picked cell is bracketed instead.
 func DefaultStyles() Styles {
 	return Styles{
-		Title:       lipgloss.NewStyle().Bold(true),
-		Query:       lipgloss.NewStyle(),
-		Cell:        lipgloss.NewStyle().Width(CellWidth),
-		CellCursor:  lipgloss.NewStyle().Width(CellWidth).Reverse(true),
-		CellPicked:  lipgloss.NewStyle().Width(CellWidth),
-		PickedRow:   lipgloss.NewStyle(),
-		PickedHover: lipgloss.NewStyle().Reverse(true),
-		Footer:      lipgloss.NewStyle().Faint(true),
-		Placeholder: lipgloss.NewStyle().Faint(true),
+		Title:       sty.NewStyle().Bold(true),
+		Query:       sty.NewStyle(),
+		Cell:        sty.NewStyle().Width(CellWidth),
+		CellCursor:  sty.NewStyle().Width(CellWidth).Reverse(true),
+		CellPicked:  sty.NewStyle().Width(CellWidth),
+		PickedRow:   sty.NewStyle(),
+		PickedHover: sty.NewStyle().Reverse(true),
+		Footer:      sty.NewStyle().Faint(true),
+		Placeholder: sty.NewStyle().Faint(true),
 	}
 }
 
@@ -508,7 +508,7 @@ func (m *Model) writePickedRow(b *strings.Builder) {
 }
 
 // line renders text with style, truncated to m.Width.
-func (m *Model) line(style lipgloss.Style, text string) string {
+func (m *Model) line(style sty.Style, text string) string {
 	if m.Width > 0 {
 		text = ansi.Truncate(text, m.Width, "…")
 	}

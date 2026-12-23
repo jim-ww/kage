@@ -5,8 +5,8 @@ import (
 
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 // Field is one row of a Form: a text Input, a Toggle or a Choice. The
@@ -39,15 +39,15 @@ var (
 
 // FieldStyles style a Toggle's or Choice's row, by whether it has focus.
 type FieldStyles struct {
-	Blurred lipgloss.Style
-	Focused lipgloss.Style
+	Blurred sty.Style
+	Focused sty.Style
 }
 
 func defaultFieldStyles() FieldStyles {
-	return FieldStyles{Focused: lipgloss.NewStyle().Bold(true)}
+	return FieldStyles{Focused: sty.NewStyle().Bold(true)}
 }
 
-func (s FieldStyles) style(focused bool) lipgloss.Style {
+func (s FieldStyles) style(focused bool) sty.Style {
 	if focused {
 		return s.Focused
 	}

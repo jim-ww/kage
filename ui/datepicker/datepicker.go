@@ -15,9 +15,9 @@ import (
 	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/zone"
 )
@@ -74,32 +74,32 @@ func DefaultKeyMap() KeyMap {
 // Styles are the lipgloss styles the picker renders with. Day styles are
 // applied to the 2-column day number, so a background fills the cell.
 type Styles struct {
-	Header   lipgloss.Style // month and year
-	Nav      lipgloss.Style // the ‹ › buttons
-	NavHover lipgloss.Style
-	Weekday  lipgloss.Style // the weekday names row
-	Day      lipgloss.Style
-	Today    lipgloss.Style
-	Cursor   lipgloss.Style
-	Hover    lipgloss.Style
-	Disabled lipgloss.Style // outside Min/Max
-	Empty    lipgloss.Style // Empty reports true
+	Header   sty.Style // month and year
+	Nav      sty.Style // the ‹ › buttons
+	NavHover sty.Style
+	Weekday  sty.Style // the weekday names row
+	Day      sty.Style
+	Today    sty.Style
+	Cursor   sty.Style
+	Hover    sty.Style
+	Disabled sty.Style // outside Min/Max
+	Empty    sty.Style // Empty reports true
 }
 
 // DefaultStyles returns plain, theme-agnostic styles - an embedder with a
 // theme will normally override them after New.
 func DefaultStyles() Styles {
 	return Styles{
-		Header:   lipgloss.NewStyle().Bold(true),
-		Nav:      lipgloss.NewStyle().Faint(true),
-		NavHover: lipgloss.NewStyle().Reverse(true),
-		Weekday:  lipgloss.NewStyle().Faint(true),
-		Day:      lipgloss.NewStyle(),
-		Today:    lipgloss.NewStyle().Bold(true).Underline(true),
-		Cursor:   lipgloss.NewStyle().Reverse(true),
-		Hover:    lipgloss.NewStyle().Underline(true),
-		Disabled: lipgloss.NewStyle().Faint(true),
-		Empty:    lipgloss.NewStyle().Faint(true),
+		Header:   sty.NewStyle().Bold(true),
+		Nav:      sty.NewStyle().Faint(true),
+		NavHover: sty.NewStyle().Reverse(true),
+		Weekday:  sty.NewStyle().Faint(true),
+		Day:      sty.NewStyle(),
+		Today:    sty.NewStyle().Bold(true).Underline(true),
+		Cursor:   sty.NewStyle().Reverse(true),
+		Hover:    sty.NewStyle().Underline(true),
+		Disabled: sty.NewStyle().Faint(true),
+		Empty:    sty.NewStyle().Faint(true),
 	}
 }
 
@@ -279,7 +279,7 @@ func (m Model) View() string {
 	}
 	prev := m.mark(m.ID+"-prev", prevStyle.Render(" ‹ "))
 	next := m.mark(m.ID+"-next", nextStyle.Render(" › "))
-	title := lipgloss.PlaceHorizontal(Width-6, lipgloss.Center, m.Styles.Header.Render(first.Format("January 2006")))
+	title := sty.PlaceHorizontal(Width-6, sty.Center, m.Styles.Header.Render(first.Format("January 2006")))
 	rows := []string{prev + title + next}
 
 	names := make([]string, 7)

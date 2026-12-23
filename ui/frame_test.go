@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/cells"
 )
@@ -43,16 +43,16 @@ func TestCellsWidthMatchesAnsi(t *testing.T) {
 
 func TestFrameHelpersMatchLipgloss(t *testing.T) {
 	r := rand.New(rand.NewPCG(3, 4))
-	fg := lipgloss.NewStyle().Foreground(lipgloss.Color("#123456"))
+	fg := sty.NewStyle().Foreground(sty.Color("#123456"))
 	block := newFgBlock(fg)
-	noFg := lipgloss.NewStyle().Foreground(lipgloss.NoColor{})
+	noFg := sty.NewStyle().Foreground(sty.NoColor{})
 	noBlock := newFgBlock(noFg)
 	for range 3000 {
 		a, b, c := randomFrameText(r, 1+r.IntN(4)), randomFrameText(r, 1+r.IntN(4)), randomFrameText(r, 1+r.IntN(4))
-		if got, want := joinVertical(a, b, c), lipgloss.JoinVertical(lipgloss.Left, a, b, c); got != want {
+		if got, want := joinVertical(a, b, c), sty.JoinVertical(sty.Left, a, b, c); got != want {
 			t.Fatalf("joinVertical(%q, %q, %q) =\n%q\nwant\n%q", a, b, c, got, want)
 		}
-		if got, want := joinHorizontal(a, b, c), lipgloss.JoinHorizontal(lipgloss.Top, a, b, c); got != want {
+		if got, want := joinHorizontal(a, b, c), sty.JoinHorizontal(sty.Top, a, b, c); got != want {
 			t.Fatalf("joinHorizontal(%q, %q, %q) =\n%q\nwant\n%q", a, b, c, got, want)
 		}
 		if got, want := block.Render(a), fg.Render(a); got != want {

@@ -3,7 +3,7 @@ package ui
 import (
 	"fmt"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
@@ -90,7 +90,7 @@ func (m *Model) openContactManager() Cmd {
 	menu.ActOnPick = true
 	menu.Empty = "no contacts"
 	menu.Styles.Cursor = onAccent(m.styles.colors.accentCyan)
-	menu.Styles.Hover = lipgloss.NewStyle().Foreground(m.styles.colors.accentCyan)
+	menu.Styles.Hover = sty.NewStyle().Foreground(m.styles.colors.accentCyan)
 	body := &contactsBody{Menu: menu, accountIdx: accountIdx, styles: m.styles}
 	cmd := m.openModal(&modal.Modal[*Model]{
 		ID:    contactsModalID,

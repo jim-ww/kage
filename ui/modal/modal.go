@@ -25,8 +25,8 @@ import (
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/zone"
 )
@@ -142,21 +142,21 @@ const defaultMaxWidth = 60
 
 // Styles are the frame's styles.
 type Styles struct {
-	Border    lipgloss.Style
-	Title     lipgloss.Style
-	HintKey   lipgloss.Style
-	HintLabel lipgloss.Style
-	HintHover lipgloss.Style
+	Border    sty.Style
+	Title     sty.Style
+	HintKey   sty.Style
+	HintLabel sty.Style
+	HintHover sty.Style
 }
 
 // DefaultStyles are plain, theme-agnostic styles.
 func DefaultStyles() Styles {
 	return Styles{
-		Border:    lipgloss.NewStyle().Faint(true),
-		Title:     lipgloss.NewStyle().Bold(true),
-		HintKey:   lipgloss.NewStyle().Bold(true),
-		HintLabel: lipgloss.NewStyle().Faint(true),
-		HintHover: lipgloss.NewStyle().Reverse(true),
+		Border:    sty.NewStyle().Faint(true),
+		Title:     sty.NewStyle().Bold(true),
+		HintKey:   sty.NewStyle().Bold(true),
+		HintLabel: sty.NewStyle().Faint(true),
+		HintHover: sty.NewStyle().Reverse(true),
 	}
 }
 
@@ -408,12 +408,12 @@ func (s *Stack[H]) frameWidth(m *Modal[H]) int {
 	if w, ok := m.Body.(Widther); ok {
 		want = w.PreferredWidth()
 	} else {
-		want = lipgloss.Width(m.Body.View())
+		want = sty.Width(m.Body.View())
 	}
 	// Wide enough for its hints too, where the space allows: dropping
 	// them is for small screens, not for short bodies.
 	hints, kept := s.hints(m)
-	want = max(want, lipgloss.Width(m.Title)+4, lipgloss.Width(ansi.Strip(s.hintRow(hints, kept, 1<<16)))+2, 20)
+	want = max(want, sty.Width(m.Title)+4, sty.Width(ansi.Strip(s.hintRow(hints, kept, 1<<16)))+2, 20)
 	return max(1, min(want+cols, limit, s.width))
 }
 
@@ -529,20 +529,20 @@ func (s *Stack[H]) hintRow(hints []Hint, kept int, width int) string {
 		tail, used = nil, 0
 		for i := first; i < len(hints); i++ {
 			tail = append(tail, render(i))
-			used += lipgloss.Width(tail[len(tail)-1]) + lipgloss.Width(sep)
+			used += sty.Width(tail[len(tail)-1]) + sty.Width(sep)
 		}
-		if used-lipgloss.Width(sep) <= width {
+		if used-sty.Width(sep) <= width {
 			break
 		}
 	}
 	var parts []string
 	for i := range first {
 		part := render(i)
-		if used+lipgloss.Width(part)+lipgloss.Width(sep) > width+lipgloss.Width(sep) {
+		if used+sty.Width(part)+sty.Width(sep) > width+sty.Width(sep) {
 			break
 		}
 		parts = append(parts, part)
-		used += lipgloss.Width(part) + lipgloss.Width(sep)
+		used += sty.Width(part) + sty.Width(sep)
 	}
 	return strings.Join(append(parts, tail...), sep)
 }
@@ -580,7 +580,7 @@ func (s *Stack[H]) View() string {
 	var lines []string
 	if s.bordered() {
 		edge := func(left, text, right string) string {
-			fill := max(0, width-lipgloss.Width(text)-5)
+			fill := max(0, width-sty.Width(text)-5)
 			return st.Border.Render(left+"─ ") + text + st.Border.Render(" "+strings.Repeat("─", fill)+right)
 		}
 		lines = append(lines, edge("╭", title, "╮"))
@@ -599,7 +599,7 @@ func (s *Stack[H]) View() string {
 	if s.Zone != nil {
 		frame = s.Zone.Mark(s.frameID(), frame)
 	}
-	return lipgloss.Place(s.width, s.height, lipgloss.Center, lipgloss.Center, frame)
+	return sty.Place(s.width, s.height, sty.Center, sty.Center, frame)
 }
 
 // keyName is how a hint shows key: "^D" for ctrl+d, as terminals do,
@@ -614,7 +614,7 @@ func keyName(key keyname.Key) string {
 
 // padTo pads (or cuts) a rendered line to exactly width columns.
 func padTo(line string, width int) string {
-	if w := lipgloss.Width(line); w > width {
+	if w := sty.Width(line); w > width {
 		return ansi.Truncate(line, width, "…")
 	} else if w < width {
 		return line + strings.Repeat(" ", width-w)

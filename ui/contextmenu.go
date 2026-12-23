@@ -3,7 +3,7 @@ package ui
 import (
 	"strings"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/cells"
 	"github.com/jim-ww/kage/ui/modal"
@@ -94,8 +94,8 @@ func (m *Model) openContextMenu(title string, items []contextMenuItem) *contextM
 	menu := modal.NewMenu(menuItems(items)...)
 	menu.MatchKey = matchesLetter
 	menu.Styles.Cursor = onAccent(m.styles.colors.accentCyan)
-	menu.Styles.Hover = lipgloss.NewStyle().Foreground(m.styles.colors.accentCyan)
-	menu.Styles.Key = lipgloss.NewStyle().Foreground(m.styles.colors.time)
+	menu.Styles.Hover = sty.NewStyle().Foreground(m.styles.colors.accentCyan)
+	menu.Styles.Key = sty.NewStyle().Foreground(m.styles.colors.time)
 	body := &contextMenuBody{Menu: menu, items: items}
 	m.openModal(&modal.Modal[*Model]{
 		ID:    menuModalID,

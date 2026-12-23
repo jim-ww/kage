@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 func TestOpenFollowsSymlinkToDir(t *testing.T) {
@@ -72,14 +72,14 @@ func TestHiddenEntriesFiltered(t *testing.T) {
 
 func TestPainterMatchesRender(t *testing.T) {
 	d := DefaultStyles()
-	styles := map[string]lipgloss.Style{
+	styles := map[string]sty.Style{
 		"cursor":   d.Cursor,
 		"selected": d.Selected,
 		"file":     d.File,
 		"empty":    d.EmptyDirectory,
-		"width":    lipgloss.NewStyle().Width(30).Foreground(lipgloss.Color("1")),
-		"border":   lipgloss.NewStyle().Border(lipgloss.NormalBorder()),
-		"under":    lipgloss.NewStyle().Underline(true),
+		"width":    sty.NewStyle().Width(30).Foreground(sty.Color("1")),
+		"border":   sty.NewStyle().Border(sty.NormalBorder()),
+		"under":    sty.NewStyle().Underline(true),
 	}
 	texts := []string{"", " ", ">", " -rw-r--r-- report.pdf      12kB   3 minutes ago", "日本語 → /tmp/x"}
 	for name, style := range styles {

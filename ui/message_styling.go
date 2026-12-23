@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 var (
@@ -16,15 +16,15 @@ var (
 	// text also gets a color to stay visually distinct everywhere. Matches
 	// the terminal palette's red, which the default theme's PopupDanger is
 	// too (theme.go), rather than a one-off.
-	boldStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("1"))
-	italicStyle = lipgloss.NewStyle().Italic(true)
-	strikeStyle = lipgloss.NewStyle().Strikethrough(true)
+	boldStyle   = sty.NewStyle().Bold(true).Foreground(sty.Color("1"))
+	italicStyle = sty.NewStyle().Italic(true)
+	strikeStyle = sty.NewStyle().Strikethrough(true)
 	// urlStyle is a fixed ANSI blue rather than a theme color - links should
 	// read the same regardless of which theme is active, the way a browser's
 	// link color doesn't follow the page's palette.
-	urlStyle = lipgloss.NewStyle().Underline(true).Foreground(lipgloss.Color("12"))
+	urlStyle = sty.NewStyle().Underline(true).Foreground(sty.Color("12"))
 	// quoteStyle is the bar setting a block quote's lines apart.
-	quoteStyle = lipgloss.NewStyle().Faint(true)
+	quoteStyle = sty.NewStyle().Faint(true)
 )
 
 // FormatMessageBody renders XEP-0393 message styling markup (fenced code

@@ -7,7 +7,7 @@ import (
 	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/keyname"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/modal"
 	"github.com/jim-ww/kage/ui/zone"
@@ -53,7 +53,7 @@ type (
 type desktopVolumeBody struct {
 	volume  int
 	enabled bool
-	accent  lipgloss.Style
+	accent  sty.Style
 	hover   int // slider cell under the pointer, or -1
 	zone    *zone.Manager
 	id      string
@@ -152,7 +152,7 @@ func (m *Model) openDesktopVolume() Cmd {
 	if m.call == nil || m.call.video != "screen" {
 		return m.showNotification("not sharing the screen")
 	}
-	body := &desktopVolumeBody{hover: -1, accent: lipgloss.NewStyle().Foreground(m.styles.colors.accentCyan)}
+	body := &desktopVolumeBody{hover: -1, accent: sty.NewStyle().Foreground(m.styles.colors.accentCyan)}
 	cmd := m.openModal(&modal.Modal[*Model]{
 		ID:    desktopVolumeModalID,
 		Title: "Desktop audio volume",

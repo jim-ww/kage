@@ -3,11 +3,11 @@ package modal
 import (
 	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/runtime"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 // Confirm is a yes/no question: Detail says what's being asked about, Yes
@@ -59,12 +59,12 @@ func (c *Confirm) View() string {
 	if c.width <= 0 {
 		return c.Detail
 	}
-	return lipgloss.NewStyle().Width(c.width).Render(c.Detail)
+	return sty.NewStyle().Width(c.width).Render(c.Detail)
 }
 
 func (c *Confirm) SetSize(width, _ int) { c.width = width }
 
-func (c *Confirm) PreferredWidth() int { return min(lipgloss.Width(c.Detail), 56) }
+func (c *Confirm) PreferredWidth() int { return min(sty.Width(c.Detail), 56) }
 
 func (c *Confirm) Hints() []Hint {
 	return []Hint{bindingHint(c.Yes), bindingHint(c.No)}

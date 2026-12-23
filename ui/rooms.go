@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/atotto/clipboard"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
@@ -333,7 +333,7 @@ func (m *Model) openParticipants() Cmd {
 	menu.ActOnPick = true
 	menu.Empty = "no one's here: not in the room"
 	menu.Styles.Cursor = onAccent(m.styles.colors.accentCyan)
-	menu.Styles.Hover = lipgloss.NewStyle().Foreground(m.styles.colors.accentCyan)
+	menu.Styles.Hover = sty.NewStyle().Foreground(m.styles.colors.accentCyan)
 	body := &participantsBody{Menu: menu, accountIdx: m.currentAccount, room: chat.Address}
 	cmd := m.openModal(&modal.Modal[*Model]{
 		ID:    participantsModalID,

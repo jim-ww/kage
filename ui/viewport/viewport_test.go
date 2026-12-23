@@ -7,7 +7,7 @@ import (
 	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/keyname"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 func newSized(w, h int, lines ...string) Model {
@@ -21,9 +21,9 @@ func newSized(w, h int, lines ...string) Model {
 // TestViewMatchesLipglossSizing checks View pads to the same block a sized
 // lipgloss render of the visible lines gives.
 func TestViewMatchesLipglossSizing(t *testing.T) {
-	styled := lipgloss.NewStyle().Foreground(lipgloss.Color("1")).Render("red")
+	styled := sty.NewStyle().Foreground(sty.Color("1")).Render("red")
 	m := newSized(8, 4, "a", styled+" 日本", "", "abcdefgh", "hidden")
-	want := lipgloss.NewStyle().Width(8).Height(4).Render(strings.Join([]string{"a", styled + " 日本", "", "abcdefgh"}, "\n"))
+	want := sty.NewStyle().Width(8).Height(4).Render(strings.Join([]string{"a", styled + " 日本", "", "abcdefgh"}, "\n"))
 	if got := m.View(); got != want {
 		t.Fatalf("View =\n%q\nwant\n%q", got, want)
 	}
@@ -92,7 +92,7 @@ func TestSetContentEmptyIsNoLines(t *testing.T) {
 func BenchmarkView(b *testing.B) {
 	lines := make([]string, 500)
 	for i := range lines {
-		lines[i] = lipgloss.NewStyle().Foreground(lipgloss.Color("2")).Render("hello world, a message line ") + "日本語"
+		lines[i] = sty.NewStyle().Foreground(sty.Color("2")).Render("hello world, a message line ") + "日本語"
 	}
 	m := newSized(120, 60, lines...)
 	for b.Loop() {

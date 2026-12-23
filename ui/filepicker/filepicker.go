@@ -17,11 +17,11 @@ import (
 
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/dustin/go-humanize"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 // Now is the time file dates are shown relative to, swapped for a fixed
@@ -103,7 +103,7 @@ func newEntry(dir string, d os.DirEntry) entry {
 	if e.isSymlink {
 		e.nameDisplay += " → " + e.symlinkPath
 	}
-	e.nameWidth = lipgloss.Width(e.nameDisplay)
+	e.nameWidth = sty.Width(e.nameDisplay)
 	return e
 }
 
@@ -228,35 +228,35 @@ func DefaultKeyMap() KeyMap {
 
 // Styles defines the possible customizations for styles in the file picker.
 type Styles struct {
-	DisabledCursor   lipgloss.Style
-	Cursor           lipgloss.Style
-	Symlink          lipgloss.Style
-	Directory        lipgloss.Style
-	File             lipgloss.Style
-	DisabledFile     lipgloss.Style
-	Permission       lipgloss.Style
-	Selected         lipgloss.Style
-	DisabledSelected lipgloss.Style
-	FileSize         lipgloss.Style
-	Date             lipgloss.Style
-	EmptyDirectory   lipgloss.Style
+	DisabledCursor   sty.Style
+	Cursor           sty.Style
+	Symlink          sty.Style
+	Directory        sty.Style
+	File             sty.Style
+	DisabledFile     sty.Style
+	Permission       sty.Style
+	Selected         sty.Style
+	DisabledSelected sty.Style
+	FileSize         sty.Style
+	Date             sty.Style
+	EmptyDirectory   sty.Style
 }
 
 // DefaultStyles defines the default styling for the file picker.
 func DefaultStyles() Styles {
 	return Styles{
-		DisabledCursor:   lipgloss.NewStyle().Foreground(lipgloss.Color("247")),
-		Cursor:           lipgloss.NewStyle().Foreground(lipgloss.Color("212")),
-		Symlink:          lipgloss.NewStyle().Foreground(lipgloss.Color("36")),
-		Directory:        lipgloss.NewStyle().Foreground(lipgloss.Color("99")),
-		File:             lipgloss.NewStyle(),
-		DisabledFile:     lipgloss.NewStyle().Foreground(lipgloss.Color("243")),
-		DisabledSelected: lipgloss.NewStyle().Foreground(lipgloss.Color("247")),
-		Permission:       lipgloss.NewStyle().Foreground(lipgloss.Color("244")),
-		Selected:         lipgloss.NewStyle().Foreground(lipgloss.Color("212")).Bold(true),
-		FileSize:         lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
-		Date:             lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
-		EmptyDirectory:   lipgloss.NewStyle().Foreground(lipgloss.Color("240")).PaddingLeft(paddingLeft).SetString("Bummer. No Files Found."),
+		DisabledCursor:   sty.NewStyle().Foreground(sty.Color("247")),
+		Cursor:           sty.NewStyle().Foreground(sty.Color("212")),
+		Symlink:          sty.NewStyle().Foreground(sty.Color("36")),
+		Directory:        sty.NewStyle().Foreground(sty.Color("99")),
+		File:             sty.NewStyle(),
+		DisabledFile:     sty.NewStyle().Foreground(sty.Color("243")),
+		DisabledSelected: sty.NewStyle().Foreground(sty.Color("247")),
+		Permission:       sty.NewStyle().Foreground(sty.Color("244")),
+		Selected:         sty.NewStyle().Foreground(sty.Color("212")).Bold(true),
+		FileSize:         sty.NewStyle().Foreground(sty.Color("240")),
+		Date:             sty.NewStyle().Foreground(sty.Color("240")),
+		EmptyDirectory:   sty.NewStyle().Foreground(sty.Color("240")).PaddingLeft(paddingLeft).SetString("Bummer. No Files Found."),
 	}
 }
 
@@ -756,12 +756,12 @@ func (m *Model) rowSuffixWidth(showSize, showDate bool) int {
 // and line splitting. Styles that do more than that (padding, width,
 // borders, ...) fall back to Render.
 type painter struct {
-	style          lipgloss.Style
+	style          sty.Style
 	prefix, suffix string
 	wraps          bool
 }
 
-func newPainter(style lipgloss.Style) *painter {
+func newPainter(style sty.Style) *painter {
 	p := &painter{style: style}
 	const probe = " x "
 	out := style.Render(probe)
@@ -783,9 +783,9 @@ func (p *painter) render(s string) string {
 }
 
 // painters lazily builds one painter per style a View call actually uses.
-type painters map[*lipgloss.Style]*painter
+type painters map[*sty.Style]*painter
 
-func (ps painters) get(style *lipgloss.Style) *painter {
+func (ps painters) get(style *sty.Style) *painter {
 	p, ok := ps[style]
 	if !ok {
 		p = newPainter(*style)
@@ -833,7 +833,7 @@ func (m *Model) View() string {
 		name, nameWidth := r.entry.nameDisplay, r.entry.nameWidth
 		if nameWidth > nameCol {
 			name = ansi.Truncate(name, nameCol, "…")
-			nameWidth = lipgloss.Width(name)
+			nameWidth = sty.Width(name)
 		}
 		pad := strings.Repeat(" ", nameCol-nameWidth)
 

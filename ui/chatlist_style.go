@@ -5,10 +5,10 @@ import (
 	"io"
 	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/rowlist"
+	"github.com/jim-ww/kage/ui/sty"
 	"github.com/jim-ww/kage/ui/textarea"
 	"github.com/jim-ww/kage/ui/textinput"
 
@@ -23,24 +23,24 @@ import (
 // under the cursor, dimmed while an empty filter is typed, and a filter's
 // matched letters.
 type itemStyles struct {
-	NormalTitle, NormalDesc     lipgloss.Style
-	SelectedTitle, SelectedDesc lipgloss.Style
-	DimmedTitle, DimmedDesc     lipgloss.Style
-	FilterMatch                 lipgloss.Style
+	NormalTitle, NormalDesc     sty.Style
+	SelectedTitle, SelectedDesc sty.Style
+	DimmedTitle, DimmedDesc     sty.Style
+	FilterMatch                 sty.Style
 }
 
 func newItemStyles() (s itemStyles) {
-	s.NormalTitle = lipgloss.NewStyle().Foreground(lipgloss.Color("#dddddd")).Padding(0, 0, 0, 2)
-	s.NormalDesc = s.NormalTitle.Foreground(lipgloss.Color("#777777"))
-	s.SelectedTitle = lipgloss.NewStyle().
-		Border(lipgloss.NormalBorder(), false, false, false, true).
-		BorderForeground(lipgloss.Color("#AD58B4")).
-		Foreground(lipgloss.Color("#EE6FF8")).
+	s.NormalTitle = sty.NewStyle().Foreground(sty.Color("#dddddd")).Padding(0, 0, 0, 2)
+	s.NormalDesc = s.NormalTitle.Foreground(sty.Color("#777777"))
+	s.SelectedTitle = sty.NewStyle().
+		Border(sty.NormalBorder(), false, false, false, true).
+		BorderForeground(sty.Color("#AD58B4")).
+		Foreground(sty.Color("#EE6FF8")).
 		Padding(0, 0, 0, 1)
-	s.SelectedDesc = s.SelectedTitle.Foreground(lipgloss.Color("#AD58B4"))
-	s.DimmedTitle = lipgloss.NewStyle().Foreground(lipgloss.Color("#777777")).Padding(0, 0, 0, 2)
-	s.DimmedDesc = s.DimmedTitle.Foreground(lipgloss.Color("#4D4D4D"))
-	s.FilterMatch = lipgloss.NewStyle().Underline(true)
+	s.SelectedDesc = s.SelectedTitle.Foreground(sty.Color("#AD58B4"))
+	s.DimmedTitle = sty.NewStyle().Foreground(sty.Color("#777777")).Padding(0, 0, 0, 2)
+	s.DimmedDesc = s.DimmedTitle.Foreground(sty.Color("#4D4D4D"))
+	s.FilterMatch = sty.NewStyle().Underline(true)
 	return s
 }
 
@@ -74,13 +74,13 @@ func (d *chatDelegate) Render(w io.Writer, m *rowlist.Model, index int, item row
 	case index == m.Index() && m.FilterState() != rowlist.Filtering:
 		if isFiltered {
 			unmatched := s.SelectedTitle.Inline(true)
-			title = lipgloss.StyleRunes(title, matched, unmatched.Inherit(s.FilterMatch), unmatched)
+			title = sty.StyleRunes(title, matched, unmatched.Inherit(s.FilterMatch), unmatched)
 		}
 		title, desc = s.SelectedTitle.Render(title), s.SelectedDesc.Render(desc)
 	default:
 		if isFiltered {
 			unmatched := s.NormalTitle.Inline(true)
-			title = lipgloss.StyleRunes(title, matched, unmatched.Inherit(s.FilterMatch), unmatched)
+			title = sty.StyleRunes(title, matched, unmatched.Inherit(s.FilterMatch), unmatched)
 		}
 		title, desc = s.NormalTitle.Render(title), s.NormalDesc.Render(desc)
 	}
@@ -102,13 +102,13 @@ func newChatListDelegate(colors uiColors, zm *zone.Manager, mouseEnabled bool, h
 	// does, or the selected row ends up 1 column wider than the list's
 	// width and wraps instead of fitting (border(1) + padding(1) = 2).
 	delegate.Styles.SelectedTitle = delegate.Styles.SelectedTitle.
-		Border(lipgloss.NormalBorder(), false, false, false, true).
+		Border(sty.NormalBorder(), false, false, false, true).
 		BorderForeground(colors.borderA).
 		Foreground(colors.themFg).
 		Bold(true).
 		PaddingLeft(0)
 	delegate.Styles.SelectedDesc = delegate.Styles.SelectedDesc.
-		Border(lipgloss.NormalBorder(), false, false, false, true).
+		Border(sty.NormalBorder(), false, false, false, true).
 		BorderForeground(colors.borderA).
 		Foreground(colors.textMuted).
 		PaddingLeft(0)
@@ -183,7 +183,7 @@ func (d *zoneChatListDelegate) Render(w io.Writer, m *rowlist.Model, index int, 
 }
 
 // padLinesToWidth pads every line to width with trailing spaces (ANSI-aware,
-// via lipgloss.Width). zone.Mark's start/end markers land at the first and
+// via sty.Width). zone.Mark's start/end markers land at the first and
 // last character of the marked content; if the row's lines are different
 // widths (title long, desc short/empty), the end marker lands at the short
 // line's column and InBounds' single start→end rectangle shrinks to that —
@@ -226,8 +226,8 @@ func padLinesToWidth(content string, width int) string {
 // truncates manually to the same width-minus-1 budget every other row uses.
 func renderHoverChatRow(c Chat, colors uiColors, width int) string {
 	textWidth := max(1, width-1) // 1 col for the left border, matching every other row's 1-col pad/border budget
-	border := lipgloss.NewStyle().
-		Border(lipgloss.NormalBorder(), false, false, false, true).
+	border := sty.NewStyle().
+		Border(sty.NormalBorder(), false, false, false, true).
 		BorderForeground(colors.borderD)
 
 	title := border.Foreground(colors.themFg).Bold(true).
@@ -303,12 +303,12 @@ func applyFilePickerStyles(p *filepicker.Model, colors uiColors) {
 func applyDatePickerStyles(p *datepicker.Model, colors uiColors) {
 	p.Styles.Header = p.Styles.Header.Foreground(colors.borderA)
 	p.Styles.Nav = p.Styles.Nav.Foreground(colors.time)
-	p.Styles.NavHover = lipgloss.NewStyle().Foreground(colors.accentCyan).Background(colors.rowHoverBg)
+	p.Styles.NavHover = sty.NewStyle().Foreground(colors.accentCyan).Background(colors.rowHoverBg)
 	p.Styles.Weekday = p.Styles.Weekday.Foreground(colors.time)
 	p.Styles.Day = p.Styles.Day.Foreground(colors.themFg)
-	p.Styles.Today = lipgloss.NewStyle().Foreground(colors.accentCyan).Bold(true)
+	p.Styles.Today = sty.NewStyle().Foreground(colors.accentCyan).Bold(true)
 	p.Styles.Cursor = onAccent(colors.accentCyan).Bold(true)
-	p.Styles.Hover = lipgloss.NewStyle().Foreground(colors.themFg).Background(colors.rowHoverBg)
+	p.Styles.Hover = sty.NewStyle().Foreground(colors.themFg).Background(colors.rowHoverBg)
 	p.Styles.Disabled = p.Styles.Disabled.Foreground(colors.textMuted)
 	p.Styles.Empty = p.Styles.Empty.Foreground(colors.textMuted)
 }

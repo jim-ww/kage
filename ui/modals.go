@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 	"github.com/jim-ww/kage/ui/textinput"
 
 	"github.com/jim-ww/kage/ui/modal"
@@ -12,10 +12,10 @@ import (
 // with the theme's colors.
 func newModalStack(zm *zone.Manager, colors uiColors) modal.Stack[*Model] {
 	st := modal.Styles{
-		Border:    lipgloss.NewStyle().Foreground(colors.borderA),
-		Title:     lipgloss.NewStyle().Foreground(colors.borderA).Bold(true),
-		HintKey:   lipgloss.NewStyle().Foreground(colors.accentCyan).Bold(true),
-		HintLabel: lipgloss.NewStyle().Foreground(colors.time),
+		Border:    sty.NewStyle().Foreground(colors.borderA),
+		Title:     sty.NewStyle().Foreground(colors.borderA).Bold(true),
+		HintKey:   sty.NewStyle().Foreground(colors.accentCyan).Bold(true),
+		HintLabel: sty.NewStyle().Foreground(colors.time),
 		HintHover: onAccent(colors.accentCyan),
 	}
 	return modal.Stack[*Model]{Zone: zm, ID: "modal", Styles: &st}
@@ -69,17 +69,17 @@ func (m *Model) newPasswordInput(prompt string) *modal.Input {
 func (m *Model) newForm(note, submitLabel string, fields ...modal.Field) *modal.Form {
 	f := modal.NewForm(note, fields...)
 	f.SubmitLabel = submitLabel
-	f.Styles.Note = lipgloss.NewStyle().Foreground(m.styles.colors.textMuted)
+	f.Styles.Note = sty.NewStyle().Foreground(m.styles.colors.textMuted)
 	f.Styles.Error = m.styles.popupDanger
-	f.Styles.Status = lipgloss.NewStyle().Foreground(m.styles.colors.accentCyan).Italic(true)
+	f.Styles.Status = sty.NewStyle().Foreground(m.styles.colors.accentCyan).Italic(true)
 	return f
 }
 
 // fieldStyles are a toggle's or choice's, in the theme's colors.
 func (m *Model) fieldStyles() modal.FieldStyles {
 	return modal.FieldStyles{
-		Blurred: lipgloss.NewStyle().Foreground(m.styles.colors.themFg),
-		Focused: lipgloss.NewStyle().Foreground(m.styles.colors.accentCyan),
+		Blurred: sty.NewStyle().Foreground(m.styles.colors.themFg),
+		Focused: sty.NewStyle().Foreground(m.styles.colors.accentCyan),
 	}
 }
 

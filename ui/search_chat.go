@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/cells"
 	"github.com/jim-ww/kage/ui/datepicker"
@@ -397,7 +397,7 @@ func (m *Model) openSearchResults(accountIdx int, chat Chat, query string) Cmd {
 func (m *Model) openResults(id, title string, body *searchResultsBody) Cmd {
 	menu := modal.NewMenu()
 	menu.Styles.Cursor = onAccent(m.styles.colors.accentCyan)
-	menu.Styles.Hover = lipgloss.NewStyle().Foreground(m.styles.colors.accentCyan)
+	menu.Styles.Hover = sty.NewStyle().Foreground(m.styles.colors.accentCyan)
 	menu.MatchKey = matchesLetter
 	body.Menu, body.m = menu, m
 	filterTitle, placeholder := "Filter results", "filter results"

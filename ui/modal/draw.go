@@ -105,7 +105,7 @@ func (s *Stack[H]) Draw(r draw.Region, base draw.Style) {
 		return w
 	}
 	if s.bordered() {
-		border := draw.FromLipgloss(st.Border)
+		border := draw.FromSty(st.Border)
 		edge := func(y int, left, text, right string) {
 			x := frame.Print(0, y, left+"─ ", border)
 			x += line(x, y, text)

@@ -14,7 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 // avatarColor is a configured contact tint, plain RGB so it compares.
@@ -402,7 +402,7 @@ func renderTintedName(name, address string) string {
 	if !ok {
 		return name
 	}
-	return lipgloss.NewStyle().Foreground(lipgloss.Color(tint.hex())).Render(name)
+	return sty.NewStyle().Foreground(sty.Color(tint.hex())).Render(name)
 }
 
 func (c avatarColor) hex() string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }

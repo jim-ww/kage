@@ -8,8 +8,8 @@ import (
 	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/zone"
 )
@@ -43,8 +43,8 @@ type Text struct {
 
 // TextStyles style a Text's actionable lines.
 type TextStyles struct {
-	Selected lipgloss.Style
-	Hover    lipgloss.Style
+	Selected sty.Style
+	Hover    sty.Style
 }
 
 // NewText shows lines, the first actionable one selected.
@@ -52,8 +52,8 @@ func NewText(lines ...Line) *Text {
 	t := &Text{
 		Lines: lines,
 		Styles: TextStyles{
-			Selected: lipgloss.NewStyle().Reverse(true),
-			Hover:    lipgloss.NewStyle().Underline(true),
+			Selected: sty.NewStyle().Reverse(true),
+			Hover:    sty.NewStyle().Underline(true),
 		},
 		selected: -1,
 		hover:    -1,
@@ -212,7 +212,7 @@ func (t *Text) SetSize(width, height int) {
 func (t *Text) PreferredWidth() int {
 	w := 0
 	for _, l := range t.Lines {
-		w = max(w, lipgloss.Width(l.Text))
+		w = max(w, sty.Width(l.Text))
 	}
 	return w
 }
@@ -256,9 +256,9 @@ func (t *Text) draw(r draw.Region, first int) {
 		if t.Lines[i].Value != nil {
 			switch {
 			case i == t.selected:
-				base = draw.FromLipgloss(t.Styles.Selected)
+				base = draw.FromSty(t.Styles.Selected)
 			case i == t.hover:
-				base = draw.FromLipgloss(t.Styles.Hover)
+				base = draw.FromSty(t.Styles.Hover)
 			}
 		}
 		lw := draw.Width(line)

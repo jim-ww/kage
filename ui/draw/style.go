@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/sty"
 )
 
 // Color is a cell colour: the terminal's default, one of its 16 basic
@@ -64,7 +64,7 @@ func FromColor(c color.Color) Color {
 		return Indexed(uint8(c))
 	case Color:
 		return c
-	case lipgloss.NoColor:
+	case sty.NoColor:
 		return Default
 	}
 	r, g, b, a := c.RGBA()
@@ -148,9 +148,9 @@ func (s Style) Background(c Color) Style { s.Bg = c; return s }
 // With is s with attributes a added.
 func (s Style) With(a Attr) Style { s.Attrs |= a; return s }
 
-// FromLipgloss is a lipgloss style's colours and attributes as a Style,
-// for drawing with styles still defined as lipgloss ones.
-func FromLipgloss(st lipgloss.Style) Style {
+// FromSty is a text style's colours and attributes as a Style, for
+// drawing with styles still defined for text.
+func FromSty(st sty.Style) Style {
 	out := Style{Fg: FromColor(st.GetForeground()), Bg: FromColor(st.GetBackground())}
 	flags := []struct {
 		on bool
@@ -172,11 +172,11 @@ func FromLipgloss(st lipgloss.Style) Style {
 	return out
 }
 
-// PrintLipgloss prints s at x, y in r as st.Render would style it: an
+// PrintSty prints s at x, y in r as st.Render would style it: an
 // underlined or struck-through style draws spaces with only its colours
-// and the underline/strike, as lipgloss does. It returns the width printed.
-func (r Region) PrintLipgloss(x, y int, s string, st lipgloss.Style) int {
-	full := FromLipgloss(st)
+// and the underline/strike, as it does. It returns the width printed.
+func (r Region) PrintSty(x, y int, s string, st sty.Style) int {
+	full := FromSty(st)
 	if !st.GetUnderline() && !st.GetStrikethrough() || !strings.Contains(s, " ") {
 		return r.Print(x, y, s, full)
 	}

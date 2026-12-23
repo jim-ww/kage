@@ -4,8 +4,8 @@ import (
 	"strings"
 	"sync"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/cells"
 )
@@ -58,7 +58,7 @@ func blockLines(s string) (lines []string, widest int) {
 	return lines, widest
 }
 
-// joinVertical is lipgloss.JoinVertical(lipgloss.Left, strs...).
+// joinVertical is sty.JoinVertical(sty.Left, strs...).
 func joinVertical(strs ...string) string {
 	if len(strs) == 0 {
 		return ""
@@ -86,7 +86,7 @@ func joinVertical(strs ...string) string {
 	return b.String()
 }
 
-// joinHorizontal is lipgloss.JoinHorizontal(lipgloss.Top, strs...).
+// joinHorizontal is sty.JoinHorizontal(sty.Top, strs...).
 func joinHorizontal(strs ...string) string {
 	if len(strs) == 0 {
 		return ""
@@ -123,7 +123,7 @@ func joinHorizontal(strs ...string) string {
 type fgBlock struct{ sgr string }
 
 // newFgBlock is st's fgBlock; st must set nothing but a foreground.
-func newFgBlock(st lipgloss.Style) fgBlock {
+func newFgBlock(st sty.Style) fgBlock {
 	r := st.Render("x")
 	if r == "x" {
 		return fgBlock{}
