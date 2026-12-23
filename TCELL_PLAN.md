@@ -624,29 +624,52 @@ rest), 4 and 6 then remove lipgloss, Bubbles and x/ansi.
 
 ## Progress
 
-- [ ] Phase 0: baseline (BASELINE = `f9e50b26`)
+- [x] Phase 0: baseline (BASELINE = `f9e50b26`); tmux harness stable
+      against itself (hard tabs in old captures expanded, wall-clock
+      times masked)
 - [x] Phase 1: test seam
 - [x] Phase 2: groundwork (2.1-2.4; 2.5-2.6 moved to phase 7, 2.7 into 3.3.6)
 - [ ] Phase 3: canvas composition, panes ported
   - [x] 3.1 `ui/draw`; 3.2 frame on a grid, floating panels blitted onto it
   - [x] footer, call bar; sidebar frame and account bar; chat status row;
         viewport frame (scrollbar, zone, jump button)
+  - [x] modal frame and bodies (`Text`, `Menu`, `Confirm`, `Columns`,
+        `Tabs`) as cells; forms' fields and the date picker still blitted
   - [ ] compose box chrome; messages (lines still blitted); avatar panel,
-        toasts and device popup (still blitted); modal frame and bodies;
-        pickers; chat and accounts lists (with 4.3)
+        toasts and device popup (still blitted); pickers; chat and
+        accounts lists drawn natively
   - Native panes record zones with `zone.Manager.Set`; string parts still
     blitted have their markers scanned where they land (`ScanAt`).
     `padStyle` is lipgloss's padding (colours and reverse, no text
     attributes); `PrintANSI` is lipgloss nesting (an inner reset drops the
     outer style).
-- [ ] Phase 4: own widgets
-- [ ] Phase 5: tcell loop
-- [ ] Phase 6: old stack removed
+- [x] Phase 4: own widgets, each with a side-by-side property test against
+      the Bubbles one it replaced (removed with Bubbles in phase 6):
+  - `ui/textinput` + `ui/cursor` (prompts, form fields, emoji query)
+  - `ui/textarea` (compose box; Bubbles' behaviour, line numbers dropped
+    as kage never showed them; the word-left guard removed, the editor
+    stops at the first line's start itself)
+  - `ui/rowlist` (chat list; paging is history-dependent as Bubbles' was:
+    the page count from the last layout decides whether the pagination
+    row is counted, so it's made at 0x0 and sized after, as before)
+  - keys are `keyname.Key` end to end; `ui/runtime` owns `Msg`, `Cmd`,
+    `Batch`, `Sequence`, `Tick`, size and focus messages
+  - `ui/sty` styles text as lipgloss did (side-by-side tested); nothing in
+    `ui/` imports lipgloss
+- [x] Phase 5: tcell loop
+- [ ] Phase 6: old stack removed (left: x/ansi and ultraviolet in `ui/draw`,
+      `ui/sty`, `ui/cells`, the grid test format and the input decoder;
+      `lipgloss.BackgroundColor` in main.go; the parity tests)
 - [ ] Phase 7: cleanups (optional)
 
 ## Accepted visual diffs
 
-(none yet)
+- Rows with emoji ZWJ sequences (the emoji picker's grid, a message
+  quoting them) keep their right edge in tmux: Bubble Tea moved the cursor
+  relatively after them, and a terminal measuring the sequence wider than
+  kage does (tmux) pushed the row's last cells (border, tint, scrollbar)
+  off the screen; tcell places every cell. Seen in the tmux compare as
+  `react/*` and `mouse`/`paste` at 120x40.
 
 Known bugs in the old UI, captured as they are, to list here once fixed:
 
