@@ -27,7 +27,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0084](https://xmpp.org/extensions/xep-0084.html) User Avatar | complete (1.1.5) | An avatar hosted only over HTTP is fetched, from public addresses only, for whoever media.http_avatars allows: by default your own and your contacts'. |
 | [XEP-0085](https://xmpp.org/extensions/xep-0085.html) Chat State Notifications | complete (2.1) | Sent only to contacts who may see our presence. |
 | [XEP-0115](https://xmpp.org/extensions/xep-0115.html) Entity Capabilities | complete (1.6.0) |  |
-| [XEP-0147](https://xmpp.org/extensions/xep-0147.html) XMPP URI Scheme Query Components | partial (1.2) | Links opened from other apps aren't handled. |
+| [XEP-0147](https://xmpp.org/extensions/xep-0147.html) XMPP URI Scheme Query Components | partial (1.2) | Links in messages open in kage: join asks to join the room, roster and subscribe ask to add the contact, anything else opens the chat, a message's body as its draft. Links opened from other apps aren't handled. |
 | [XEP-0153](https://xmpp.org/extensions/xep-0153.html) vCard-Based Avatars | partial (1.1.1) | Contacts' photos are read; our presence carries our own photo's hash, which kage doesn't set in the vCard itself. Room participants' photos aren't fetched. |
 | [XEP-0163](https://xmpp.org/extensions/xep-0163.html) Personal Eventing Protocol | complete (1.2.2) |  |
 | [XEP-0166](https://xmpp.org/extensions/xep-0166.html) Jingle | partial (1.1.2) | content-modify is declined; redirects aren't followed. |

@@ -158,7 +158,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0147.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.2</xmpp:version>
-        <xmpp:note>Links opened from other apps aren't handled.</xmpp:note>
+        <xmpp:note>Links in messages open in kage: join asks to join the room, roster and subscribe ask to add the contact, anything else opens the chat, a message's body as its draft. Links opened from other apps aren't handled.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

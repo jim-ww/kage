@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,7 +24,18 @@ import (
 	"github.com/jim-ww/kage/crypto/aesgcm"
 )
 
-var urlPattern = regexp.MustCompile(`https?://\S+|aesgcm://\S+`)
+var urlPattern = regexp.MustCompile(`https?://\S+|aesgcm://\S+|(?i:xmpp):\S+`)
+
+// isXMPPLink reports whether link is an xmpp: one (RFC 5122), acted on in
+// kage rather than opened or downloaded.
+func isXMPPLink(link string) bool {
+	return len(link) > 5 && strings.EqualFold(link[:5], "xmpp:")
+}
+
+// savableItems is openableItems without xmpp: links, which are no files.
+func savableItems(msg Message) []string {
+	return slices.DeleteFunc(openableItems(msg), isXMPPLink)
+}
 
 // AttachmentsDir overrides where decrypted/downloaded attachments are cached
 // for viewing (see attachmentRoot) — set once at startup from config.

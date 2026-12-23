@@ -93,6 +93,9 @@ func throttledProgressSender(ch chan tea.Msg, id, label string) func(sent, total
 // openWithXDGOpen), so those aren't tracked or deduped - only re-launching
 // the browser on it, which is harmless.
 func (m *Model) startOpen(target string, isAttachment bool) tea.Cmd {
+	if isXMPPLink(target) {
+		return m.openXMPPLink(target)
+	}
 	chat, _ := m.currentChat()
 	if !opensViaDownload(target, isAttachment) {
 		return openWithXDGOpen(target, isAttachment, chat.Address)

@@ -821,7 +821,7 @@ func (m *Model) actionSaveMessage() tea.Cmd {
 	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
 		return m.showNotification("no message selected")
 	}
-	items := openableItems(msgs[m.selectedMsg])
+	items := savableItems(msgs[m.selectedMsg])
 	switch len(items) {
 	case 0:
 		return m.showNotification("nothing to save")
@@ -841,7 +841,7 @@ func (m *Model) actionSaveMessageAs() tea.Cmd {
 	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
 		return m.showNotification("no message selected")
 	}
-	items := openableItems(msgs[m.selectedMsg])
+	items := savableItems(msgs[m.selectedMsg])
 	switch len(items) {
 	case 0:
 		return m.showNotification("nothing to save")

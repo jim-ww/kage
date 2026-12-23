@@ -102,7 +102,7 @@ func (m *Model) openContactManager() tea.Cmd {
 				addr := body.addrs[v]
 				m.openContextMenu(addr, m.contactRowContextMenuItems(addr))
 			case contactsAdd:
-				return m.openAddContact()
+				return m.openAddContact("")
 			}
 			return nil
 		},
@@ -160,10 +160,10 @@ func (m Model) contactsOf(accountIdx int) []Chat {
 }
 
 // openAddContact asks for the address of a contact to add to the contact
-// manager's account; the form stays open (busy) until the server answers
-// (ContactAddedMsg).
-func (m *Model) openAddContact() tea.Cmd {
-	form := m.newForm("", "add", m.newInput("", "user@server", "JID: ", ""))
+// manager's account, addr filled in; the form stays open (busy) until the
+// server answers (ContactAddedMsg).
+func (m *Model) openAddContact(addr string) tea.Cmd {
+	form := m.newForm("", "add", m.newInput(addr, "user@server", "JID: ", ""))
 	return m.openModal(&modal.Modal[*Model]{
 		ID:    addContactModalID,
 		Title: "Add contact",
