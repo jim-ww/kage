@@ -339,6 +339,52 @@ func passThrough(seq string) bool {
 	return n >= 2 && seq[n-1] == '\\' && seq[n-2] == ESC
 }
 
+// boxWidth is the widths of the box drawing and block elements
+// (U+2500-U+259F), as their graphemes measure alone.
+var boxWidth = func() (w [0xa0]int8) {
+	for i := range w {
+		w[i] = int8(dwOptions.String(string(rune(0x2500 + i))))
+	}
+	return w
+}()
+
+// boxRune is the box drawing or block element s starts with, if it does.
+func boxRune(s string) (rune, bool) {
+	// U+2500-U+259F: E2 94 80 - E2 96 9F.
+	if len(s) < 3 || s[0] != 0xe2 || s[1] < 0x94 || s[1] > 0x96 || s[2] < 0x80 || s[2] > 0xbf {
+		return 0, false
+	}
+	r := rune(s[1]-0x94)<<6 | rune(s[2]&0x3f) + 0x2500
+	return r, r <= 0x259f
+}
+
+// nextCell is DecodeSequence, quicker for what can't join a grapheme with
+// what follows: printable ASCII and box drawing or block elements, each
+// followed by ASCII or another of those.
+func nextCell(str string, state byte) (seq string, width, n int, newState byte) {
+	if state == NormalState && len(str) > 0 {
+		c := str[0]
+		if c > 0x1f && c < 0x7f && (len(str) == 1 || str[1] < 0x80) {
+			return str[:1], 1, 1, NormalState
+		}
+		if r, ok := boxRune(str); ok {
+			if len(str) == 3 || str[3] < 0x80 {
+				return str[:3], int(boxWidth[r-0x2500]), 3, NormalState
+			}
+			if _, ok := boxRune(str[3:]); ok {
+				return str[:3], int(boxWidth[r-0x2500]), 3, NormalState
+			}
+		}
+	}
+	seq, width, n, newState = DecodeSequence(str, state)
+	if n == 1 && seq[0] > 0x1f && seq[0] < 0x7f && len(str) > 1 && str[1] >= 0xc0 {
+		if cluster, cw := FirstGraphemeCluster(str); len(cluster) > 1 {
+			seq, width, n = cluster, cw, len(cluster)
+		}
+	}
+	return seq, width, n, newState
+}
+
 // screen is a w×h grid of cells, written as a terminal writes them.
 type screen struct {
 	w, h  int
@@ -418,12 +464,7 @@ func Render(str string, w, h int) []Cell {
 		pending      []byte
 	)
 	for len(str) > 0 {
-		seq, width, n, newState := DecodeSequence(str, state)
-		if n == 1 && seq[0] > 0x1f && seq[0] < 0x7f && len(str) > 1 && str[1] >= 0xc0 {
-			if cluster, cw := FirstGraphemeCluster(str); len(cluster) > 1 {
-				seq, width, n = cluster, cw, len(cluster)
-			}
-		}
+		seq, width, n, newState := nextCell(str, state)
 		switch {
 		case width > 0:
 			c := Cell{Text: seq, Width: width, Pen: pen, URL: url}
@@ -529,5 +570,93 @@ func (t *Tracker) Feed(seq string) {
 				t.URL = string(parts[2])
 			}
 		}
+	}
+}
+
+// RenderFunc is Render for drawing straight onto a surface: it calls emit
+// for each cell, in order, instead of filling a grid. A grapheme folded
+// into the cell before it (a combining mark on its own) re-emits that cell;
+// a wide grapheme cut by the right edge emits blanks in its style. It's
+// Render's result on a surface that writes cells as Render's grid does,
+// for text without carriage returns (overwriting what's drawn); with
+// them, use Render.
+func RenderFunc(str string, w, h int, emit func(x, y int, c Cell, pen int)) {
+	if w <= 0 || h <= 0 {
+		return
+	}
+	var (
+		pen          Pen
+		url          string
+		state        byte
+		x, y         int
+		last         Cell
+		lastX, lastY = -1, -1
+		pending      []byte
+		// ver numbers pens and links: a cell's pen and URL are those of
+		// the cells before it with the same number.
+		ver, lastVer int
+	)
+	put := func(x, y int, c Cell, v int) {
+		if x+c.Width > w {
+			for i := 0; x+i < w; i++ {
+				b := c
+				b.Text, b.Width = " ", 1
+				emit(x+i, y, b, v)
+			}
+			return
+		}
+		emit(x, y, c, v)
+	}
+	for len(str) > 0 {
+		seq, width, n, newState := nextCell(str, state)
+		switch {
+		case width > 0:
+			c := Cell{Text: seq, Width: width, Pen: pen, URL: url}
+			if len(pending) > 0 {
+				c.Text = string(append(pending, c.Text...))
+				pending = pending[:0]
+			}
+			if x < w && y < h {
+				put(x, y, c, ver)
+				last, lastX, lastY, lastVer = c, x, y, ver
+				if x+c.Width > w {
+					// What's left of it is blanks now.
+					last.Text, last.Width = " ", 1
+				}
+			}
+			x += width
+		case hasCsiPrefix(seq):
+			if params, prefix, intermed, final := csiParams(seq); final == 'm' && prefix == 0 && intermed == 0 {
+				ReadStyle(params, &pen)
+				ver++
+			}
+		case hasOscPrefix(seq):
+			if data := oscData(seq); oscCmd(data) == 8 {
+				parts := bytes.SplitN([]byte(data), []byte{';'}, 3)
+				if len(parts) == 3 {
+					url = string(parts[2])
+					ver++
+				}
+			}
+		case seq == "\n":
+			y++
+			x = 0
+		case len(seq) > 0 && seq[0] >= 0xc0:
+			if lastX >= 0 {
+				last.Text += seq
+				put(lastX, lastY, last, lastVer)
+			}
+		case passThrough(seq):
+			pending = append(pending, seq...)
+		}
+		state = newState
+		str = str[n:]
+		if y >= h {
+			break
+		}
+	}
+	if len(pending) > 0 && lastX >= 0 {
+		last.Text += string(pending)
+		put(lastX, lastY, last, lastVer)
 	}
 }

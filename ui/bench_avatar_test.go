@@ -98,7 +98,7 @@ func BenchmarkViewWithAvatarPanel(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		m.View()
+		m.Frame()
 	}
 }
 
@@ -107,6 +107,6 @@ func BenchmarkViewWithoutAvatarPanel(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		m.View()
+		m.Frame()
 	}
 }

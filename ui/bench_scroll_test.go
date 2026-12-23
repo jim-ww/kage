@@ -10,7 +10,7 @@ import (
 // the reported "scrolling up/down feels slow" scenario.
 func BenchmarkMouseWheelScroll(b *testing.B) {
 	m := newMouseSweepBenchModel(30, 150)
-	_ = m.View()
+	_ = m.Frame()
 
 	z := m.zone.Get(zoneMessage(149))
 	for i := 148; z == nil && i >= 0; i-- {

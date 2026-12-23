@@ -51,6 +51,19 @@ func NewGrid(w, h int) *Grid {
 	return g
 }
 
+// Reset makes g a blank w×h grid, reusing its cells where they fit.
+func (g *Grid) Reset(w, h int) {
+	g.W, g.H = max(w, 0), max(h, 0)
+	if n := g.W * g.H; cap(g.Cells) >= n {
+		g.Cells = g.Cells[:n]
+	} else {
+		g.Cells = make([]Cell, n)
+	}
+	for i := range g.Cells {
+		g.Cells[i] = blank
+	}
+}
+
 // At is the cell at (x, y).
 func (g *Grid) At(x, y int) Cell { return g.Cells[y*g.W+x] }
 

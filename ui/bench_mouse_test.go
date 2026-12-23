@@ -39,7 +39,7 @@ func newMouseSweepBenchModel(nChats, nMsgs int) Model {
 // (where several hover sub-states flip at once).
 func messageSweepPoints(tb testing.TB, m *Model, from, to int) []mousePoint {
 	tb.Helper()
-	_ = m.View()
+	_ = m.Frame()
 	var points []mousePoint
 	for i := from; i < to; i++ {
 		z := m.zone.Get(zoneMessage(i))
@@ -63,7 +63,7 @@ func messageSweepPoints(tb testing.TB, m *Model, from, to int) []mousePoint {
 // state, so it should hit on every frame.
 func BenchmarkMouseSweepFullPipeline(b *testing.B) {
 	m := newMouseSweepBenchModel(30, 150)
-	_ = m.View() // populate zone bounds to hit-test against
+	_ = m.Frame() // populate zone bounds to hit-test against
 
 	var points []mousePoint
 	for i := 149 - 20; i < 150; i++ {
@@ -82,12 +82,12 @@ func BenchmarkMouseSweepFullPipeline(b *testing.B) {
 		for j := len(points) - 1; j >= 0; j-- {
 			next, _ := m.Update(evMotion(points[j].X, points[j].Y))
 			m = next.(Model)
-			_ = m.View()
+			_ = m.Frame()
 		}
 		for j := 0; j < len(points); j++ {
 			next, _ := m.Update(evMotion(points[j].X, points[j].Y))
 			m = next.(Model)
-			_ = m.View()
+			_ = m.Frame()
 		}
 	}
 }
@@ -126,7 +126,7 @@ func BenchmarkMouseSweepMotionOnly(b *testing.B) {
 func BenchmarkMouseSweepSidebarFullPipeline(b *testing.B) {
 	m := newMouseSweepBenchModel(30, 150)
 	m.selectedView = viewChats
-	_ = m.View()
+	_ = m.Frame()
 
 	var points []mousePoint
 	for i := 0; i < 30; i++ {
@@ -145,12 +145,12 @@ func BenchmarkMouseSweepSidebarFullPipeline(b *testing.B) {
 		for j := len(points) - 1; j >= 0; j-- {
 			next, _ := m.Update(evMotion(points[j].X, points[j].Y))
 			m = next.(Model)
-			_ = m.View()
+			_ = m.Frame()
 		}
 		for j := 0; j < len(points); j++ {
 			next, _ := m.Update(evMotion(points[j].X, points[j].Y))
 			m = next.(Model)
-			_ = m.View()
+			_ = m.Frame()
 		}
 	}
 }

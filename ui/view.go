@@ -17,6 +17,14 @@ import (
 // lastFrame is Model.lastFrame.
 type lastFrame struct {
 	grid *draw.Grid
+	// blits keeps the layout of the texts drawn unchanged frame after
+	// frame (the frame's own, the sidebar's).
+	blits draw.BlitCache
+	// sidebarKey and sidebarBox memoize the sidebar's box around its list.
+	sidebarKey string
+	sidebarW   int
+	sidebarH   int
+	sidebarBox string
 	// reuse is set by an Update that changed nothing the frame shows, for
 	// the frame right after it.
 	reuse bool
@@ -34,15 +42,35 @@ func (m Model) Frame() *draw.Grid {
 		f.reuse = false
 		return f.grid
 	}
-	f.grid, f.reuse = m.drawFrame(), false
+	// The last frame's cells are drawn over: the loop only ever shows the
+	// latest frame.
+	f.grid, f.reuse = m.drawFrameInto(f.grid), false
 	return f.grid
 }
 
 // View is the screen as lines of styled text.
 func (m Model) View() string { return m.Frame().ANSI() }
 
+// sidebarBox is the sidebar's box around its list, as sidebarInner lays
+// it out, memoized: the list rarely changes from one frame to the next.
+func (m Model) sidebarBox(width, height int, list string) string {
+	f := m.lastFrame
+	if f == nil {
+		return m.styles.sidebarInner(width, height, list)
+	}
+	if f.sidebarBox == "" || f.sidebarW != width || f.sidebarH != height || f.sidebarKey != list {
+		f.sidebarBox = m.styles.sidebarInner(width, height, list)
+		f.sidebarKey, f.sidebarW, f.sidebarH = list, width, height
+	}
+	return f.sidebarBox
+}
+
 // drawFrame draws the whole screen.
-func (m Model) drawFrame() *draw.Grid {
+func (m Model) drawFrame() *draw.Grid { return m.drawFrameInto(nil) }
+
+// drawFrameInto draws the whole screen into g's cells (a new grid if g is
+// nil), returning the grid drawn.
+func (m Model) drawFrameInto(g *draw.Grid) *draw.Grid {
 	if m.width == 0 {
 		g := draw.NewGrid(len("loading..."), 1)
 		g.Region().Print(0, 0, "loading...", draw.Style{})
@@ -67,7 +95,7 @@ func (m Model) drawFrame() *draw.Grid {
 	}
 	// Laid out as the old box did, which wraps a line too long and grows
 	// past its height rather than cut anything.
-	sidebarInner := m.styles.sidebarInner(scw, max(0, m.height-sidebarStatusHeight), sidebarList)
+	sidebarInner := m.sidebarBox(scw, max(0, m.height-sidebarStatusHeight), sidebarList)
 	sidebarRows := sidebarStatusHeight + strings.Count(sidebarInner, "\n") + 1
 	sidebar := ""
 	if sw > 0 {
@@ -99,9 +127,17 @@ func (m Model) drawFrame() *draw.Grid {
 	if height <= 0 { // no size yet: as tall as the frame
 		height = strings.Count(rendered, "\n") + 1
 	}
-	frame := draw.NewGrid(m.width, height)
+	frame := g
+	if frame == nil {
+		frame = &draw.Grid{}
+	}
+	frame.Reset(m.width, height)
 	screen := frame.Region()
-	draw.Blit(screen, rendered)
+	if m.lastFrame != nil {
+		m.lastFrame.blits.Blit(screen, rendered)
+	} else {
+		draw.BlitOnBlank(screen, rendered)
+	}
 	if sw > 0 {
 		m.drawSidebar(screen.Sub(draw.Rect{W: sw, H: sidebarRows}), sidebarInner)
 	}

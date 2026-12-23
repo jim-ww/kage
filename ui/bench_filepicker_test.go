@@ -31,7 +31,7 @@ func newFilePickerBenchModel(b testing.TB, nFiles int) Model {
 // filePickerSweepPoints returns one pointer position per visible picker row.
 func filePickerSweepPoints(b testing.TB, m *Model) []mousePoint {
 	b.Helper()
-	_ = m.View()
+	_ = m.Frame()
 	var points []mousePoint
 	for i := range m.filePicker.Height() {
 		if z := m.zone.Get(pickerRowZone(*m, i)); !z.IsZero() {
@@ -79,7 +79,7 @@ func drain(b *testing.B, m Model, cmd Cmd) Model {
 		}
 		next, c := m.Update(msg)
 		m = next.(Model)
-		_ = m.View()
+		_ = m.Frame()
 		m = drain(b, m, c)
 	}
 	return m
@@ -91,7 +91,7 @@ func BenchmarkFilePickerKeyDown(b *testing.B) {
 	m := newFilePickerBenchModel(b, 2000)
 	down := evKey("down")
 	up := evKey("up")
-	_ = m.View()
+	_ = m.Frame()
 	b.ResetTimer()
 	for i := range b.N {
 		k := down
@@ -100,7 +100,7 @@ func BenchmarkFilePickerKeyDown(b *testing.B) {
 		}
 		next, cmd := m.Update(k)
 		m = next.(Model)
-		_ = m.View()
+		_ = m.Frame()
 		m = drain(b, m, cmd)
 	}
 }
@@ -116,12 +116,12 @@ func BenchmarkFilePickerHoverSweep(b *testing.B) {
 		for _, p := range points {
 			next, cmd := m.Update(evMotion(p.X, p.Y))
 			m = drain(b, next.(Model), cmd)
-			_ = m.View()
+			_ = m.Frame()
 		}
 		for j := len(points) - 1; j >= 0; j-- {
 			next, cmd := m.Update(evMotion(points[j].X, points[j].Y))
 			m = drain(b, next.(Model), cmd)
-			_ = m.View()
+			_ = m.Frame()
 		}
 	}
 }

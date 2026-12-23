@@ -22,7 +22,7 @@ func benchKeyNavModel(b *testing.B, m Model, steps int, view bool, w, h int) {
 	m.updateSizes()
 	m.refreshViewport()
 	m.viewport.GotoBottom()
-	_ = m.View()
+	_ = m.Frame()
 	up := evKey("ctrl+k")
 	down := evKey("ctrl+j")
 	b.ResetTimer()
@@ -32,7 +32,7 @@ func benchKeyNavModel(b *testing.B, m Model, steps int, view bool, w, h int) {
 				next, _ := m.Update(k)
 				m = next.(Model)
 				if view {
-					_ = m.View()
+					_ = m.Frame()
 				}
 			}
 		}
@@ -133,7 +133,7 @@ func benchMouseSweep(b *testing.B, m Model, w, h int, view bool) {
 				next, _ := m.Update(evMotion(p.X, p.Y))
 				m = next.(Model)
 				if view {
-					_ = m.View()
+					_ = m.Frame()
 				}
 			}
 		}
@@ -169,7 +169,7 @@ func BenchmarkMouseCellByCellRealistic(b *testing.B) {
 	m.updateSizes()
 	m.refreshViewport()
 	m.viewport.GotoBottom()
-	_ = m.View()
+	_ = m.Frame()
 	vp := m.zone.Get(zonePaneViewport)
 	if vp == nil {
 		b.Fatal("no viewport zone")
@@ -185,7 +185,7 @@ func BenchmarkMouseCellByCellRealistic(b *testing.B) {
 		for _, p := range points {
 			next, _ := m.Update(evMotion(p.X, p.Y))
 			m = next.(Model)
-			_ = m.View()
+			_ = m.Frame()
 		}
 	}
 	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(points)), "ns/event")

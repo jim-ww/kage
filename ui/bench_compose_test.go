@@ -11,13 +11,13 @@ func benchComposeTyping(b *testing.B, text string) {
 	m := newMouseSweepBenchModel(30, 200)
 	m.setComposeValue(text)
 	m.updateSizes()
-	_ = m.View()
+	_ = m.Frame()
 	key := evText("x")
 	b.ResetTimer()
 	for b.Loop() {
 		next, _ := m.Update(key)
 		m = next.(Model)
-		_ = m.View()
+		_ = m.Frame()
 	}
 }
 

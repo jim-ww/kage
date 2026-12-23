@@ -124,7 +124,8 @@ var renderBits = append(append([]string(nil), bits...),
 	"\x1b[0;1;4:3;38;5;200;48;2;1;2;3;58:2::9:8:7m", "\x1b[22;23;24;25;27;28;29;39;49;59m", "\x1b[3;9;7;5;6;8m",
 	"\x1b[38:5:12m", "\x1b[48;5;7m", "\x1b[95;104m", "\x1b[;m", "\x1b[4;m", "\x1b[38;2;10;20m", "\x1b[38:2:1:2:3m",
 	"\x1b[?1m", "\x1b[ m", "\x1b]8;id=x;https://k/a\x1b\\", "\x1b]8;;\x1b\\", "\x1b]8;oops\x07", "\x1b]1;title\x07",
-	"\x1b_zone\x1b\\", "\x1bPx\x1b\\", "\r", "\r\n", "́", "‍", "日本語のテキスト", "abcdefghij")
+	"\x1b_zone\x1b\\", "\x1bPx\x1b\\", "\r", "\r\n", "́", "‍", "日本語のテキスト", "abcdefghij",
+	"│", "─╮", "▀▀▀", "█▄", "╭─ x", "│\u0301", "▀\ufe0f", "▀😀")
 
 func TestRenderParityWithUltraviolet(t *testing.T) {
 	for seed := range uint64(20000) {

@@ -107,7 +107,11 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 	// The body, from its string, its zones found where it lands.
 	bodyRegion := content.Sub(draw.Rect{Y: sidebarStatusHeight, W: scw, H: max(0, h-sidebarStatusHeight)})
 	at := bodyRegion.Bounds()
-	draw.Blit(bodyRegion, m.zone.ScanAt(body, at.X, at.Y))
+	if scanned := m.zone.ScanAt(body, at.X, at.Y); m.lastFrame != nil {
+		m.lastFrame.blits.Blit(bodyRegion, scanned)
+	} else {
+		draw.Blit(bodyRegion, scanned)
+	}
 }
 
 // drawChatStatus draws the chat column's top row: the chat list toggle,
