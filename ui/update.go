@@ -265,13 +265,13 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 	// Renders during this Update queue the media previews they found
 	// missing; see lookupMediaThumb.
 	defer func() { retCmd = Batch(retCmd, takeMediaThumbRequests()) }()
-	// The avatar panel's picture, at full size for pixels: asked for here,
-	// since the panel's drawn after Update, when nothing's left to run the
+	// The avatars on screen, at full size for pixels: asked for here,
+	// since they're drawn after Update, when nothing's left to run the
 	// decode.
 	defer func() {
-		if rm, ok := retModel.(Model); ok && sixelOn.Load() && avatarsEnabled() && rm.sidebarWidth() > 0 && !rm.narrow() {
-			if chat, ok := rm.avatarPanelChat(); ok {
-				requestPanelAvatar(chat.Address)
+		if rm, ok := retModel.(Model); ok && sixelOn.Load() {
+			for _, address := range rm.shownAvatars() {
+				requestAvatarFile(address)
 			}
 		}
 	}()

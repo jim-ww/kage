@@ -263,3 +263,74 @@ func TestSixelAvatarPanelAnimated(t *testing.T) {
 		t.Errorf("animated avatar drawn in pixels: %+v", imgs)
 	}
 }
+
+// imageKeyed is the picture whose key starts with prefix.
+func imageKeyed(imgs []runtime.Image, prefix string) (runtime.Image, bool) {
+	for _, img := range imgs {
+		if strings.HasPrefix(img.Key, prefix) {
+			return img, true
+		}
+	}
+	return runtime.Image{}, false
+}
+
+// TestSixelChatInfoAvatar: the chat's info screen draws the avatar in
+// pixels, from its file at full size.
+func TestSixelChatInfoAvatar(t *testing.T) {
+	d := startSixelAvatar(t, true)
+	d.do(func(m *Model) Cmd { return m.actionChatInfo() })
+	d.key("ctrl+l")
+	d.settleRender()
+	img, ok := imageKeyed(frameImagesOf(d), "avatar-info")
+	if !ok {
+		t.Fatalf("no avatar picture on the info screen: %+v", frameImagesOf(d))
+	}
+	if b := img.Src.Bounds(); b.Dx() <= avatarStoredSize {
+		t.Errorf("drawn from a %v picture, not the file at full size", b)
+	}
+	g := d.m.Frame()
+	if !allHalfBlocks(g, draw.Rect{X: img.X, Y: img.Y, W: img.Cols, H: img.Rows}) {
+		t.Errorf("picture at %+v isn't over the avatar's cells", img)
+	}
+}
+
+// TestSixelAvatarMenu: the avatar menu shows the account's own avatar in
+// pixels.
+func TestSixelAvatarMenu(t *testing.T) {
+	d := startSixelAvatar(t, true)
+	avatarFile(t, "alice@example.test", goldenImage(200, 200))
+	d.do(func(m *Model) Cmd { return m.openAvatarMenu() })
+	d.key("ctrl+l")
+	d.settleRender()
+	img, ok := imageKeyed(frameImagesOf(d), "avatar-menu")
+	if !ok {
+		t.Fatalf("no avatar picture in the avatar menu: %+v", frameImagesOf(d))
+	}
+	if b := img.Src.Bounds(); b.Dx() <= avatarStoredSize {
+		t.Errorf("drawn from a %v picture, not the file at full size", b)
+	}
+}
+
+// TestSixelAvatarCandidate: a file picked to publish as the avatar is
+// previewed in pixels, decoded big enough for them.
+func TestSixelAvatarCandidate(t *testing.T) {
+	d := startSixelAvatar(t, true)
+	path := filepath.Join(t.TempDir(), "me.png")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, goldenImage(600, 400)); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	d.do(func(m *Model) Cmd { return m.startAvatarPreview(0, path) })
+	d.settleRender()
+	img, ok := imageKeyed(frameImagesOf(d), "avatar-candidate")
+	if !ok {
+		t.Fatalf("no picture in the avatar preview: %+v", frameImagesOf(d))
+	}
+	if b := img.Src.Bounds(); b.Dx() <= avatarPreviewMaxEdge {
+		t.Errorf("decoded at %v, no more than for half-blocks", b)
+	}
+}

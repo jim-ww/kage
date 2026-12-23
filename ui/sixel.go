@@ -71,6 +71,17 @@ func sixelThumbEdge() int {
 	return max(cols*cw, rows*ch)
 }
 
+// sixelAvatarPreviewEdge is the longest side a candidate avatar is decoded
+// at for pixels: the screen it's previewed on gets up to the whole chat
+// area, so a generous size in the terminal's cells.
+func sixelAvatarPreviewEdge() int {
+	cw, ch := int(sixelCellW.Load()), int(sixelCellH.Load())
+	if cw <= 0 || ch <= 0 {
+		cw, ch = sixelThumbCellW, sixelThumbCellH
+	}
+	return min(1024, max(80*cw, 30*ch))
+}
+
 // imageMark is a picture a marker stands for.
 type imageMark struct {
 	src        image.Image
@@ -110,7 +121,7 @@ func imageMarker(key string, src image.Image, cols, rows int) string {
 	return ansi.ImageMarker(id)
 }
 
-// The avatar panel in pixels: the picture decoded again from the
+// Avatars in pixels: the picture decoded again from the
 // avatar's file at full size (avatars are kept at avatarStoredSize, a
 // blur at the panel's size in pixels), through the media preview queue.
 // Until it's decoded, the kept copy is drawn. An avatar that's playing
@@ -126,9 +137,10 @@ const avatarThumbsKept = 4
 
 var avatarThumbOrder []string
 
-// panelAvatarSource is the picture of address's avatar to draw in pixels
-// in the panel; false when it's drawn in half-blocks only.
-func panelAvatarSource(address string) (image.Image, bool) {
+// avatarPixelSource is the picture of address's avatar to draw in pixels
+// (the panel, the chat's info screen, the avatar menu); false when it's
+// drawn in half-blocks only.
+func avatarPixelSource(address string) (image.Image, bool) {
 	if !sixelOn.Load() {
 		return nil, false
 	}
@@ -150,10 +162,10 @@ func panelAvatarSource(address string) (image.Image, bool) {
 	return img, true
 }
 
-// requestPanelAvatar queues address's avatar file for decoding at full
+// requestAvatarFile queues address's avatar file for decoding at full
 // size, if it's drawn in pixels and isn't decoded yet; past
 // avatarThumbsKept, the longest unused is dropped.
-func requestPanelAvatar(address string) {
+func requestAvatarFile(address string) {
 	if !sixelOn.Load() {
 		return
 	}

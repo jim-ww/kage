@@ -1,5 +1,7 @@
 package ui
 
+import "image"
+
 // The avatar menu: publishing or removing this account's own avatar
 // (XEP-0084, see the daemon's avatars.go).
 //
@@ -48,18 +50,37 @@ type ownAvatarHeader struct {
 
 	rendered string
 	gen      uint64 // avatar generation rendered is for
+	// src is the picture drawn in pixels too, nil for none; cols by rows
+	// its cells.
+	src        image.Image
+	cols, rows int
 }
 
 func (h *ownAvatarHeader) View() string {
 	g := avatarGeneration()
-	if g == h.gen && h.rendered != "" {
+	src, pixels := avatarPixelSource(h.jid)
+	if g == h.gen && h.rendered != "" && src == h.src {
+		if pixels && h.cols > 0 {
+			// The one mark may stand for another avatar by now.
+			imageMarker("avatar-menu", src, h.cols, h.rows)
+		}
 		return h.rendered
 	}
 	// Shown with avatars turned off too: it's what's being changed.
 	if img, ok := avatarPicture(h.jid); ok && img != nil {
-		h.gen, h.rendered = g, renderImageBlocks(img, 2*avatarMenuPictureRows, avatarMenuPictureRows)
+		bb := img.Bounds()
+		cols, rows := previewSize(bb.Dx(), bb.Dy(), 4*avatarMenuPictureRows, avatarMenuPictureRows)
+		if cols <= 0 {
+			cols, rows = 2*avatarMenuPictureRows, avatarMenuPictureRows
+		}
+		h.gen, h.src, h.cols, h.rows = g, src, cols, rows
+		h.rendered = renderImageBlocks(img, cols, rows)
+		if pixels && h.rendered != "" {
+			h.rendered = imageMarker("avatar-menu", src, cols, rows) + h.rendered
+		}
 		return h.rendered
 	}
+	h.src, h.cols = nil, 0
 	if h.checking {
 		return h.styles.messageMuted.Render("checking…")
 	}

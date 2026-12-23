@@ -169,7 +169,13 @@ func (m Model) drawFrameModals(g *draw.Grid) *draw.Grid {
 				base = fg(colors.themFg)
 			}
 			rows := strings.Count(m.modals.View(), "\n") + 1
+			if f := m.lastFrame; f != nil && sixelOn.Load() {
+				m.modals.Mark = func(x, y, id int, frame draw.Rect) {
+					f.spots = append(f.spots, imageSpot{x: x, y: y, id: id, area: frame})
+				}
+			}
 			m.modals.Draw(screen.Sub(draw.Rect{X: sw, Y: chatStatusHeight, W: cw, H: rows}), base)
+			m.modals.Mark = nil
 		} else {
 			rows := strings.Count(m.viewportFrame(), "\n") + 1
 			m.drawViewport(screen.Sub(draw.Rect{X: sw, Y: chatStatusHeight, W: cw, H: rows}))

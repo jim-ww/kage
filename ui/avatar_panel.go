@@ -120,7 +120,7 @@ func (m Model) renderAvatarPanel(width, freeRows int) string {
 	}
 
 	// Drawn in pixels too (see panelAvatarSource): its marker first.
-	src, pixels := panelAvatarSource(chat.Address)
+	src, pixels := avatarPixelSource(chat.Address)
 	key := avatarPanelCacheKey{
 		width: width, cols: cols, rows: rows,
 		address: chat.Address, name: chat.Name,

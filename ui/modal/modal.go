@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/runtime"
@@ -167,6 +168,9 @@ type Stack[H any] struct {
 	Zone   *zone.Manager
 	ID     string  // zone ID prefix; "modal" if empty
 	Styles *Styles // DefaultStyles if nil
+	// Mark, when set, is told where each image marker (ansi.ImageMarker)
+	// in a body laid out from its View lands, and the modal's frame.
+	Mark func(x, y, id int, frame draw.Rect)
 
 	modals        []*Modal[H]
 	width, height int

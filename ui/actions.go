@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"image"
 	"slices"
 	"strings"
 	"time"
@@ -319,6 +320,10 @@ type chatInfoBody struct {
 	picture string
 	rows    int
 	gen     uint64
+	// src is the picture drawn in pixels too, nil for none; cols by
+	// prows its cells.
+	src         image.Image
+	cols, prows int
 }
 
 // chatInfoAvatarGap separates the avatar from the info lines.
@@ -337,6 +342,18 @@ func (b *chatInfoBody) avatarRows() int {
 	return rows
 }
 
+// avatarSize is the avatar's cells at most rows tall: its own shape, in
+// the terminal's cells (see previewSize).
+func (b *chatInfoBody) avatarSize(rows int) (cols, prows int) {
+	if img, ok := avatarPicture(b.address); ok && img != nil {
+		bb := img.Bounds()
+		if c, r := previewSize(bb.Dx(), bb.Dy(), 4*rows, rows); c > 0 {
+			return c, r
+		}
+	}
+	return 2 * rows, rows
+}
+
 // avatar renders the picture once per size and avatar change: the shared
 // render cache holds one picture, the sidebar panel's.
 func (b *chatInfoBody) avatar() string {
@@ -344,9 +361,18 @@ func (b *chatInfoBody) avatar() string {
 	if rows == 0 {
 		return ""
 	}
-	if gen := avatarGeneration(); b.picture == "" || b.rows != rows || b.gen != gen {
+	src, pixels := avatarPixelSource(b.address)
+	if gen := avatarGeneration(); b.picture == "" || b.rows != rows || b.gen != gen || b.src != src {
 		img, _ := avatarPicture(b.address)
-		b.picture, b.rows, b.gen = renderImageBlocks(img, 2*rows, rows), rows, gen
+		cols, prows := b.avatarSize(rows)
+		b.picture, b.rows, b.gen, b.src = renderImageBlocks(img, cols, prows), rows, gen, src
+		b.cols, b.prows = cols, prows
+		if pixels && b.picture != "" {
+			b.picture = imageMarker("avatar-info", src, cols, prows) + b.picture
+		}
+	} else if pixels {
+		// The one mark may stand for another avatar by now.
+		imageMarker("avatar-info", src, b.cols, b.prows)
 	}
 	return b.picture
 }
@@ -362,7 +388,8 @@ func (b *chatInfoBody) View() string {
 func (b *chatInfoBody) SetSize(width, height int) {
 	b.height = height
 	if rows := b.avatarRows(); rows > 0 {
-		width = max(1, width-2*rows-chatInfoAvatarGap)
+		cols, _ := b.avatarSize(rows)
+		width = max(1, width-cols-chatInfoAvatarGap)
 	}
 	b.Text.SetSize(width, height)
 }
@@ -370,7 +397,8 @@ func (b *chatInfoBody) SetSize(width, height int) {
 func (b *chatInfoBody) PreferredWidth() int {
 	w := b.Text.PreferredWidth()
 	if rows := b.avatarRows(); rows > 0 {
-		w += 2*rows + chatInfoAvatarGap
+		cols, _ := b.avatarSize(rows)
+		w += cols + chatInfoAvatarGap
 	}
 	return w
 }

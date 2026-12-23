@@ -103,7 +103,11 @@ func (b *avatarPreviewBody) View() string {
 		rows = append(rows, b.styles.popupDanger.Width(textWidth).Render(name+": "+b.err))
 	default:
 		if cols, pictureRows := previewSize(b.width, b.height, b.cols, b.rows-3); cols > 0 {
-			rows = append(rows, renderImageBlocks(b.img, cols, pictureRows), "")
+			picture := renderImageBlocks(b.img, cols, pictureRows)
+			if sixelOn.Load() && picture != "" {
+				picture = imageMarker("avatar-candidate", b.img, cols, pictureRows) + picture
+			}
+			rows = append(rows, picture, "")
 		}
 		rows = append(rows,
 			name,
@@ -203,7 +207,12 @@ func loadAvatarPreviewCmd(path string) Cmd {
 			out.err = fmt.Errorf("not a usable image: %w", err)
 			return out
 		}
-		out.img = downscale(img, avatarPreviewMaxEdge)
+		edge := avatarPreviewMaxEdge
+		if sixelOn.Load() {
+			// Drawn in pixels: as big as the screen draws it.
+			edge = max(edge, sixelAvatarPreviewEdge())
+		}
+		out.img = downscale(img, edge)
 		return out
 	}
 }

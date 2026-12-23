@@ -101,7 +101,11 @@ func (s *Stack[H]) Draw(r draw.Region, base draw.Style) {
 		if x == 0 {
 			s0 = draw.SGR(base) + s0
 		}
-		draw.Blit(lr, s0)
+		if s.Mark != nil {
+			draw.BlitMarked(lr, s0, func(mx, my, id int) { s.Mark(lb.X+mx, lb.Y+my, id, at) })
+		} else {
+			draw.Blit(lr, s0)
+		}
 		return w
 	}
 	if s.bordered() {
