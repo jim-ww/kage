@@ -673,6 +673,18 @@ rest), 4 and 6 then remove lipgloss, Bubbles and x/ansi.
         of the old stack), `go mod tidy`, `vendorHash`
 - [ ] Phase 7: cleanups (optional)
 
+## Performance notes
+
+- The loop paints `Model.Frame()`; benchmarks time it (they timed the
+  view's text before, which the old renderer then laid out on its own cell
+  buffer every frame: the fair old number is view + that layout).
+- What still goes through text (most panes) is laid out straight onto the
+  frame's cells (`draw.Blit`, streaming `ansi.RenderFunc`); a frame draws
+  into the last one's cells; the frame's own layout and the sidebar's come
+  from a small `draw.BlitCache` when unchanged.
+- Native drawing of the remaining panes (messages above all) is what's
+  left to make a frame cheaper still.
+
 ## Accepted visual diffs
 
 - Rows with emoji ZWJ sequences (the emoji picker's grid, a message
