@@ -280,11 +280,10 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	theme := cfg.ResolvedTheme()
 	wantSixel := !cfg.MediaPreviewsDisabled && !cfg.MediaPreviewsSixelDisabled
 	var term termquery.Info
+	var termErr error
 	if theme.AppBg == "" || wantSixel {
 		// Asked before the TUI takes over the terminal and its replies.
-		if info, err := termquery.Ask(os.Stdin, os.Stdout); err == nil {
-			term = info
-		}
+		term, termErr = termquery.Ask(os.Stdin, os.Stdout)
 	}
 	if theme.AppBg == "" && term.Background != nil {
 		// The terminal's background, for the shades a theme of its own
@@ -292,13 +291,20 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		r, g, b, _ := term.Background.RGBA()
 		theme.AppBg = fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
 	}
+	termSixel, tmuxSixel, tmuxKnown := term.Sixel, false, false
 	if term.Sixel && termquery.InTmux() {
 		// tmux says sixel whatever the terminal behind it shows.
-		if sixel, known := termquery.TmuxSixel(); known && !sixel {
+		if tmuxSixel, tmuxKnown = termquery.TmuxSixel(); tmuxKnown && !tmuxSixel {
 			term.Sixel = false
 		}
 	}
 	display.SixelPreviews = wantSixel && term.Sixel
+	// Why pictures are drawn in pixels or not, for when they aren't.
+	slog.Info("graphics", "pixels", display.SixelPreviews, "wanted", wantSixel,
+		"terminalSixel", termSixel, "queryErr", termErr,
+		"tmux", termquery.InTmux(), "tmuxSixel", tmuxSixel, "tmuxKnown", tmuxKnown,
+		"cellWidth", term.CellWidth, "cellHeight", term.CellHeight,
+		"listAvatars", !cfg.ListAvatarsDisabled && !cfg.AvatarsDisabled)
 	display.SixelCellWidth, display.SixelCellHeight = term.CellWidth, term.CellHeight
 	model := ui.New(nil, startAccountIdx, keyMap, theme, client, !cfg.MouseDisabled, cfg.State.SidebarWidth, cfg.State.SidebarHidden, openLastChatAddress, cfg.State.InputHeight, cfg.State.ReactionEmojiUsage, display, nil)
 	model.SetGPGUnlock(gpg.UnlockCommand)
