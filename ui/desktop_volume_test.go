@@ -30,7 +30,7 @@ func TestDesktopVolumeKeyboard(t *testing.T) {
 	if modalTitle(m) != "Desktop audio volume" {
 		t.Fatal("^G v didn't open the volume popup")
 	}
-	if !strings.Contains(m.View().Content, "100%") {
+	if !strings.Contains(m.View(), "100%") {
 		t.Fatal("popup doesn't show the volume")
 	}
 	m = run(t, m, evKey("right"))

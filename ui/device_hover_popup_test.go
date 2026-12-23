@@ -14,7 +14,7 @@ func TestDeviceHoverPopupHiddenUnderModal(t *testing.T) {
 	}}})
 	m.termHeight = 24
 	m.updateSizes()
-	m.render()
+	m.drawFrame()
 	id := zoneChatItem(0)
 	m.hover.id, m.hover.devicesID = id, id
 	if _, _, _, ok := m.renderDeviceHoverPopup(); !ok {

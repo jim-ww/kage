@@ -11,7 +11,6 @@ import (
 	"time"
 	"unicode"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/atotto/clipboard"
 
 	"github.com/jim-ww/kage/ui/emojipicker"
@@ -974,7 +973,7 @@ func (m *Model) readOpenChat() Cmd {
 	return m.resetChatUnread(m.currentAccount, m.currentChatIndex())
 }
 
-func (m Model) openCurrentChat() (tea.Model, Cmd) {
+func (m Model) openCurrentChat() (Updated, Cmd) {
 	chatIdx := m.currentChatIndex()
 	if chatIdx < 0 {
 		return m, nil

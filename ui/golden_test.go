@@ -230,7 +230,7 @@ func TestGoldenPreview(t *testing.T) {
 		}
 		out := d.screen().Text()
 		if os.Getenv("KAGE_GOLDEN_PREVIEW_ANSI") == "1" {
-			out = d.m.View().Content
+			out = d.m.View()
 		}
 		t.Logf("── %s\n%s", sc.name, out)
 	}

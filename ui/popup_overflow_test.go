@@ -72,7 +72,7 @@ func TestPopupFrameFitsTerminal(t *testing.T) {
 	for _, size := range [][2]int{{120, 40}, {60, 16}} {
 		next, _ := m.Update(evResize(size[0], size[1]))
 		m = next.(Model)
-		if lines := strings.Count(m.View().Content, "\n") + 1; lines != size[1] {
+		if lines := strings.Count(m.View(), "\n") + 1; lines != size[1] {
 			t.Errorf("%dx%d: frame is %d lines, want %d", size[0], size[1], lines, size[1])
 		}
 	}

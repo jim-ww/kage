@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -17,51 +16,30 @@ import (
 
 // lastFrame is Model.lastFrame.
 type lastFrame struct {
-	view tea.View
-	ok   bool
+	grid *draw.Grid
 	// reuse is set by an Update that changed nothing the frame shows, for
-	// the View right after it.
+	// the frame right after it.
 	reuse bool
 }
 
-// View implements tea.Model.
-func (m Model) View() tea.View {
+// Frame is the screen as cells: drawn again, or the last frame when the
+// Update before changed nothing it shows.
+func (m Model) Frame() *draw.Grid {
 	defer logSlowFrame("view", nil, time.Now())
-	if f := m.lastFrame; f != nil {
-		if f.reuse && f.ok {
-			f.reuse = false
-			return f.view
-		}
-		v := m.render()
-		f.view, f.ok, f.reuse = v, true, false
-		return v
+	f := m.lastFrame
+	if f == nil {
+		return m.drawFrame()
 	}
-	return m.render()
+	if f.reuse && f.grid != nil {
+		f.reuse = false
+		return f.grid
+	}
+	f.grid, f.reuse = m.drawFrame(), false
+	return f.grid
 }
 
-func (m Model) render() tea.View {
-	v := tea.NewView(m.drawFrame().ANSI())
-	v.AltScreen = true
-	v.ReportFocus = true
-	if m.width == 0 {
-		return v
-	}
-	// Kitty-protocol terminals report Key.BaseCode, the physical key, so
-	// bindings match on non-Latin layouts too. Every key as an escape code:
-	// a legacy-encoded ctrl+letter can't carry BaseCode.
-	v.KeyboardEnhancements.ReportAlternateKeys = true
-	v.KeyboardEnhancements.ReportAllKeysAsEscapeCodes = true
-	// The typed text itself: on non-Latin layouts ShiftedCode is often the
-	// Latin key.
-	v.KeyboardEnhancements.ReportAssociatedText = true
-	// TODO: use double-click event instead of our own double click logic? v.KeyboardEnhancements.ReportEventTypes
-	if m.mouseEnabled {
-		// AllMotion (not just CellMotion) so hover highlighting works without
-		// a button held — see handleMouseMotion.
-		v.MouseMode = tea.MouseModeAllMotion
-	}
-	return v
-}
+// View is the screen as lines of styled text.
+func (m Model) View() string { return m.Frame().ANSI() }
 
 // drawFrame draws the whole screen.
 func (m Model) drawFrame() *draw.Grid {

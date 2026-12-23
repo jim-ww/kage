@@ -5,8 +5,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // recorder is an App noting the messages it's given.
@@ -44,17 +42,12 @@ func msgCmd(v int, delay time.Duration) Cmd {
 }
 
 func TestSequenceKeepsOrder(t *testing.T) {
-	for name, seq := range map[string]Cmd{
-		"ours":        Sequence(msgCmd(1, 20*time.Millisecond), msgCmd(2, 0), msgCmd(3, 5*time.Millisecond)),
-		"bubbletea's": tea.Sequence(msgCmd(1, 20*time.Millisecond), msgCmd(2, 0), msgCmd(3, 5*time.Millisecond)),
-	} {
-		r := &recorder{}
-		p := NewProgram(r)
-		p.run(seq)
-		drain(t, p, r, 3)
-		if !slices.Equal(r.got, []Msg{1, 2, 3}) {
-			t.Errorf("%s: got %v, want 1 2 3 in order", name, r.got)
-		}
+	r := &recorder{}
+	p := NewProgram(r)
+	p.run(Sequence(msgCmd(1, 20*time.Millisecond), msgCmd(2, 0), msgCmd(3, 5*time.Millisecond)))
+	drain(t, p, r, 3)
+	if !slices.Equal(r.got, []Msg{1, 2, 3}) {
+		t.Errorf("got %v, want 1 2 3 in order", r.got)
 	}
 }
 

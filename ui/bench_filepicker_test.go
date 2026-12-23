@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 	"time"
+
+	kruntime "github.com/jim-ww/kage/ui/runtime"
 )
 
 // newFilePickerBenchModel opens the attach-file picker over a directory of
@@ -125,18 +126,8 @@ func BenchmarkFilePickerHoverSweep(b *testing.B) {
 	}
 }
 
-// sequenceCmds unwraps tea.Sequence's unexported message type.
-func sequenceCmds(msg Msg) ([]Cmd, bool) {
-	v := reflect.ValueOf(msg)
-	if v.Kind() != reflect.Slice || v.Type().Elem() != reflect.TypeOf(Cmd(nil)) {
-		return nil, false
-	}
-	cmds := make([]Cmd, v.Len())
-	for i := range cmds {
-		cmds[i] = v.Index(i).Interface().(Cmd)
-	}
-	return cmds, true
-}
+// sequenceCmds is a Sequence message's commands.
+func sequenceCmds(msg Msg) ([]Cmd, bool) { return kruntime.SequenceOf(msg) }
 
 // BenchmarkFilePickerHoverMotionOnly is BenchmarkFilePickerHoverSweep
 // without rendering: what each motion event costs Update, which is what

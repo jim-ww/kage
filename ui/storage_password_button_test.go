@@ -13,12 +13,12 @@ func TestStoragePasswordButtonOnlyShowsInAccountsView(t *testing.T) {
 	m.accounts = []Account{{Name: "me"}}
 
 	m.selectedView = viewChats
-	if strings.Contains(m.View().Content, "[k]") {
+	if strings.Contains(m.View(), "[k]") {
 		t.Fatal("storage password button should not render outside the accounts view")
 	}
 
 	m.selectedView = viewAccounts
-	if !strings.Contains(m.View().Content, "[k]") {
+	if !strings.Contains(m.View(), "[k]") {
 		t.Fatal("storage password button should render while the accounts view is open")
 	}
 }

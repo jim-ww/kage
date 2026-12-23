@@ -77,7 +77,7 @@ func TestViewIdenticalWithWarmAndColdCaches(t *testing.T) {
 	final := points[len(points)-1]
 	next, _ := warm.Update(evMotion(final.X, final.Y))
 	warm = next.(Model)
-	warmView := warm.View().Content
+	warmView := warm.View()
 
 	// A cold model driven straight to that same pointer position, once
 	// it knows where its rows are.
@@ -88,7 +88,7 @@ func TestViewIdenticalWithWarmAndColdCaches(t *testing.T) {
 	}
 	next, _ = cold.Update(evMotion(final.X, final.Y))
 	cold = next.(Model)
-	coldView := cold.View().Content
+	coldView := cold.View()
 
 	if warm.selectedMsg != cold.selectedMsg {
 		t.Fatalf("models are not in the same state: warm selected %d, cold selected %d", warm.selectedMsg, cold.selectedMsg)
@@ -130,12 +130,12 @@ func TestViewIdenticalAfterIncomingMessage(t *testing.T) {
 	// have the two models legitimately rendering different things.
 	warm.hover.id = ""
 	appendMsg(&warm)
-	warmView := warm.View().Content
+	warmView := warm.View()
 
 	cold := newCacheEquivModel()
 	cold.hover.id = ""
 	appendMsg(&cold)
-	coldView := cold.View().Content
+	coldView := cold.View()
 
 	if warmView != coldView {
 		t.Error("render after an incoming message differs between a warmed and a cold model — a cache outlived the content change")

@@ -10,8 +10,6 @@ import (
 
 	"github.com/jim-ww/kage/ui/event"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -271,7 +269,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 	}
 	switch msg := msg.(type) {
 
-	case tea.WindowSizeMsg:
+	case WindowSizeMsg:
 		m.width = msg.Width
 		m.termHeight = msg.Height
 		m.updateSizes()
@@ -279,11 +277,11 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		m.viewport.GotoBottom()
 		return m, nil, true
 
-	case tea.FocusMsg:
+	case FocusMsg:
 		m.focused = true
 		return m, nil, true
 
-	case tea.BlurMsg:
+	case BlurMsg:
 		m.focused = false
 		return m, nil, true
 

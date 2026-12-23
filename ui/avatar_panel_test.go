@@ -273,7 +273,7 @@ func TestAvatarPanelOverlaysInTheListsFreeRows(t *testing.T) {
 		t.Fatalf("overlay y = %d, want %d (the bottom of the list's rows)", y, want)
 	}
 
-	lines := strings.Split(plainText(fmt.Sprint(m.View().Content)), "\n")
+	lines := strings.Split(plainText(fmt.Sprint(m.View())), "\n")
 	if y+height > len(lines) {
 		t.Fatalf("panel runs past the frame: y=%d height=%d frame=%d rows", y, height, len(lines))
 	}

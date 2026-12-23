@@ -17,7 +17,6 @@ import (
 
 	"github.com/jim-ww/kage/ui/runtime"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/dustin/go-humanize"
@@ -490,7 +489,7 @@ func (m *Model) Update(msg runtime.Msg) runtime.Cmd {
 		}
 		m.files = msg.entries
 		m.maxIdx = max(m.maxIdx, m.Height()-1)
-	case tea.WindowSizeMsg:
+	case runtime.WindowSizeMsg:
 		if m.AutoHeight {
 			m.SetHeight(msg.Height - marginBottom)
 		}

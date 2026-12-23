@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
-
+	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/filepicker"
 	"github.com/jim-ww/kage/ui/keyname"
+	kruntime "github.com/jim-ww/kage/ui/runtime"
 	"github.com/jim-ww/kage/ui/uitest/grid"
 )
 
@@ -69,10 +69,9 @@ func (d *driver) deliver(msg Msg) {
 		}
 		return
 	}
-	// tea.Sequence's message is unexported: a []Cmd by another name.
-	if v := reflect.ValueOf(msg); v.Kind() == reflect.Slice && v.Type().Elem() == reflect.TypeFor[Cmd]() {
-		for i := range v.Len() {
-			d.run(v.Index(i).Interface().(Cmd))
+	if cmds, ok := kruntime.SequenceOf(msg); ok {
+		for _, c := range cmds {
+			d.run(c)
 		}
 		return
 	}
@@ -83,14 +82,12 @@ func (d *driver) deliver(msg Msg) {
 
 // timerCmds are the functions behind commands that wait on a timer.
 var timerCmds = []string{
-	"charm.land/bubbletea/v2.Tick.",
-	"charm.land/bubbletea/v2.Every.",
+	"github.com/jim-ww/kage/ui/runtime.Tick.",
 }
 
 // blinkCmds are the cursor blink's timers, never fired: a frame shows the
 // cursor as it is right after the last key.
 var blinkCmds = []string{
-	"charm.land/bubbles/v2/cursor.(*Model).Blink.",
 	"github.com/jim-ww/kage/ui/cursor.(*Model).BlinkCmd.",
 }
 
@@ -166,7 +163,7 @@ func (d *driver) wait(dur time.Duration) {
 	}
 }
 
-func (d *driver) resize(w, h int) { d.send(tea.WindowSizeMsg{Width: w, Height: h}) }
+func (d *driver) resize(w, h int) { d.send(WindowSizeMsg{Width: w, Height: h}) }
 
 // key presses the binding-style key name (as in config.toml), e.g.
 // "ctrl+e", "enter", "j", "shift+tab".
@@ -195,51 +192,51 @@ func (d *driver) typ(s string) {
 	}
 }
 
-func (d *driver) paste(s string) { d.send(tea.PasteMsg{Content: s}) }
+func (d *driver) paste(s string) { d.send(event.Paste{Content: s}) }
 
-func (d *driver) mouse(m tea.Mouse, kind string) {
+func (d *driver) mouse(m event.Mouse, kind string) {
 	switch kind {
 	case "press":
-		d.send(tea.MouseClickMsg(m))
+		d.send(event.MouseClick(m))
 	case "release":
-		d.send(tea.MouseReleaseMsg(m))
+		d.send(event.MouseRelease(m))
 	case "motion":
-		d.send(tea.MouseMotionMsg(m))
+		d.send(event.MouseMotion(m))
 	case "wheel":
-		d.send(tea.MouseWheelMsg(m))
+		d.send(event.MouseWheel(m))
 	}
 }
 
 func (d *driver) click(x, y int) {
-	d.mouse(tea.Mouse{X: x, Y: y, Button: tea.MouseLeft}, "press")
-	d.mouse(tea.Mouse{X: x, Y: y, Button: tea.MouseLeft}, "release")
+	d.mouse(event.Mouse{X: x, Y: y, Button: event.MouseLeft}, "press")
+	d.mouse(event.Mouse{X: x, Y: y, Button: event.MouseLeft}, "release")
 }
 
 func (d *driver) rightClick(x, y int) {
-	d.mouse(tea.Mouse{X: x, Y: y, Button: tea.MouseRight}, "press")
-	d.mouse(tea.Mouse{X: x, Y: y, Button: tea.MouseRight}, "release")
+	d.mouse(event.Mouse{X: x, Y: y, Button: event.MouseRight}, "press")
+	d.mouse(event.Mouse{X: x, Y: y, Button: event.MouseRight}, "release")
 }
 
-func (d *driver) hover(x, y int) { d.mouse(tea.Mouse{X: x, Y: y}, "motion") }
+func (d *driver) hover(x, y int) { d.mouse(event.Mouse{X: x, Y: y}, "motion") }
 
 func (d *driver) wheel(down bool, x, y int) {
-	b := tea.MouseWheelUp
+	b := event.MouseWheelUp
 	if down {
-		b = tea.MouseWheelDown
+		b = event.MouseWheelDown
 	}
-	d.mouse(tea.Mouse{X: x, Y: y, Button: b}, "wheel")
+	d.mouse(event.Mouse{X: x, Y: y, Button: b}, "wheel")
 }
 
 func (d *driver) drag(x0, y0, x1, y1 int) {
-	d.mouse(tea.Mouse{X: x0, Y: y0, Button: tea.MouseLeft}, "press")
-	d.mouse(tea.Mouse{X: x1, Y: y1, Button: tea.MouseLeft}, "motion")
-	d.mouse(tea.Mouse{X: x1, Y: y1, Button: tea.MouseLeft}, "release")
+	d.mouse(event.Mouse{X: x0, Y: y0, Button: event.MouseLeft}, "press")
+	d.mouse(event.Mouse{X: x1, Y: y1, Button: event.MouseLeft}, "motion")
+	d.mouse(event.Mouse{X: x1, Y: y1, Button: event.MouseLeft}, "release")
 }
 
 // screen is the current frame as a grid of the terminal's size.
 func (d *driver) screen() grid.Grid {
 	d.settleRender()
-	return grid.FromANSI(d.m.View().Content, d.m.width, d.m.termHeight)
+	return grid.FromANSI(d.m.View(), d.m.width, d.m.termHeight)
 }
 
 // parseKey turns a binding-style key name into the key press a terminal

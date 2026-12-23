@@ -95,6 +95,10 @@ func (m *Model) SetMode(mode Mode) runtime.Cmd {
 }
 
 // BlinkCmd is the timer for the next blink. A later one supersedes it.
+// Never inlined: its command keeps one name, by which tests tell timers
+// apart.
+//
+//go:noinline
 func (m *Model) BlinkCmd() runtime.Cmd {
 	if m.mode != Blink {
 		return nil

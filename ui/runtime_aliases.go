@@ -9,10 +9,13 @@ import (
 
 // The runtime's names, as the UI and its daemon interface use them.
 type (
-	Msg      = runtime.Msg
-	Cmd      = runtime.Cmd
-	BatchMsg = runtime.BatchMsg
-	QuitMsg  = runtime.QuitMsg
+	Msg           = runtime.Msg
+	Cmd           = runtime.Cmd
+	BatchMsg      = runtime.BatchMsg
+	QuitMsg       = runtime.QuitMsg
+	WindowSizeMsg = runtime.WindowSizeMsg
+	FocusMsg      = runtime.FocusMsg
+	BlurMsg       = runtime.BlurMsg
 )
 
 // Batch is runtime.Batch.

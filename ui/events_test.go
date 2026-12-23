@@ -7,7 +7,6 @@ import (
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/uitest/grid"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -128,18 +127,18 @@ func evWheelDown(x, y int) event.MouseWheel {
 
 func evPaste(s string) event.Paste { return event.Paste{Content: s} }
 
-func evResize(w, h int) tea.WindowSizeMsg { return tea.WindowSizeMsg{Width: w, Height: h} }
+func evResize(w, h int) WindowSizeMsg { return WindowSizeMsg{Width: w, Height: h} }
 
-func evFocus() tea.FocusMsg { return tea.FocusMsg{} }
+func evFocus() FocusMsg { return FocusMsg{} }
 
-func evBlur() tea.BlurMsg { return tea.BlurMsg{} }
+func evBlur() BlurMsg { return BlurMsg{} }
 
 // screenText is m's frame as plain text.
-func screenText(m Model) string { return ansi.Strip(m.View().Content) }
+func screenText(m Model) string { return ansi.Strip(m.View()) }
 
 // screenCell is what m's frame shows at (x, y).
 func screenCell(m Model, x, y int) string {
-	frame := m.View().Content
+	frame := m.View()
 	g := grid.FromANSI(frame, m.width, strings.Count(frame, "\n")+1)
 	if x < 0 || y < 0 || x >= g.W || y >= g.H {
 		return ""

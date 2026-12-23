@@ -56,7 +56,7 @@ func TestChatInfoShowsAvatar(t *testing.T) {
 	m.updateSizes()
 
 	m.actionChatInfo()
-	if strings.Contains(m.View().Content, "▀") {
+	if strings.Contains(m.View(), "▀") {
 		t.Fatal("info without an avatar draws a picture")
 	}
 	m.modals.Close()

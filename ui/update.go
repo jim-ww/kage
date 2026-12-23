@@ -13,7 +13,6 @@ import (
 
 	"github.com/jim-ww/kage/ui/event"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/rowlist"
 )
@@ -161,7 +160,7 @@ func splitQuotedTokens(s string) []string {
 // receive with nobody actually at the keyboard — see Model.idle.
 func isActivityMsg(msg Msg) bool {
 	switch msg.(type) {
-	case keyname.Key, event.MouseClick, event.MouseWheel, event.MouseMotion, event.MouseRelease, tea.FocusMsg:
+	case keyname.Key, event.MouseClick, event.MouseWheel, event.MouseMotion, event.MouseRelease, FocusMsg:
 		return true
 	default:
 		return false
@@ -179,10 +178,12 @@ func normalizeKey(msg Msg) Msg {
 	return msg
 }
 
-// Update implements tea.Model.
-func (m Model) Update(msg Msg) (retModel tea.Model, retCmd Cmd) {
-	// Mouse and paste in the UI's own types from here on.
-	msg = event.FromTea(msg)
+// Updated is what Update hands back: the next Model, which callers
+// type-assert.
+type Updated = any
+
+// Update acts on msg, returning the next Model and the work it starts.
+func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 	defer logSlowFrame("update", msg, time.Now())
 	// Captured before the idle bookkeeping below, which mutates m.idle. The
 	// state reported to the daemon is focused && !idle, so reading "old"

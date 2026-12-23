@@ -49,7 +49,7 @@ func TestFilePickerRowsFitSmallTerminal(t *testing.T) {
 			next, _ := m.Update(m.filePicker.Init()())
 			next, _ = next.(Model).Update(evResize(size[0], size[1]))
 			m = next.(Model)
-			if lines := strings.Count(m.View().Content, "\n") + 1; lines > size[1] {
+			if lines := strings.Count(m.View(), "\n") + 1; lines > size[1] {
 				t.Fatalf("frame is %d lines on a %d-line terminal", lines, size[1])
 			}
 

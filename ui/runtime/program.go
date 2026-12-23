@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"reflect"
 	"sync"
 	"time"
 
@@ -102,7 +101,7 @@ func (p *Program) Run() (err error) {
 	go p.watchScreen(ctx)
 
 	w, h := screen.Size()
-	p.Send(tea.WindowSizeMsg{Width: w, Height: h})
+	p.Send(WindowSizeMsg{Width: w, Height: h})
 	p.run(p.app.Init())
 
 	// The frame is computed after every update, as Bubble Tea viewed the
@@ -147,7 +146,7 @@ func (p *Program) handle(msg Msg) (updated, quit bool) {
 		p.exec(m)
 		return false, false
 	}
-	if cmds, ok := sequenceOf(msg); ok {
+	if cmds, ok := SequenceOf(msg); ok {
 		go p.runSequence(cmds)
 		return false, false
 	}
@@ -191,29 +190,11 @@ func (p *Program) result(msg Msg) {
 		p.runBatch(m)
 		return
 	}
-	if cmds, ok := sequenceOf(msg); ok {
+	if cmds, ok := SequenceOf(msg); ok {
 		p.runSequence(cmds)
 		return
 	}
 	p.Send(msg)
-}
-
-// sequenceOf is the commands of a Sequence message: ours, or Bubble Tea's
-// (unexported) from the Bubbles widgets.
-func sequenceOf(msg Msg) ([]Cmd, bool) {
-	switch msg.(type) {
-	case BatchMsg, nil:
-		return nil, false
-	}
-	v := reflect.ValueOf(msg)
-	if v.Kind() != reflect.Slice || v.Type().Elem() != reflect.TypeFor[Cmd]() {
-		return nil, false
-	}
-	cmds := make([]Cmd, v.Len())
-	for i := range cmds {
-		cmds[i] = v.Index(i).Interface().(Cmd)
-	}
-	return cmds, true
 }
 
 // paint shows f.
@@ -325,9 +306,9 @@ func translate(ev uv.Event) Msg {
 	case uv.PasteEvent:
 		return event.Paste{Content: e.Content}
 	case uv.FocusEvent:
-		return tea.FocusMsg{}
+		return FocusMsg{}
 	case uv.BlurEvent:
-		return tea.BlurMsg{}
+		return BlurMsg{}
 	}
 	return nil
 }
@@ -343,7 +324,7 @@ func (p *Program) watchScreen(ctx context.Context) {
 			if e, ok := ev.(*tcell.EventResize); ok {
 				w, h := e.Size()
 				p.screen.Sync()
-				p.Send(tea.WindowSizeMsg{Width: w, Height: h})
+				p.Send(WindowSizeMsg{Width: w, Height: h})
 			}
 		}
 	}

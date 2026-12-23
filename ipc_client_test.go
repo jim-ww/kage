@@ -2,33 +2,56 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"strconv"
 	"testing"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/jim-ww/kage/ui"
 )
 
-// recordingModel is a minimal tea.Model that reports every Msg it receives
-// on a channel, so the test can observe what actually reached the program.
+// loop is a program that hands every message to update in turn, from
+// one goroutine, as the TUI's runtime does.
+type loop struct {
+	msgs chan ui.Msg
+	done chan struct{}
+}
+
+func runLoop(update func(ui.Msg)) *loop {
+	l := &loop{msgs: make(chan ui.Msg, 16), done: make(chan struct{})}
+	go func() {
+		for {
+			select {
+			case msg := <-l.msgs:
+				update(msg)
+			case <-l.done:
+				return
+			}
+		}
+	}()
+	return l
+}
+
+func (l *loop) Send(msg ui.Msg) {
+	select {
+	case l.msgs <- msg:
+	case <-l.done:
+	}
+}
+
+func (l *loop) Quit() { close(l.done) }
+
+// recordingModel reports every Msg it receives on a channel, so the test
+// can observe what actually reached the program.
 type recordingModel struct {
 	received chan ui.Msg
 }
 
-func (m recordingModel) Init() ui.Cmd { return nil }
-func (m recordingModel) Update(msg ui.Msg) (tea.Model, ui.Cmd) {
-	if _, ok := msg.(tea.QuitMsg); ok {
-		return m, tea.Quit
-	}
+func (m recordingModel) Update(msg ui.Msg) {
 	select {
 	case m.received <- msg:
 	default:
 	}
-	return m, nil
 }
-func (m recordingModel) View() tea.View { return tea.NewView("") }
 
 // stallingModel blocks inside Update on the first PresenceMsg until release
 // is closed, the way the real Update stalls in a synchronous daemon call,
@@ -39,26 +62,22 @@ type stallingModel struct {
 	received chan string
 }
 
-func (m stallingModel) Init() ui.Cmd { return nil }
-func (m stallingModel) Update(msg ui.Msg) (tea.Model, ui.Cmd) {
+func (m stallingModel) Update(msg ui.Msg) {
 	pm, ok := msg.(ui.PresenceMsg)
 	if !ok {
-		return m, nil
+		return
 	}
 	if pm.From == "0" {
 		close(m.stalled)
 		<-m.release
 	}
 	m.received <- pm.From
-	return m, nil
 }
-func (m stallingModel) View() tea.View { return tea.NewView("") }
 
 func TestIPCClientKeepsEveryEventWhileUpdateIsBusy(t *testing.T) {
 	const n = 300
 	model := stallingModel{stalled: make(chan struct{}), release: make(chan struct{}), received: make(chan string, n+1)}
-	p := tea.NewProgram(model, tea.WithoutRenderer(), tea.WithInput(nil), tea.WithOutput(io.Discard), tea.WithoutSignalHandler())
-	go p.Run()
+	p := runLoop(model.Update)
 	defer p.Quit()
 
 	c := newIPCClient()
@@ -90,21 +109,17 @@ func TestIPCClientDoesNotDropEventsBeforeProgramReady(t *testing.T) {
 	c := newIPCClient()
 	c.handleEvent(ui.PresenceMsg{AccountIdx: 1, From: "alice@localhost", Presence: ui.PresenceOnline})
 
-	// Roomy enough that bubbletea's own startup traffic can't fill the buffer
-	// and get our PresenceMsg dropped by the non-blocking send in Update.
+	// Roomy enough that nothing else sent can fill the buffer and get our
+	// PresenceMsg dropped by the non-blocking send in Update.
 	model := recordingModel{received: make(chan ui.Msg, 64)}
-	p := tea.NewProgram(model, tea.WithoutRenderer(), tea.WithInput(nil), tea.WithOutput(io.Discard), tea.WithoutSignalHandler())
-	go p.Run()
+	p := runLoop(model.Update)
 	defer p.Quit()
 
 	c.setProgram(p)
 
-	// bubbletea delivers its own startup messages (color profile, window
-	// size, ...) to the model too, and which of those land - and in what
-	// order relative to ours - is an implementation detail that changes
-	// between versions. What this test is about is only whether the event
-	// buffered before setProgram arrives at all, so scan past anything else
-	// rather than asserting on whatever happens to be first.
+	// What this test is about is only whether the event buffered before
+	// setProgram arrives at all, so scan past anything else rather than
+	// asserting on whatever happens to be first.
 	deadline := time.After(3 * time.Second)
 	var seen []string
 	for {
