@@ -682,8 +682,15 @@ rest), 4 and 6 then remove lipgloss, Bubbles and x/ansi.
   frame's cells (`draw.Blit`, streaming `ansi.RenderFunc`); a frame draws
   into the last one's cells; the frame's own layout and the sidebar's come
   from a small `draw.BlitCache` when unchanged.
+- A modal body's view is taken once per frame (`modal.Stack.Frame`).
 - Native drawing of the remaining panes (messages above all) is what's
   left to make a frame cheaper still.
+- Measured (`-count 5`, BASELINE view + its cell layout vs current frame):
+  geomean -32% time; every pipeline benchmark faster (key navigation
+  -13..-23%, mouse sweeps -22..-91%, compose typing -33..-71%, message
+  rendering -40%, file picker -24%/-28% after the modal memo). Update-only
+  benchmarks unchanged or faster. The avatar picture micro-benchmarks
+  (code untouched) move within noise.
 
 ## Accepted visual diffs
 
