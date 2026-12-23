@@ -3,8 +3,7 @@ package sty
 import (
 	"strings"
 
-	uv "github.com/charmbracelet/ultraviolet"
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 )
 
 // Wrap word-wraps s to width columns (breaking words longer than that, and
@@ -14,52 +13,40 @@ func Wrap(s string, width int, breakpoints string) string {
 	s = ansi.Wrap(s, width, breakpoints)
 	var (
 		out   strings.Builder
-		style uv.Style
-		link  uv.Link
+		t     ansi.Tracker
+		state byte
 	)
 	out.Grow(len(s) + len(s)/8)
-	p := ansi.GetParser()
-	defer ansi.PutParser(p)
-	p.SetHandler(ansi.Handler{
-		HandleCsi: func(cmd ansi.Cmd, params ansi.Params) {
-			if cmd == 'm' {
-				uv.ReadStyle(params, &style)
+	for len(s) > 0 {
+		seq, _, n, newState := ansi.DecodeSequence(s, state)
+		if n == 0 {
+			break
+		}
+		if seq == "\n" {
+			if !t.Pen.IsZero() {
+				out.WriteString(ansi.ResetStyle)
 			}
-		},
-		HandleOsc: func(cmd int, data []byte) {
-			if cmd == 8 {
-				uv.ReadLink(data, &link)
+			if t.URL != "" {
+				out.WriteString(ansi.ResetHyperlink())
 			}
-		},
-	})
-	start := 0
-	for i := 0; i < len(s); i++ {
-		b := s[i]
-		p.Advance(b)
-		if b != '\n' {
-			continue
+			out.WriteByte('\n')
+			if t.URL != "" {
+				out.WriteString(ansi.SetHyperlink(t.URL))
+			}
+			if !t.Pen.IsZero() {
+				out.WriteString(t.Pen.SGR())
+			}
+		} else {
+			t.Feed(seq)
+			out.WriteString(seq)
 		}
-		out.WriteString(s[start:i])
-		if !style.IsZero() {
-			out.WriteString(ansi.ResetStyle)
-		}
-		if !link.IsZero() {
-			out.WriteString(ansi.ResetHyperlink())
-		}
-		out.WriteByte('\n')
-		start = i + 1
-		if !link.IsZero() {
-			out.WriteString(ansi.SetHyperlink(link.URL, link.Params))
-		}
-		if !style.IsZero() {
-			out.WriteString(style.String())
-		}
+		state = newState
+		s = s[n:]
 	}
-	out.WriteString(s[start:])
-	if !style.IsZero() {
+	if !t.Pen.IsZero() {
 		out.WriteString(ansi.ResetStyle)
 	}
-	if !link.IsZero() {
+	if t.URL != "" {
 		out.WriteString(ansi.ResetHyperlink())
 	}
 	return out.String()

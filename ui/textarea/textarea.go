@@ -14,8 +14,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/atotto/clipboard"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/clipperhouse/uax29/v2/graphemes"
+	"github.com/jim-ww/kage/ui/ansi"
 
 	"github.com/jim-ww/kage/ui/cursor"
 	"github.com/jim-ww/kage/ui/draw"

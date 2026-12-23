@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 )
 
 // pieces are what random texts are made of: words, spaces of every kind,

@@ -7,7 +7,7 @@ import (
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/uitest/grid"
 
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 )
 
 // The events tests send, all made here, so what the UI runs on can change

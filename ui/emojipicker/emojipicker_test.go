@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 	"github.com/jim-ww/kage/ui/keyname"
 )
 

@@ -9,8 +9,7 @@ import (
 	"image/color"
 	"strings"
 
-	uv "github.com/charmbracelet/ultraviolet"
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 )
 
 // Color is a normalised cell colour: "" for the terminal default, "p<n>"
@@ -102,41 +101,29 @@ func (g Grid) Text() string {
 // sequences) out on a w×h grid the way a terminal would, measuring
 // graphemes as lipgloss does. Lines and columns past the grid are dropped.
 func FromANSI(s string, w, h int) Grid {
-	buf := uv.NewScreenBuffer(w, h)
-	buf.Method = ansi.GraphemeWidth
-	uv.NewStyledString(s).Draw(buf, uv.Rect(0, 0, w, h))
 	g := Grid{W: w, H: h, Cells: make([]Cell, w*h)}
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
-			g.Cells[y*w+x] = fromUV(buf.CellAt(x, y))
+	for i, c := range ansi.Render(s, w, h) {
+		out := Cell{
+			Text:  c.Text,
+			Width: c.Width,
+			Style: Style{
+				Fg:        normColor(c.Pen.Fg),
+				Bg:        normColor(c.Pen.Bg),
+				UL:        normColor(c.Pen.UL),
+				Attrs:     c.Pen.Attrs,
+				Underline: uint8(c.Pen.Underline),
+				URL:       c.URL,
+			},
 		}
+		if out.Width > 0 && out.Text == "" {
+			out.Text = " "
+		}
+		if out.Width == 0 {
+			out.Text = ""
+		}
+		g.Cells[i] = out
 	}
 	return g
-}
-
-func fromUV(c *uv.Cell) Cell {
-	if c == nil {
-		return Cell{Text: " ", Width: 1}
-	}
-	out := Cell{
-		Text:  c.Content,
-		Width: c.Width,
-		Style: Style{
-			Fg:        normColor(c.Style.Fg),
-			Bg:        normColor(c.Style.Bg),
-			UL:        normColor(c.Style.UnderlineColor),
-			Attrs:     uint16(c.Style.Attrs),
-			Underline: uint8(c.Style.Underline),
-			URL:       c.Link.URL,
-		},
-	}
-	if out.Width > 0 && out.Text == "" {
-		out.Text = " "
-	}
-	if out.Width == 0 {
-		out.Text = ""
-	}
-	return out
 }
 
 func normColor(c color.Color) Color {

@@ -3,8 +3,8 @@ package draw
 import (
 	"strings"
 
-	"github.com/charmbracelet/x/ansi"
 	"github.com/clipperhouse/uax29/v2/graphemes"
+	"github.com/jim-ww/kage/ui/ansi"
 )
 
 // Cell is one terminal cell. A wide grapheme sits in its first cell with

@@ -1,10 +1,7 @@
 package draw
 
 import (
-	"image/color"
-
-	uv "github.com/charmbracelet/ultraviolet"
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 )
 
 // Blit draws s, lines of text with SGR and OSC 8 sequences as the UI's
@@ -16,40 +13,36 @@ func Blit(r Region, s string) {
 	if w <= 0 || h <= 0 {
 		return
 	}
-	buf := uv.NewScreenBuffer(w, h)
-	buf.Method = ansi.GraphemeWidth
-	uv.NewStyledString(s).Draw(buf, uv.Rect(0, 0, w, h))
+	cells := ansi.Render(s, w, h)
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
-			c := buf.CellAt(x, y)
-			if c == nil || c.Width == 0 {
+			c := cells[y*w+x]
+			if c.Width == 0 {
 				continue
 			}
-			text := c.Content
+			text := c.Text
 			if text == "" {
 				text = " "
 			}
-			r.Set(x, y, text, c.Width, fromUV(c.Style, c.Link))
+			r.Set(x, y, text, c.Width, fromPen(c.Pen, c.URL))
 		}
 	}
 }
 
-func fromUV(st uv.Style, link uv.Link) Style {
+func fromPen(p ansi.Pen, url string) Style {
 	return Style{
-		Fg:        fromUVColor(st.Fg),
-		Bg:        fromUVColor(st.Bg),
-		UL:        fromUVColor(st.UnderlineColor),
-		Attrs:     Attr(st.Attrs),
-		Underline: Underline(st.Underline),
-		URL:       link.URL,
+		Fg:        FromColor(p.Fg),
+		Bg:        FromColor(p.Bg),
+		UL:        FromColor(p.UL),
+		Attrs:     Attr(p.Attrs),
+		Underline: Underline(p.Underline),
+		URL:       url,
 	}
 }
 
-func fromUVColor(c color.Color) Color { return FromColor(c) }
-
 // PrintANSI is Print for s carrying its own SGR sequences (a pre-styled
 // glyph inside text): they apply on top of base, and a reset in s drops
-// base too, as when lipgloss nests one rendered string in another.
+// base too, as when one rendered string is nested in another.
 func (r Region) PrintANSI(x, y int, s string, base Style) int {
 	w, _ := r.Size()
 	cols := min(Width(s), max(0, w-x))

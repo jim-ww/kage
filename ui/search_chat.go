@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/cells"

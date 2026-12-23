@@ -8,7 +8,7 @@ import (
 	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/keyname"
 
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 	"github.com/jim-ww/kage/ui/sty"
 
 	"github.com/jim-ww/kage/ui/cells"

@@ -14,7 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 )
 
 // NoColor is no colour: the terminal's default.
@@ -395,7 +395,7 @@ func orSpace(s string) string {
 	return s
 }
 
-func colorOf(c color.Color) ansi.Color {
+func colorOf(c color.Color) color.Color {
 	if c == nil {
 		return nil
 	}
@@ -503,7 +503,7 @@ func (s Style) Render(strs ...string) string {
 		}
 		var state byte
 		for len(line) > 0 {
-			seq, w, n, newState := ansi.DecodeSequence(line, state, nil)
+			seq, w, n, newState := ansi.DecodeSequence(line, state)
 			if n == 0 {
 				break
 			}

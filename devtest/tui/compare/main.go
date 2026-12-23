@@ -9,12 +9,13 @@ package main
 
 import (
 	"fmt"
-	"github.com/charmbracelet/x/ansi"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/jim-ww/kage/ui/ansi"
 
 	"github.com/jim-ww/kage/ui/uitest/grid"
 )

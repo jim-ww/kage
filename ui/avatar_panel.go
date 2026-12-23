@@ -4,7 +4,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 )
 
 // The sidebar's avatar panel: the contact's picture, pinned below the chat

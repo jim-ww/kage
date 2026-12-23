@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/rowlist"
 	"github.com/jim-ww/kage/ui/sty"

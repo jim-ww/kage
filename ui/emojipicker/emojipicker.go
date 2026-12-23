@@ -12,8 +12,8 @@ import (
 
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"github.com/charmbracelet/x/ansi"
 	"github.com/enescakir/emoji"
+	"github.com/jim-ww/kage/ui/ansi"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/sty"

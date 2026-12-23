@@ -4,7 +4,7 @@ package cells
 import (
 	"strings"
 
-	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/ansi"
 )
 
 // Width is ansi.StringWidth with a fast path for ASCII: a printable
@@ -28,7 +28,7 @@ func Width(s string) int {
 			i++
 		case c < 0x7f || c >= 0xc2 && c <= 0xf4:
 			// What ansi.StringWidth does at a printable byte or UTF-8 lead.
-			cluster, cw := ansi.FirstGraphemeCluster(s[i:], ansi.GraphemeWidth)
+			cluster, cw := ansi.FirstGraphemeCluster(s[i:])
 			w += cw
 			i += len(cluster)
 		default:
