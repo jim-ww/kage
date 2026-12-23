@@ -54,6 +54,8 @@ type ArchivedMessage struct {
 	// of an earlier message with this ID. Other fields besides
 	// ArchiveID/From/SentAt carry no meaningful content.
 	RetractID string
+	// Moderated is set on a retraction by a room's moderator (XEP-0425).
+	Moderated bool
 
 	// ReactionTargetID is set for a XEP-0444 update, see
 	// MessageEvent.ReactionTargetID.
@@ -142,6 +144,7 @@ func (c *Client) dispatchArchiveResult(r *mamResultElem, from jid.JID) {
 	switch {
 	case msg.Retract != nil:
 		am.RetractID = msg.Retract.ID
+		am.Moderated = msg.Retract.Moderated != nil
 	case msg.Reactions != nil:
 		reactions := msg.Reactions.Reactions
 		if reactions == nil {

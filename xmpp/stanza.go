@@ -209,6 +209,8 @@ type reactionsElem struct {
 // retractElem is XEP-0424: this message retracts an earlier one with this ID.
 type retractElem struct {
 	ID string `xml:"id,attr"`
+	// Moderated is set when a room's moderator retracted it (XEP-0425).
+	Moderated *struct{} `xml:"urn:xmpp:message-moderate:1 moderated"`
 }
 
 // oobElem is one XEP-0066 <x xmlns='jabber:x:oob'> element.

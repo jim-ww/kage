@@ -899,3 +899,29 @@ func TestOnlyASubscribedContactIsNoRoom(t *testing.T) {
 		}
 	}
 }
+
+// TestRoomModeration checks a moderator's retraction (XEP-0425) is taken
+// only from the room itself, of a message named by the stanza-id the room
+// gave it, whoever sent it (§3.1, §5).
+func TestRoomModeration(t *testing.T) {
+	for _, tc := range []struct {
+		name, from, ref string
+		want            bool
+	}{
+		{"from the room", testRoom, "sa", true},
+		{"from an occupant", testRoom + "/mallory", "sa", false},
+		{"by the sender's own id", testRoom, "a", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			srv, _ := attachedClient(t)
+			s := roomSession(t)
+			s.updateRoom(testRoom, func(st *roomState) { st.info.StanzaIDs = true })
+			handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "a", From: testRoom + "/bob", Body: "spam", RoomStanzaID: "sa", Groupchat: true, SentAt: time.Now()})
+			handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "m", From: tc.from, RetractID: tc.ref, Moderated: true, RoomStanzaID: "sm", Groupchat: true, SentAt: time.Now()})
+			if hist := roomHistory(t, s); len(hist) != 1 || hist[0].Retracted != tc.want {
+				t.Errorf("history = %+v, want retracted %v", hist, tc.want)
+			}
+		})
+	}
+}

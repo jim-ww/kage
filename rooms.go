@@ -1025,6 +1025,29 @@ func (s *accountSession) retractRef(ctx context.Context, to, id string) string {
 	return s.roomStanzaRef(ctx, to, id)
 }
 
+// moderated flags the message ev retracts in room as retracted, ev being
+// a moderator's retraction (XEP-0425): only from the room itself, of a
+// message by the stanza ID the room gave it (§3.1, §5).
+func (s *accountSession) moderated(ctx context.Context, srv *ipc.Server, accountIdx int, room string, ev xmpp.MessageEvent) {
+	if ev.From != room {
+		slog.Warn("dropping a moderation not from the room", "room", room, "from", ev.From)
+		return
+	}
+	target, err := s.db.GetIDAttrByRoomStanzaID(ctx, storage.GetIDAttrByRoomStanzaIDParams{
+		AccountJid: s.account.JID, RosterJid: nullString(room), RoomStanzaID: nullString(ev.RetractID),
+	})
+	if err != nil || !target.Valid {
+		return
+	}
+	if _, err := s.db.MarkRoomMessageModerated(ctx, storage.MarkRoomMessageModeratedParams{
+		AccountJid: s.account.JID, RosterJid: nullString(room), RoomStanzaID: nullString(ev.RetractID),
+	}); err != nil {
+		slog.Warn("persisting a moderation", "room", room, "err", err)
+		return
+	}
+	broadcast(srv, ui.MessageRetractedMsg{AccountIdx: accountIdx, From: room, RetractID: target.String})
+}
+
 // roomTargetID is the stored id of the message ref refers to in room: by
 // its room stanza-id, else ref itself.
 func (s *accountSession) roomTargetID(ctx context.Context, room, ref string) string {
@@ -1191,6 +1214,10 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		return nil, true
 	}
 
+	if ev.RetractID != "" && ev.Moderated {
+		s.moderated(ctx, srv, accountIdx, room, ev)
+		return nil, true
+	}
 	if ev.RetractID != "" {
 		target := s.roomTargetID(ctx, room, s.correctedBy(ctx, room, ev.RetractID))
 		if !s.roomSentBy(ctx, room, target, ev, own, true) {
@@ -2477,6 +2504,7 @@ func roomArchiveEvent(am xmpp.ArchivedMessage) xmpp.MessageEvent {
 		ReplyToID:        am.ReplyToID,
 		Unstyled:         am.Unstyled,
 		RetractID:        am.RetractID,
+		Moderated:        am.Moderated,
 		ReactionTargetID: am.ReactionTargetID,
 		Reactions:        am.Reactions,
 		Encrypted:        am.Encrypted,

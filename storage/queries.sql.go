@@ -3792,6 +3792,30 @@ func (q *Queries) MarkOmemoSignedPreKeyStale(ctx context.Context, arg MarkOmemoS
 	return err
 }
 
+const markRoomMessageModerated = `-- name: MarkRoomMessageModerated :execrows
+UPDATE messages
+SET retracted = TRUE
+WHERE accountJID = ?1
+	AND rosterJID = ?2
+	AND roomStanzaID = ?3
+`
+
+type MarkRoomMessageModeratedParams struct {
+	AccountJid   string         `db:"account_jid"`
+	RosterJid    sql.NullString `db:"roster_jid"`
+	RoomStanzaID sql.NullString `db:"room_stanza_id"`
+}
+
+// XEP-0425: flag a room's message retracted by its moderators, matched by
+// the stanza ID the room gave it, whoever sent it.
+func (q *Queries) MarkRoomMessageModerated(ctx context.Context, arg MarkRoomMessageModeratedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markRoomMessageModerated, arg.AccountJid, arg.RosterJid, arg.RoomStanzaID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const messageExistsByArchiveID = `-- name: MessageExistsByArchiveID :one
 SELECT EXISTS (
 	SELECT 1 FROM messages

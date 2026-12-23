@@ -1377,6 +1377,15 @@ WHERE accountJID = sqlc.arg(account_jid)
 	AND idAttr = sqlc.arg(id_attr);
 
 
+-- name: MarkRoomMessageModerated :execrows
+-- XEP-0425: flag a room's message retracted by its moderators, matched by
+-- the stanza ID the room gave it, whoever sent it.
+UPDATE messages
+SET retracted = TRUE
+WHERE accountJID = sqlc.arg(account_jid)
+	AND rosterJID = sqlc.arg(roster_jid)
+	AND roomStanzaID = sqlc.arg(room_stanza_id);
+
 -- name: GetIDAttrByRoomStanzaID :one
 SELECT idAttr
 FROM messages

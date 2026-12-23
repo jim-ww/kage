@@ -38,6 +38,10 @@ type MessageEvent struct {
 	// RetractID is set for a XEP-0424 retraction of that message; then only
 	// ID, From and SentAt mean anything.
 	RetractID string
+	// Moderated is set on a retraction by a room's moderator (XEP-0425),
+	// which only the room itself sends; RetractID is then the room's
+	// stanza ID of the message.
+	Moderated bool
 
 	// ReactionTargetID is set for a XEP-0444 update: Reactions is the
 	// sender's whole set on that message, maybe empty.
@@ -443,6 +447,7 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 				From:      msg.From.String(),
 				SentAt:    sentAt(c.Now(), delays),
 				RetractID: msg.Retract.ID,
+				Moderated: msg.Retract.Moderated != nil,
 				Outgoing:  outgoing,
 				To:        msg.To.String(),
 			}))

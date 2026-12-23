@@ -277,3 +277,19 @@ func TestUnstyled(t *testing.T) {
 		t.Errorf("OpenEnvelope = %+v, %v", got, err)
 	}
 }
+
+// TestModerationDecoded checks a room's announcement that a moderator
+// retracted a message (XEP-0425 §3.1) is told from the sender's own
+// retraction.
+func TestModerationDecoded(t *testing.T) {
+	for payload, want := range map[string]bool{
+		`<message xmlns="jabber:client" from="room@muc.example.test" type="groupchat" id="m"><retract xmlns="urn:xmpp:message-retract:1" id="s1"><moderated xmlns="urn:xmpp:message-moderate:1" by="room@muc.example.test/macbeth"/><reason>spam</reason></retract></message>`: true,
+		`<message xmlns="jabber:client" from="room@muc.example.test/bob" type="groupchat" id="r"><retract xmlns="urn:xmpp:message-retract:1" id="s1"/></message>`:                                                                                                              false,
+	} {
+		_, events := serveMessage(t, payload)
+		msgs := messages(events)
+		if len(msgs) != 1 || msgs[0].RetractID != "s1" || msgs[0].Moderated != want {
+			t.Errorf("%s: messages %+v, want a retraction of s1 with Moderated %v", payload, msgs, want)
+		}
+	}
+}

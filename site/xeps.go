@@ -85,6 +85,7 @@ var specTitles = map[string]string{
 	"XEP-0410": "MUC Self-Ping",
 	"XEP-0421": "Occupant identifiers for semi-anonymous MUCs",
 	"XEP-0424": "Message Retraction",
+	"XEP-0425": "Moderated Message Retraction",
 	"XEP-0426": "Character counting in message bodies",
 	"XEP-0428": "Fallback Indication",
 	"XEP-0444": "Message Reactions",

@@ -77,6 +77,7 @@ var namespaceSpecs = map[string]string{
 	"urn:xmpp:mam:2":                                    "0313",
 	"urn:xmpp:message-correct:0":                        "0308",
 	"urn:xmpp:message-retract:1":                        "0424",
+	"urn:xmpp:message-moderate:1":                       "0425",
 	"urn:xmpp:occupant-id:0":                            "0421",
 	"urn:xmpp:omemo:2":                                  "0384",
 	"urn:xmpp:sce:1":                                    "0420",
