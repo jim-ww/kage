@@ -130,10 +130,17 @@ func (g *gfx) store(k string, b []byte) {
 	}
 }
 
-// encodeSixel is src scaled to w by h pixels, as sixel; nil if it can't
-// be encoded. Transparent pixels show the terminal's background.
+// encodeSixel is src scaled to fit w by h pixels, its proportions kept,
+// as sixel; nil if it can't be encoded. Transparent pixels show the
+// terminal's background, as does what of the box it leaves (its cells
+// are blank): the box is whole cells, and a picture stretched to fill it
+// would come out squeezed.
 func encodeSixel(src image.Image, w, h int) []byte {
 	if src == nil || w <= 0 || h <= 0 {
+		return nil
+	}
+	w, h = fitSize(src.Bounds().Dx(), src.Bounds().Dy(), w, h)
+	if w <= 0 || h <= 0 {
 		return nil
 	}
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
@@ -148,6 +155,18 @@ func encodeSixel(src image.Image, w, h int) []byte {
 		return nil
 	}
 	return buf.Bytes()
+}
+
+// fitSize is the largest size of srcW by srcH's proportions within w by
+// h, rounded to the nearest pixel.
+func fitSize(srcW, srcH, w, h int) (int, int) {
+	if srcW <= 0 || srcH <= 0 {
+		return 0, 0
+	}
+	if fh := (w*srcH*2 + srcW) / (2 * srcW); fh <= h {
+		return w, max(1, fh)
+	}
+	return max(1, (h*srcW*2+srcH)/(2*srcH)), h
 }
 
 // screenLocker is the part of tcell's screen pictures need.

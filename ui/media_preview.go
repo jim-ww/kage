@@ -316,7 +316,7 @@ func renderMediaPreview(target, jid string, maxCols int) string {
 // height, cached under key. "" when there's no room for it.
 func renderThumbBlock(key string, thumb mediaThumb, maxCols int) string {
 	boxCols, boxRows := mediaPreviewMaxSize()
-	cols, rows := avatarPreviewSize(thumb.width, thumb.height, min(maxCols, boxCols), boxRows)
+	cols, rows := previewSize(thumb.width, thumb.height, min(maxCols, boxCols), boxRows)
 	if cols <= 0 {
 		return ""
 	}

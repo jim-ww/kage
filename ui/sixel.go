@@ -27,8 +27,23 @@ import (
 var sixelOn atomic.Bool
 
 // sixelCellW and sixelCellH are a cell's size in pixels as the terminal
-// reported it at start, for the size previews are decoded at.
+// reported it at start (0 if it didn't), for a preview's shape in cells
+// and the size it's decoded at.
 var sixelCellW, sixelCellH atomic.Int32
+
+// previewSize is the cells a picture srcW by srcH pixels takes, fitting
+// maxCols by maxRows: avatarPreviewSize, for the terminal's cell shape
+// where it reported it. avatarPreviewSize takes half a cell for a square,
+// which a cell 12 by 26 pixels isn't: its picture would come out 8% too
+// narrow.
+func previewSize(srcW, srcH, maxCols, maxRows int) (cols, rows int) {
+	if cw, ch := int(sixelCellW.Load()), int(sixelCellH.Load()); cw > 0 && ch > 0 {
+		// In half-cells: a pixel is ch/(2cw) half-cells wide for each
+		// one tall.
+		srcW, srcH = srcW*ch, srcH*2*cw
+	}
+	return avatarPreviewSize(srcW, srcH, maxCols, maxRows)
+}
 
 // setSixelPreviews turns pixel previews on or off, with the cell size
 // previews are decoded for (0 for unknown).

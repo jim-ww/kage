@@ -102,7 +102,7 @@ func (b *avatarPreviewBody) View() string {
 		// Wrapped, not cut: why a file can't be used is the point here.
 		rows = append(rows, b.styles.popupDanger.Width(textWidth).Render(name+": "+b.err))
 	default:
-		if cols, pictureRows := avatarPreviewSize(b.width, b.height, b.cols, b.rows-3); cols > 0 {
+		if cols, pictureRows := previewSize(b.width, b.height, b.cols, b.rows-3); cols > 0 {
 			rows = append(rows, renderImageBlocks(b.img, cols, pictureRows), "")
 		}
 		rows = append(rows,

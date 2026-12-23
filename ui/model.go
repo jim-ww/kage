@@ -306,8 +306,10 @@ type DisplayOptions struct {
 	// left out.
 	TransferProgressHidden []TransferPart
 	// SixelPreviews draws media and link previews in pixels too, for a
-	// terminal that shows sixel graphics; SixelCellWidth and
-	// SixelCellHeight are its cell size in pixels, 0 if it didn't say.
+	// terminal that shows sixel graphics. SixelCellWidth and
+	// SixelCellHeight are its cell size in pixels, 0 if it didn't say:
+	// previews take the shape of the picture in cells of that size,
+	// drawn in pixels or not.
 	SixelPreviews                   bool
 	SixelCellWidth, SixelCellHeight int
 }

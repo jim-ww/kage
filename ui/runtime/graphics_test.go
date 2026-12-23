@@ -235,3 +235,27 @@ func TestSyncEndHeld(t *testing.T) {
 		t.Errorf("terminal got %q, want %q", got, want)
 	}
 }
+
+func TestFitSize(t *testing.T) {
+	for _, tc := range []struct{ sw, sh, w, h, ww, wh int }{
+		{240, 160, 180, 126, 180, 120}, // 3:2 in a box a little too tall
+		{240, 160, 200, 120, 180, 120}, // too wide
+		{100, 100, 50, 50, 50, 50},
+		{1000, 10, 50, 50, 50, 1}, // never 0 tall
+		{0, 10, 50, 50, 0, 0},
+	} {
+		if w, h := fitSize(tc.sw, tc.sh, tc.w, tc.h); w != tc.ww || h != tc.wh {
+			t.Errorf("fitSize(%d, %d, %d, %d) = %d, %d; want %d, %d", tc.sw, tc.sh, tc.w, tc.h, w, h, tc.ww, tc.wh)
+		}
+	}
+}
+
+// TestEncodeSixelKeepsProportions: a 2:1 picture in a 100x30 box is drawn
+// 60x30, not stretched to the box.
+func TestEncodeSixelKeepsProportions(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 80, 40))
+	b := encodeSixel(src, 100, 30)
+	if !bytes.Contains(b, []byte(`"1;1;60;30`)) {
+		t.Errorf("raster attributes: %q", b[:min(len(b), 24)])
+	}
+}

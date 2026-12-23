@@ -153,3 +153,23 @@ func TestSixelPreviewUnderMenu(t *testing.T) {
 		t.Logf("menu opened beside the picture: %d drawn", len(after))
 	}
 }
+
+// TestPreviewSizeCellShape: with the terminal's cell size known, a
+// preview has its picture's shape in those cells.
+func TestPreviewSizeCellShape(t *testing.T) {
+	t.Cleanup(func() { setSixelPreviews(false, 0, 0) })
+	// 3:2, at most 40x10 cells.
+	setSixelPreviews(false, 0, 0)
+	if c, r := previewSize(300, 200, 40, 10); c != 30 || r != 10 {
+		t.Errorf("unknown cells: %dx%d, want 30x10 (half a cell square)", c, r)
+	}
+	setSixelPreviews(false, 10, 20)
+	if c, r := previewSize(300, 200, 40, 10); c != 30 || r != 10 {
+		t.Errorf("10x20 cells: %dx%d, want 30x10", c, r)
+	}
+	// 12x26: 10 rows are 260 pixels, so 390 wide: 32 cells.
+	setSixelPreviews(true, 12, 26)
+	if c, r := previewSize(300, 200, 40, 10); c != 32 || r != 10 {
+		t.Errorf("12x26 cells: %dx%d, want 32x10", c, r)
+	}
+}
