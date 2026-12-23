@@ -4,7 +4,6 @@ package event
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"github.com/jim-ww/kage/ui/runtime"
 
 	"github.com/jim-ww/kage/ui/keyname"
 )
@@ -80,7 +79,7 @@ func (m Mouse) tea() tea.Mouse {
 
 // FromTea is a Bubble Tea mouse or paste message as an event; anything
 // else as it is.
-func FromTea(msg runtime.Msg) runtime.Msg {
+func FromTea(msg any) any {
 	switch m := msg.(type) {
 	case tea.MouseClickMsg:
 		return MouseClick(fromTeaMouse(tea.Mouse(m)))
@@ -97,7 +96,7 @@ func FromTea(msg runtime.Msg) runtime.Msg {
 }
 
 // ToTea is FromTea undone, for the Bubbles widgets still in use.
-func ToTea(msg runtime.Msg) runtime.Msg {
+func ToTea(msg any) any {
 	switch m := msg.(type) {
 	case MouseClick:
 		return tea.MouseClickMsg(Mouse(m).tea())

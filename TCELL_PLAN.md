@@ -495,6 +495,14 @@ strings.
 
 ## Phase 5: swap the loop to tcell
 
+*Reordered:* done before the rest of phase 3 and phase 4. With the frame
+already a cell grid and keys convertible both ways (`keyname.Key.Tea`), the
+loop doesn't need the remaining string renderers or Bubbles widgets gone:
+the widgets get Bubble Tea key messages converted from tcell's events, and
+string parts stay blitted. Doing it early puts the riskiest part (real
+terminal input and output) under the tmux comparison sooner. Phases 3 (the
+rest), 4 and 6 then remove lipgloss, Bubbles and x/ansi.
+
 1. **`ui/runtime`.**
    - Our own `Msg`, `Cmd`, `Batch`, `Sequence`, `Tick`, `Quit`.
    - `Program` with `Post(Msg)` (non-blocking from any goroutine, an

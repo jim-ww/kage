@@ -36,8 +36,10 @@ func Tick(d time.Duration, fn func(time.Time) Msg) Cmd { return tea.Tick(d, fn) 
 func Quit() Msg { return tea.Quit() }
 
 // ExecCallback is told how a command run by Exec ended.
-type ExecCallback = tea.ExecCallback
+type ExecCallback func(error) Msg
 
 // Exec runs c with the terminal handed over to it, then reports fn's
 // message.
-func Exec(c *exec.Cmd, fn ExecCallback) Cmd { return tea.ExecProcess(c, fn) }
+func Exec(c *exec.Cmd, fn ExecCallback) Cmd {
+	return func() Msg { return execMsg{cmd: c, fn: fn} }
+}

@@ -40,6 +40,14 @@ func RGB(r, g, b uint8) Color {
 	return Color{kind: colorRGB, v: uint32(r)<<16 | uint32(g)<<8 | uint32(b)}
 }
 
+// Palette is c's palette entry, -1 for the default and true colours.
+func (c Color) Palette() int {
+	if c.kind == colorBasic || c.kind == colorIndexed {
+		return int(c.v)
+	}
+	return -1
+}
+
 // IsDefault reports whether c is the terminal's default.
 func (c Color) IsDefault() bool { return c.kind == colorDefault }
 

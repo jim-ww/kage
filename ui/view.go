@@ -40,11 +40,35 @@ func (m Model) View() tea.View {
 }
 
 func (m Model) render() tea.View {
+	v := tea.NewView(m.drawFrame().ANSI())
+	v.AltScreen = true
+	v.ReportFocus = true
 	if m.width == 0 {
-		v := tea.NewView("loading...")
-		v.AltScreen = true
-		v.ReportFocus = true
 		return v
+	}
+	// Kitty-protocol terminals report Key.BaseCode, the physical key, so
+	// bindings match on non-Latin layouts too. Every key as an escape code:
+	// a legacy-encoded ctrl+letter can't carry BaseCode.
+	v.KeyboardEnhancements.ReportAlternateKeys = true
+	v.KeyboardEnhancements.ReportAllKeysAsEscapeCodes = true
+	// The typed text itself: on non-Latin layouts ShiftedCode is often the
+	// Latin key.
+	v.KeyboardEnhancements.ReportAssociatedText = true
+	// TODO: use double-click event instead of our own double click logic? v.KeyboardEnhancements.ReportEventTypes
+	if m.mouseEnabled {
+		// AllMotion (not just CellMotion) so hover highlighting works without
+		// a button held — see handleMouseMotion.
+		v.MouseMode = tea.MouseModeAllMotion
+	}
+	return v
+}
+
+// drawFrame draws the whole screen.
+func (m Model) drawFrame() *draw.Grid {
+	if m.width == 0 {
+		g := draw.NewGrid(len("loading..."), 1)
+		g.Region().Print(0, 0, "loading...", draw.Style{})
+		return g
 	}
 
 	colors := m.styles.colors
@@ -143,24 +167,7 @@ func (m Model) render() tea.View {
 		blitAt(screen, popup, x, y, cells.BlockWidth(popup))
 	}
 
-	v := tea.NewView(frame.ANSI())
-	v.AltScreen = true
-	v.ReportFocus = true
-	// Kitty-protocol terminals report Key.BaseCode, the physical key, so
-	// bindings match on non-Latin layouts too. Every key as an escape code:
-	// a legacy-encoded ctrl+letter can't carry BaseCode.
-	v.KeyboardEnhancements.ReportAlternateKeys = true
-	v.KeyboardEnhancements.ReportAllKeysAsEscapeCodes = true
-	// The typed text itself: on non-Latin layouts ShiftedCode is often the
-	// Latin key.
-	v.KeyboardEnhancements.ReportAssociatedText = true
-	// TODO: use double-click event instead of our own double click logic? v.KeyboardEnhancements.ReportEventTypes
-	if m.mouseEnabled {
-		// AllMotion (not just CellMotion) so hover highlighting works without
-		// a button held — see handleMouseMotion.
-		v.MouseMode = tea.MouseModeAllMotion
-	}
-	return v
+	return frame
 }
 
 // chatListCacheEntry memoizes m.chats.View()'s output against a key built

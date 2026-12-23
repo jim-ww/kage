@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/gpg"
@@ -19,6 +18,7 @@ import (
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/runtime"
 	"github.com/jim-ww/kage/version"
 	"github.com/spf13/cobra"
 )
@@ -43,7 +43,7 @@ func splitOOBURLs(s sql.NullString) []string {
 
 // setupLog wires slog's default logger to <config dir>/kage/debug.log —
 // always, regardless of -debug — so it survives the TUI owning the terminal
-// (stderr isn't visible while bubbletea's alt screen is active). -debug only
+// (stderr isn't visible while the TUI's alt screen is active). -debug only
 // lowers the level from Warn to Debug; the log file itself is always written.
 func setupLog(debug bool) {
 	level := slog.LevelWarn
@@ -92,7 +92,7 @@ func ensureGPGKeys(cfg *config.Config) {
 
 // primeGPGAgent forces gpg-agent to unlock each configured account's own
 // secret key once, synchronously, before the TUI takes over the terminal —
-// a curses/tty pinentry prompt can't render once bubbletea owns the
+// a curses/tty pinentry prompt can't render once the TUI owns the
 // terminal, so any unlock needed for wire message crypto must happen here.
 // Only accounts with at least one chat actually set to gpg mode are primed,
 // so accounts that never touch gpg (the default is omemo) never trigger a
@@ -273,13 +273,13 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	// Deliberately constructed with no accounts: fetching them is a round
 	// trip to the daemon that reads and decrypts a page of history per chat
 	// and can queue behind the daemon's own account connects, and nothing
-	// can be drawn until tea.Program starts. Waiting for it here left the
+	// can be drawn until the program starts. Waiting for it here left the
 	// terminal blank for as long as that took - seconds against a slow
 	// server. The snapshot arrives as ui.AccountsSnapshotMsg below.
 	theme := cfg.ResolvedTheme()
 	if theme.AppBg == "" {
 		// The terminal's background, for the shades a theme of its own
-		// colors can't name (see ui.TerminalTheme) - asked before bubbletea
+		// colors can't name (see ui.TerminalTheme) - asked before the TUI
 		// takes over the terminal and its replies.
 		if bg, err := lipgloss.BackgroundColor(os.Stdin, os.Stdout); err == nil && bg != nil {
 			r, g, b, _ := bg.RGBA()
@@ -297,7 +297,8 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		// entry per configured account.
 		model = model.OpenAddAccountForm()
 	}
-	p := tea.NewProgram(model)
+	app := ui.NewApp(model)
+	p := runtime.NewProgram(app)
 	client.setProgram(p)
 
 	// p.Send blocks until p.Run's loop is draining, so this goroutine simply
@@ -344,7 +345,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 			p.Send(ui.NoticeMsg{Text: versionNotice})
 		}
 	}()
-	slog.Debug("runTUI: ready to start bubbletea program", "elapsed", time.Since(launchStart))
+	slog.Debug("runTUI: ready to start the TUI program", "elapsed", time.Since(launchStart))
 
 	// If the daemon goes away mid-session (crash, upgrade), don't leave the
 	// TUI sitting on a dead connection — quit cleanly with a message rather
@@ -359,18 +360,16 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 			} else {
 				fmt.Fprintln(os.Stderr, "kage's background service disconnected; please restart kage")
 			}
-			p.Send(tea.Quit())
+			p.Send(ui.Quit())
 		case <-quitting:
 		}
 	}()
 
-	finalModel, err := p.Run()
+	err = p.Run()
 	// Flush any not-yet-autosaved compose text before exiting - the periodic
 	// debounce (see ui.draftSaveDebounce) only fires after a few idle
 	// seconds, so quitting right after typing would otherwise lose it.
-	if fm, ok := finalModel.(ui.Model); ok {
-		fm.FlushDraft()
-	}
+	app.Model().FlushDraft()
 	return err
 }
 

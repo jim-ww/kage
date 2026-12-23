@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/ui"
 )
@@ -21,9 +20,9 @@ type ipcClient struct {
 	// Response only that read loop can deliver.
 	events eventQueue
 
-	// programReady hands main's *tea.Program to dispatchLoop; the daemon
+	// programReady hands main's program to dispatchLoop; the daemon
 	// streams events from Dial on, long before the program exists.
-	programReady chan *tea.Program
+	programReady chan program
 }
 
 // eventQueue is a FIFO that never blocks its producer.
@@ -62,7 +61,7 @@ func (q *eventQueue) take() []any {
 func newIPCClient() *ipcClient {
 	c := &ipcClient{
 		events:       eventQueue{ready: make(chan struct{}, 1)},
-		programReady: make(chan *tea.Program, 1),
+		programReady: make(chan program, 1),
 	}
 	go c.dispatchLoop()
 	return c
@@ -77,9 +76,12 @@ func (c *ipcClient) dispatchLoop() {
 	}
 }
 
+// program is what events are delivered to: the TUI's runtime.Program.
+type program interface{ Send(ui.Msg) }
+
 // setProgram hands the running program to dispatchLoop, which then delivers
 // every event queued so far, in order.
-func (c *ipcClient) setProgram(p *tea.Program) {
+func (c *ipcClient) setProgram(p program) {
 	c.programReady <- p
 }
 
@@ -522,7 +524,7 @@ func (c *ipcClient) handleEvent(ev any) {
 
 // dispatch forwards one event to the program. Runs only on dispatchLoop's
 // goroutine.
-func dispatch(p *tea.Program, ev any) {
+func dispatch(p program, ev any) {
 	if msg, ok := ev.(ui.AvatarUpdatedMsg); ok {
 		// Decoded here rather than inside Update on the UI's goroutine.
 		if msg.Path == "" {
