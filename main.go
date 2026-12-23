@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/gpg"
 	"github.com/jim-ww/kage/daemon"
@@ -19,6 +18,7 @@ import (
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/runtime"
+	"github.com/jim-ww/kage/ui/termbg"
 	"github.com/jim-ww/kage/version"
 	"github.com/spf13/cobra"
 )
@@ -281,7 +281,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		// The terminal's background, for the shades a theme of its own
 		// colors can't name (see ui.TerminalTheme) - asked before the TUI
 		// takes over the terminal and its replies.
-		if bg, err := lipgloss.BackgroundColor(os.Stdin, os.Stdout); err == nil && bg != nil {
+		if bg, err := termbg.Background(os.Stdin, os.Stdout); err == nil && bg != nil {
 			r, g, b, _ := bg.RGBA()
 			theme.AppBg = fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
 		}
