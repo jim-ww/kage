@@ -4,7 +4,7 @@
 
 <h1 align="center">kage</h1>
 
-<p align="center">A terminal (TUI) XMPP client written in Go, built on <a href="https://charm.land/bubbletea/">Bubble Tea</a>.</p>
+<p align="center">A terminal (TUI) XMPP client written in Go, drawn with <a href="https://github.com/gdamore/tcell">tcell</a>.</p>
 
 ## Features
 
