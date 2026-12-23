@@ -9,6 +9,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/charmbracelet/x/ansi"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -107,6 +108,27 @@ func masks(dir string) []grid.Mask {
 	return []grid.Mask{m}
 }
 
+// expandTabs replaces line's tabs with spaces to the next tab stop, as the
+// terminal moved the cursor: tmux keeps the hard tabs a renderer moved
+// over blank cells with. A tab never moves past the last of width columns.
+func expandTabs(line string, width int) string {
+	if !strings.Contains(line, "\t") {
+		return line
+	}
+	var b strings.Builder
+	col := 0
+	for i, piece := range strings.Split(line, "\t") {
+		if i > 0 {
+			n := max(0, min(8-col%8, width-1-col))
+			b.WriteString(strings.Repeat(" ", n))
+			col += n
+		}
+		b.WriteString(piece)
+		col += ansi.StringWidth(piece)
+	}
+	return b.String()
+}
+
 // load parses a capture-pane -p -e -N capture, one line per row, at the
 // pane size saved beside it (NAME.size).
 func load(path string) (grid.Grid, error) {
@@ -123,5 +145,8 @@ func load(path string) (grid.Grid, error) {
 		return grid.Grid{}, fmt.Errorf("%s.size: %w", path, err)
 	}
 	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	for i, l := range lines {
+		lines[i] = expandTabs(l, w)
+	}
 	return grid.FromANSI(strings.Join(lines, "\n"), w, h), nil
 }
