@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // newMidHistoryModel builds a model whose one chat is showing a mid-history
@@ -17,13 +15,13 @@ func newMidHistoryModel(t *testing.T) (Model, *spyHistoryLoader) {
 
 	chat := Chat{Name: "bob", Address: "bob@example.test"}
 	m.accounts = []Account{{
-		Chats:        []list.Item{chat},
+		Chats:        []Chat{chat},
 		Messages:     map[int][]Message{0: {{ID: "old", StoreID: 1, Author: "bob", Content: "older window"}}},
 		HistoryMore:  map[int]bool{0: true},
 		HistoryNewer: map[int]bool{0: true},
 	}}
 	m.currentAccount = 0
-	if cmd := m.chats.SetItems(m.accounts[0].Chats); cmd != nil {
+	if cmd := m.chats.SetItems(chatItems(m.accounts[0].Chats)); cmd != nil {
 		cmd()
 	}
 	m.chats.Select(0)

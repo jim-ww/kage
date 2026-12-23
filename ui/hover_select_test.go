@@ -3,8 +3,6 @@ package ui
 import (
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // hoverSelectModel is a chat with two messages, the newest selected, and
@@ -15,13 +13,13 @@ func hoverSelectModel(t *testing.T, disabled bool) Model {
 	m.mouseEnabled = true
 	m.hoverSelectDisabled = disabled
 
-	items := []list.Item{Chat{Name: "bob", Address: "bob@example.com"}}
+	items := []Chat{Chat{Name: "bob", Address: "bob@example.com"}}
 	msgs := []Message{
 		{ID: "0", Author: "bob", Content: "first", SentAt: time.Now()},
 		{ID: "1", Author: "bob", Content: "second", SentAt: time.Now()},
 	}
 	m.accounts = []Account{{Chats: items, Messages: map[int][]Message{0: msgs}}}
-	m.chats.SetItems(items)
+	m.chats.SetItems(chatItems(items))
 	m.chats.Select(0)
 	m.selectedView = viewChat
 	m.selectedMsg = 1

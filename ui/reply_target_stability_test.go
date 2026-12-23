@@ -21,7 +21,7 @@ func newReplyTestModel(t *testing.T, n, cap int) (Model, *recordingReplySender) 
 		msgs[i] = Message{ID: msgID(i), Author: "bob", Content: "body " + msgID(i)}
 	}
 	chat := Chat{Name: "bob", Address: "bob@example.test"}
-	m.accounts = []Account{{Name: "me@example.test", Chats: []list.Item{chat}, Messages: map[int][]Message{0: msgs}}}
+	m.accounts = []Account{{Name: "me@example.test", Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
 	m.currentAccount = 0
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()

@@ -6,8 +6,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // Message is one chat message in an Account's timeline.
@@ -144,7 +142,7 @@ type Reaction struct {
 // Account holds one configured account's chats, messages, and connection state.
 type Account struct {
 	Name     string
-	Chats    []list.Item
+	Chats    []Chat
 	Messages map[int][]Message
 
 	// Alias is an optional display name from config, shown in place of Name

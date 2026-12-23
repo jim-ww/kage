@@ -161,7 +161,7 @@ func TestComposeUpDownCursorVsMessageNav(t *testing.T) {
 	chat := Chat{Address: "bob@localhost"}
 	m := newTestModel(&fakeAccountAdder{})
 	m.selectedView = viewChat
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
@@ -209,7 +209,7 @@ func TestComposeUpDownSoftWrapCountsAsMultiline(t *testing.T) {
 	chat := Chat{Address: "bob@localhost"}
 	m := newTestModel(&fakeAccountAdder{})
 	m.selectedView = viewChat
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
@@ -242,7 +242,7 @@ func TestComposeEnterSendsNotNewline(t *testing.T) {
 	chat := Chat{Address: "bob@localhost"}
 	m := newTestModelWithSender(newFakeDraftSaver(), &fakeAccountAdder{})
 	m.selectedView = viewChat
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
@@ -347,7 +347,7 @@ func TestComposeYankDraft(t *testing.T) {
 	chat := Chat{Address: "bob@localhost"}
 	m := newTestModel(&fakeAccountAdder{})
 	m.selectedView = viewChat
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
@@ -422,7 +422,7 @@ func TestComposeMouseWheelScrollsOverflowingInput(t *testing.T) {
 func TestComposeClickPositionsCursor(t *testing.T) {
 	m := newTestModel(&fakeAccountAdder{})
 	chat := Chat{Address: "bob@example.com"}
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}

@@ -34,11 +34,11 @@ func TestModerateMessage(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			d := &fakeModerator{}
 			m := roomModel(t, d)
-			chat := m.accounts[0].Chats[0].(Chat)
+			chat := m.accounts[0].Chats[0]
 			chat.Moderation = tc.moderation
 			chat.Occupants = []Occupant{{Nick: "bob", Role: "participant"}, {Nick: "me", Role: tc.role}}
 			m.accounts[0].Chats[0] = chat
-			m.chats.SetItems(m.accounts[0].Chats)
+			m.chats.SetItems(chatItems(m.accounts[0].Chats))
 			m.chats.Select(0)
 			m.accounts[0].Messages[0] = []Message{{ID: "a", Author: "bob", Content: "spam", IsMe: tc.mine}}
 			m.selectedMsg = 0

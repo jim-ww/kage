@@ -3,8 +3,6 @@ package ui
 import (
 	"sort"
 	"strings"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // Hiding a chat takes it out of the chat list without touching anything
@@ -40,7 +38,7 @@ func (m *Model) stripHiddenChats(accountIdx int) {
 	acct := m.accounts[accountIdx]
 	hidden := 0
 	for _, item := range acct.Chats {
-		if chat, ok := item.(Chat); ok && chat.Hidden {
+		if chat := item; chat.Hidden {
 			hidden++
 		}
 	}
@@ -48,11 +46,10 @@ func (m *Model) stripHiddenChats(accountIdx int) {
 		return
 	}
 
-	kept := make([]list.Item, 0, len(acct.Chats)-hidden)
+	kept := make([]Chat, 0, len(acct.Chats)-hidden)
 	newIdxByOld := make(map[int]int, len(acct.Chats)-hidden)
-	for i, item := range acct.Chats {
-		chat, ok := item.(Chat)
-		if ok && chat.Hidden {
+	for i, chat := range acct.Chats {
+		if chat.Hidden {
 			m.stashHidden(accountIdx, hiddenChat{
 				chat:        chat,
 				messages:    acct.Messages[i],
@@ -61,7 +58,7 @@ func (m *Model) stripHiddenChats(accountIdx int) {
 			continue
 		}
 		newIdxByOld[i] = len(kept)
-		kept = append(kept, item)
+		kept = append(kept, chat)
 	}
 
 	m.accounts[accountIdx].Chats = kept
@@ -128,10 +125,7 @@ func (m *Model) applyHideChat(accountIdx, chatIdx int) (Chat, Cmd, bool) {
 	if chatIdx < 0 || chatIdx >= len(items) {
 		return Chat{}, nil, false
 	}
-	chat, ok := items[chatIdx].(Chat)
-	if !ok {
-		return Chat{}, nil, false
-	}
+	chat := items[chatIdx]
 	chat.Hidden = true
 	m.accounts[accountIdx].Chats[chatIdx] = chat
 	m.stripHiddenChats(accountIdx)
@@ -193,7 +187,7 @@ func (m *Model) reselectAfterHide(accountIdx, chatIdx int) Cmd {
 		return nil
 	}
 	items := m.accounts[accountIdx].Chats
-	cmd := m.chats.SetItems(items)
+	cmd := m.chats.SetItems(chatItems(items))
 	if len(items) == 0 {
 		m.setSelectedView(viewChats)
 		m.selectedMsg = 0

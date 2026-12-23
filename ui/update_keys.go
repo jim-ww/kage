@@ -119,7 +119,7 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, Cmd, bool) {
 
 	case matchesKey(msg, m.keys.ChatMenu):
 		if i := m.chats.Index(); m.selectedView == viewChats && i >= 0 && i < len(m.chats.Items()) {
-			m.openContextMenu(chatMenuTitle(m.chats.Items(), i), m.chatItemContextMenuItems(i))
+			m.openContextMenu(chatMenuTitle(m.listChats(), i), m.chatItemContextMenuItems(i))
 			return m, nil, true
 		}
 

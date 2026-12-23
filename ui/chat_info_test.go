@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/bubbles/v2/list"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -19,8 +17,8 @@ func TestChatInfoFromStatusBarAndMenu(t *testing.T) {
 		Name: "Bob", Address: "bob@example.test", Presence: PresenceAway, Subscription: "to",
 		Resources: []ResourcePresence{{Resource: "phone1", Presence: PresenceAway, Name: "Conversations"}},
 	}
-	m.accounts[0].Chats = []list.Item{chat}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts[0].Chats = []Chat{chat}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.width, m.termHeight = 100, 30
 	m.updateSizes()
@@ -82,8 +80,8 @@ func TestChatInfoShowsAvatar(t *testing.T) {
 func TestChatInfoShowsVCard(t *testing.T) {
 	m := newTestModelWithManyMessages(1)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
-	m.accounts[0].Chats = []list.Item{chat}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts[0].Chats = []Chat{chat}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.width, m.termHeight = 100, 30
 	m.updateSizes()

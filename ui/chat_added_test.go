@@ -3,8 +3,6 @@ package ui
 import (
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // newChatModel builds a Model with one existing chat, the state every test
@@ -12,21 +10,17 @@ import (
 func newChatModel() Model {
 	m := newTestModelWithSender(&fakeSuccessSender{}, nil)
 	m.accounts = []Account{{
-		Chats:    []list.Item{Chat{Name: "bob@example.test", Address: "bob@example.test"}},
+		Chats:    []Chat{Chat{Name: "bob@example.test", Address: "bob@example.test"}},
 		Messages: map[int][]Message{},
 	}}
 	m.currentAccount = 0
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	return m
 }
 
 func chatAt(t *testing.T, m Model, accountIdx, chatIdx int) Chat {
 	t.Helper()
-	chat, ok := m.accounts[accountIdx].Chats[chatIdx].(Chat)
-	if !ok {
-		t.Fatalf("chat %d of account %d is not a Chat", chatIdx, accountIdx)
-	}
-	return chat
+	return m.accounts[accountIdx].Chats[chatIdx]
 }
 
 // TestChatAddedAppearsWithoutRestart is the regression this message exists
@@ -130,7 +124,7 @@ func TestChatAddedIgnoresUnknownAccount(t *testing.T) {
 // chat after the removed one its neighbour's history.
 func TestChatRemovedReindexesMessages(t *testing.T) {
 	m := newChatModel()
-	m.accounts[0].Chats = []list.Item{
+	m.accounts[0].Chats = []Chat{
 		Chat{Name: "a", Address: "a@x"},
 		Chat{Name: "b", Address: "b@x"},
 		Chat{Name: "c", Address: "c@x"},

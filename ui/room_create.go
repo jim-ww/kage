@@ -72,9 +72,8 @@ func (m *Model) openCreateRoom() Cmd {
 // private chats in them, nor the blocked.
 func (m Model) invitableContacts(accountIdx int) []Chat {
 	var out []Chat
-	for _, item := range m.accounts[accountIdx].Chats {
-		c, ok := item.(Chat)
-		if !ok || c.InRoom() || c.Blocked || !strings.Contains(c.Address, "@") || strings.Contains(c.Address, "/") {
+	for _, c := range m.accounts[accountIdx].Chats {
+		if c.InRoom() || c.Blocked || !strings.Contains(c.Address, "@") || strings.Contains(c.Address, "/") {
 			continue
 		}
 		out = append(out, c)

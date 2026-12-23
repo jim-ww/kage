@@ -19,7 +19,7 @@ func with(base func() goldenWorld, changes ...func(*goldenWorld)) func() goldenW
 // bobChat changes the open chat (bob) in a world.
 func bobChat(fn func(c *Chat)) func(*goldenWorld) {
 	return func(w *goldenWorld) {
-		c := w.accounts[0].Chats[0].(Chat)
+		c := w.accounts[0].Chats[0]
 		fn(&c)
 		w.accounts[0].Chats[0] = c
 	}
@@ -34,7 +34,7 @@ func roomWorld() goldenWorld {
 	w := defaultWorld()
 	w.openChat = "dev@conference.example.test"
 	w.inList = false
-	room := w.accounts[0].Chats[2].(Chat)
+	room := w.accounts[0].Chats[2]
 	room.Occupants = []Occupant{
 		{Nick: "alice", JID: "alice@example.test", Affiliation: "owner", Role: "moderator", Presence: PresenceOnline},
 		{Nick: "dave", JID: "dave@example.test", Affiliation: "admin", Role: "moderator", Presence: PresenceAway},

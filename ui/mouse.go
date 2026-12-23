@@ -771,7 +771,7 @@ func (m Model) handleRightClick(msg event.MouseClick) (tea.Model, Cmd) {
 	for i := range m.chats.Items() {
 		if zoneRowContains(m.zone.Get(zoneChatItem(i)), msg, m.sidebarWidth()) {
 			m.selectChatItem(i)
-			m.openContextMenu(chatMenuTitle(m.chats.Items(), i), m.chatItemContextMenuItems(i))
+			m.openContextMenu(chatMenuTitle(m.listChats(), i), m.chatItemContextMenuItems(i))
 			return m, nil
 		}
 	}

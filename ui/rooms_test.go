@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/bubbles/v2/list"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -120,8 +118,8 @@ func roomModel(t *testing.T, d Daemon) Model {
 	m := newTestModelWithSender(d, nil)
 	room := Chat{Name: "Room", Address: testRoomAddr, Room: true, Nick: "me", Joined: true,
 		Occupants: []Occupant{{Nick: "bob", JID: "bob@example.test"}, {Nick: "me"}}}
-	m.accounts = []Account{{Name: "me@example.test", Chats: []list.Item{room}, Messages: map[int][]Message{}}}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts = []Account{{Name: "me@example.test", Chats: []Chat{room}, Messages: map[int][]Message{}}}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = viewChats
 	return m
@@ -159,7 +157,7 @@ func TestRoomNotCallable(t *testing.T) {
 func TestRoomStateMsg(t *testing.T) {
 	m := roomModel(t, &fakeRoomDaemon{})
 	m = updated(t, m, RoomStateMsg{AccountIdx: 0, Room: testRoomAddr, Nick: "me", JoinError: "kicked from the room"})
-	chat := m.accounts[0].Chats[0].(Chat)
+	chat := m.accounts[0].Chats[0]
 	if chat.Joined || chat.JoinError != "kicked from the room" || len(chat.Occupants) != 0 {
 		t.Fatalf("chat = %+v", chat)
 	}
@@ -242,7 +240,7 @@ func TestChatRemovedLeavesNoStalePane(t *testing.T) {
 	m := roomModel(t, &fakeRoomDaemon{})
 	m.accounts[0].Chats = append(m.accounts[0].Chats, Chat{Name: "Bob", Address: "bob@example.test"})
 	m.accounts[0].Messages[0] = []Message{{ID: "r1", Author: "bob", Content: "in the room"}}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m = updated(t, m, ChatRemovedMsg{AccountIdx: 0, Address: testRoomAddr})
 	if chat, ok := m.currentChat(); !ok || chat.Address != "bob@example.test" {
@@ -677,12 +675,12 @@ func (f *fakeCreateDaemon) CreateRoom(accountIdx int, name, localpart string, pu
 func TestCreateRoomForm(t *testing.T) {
 	d := &fakeCreateDaemon{}
 	m := newTestModelWithSender(d, nil)
-	m.accounts = []Account{{Name: "me@example.test", Messages: map[int][]Message{}, Chats: []list.Item{
+	m.accounts = []Account{{Name: "me@example.test", Messages: map[int][]Message{}, Chats: []Chat{
 		Chat{Name: "Zed", Address: "zed@example.test"},
 		Chat{Name: "Bob", Address: "bob@example.test"},
 		Chat{Name: "Room", Address: testRoomAddr, Room: true},
 	}}}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.openCreateRoom()
 	form := m.modals.Find(createRoomModalID).Body.(*modal.Form)
 	if len(form.Fields) != 5 {

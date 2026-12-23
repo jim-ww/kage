@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // TestChatListNavigationDebouncesMessageRefresh guards the fix for a slow
@@ -19,14 +17,14 @@ func TestChatListNavigationDebouncesMessageRefresh(t *testing.T) {
 	bob := Chat{Address: "bob@example.test", Name: "bob"}
 	alice := Chat{Address: "alice@example.test", Name: "alice"}
 	m.accounts = []Account{{
-		Chats: []list.Item{bob, alice},
+		Chats: []Chat{bob, alice},
 		Messages: map[int][]Message{
 			0: {{ID: "b1"}},
 			1: {{ID: "a1"}, {ID: "a2"}},
 		},
 	}}
 	m.currentAccount = 0
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = viewChats
 	m.selectedMsg = 0

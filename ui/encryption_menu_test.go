@@ -50,7 +50,7 @@ func TestActionSetChatEncryptionForcesOmemoV1(t *testing.T) {
 	sender := &fakeChatEncryptionSender{}
 	chat := Chat{Address: "bob@localhost"}
 	m := newTestModelWithSender(sender, &fakeAccountAdder{})
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}

@@ -23,10 +23,7 @@ func (m *Model) togglePinChat(accountIdx, chatIdx int) Cmd {
 	if chatIdx < 0 || chatIdx >= len(items) {
 		return nil
 	}
-	chat, ok := items[chatIdx].(Chat)
-	if !ok {
-		return nil
-	}
+	chat := items[chatIdx]
 	chat.Pinned = !chat.Pinned
 	m.accounts[accountIdx].Chats[chatIdx] = chat
 
@@ -57,10 +54,7 @@ func (m *Model) toggleMuteChat(accountIdx, chatIdx int) Cmd {
 	if chatIdx < 0 || chatIdx >= len(items) {
 		return nil
 	}
-	chat, ok := items[chatIdx].(Chat)
-	if !ok {
-		return nil
-	}
+	chat := items[chatIdx]
 	chat.Muted = !chat.Muted
 	m.accounts[accountIdx].Chats[chatIdx] = chat
 	var cmd Cmd

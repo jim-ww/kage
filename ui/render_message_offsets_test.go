@@ -48,7 +48,7 @@ func TestRenderMessagesWithOffsetsMatchesLineSplit(t *testing.T) {
 		chats:         &l,
 		accounts: []Account{
 			{
-				Chats:    []list.Item{chat},
+				Chats:    []Chat{chat},
 				Messages: map[int][]Message{0: msgs},
 			},
 		},

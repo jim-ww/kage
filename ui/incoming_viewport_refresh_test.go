@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // newChatPaneModel builds a model showing one chat with one existing message,
@@ -20,7 +18,7 @@ func newChatPaneModel(t *testing.T, view selectedView, chats ...string) Model {
 		chats = []string{"bob@example.test"}
 	}
 	m := newTestModelWithSender(&fakeSuccessSender{}, nil)
-	items := make([]list.Item, 0, len(chats))
+	items := make([]Chat, 0, len(chats))
 	for _, addr := range chats {
 		items = append(items, Chat{Address: addr})
 	}
@@ -29,7 +27,7 @@ func newChatPaneModel(t *testing.T, view selectedView, chats ...string) Model {
 		Messages: map[int][]Message{0: {{ID: "m0", Content: "first", Author: "bob"}}},
 	}}
 	m.currentAccount = 0
-	if cmd := m.chats.SetItems(m.accounts[0].Chats); cmd != nil {
+	if cmd := m.chats.SetItems(chatItems(m.accounts[0].Chats)); cmd != nil {
 		cmd()
 	}
 	m.chats.Select(0)
@@ -98,7 +96,7 @@ func TestChatUnreadTracksActualViewing(t *testing.T) {
 			m = next.(Model)
 			runCmd(cmd)
 
-			if got := m.accounts[0].Chats[0].(Chat).Unread; got != tt.wantUnread {
+			if got := m.accounts[0].Chats[0].Unread; got != tt.wantUnread {
 				t.Fatalf("Unread = %d, want %d", got, tt.wantUnread)
 			}
 		})

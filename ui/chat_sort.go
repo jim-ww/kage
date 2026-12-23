@@ -2,8 +2,6 @@ package ui
 
 import (
 	"sort"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // sortChatsByActivity reorders accountIdx's chat list by most recent
@@ -30,11 +28,7 @@ func (m *Model) sortChatsByActivity(accountIdx int) Cmd {
 		chat   Chat
 	}
 	entries := make([]entry, 0, len(acct.Chats))
-	for i, item := range acct.Chats {
-		chat, ok := item.(Chat)
-		if !ok {
-			return nil
-		}
+	for i, chat := range acct.Chats {
 		entries = append(entries, entry{i, chat})
 	}
 	// Pinned chats come first as a block, activity-sorted among themselves;
@@ -51,7 +45,7 @@ func (m *Model) sortChatsByActivity(accountIdx int) Cmd {
 		oldSelected = m.chats.GlobalIndex()
 	}
 
-	chats := make([]list.Item, len(entries))
+	chats := make([]Chat, len(entries))
 	newIdxByOld := make(map[int]int, len(entries))
 	newSelected := -1
 	for newIdx, e := range entries {
@@ -67,7 +61,7 @@ func (m *Model) sortChatsByActivity(accountIdx int) Cmd {
 	if accountIdx != m.currentAccount {
 		return nil
 	}
-	cmd := m.chats.SetItems(chats)
+	cmd := m.chats.SetItems(chatItems(chats))
 	if newSelected >= 0 {
 		m.chats.Select(newSelected)
 	}

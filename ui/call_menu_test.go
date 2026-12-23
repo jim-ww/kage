@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/bubbles/v2/list"
 	"charm.land/lipgloss/v2"
 )
 
@@ -55,8 +54,8 @@ func callTestModel(ctrl Daemon) Model {
 	m := newTestModelWithSender(&fakeSuccessSender{}, nil)
 	m.daemon = ctrl
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = viewChat
 	return m

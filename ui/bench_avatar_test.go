@@ -4,8 +4,6 @@ import (
 	"image"
 	"image/color"
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // gradientImage is a stand-in for a real photograph: no two adjacent
@@ -66,12 +64,12 @@ func benchModel(b *testing.B, withAvatars bool) Model {
 		SetAvatarImage("c@localhost", gradientImage(256))
 	}
 	m := newTestModel(nil)
-	items := make([]list.Item, 0, 30)
+	items := make([]Chat, 0, 30)
 	for i := 0; i < 30; i++ {
 		items = append(items, Chat{Name: "contact", Address: "c@localhost", Presence: PresenceOnline, LastMessage: "hello there"})
 	}
 	m.accounts = []Account{{Name: "me", Chats: items}}
-	m.chats.SetItems(items)
+	m.chats.SetItems(chatItems(items))
 	m.width, m.height, m.termHeight = 160, 40, 40
 	m.updateSizes()
 	return m

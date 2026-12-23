@@ -77,7 +77,7 @@ func TestDeleteUnsentMessageRemovesItOutright(t *testing.T) {
 			m.selectedView = viewChat
 			chat := Chat{Address: "bob@example.test"}
 			msgs := []Message{{Author: "Bob", Content: "hi"}, tt.target}
-			m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{0: msgs}}}
+			m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
 			if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 				_ = cmd()
 			}
@@ -119,7 +119,7 @@ func TestDeleteUnsentMessageRemovesItOutright(t *testing.T) {
 func TestSendCurrentInputMarksQueuedPending(t *testing.T) {
 	m := newTestModelWithSender(&fakeErrSender{err: ErrQueued}, nil)
 	chat := Chat{Address: "bob@example.test", EncryptionMode: "omemo-v1"}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
@@ -160,7 +160,7 @@ func TestMessageSendResolvedReconcilesPendingMessage(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		m := newTestModelWithSender(&fakeErrSender{err: ErrQueued}, nil)
 		chat := Chat{Address: "bob@example.test"}
-		m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+		m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 		if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 			_ = cmd()
 		}
@@ -197,7 +197,7 @@ func TestMessageSendResolvedReconcilesPendingMessage(t *testing.T) {
 	t.Run("failure", func(t *testing.T) {
 		m := newTestModelWithSender(&fakeErrSender{err: ErrQueued}, nil)
 		chat := Chat{Address: "bob@example.test"}
-		m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+		m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 		if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 			_ = cmd()
 		}
@@ -237,7 +237,7 @@ func TestMessageSendResolvedReconcilesPendingMessage(t *testing.T) {
 func TestSendCurrentInputMarksRealFailure(t *testing.T) {
 	m := newTestModelWithSender(&fakeErrSender{err: errTestSend}, nil)
 	chat := Chat{Address: "bob@example.test"}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
@@ -289,7 +289,7 @@ func TestSendCurrentInputMarksLocalEchoEncrypted(t *testing.T) {
 			sender := &fakeSuccessSender{}
 			m := newTestModelWithSender(sender, nil)
 			chat := Chat{Address: "bob@example.test", EncryptionMode: tt.mode}
-			m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+			m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 			if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 				_ = cmd()
 			}
@@ -346,7 +346,7 @@ func newTestModelWithMessages(msgs []Message, searcher Daemon) Model {
 	m := newTestModelWithSender(nil, nil)
 	m.daemon = searcher
 	chat := Chat{Address: "bob@example.test"}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{0: msgs}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
@@ -467,7 +467,7 @@ func TestDeleteRetractedMessagePurgesIt(t *testing.T) {
 		{Author: "Bob", Content: "hi", ID: "m1"},
 		{Author: "me", Content: "oops", IsMe: true, ID: "m2", Retracted: true},
 	}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{0: msgs}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
@@ -503,7 +503,7 @@ func TestDeleteRetractedMessagePurgesIt(t *testing.T) {
 	if m.modals.Open() {
 		t.Error("the confirmation stayed open after y")
 	}
-	if last, ok := m.accounts[0].Chats[0].(Chat); !ok || last.LastMessage != "hi" {
+	if last, ok := m.accounts[0].Chats[0], true; !ok || last.LastMessage != "hi" {
 		t.Errorf("chat LastMessage = %q, want %q (the purged message is gone, not shown as deleted)", last.LastMessage, "hi")
 	}
 }
@@ -517,7 +517,7 @@ func TestDeleteNotRetractedMessageAsksForRetraction(t *testing.T) {
 	m.selectedView = viewChat
 	chat := Chat{Address: "bob@example.test"}
 	msgs := []Message{{Author: "me", Content: "hello", IsMe: true, ID: "m1"}}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{0: msgs}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
@@ -553,7 +553,7 @@ func TestMessagePurgedMsgRemovesMessage(t *testing.T) {
 		{Author: "Bob", Content: "hi", ID: "m1"},
 		{Author: "Bob", Content: "gone", ID: "m2", Retracted: true},
 	}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{0: msgs}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
@@ -581,7 +581,7 @@ func TestPurgePromptShowsOriginalPreview(t *testing.T) {
 	long := strings.Repeat("secret ", 30)
 	chat := Chat{Address: "bob@example.test"}
 	msgs := []Message{{Author: "Bob", Content: long, ID: "m1", Retracted: true}}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{0: msgs}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}

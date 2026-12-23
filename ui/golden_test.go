@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/list"
-
 	"github.com/jim-ww/kage/ui/uitest/grid"
 )
 
@@ -78,7 +76,7 @@ func bobMessages() []Message {
 }
 
 func goldenAccounts() []Account {
-	chats := []list.Item{
+	chats := []Chat{
 		Chat{Name: "Bob", Address: "bob@example.test", LastMessage: "failed one", LastActivity: ts(14, 15, 2), Presence: PresenceOnline, Subscription: "both"},
 		Chat{Name: "Carol Longname-Hyphenated", Address: "carol@example.test", LastMessage: "see you tomorrow then", LastActivity: ts(14, 11, 0), Presence: PresenceAway, Unread: 3, Muted: true, Subscription: "both"},
 		Chat{Name: "dev", Address: "dev@conference.example.test", LastMessage: "dave: merged", LastActivity: ts(14, 10, 0), Room: true, Joined: true, Nick: "alice", Subject: "kage development", Pinned: true},

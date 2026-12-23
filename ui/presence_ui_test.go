@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // Reproduces the reported bug at the UI layer: account[1] ("bob") has a chat
@@ -13,15 +11,15 @@ import (
 func TestPresenceMsgUpdatesNonCurrentAccount(t *testing.T) {
 	m := newTestModel(nil)
 	m.accounts = []Account{
-		{Name: "alice@localhost", Chats: []list.Item{Chat{Name: "bob", Address: "bob@localhost"}}},
-		{Name: "bob@localhost", Chats: []list.Item{Chat{Name: "alice", Address: "alice@localhost"}}},
+		{Name: "alice@localhost", Chats: []Chat{Chat{Name: "bob", Address: "bob@localhost"}}},
+		{Name: "bob@localhost", Chats: []Chat{Chat{Name: "alice", Address: "alice@localhost"}}},
 	}
 	m.currentAccount = 0 // viewing alice's account when bob's client learns alice is online
 
 	next, _, _ := m.handleEventMsg(PresenceMsg{AccountIdx: 1, From: "alice@localhost", Presence: PresenceOnline})
 	m = next
 
-	chat := m.accounts[1].Chats[0].(Chat)
+	chat := m.accounts[1].Chats[0]
 	if chat.Presence != PresenceOnline {
 		t.Fatalf("account[1]'s chat for alice: got Presence %v, want PresenceOnline", chat.Presence)
 	}

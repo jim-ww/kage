@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 type fakeBlocker struct {
@@ -23,8 +21,8 @@ func TestBlockChatFromMenu(t *testing.T) {
 	blocker := &fakeBlocker{}
 	m := newTestModelWithSender(blocker, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
-	m.accounts = []Account{{Name: "me@example.test", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts = []Account{{Name: "me@example.test", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = viewChats
 
@@ -39,7 +37,7 @@ func TestBlockChatFromMenu(t *testing.T) {
 	}
 
 	m = updated(t, m, ChatSettingMsg{AccountJID: "me@example.test", ChatAddress: "bob@example.test", Setting: ChatBlocked, On: true})
-	got := m.accounts[0].Chats[0].(Chat)
+	got := m.accounts[0].Chats[0]
 	if !got.Blocked || !strings.Contains(got.Title(), blockedChatGlyph) {
 		t.Fatalf("after the broadcast: blocked=%v title=%q", got.Blocked, got.Title())
 	}
@@ -61,13 +59,13 @@ func TestBlockChatLocally(t *testing.T) {
 	blocker := &fakeBlocker{}
 	m := newTestModelWithSender(blocker, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
-	m.accounts = []Account{{Name: "me@example.test", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts = []Account{{Name: "me@example.test", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = viewChats
 
 	m = updated(t, m, ChatSettingMsg{AccountJID: "me@example.test", ChatAddress: "bob@example.test", Setting: ChatBlockedLocally, On: true})
-	got := m.accounts[0].Chats[0].(Chat)
+	got := m.accounts[0].Chats[0]
 	if got.Blocked || !got.BlockedLocally || !strings.Contains(got.Title(), blockedChatGlyph) {
 		t.Fatalf("after the broadcast: blocked=%v locally=%v title=%q", got.Blocked, got.BlockedLocally, got.Title())
 	}
@@ -92,20 +90,20 @@ func TestBlockedDomain(t *testing.T) {
 	bob := Chat{Name: "Bob", Address: "bob@spam.test"}
 	carol := Chat{Name: "Carol", Address: "carol@example.test"}
 	room := Chat{Name: "Room", Address: "room@spam.test", Room: true}
-	m.accounts = []Account{{Name: "me@example.test", Chats: []list.Item{bob, carol, room}, Messages: map[int][]Message{}}}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts = []Account{{Name: "me@example.test", Chats: []Chat{bob, carol, room}, Messages: map[int][]Message{}}}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = viewChats
 
 	m = updated(t, m, ChatSettingMsg{AccountJID: "me@example.test", ChatAddress: "spam.test", Setting: ChatBlockedDomain, On: true})
 	chats := m.accounts[0].Chats
-	if got := chats[0].(Chat); !got.BlockedDomain || !strings.Contains(got.Title(), blockedChatGlyph) {
+	if got := chats[0]; !got.BlockedDomain || !strings.Contains(got.Title(), blockedChatGlyph) {
 		t.Fatalf("bob: blocked=%v title=%q", got.BlockedDomain, got.Title())
 	}
-	if chats[1].(Chat).BlockedDomain || chats[2].(Chat).BlockedDomain {
+	if chats[1].BlockedDomain || chats[2].BlockedDomain {
 		t.Error("a contact elsewhere, or a room, marked blocked")
 	}
-	if label := m.chatStatusLabel(chats[0].(Chat)); !strings.Contains(label, "spam.test blocked") {
+	if label := m.chatStatusLabel(chats[0]); !strings.Contains(label, "spam.test blocked") {
 		t.Errorf("header = %q", label)
 	}
 	m = press(t, m, letter('m'))
@@ -117,7 +115,7 @@ func TestBlockedDomain(t *testing.T) {
 		t.Fatalf("daemon calls: %v", blocker.calls)
 	}
 	m = updated(t, m, ChatSettingMsg{AccountJID: "me@example.test", ChatAddress: "spam.test", Setting: ChatBlockedDomain, On: false})
-	if m.accounts[0].Chats[0].(Chat).BlockedDomain {
+	if m.accounts[0].Chats[0].BlockedDomain {
 		t.Error("still blocked after the server was unblocked")
 	}
 }

@@ -77,7 +77,7 @@ func (m *Model) removeChatAt(accountIdx, chatIdx int) bool {
 		return false
 	}
 
-	kept := make([]list.Item, 0, len(items)-1)
+	kept := make([]Chat, 0, len(items)-1)
 	newIdxByOld := make(map[int]int, len(items)-1)
 	for i, item := range items {
 		if i == chatIdx {
@@ -89,4 +89,34 @@ func (m *Model) removeChatAt(accountIdx, chatIdx int) bool {
 	m.accounts[accountIdx].Chats = kept
 	m.remapChatIndices(accountIdx, newIdxByOld)
 	return true
+}
+
+// chatItems is chats as the Bubbles list holds them, until the chat list
+// is its own widget.
+func chatItems(chats []Chat) []list.Item {
+	items := make([]list.Item, len(chats))
+	for i, c := range chats {
+		items[i] = c
+	}
+	return items
+}
+
+// listChats is the chat list's chats, filtered out ones included.
+func (m Model) listChats() []Chat {
+	items := m.chats.Items()
+	chats := make([]Chat, len(items))
+	for i, it := range items {
+		chats[i] = it.(Chat)
+	}
+	return chats
+}
+
+// listChat is the chat list's chat at i, filtered out ones counted.
+func (m Model) listChat(i int) (Chat, bool) {
+	items := m.chats.Items()
+	if i < 0 || i >= len(items) {
+		return Chat{}, false
+	}
+	chat, ok := items[i].(Chat)
+	return chat, ok
 }

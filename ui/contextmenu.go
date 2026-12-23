@@ -3,7 +3,6 @@ package ui
 import (
 	"strings"
 
-	"charm.land/bubbles/v2/list"
 	"charm.land/lipgloss/v2"
 
 	"github.com/jim-ww/kage/ui/cells"
@@ -196,13 +195,13 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 		return nil
 	}
 	pin, mute, block := "Pin chat", "Mute notifications", "Block contact"
-	if chat, ok := m.chats.Items()[idx].(Chat); ok && chat.Room {
+	if chat, ok := m.listChat(idx); ok && chat.Room {
 		return m.roomChatMenuItems(chat)
 	}
-	if chat, ok := m.chats.Items()[idx].(Chat); ok && chat.PrivateRoom != "" {
+	if chat, ok := m.listChat(idx); ok && chat.PrivateRoom != "" {
 		return m.privateChatMenuItems(chat)
 	}
-	if chat, ok := m.chats.Items()[idx].(Chat); ok {
+	if chat, ok := m.listChat(idx); ok {
 		switch {
 		case chat.Blocked || chat.BlockedLocally:
 			block = "Unblock contact"
@@ -217,7 +216,7 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 		}
 	}
 	var items []contextMenuItem
-	if chat, ok := m.chats.Items()[idx].(Chat); ok && chat.SubscriptionRequest {
+	if chat, ok := m.listChat(idx); ok && chat.SubscriptionRequest {
 		items = append(items,
 			contextMenuItem{label: "Let them see your status", key: 'a', run: func(m *Model) Cmd { return m.answerSubscription(chat.Address, true) }},
 			contextMenuItem{label: "Don't let them see your status", key: 'n', run: func(m *Model) Cmd { return m.answerSubscription(chat.Address, false) }},
@@ -457,12 +456,9 @@ func (m *Model) actionSetAccountStatus(idx int, status Presence) Cmd {
 
 // chatMenuTitle names the chat a right-click menu applies to, falling back
 // to the generic title when the row isn't a Chat.
-func chatMenuTitle(items []list.Item, idx int) string {
-	if idx < 0 || idx >= len(items) {
-		return contextMenuDefaultTitle
-	}
-	if chat, ok := items[idx].(Chat); ok && chat.Name != "" {
-		return chat.Name
+func chatMenuTitle(chats []Chat, idx int) string {
+	if idx >= 0 && idx < len(chats) && chats[idx].Name != "" {
+		return chats[idx].Name
 	}
 	return contextMenuDefaultTitle
 }

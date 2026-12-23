@@ -59,7 +59,7 @@ func settleSends(t *testing.T, m Model, cmd Cmd) (Model, []Msg, Cmd) {
 func modelWithChat(d Daemon) Model {
 	m := newTestModelWithSender(d, nil)
 	chat := Chat{Address: "bob@example.test", EncryptionMode: "omemo-v1"}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}

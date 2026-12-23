@@ -5,14 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/bubbles/v2/list"
-
 	"github.com/jim-ww/kage/ui/zone"
 )
 
 // withUnloaded sets the open chat's counts of unloaded history.
 func withUnloaded(m Model, before, after int) Model {
-	chat := m.accounts[0].Chats[0].(Chat)
+	chat := m.accounts[0].Chats[0]
 	chat.HistoryBefore, chat.HistoryAfter = before, after
 	m.accounts[0].Chats[0] = chat
 	return m
@@ -66,7 +64,7 @@ func TestHistoryWindowSetsUnloadedCounts(t *testing.T) {
 	m := newTestModelWithManyMessages(5)
 	msgs := m.accounts[0].Messages[0]
 	m = updated(t, m, HistoryWindowMsg{From: "bob@example.test", Messages: msgs, HasOlder: true, HasNewer: true, Older: 30, Total: 50})
-	chat := m.accounts[0].Chats[0].(Chat)
+	chat := m.accounts[0].Chats[0]
 	if chat.HistoryBefore != 30 || chat.HistoryAfter != 15 {
 		t.Errorf("before/after = %d/%d, want 30/15", chat.HistoryBefore, chat.HistoryAfter)
 	}
@@ -76,7 +74,7 @@ func TestTrimCountsDroppedAsUnloaded(t *testing.T) {
 	m := newTestModelWithManyMessages(5)
 	m.maxMessagesPerChat = 3
 	m.appendAndTrim(0, 0, Message{Content: "new"})
-	if got := m.accounts[0].Chats[0].(Chat).HistoryBefore; got != 3 {
+	if got := m.accounts[0].Chats[0].HistoryBefore; got != 3 {
 		t.Errorf("HistoryBefore = %d after trimming 3, want 3", got)
 	}
 }
@@ -195,13 +193,13 @@ func TestScrollbarDisabled(t *testing.T) {
 func chatListScrollbarModel(t *testing.T, n int) (Model, zone.ZoneInfo) {
 	t.Helper()
 	m := newTestModelWithSender(nil, nil)
-	chats := make([]list.Item, n)
+	chats := make([]Chat, n)
 	msgs := map[int][]Message{}
 	for i := range chats {
 		chats[i] = Chat{Name: fmt.Sprint("chat", i), Address: fmt.Sprint("c", i, "@example.test")}
 	}
 	m.accounts = []Account{{Chats: chats, Messages: msgs}}
-	if cmd := m.chats.SetItems(chats); cmd != nil {
+	if cmd := m.chats.SetItems(chatItems(chats)); cmd != nil {
 		_ = cmd()
 	}
 	m.width, m.termHeight = 80, 20

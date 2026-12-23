@@ -119,7 +119,7 @@ func TestSnapshotListsARoomOnTheRosterAsTheRoom(t *testing.T) {
 	}
 	var rows []ui.Chat
 	for _, item := range uiAcct.Chats {
-		if chat := item.(ui.Chat); chat.Address == room {
+		if chat := item; chat.Address == room {
 			rows = append(rows, chat)
 		}
 	}

@@ -35,7 +35,7 @@ func newFocusTestModel(t *testing.T) (Model, *recordingFocusReporter) {
 	chat := Chat{Name: "bob", Address: "bob@example.com"}
 	m.accounts = []Account{{
 		Name:     "me@example.com",
-		Chats:    []list.Item{chat},
+		Chats:    []Chat{chat},
 		Messages: map[int][]Message{},
 	}}
 	m.currentAccount = 0

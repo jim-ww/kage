@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/list"
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
@@ -153,11 +152,11 @@ func TestDaemonIPCRoundTrip(t *testing.T) {
 	// Events arrive as the ui messages they were sent as, chats and errors
 	// included.
 	waitForClients(t, srv, 1)
-	broadcast(srv, ui.AccountConnectedMsg{Index: 1, Account: ui.Account{Name: "me@example.com", Chats: []list.Item{ui.Chat{Address: "you@example.com"}}}})
+	broadcast(srv, ui.AccountConnectedMsg{Index: 1, Account: ui.Account{Name: "me@example.com", Chats: []ui.Chat{ui.Chat{Address: "you@example.com"}}}})
 	broadcast(srv, ui.AccountConnectErrorMsg{Index: 1, Err: wireError("no route")})
 	var connected ui.AccountConnectedMsg
 	awaitEvent(t, events, &connected, 2*time.Second)
-	if chats := connected.Account.Chats; len(chats) != 1 || chats[0].(ui.Chat).Address != "you@example.com" {
+	if chats := connected.Account.Chats; len(chats) != 1 || chats[0].Address != "you@example.com" {
 		t.Errorf("AccountConnectedMsg chats = %+v", chats)
 	}
 	var failed ui.AccountConnectErrorMsg

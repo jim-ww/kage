@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 func messageIDs(msgs []Message) string {
@@ -25,15 +23,15 @@ func orderModel(t *testing.T) (*Model, time.Time) {
 	for i := range m.accounts[0].Messages[0] {
 		m.accounts[0].Messages[0][i].SentAt = base.Add(time.Duration(i) * time.Minute)
 	}
-	chat := m.accounts[0].Chats[0].(Chat)
+	chat := m.accounts[0].Chats[0]
 	chat.LastMessage, chat.LastActivity = "c", base.Add(2*time.Minute)
-	m.accounts[0].Chats = []list.Item{chat}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts[0].Chats = []Chat{chat}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.selectedMsg = 2
 	return m, base
 }
 
-func lastMessage(m Model) string { return m.accounts[0].Chats[0].(Chat).LastMessage }
+func lastMessage(m Model) string { return m.accounts[0].Chats[0].LastMessage }
 
 // TestDelayedMessagePlacedBySentTime checks a message that was delayed on
 // its way is shown where it was sent, not appended as the newest.
@@ -74,7 +72,7 @@ func TestNewestMessageUpdatesPreview(t *testing.T) {
 	if got := messageIDs(next.accounts[0].Messages[0]); got != "a,b,c,d" {
 		t.Errorf("order = %s", got)
 	}
-	chat := next.accounts[0].Chats[0].(Chat)
+	chat := next.accounts[0].Chats[0]
 	if chat.LastMessage != "d" || !chat.LastActivity.Equal(sent) {
 		t.Errorf("preview %q activity %v, want d at %v", chat.LastMessage, chat.LastActivity, sent)
 	}

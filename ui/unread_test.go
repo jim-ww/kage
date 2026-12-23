@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // runCmd executes cmd and, if it produced a BatchMsg, recursively
@@ -82,9 +80,9 @@ func (f *fakeReadTrackerSender) ChatUnreadCounts(accountJID string) (map[string]
 func newUnreadTestModel(sender *fakeReadTrackerSender, view selectedView) Model {
 	m := newTestModelWithSender(sender, nil)
 	chat := Chat{Address: "bob@example.test"}
-	m.accounts = []Account{{Name: "me@example.test", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me@example.test", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	m.currentAccount = 0
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = view
 	return m
@@ -170,9 +168,9 @@ func TestUnreadSkipsFocusedChatBelowTopOfList(t *testing.T) {
 	// alice sorts first, so the focused chat (bob) sits below the top.
 	alice := Chat{Name: "alice", Address: "alice@example.test", LastActivity: now}
 	bob := Chat{Name: "bob", Address: "bob@example.test", LastActivity: now.Add(-time.Hour)}
-	m.accounts = []Account{{Chats: []list.Item{alice, bob}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Chats: []Chat{alice, bob}, Messages: map[int][]Message{}}}
 	m.currentAccount = 0
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(1)
 	m.selectedView = viewChat // bob is open and being read
 
@@ -202,9 +200,9 @@ func TestUnreadResetsOnOpenChat(t *testing.T) {
 	sender := &fakeReadTrackerSender{}
 	m := newTestModelWithSender(sender, nil)
 	chat := Chat{Address: "bob@example.test", Unread: 3}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	m.currentAccount = 0
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = viewChats
 
@@ -228,9 +226,9 @@ func TestUnreadResetPersistsWhenAlreadyZeroLocally(t *testing.T) {
 	sender := &fakeReadTrackerSender{}
 	m := newTestModelWithSender(sender, nil)
 	chat := Chat{Address: "bob@example.test"} // Unread already 0 here
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	m.currentAccount = 0
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = viewChats
 

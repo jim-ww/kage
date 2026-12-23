@@ -80,7 +80,7 @@ func newLimitTestModel(t *testing.T, n, limit int) *Model {
 		maxMessagesPerChat: limit,
 		accounts: []Account{
 			{
-				Chats:    []list.Item{chat},
+				Chats:    []Chat{chat},
 				Messages: map[int][]Message{0: msgs},
 			},
 		},

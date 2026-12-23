@@ -37,7 +37,7 @@ func TestAttachedTUIKeepsContactOnlineWhenOneDeviceLeaves(t *testing.T) {
 	if len(accounts) != 1 || len(accounts[0].Chats) != 1 {
 		t.Fatalf("snapshot: %+v", accounts)
 	}
-	chat := accounts[0].Chats[0].(ui.Chat)
+	chat := accounts[0].Chats[0]
 	if chat.Presence != ui.PresenceOnline || len(chat.Resources) != 2 {
 		t.Fatalf("snapshot chat: presence %v resources %+v, want online on both devices", chat.Presence, chat.Resources)
 	}

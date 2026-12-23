@@ -35,7 +35,7 @@ func TestAttachmentBatchDoesNotDuplicateBroadcastMessages(t *testing.T) {
 	m := newTestModelWithSender(sender, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{
-		Chats:    []list.Item{chat},
+		Chats:    []Chat{chat},
 		Messages: map[int][]Message{0: {}},
 	}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
@@ -95,7 +95,7 @@ func TestSingleFileSendDoesNotDuplicateBroadcast(t *testing.T) {
 	m := newTestModelWithSender(&fakeFileSender{}, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	m.accounts = []Account{{
-		Chats:    []list.Item{chat},
+		Chats:    []Chat{chat},
 		Messages: map[int][]Message{0: {}},
 	}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {

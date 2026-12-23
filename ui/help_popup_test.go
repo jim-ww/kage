@@ -46,7 +46,7 @@ func TestSearchChatOpensOnAllCtrlSlashVariants(t *testing.T) {
 		m := newTestModel(nil)
 		m.selectedView = viewChat
 		chat := Chat{Address: "bob@example.test"}
-		m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+		m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 		if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 			_ = cmd()
 		}

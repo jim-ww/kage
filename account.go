@@ -16,7 +16,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"charm.land/bubbles/v2/list"
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/gpg"
 	"github.com/jim-ww/kage/daemon"
@@ -831,7 +830,7 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 		slog.Warn("loading pending outbox messages", "jid", acct.JID, "err", err)
 	}
 
-	chats := make([]list.Item, 0, len(rows))
+	chats := make([]ui.Chat, 0, len(rows))
 	messages := make(map[int][]ui.Message, len(rows))
 	historyMore := make(map[int]bool, len(rows))
 	entries := make(map[string]rosterEntry, len(rows))
@@ -879,7 +878,7 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 // connectAccountLive dials sess's account, sets up GPG and OMEMO, and merges
 // the live roster into sess's. It returns chats only for contacts new to
 // it, indexed from existingChatCount, for the caller to append.
-func connectAccountLive(ctx context.Context, sess *accountSession, existingChatCount int) ([]list.Item, map[int][]ui.Message, map[int]bool, error) {
+func connectAccountLive(ctx context.Context, sess *accountSession, existingChatCount int) ([]ui.Chat, map[int][]ui.Message, map[int]bool, error) {
 	slog.Debug("resolving password", "jid", sess.account.JID)
 	start := time.Now()
 	password, err := sess.account.ResolvePassword(sess.useKeyring)
@@ -967,7 +966,7 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 		drafts[r.Rosterjid] = loadDraft(r, sess.keys)
 	}
 
-	var newChats []list.Item
+	var newChats []ui.Chat
 	newChatIdx := make(map[string]int)
 	newMessages := make(map[int][]ui.Message)
 	newHistoryMore := make(map[int]bool)
@@ -1008,7 +1007,7 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 		if !ok {
 			continue
 		}
-		chat := newChats[idx].(ui.Chat)
+		chat := newChats[idx]
 		if chat.Presence == entry.Presence && slices.Equal(chat.Resources, entry.Resources) {
 			continue
 		}

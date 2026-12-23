@@ -3,15 +3,13 @@ package ui
 import (
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // newMouseSweepBenchModel builds a Model with a realistic sidebar (many
 // chats) and an open chat with many messages, shared by the mouse-sweep
 // benchmarks below.
 func newMouseSweepBenchModel(nChats, nMsgs int) Model {
-	items := make([]list.Item, nChats)
+	items := make([]Chat, nChats)
 	for i := range items {
 		items[i] = Chat{Name: "chat", Address: "c" + string(rune('a'+i)) + "@example.com", LastMessage: "hey there, how's it going"}
 	}
@@ -25,7 +23,7 @@ func newMouseSweepBenchModel(nChats, nMsgs int) Model {
 	m.mouseEnabled = true
 	m.accounts = []Account{{Chats: items, Messages: map[int][]Message{0: msgs}}}
 	m.currentAccount = 0
-	m.chats.SetItems(items)
+	m.chats.SetItems(chatItems(items))
 	m.chats.Select(0)
 	m.selectedView = viewChat
 	m.selectedMsg = nMsgs - 1

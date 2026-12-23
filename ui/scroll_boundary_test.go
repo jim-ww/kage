@@ -46,7 +46,7 @@ func newScrollBoundaryTestModel(t *testing.T, n int) (*Model, *spyHistoryLoader)
 	}
 	chat := Chat{Name: "bob", Address: "bob@example.com"}
 	m.accounts = []Account{{
-		Chats:       []list.Item{chat},
+		Chats:       []Chat{chat},
 		Messages:    map[int][]Message{0: msgs},
 		HistoryMore: map[int]bool{0: true},
 	}}

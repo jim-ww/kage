@@ -84,7 +84,6 @@ var events = []any{
 var isEvent = map[reflect.Type]bool{}
 
 func init() {
-	gob.Register(ui.Chat{}) // list.Item, in Account.Chats and friends
 	gob.Register(wireError(""))
 	for _, ch := range []ui.StateChange{ui.SidebarWidth(0), ui.SidebarHidden(false), ui.InputHeight(0),
 		ui.FilePickerSort{}, ui.LastChat{}, ui.DefaultAccount(""), ui.ReactionsSent(nil),

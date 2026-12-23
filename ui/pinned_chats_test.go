@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 type fakeChatPinner struct {
@@ -22,7 +20,7 @@ func (f *fakeChatPinner) SetChatFlag(accountJID, chatAddress string, _ ChatSetti
 
 func pinnedChatsModel(t *testing.T, pinner *fakeChatPinner, chats ...Chat) Model {
 	t.Helper()
-	items := make([]list.Item, 0, len(chats))
+	items := make([]Chat, 0, len(chats))
 	messages := make(map[int][]Message, len(chats))
 	for i, c := range chats {
 		items = append(items, c)
@@ -35,7 +33,7 @@ func pinnedChatsModel(t *testing.T, pinner *fakeChatPinner, chats ...Chat) Model
 	m := newTestModelWithSender(sender, nil)
 	m.accounts = []Account{{Name: "me@localhost", Chats: items, Messages: messages, HistoryMore: map[int]bool{}}}
 	m.currentAccount = 0
-	m.chats.SetItems(items)
+	m.chats.SetItems(chatItems(items))
 	return m
 }
 
@@ -102,7 +100,7 @@ func TestUnpinningRestoresActivityOrder(t *testing.T) {
 	if got, want := strings.Join(chatAddresses(m), ","), "a@x,b@x"; got != want {
 		t.Fatalf("after unpinning chats = %q, want %q", got, want)
 	}
-	if chat := m.accounts[0].Chats[1].(Chat); chat.Pinned {
+	if chat := m.accounts[0].Chats[1]; chat.Pinned {
 		t.Error("chat still flagged pinned after unpinning")
 	}
 	want := []string{"me@localhost:b@x:pinned", "me@localhost:b@x:unpinned"}
@@ -119,7 +117,7 @@ func TestPinPersistFailureNotifies(t *testing.T) {
 
 	m.togglePinChat(0, 0)
 
-	if chat := m.accounts[0].Chats[0].(Chat); !chat.Pinned {
+	if chat := m.accounts[0].Chats[0]; !chat.Pinned {
 		t.Error("chat not pinned after a failed persist")
 	}
 	if !strings.Contains(m.noticeText, "pinning a@x") {
@@ -131,7 +129,7 @@ func TestPinPersistFailureNotifies(t *testing.T) {
 func TestPinnedChatRowShowsGlyph(t *testing.T) {
 	m := pinnedChatsModel(t, &fakeChatPinner{}, Chat{Name: "a", Address: "a@x"})
 	m.togglePinChat(0, 0)
-	if !strings.Contains(m.accounts[0].Chats[0].(Chat).Title(), pinnedChatGlyph) {
+	if !strings.Contains(m.accounts[0].Chats[0].Title(), pinnedChatGlyph) {
 		t.Error("pinned chat's title is missing the pin glyph")
 	}
 }

@@ -543,11 +543,7 @@ func (m *Model) actionRenameChat() Cmd {
 
 // renameChat names the chat at idx; "" clears the name.
 func (m *Model) renameChat(idx int, typed string) Cmd {
-	items := m.chats.Items()
-	if idx < 0 || idx >= len(items) {
-		return nil
-	}
-	chat, ok := items[idx].(Chat)
+	chat, ok := m.listChat(idx)
 	if !ok {
 		return nil
 	}
@@ -933,8 +929,8 @@ func (m *Model) openPendingChat() Cmd {
 		return nil
 	}
 	addr := m.pendingOpenChatAddress
-	for i, item := range m.chats.Items() {
-		if chat, ok := item.(Chat); ok && chat.Address == addr {
+	for i, item := range m.listChats() {
+		if chat := item; chat.Address == addr {
 			m.pendingOpenChatAddress = ""
 			m.landedOnce = true
 			m.chats.Select(i)

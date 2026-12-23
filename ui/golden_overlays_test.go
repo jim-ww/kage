@@ -147,7 +147,7 @@ var overlayScenarios = []goldenScenario{
 		d.key("t")
 	}},
 	{name: "form/room-registration", world: with(roomWorld, func(w *goldenWorld) {
-		room := w.accounts[0].Chats[2].(Chat)
+		room := w.accounts[0].Chats[2]
 		room.Occupants[0].Affiliation = "none"
 		w.accounts[0].Chats[2] = room
 	}), steps: func(d *driver) {

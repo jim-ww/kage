@@ -37,7 +37,7 @@ func (m Model) currentAccountConnecting() bool {
 
 func (m Model) currentChat() (Chat, bool) {
 	if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
-		if chat, ok := m.chats.Items()[chatIdx].(Chat); ok {
+		if chat, ok := m.listChat(chatIdx); ok {
 			return chat, true
 		}
 	}
@@ -65,7 +65,7 @@ func (m Model) chatIndexByAddress(accountIdx int, address string) int {
 		return -1
 	}
 	for i, item := range m.accounts[accountIdx].Chats {
-		if chat, ok := item.(Chat); ok && chat.Address == address {
+		if chat := item; chat.Address == address {
 			return i
 		}
 	}
@@ -136,10 +136,7 @@ func (m *Model) setChatLastMessage(accountIdx, chatIdx int, content string) Cmd 
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
-	chat, ok := m.accounts[accountIdx].Chats[chatIdx].(Chat)
-	if !ok {
-		return nil
-	}
+	chat := m.accounts[accountIdx].Chats[chatIdx]
 	chat.LastMessage = content
 	chat.LastActivity = now()
 	m.accounts[accountIdx].Chats[chatIdx] = chat
@@ -152,10 +149,7 @@ func (m *Model) countUnloaded(accountIdx, chatIdx, before, after int) {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) || chatIdx < 0 || chatIdx >= len(m.accounts[accountIdx].Chats) {
 		return
 	}
-	chat, ok := m.accounts[accountIdx].Chats[chatIdx].(Chat)
-	if !ok {
-		return
-	}
+	chat := m.accounts[accountIdx].Chats[chatIdx]
 	chat.HistoryBefore = max(0, chat.HistoryBefore+before)
 	chat.HistoryAfter = max(0, chat.HistoryAfter+after)
 	m.accounts[accountIdx].Chats[chatIdx] = chat
@@ -171,10 +165,7 @@ func (m *Model) setChatUnread(accountIdx, chatIdx, count int) Cmd {
 	if chatIdx < 0 || chatIdx >= len(m.accounts[accountIdx].Chats) {
 		return nil
 	}
-	chat, ok := m.accounts[accountIdx].Chats[chatIdx].(Chat)
-	if !ok {
-		return nil
-	}
+	chat := m.accounts[accountIdx].Chats[chatIdx]
 	chat.Unread = count
 	m.accounts[accountIdx].Chats[chatIdx] = chat
 	if accountIdx == m.currentAccount {
@@ -211,10 +202,7 @@ func (m *Model) setPeerTyping(accountIdx int, from, nick string, typing bool) Cm
 	if chatIdx < 0 {
 		return nil
 	}
-	chat, ok := m.accounts[accountIdx].Chats[chatIdx].(Chat)
-	if !ok {
-		return nil
-	}
+	chat := m.accounts[accountIdx].Chats[chatIdx]
 	if nick == "" {
 		if !typing && !chat.Typing {
 			return nil
@@ -298,10 +286,7 @@ func (m *Model) resetChatUnread(accountIdx, chatIdx int) Cmd {
 	if chatIdx < 0 || chatIdx >= len(m.accounts[accountIdx].Chats) {
 		return nil
 	}
-	chat, ok := m.accounts[accountIdx].Chats[chatIdx].(Chat)
-	if !ok {
-		return nil
-	}
+	chat := m.accounts[accountIdx].Chats[chatIdx]
 	cmd := m.setChatUnread(accountIdx, chatIdx, 0)
 	accountJID, address := m.accounts[accountIdx].Name, chat.Address
 	tracker := m.daemon
@@ -318,8 +303,8 @@ func (m *Model) setChatDraft(accountIdx, chatIdx int, text string) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
-	chat, ok := m.accounts[accountIdx].Chats[chatIdx].(Chat)
-	if !ok || chat.Draft == text {
+	chat := m.accounts[accountIdx].Chats[chatIdx]
+	if chat.Draft == text {
 		return nil
 	}
 	chat.Draft = text
@@ -337,8 +322,8 @@ func (m *Model) applyChatDraft(accountIdx, chatIdx int, text string) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
-	chat, ok := m.accounts[accountIdx].Chats[chatIdx].(Chat)
-	if !ok || chat.Draft == text {
+	chat := m.accounts[accountIdx].Chats[chatIdx]
+	if chat.Draft == text {
 		return nil
 	}
 	old := chat.Draft
@@ -375,8 +360,8 @@ func (m *Model) saveChatDraft(accountIdx, chatIdx int, text string) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
-	chat, ok := m.accounts[accountIdx].Chats[chatIdx].(Chat)
-	if !ok || chat.Draft == text {
+	chat := m.accounts[accountIdx].Chats[chatIdx]
+	if chat.Draft == text {
 		return nil
 	}
 	cmd := m.setChatDraft(accountIdx, chatIdx, text)
@@ -400,8 +385,8 @@ func (m Model) FlushDraft() {
 	if chatIdx < 0 {
 		return
 	}
-	chat, ok := m.accounts[m.openChatAccountIdx].Chats[chatIdx].(Chat)
-	if !ok || chat.Draft == m.composeValue() {
+	chat := m.accounts[m.openChatAccountIdx].Chats[chatIdx]
+	if chat.Draft == m.composeValue() {
 		return
 	}
 	_ = m.daemon.SaveDraft(m.accounts[m.openChatAccountIdx].Name, chat.Address, m.composeValue())
@@ -413,10 +398,7 @@ func (m *Model) swapComposeDraft(newAccountIdx, newChatIdx int) Cmd {
 	if newAccountIdx < 0 || newAccountIdx >= len(m.accounts) {
 		return nil
 	}
-	newChat, ok := m.accounts[newAccountIdx].Chats[newChatIdx].(Chat)
-	if !ok {
-		return nil
-	}
+	newChat := m.accounts[newAccountIdx].Chats[newChatIdx]
 	if m.openChatAccountIdx == newAccountIdx && m.openChatAddress == newChat.Address {
 		return nil
 	}

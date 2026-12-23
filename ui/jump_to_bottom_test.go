@@ -19,7 +19,7 @@ func newTestModelWithManyMessages(n int) Model {
 	m.width, m.termHeight = 80, 20
 	m.updateSizes()
 	chat := Chat{Address: "bob@example.test"}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{0: msgs}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: msgs}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}

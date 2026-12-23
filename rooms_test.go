@@ -99,7 +99,7 @@ func TestPrivateMessageHasItsOwnChat(t *testing.T) {
 	}
 	var found bool
 	for _, item := range acct.Chats {
-		if c := item.(ui.Chat); c.Address == carol {
+		if c := item; c.Address == carol {
 			found = c.PrivateRoom == testRoom && !c.Room
 		}
 	}
@@ -358,7 +358,7 @@ func TestRoomsLoadedAsChats(t *testing.T) {
 	if len(acct.Chats) != 1 {
 		t.Fatalf("chats = %+v", acct.Chats)
 	}
-	chat := acct.Chats[0].(ui.Chat)
+	chat := acct.Chats[0]
 	if !chat.Room || chat.Address != testRoom || chat.Name != "Room" || chat.Nick != "me" || chat.EncryptionMode != "none" {
 		t.Errorf("chat = %+v", chat)
 	}

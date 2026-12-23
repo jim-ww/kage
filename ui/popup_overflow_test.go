@@ -42,7 +42,7 @@ func TestPopupsFitChatArea(t *testing.T) {
 		for name, render := range popups {
 			chat := Chat{Name: "Bob", Address: "bob@example.test"}
 			m := newTestModel(&fakeAccountAdder{})
-			m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}}}
+			m.accounts = []Account{{Name: "me", Chats: []Chat{chat}}}
 			m.currentAccount = 0
 			if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 				_ = cmd()

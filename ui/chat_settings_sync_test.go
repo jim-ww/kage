@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // recordingSettingsSender fails the test if a setting arriving from another
@@ -20,9 +18,9 @@ func (r *recordingSettingsSender) SetChatFlag(_, addr string, flag ChatSetting, 
 
 func syncTestModel(sender Daemon) Model {
 	m := newTestModelWithSender(sender, nil)
-	chats := []list.Item{Chat{Name: "Bob", Address: "bob@x"}, Chat{Name: "Carol", Address: "carol@x"}}
+	chats := []Chat{Chat{Name: "Bob", Address: "bob@x"}, Chat{Name: "Carol", Address: "carol@x"}}
 	m.accounts = []Account{{Name: "me@x", Chats: chats, Messages: map[int][]Message{}}}
-	m.chats.SetItems(chats)
+	m.chats.SetItems(chatItems(chats))
 	return m
 }
 
@@ -31,7 +29,7 @@ func chatNamed(m Model, addr string) (Chat, bool) {
 	if idx < 0 {
 		return Chat{}, false
 	}
-	return m.accounts[0].Chats[idx].(Chat), true
+	return m.accounts[0].Chats[idx], true
 }
 
 func TestChatSettingFromAnotherTUI(t *testing.T) {
@@ -50,7 +48,7 @@ func TestChatSettingFromAnotherTUI(t *testing.T) {
 	if !carol.Pinned || !carol.Muted || carol.EncryptionMode != "none" {
 		t.Fatalf("carol after settings: %+v", carol)
 	}
-	if first := m.accounts[0].Chats[0].(Chat); first.Address != "carol@x" {
+	if first := m.accounts[0].Chats[0]; first.Address != "carol@x" {
 		t.Fatalf("pinning didn't re-sort: first is %s", first.Address)
 	}
 
@@ -80,7 +78,7 @@ func TestChatSettingFromAnotherTUI(t *testing.T) {
 // TUI's own RPC result.
 func TestAccountStatusAppliedOnce(t *testing.T) {
 	m := syncTestModel(&fakeSuccessSender{})
-	newChats := []list.Item{Chat{Name: "Dave", Address: "dave@x"}}
+	newChats := []Chat{Chat{Name: "Dave", Address: "dave@x"}}
 	for _, msg := range []Msg{
 		AccountStatusChangedMsg{Index: 0, Status: PresenceAway, NewChats: newChats},
 		AccountStatusSetMsg{Index: 0, Status: PresenceAway},

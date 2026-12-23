@@ -3,8 +3,6 @@ package ui
 import (
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // anchorLoader records the anchor of every window load asked for.
@@ -71,13 +69,13 @@ func TestHistoryLoadMarkClearedOnAccountSwitch(t *testing.T) {
 	m := newTestModelWithSender(nil, nil)
 	m.daemon = loader
 	m.accounts = []Account{
-		{Name: "me@example.test", Chats: []list.Item{alice, bob}, Messages: map[int][]Message{
+		{Name: "me@example.test", Chats: []Chat{alice, bob}, Messages: map[int][]Message{
 			0: {{ID: "a1", StoreID: 1, Content: "a", SentAt: now}},
 			1: {{ID: "b1", StoreID: 2, Content: "b", SentAt: now.Add(-time.Hour)}},
 		}, HistoryMore: map[int]bool{0: true, 1: true}},
-		{Name: "other@example.test", Chats: []list.Item{Chat{Address: "carol@example.test"}}, Messages: map[int][]Message{}},
+		{Name: "other@example.test", Chats: []Chat{Chat{Address: "carol@example.test"}}, Messages: map[int][]Message{}},
 	}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(1) // bob
 	m.selectedView = viewChat
 

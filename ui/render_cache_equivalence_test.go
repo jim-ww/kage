@@ -3,15 +3,13 @@ package ui
 import (
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // newCacheEquivModel builds a model with fixed timestamps so two
 // independently-built copies render byte-identically (the mouse-sweep
 // bench model uses time.Now(), which can straddle a minute boundary).
 func newCacheEquivModel() Model {
-	items := make([]list.Item, 30)
+	items := make([]Chat, 30)
 	for i := range items {
 		items[i] = Chat{
 			Name:        "chat",
@@ -34,7 +32,7 @@ func newCacheEquivModel() Model {
 	m.mouseEnabled = true
 	m.accounts = []Account{{Chats: items, Messages: map[int][]Message{0: msgs}}}
 	m.currentAccount = 0
-	m.chats.SetItems(items)
+	m.chats.SetItems(chatItems(items))
 	m.chats.Select(0)
 	m.selectedView = viewChat
 	m.selectedMsg = len(msgs) - 1

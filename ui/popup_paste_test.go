@@ -11,8 +11,8 @@ func pasteTestModel(t *testing.T) Model {
 	t.Helper()
 	m := newTestModelWithSender(&fakeSuccessSender{}, nil)
 	chat := Chat{Address: "bob@example.test"}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{0: {{ID: "a", Content: "hi"}}}}}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{0: {{ID: "a", Content: "hi"}}}}}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = viewChat
 	m.selectedMsg = 0

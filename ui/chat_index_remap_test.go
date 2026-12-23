@@ -3,8 +3,6 @@ package ui
 import (
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // TestSortChatsPreservesPagingState guards what sortChatsByActivity used to
@@ -15,7 +13,7 @@ import (
 // which is precisely what the flag exists to prevent.
 func TestSortChatsPreservesPagingState(t *testing.T) {
 	m := newChatModel()
-	m.accounts[0].Chats = []list.Item{
+	m.accounts[0].Chats = []Chat{
 		Chat{Name: "a", Address: "a@x", LastActivity: time.Now().Add(-time.Hour)},
 		Chat{Name: "b", Address: "b@x", LastActivity: time.Now().Add(-2 * time.Hour)},
 	}
@@ -27,7 +25,7 @@ func TestSortChatsPreservesPagingState(t *testing.T) {
 	m.accounts[0].HistoryNewer = map[int]bool{0: true}
 	m.loadingHistoryWindow = map[int]bool{0: true}
 	m.pendingWindowAnchor = map[int]string{0: "a1"}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 
 	// b@x gets a message, so it sorts above a@x and every index shifts.
 	next := updated(t, m, IncomingMessageMsg{

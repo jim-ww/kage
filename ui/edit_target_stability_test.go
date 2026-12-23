@@ -18,7 +18,7 @@ func newEditTestModel(t *testing.T, sender Daemon) Model {
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
 	base := time.Now()
 	m.accounts = []Account{{
-		Chats: []list.Item{chat},
+		Chats: []Chat{chat},
 		Messages: map[int][]Message{
 			0: {
 				{ID: "a", Author: "Bob", Content: "one", SentAt: base},

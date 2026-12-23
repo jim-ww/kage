@@ -29,7 +29,7 @@ func (m *Model) applyAccountStatus(msg AccountStatusChangedMsg) Cmd {
 	maps.Copy(acct.HistoryMore, msg.NewHistoryMore)
 	m.stripHiddenChats(msg.Index)
 	if msg.Index == m.currentAccount {
-		return m.chats.SetItems(acct.Chats)
+		return m.chats.SetItems(chatItems(acct.Chats))
 	}
 	return nil
 }
@@ -71,10 +71,7 @@ func (m *Model) applyChatSetting(msg ChatSettingMsg) Cmd {
 		}
 		return nil
 	}
-	chat, ok := m.accounts[accountIdx].Chats[idx].(Chat)
-	if !ok {
-		return nil
-	}
+	chat := m.accounts[accountIdx].Chats[idx]
 	updated := withChatSetting(chat, msg)
 	if updated.EncryptionMode == chat.EncryptionMode && updated.Pinned == chat.Pinned && updated.Muted == chat.Muted && updated.Blocked == chat.Blocked && updated.BlockedLocally == chat.BlockedLocally && updated.BlockedDomain == chat.BlockedDomain {
 		return nil
@@ -132,14 +129,14 @@ func (m *Model) applyDomainBlocked(accountIdx int, domain string, on bool) Cmd {
 	}
 	changed := false
 	for i, item := range m.accounts[accountIdx].Chats {
-		if chat, ok := item.(Chat); ok && onDomain(chat, domain) && chat.BlockedDomain != on {
+		if chat := item; onDomain(chat, domain) && chat.BlockedDomain != on {
 			chat.BlockedDomain = on
 			m.accounts[accountIdx].Chats[i] = chat
 			changed = true
 		}
 	}
 	if changed && accountIdx == m.currentAccount {
-		return m.chats.SetItems(m.accounts[accountIdx].Chats)
+		return m.chats.SetItems(chatItems(m.accounts[accountIdx].Chats))
 	}
 	return nil
 }

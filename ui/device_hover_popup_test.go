@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // TestDeviceHoverPopupHiddenUnderModal checks a chat row's devices popup
@@ -12,7 +10,7 @@ import (
 func TestDeviceHoverPopupHiddenUnderModal(t *testing.T) {
 	m := updated(t, newTestModel(nil), AccountsSnapshotMsg{Accounts: []Account{{
 		Name:  "me@example.com",
-		Chats: []list.Item{Chat{Address: "bob@example.com", Name: "Bob", Presence: PresenceOnline}},
+		Chats: []Chat{Chat{Address: "bob@example.com", Name: "Bob", Presence: PresenceOnline}},
 	}}})
 	m.termHeight = 24
 	m.updateSizes()

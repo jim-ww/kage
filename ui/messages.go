@@ -3,8 +3,6 @@ package ui
 import (
 	"errors"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // ErrQueued is Send's error when the account is offline and the message was
@@ -623,7 +621,7 @@ const (
 type AccountStatusChangedMsg struct {
 	Index          int
 	Status         Presence
-	NewChats       []list.Item
+	NewChats       []Chat
 	NewMessages    map[int][]Message
 	NewHistoryMore map[int]bool
 }
@@ -882,7 +880,7 @@ type AccountConnectedMsg struct {
 // roster didn't have.
 type AccountLiveMsg struct {
 	Index          int
-	NewChats       []list.Item
+	NewChats       []Chat
 	NewMessages    map[int][]Message // indices are relative to Chats *after* NewChats is appended
 	NewHistoryMore map[int]bool      // same indexing as NewMessages; whether older history exists beyond what's loaded
 

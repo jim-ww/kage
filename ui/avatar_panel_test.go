@@ -5,8 +5,6 @@ import (
 	"image/color"
 	"strings"
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 func avatarPanelModel(t *testing.T, width, height int) Model {
@@ -245,12 +243,12 @@ func TestAvatarPanelBlankWithoutAPicture(t *testing.T) {
 func avatarPanelModelWithChats(t *testing.T, width, height int) Model {
 	t.Helper()
 	m := newTestModel(nil)
-	items := []list.Item{
+	items := []Chat{
 		Chat{Name: "alice", Address: "alice@localhost", Presence: PresenceOnline, LastMessage: "hey"},
 		Chat{Name: "bob", Address: "bob@localhost", Presence: PresenceAway, LastMessage: "patch"},
 	}
 	m.accounts = []Account{{Name: "me", Chats: items}}
-	m.chats.SetItems(items)
+	m.chats.SetItems(chatItems(items))
 	m.width, m.height, m.termHeight = width, height, height
 	m.updateSizes()
 	return m

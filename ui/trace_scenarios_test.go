@@ -11,7 +11,7 @@ import (
 func historyWorld() goldenWorld {
 	w := chatWorld()
 	manyMessages(&w)
-	c := w.accounts[0].Chats[0].(Chat)
+	c := w.accounts[0].Chats[0]
 	c.HistoryBefore, c.HistoryAfter = 300, 0
 	w.accounts[0].Chats[0] = c
 	w.accounts[0].HistoryMore = map[int]bool{0: true}

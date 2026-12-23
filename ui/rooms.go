@@ -546,8 +546,7 @@ func (m Model) privateInfoLines(chat Chat) []modal.Line {
 // chatByAddress is accountIdx's chat with address, hidden or not.
 func (m Model) chatByAddress(accountIdx int, address string) (Chat, bool) {
 	if idx := m.chatIndexByAddress(accountIdx, address); idx >= 0 {
-		chat, ok := m.accounts[accountIdx].Chats[idx].(Chat)
-		return chat, ok
+		return m.accounts[accountIdx].Chats[idx], true
 	}
 	if h, ok := m.hiddenChats[accountIdx][address]; ok {
 		return h.chat, true
@@ -572,10 +571,10 @@ func (m *Model) openChatByAddress(accountIdx int, address string) Cmd {
 	// here, and that upserts it.
 	if m.chatIndexByAddress(accountIdx, address) < 0 && accountIdx == m.currentAccount {
 		m.accounts[accountIdx].Chats = append(m.accounts[accountIdx].Chats, Chat{Name: address, Address: address})
-		cmds = append(cmds, m.chats.SetItems(m.accounts[accountIdx].Chats))
+		cmds = append(cmds, m.chats.SetItems(chatItems(m.accounts[accountIdx].Chats)))
 	}
-	for i, item := range m.chats.Items() {
-		if chat, ok := item.(Chat); ok && chat.Address == address {
+	for i, item := range m.listChats() {
+		if chat := item; chat.Address == address {
 			m.chats.Select(i)
 			model, cmd := m.openCurrentChat()
 			*m = model.(Model)
@@ -592,10 +591,7 @@ func (m *Model) updateChatEverywhere(accountIdx int, address string, fn func(*Ch
 		return nil, false
 	}
 	if idx := m.chatIndexByAddress(accountIdx, address); idx >= 0 {
-		chat, ok := m.accounts[accountIdx].Chats[idx].(Chat)
-		if !ok {
-			return nil, false
-		}
+		chat := m.accounts[accountIdx].Chats[idx]
 		fn(&chat)
 		m.accounts[accountIdx].Chats[idx] = chat
 		if accountIdx == m.currentAccount {
@@ -640,7 +636,7 @@ func (m Model) handleRoomMsg(msg Msg) (Model, Cmd, bool) {
 		}
 		if msg.AccountIdx >= 0 && msg.AccountIdx < len(m.accounts) {
 			for _, item := range m.accounts[msg.AccountIdx].Chats {
-				if c, ok := item.(Chat); ok && c.PrivateRoom == msg.Room && c.Presence != presence[c.Address] {
+				if c := item; c.PrivateRoom == msg.Room && c.Presence != presence[c.Address] {
 					cmd, _ := m.updateChatEverywhere(msg.AccountIdx, c.Address, func(c *Chat) { c.Presence = presence[c.Address] })
 					cmds = append(cmds, cmd)
 				}

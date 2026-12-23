@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // TestCallBarShownAttachingMidCall: a TUI attaching while a call is up
@@ -14,7 +12,7 @@ func TestCallBarShownAttachingMidCall(t *testing.T) {
 	m := newTestModelWithSender(nil, nil)
 	m.width, m.termHeight = 80, 20
 	m.updateSizes()
-	acc := Account{Chats: []list.Item{Chat{Address: "bob@example.test"}}, Messages: map[int][]Message{}}
+	acc := Account{Chats: []Chat{Chat{Address: "bob@example.test"}}, Messages: map[int][]Message{}}
 	m = updated(t, m, AccountsSnapshotMsg{
 		Accounts:  []Account{acc},
 		CallState: &CallStateMsg{Peer: "bob@example.test", SID: "s1", State: "connected", StartedAt: time.Now().Add(-time.Minute)},

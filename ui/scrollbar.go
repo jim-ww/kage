@@ -32,9 +32,7 @@ func (m Model) scrollbarThumb(height int) (start, end int, ok bool) {
 	}
 	var before, after int
 	if chats := m.accounts[m.currentAccount].Chats; chatIdx < len(chats) {
-		if chat, isChat := chats[chatIdx].(Chat); isChat {
-			before, after = chat.HistoryBefore, chat.HistoryAfter
-		}
+		before, after = chats[chatIdx].HistoryBefore, chats[chatIdx].HistoryAfter
 	}
 	lines := len(m.viewportLines)
 	if before == 0 && after == 0 && lines <= height {
@@ -115,9 +113,7 @@ func (m Model) unloadedCounts() (before, after int) {
 		return 0, 0
 	}
 	if chats := m.accounts[m.currentAccount].Chats; chatIdx < len(chats) {
-		if chat, ok := chats[chatIdx].(Chat); ok {
-			return chat.HistoryBefore, chat.HistoryAfter
-		}
+		return chats[chatIdx].HistoryBefore, chats[chatIdx].HistoryAfter
 	}
 	return 0, 0
 }

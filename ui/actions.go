@@ -22,7 +22,7 @@ func (m *Model) switchAccount(index int) Cmd {
 	m.lastClickTime = time.Time{}
 	m.chats.Select(0)
 	m.selectedMsg = 0
-	cmd := m.chats.SetItems(m.accounts[index].Chats)
+	cmd := m.chats.SetItems(chatItems(m.accounts[index].Chats))
 	if msgs := m.currentMessages(); len(msgs) > 0 {
 		m.selectedMsg = len(msgs) - 1
 	}
@@ -133,13 +133,9 @@ var encryptionModes = []string{"omemo-v1", "omemo-v2", "gpg", "none"}
 // time.
 func (m *Model) actionOpenEncryptionMenu() Cmd {
 	idx := m.currentChatIndex()
-	items := m.chats.Items()
-	if idx < 0 || idx >= len(items) {
-		return m.showNotification("no chat selected")
-	}
-	chat, ok := items[idx].(Chat)
+	chat, ok := m.listChat(idx)
 	if !ok {
-		return nil
+		return m.showNotification("no chat selected")
 	}
 	modes := encryptionModes
 	switch {
@@ -175,13 +171,9 @@ func (m *Model) actionOpenEncryptionMenu() Cmd {
 // encryption to mode directly (the encryption picker's per-mode entries).
 func (m *Model) actionSetChatEncryption(mode string) Cmd {
 	idx := m.currentChatIndex()
-	items := m.chats.Items()
-	if idx < 0 || idx >= len(items) {
-		return m.showNotification("no chat selected")
-	}
-	chat, ok := items[idx].(Chat)
+	chat, ok := m.listChat(idx)
 	if !ok {
-		return nil
+		return m.showNotification("no chat selected")
 	}
 
 	if err := m.daemon.SetChatEncryption(m.currentAccount, chat.Address, mode); err != nil {

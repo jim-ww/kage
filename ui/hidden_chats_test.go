@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 type fakeChatHider struct {
@@ -20,7 +18,7 @@ func (f *fakeChatHider) SetChatFlag(accountJID, chatAddress string, _ ChatSettin
 
 func hiddenChatsModel(t *testing.T, hider *fakeChatHider, chats ...Chat) Model {
 	t.Helper()
-	items := make([]list.Item, 0, len(chats))
+	items := make([]Chat, 0, len(chats))
 	for _, c := range chats {
 		items = append(items, c)
 	}
@@ -35,10 +33,10 @@ func hiddenChatsModel(t *testing.T, hider *fakeChatHider, chats ...Chat) Model {
 	m := newTestModelWithSender(sender, nil)
 	m.accounts = []Account{{Name: "me@localhost", Chats: items, Messages: messages, HistoryMore: map[int]bool{}}}
 	m.currentAccount = 0
-	m.chats.SetItems(items)
+	m.chats.SetItems(chatItems(items))
 	m.stripHiddenChats(0)
 	if len(m.hiddenChats[0]) > 0 {
-		m.chats.SetItems(m.accounts[0].Chats)
+		m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	}
 	return m
 }
@@ -46,7 +44,7 @@ func hiddenChatsModel(t *testing.T, hider *fakeChatHider, chats ...Chat) Model {
 func chatAddresses(m Model) []string {
 	out := make([]string, 0, len(m.accounts[0].Chats))
 	for _, item := range m.accounts[0].Chats {
-		out = append(out, item.(Chat).Address)
+		out = append(out, item.Address)
 	}
 	return out
 }

@@ -3,8 +3,6 @@ package ui
 import (
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // TestAccountsSnapshotInstallsLateArrivingAccounts covers the startup path
@@ -24,8 +22,8 @@ func TestAccountsSnapshotInstallsLateArrivingAccounts(t *testing.T) {
 	next := updated(t, m, AccountsSnapshotMsg{
 		StartAccount: 1,
 		Accounts: []Account{
-			{Name: "first@x", Chats: []list.Item{}},
-			{Name: "second@x", Chats: []list.Item{older, newer}},
+			{Name: "first@x", Chats: []Chat{}},
+			{Name: "second@x", Chats: []Chat{older, newer}},
 		},
 	})
 
@@ -37,7 +35,7 @@ func TestAccountsSnapshotInstallsLateArrivingAccounts(t *testing.T) {
 	}
 	// Activity-sorted, like ui.New does - the daemon snapshot arrives in
 	// roster order, which is not what the list should show.
-	if got := next.accounts[1].Chats[0].(Chat).Address; got != "new@x" {
+	if got := next.accounts[1].Chats[0].Address; got != "new@x" {
 		t.Errorf("first chat = %q, want the most recently active", got)
 	}
 	// And the visible list must actually be showing them, not left empty.
@@ -55,7 +53,7 @@ func TestAccountsSnapshotStripsHiddenChats(t *testing.T) {
 	next := updated(t, m, AccountsSnapshotMsg{
 		Accounts: []Account{{
 			Name: "me@x",
-			Chats: []list.Item{
+			Chats: []Chat{
 				Chat{Name: "visible", Address: "visible@x"},
 				Chat{Name: "hidden", Address: "hidden@x", Hidden: true},
 			},
@@ -82,7 +80,7 @@ func TestAccountsSnapshotClampsStartAccount(t *testing.T) {
 
 	next := updated(t, m, AccountsSnapshotMsg{
 		StartAccount: 7,
-		Accounts:     []Account{{Name: "only@x", Chats: []list.Item{}}},
+		Accounts:     []Account{{Name: "only@x", Chats: []Chat{}}},
 	})
 	if next.currentAccount != 0 {
 		t.Errorf("currentAccount = %d, want it clamped to 0", next.currentAccount)

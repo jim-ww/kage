@@ -211,7 +211,7 @@ func (m Model) callPeerName() string {
 	}
 	if m.call.accountIdx == m.currentAccount {
 		if idx := m.chatIndexByAddress(m.call.accountIdx, m.call.peer); idx >= 0 {
-			if chat, ok := m.chats.Items()[idx].(Chat); ok && chat.Name != "" {
+			if chat, ok := m.listChat(idx); ok && chat.Name != "" {
 				return chat.Name
 			}
 		}

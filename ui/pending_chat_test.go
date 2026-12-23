@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // newSnapshotTestModel builds a model the way runTUI does: no accounts yet
@@ -20,7 +18,7 @@ func snapshotWithChat(chat Chat) AccountsSnapshotMsg {
 	return AccountsSnapshotMsg{
 		Accounts: []Account{{
 			Name:     "me@example.test",
-			Chats:    []list.Item{chat},
+			Chats:    []Chat{chat},
 			Messages: map[int][]Message{},
 		}},
 	}
@@ -175,7 +173,7 @@ func TestLandingHappensOnceAndDropsThePendingChat(t *testing.T) {
 	// carol shows up on a later reconnect.
 	next, cmd = m.Update(AccountLiveMsg{
 		Index:    0,
-		NewChats: []list.Item{Chat{Name: "carol", Address: "carol@example.test"}},
+		NewChats: []Chat{Chat{Name: "carol", Address: "carol@example.test"}},
 	})
 	m = next.(Model)
 	runCmd(cmd)

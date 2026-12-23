@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // TestTransferToastAboveComposeBox checks a running transfer's toast is
@@ -13,7 +11,7 @@ import (
 func TestTransferToastAboveComposeBox(t *testing.T) {
 	m := updated(t, newTestModel(nil), AccountsSnapshotMsg{Accounts: []Account{{
 		Name:  "me@example.com",
-		Chats: []list.Item{Chat{Address: "bob@example.com", Name: "Bob"}},
+		Chats: []Chat{Chat{Address: "bob@example.com", Name: "Bob"}},
 	}}})
 	m.termHeight = 24
 	m.inputHeightOverride = 4

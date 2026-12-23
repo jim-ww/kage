@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // TestHoverLongMessageStraddlingViewportEdge guards against a regression
@@ -22,7 +20,7 @@ func TestHoverLongMessageStraddlingViewportEdge(t *testing.T) {
 	m := newTestModelWithSender(&fakeSuccessSender{}, nil)
 	m.mouseEnabled = true
 
-	items := []list.Item{Chat{Name: "bob", Address: "bob@example.com"}}
+	items := []Chat{Chat{Name: "bob", Address: "bob@example.com"}}
 	msgs := []Message{
 		{ID: "0", Author: "bob", Content: "short one", SentAt: time.Now()},
 		{ID: "1", Author: "bob", Content: strings.Repeat("word ", 60), SentAt: time.Now()},
@@ -30,7 +28,7 @@ func TestHoverLongMessageStraddlingViewportEdge(t *testing.T) {
 	}
 	m.accounts = []Account{{Chats: items, Messages: map[int][]Message{0: msgs}}}
 	m.currentAccount = 0
-	m.chats.SetItems(items)
+	m.chats.SetItems(chatItems(items))
 	m.chats.Select(0)
 	m.selectedView = viewChat
 	m.width, m.termHeight = 80, 10

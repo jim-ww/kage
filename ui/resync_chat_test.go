@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 type fakeResyncer struct {
@@ -20,8 +18,8 @@ func TestResyncChatMenuItem(t *testing.T) {
 	d := &fakeResyncer{}
 	m := newTestModelWithSender(d, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
-	m.accounts = []Account{{Name: "me@example.test", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts = []Account{{Name: "me@example.test", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 
 	var run func(*Model) Cmd

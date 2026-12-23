@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 // TestIncomingMessageSkipsDuplicateOwnEcho guards the client-side half of the
@@ -23,13 +21,13 @@ func TestIncomingMessageSkipsDuplicateOwnEcho(t *testing.T) {
 	m := newTestModel(nil)
 	chat := Chat{Address: "bob@example.test"}
 	m.accounts = []Account{{
-		Chats: []list.Item{chat},
+		Chats: []Chat{chat},
 		Messages: map[int][]Message{
 			0: {{ID: "abc123", Author: "me", Content: "hello from instance A", IsMe: true}},
 		},
 	}}
 	m.currentAccount = 0
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = viewChat
 
@@ -52,9 +50,9 @@ func TestIncomingMessageSkipsDuplicateOwnEcho(t *testing.T) {
 func TestIncomingMessageFromOtherInstanceIsAppended(t *testing.T) {
 	m := newTestModel(nil)
 	chat := Chat{Address: "bob@example.test"}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	m.currentAccount = 0
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 	m.selectedView = viewChat
 

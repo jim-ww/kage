@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/bubbles/v2/list"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -52,7 +50,7 @@ func TestXMPPLinksInMessages(t *testing.T) {
 		m := setup()
 		room := Chat{Address: "room@conference.example.test", Room: true}
 		m.accounts[0].Chats = append(m.accounts[0].Chats, room)
-		m.chats.SetItems(m.accounts[0].Chats)
+		m.chats.SetItems(chatItems(m.accounts[0].Chats))
 		m.startOpen(join, false)
 		if m.modals.Find(joinRoomModalID) != nil {
 			t.Error("join form opened for a room already joined")
@@ -74,8 +72,8 @@ func TestXMPPLinksInMessages(t *testing.T) {
 	t.Run("message keeps a draft", func(t *testing.T) {
 		m := setup()
 		carol := Chat{Address: "carol@example.test", Draft: "mine"}
-		m.accounts[0].Chats = []list.Item{m.accounts[0].Chats[0], carol}
-		m.chats.SetItems(m.accounts[0].Chats)
+		m.accounts[0].Chats = []Chat{m.accounts[0].Chats[0], carol}
+		m.chats.SetItems(chatItems(m.accounts[0].Chats))
 		m.startOpen(message, false)
 		if got := m.composeValue(); got != "mine" {
 			t.Errorf("draft = %q, want the chat's own", got)

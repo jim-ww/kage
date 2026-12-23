@@ -168,10 +168,7 @@ func (m *Model) retime(accountIdx, chatIdx, i int, sentAt time.Time) {
 // noteNewest makes msg, now the newest loaded in a chat, its preview and
 // activity: its own time, never moving the activity back.
 func (m *Model) noteNewest(accountIdx, chatIdx int, msg Message) Cmd {
-	chat, ok := m.accounts[accountIdx].Chats[chatIdx].(Chat)
-	if !ok {
-		return nil
-	}
+	chat := m.accounts[accountIdx].Chats[chatIdx]
 	chat.LastMessage = MessagePreviewContent(msg)
 	if msg.SentAt.After(chat.LastActivity) {
 		chat.LastActivity = msg.SentAt
@@ -663,12 +660,10 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 			newMessages = mergeLiveTail(newMessages, m.accounts[msg.AccountIdx].Messages[chatIdx])
 		}
 		m.accounts[msg.AccountIdx].Messages[chatIdx] = newMessages
-		if chat, ok := m.accounts[msg.AccountIdx].Chats[chatIdx].(Chat); ok {
-			chat.HistoryBefore, chat.HistoryAfter = msg.Older, 0
-			if msg.HasNewer {
-				chat.HistoryAfter = max(0, msg.Total-msg.Older-len(msg.Messages))
-			}
-			m.accounts[msg.AccountIdx].Chats[chatIdx] = chat
+		chat := &m.accounts[msg.AccountIdx].Chats[chatIdx]
+		chat.HistoryBefore, chat.HistoryAfter = msg.Older, 0
+		if msg.HasNewer {
+			chat.HistoryAfter = max(0, msg.Total-msg.Older-len(msg.Messages))
 		}
 		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
 			// The selection stays on its message, by ID; else the last one.
@@ -1044,10 +1039,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		// clients editing the roster) updates the row in place instead of
 		// appending a second one for the same address.
 		if idx := m.chatIndexByAddress(msg.AccountIdx, msg.Chat.Address); idx >= 0 {
-			chat, ok := m.accounts[msg.AccountIdx].Chats[idx].(Chat)
-			if !ok {
-				return m, nil, true
-			}
+			chat := m.accounts[msg.AccountIdx].Chats[idx]
 			renamed := msg.Chat.Name != "" && chat.Name != msg.Chat.Name
 			resubscribed := chat.Subscription != msg.Chat.Subscription || chat.SubscriptionPending != msg.Chat.SubscriptionPending ||
 				chat.SubscriptionRequest != msg.Chat.SubscriptionRequest
@@ -1069,7 +1061,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 			m.accounts[msg.AccountIdx].Chats[idx] = chat
 			var cmd Cmd
 			if msg.AccountIdx == m.currentAccount {
-				cmd = m.chats.SetItems(m.accounts[msg.AccountIdx].Chats)
+				cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
 			}
 			return m, cmd, true
 		}
@@ -1096,7 +1088,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		}
 		var cmd Cmd
 		if msg.AccountIdx == m.currentAccount {
-			cmd = m.chats.SetItems(m.accounts[msg.AccountIdx].Chats)
+			cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
 		}
 		return m, cmd, true
 
@@ -1129,7 +1121,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 			chat := Chat{Name: msg.Address, Address: msg.Address}
 			m.accounts[msg.AccountIdx].Chats = append(m.accounts[msg.AccountIdx].Chats, chat)
 			if msg.AccountIdx == m.currentAccount {
-				cmd = m.chats.SetItems(m.accounts[msg.AccountIdx].Chats)
+				cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
 			}
 		}
 		m.refreshContacts()
@@ -1141,7 +1133,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		}
 		var cmd Cmd
 		if idx := m.chatIndexByAddress(msg.AccountIdx, msg.Address); m.removeChatAt(msg.AccountIdx, idx) && msg.AccountIdx == m.currentAccount {
-			cmd = m.chats.SetItems(m.accounts[msg.AccountIdx].Chats)
+			cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
 		}
 		m.refreshContacts()
 		return m, Batch(cmd, m.showNotification("contact removed: "+msg.Address)), true
@@ -1511,10 +1503,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		if chatIdx < 0 {
 			return m, nil, true
 		}
-		chat, ok := m.accounts[msg.AccountIdx].Chats[chatIdx].(Chat)
-		if !ok {
-			return m, nil, true
-		}
+		chat := m.accounts[msg.AccountIdx].Chats[chatIdx]
 		chat = chat.withResourceName(msg.Resource, msg.Name)
 		m.accounts[msg.AccountIdx].Chats[chatIdx] = chat
 		if msg.AccountIdx == m.currentAccount {
@@ -1546,10 +1535,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		if chatIdx < 0 {
 			return m, nil, true
 		}
-		chat, ok := m.accounts[msg.AccountIdx].Chats[chatIdx].(Chat)
-		if !ok {
-			return m, nil, true
-		}
+		chat := m.accounts[msg.AccountIdx].Chats[chatIdx]
 		chat.Resources = WithResource(chat.Resources, msg.Resource, msg.Presence)
 		if msg.Resource == "" {
 			// No resource part to track individually - this stanza is the

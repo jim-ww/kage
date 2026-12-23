@@ -9,13 +9,13 @@ import (
 func TestChatListPreviewUpdatesOnUpdate(t *testing.T) {
 	m := newTestModelWithSender(&fakeSuccessSender{}, nil)
 	chat := Chat{Address: "bob@example.test"}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	m.currentAccount = 0
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 
 	next, _ := m.Update(IncomingMessageMsg{AccountIdx: 0, From: "bob@example.test", Message: Message{ID: "m1", Content: "hello"}})
 	m = next.(Model)
-	got := m.accounts[0].Chats[0].(Chat).LastMessage
+	got := m.accounts[0].Chats[0].LastMessage
 	if got != "hello" {
 		t.Fatalf("after incoming: LastMessage = %q, want %q", got, "hello")
 	}
@@ -66,7 +66,7 @@ func TestPreviewOfRetractedMessageHidesContent(t *testing.T) {
 func TestChatListPreviewUpdatesOnLocalSendAndDelete(t *testing.T) {
 	m := newTestModelWithSender(&fakeSuccessSender{}, nil)
 	chat := Chat{Address: "bob@example.test"}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}

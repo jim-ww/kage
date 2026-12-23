@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-
-	"charm.land/bubbles/v2/list"
 )
 
 func TestSubscriptionLabel(t *testing.T) {
@@ -32,12 +30,12 @@ func TestSubscriptionLabel(t *testing.T) {
 func TestChatAddedUpdatesSubscription(t *testing.T) {
 	m := newTestModelWithSender(&fakeSuccessSender{}, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test", Subscription: "none", SubscriptionPending: true}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 
 	next, _ := m.Update(ChatAddedMsg{Chat: Chat{Name: "Bob", Address: "bob@example.test", Subscription: "both"}})
 	m = next.(Model)
-	got := m.accounts[0].Chats[0].(Chat)
+	got := m.accounts[0].Chats[0]
 	if got.Subscription != "both" || got.SubscriptionPending || len(m.accounts[0].Chats) != 1 {
 		t.Fatalf("after approval: %+v (%d chats)", got, len(m.accounts[0].Chats))
 	}
@@ -58,8 +56,8 @@ func TestChatAddedUpdatesSubscription(t *testing.T) {
 func TestSubscriptionRequestAnsweredFromChatMenu(t *testing.T) {
 	m := newTestModelWithSender(&fakeSuccessSender{}, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test", SubscriptionRequest: true}
-	m.accounts = []Account{{Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
-	m.chats.SetItems(m.accounts[0].Chats)
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 
 	if got := subscriptionLabel(chat); got != subscriptionRequestLabel {
 		t.Errorf("label %q", got)
@@ -78,7 +76,7 @@ func TestSubscriptionRequestAnsweredFromChatMenu(t *testing.T) {
 
 	next, _ := m.Update(ChatAddedMsg{Chat: Chat{Name: "Bob", Address: "bob@example.test"}})
 	m = next.(Model)
-	if m.accounts[0].Chats[0].(Chat).SubscriptionRequest {
+	if m.accounts[0].Chats[0].SubscriptionRequest {
 		t.Error("an answered request still shown")
 	}
 }

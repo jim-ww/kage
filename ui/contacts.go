@@ -150,7 +150,7 @@ func (m *Model) refreshContacts() {
 func (m Model) contactsOf(accountIdx int) []Chat {
 	var out []Chat
 	for _, item := range m.accounts[accountIdx].Chats {
-		if c, ok := item.(Chat); ok && c.Address != "" {
+		if c := item; c.Address != "" {
 			out = append(out, c)
 		}
 	}

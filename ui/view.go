@@ -408,11 +408,7 @@ func (m Model) renderDeviceHoverPopup() (popup string, x, y int, ok bool) {
 	if !isChatZone {
 		return "", 0, 0, false
 	}
-	items := m.chats.Items()
-	if idx < 0 || idx >= len(items) {
-		return "", 0, 0, false
-	}
-	chat, isChat := items[idx].(Chat)
+	chat, isChat := m.listChat(idx)
 	if !isChat {
 		return "", 0, 0, false
 	}

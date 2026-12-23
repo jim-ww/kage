@@ -63,11 +63,7 @@ func (d *daemonServer) listAccounts() []ui.Account {
 			// presence from the live session's roster cache, kept up to
 			// date by listen()'s PresenceEvent handling.
 			if live := sessions[i].roster.Load(); live != nil {
-				for ci, item := range uiAcct.Chats {
-					chat, ok := item.(ui.Chat)
-					if !ok {
-						continue
-					}
+				for ci, chat := range uiAcct.Chats {
 					if e, ok := (*live)[chat.Address]; ok {
 						// Resources too: the TUI recomputes Presence from
 						// them on each presence stanza, and without them
@@ -81,19 +77,15 @@ func (d *daemonServer) listAccounts() []ui.Account {
 				}
 			}
 			// Live-only too: fetched from the server on connect.
-			for ci, item := range uiAcct.Chats {
-				if chat, ok := item.(ui.Chat); ok && !chat.Room && chat.PrivateRoom == "" {
+			for ci, chat := range uiAcct.Chats {
+				if !chat.Room && chat.PrivateRoom == "" {
 					chat.Blocked = sessions[i].blocked.has(chat.Address)
 					chat.BlockedDomain = sessions[i].blocked.hasDomainOf(chat.Address)
 					uiAcct.Chats[ci] = chat
 				}
 			}
 			// Who's in a room, and whether we are, is the live session's.
-			for ci, item := range uiAcct.Chats {
-				chat, ok := item.(ui.Chat)
-				if !ok {
-					continue
-				}
+			for ci, chat := range uiAcct.Chats {
 				if st, ok := sessions[i].room(chat.Address); ok && chat.Room {
 					applyRoomState(&chat, st)
 					chat.EncryptionMode = sessions[i].roomEncryptionMode(ctx, chat.Address)

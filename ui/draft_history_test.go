@@ -93,7 +93,7 @@ func TestComposeUndoHistoryClearedOnSend(t *testing.T) {
 	chat := Chat{Address: "bob@localhost"}
 	m := newTestModelWithSender(newFakeDraftSaver(), &fakeAccountAdder{})
 	m.selectedView = viewChat
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
@@ -121,7 +121,7 @@ func TestDraftSavedOnChatSwitch(t *testing.T) {
 	m := newTestModelWithSender(saver, &fakeAccountAdder{})
 	chatA := Chat{Address: "alice@localhost"}
 	chatB := Chat{Address: "bob@localhost", Draft: "already typed for bob"}
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chatA, chatB}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chatA, chatB}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chatA, chatB}); cmd != nil {
 		runCmd(cmd)
 	}
@@ -148,7 +148,7 @@ func TestDraftSavedOnChatSwitch(t *testing.T) {
 	if got, want := m.input.Value(), "already typed for bob"; got != want {
 		t.Fatalf("input after switching to bob = %q, want %q", got, want)
 	}
-	if chat, ok := m.accounts[0].Chats[0].(Chat); !ok || chat.Draft != "hi alice" {
+	if chat, ok := m.accounts[0].Chats[0], true; !ok || chat.Draft != "hi alice" {
 		t.Fatalf("in-memory Chat.Draft for alice = %q, want %q", chat.Draft, "hi alice")
 	}
 
@@ -168,7 +168,7 @@ func TestDraftClearedOnSend(t *testing.T) {
 	saver := newFakeDraftSaver()
 	m := newTestModelWithSender(saver, &fakeAccountAdder{})
 	chat := Chat{Address: "bob@localhost", Draft: "leftover"}
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		runCmd(cmd)
 	}
@@ -198,7 +198,7 @@ func TestDraftClearedOnSend(t *testing.T) {
 	if got, ok := saver.saved["bob@localhost"]; !ok || got != "" {
 		t.Fatalf("saved draft for bob after send = (%q, %v), want (\"\", true)", got, ok)
 	}
-	if chat, ok := m.accounts[0].Chats[0].(Chat); !ok || chat.Draft != "" {
+	if chat, ok := m.accounts[0].Chats[0], true; !ok || chat.Draft != "" {
 		t.Fatalf("in-memory Chat.Draft after send = %q, want empty", chat.Draft)
 	}
 }
@@ -210,7 +210,7 @@ func TestDraftDebounceSaveWhileTyping(t *testing.T) {
 	saver := newFakeDraftSaver()
 	m := newTestModelWithSender(saver, &fakeAccountAdder{})
 	chat := Chat{Address: "bob@localhost"}
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		runCmd(cmd)
 	}
@@ -249,7 +249,7 @@ func TestFlushDraftOnExit(t *testing.T) {
 	saver := newFakeDraftSaver()
 	m := newTestModelWithSender(saver, &fakeAccountAdder{})
 	chat := Chat{Address: "bob@localhost"}
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		runCmd(cmd)
 	}
@@ -277,7 +277,7 @@ func TestFlushDraftNoopWhenUnchanged(t *testing.T) {
 	saver := newFakeDraftSaver()
 	m := newTestModelWithSender(saver, &fakeAccountAdder{})
 	chat := Chat{Address: "bob@localhost", Draft: "already saved"}
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		runCmd(cmd)
 	}
@@ -298,7 +298,7 @@ func newDraftSyncModel(t *testing.T, draft string) Model {
 	t.Helper()
 	m := newTestModelWithSender(newFakeDraftSaver(), &fakeAccountAdder{})
 	chat := Chat{Address: "bob@localhost", Draft: draft}
-	m.accounts = []Account{{Name: "me", Chats: []list.Item{chat}, Messages: map[int][]Message{}}}
+	m.accounts = []Account{{Name: "me", Chats: []Chat{chat}, Messages: map[int][]Message{}}}
 	if cmd := m.chats.SetItems([]list.Item{chat}); cmd != nil {
 		runCmd(cmd)
 	}
