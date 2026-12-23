@@ -2,7 +2,9 @@ package ui
 
 import (
 	"image"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -69,11 +71,15 @@ func sixelThumbEdge() int {
 	return max(cols*cw, rows*ch)
 }
 
-// imageMark is a preview a marker stands for.
+// imageMark is a picture a marker stands for.
 type imageMark struct {
 	src        image.Image
 	key        string
 	cols, rows int
+	// base is key before its version: each new src gets a new key, so
+	// it's never drawn from the old one's encoding.
+	base string
+	ver  int
 }
 
 var (
@@ -92,12 +98,86 @@ func imageMarker(key string, src image.Image, cols, rows int) string {
 	if !ok {
 		id = len(imageMarks)
 		imageMarkIDs[k] = id
-		imageMarks = append(imageMarks, imageMark{src: src, key: key + "#" + strconv.Itoa(cols) + "x" + strconv.Itoa(rows), cols: cols, rows: rows})
-	} else if imageMarks[id].src != src {
-		// Decoded again (a better copy, or after the cache was cleared).
-		imageMarks[id].src = src
+		base := key + "#" + strconv.Itoa(cols) + "x" + strconv.Itoa(rows)
+		imageMarks = append(imageMarks, imageMark{src: src, key: base, base: base, cols: cols, rows: rows})
+	} else if mk := &imageMarks[id]; mk.src != src {
+		// Another picture in the same place (the avatar panel showing
+		// someone else), or decoded again.
+		mk.src = src
+		mk.ver++
+		mk.key = mk.base + "/" + strconv.Itoa(mk.ver)
 	}
 	return ansi.ImageMarker(id)
+}
+
+// The avatar panel in pixels: the picture decoded again from the
+// avatar's file at full size (avatars are kept at avatarStoredSize, a
+// blur at the panel's size in pixels), through the media preview queue.
+// Until it's decoded, the kept copy is drawn. An avatar that's playing
+// stays half-blocks: every frame would be a new picture to encode.
+
+// avatarThumbPrefix marks an avatar file's path in the media preview
+// queue: decoded as an image whatever its name.
+const avatarThumbPrefix = "avatar\x00"
+
+// avatarThumbsKept bounds the avatars kept decoded at full size: the
+// panel shows one, and moving through the list comes back to a few.
+const avatarThumbsKept = 4
+
+var avatarThumbOrder []string
+
+// panelAvatarSource is the picture of address's avatar to draw in pixels
+// in the panel; false when it's drawn in half-blocks only.
+func panelAvatarSource(address string) (image.Image, bool) {
+	if !sixelOn.Load() {
+		return nil, false
+	}
+	key := strings.ToLower(address)
+	avatarMu.RLock()
+	img, path, anim := avatarPictures[key], avatarFiles[key], avatarAnims[key] != nil
+	avatarMu.RUnlock()
+	if img == nil || anim && avatarsAnimated.Load() {
+		return nil, false
+	}
+	if path != "" {
+		mediaThumbMu.Lock()
+		t, ok := mediaThumbs[avatarThumbPrefix+path]
+		mediaThumbMu.Unlock()
+		if ok && !t.failed && t.img != nil {
+			return t.img, true
+		}
+	}
+	return img, true
+}
+
+// requestPanelAvatar queues address's avatar file for decoding at full
+// size, if it's drawn in pixels and isn't decoded yet; past
+// avatarThumbsKept, the longest unused is dropped.
+func requestPanelAvatar(address string) {
+	if !sixelOn.Load() {
+		return
+	}
+	avatarMu.RLock()
+	path := avatarFiles[strings.ToLower(address)]
+	avatarMu.RUnlock()
+	if path == "" {
+		return
+	}
+	k := avatarThumbPrefix + path
+	if i := slices.Index(avatarThumbOrder, k); i >= 0 {
+		avatarThumbOrder = append(slices.Delete(avatarThumbOrder, i, i+1), k)
+	} else {
+		avatarThumbOrder = append(avatarThumbOrder, k)
+	}
+	if len(avatarThumbOrder) > avatarThumbsKept {
+		mediaThumbMu.Lock()
+		for _, old := range avatarThumbOrder[:len(avatarThumbOrder)-avatarThumbsKept] {
+			delete(mediaThumbs, old)
+		}
+		mediaThumbMu.Unlock()
+		avatarThumbOrder = slices.Clone(avatarThumbOrder[len(avatarThumbOrder)-avatarThumbsKept:])
+	}
+	lookupMediaThumb(k)
 }
 
 func lookupImageMark(id int) (imageMark, bool) {

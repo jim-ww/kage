@@ -182,7 +182,15 @@ func (m Model) drawFrameModals(g *draw.Grid) *draw.Grid {
 		m.drawCallBar(screen.Sub(draw.Rect{Y: footerY - footerMarginTop - callBarHeight, W: m.width, H: callBarHeight}))
 	}
 	if panel, px, py, ok := m.avatarPanelOverlay(sidebarBody); ok {
-		blitAt(screen, panel, px, py, m.sidebarContentWidth())
+		r := screen.Sub(draw.Rect{X: px, Y: py, W: m.sidebarContentWidth(), H: strings.Count(panel, "\n") + 1})
+		if f := m.lastFrame; f != nil && sixelOn.Load() {
+			area := r.Bounds()
+			draw.BlitMarked(r, panel, func(x, y, id int) {
+				f.spots = append(f.spots, imageSpot{x: area.X + x, y: area.Y + y, id: id, area: area})
+			})
+		} else {
+			draw.Blit(r, panel)
+		}
 	}
 	var toastLines []string
 	if transferLines := m.renderTransferLines(); len(transferLines) > 0 {

@@ -2,8 +2,12 @@ package ui
 
 import (
 	"image"
+	"image/png"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/runtime"
@@ -171,5 +175,91 @@ func TestPreviewSizeCellShape(t *testing.T) {
 	setSixelPreviews(true, 12, 26)
 	if c, r := previewSize(300, 200, 40, 10); c != 32 || r != 10 {
 		t.Errorf("12x26 cells: %dx%d, want 32x10", c, r)
+	}
+}
+
+// avatarFile writes img as a PNG for jid's avatar and loads it, as the
+// daemon's cached file is.
+func avatarFile(t testing.TB, jid string, img image.Image) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), jid+".png")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, img); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	if err := LoadAvatarFile(jid, path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// startSixelAvatar is a chat with Bob, whose avatar is a 256-pixel file.
+func startSixelAvatar(t *testing.T, on bool) *driver {
+	t.Helper()
+	t.Cleanup(func() { setSixelPreviews(false, 0, 0); setAvatarsAnimated(false) })
+	w := with(chatWorld, func(w *goldenWorld) {
+		w.before = func(t testing.TB) { avatarFile(t, "bob@example.test", goldenImage(256, 256)) }
+		w.display.SixelPreviews = on
+		w.display.SixelCellWidth, w.display.SixelCellHeight = 10, 20
+	})
+	d := w().start(t, 100, 40)
+	// What Update asked for, decoded.
+	d.key("ctrl+l")
+	d.settleRender()
+	return d
+}
+
+func TestSixelAvatarPanel(t *testing.T) {
+	d := startSixelAvatar(t, true)
+	imgs := frameImagesOf(d)
+	if len(imgs) != 1 {
+		t.Fatalf("%d pictures, want the avatar panel's", len(imgs))
+	}
+	img := imgs[0]
+	if img.X+img.Cols > d.m.sidebarWidth() {
+		t.Errorf("avatar picture at %+v, outside the sidebar (%d wide)", img, d.m.sidebarWidth())
+	}
+	// Decoded again from its file, not the kept 64 pixels.
+	if b := img.Src.Bounds(); b.Dx() <= avatarStoredSize {
+		t.Errorf("drawn from a %v picture, not the file at full size", b)
+	}
+}
+
+func TestSixelAvatarPanelOff(t *testing.T) {
+	d := startSixelAvatar(t, false)
+	if imgs := frameImagesOf(d); len(imgs) != 0 {
+		t.Errorf("sixel off drew %d pictures", len(imgs))
+	}
+}
+
+// TestSixelAvatarPanelOtherContact: the panel showing someone else draws
+// another picture, under another key.
+func TestSixelAvatarPanelOtherContact(t *testing.T) {
+	d := startSixelAvatar(t, true)
+	first := frameImagesOf(d)
+	if len(first) != 1 {
+		t.Fatal("no avatar picture")
+	}
+	SetAvatarImage("bob@example.test", goldenImage(64, 32))
+	d.key("ctrl+l")
+	d.settleRender()
+	after := frameImagesOf(d)
+	if len(after) != 1 || after[0].Key == first[0].Key || after[0].Src == first[0].Src {
+		t.Errorf("new avatar drawn as %+v, was %+v", after, first)
+	}
+}
+
+// TestSixelAvatarPanelAnimated: a playing animated avatar stays
+// half-blocks.
+func TestSixelAvatarPanelAnimated(t *testing.T) {
+	d := startSixelAvatar(t, true)
+	setAvatarFrames("bob@example.test", []image.Image{goldenImage(64, 64), goldenImage(32, 32)}, []time.Duration{time.Second, time.Second})
+	setAvatarsAnimated(true)
+	d.key("ctrl+l")
+	if imgs := frameImagesOf(d); len(imgs) != 0 {
+		t.Errorf("animated avatar drawn in pixels: %+v", imgs)
 	}
 }

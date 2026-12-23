@@ -715,7 +715,7 @@ Caps a preview's height in rows. Drawn with characters, that's also its resoluti
 
 boolean · default `false`
 
-Draws previews with characters even in a terminal that shows sixel graphics.
+Draws previews and the avatar panel with characters even in a terminal that shows sixel graphics.
 
 ### `preview_names_shown`
 

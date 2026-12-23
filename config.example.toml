@@ -147,8 +147,8 @@ password_cmd = "pass show xmpp/user"
 # it at full resolution.
 # preview_height = 10
 
-# Draws previews with characters even in a terminal that shows sixel
-# graphics.
+# Draws previews and the avatar panel with characters even in a terminal
+# that shows sixel graphics.
 # previews_sixel_disabled = false
 
 # Keeps a previewed attachment's name line above its picture. Off by

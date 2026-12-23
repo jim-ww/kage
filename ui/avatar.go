@@ -38,6 +38,9 @@ func avatarsEnabled() bool { return avatarsOn.Load() }
 var (
 	avatarMu       sync.RWMutex
 	avatarPictures = map[string]image.Image{}
+	// avatarFiles is the file each avatar was loaded from, which the
+	// avatar panel decodes again at full size to draw it in pixels.
+	avatarFiles = map[string]string{}
 	// avatarGen is bumped whenever any of the above changes, so the render
 	// cache below can be invalidated without comparing images.
 	avatarGen uint64
@@ -67,6 +70,7 @@ func SetAvatarImage(jid string, img image.Image) {
 	defer avatarMu.Unlock()
 	avatarPictures[key] = scaled
 	delete(avatarAnims, key)
+	delete(avatarFiles, key)
 	avatarGen++
 }
 
@@ -76,6 +80,7 @@ func ClearAvatarImages() {
 	defer avatarMu.Unlock()
 	avatarPictures = map[string]image.Image{}
 	avatarAnims = map[string]*avatarAnim{}
+	avatarFiles = map[string]string{}
 	avatarGen++
 	avatarBlockCache = avatarBlockKey{}
 }
@@ -447,9 +452,12 @@ func LoadAvatarFile(jid, path string) error {
 	}
 	if frames != nil {
 		setAvatarFrames(jid, frames, delays)
-		return nil
+	} else {
+		SetAvatarImage(jid, img)
 	}
-	SetAvatarImage(jid, img)
+	avatarMu.Lock()
+	avatarFiles[strings.ToLower(jid)] = path
+	avatarMu.Unlock()
 	return nil
 }
 
@@ -462,5 +470,6 @@ func RemoveAvatarImage(jid string) {
 	defer avatarMu.Unlock()
 	delete(avatarPictures, key)
 	delete(avatarAnims, key)
+	delete(avatarFiles, key)
 	avatarGen++
 }

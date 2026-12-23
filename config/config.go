@@ -143,8 +143,8 @@ type MediaConfig struct {
 	// characters, that's also its resolution (two pixels per row); a
 	// terminal showing sixel graphics draws it at full resolution.
 	MediaPreviewHeight int `toml:"preview_height,omitempty"`
-	// MediaPreviewsSixelDisabled draws previews with characters even in a
-	// terminal that shows sixel graphics.
+	// MediaPreviewsSixelDisabled draws previews and the avatar panel with
+	// characters even in a terminal that shows sixel graphics.
 	MediaPreviewsSixelDisabled bool `toml:"previews_sixel_disabled,omitempty"`
 	// MediaPreviewNamesShown keeps a previewed attachment's name line
 	// above its picture. Off by default: the picture is the attachment,

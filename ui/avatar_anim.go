@@ -117,6 +117,7 @@ func setAvatarFrames(jid string, frames []image.Image, delays []time.Duration) {
 	defer avatarMu.Unlock()
 	avatarPictures[key] = frames[0]
 	avatarAnims[key] = a
+	delete(avatarFiles, key)
 	avatarGen++
 }
 

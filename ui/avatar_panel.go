@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image"
 	"strings"
 	"sync"
 
@@ -118,12 +119,19 @@ func (m Model) renderAvatarPanel(width, freeRows int) string {
 		return ""
 	}
 
+	// Drawn in pixels too (see panelAvatarSource): its marker first.
+	src, pixels := panelAvatarSource(chat.Address)
 	key := avatarPanelCacheKey{
 		width: width, cols: cols, rows: rows,
 		address: chat.Address, name: chat.Name,
 		gen: avatarGeneration(),
+		src: src,
 	}
 	if cached, ok := avatarPanelCache.get(key); ok {
+		if pixels {
+			// The one mark may stand for another avatar by now.
+			imageMarker("avatar-panel", src, cols, rows)
+		}
 		return cached
 	}
 
@@ -131,6 +139,9 @@ func (m Model) renderAvatarPanel(width, freeRows int) string {
 	for i, line := range strings.Split(mustRenderAvatarPicture(chat.Address, cols, rows), "\n") {
 		if i > 0 {
 			sb.WriteByte('\n')
+		} else if pixels {
+			// One mark for whoever the panel shows: one picture kept.
+			line = imageMarker("avatar-panel", src, cols, rows) + line
 		}
 		writeCentered(&sb, line, cols, width)
 	}
@@ -217,6 +228,8 @@ type avatarPanelCacheKey struct {
 	width, cols, rows int
 	address, name     string
 	gen               uint64
+	// src is the picture drawn in pixels, nil for none.
+	src image.Image
 }
 
 // avatarPanelCache memoizes the centered panel, not just the picture

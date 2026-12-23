@@ -177,18 +177,21 @@ func decodeMediaThumbCmd(path string) Cmd {
 		defer func() { <-mediaDecodeSlots }()
 		var thumb mediaThumb
 		var err error
-		switch previewKind(path) {
-		case mediaImage:
+		avatarFile, isAvatar := strings.CutPrefix(path, avatarThumbPrefix)
+		switch kind := previewKind(path); {
+		case isAvatar:
+			thumb, err = decodeMediaThumb(avatarFile)
+		case kind == mediaImage:
 			// ffmpeg takes what the standard library refuses: a photo
 			// past the pixel cap, or a JPEG it can't parse.
 			if thumb, err = decodeMediaThumb(path); err != nil {
 				thumb, err = ffmpegThumb(path, false)
 			}
-		case mediaFFmpeg:
+		case kind == mediaFFmpeg:
 			thumb, err = ffmpegThumb(path, false)
-		case mediaSVG:
+		case kind == mediaSVG:
 			thumb, err = svgThumb(path)
-		case mediaVideo:
+		case kind == mediaVideo:
 			thumb, err = ffmpegThumb(path, true)
 		default:
 			err = fmt.Errorf("no preview for %s", filepath.Ext(path))
