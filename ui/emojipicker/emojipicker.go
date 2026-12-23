@@ -10,15 +10,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"charm.land/bubbles/v2/textinput"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/enescakir/emoji"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/textinput"
 	"github.com/sahilm/fuzzy"
 
 	"github.com/jim-ww/kage/ui/zone"
@@ -248,7 +247,7 @@ func (m *Model) Update(msg runtime.Msg) runtime.Cmd {
 
 	oldQuery := m.query.Value()
 	var cmd runtime.Cmd
-	m.query, cmd = m.query.Update(event.ToTea(msg))
+	m.query, cmd = m.query.Update(msg)
 	if m.query.Value() != oldQuery {
 		m.cursor = 0
 		m.refresh()

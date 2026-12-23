@@ -8,8 +8,8 @@ import (
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/runtime"
 
-	"charm.land/bubbles/v2/textinput"
 	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/textinput"
 
 	"github.com/jim-ww/kage/ui/zone"
 )

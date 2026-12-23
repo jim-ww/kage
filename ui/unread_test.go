@@ -35,7 +35,7 @@ func isTimerCmd(cmd Cmd) bool {
 		return false
 	}
 	name := runtime.FuncForPC(reflect.ValueOf(cmd).Pointer()).Name()
-	return strings.Contains(name, "bubbletea/v2.Tick.func1") || strings.Contains(name, "cursor.(*Model).Blink.func1")
+	return strings.Contains(name, "bubbletea/v2.Tick.func1") || strings.Contains(name, "cursor.(*Model).Blink.func1") || strings.Contains(name, "cursor.(*Model).BlinkCmd.func1")
 }
 
 // nonIdleCmd runs cmd, unwrapping any BatchMsg, and returns the first

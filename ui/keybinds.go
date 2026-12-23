@@ -7,9 +7,9 @@ import (
 
 	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/textarea"
-	"charm.land/bubbles/v2/textinput"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/textinput"
 )
 
 // KeyMap holds all configurable key bindings.

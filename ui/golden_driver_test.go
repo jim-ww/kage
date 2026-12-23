@@ -87,9 +87,22 @@ var timerCmds = []string{
 	"charm.land/bubbletea/v2.Every.",
 }
 
-// blinkCmd is the cursor blink's timer, never fired: a frame shows the
+// blinkCmds are the cursor blink's timers, never fired: a frame shows the
 // cursor as it is right after the last key.
-const blinkCmd = "charm.land/bubbles/v2/cursor.(*Model).Blink."
+var blinkCmds = []string{
+	"charm.land/bubbles/v2/cursor.(*Model).Blink.",
+	"github.com/jim-ww/kage/ui/cursor.(*Model).BlinkCmd.",
+}
+
+func isBlinkCommand(c Cmd) bool {
+	name := cmdName(c)
+	for _, p := range blinkCmds {
+		if strings.HasPrefix(name, p) {
+			return true
+		}
+	}
+	return false
+}
 
 func cmdName(c Cmd) string { return runtime.FuncForPC(reflect.ValueOf(c).Pointer()).Name() }
 
@@ -108,7 +121,7 @@ func (d *driver) run(c Cmd) {
 	if c == nil {
 		return
 	}
-	if strings.HasPrefix(cmdName(c), blinkCmd) {
+	if isBlinkCommand(c) {
 		return
 	}
 	if isTimerCommand(c) {

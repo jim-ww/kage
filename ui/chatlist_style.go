@@ -7,9 +7,10 @@ import (
 
 	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/textarea"
-	"charm.land/bubbles/v2/textinput"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/draw"
+	"github.com/jim-ww/kage/ui/textinput"
 
 	"github.com/jim-ww/kage/ui/cells"
 	"github.com/jim-ww/kage/ui/datepicker"
@@ -204,14 +205,15 @@ func applyChatListStyles(l *list.Model, colors uiColors) {
 }
 
 func applyTextInputStyles(ti *textinput.Model, colors uiColors) {
+	c := draw.FromColor
 	tiStyles := ti.Styles()
-	tiStyles.Focused.Prompt = tiStyles.Focused.Prompt.Foreground(colors.accentCyan)
-	tiStyles.Focused.Text = tiStyles.Focused.Text.Foreground(colors.themFg)
-	tiStyles.Focused.Placeholder = tiStyles.Focused.Placeholder.Foreground(colors.time)
-	tiStyles.Blurred.Prompt = tiStyles.Blurred.Prompt.Foreground(colors.borderD)
-	tiStyles.Blurred.Text = tiStyles.Blurred.Text.Foreground(colors.textMuted)
-	tiStyles.Blurred.Placeholder = tiStyles.Blurred.Placeholder.Foreground(colors.time)
-	tiStyles.Cursor.Color = colors.accentCyan
+	tiStyles.Focused.Prompt = tiStyles.Focused.Prompt.Foreground(c(colors.accentCyan))
+	tiStyles.Focused.Text = tiStyles.Focused.Text.Foreground(c(colors.themFg))
+	tiStyles.Focused.Placeholder = tiStyles.Focused.Placeholder.Foreground(c(colors.time))
+	tiStyles.Blurred.Prompt = tiStyles.Blurred.Prompt.Foreground(c(colors.borderD))
+	tiStyles.Blurred.Text = tiStyles.Blurred.Text.Foreground(c(colors.textMuted))
+	tiStyles.Blurred.Placeholder = tiStyles.Blurred.Placeholder.Foreground(c(colors.time))
+	tiStyles.CursorColor = c(colors.accentCyan)
 	ti.SetStyles(tiStyles)
 }
 

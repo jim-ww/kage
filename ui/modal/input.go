@@ -1,10 +1,9 @@
 package modal
 
 import (
-	"charm.land/bubbles/v2/textinput"
-	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/runtime"
+	"github.com/jim-ww/kage/ui/textinput"
 )
 
 var enterKey = keyname.Key{Code: keyname.KeyEnter}
@@ -32,7 +31,7 @@ func (in *Input) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 		return nil, Submit(in.Model.Value())
 	}
 	var cmd runtime.Cmd
-	in.Model, cmd = in.Model.Update(event.ToTea(msg))
+	in.Model, cmd = in.Model.Update(msg)
 	return cmd, Continue
 }
 
@@ -44,7 +43,7 @@ func (in *Input) Value() string { return in.Model.Value() }
 // UpdateField takes msg as a Form field: enter is the form's.
 func (in *Input) UpdateField(msg runtime.Msg) runtime.Cmd {
 	var cmd runtime.Cmd
-	in.Model, cmd = in.Model.Update(event.ToTea(msg))
+	in.Model, cmd = in.Model.Update(msg)
 	return cmd
 }
 

@@ -1,8 +1,8 @@
 package ui
 
 import (
-	"charm.land/bubbles/v2/textinput"
 	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/textinput"
 
 	"github.com/jim-ww/kage/ui/modal"
 	"github.com/jim-ww/kage/ui/zone"
