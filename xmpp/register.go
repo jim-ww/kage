@@ -129,25 +129,11 @@ func registerSubmission(info registerInfo, username, password string) (xml.Token
 	}
 	given := map[string]string{"username": username, "password": password}
 	if info.Form != nil {
-		var fields []xml.TokenReader
-		for _, f := range info.Form.Fields {
-			switch v, ok := given[f.Var]; {
-			case ok:
-				fields = append(fields, formField(f.Var, v, ""))
-			case f.Type == "hidden":
-				fields = append(fields, formFieldValues(f.Var, f.Values))
-			case f.Type == "fixed" || f.Required == nil:
-			default:
-				return nil, needsMore()
-			}
+		q, ok := info.Form.submit(given)
+		if !ok {
+			return nil, needsMore()
 		}
-		return xmlstream.Wrap(
-			xmlstream.Wrap(xmlstream.MultiReader(fields...), xml.StartElement{
-				Name: xml.Name{Space: "jabber:x:data", Local: "x"},
-				Attr: []xml.Attr{{Name: xml.Name{Local: "type"}, Value: "submit"}},
-			}),
-			xml.StartElement{Name: xml.Name{Space: registerNS, Local: "query"}},
-		), nil
+		return q, nil
 	}
 	for _, f := range info.Fields {
 		if _, ok := given[f.XMLName.Local]; f.XMLName.Space == registerNS && !ok && f.XMLName.Local != "registered" {
@@ -161,6 +147,30 @@ func registerSubmission(info registerInfo, username, password string) (xml.Token
 		),
 		xml.StartElement{Name: xml.Name{Space: registerNS, Local: "query"}},
 	), nil
+}
+
+// submit is the query answering f with given values, by field, and its
+// hidden fields as they came; false if it requires a field given lacks.
+func (f *registerForm) submit(given map[string]string) (xml.TokenReader, bool) {
+	var fields []xml.TokenReader
+	for _, field := range f.Fields {
+		switch v, ok := given[field.Var]; {
+		case ok:
+			fields = append(fields, formField(field.Var, v, ""))
+		case field.Type == "hidden":
+			fields = append(fields, formFieldValues(field.Var, field.Values))
+		case field.Type == "fixed" || field.Required == nil:
+		default:
+			return nil, false
+		}
+	}
+	return xmlstream.Wrap(
+		xmlstream.Wrap(xmlstream.MultiReader(fields...), xml.StartElement{
+			Name: xml.Name{Space: "jabber:x:data", Local: "x"},
+			Attr: []xml.Attr{{Name: xml.Name{Local: "type"}, Value: "submit"}},
+		}),
+		xml.StartElement{Name: xml.Name{Space: registerNS, Local: "query"}},
+	), true
 }
 
 // formFieldValues is a data form field with values as they came.

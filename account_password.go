@@ -9,6 +9,7 @@ import (
 	"mellium.im/xmpp/stanza"
 
 	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/xmpp"
 )
 
 // ChangeAccountPassword changes the account's password on the server
@@ -34,7 +35,8 @@ func (a *adapter) ChangeAccountPassword(accountIdx int, password string) error {
 	if err != nil {
 		return err
 	}
-	if err := client.ChangePassword(context.Background(), password); err != nil {
+	old := func() (string, error) { return s.account.ResolvePassword(a.useKeyring) }
+	if err := client.ChangePassword(context.Background(), password, old); err != nil {
 		return passwordChangeError(err)
 	}
 	stored := password
@@ -57,6 +59,9 @@ func (a *adapter) ChangeAccountPassword(accountIdx int, password string) error {
 // passwordChangeError says why the server refused the change (XEP-0077
 // §3.3).
 func passwordChangeError(err error) error {
+	if errors.Is(err, xmpp.ErrPasswordFormNeedsMore) {
+		return xmpp.ErrPasswordFormNeedsMore
+	}
 	var se stanza.Error
 	if !errors.As(err, &se) {
 		return err
@@ -65,7 +70,7 @@ func passwordChangeError(err error) error {
 	case stanza.NotAllowed, stanza.Forbidden, stanza.ServiceUnavailable, stanza.FeatureNotImplemented:
 		return errors.New("the server doesn't let its accounts change their password here")
 	case stanza.NotAuthorized:
-		return errors.New("the server wants more than the new password, which kage can't send yet")
+		return errors.New("the server didn't authorize the change")
 	case stanza.NotAcceptable, stanza.BadRequest:
 		for _, text := range se.Text {
 			if text != "" {

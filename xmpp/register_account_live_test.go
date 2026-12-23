@@ -24,7 +24,7 @@ func TestChangePasswordLive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	if err := c.ChangePassword(ctx, "new"); err != nil {
+	if err := c.ChangePassword(ctx, "new", func() (string, error) { return "old", nil }); err != nil {
 		t.Fatalf("changing: %v", err)
 	}
 	c.Close()
