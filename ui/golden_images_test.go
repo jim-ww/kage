@@ -6,7 +6,8 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"testing")
+	"testing"
+)
 
 // goldenImage is a fixed picture: a gradient with a disc, so averaging and
 // half-block colours are exercised.
@@ -87,4 +88,3 @@ func (d *driver) settleRender() {
 		d.run(cmd)
 	}
 }
-

@@ -31,6 +31,8 @@ type goldenWorld struct {
 	// openChat is the chat opened at startup ("" for none).
 	openChat string
 	// sidebarWidth / sidebarHidden / inputHeight are saved UI state.
+	// daemon is the model's, goldenDaemon{} when nil.
+	daemon Daemon
 	// before runs ahead of the model: package-level state such as
 	// pictures (avatars, downloaded attachments, link cards).
 	before func(t testing.TB)
@@ -119,7 +121,11 @@ func (w goldenWorld) start(t testing.TB, width, height int) *driver {
 	if w.theme != nil {
 		theme = *w.theme
 	}
-	m := New(nil, w.startAcct, DefaultKeyMap, theme, goldenDaemon{}, !w.mouseOff, w.sidebarWidth, w.sidebarHidden, w.openChat, w.inputHeight, nil, w.display, nil)
+	var daemon Daemon = goldenDaemon{}
+	if w.daemon != nil {
+		daemon = w.daemon
+	}
+	m := New(nil, w.startAcct, DefaultKeyMap, theme, daemon, !w.mouseOff, w.sidebarWidth, w.sidebarHidden, w.openChat, w.inputHeight, nil, w.display, nil)
 	if len(w.accounts) == 0 {
 		m = m.OpenAddAccountForm()
 	}

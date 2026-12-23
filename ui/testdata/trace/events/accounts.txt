@@ -1,0 +1,22 @@
+> start
+  call SetFocusState("", "", true)
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  call SetFocusState("", "", true)
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> event account live
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> event notice
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  notice="hello"
+  scroll=2 sidebar=25 hidden=false input=1
+> event presence
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  notice="hello"
+  scroll=2 sidebar=25 hidden=false input=1

@@ -1,0 +1,71 @@
+> start
+  call SetFocusState("", "", true)
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  call SetFocusState("", "", true)
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key ctrl+a
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="alice@example.test"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Status"
+  scroll=2 sidebar=25 hidden=false input=1
+> key down down
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Status"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  call SetAccountStatus(0, 3)
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key tab
+  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key u
+  call FetchOwnDeviceList(0)
+  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="OMEMO devices"
+  scroll=2 sidebar=25 hidden=false input=1
+> key down
+  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="OMEMO devices"
+  scroll=2 sidebar=25 hidden=false input=1
+> key space
+  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="OMEMO devices"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="OMEMO devices"
+  scroll=2 sidebar=25 hidden=false input=1
+> key n
+  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="OMEMO devices"
+  scroll=2 sidebar=25 hidden=false input=1
+> key esc
+  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key c
+  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Contacts"
+  scroll=2 sidebar=25 hidden=false input=1
+> key esc
+  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1

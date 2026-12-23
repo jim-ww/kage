@@ -1,0 +1,82 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> click account-bar-name
+  call SetFocusState("", "", true)
+  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> click account-bar-name
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> click account-bar-status
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Status"
+  scroll=2 sidebar=25 hidden=false input=1
+> key esc
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> click account-menu-button
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="alice@example.test"
+  scroll=2 sidebar=25 hidden=false input=1
+> key esc
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> click chat-status-bar
+  call ContactVCard(0, "bob@example.test")
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Bob"
+  scroll=2 sidebar=25 hidden=false input=1
+> key esc
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> click "answer below"
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> double-click "answer below"
+  view=chat account=0 chat=bob@example.test list=1 msg=5/10
+  compose="" line=0 col=0
+  notice="opened https://example.org/page"
+  scroll=2 sidebar=25 hidden=false input=1
+> click input-textarea
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  notice="opened https://example.org/page"
+  scroll=2 sidebar=25 hidden=false input=1
+> click attach-button
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Attach file"
+  notice="opened https://example.org/page"
+  scroll=2 sidebar=25 hidden=false input=1
+> key esc
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  notice="opened https://example.org/page"
+  scroll=2 sidebar=25 hidden=false input=1
+> click chat-item-2
+  call ResetChatUnread("alice@example.test", "carol@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:carol@example.test})
+  call SetFocusState("alice@example.test", "carol@example.test", true)
+  view=chat account=0 chat=carol@example.test list=2 msg=0/0
+  compose="" line=0 col=0
+  notice="opened https://example.org/page"
+  scroll=0 sidebar=25 hidden=false input=1

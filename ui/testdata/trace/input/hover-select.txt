@@ -1,0 +1,19 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> hover message
+  view=chat account=0 chat=bob@example.test list=1 msg=5/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> hover send-button
+  view=chat account=0 chat=bob@example.test list=1 msg=5/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> hover reply key
+  view=chat account=0 chat=bob@example.test list=1 msg=5/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1

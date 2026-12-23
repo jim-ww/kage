@@ -1,0 +1,37 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> type "abc"
+  call SetTyping(0, "bob@example.test", 1)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="abc" line=0 col=3
+  scroll=2 sidebar=25 hidden=false input=1
+> wait typing pause
+  call SaveDraft("alice@example.test", "bob@example.test", "abc")
+  call SetTyping(0, "bob@example.test", 2)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="abc" line=0 col=3
+  scroll=2 sidebar=25 hidden=false input=1
+> type "d"
+  call SetTyping(0, "bob@example.test", 1)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="abcd" line=0 col=4
+  scroll=2 sidebar=25 hidden=false input=1
+> key ctrl+shift+e
+  call SetTyping(0, "bob@example.test", 0)
+  call SaveDraft("alice@example.test", "bob@example.test", "")
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> event peer typing
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> event peer stopped
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1

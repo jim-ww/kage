@@ -1,0 +1,52 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key up
+  view=chat account=0 chat=bob@example.test list=1 msg=8/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key up
+  view=chat account=0 chat=bob@example.test list=1 msg=7/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key ctrl+k
+  view=chat account=0 chat=bob@example.test list=1 msg=6/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key down
+  view=chat account=0 chat=bob@example.test list=1 msg=7/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key ctrl+j
+  view=chat account=0 chat=bob@example.test list=1 msg=8/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key ctrl+u
+  view=chat account=0 chat=bob@example.test list=1 msg=3/10
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> key ctrl+d
+  view=chat account=0 chat=bob@example.test list=1 msg=7/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key ctrl+end
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key up up up up up up up up up up up up up
+  view=chat account=0 chat=bob@example.test list=1 msg=0/10
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> key down
+  view=chat account=0 chat=bob@example.test list=1 msg=1/10
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> key esc
+  call SetFocusState("", "", true)
+  view=chats account=0 chat=bob@example.test list=1 msg=1/10
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1

@@ -1,0 +1,95 @@
+> start
+  call ResetChatUnread("alice@example.test", "dev@conference.example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:dev@conference.example.test})
+  call SetFocusState("alice@example.test", "dev@conference.example.test", true)
+  view=chat account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> key esc
+  call SetFocusState("", "", true)
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> key m
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="dev"
+  scroll=0 sidebar=25 hidden=false input=1
+> key n
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="Nick in dev"
+  scroll=0 sidebar=25 hidden=false input=1
+> type "2"
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="Nick in dev"
+  scroll=0 sidebar=25 hidden=false input=1
+> key enter
+  call SetRoomNick(0, "dev@conference.example.test", "alice2")
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> key m
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="dev"
+  scroll=0 sidebar=25 hidden=false input=1
+> key s
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="Subject of dev"
+  scroll=0 sidebar=25 hidden=false input=1
+> type " now"
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="Subject of dev"
+  scroll=0 sidebar=25 hidden=false input=1
+> key enter
+  call SetRoomSubject(0, "dev@conference.example.test", "kage development now")
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> key m
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="dev"
+  scroll=0 sidebar=25 hidden=false input=1
+> key o
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="dev · Participants"
+  scroll=0 sidebar=25 hidden=false input=1
+> key down
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="dev · Participants"
+  scroll=0 sidebar=25 hidden=false input=1
+> key enter
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="dave"
+  scroll=0 sidebar=25 hidden=false input=1
+> key esc
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="dev · Participants"
+  scroll=0 sidebar=25 hidden=false input=1
+> key esc
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> key m
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="dev"
+  scroll=0 sidebar=25 hidden=false input=1
+> key l
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  modal="Leave dev?"
+  scroll=0 sidebar=25 hidden=false input=1
+> key n
+  view=chats account=0 chat=dev@conference.example.test list=0 msg=3/4
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1

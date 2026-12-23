@@ -1,0 +1,27 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> type "hello"
+  call SetTyping(0, "bob@example.test", 1)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="hello" line=0 col=5
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  call Send(0, "bob@example.test", "hello", {ReplaceID: ReplyToID: QuotedAuthor: QuotedBody: RetractID: ReactionTargetID: Reactions:[] OOBURLs:[] LocalID:local-ID SupersedesID:})
+  view=chat account=0 chat=bob@example.test list=1 msg=9/11
+  compose="" line=0 col=0
+  scroll=4 sidebar=25 hidden=false input=1
+> type "two"
+  call SetTyping(0, "bob@example.test", 1)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/11
+  compose="two" line=0 col=3
+  scroll=4 sidebar=25 hidden=false input=1
+> click send-button
+  call Send(0, "bob@example.test", "two", {ReplaceID: ReplyToID: QuotedAuthor: QuotedBody: RetractID: ReactionTargetID: Reactions:[] OOBURLs:[] LocalID:local-ID SupersedesID:})
+  view=chat account=0 chat=bob@example.test list=1 msg=9/12
+  compose="" line=0 col=0
+  scroll=6 sidebar=25 hidden=false input=1

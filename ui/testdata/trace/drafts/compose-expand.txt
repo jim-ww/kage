@@ -1,0 +1,20 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> type "x"
+  call SetTyping(0, "bob@example.test", 1)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="x" line=0 col=1
+  scroll=2 sidebar=25 hidden=false input=1
+> key ctrl+`
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="x" line=0 col=1
+  scroll=14 sidebar=25 hidden=false input=13
+> key ctrl+`
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="x" line=0 col=1
+  scroll=2 sidebar=25 hidden=false input=1

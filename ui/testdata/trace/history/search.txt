@@ -1,0 +1,55 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key ctrl+/
+  call MessageDays(0, "bob@example.test")
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Search"
+  scroll=2 sidebar=25 hidden=false input=1
+> type "o"
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Search"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  call SearchHistory(0, "bob@example.test", "o")
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Search: o"
+  scroll=2 sidebar=25 hidden=false input=1
+> key down
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Search: o"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  call LoadHistoryWindow(0, "bob@example.test", &{Delay:1773424920 StoreID:3 Index:0 ID:})
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key ctrl+/
+  call MessageDays(0, "bob@example.test")
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Search"
+  scroll=2 sidebar=25 hidden=false input=1
+> key tab tab
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Search"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  call ChatFiles(0, "bob@example.test")
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Files"
+  scroll=2 sidebar=25 hidden=false input=1
+> key esc
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1

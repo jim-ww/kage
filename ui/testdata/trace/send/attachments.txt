@@ -1,0 +1,31 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> paste files
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0 attach=photo.png attach=report.pdf
+  scroll=2 sidebar=25 hidden=false input=1
+> key tab
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0 attach=photo.png attach=report.pdf
+  scroll=2 sidebar=25 hidden=false input=1
+> key backspace
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0 attach=report.pdf
+  scroll=3 sidebar=25 hidden=false input=1
+> type "caption"
+  call SetTyping(0, "bob@example.test", 1)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="caption" line=0 col=7 attach=report.pdf
+  scroll=3 sidebar=25 hidden=false input=1
+> key enter
+  call Send(0, "bob@example.test", "caption", {ReplaceID: ReplyToID: QuotedAuthor: QuotedBody: RetractID: ReactionTargetID: Reactions:[] OOBURLs:[] LocalID:local-ID SupersedesID:})
+  call UploadFile(0, "bob@example.test", "/tmp/kage-golden-home/report.pdf", "", {ReplaceID: ReplyToID: QuotedAuthor: QuotedBody: RetractID: ReactionTargetID: Reactions:[] OOBURLs:[] LocalID:local-ID SupersedesID:})
+  view=chat account=0 chat=bob@example.test list=1 msg=9/12
+  compose="" line=0 col=0
+  notice="send failed: uploading report.pdf: unexpected result"
+  scroll=2 sidebar=25 hidden=false input=1

@@ -1,0 +1,31 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=79/80
+  compose="" line=0 col=0
+  scroll=136 sidebar=25 hidden=false input=1
+> event incoming bob
+  view=chat account=0 chat=bob@example.test list=1 msg=79/81
+  compose="" line=0 col=0
+  scroll=139 sidebar=25 hidden=false input=1
+> key pgup
+  view=chat account=0 chat=bob@example.test list=1 msg=56/81
+  compose="" line=0 col=0
+  scroll=114 sidebar=25 hidden=false input=1
+> event incoming bob while scrolled
+  view=chat account=0 chat=bob@example.test list=1 msg=56/82
+  compose="" line=0 col=0
+  scroll=114 sidebar=25 hidden=false input=1
+> event incoming frank
+  view=chat account=0 chat=bob@example.test list=2 msg=56/82
+  compose="" line=0 col=0
+  scroll=114 sidebar=25 hidden=false input=1
+> event incoming carol
+  view=chat account=0 chat=bob@example.test list=3 msg=56/82
+  compose="" line=0 col=0
+  scroll=114 sidebar=25 hidden=false input=1
+> key ctrl+end
+  view=chat account=0 chat=bob@example.test list=3 msg=81/82
+  compose="" line=0 col=0
+  scroll=141 sidebar=25 hidden=false input=1

@@ -1,0 +1,28 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=79/80
+  compose="" line=0 col=0
+  scroll=136 sidebar=25 hidden=false input=1
+> key ctrl+/
+  call MessageDays(0, "bob@example.test")
+  view=chat account=0 chat=bob@example.test list=1 msg=79/80
+  compose="" line=0 col=0
+  modal="Search"
+  scroll=136 sidebar=25 hidden=false input=1
+> key tab
+  view=chat account=0 chat=bob@example.test list=1 msg=79/80
+  compose="" line=0 col=0
+  modal="Search"
+  scroll=136 sidebar=25 hidden=false input=1
+> key left left
+  view=chat account=0 chat=bob@example.test list=1 msg=79/80
+  compose="" line=0 col=0
+  modal="Search"
+  scroll=136 sidebar=25 hidden=false input=1
+> key enter
+  call LoadHistoryWindow(0, "bob@example.test", &{Delay:1773273600 StoreID:0 Index:0 ID:})
+  view=chat account=0 chat=bob@example.test list=1 msg=79/80
+  compose="" line=0 col=0
+  scroll=136 sidebar=25 hidden=false input=1

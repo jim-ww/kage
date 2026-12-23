@@ -1,0 +1,47 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> event incoming call
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=3 sidebar=25 hidden=false input=1
+> event ringing
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=3 sidebar=25 hidden=false input=1
+> key ctrl+g
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Bob is calling"
+  scroll=3 sidebar=25 hidden=false input=1
+> key esc
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=3 sidebar=25 hidden=false input=1
+> click call-answer-button
+  call CallAction(0, {})
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=3 sidebar=25 hidden=false input=1
+> event connected
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=3 sidebar=25 hidden=false input=1
+> click call-mute-button
+  call CallAction(0, {Muted:true})
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=3 sidebar=25 hidden=false input=1
+> click call-hangup-button
+  call CallAction(0, {})
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=3 sidebar=25 hidden=false input=1
+> event ended
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=3 sidebar=25 hidden=false input=1

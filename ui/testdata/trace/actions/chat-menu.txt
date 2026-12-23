@@ -1,0 +1,76 @@
+> start
+  call SetFocusState("", "", true)
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  call SetFocusState("", "", true)
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key m
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Bob"
+  scroll=2 sidebar=25 hidden=false input=1
+> key e
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Encryption"
+  scroll=2 sidebar=25 hidden=false input=1
+> key down
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Encryption"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  call SetChatEncryption(0, "bob@example.test", "omemo-v2")
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  notice="Encryption: omemo-v2"
+  scroll=2 sidebar=25 hidden=false input=1
+> key m
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Bob"
+  notice="Encryption: omemo-v2"
+  scroll=2 sidebar=25 hidden=false input=1
+> key m
+  call SetChatFlag("alice@example.test", "bob@example.test", "muted", true)
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  notice="muted notifications from bob@example.test"
+  scroll=2 sidebar=25 hidden=false input=1
+> key r
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Rename chat"
+  notice="muted notifications from bob@example.test"
+  scroll=2 sidebar=25 hidden=false input=1
+> type "ob"
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Rename chat"
+  notice="muted notifications from bob@example.test"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  call RenameContact(0, "bob@example.test", "Bobob")
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  notice="muted notifications from bob@example.test"
+  scroll=2 sidebar=25 hidden=false input=1
+> key down
+  view=chats account=0 chat=carol@example.test list=2 msg=9/0
+  compose="" line=0 col=0
+  notice="muted notifications from bob@example.test"
+  scroll=2 sidebar=25 hidden=false input=1
+> key p
+  call SetChatFlag("alice@example.test", "carol@example.test", "pinned", true)
+  view=chats account=0 chat=carol@example.test list=0 msg=9/0
+  compose="" line=0 col=0
+  notice="pinned carol@example.test"
+  scroll=2 sidebar=25 hidden=false input=1
+> key h
+  view=chats account=0 chat=carol@example.test list=0 msg=9/0
+  compose="" line=0 col=0
+  modal="Hide chat?"
+  notice="pinned carol@example.test"
+  scroll=2 sidebar=25 hidden=false input=1

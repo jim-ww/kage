@@ -1,0 +1,53 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> type "draft for bob"
+  call SetTyping(0, "bob@example.test", 1)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="draft for bob" line=0 col=13
+  scroll=2 sidebar=25 hidden=false input=1
+> key esc
+  call SetTyping(0, "bob@example.test", 2)
+  call SetFocusState("", "", true)
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="draft for bob" line=0 col=13
+  scroll=2 sidebar=25 hidden=false input=1
+> key down
+  view=chats account=0 chat=carol@example.test list=2 msg=9/0
+  compose="draft for bob" line=0 col=13
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  call SaveDraft("alice@example.test", "bob@example.test", "draft for bob")
+  call ResetChatUnread("alice@example.test", "carol@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:carol@example.test})
+  call SetFocusState("alice@example.test", "carol@example.test", true)
+  view=chat account=0 chat=carol@example.test list=2 msg=9/0
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> type "for carol"
+  call SetTyping(0, "carol@example.test", 1)
+  view=chat account=0 chat=carol@example.test list=2 msg=9/0
+  compose="for carol" line=0 col=9
+  scroll=0 sidebar=25 hidden=false input=1
+> key esc
+  call SetTyping(0, "carol@example.test", 2)
+  call SetFocusState("", "", true)
+  view=chats account=0 chat=carol@example.test list=2 msg=9/0
+  compose="for carol" line=0 col=9
+  scroll=0 sidebar=25 hidden=false input=1
+> key up
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="for carol" line=0 col=9
+  scroll=0 sidebar=25 hidden=false input=1
+> key enter
+  call SaveDraft("alice@example.test", "carol@example.test", "for carol")
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="draft for bob" line=0 col=13
+  scroll=2 sidebar=25 hidden=false input=1

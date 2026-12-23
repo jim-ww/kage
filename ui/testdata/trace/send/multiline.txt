@@ -1,0 +1,33 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> type "a"
+  call SetTyping(0, "bob@example.test", 1)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="a" line=0 col=1
+  scroll=2 sidebar=25 hidden=false input=1
+> key shift+enter
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="a\n" line=1 col=0
+  scroll=3 sidebar=25 hidden=false input=2
+> type "b"
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="a\nb" line=1 col=1
+  scroll=3 sidebar=25 hidden=false input=2
+> key alt+enter
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="a\nb\n" line=2 col=0
+  scroll=4 sidebar=25 hidden=false input=3
+> type "c"
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="a\nb\nc" line=2 col=1
+  scroll=4 sidebar=25 hidden=false input=3
+> key enter
+  call Send(0, "bob@example.test", "a\nb\nc", {ReplaceID: ReplyToID: QuotedAuthor: QuotedBody: RetractID: ReactionTargetID: Reactions:[] OOBURLs:[] LocalID:local-ID SupersedesID:})
+  view=chat account=0 chat=bob@example.test list=1 msg=9/11
+  compose="" line=0 col=0
+  scroll=6 sidebar=25 hidden=false input=1

@@ -1,0 +1,35 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key up up up up up up
+  view=chat account=0 chat=bob@example.test list=1 msg=3/10
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> key ctrl+shift+d
+  view=chat account=0 chat=bob@example.test list=1 msg=3/10
+  compose="" line=0 col=0
+  modal="Delete message?"
+  scroll=0 sidebar=25 hidden=false input=1
+> key y
+  call MarkRetracted(0, "bob@example.test", "b3")
+  view=chat account=0 chat=bob@example.test list=1 msg=3/10
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> key up up
+  view=chat account=0 chat=bob@example.test list=1 msg=1/10
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1
+> key ctrl+shift+d
+  view=chat account=0 chat=bob@example.test list=1 msg=1/10
+  compose="" line=0 col=0
+  modal="Delete message?"
+  scroll=0 sidebar=25 hidden=false input=1
+> key y
+  call Send(0, "bob@example.test", "", {ReplaceID: ReplyToID: QuotedAuthor: QuotedBody: RetractID:a1 ReactionTargetID: Reactions:[] OOBURLs:[] LocalID: SupersedesID:})
+  view=chat account=0 chat=bob@example.test list=1 msg=1/10
+  compose="" line=0 col=0
+  scroll=0 sidebar=25 hidden=false input=1

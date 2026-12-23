@@ -1,0 +1,43 @@
+> start
+  call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
+  call SetFocusState("alice@example.test", "bob@example.test", true)
+  view=chat account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key up up up up up
+  view=chat account=0 chat=bob@example.test list=1 msg=4/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key ctrl+t
+  view=chat account=0 chat=bob@example.test list=1 msg=4/10
+  compose="" line=0 col=0
+  modal="React to: nice, replying"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  call Send(0, "bob@example.test", "", {ReplaceID: ReplyToID: QuotedAuthor: QuotedBody: RetractID: ReactionTargetID:a2 Reactions:[👍] OOBURLs:[] LocalID: SupersedesID:})
+  call SaveState([👍])
+  view=chat account=0 chat=bob@example.test list=1 msg=4/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> key ctrl+t
+  view=chat account=0 chat=bob@example.test list=1 msg=4/10
+  compose="" line=0 col=0
+  modal="React to: nice, replying"
+  scroll=2 sidebar=25 hidden=false input=1
+> type "fire"
+  view=chat account=0 chat=bob@example.test list=1 msg=4/10
+  compose="" line=0 col=0
+  modal="React to: nice, replying"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  call Send(0, "bob@example.test", "", {ReplaceID: ReplyToID: QuotedAuthor: QuotedBody: RetractID: ReactionTargetID:a2 Reactions:[👍 🔥] OOBURLs:[] LocalID: SupersedesID:})
+  call SaveState([👍 🔥])
+  view=chat account=0 chat=bob@example.test list=1 msg=4/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
+> click msg-reaction-5-0
+  call Send(0, "bob@example.test", "", {ReplaceID: ReplyToID: QuotedAuthor: QuotedBody: RetractID: ReactionTargetID:b4 Reactions:[] OOBURLs:[] LocalID: SupersedesID:})
+  view=chat account=0 chat=bob@example.test list=1 msg=4/10
+  compose="" line=0 col=0
+  scroll=2 sidebar=25 hidden=false input=1
