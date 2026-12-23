@@ -1,4 +1,6 @@
 # Resizing across the narrow layout and back.
+mask [0-2][0-9]:[0-5][0-9]
+mask ─── [A-Z][a-z]{2} [0-9]{1,2} [A-Z][a-z]{2} ───
 resize 80 24
 capture r80
 resize 50 20

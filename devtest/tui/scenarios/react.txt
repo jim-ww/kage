@@ -1,4 +1,6 @@
 # The reaction picker.
+mask [0-2][0-9]:[0-5][0-9]
+mask ─── [A-Z][a-z]{2} [0-9]{1,2} [A-Z][a-z]{2} ───
 key up up up up up up
 key ctrl+t
 capture picker

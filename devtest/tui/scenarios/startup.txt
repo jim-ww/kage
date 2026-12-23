@@ -1,4 +1,6 @@
 # The first screen, the chat list and the open chat.
+mask [0-2][0-9]:[0-5][0-9]
+mask ─── [A-Z][a-z]{2} [0-9]{1,2} [A-Z][a-z]{2} ───
 capture start
 key esc
 capture list
