@@ -657,9 +657,20 @@ rest), 4 and 6 then remove lipgloss, Bubbles and x/ansi.
   - `ui/sty` styles text as lipgloss did (side-by-side tested); nothing in
     `ui/` imports lipgloss
 - [x] Phase 5: tcell loop
-- [ ] Phase 6: old stack removed (left: x/ansi and ultraviolet in `ui/draw`,
-      `ui/sty`, `ui/cells`, the grid test format and the input decoder;
-      `lipgloss.BackgroundColor` in main.go; the parity tests)
+- [ ] Phase 6: old stack removed
+  - [x] `ui/termbg` asks for the background (OSC 11) in place of
+        `lipgloss.BackgroundColor`
+  - [x] `ui/runtime` decodes input itself (ultraviolet's reader ported:
+        legacy keys and its key table, modifyOtherKeys, Kitty protocol,
+        SGR/X10 mouse, focus, bracketed paste, escape timeout); reproduces
+        `input_sequences.txt`; side-by-side tests per sequence and per read
+  - [x] `ui/ansi` is what kage used of x/ansi (state machine, width,
+        truncate, wrap, strip, decode, SGR) plus ultraviolet's
+        styled-string-to-cells layout; side-by-side tests
+  - [x] no production package imports charm.land or charmbracelet;
+        cross-compiles for windows and darwin with cgo off
+  - [ ] delete the parity tests and `ui/uitest/teaconv` (the last importers
+        of the old stack), `go mod tidy`, `vendorHash`
 - [ ] Phase 7: cleanups (optional)
 
 ## Accepted visual diffs
