@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jim-ww/kage/ui/modal"
 )
@@ -30,14 +29,6 @@ func (f *fakeAccountAdder) AddAccount(jid, password, gpgKeyID string, register b
 		return AccountAddErrorMsg{Err: f.err}
 	}
 	return AccountAddedMsg{Account: Account{Name: jid}}
-}
-
-func keyText(s string) tea.KeyMsg {
-	return tea.KeyPressMsg{Text: s, Code: rune(s[0])}
-}
-
-func keyCode(code rune) tea.KeyMsg {
-	return tea.KeyPressMsg{Code: code}
 }
 
 // addAccountOf is the open add-account form, or nil.
@@ -81,7 +72,7 @@ func TestAddAccountFormOpenAndCancel(t *testing.T) {
 		t.Fatal("expected the add-account form after pressing 'a'")
 	}
 
-	next, _ = m.Update(keyCode(tea.KeyEscape))
+	next, _ = m.Update(evKey("esc"))
 	m = next.(Model)
 	if addAccountOf(m) != nil {
 		t.Fatal("expected esc to close the add-account form")
@@ -108,7 +99,7 @@ func TestAddAccountFormFieldNavigationAndSubmit(t *testing.T) {
 		m = next.(Model)
 	}
 
-	next, _ = m.Update(keyCode(tea.KeyTab))
+	next, _ = m.Update(evKey("tab"))
 	m = next.(Model)
 	if addAccountOf(m).Focused() != 1 {
 		t.Fatalf("expected focus on password field (1), got %d", addAccountOf(m).Focused())
@@ -118,7 +109,7 @@ func TestAddAccountFormFieldNavigationAndSubmit(t *testing.T) {
 		m = next.(Model)
 	}
 
-	next, _ = m.Update(keyCode(tea.KeyTab))
+	next, _ = m.Update(evKey("tab"))
 	m = next.(Model)
 	if addAccountOf(m).Focused() != 3 {
 		t.Fatalf("expected focus on gpg key field (3, confirm-password skipped in login mode), got %d", addAccountOf(m).Focused())
@@ -128,7 +119,7 @@ func TestAddAccountFormFieldNavigationAndSubmit(t *testing.T) {
 		m = next.(Model)
 	}
 
-	next, cmd := m.Update(keyCode(tea.KeyEnter))
+	next, cmd := m.Update(evKey("enter"))
 	m = next.(Model)
 	if !addAccountOf(m).Busy() {
 		t.Fatal("expected addAccountBusy to be true right after submit")
@@ -170,7 +161,7 @@ func TestAddAccountFormSubmitErrorKeepsFormOpen(t *testing.T) {
 		m = next.(Model)
 	}
 
-	next, cmd := m.Update(keyCode(tea.KeyEnter))
+	next, cmd := m.Update(evKey("enter"))
 	m = next.(Model)
 	msg := nonIdleCmd(cmd)
 	next, _ = m.Update(msg)
@@ -200,7 +191,7 @@ func TestAddAccountFormRequiresJID(t *testing.T) {
 	next, _ := m.Update(keyText("a"))
 	m = next.(Model)
 
-	next, cmd := m.Update(keyCode(tea.KeyEnter))
+	next, cmd := m.Update(evKey("enter"))
 	m = next.(Model)
 	if msg := nonIdleCmd(cmd); msg != nil {
 		t.Fatalf("expected no cmd when JID is empty, got %T", msg)
@@ -229,7 +220,7 @@ func TestAddAccountFormRendersFullPlaceholders(t *testing.T) {
 
 	for i, f := range addAccountOf(m).Fields {
 		field := f.(*modal.Input)
-		got := ansi.Strip(field.View())
+		got := plainText(field.View())
 		want := field.Model.Placeholder
 		if want == "" {
 			continue
@@ -241,7 +232,7 @@ func TestAddAccountFormRendersFullPlaceholders(t *testing.T) {
 }
 
 // TestAddAccountFormPaste guards against a real bug found manually: bracketed
-// paste arrives as tea.PasteMsg, not tea.KeyMsg, so it skipped the form's key
+// paste arrives as tea.PasteMsg, not keyEvent, so it skipped the form's key
 // interception entirely and fell through to the "route remaining events"
 // switch, which only knew about m.selectedView (still viewAccounts while the
 // form floats on top of it) and silently dropped it.
@@ -253,16 +244,16 @@ func TestAddAccountFormPaste(t *testing.T) {
 	next, _ := m.Update(keyText("a"))
 	m = next.(Model)
 
-	next, _ = m.Update(tea.PasteMsg{Content: "alice@example.com"})
+	next, _ = m.Update(evPaste("alice@example.com"))
 	m = next.(Model)
 
 	if got := addAccountOf(m).Values()[0]; got != "alice@example.com" {
 		t.Fatalf("JID field after paste = %q, want %q", got, "alice@example.com")
 	}
 
-	next, _ = m.Update(keyCode(tea.KeyTab))
+	next, _ = m.Update(evKey("tab"))
 	m = next.(Model)
-	next, _ = m.Update(tea.PasteMsg{Content: "hunter2"})
+	next, _ = m.Update(evPaste("hunter2"))
 	m = next.(Model)
 	if got := addAccountOf(m).Values()[1]; got != "hunter2" {
 		t.Fatalf("password field after paste = %q, want %q", got, "hunter2")
@@ -291,7 +282,7 @@ func TestAddAccountFormRegisterToggle(t *testing.T) {
 		next, _ = m.Update(keyText(string(r)))
 		m = next.(Model)
 	}
-	next, _ = m.Update(keyCode(tea.KeyTab))
+	next, _ = m.Update(evKey("tab"))
 	m = next.(Model)
 	if addAccountOf(m).Focused() != 1 {
 		t.Fatalf("expected focus on password field (1), got %d", addAccountOf(m).Focused())
@@ -300,7 +291,7 @@ func TestAddAccountFormRegisterToggle(t *testing.T) {
 		next, _ = m.Update(keyText(string(r)))
 		m = next.(Model)
 	}
-	next, _ = m.Update(keyCode(tea.KeyTab))
+	next, _ = m.Update(evKey("tab"))
 	m = next.(Model)
 	if addAccountOf(m).Focused() != 2 {
 		t.Fatalf("expected focus on confirm-password field (2) in register mode, got %d", addAccountOf(m).Focused())
@@ -310,7 +301,7 @@ func TestAddAccountFormRegisterToggle(t *testing.T) {
 		m = next.(Model)
 	}
 
-	next, cmd := m.Update(keyCode(tea.KeyEnter))
+	next, cmd := m.Update(evKey("enter"))
 	m = next.(Model)
 	if msg := nonIdleCmd(cmd); msg != nil {
 		t.Fatalf("expected no cmd on mismatched confirmation, got %T", msg)
@@ -324,14 +315,14 @@ func TestAddAccountFormRegisterToggle(t *testing.T) {
 
 	// Fix the confirmation to match and resubmit.
 	for range "different" {
-		next, _ = m.Update(keyCode(tea.KeyBackspace))
+		next, _ = m.Update(evKey("backspace"))
 		m = next.(Model)
 	}
 	for _, r := range "hunter2" {
 		next, _ = m.Update(keyText(string(r)))
 		m = next.(Model)
 	}
-	next, cmd = m.Update(keyCode(tea.KeyEnter))
+	next, cmd = m.Update(evKey("enter"))
 	m = next.(Model)
 	msg := nonIdleCmd(cmd)
 	if msg == nil {
@@ -358,7 +349,7 @@ func TestChatComposePaste(t *testing.T) {
 	m.selectedView = viewChat
 	m.accounts = []Account{{Name: "me", Chats: nil, Messages: map[int][]Message{}}}
 
-	next, _ := m.Update(tea.PasteMsg{Content: "pasted text"})
+	next, _ := m.Update(evPaste("pasted text"))
 	m = next.(Model)
 
 	if got := m.input.Value(); got != "pasted text" {

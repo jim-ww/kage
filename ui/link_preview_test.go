@@ -8,8 +8,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-
-	"github.com/charmbracelet/x/ansi"
 )
 
 // linkPreviewModel is newTestModelWithMessages with link previews on (New
@@ -83,7 +81,7 @@ func TestLinkPreviewCard(t *testing.T) {
 	before := len(m.viewportLines)
 	m = runBatch(t, m, takeMediaThumbRequests())
 
-	view := ansi.Strip(strings.Join(m.viewportLines, "\n"))
+	view := plainText(strings.Join(m.viewportLines, "\n"))
 	for _, want := range []string{"Example News · Kage ships previews", "Half-block pictures in the terminal.", upperHalfBlock} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("card lacks %q:\n%s", want, view)

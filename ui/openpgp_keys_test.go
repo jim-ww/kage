@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // fakeOpenPGPDaemon lists fixed keys and records trust changes.
@@ -40,7 +39,7 @@ func TestOpenPGPKeysScreen(t *testing.T) {
 	}
 	m, _, _ = m.handleEventMsg(list)
 
-	view := ansi.Strip(m.modals.View())
+	view := plainText(m.modals.View())
 	for _, want := range []string{"Bob · OpenPGP keys", "Key 8CAC 2A96 7854 8E35 · undecided", "Key 2C64 64AF 2A8E 4C02 · blocked · no longer announced", "1357 B018 65B2 503C 1845"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("screen missing %q:\n%s", want, view)

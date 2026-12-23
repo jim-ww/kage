@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // newMouseSweepBenchModel builds a Model with a realistic sidebar (many
@@ -40,17 +39,17 @@ func newMouseSweepBenchModel(nChats, nMsgs int) Model {
 // messageSweepPoints returns pointer positions walking across message rows
 // [from, to), two per row so the sweep also crosses the action-key columns
 // (where several hover sub-states flip at once).
-func messageSweepPoints(tb testing.TB, m *Model, from, to int) []tea.Mouse {
+func messageSweepPoints(tb testing.TB, m *Model, from, to int) []mousePoint {
 	tb.Helper()
 	_ = m.View()
-	var points []tea.Mouse
+	var points []mousePoint
 	for i := from; i < to; i++ {
 		z := m.zone.Get(zoneMessage(i))
 		if z == nil {
 			continue
 		}
-		points = append(points, tea.Mouse{X: z.StartX, Y: z.StartY})
-		points = append(points, tea.Mouse{X: z.StartX + 30, Y: z.StartY})
+		points = append(points, mousePoint{X: z.StartX, Y: z.StartY})
+		points = append(points, mousePoint{X: z.StartX + 30, Y: z.StartY})
 	}
 	if len(points) < 2 {
 		tb.Fatal("not enough visible message zones to sweep over — check viewport height/window setup")
@@ -68,13 +67,13 @@ func BenchmarkMouseSweepFullPipeline(b *testing.B) {
 	m := newMouseSweepBenchModel(30, 150)
 	_ = m.View() // populate zone bounds to hit-test against
 
-	var points []tea.Mouse
+	var points []mousePoint
 	for i := 149 - 20; i < 150; i++ {
 		z := m.zone.Get(zoneMessage(i))
 		if z == nil {
 			continue
 		}
-		points = append(points, tea.Mouse{X: z.StartX, Y: z.StartY})
+		points = append(points, mousePoint{X: z.StartX, Y: z.StartY})
 	}
 	if len(points) < 2 {
 		b.Fatal("not enough visible message zones to sweep over — check viewport height/window setup")
@@ -83,12 +82,12 @@ func BenchmarkMouseSweepFullPipeline(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		for j := len(points) - 1; j >= 0; j-- {
-			next, _ := m.Update(tea.MouseMotionMsg(points[j]))
+			next, _ := m.Update(evMotion(points[j].X, points[j].Y))
 			m = next.(Model)
 			_ = m.View()
 		}
 		for j := 0; j < len(points); j++ {
-			next, _ := m.Update(tea.MouseMotionMsg(points[j]))
+			next, _ := m.Update(evMotion(points[j].X, points[j].Y))
 			m = next.(Model)
 			_ = m.View()
 		}
@@ -110,11 +109,11 @@ func BenchmarkMouseSweepMotionOnly(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		for j := len(points) - 1; j >= 0; j-- {
-			next, _ := m.Update(tea.MouseMotionMsg(points[j]))
+			next, _ := m.Update(evMotion(points[j].X, points[j].Y))
 			m = next.(Model)
 		}
 		for j := 0; j < len(points); j++ {
-			next, _ := m.Update(tea.MouseMotionMsg(points[j]))
+			next, _ := m.Update(evMotion(points[j].X, points[j].Y))
 			m = next.(Model)
 		}
 	}
@@ -131,13 +130,13 @@ func BenchmarkMouseSweepSidebarFullPipeline(b *testing.B) {
 	m.selectedView = viewChats
 	_ = m.View()
 
-	var points []tea.Mouse
+	var points []mousePoint
 	for i := 0; i < 30; i++ {
 		z := m.zone.Get(zoneChatItem(i))
 		if z == nil {
 			continue
 		}
-		points = append(points, tea.Mouse{X: z.StartX, Y: z.StartY})
+		points = append(points, mousePoint{X: z.StartX, Y: z.StartY})
 	}
 	if len(points) < 2 {
 		b.Fatal("not enough visible chat-item zones to sweep over")
@@ -146,12 +145,12 @@ func BenchmarkMouseSweepSidebarFullPipeline(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		for j := len(points) - 1; j >= 0; j-- {
-			next, _ := m.Update(tea.MouseMotionMsg(points[j]))
+			next, _ := m.Update(evMotion(points[j].X, points[j].Y))
 			m = next.(Model)
 			_ = m.View()
 		}
 		for j := 0; j < len(points); j++ {
-			next, _ := m.Update(tea.MouseMotionMsg(points[j]))
+			next, _ := m.Update(evMotion(points[j].X, points[j].Y))
 			m = next.(Model)
 			_ = m.View()
 		}

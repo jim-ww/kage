@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // TestHelpPopupOpensAndCloses guards the ctrl+h full-keybindings modal.
@@ -38,10 +37,10 @@ func TestHelpPopupOpensAndCloses(t *testing.T) {
 // actually reports the literal string "ctrl+?" — this exercises the ones an
 // actual ctrl+/ (with or without shift) keypress produces.
 func TestSearchChatOpensOnAllCtrlSlashVariants(t *testing.T) {
-	variants := []tea.KeyMsg{
-		tea.KeyPressMsg{Code: '/', Mod: tea.ModCtrl},
-		tea.KeyPressMsg{Code: '/', Mod: tea.ModCtrl | tea.ModShift},
-		tea.KeyPressMsg{Code: '_', Mod: tea.ModCtrl},
+	variants := []keyEvent{
+		evKey("ctrl+/"),
+		evKey("ctrl+shift+/"),
+		evKey("ctrl+_"),
 	}
 	for _, open := range variants {
 		m := newTestModel(nil)

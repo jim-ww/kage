@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/charmbracelet/x/ansi"
 )
 
 // withMediaCache points the attachment cache at a fresh dir and forgets
@@ -213,11 +211,11 @@ func TestMediaPreviewNames(t *testing.T) {
 		{ID: "b", Content: missing, Attachments: []string{missing}},
 	}
 	m.refreshViewport()
-	if view := ansi.Strip(strings.Join(m.viewportLines, "\n")); !strings.Contains(view, "cat.png") {
+	if view := plainText(strings.Join(m.viewportLines, "\n")); !strings.Contains(view, "cat.png") {
 		t.Fatalf("name hidden before its preview is drawn:\n%s", view)
 	}
 	next, _ := m.Update(takeMediaThumbRequests()().(mediaThumbMsg))
-	view := ansi.Strip(strings.Join(next.(Model).viewportLines, "\n"))
+	view := plainText(strings.Join(next.(Model).viewportLines, "\n"))
 	if strings.Contains(view, "cat.png") || !strings.Contains(view, upperHalfBlock) {
 		t.Fatalf("previewed attachment still named, or not drawn:\n%s", view)
 	}
@@ -233,7 +231,7 @@ func TestMediaPreviewNames(t *testing.T) {
 	mediaPreviewNamesShown.Store(true) // what New does for MediaPreviewNamesShown
 	t.Cleanup(func() { mediaPreviewNamesShown.Store(false) })
 	m.refreshViewport()
-	if view := ansi.Strip(strings.Join(m.viewportLines, "\n")); !strings.Contains(view, "cat.png") || !strings.Contains(view, upperHalfBlock) {
+	if view := plainText(strings.Join(m.viewportLines, "\n")); !strings.Contains(view, "cat.png") || !strings.Contains(view, upperHalfBlock) {
 		t.Fatalf("media_preview_names_shown lost the name or the picture:\n%s", view)
 	}
 }

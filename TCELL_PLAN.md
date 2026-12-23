@@ -286,6 +286,19 @@ Commits:
 **Phase 1 exit:** `grep -rn 'tea\.\|ansi\.\|lipgloss\.' ui --include=*_test.go`
 only matches inside `uitest` helpers.
 
+**As built:** `ui/events_test.go` makes every event tests send (`evKey("ctrl+e")`,
+`evText`, `evRawKey`, `evClick`, `evMotion`, `evDrag`, `evWheelUp`,
+`evPaste`, `evResize`, `evFocus`, ...) and `screenText`, `plainText`,
+`textWidth`; `keyEvent` and `mousePoint` are the types tests name. Left for
+later, as planned rather than churned twice: `tea.Msg`/`tea.Cmd`/`BatchMsg`/
+`Tick`/`Quit` become plain renames with the aliases of 2.3; the lipgloss
+and `ansi.Wrap` uses are tests of the string-rendering code itself
+(`frame_test.go`, caches), rewritten or deleted with it in phase 3; the
+widget packages (`modal`, `datepicker`, `emojipicker`, `filepicker`,
+`viewport`, `zone`, `keyname`) move with their ports in phases 2-4.
+Benchmarks weren't re-baselined: `go test -bench` numbers are recorded at
+the end of each phase instead, against the BASELINE build.
+
 ---
 
 ## Phase 2: framework-independent groundwork (still Bubble Tea)

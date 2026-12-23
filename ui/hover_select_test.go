@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // hoverSelectModel is a chat with two messages, the newest selected, and
@@ -33,7 +32,7 @@ func hoverSelectModel(t *testing.T, disabled bool) Model {
 	_ = m.View()
 	mustZone(t, m.zone, zonePaneViewport)
 	z := mustZone(t, m.zone, zoneMessage(0))
-	next, _ := m.handleMouseMotion(tea.MouseMotionMsg(tea.Mouse{X: z.StartX + 1, Y: z.StartY}))
+	next, _ := m.handleMouseMotion(evMotion(z.StartX+1, z.StartY))
 	return next.(Model)
 }
 
@@ -54,7 +53,7 @@ func TestHoverSelectDisabled(t *testing.T) {
 
 	// A right-click still acts on the message under the pointer.
 	z := m.zone.Get(zoneMessage(0))
-	next, _ := m.Update(tea.MouseClickMsg(tea.Mouse{X: z.StartX + 1, Y: z.StartY, Button: tea.MouseRight}))
+	next, _ := m.Update(evRightClick(z.StartX+1, z.StartY))
 	m = next.(Model)
 	if m.selectedMsg != 0 || menuOf(m) == nil {
 		t.Fatalf("right-click: selectedMsg=%d menu=%v, want the hovered message and its menu", m.selectedMsg, menuOf(m) != nil)

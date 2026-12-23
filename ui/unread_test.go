@@ -270,7 +270,7 @@ func TestUnreadWhileTerminalUnfocusedAndClearedOnReturn(t *testing.T) {
 	m := newUnreadTestModel(sender, viewChat) // open and on screen the whole time
 
 	// The user switches away from the terminal.
-	next, cmd := m.Update(tea.BlurMsg{})
+	next, cmd := m.Update(evBlur())
 	m = next.(Model)
 	runCmd(cmd)
 
@@ -285,7 +285,7 @@ func TestUnreadWhileTerminalUnfocusedAndClearedOnReturn(t *testing.T) {
 	}
 
 	// And back: the chat is being read again.
-	next, cmd = m.Update(tea.FocusMsg{})
+	next, cmd = m.Update(evFocus())
 	m = next.(Model)
 	runCmd(cmd)
 	if got := unreadOf(m); got != 0 {
@@ -330,13 +330,13 @@ func TestFocusAfterIdleCountsAsActivity(t *testing.T) {
 	sender := &fakeReadTrackerSender{}
 	m := newUnreadTestModel(sender, viewChat)
 
-	next, cmd := m.Update(tea.BlurMsg{})
+	next, cmd := m.Update(evBlur())
 	m = next.(Model)
 	runCmd(cmd)
 	next, cmd = m.Update(idleMsg{at: m.lastActivity.Add(notifyIdleTimeout)})
 	m = next.(Model)
 	runCmd(cmd)
-	next, cmd = m.Update(tea.FocusMsg{})
+	next, cmd = m.Update(evFocus())
 	m = next.(Model)
 	runCmd(cmd)
 	if m.idle {
@@ -357,7 +357,7 @@ func TestKeystrokeAfterLostFocusInCountsAsFocused(t *testing.T) {
 	sender := &fakeReadTrackerSender{}
 	m := newUnreadTestModel(sender, viewChat)
 
-	next, cmd := m.Update(tea.BlurMsg{})
+	next, cmd := m.Update(evBlur())
 	m = next.(Model)
 	runCmd(cmd)
 	next, cmd = m.Update(keyText("x"))
@@ -381,7 +381,7 @@ func TestKeystrokeAfterLostFocusInCountsAsFocused(t *testing.T) {
 func TestUnreadClearedOnPointerEnteringChatPane(t *testing.T) {
 	sender := &fakeReadTrackerSender{}
 	m := newUnreadTestModel(sender, viewChats)
-	next, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	next, _ := m.Update(evResize(120, 40))
 	m = next.(Model)
 
 	next, cmd := m.Update(ChatUnreadMsg{AccountJID: "me@example.test", ChatAddress: "bob@example.test", Count: 1})
@@ -396,7 +396,7 @@ func TestUnreadClearedOnPointerEnteringChatPane(t *testing.T) {
 	if z.IsZero() {
 		t.Fatal("zonePaneViewport has no bounds after View()")
 	}
-	next, cmd = m.Update(tea.MouseMotionMsg{X: z.StartX, Y: z.StartY})
+	next, cmd = m.Update(evMotion(z.StartX, z.StartY))
 	m = next.(Model)
 	runCmd(cmd)
 	if m.selectedView != viewChat {

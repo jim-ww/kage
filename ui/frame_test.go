@@ -35,7 +35,7 @@ func TestCellsWidthMatchesAnsi(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	for range 20000 {
 		s := randomFrameText(r, 1)
-		if got, want := cells.Width(s), ansi.StringWidth(s); got != want {
+		if got, want := cells.Width(s), textWidth(s); got != want {
 			t.Fatalf("Width(%q) = %d, want %d", s, got, want)
 		}
 	}

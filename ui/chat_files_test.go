@@ -46,9 +46,9 @@ func TestChatFilesTabListsAttachmentsAndJumps(t *testing.T) {
 	m.attachmentSizes = map[string]int64{files[0].Attachments[0]: 2048}
 	m.attachmentSizeFailed = map[string]bool{files[1].Attachments[0]: true, files[1].Attachments[1]: true}
 
-	m = run(t, m, tea.KeyPressMsg{Code: '/', Mod: tea.ModCtrl})
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m = run(t, m, evKey("ctrl+/"))
+	m = run(t, m, evKey("tab"))
+	m = run(t, m, evKey("tab"))
 	next, cmd := m.Update(keyText("enter"))
 	m = next.(Model)
 	if modalTitle(m) != "Files" || filesOf(m) == nil || filesOf(m).status == "" {
@@ -126,13 +126,13 @@ func TestChatFilesLongListWorksInView(t *testing.T) {
 	}
 
 	for range end - start {
-		m = run(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
+		m = run(t, m, evKey("up"))
 	}
 	body = filesOf(m)
 	if newStart, _ := body.Window(); newStart == start || body.Items[newStart].Label == "" {
 		t.Fatal("scrolling up didn't label the rows coming into view")
 	}
-	next, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyUp})
+	next, cmd := m.Update(evKey("up"))
 	m = next.(Model)
 	if _, ok := nonIdleCmd(cmd).(chatFileSizesMsg); !ok {
 		t.Fatal("scrolling to new rows didn't ask for their sizes")

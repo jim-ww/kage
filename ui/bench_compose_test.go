@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // benchComposeTyping types into a compose box already holding text, Update
@@ -14,7 +12,7 @@ func benchComposeTyping(b *testing.B, text string) {
 	m.setComposeValue(text)
 	m.updateSizes()
 	_ = m.View()
-	key := tea.KeyPressMsg{Code: 'x', Text: "x"}
+	key := evText("x")
 	b.ResetTimer()
 	for b.Loop() {
 		next, _ := m.Update(key)

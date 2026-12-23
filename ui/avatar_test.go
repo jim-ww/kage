@@ -7,9 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // solidImage paints a w*h image in bg, then overwrites the left `greyCols`
@@ -41,7 +38,7 @@ func TestChatTitleTintsOnlyConfiguredContacts(t *testing.T) {
 	tinted := Chat{Name: "alice", Address: "alice@localhost", Presence: PresenceOnline}.Title()
 	plainContact := Chat{Name: "alice", Address: "alice@example.com", Presence: PresenceOnline}.Title()
 
-	if plain := ansi.Strip(tinted); plain != "● alice" {
+	if plain := plainText(tinted); plain != "● alice" {
 		t.Errorf("Title() = %q, want %q — tinting must not add columns", plain, "● alice")
 	}
 	if !strings.Contains(tinted, "127;156;245") {
@@ -52,8 +49,8 @@ func TestChatTitleTintsOnlyConfiguredContacts(t *testing.T) {
 	if strings.Contains(plainContact, "\x1b[38;2;") {
 		t.Errorf("Title() = %q for an unconfigured contact, want the name untinted", plainContact)
 	}
-	if lipgloss.Width(tinted) != lipgloss.Width(ansi.Strip(tinted)) {
-		t.Errorf("Title() measures %d columns but prints %d", lipgloss.Width(tinted), lipgloss.Width(ansi.Strip(tinted)))
+	if textWidth(tinted) != textWidth(plainText(tinted)) {
+		t.Errorf("Title() measures %d columns but prints %d", textWidth(tinted), textWidth(plainText(tinted)))
 	}
 }
 
@@ -181,7 +178,7 @@ func TestRenderAvatarPictureDimensions(t *testing.T) {
 		t.Fatalf("got %d rows, want 4", len(lines))
 	}
 	for i, line := range lines {
-		if got := lipgloss.Width(line); got != 8 {
+		if got := textWidth(line); got != 8 {
 			t.Errorf("row %d width = %d, want 8", i, got)
 		}
 	}

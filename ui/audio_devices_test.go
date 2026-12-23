@@ -24,7 +24,7 @@ func (f *fakeAudioDevices) SaveState(change StateChange) error {
 
 // pressAndDeliver is press, but feeds the command's resulting message back
 // through Update - for flows that round-trip through the daemon.
-func pressAndDeliver(t *testing.T, m Model, key tea.KeyPressMsg) Model {
+func pressAndDeliver(t *testing.T, m Model, key keyEvent) Model {
 	t.Helper()
 	next, cmd := m.Update(key)
 	m = next.(Model)
@@ -59,8 +59,8 @@ func TestAudioDevicePicker(t *testing.T) {
 	if labels != "System default|Speakers|✓ Headphones" {
 		t.Fatalf("speaker picker: %s", labels)
 	}
-	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
-	pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = pressAndDeliver(t, m, evKey("down"))
+	pressAndDeliver(t, m, evKey("enter"))
 	if len(devs.set) != 1 || devs.set[0] != `output=true "Speakers"` {
 		t.Fatalf("picking Speakers sent %v", devs.set)
 	}
@@ -111,8 +111,8 @@ func TestAudioDeviceLabelFlattensWhitespace(t *testing.T) {
 	if got := callMenuLabels(m)[1]; got != "HDA Intel PCH, ALC257 Front output" {
 		t.Fatalf("label %q", got)
 	}
-	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
-	pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = pressAndDeliver(t, m, evKey("down"))
+	pressAndDeliver(t, m, evKey("enter"))
 	if len(devs.set) != 1 || devs.set[0] != fmt.Sprintf("output=true %q", raw) {
 		t.Fatalf("sent %v, want the raw name", devs.set)
 	}

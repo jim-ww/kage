@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // TestChatListNavigationDebouncesMessageRefresh guards the fix for a slow
@@ -41,7 +40,7 @@ func TestChatListNavigationDebouncesMessageRefresh(t *testing.T) {
 	// here is just that Update scheduled some command (the debounce timer)
 	// instead of refreshing synchronously; chatSwitchSettledMsg's own
 	// gen-check behavior is exercised directly via a hand-built message.
-	next, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	next, cmd := m.Update(evKey("down"))
 	m = next.(Model)
 	if cmd == nil {
 		t.Fatal("expected a command to be scheduled (the debounce timer)")

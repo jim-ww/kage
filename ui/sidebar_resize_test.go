@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // TestSidebarBorderGrabbedBesideIt: the sidebar's one-column border is
@@ -19,11 +17,11 @@ func TestSidebarBorderGrabbedBesideIt(t *testing.T) {
 	}
 	before := m.sidebarWidth()
 
-	m = updated(t, m, tea.MouseClickMsg{X: z.EndX + 1, Y: 10, Button: tea.MouseLeft})
+	m = updated(t, m, evClick(z.EndX+1, 10))
 	if !m.resizingSidebar {
 		t.Fatal("click right of the border didn't grab it")
 	}
-	m = updated(t, m, tea.MouseMotionMsg{X: z.EndX + 6, Y: 10, Button: tea.MouseLeft})
+	m = updated(t, m, evDrag(z.EndX+6, 10))
 	if m.sidebarWidth() <= before {
 		t.Errorf("sidebar width %d after dragging right, want more than %d", m.sidebarWidth(), before)
 	}

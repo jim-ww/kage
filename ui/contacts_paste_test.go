@@ -40,7 +40,7 @@ func openContacts(t *testing.T, m Model) Model {
 }
 
 // TestAddContactPaste guards the same bug the add-account form had: bracketed
-// paste arrives as tea.PasteMsg, not tea.KeyMsg, so it skipped the popup's key
+// paste arrives as tea.PasteMsg, not keyEvent, so it skipped the popup's key
 // interception and fell through to the view switch, never reaching the field.
 func TestAddContactPaste(t *testing.T) {
 	m := newTestModel(nil)
@@ -53,7 +53,7 @@ func TestAddContactPaste(t *testing.T) {
 		t.Fatal("expected the add-contact input to open on 'a'")
 	}
 
-	next, _ = m.Update(tea.PasteMsg{Content: "alice@example.com"})
+	next, _ = m.Update(evPaste("alice@example.com"))
 	m = next.(Model)
 	if got := formOf(m, addContactModalID).Values()[0]; got != "alice@example.com" {
 		t.Fatalf("add-contact field after paste = %q, want %q", got, "alice@example.com")
@@ -68,7 +68,7 @@ func TestContactManagerPasteDoesNotReachCompose(t *testing.T) {
 	m.selectedView = viewChat
 	m = openContacts(t, m)
 
-	next, _ := m.Update(tea.PasteMsg{Content: "leaked"})
+	next, _ := m.Update(evPaste("leaked"))
 	m = next.(Model)
 	if got := m.input.Value(); got != "" {
 		t.Fatalf("compose box = %q, want the popup to swallow the paste", got)
@@ -81,7 +81,7 @@ func TestChangePasswordPaste(t *testing.T) {
 	m := newTestModel(nil)
 	m.openChangePasswordPopup()
 
-	next, _ := m.Update(tea.PasteMsg{Content: "hunter2"})
+	next, _ := m.Update(evPaste("hunter2"))
 	m = next.(Model)
 	if got := formOf(m, storagePasswordModalID).Values()[0]; got != "hunter2" {
 		t.Fatalf("new-password field after paste = %q, want %q", got, "hunter2")

@@ -4,9 +4,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 func expandModel() Model {
@@ -36,7 +33,7 @@ func TestExpandMessageFromKeyboard(t *testing.T) {
 		t.Fatalf("long message's menu = %s, want an Expand item", labels)
 	}
 
-	ctrlX := tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl}
+	ctrlX := evKey("ctrl+x")
 	m = run(t, m, ctrlX)
 	if len(m.viewportLines) <= collapsedLines {
 		t.Fatalf("ctrl+x didn't expand: %d lines, was %d", len(m.viewportLines), collapsedLines)
@@ -64,8 +61,8 @@ func TestComposePromptOnFirstLineOnly(t *testing.T) {
 	m := expandModel()
 	m.input.SetValue("one\ntwo\nthree")
 	m.updateSizes()
-	if got := strings.Count(ansi.Strip(m.input.View()), strings.TrimSpace(inputPrompt)); got != 1 {
-		t.Fatalf("prompt shown on %d lines, want only the first:\n%s", got, ansi.Strip(m.input.View()))
+	if got := strings.Count(plainText(m.input.View()), strings.TrimSpace(inputPrompt)); got != 1 {
+		t.Fatalf("prompt shown on %d lines, want only the first:\n%s", got, plainText(m.input.View()))
 	}
 }
 
@@ -77,7 +74,7 @@ func TestCtrlEndJumpsToLatest(t *testing.T) {
 	m.refreshViewport()
 	m.viewport.GotoTop()
 	m.input.Focus()
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyEnd, Mod: tea.ModCtrl})
+	m = run(t, m, evKey("ctrl+end"))
 	if !m.viewport.AtBottom() {
 		t.Fatal("ctrl+end didn't jump to the latest message")
 	}

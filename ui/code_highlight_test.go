@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-
-	"github.com/charmbracelet/x/ansi"
 )
 
 func TestFormatMessageBodyCodeBlock(t *testing.T) {
@@ -61,7 +59,7 @@ func TestFormatMessageBodyInlineSpans(t *testing.T) {
 		t.Fatalf("expected ANSI escape codes, got %q", got)
 	}
 	// Directives are shown, styled as the text they mark (XEP-0393 §8).
-	if plain := ansi.Strip(got); plain != content {
+	if plain := plainText(got); plain != content {
 		t.Fatalf("shown text = %q, want %q", plain, content)
 	}
 	if !strings.Contains(got, boldStyle.Render("*bold*")) || !strings.Contains(got, italicStyle.Render("_italic_")) {

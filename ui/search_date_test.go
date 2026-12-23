@@ -7,7 +7,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jim-ww/kage/ui/modal"
 )
@@ -33,17 +32,17 @@ func TestSearchDateTabJumpsToStartOfDay(t *testing.T) {
 	m.updateSizes()
 
 	m.actionSearchChat()
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m = run(t, m, evKey("tab"))
 	tabs := m.modals.Top().Body.(*modal.Tabs)
 	if tabs.Active() != 1 {
 		t.Fatal("tab didn't switch to the date tab")
 	}
-	if view := ansi.Strip(m.View().Content); !strings.Contains(view, "Mo Tu We Th Fr Sa Su") {
+	if view := screenText(m); !strings.Contains(view, "Mo Tu We Th Fr Sa Su") {
 		t.Fatal("the date tab shows no calendar")
 	}
 
 	tabs.Tabs[1].Body.(*modal.Date).Picker.SetCursor(day.Add(15 * time.Hour))
-	next, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, cmd := m.Update(evKey("enter"))
 	model := next.(Model)
 	if model.modals.Open() {
 		t.Fatal("the popup stayed open after picking a day")

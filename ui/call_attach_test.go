@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // TestCallBarShownAttachingMidCall: a TUI attaching while a call is up
@@ -23,7 +22,7 @@ func TestCallBarShownAttachingMidCall(t *testing.T) {
 	if !m.callBarActive() {
 		t.Fatal("no call bar after a snapshot with a call up")
 	}
-	if view := ansi.Strip(m.View().Content); !strings.Contains(view, "📞 bob@example.test · 01:00") {
+	if view := screenText(m); !strings.Contains(view, "📞 bob@example.test · 01:00") {
 		t.Errorf("call bar with the call's duration not drawn:\n%s", view)
 	}
 }

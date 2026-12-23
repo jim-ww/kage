@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // TestFilePickerHoverBurstLandsOnLastRow fires several hover events back to
@@ -20,7 +18,7 @@ func TestFilePickerHoverBurstLandsOnLastRow(t *testing.T) {
 	points := filePickerSweepPoints(t, &m)
 
 	for _, row := range []int{8, 3, 9, 5} {
-		next, _ := m.Update(tea.MouseMotionMsg(points[row]))
+		next, _ := m.Update(evMotion(points[row].X, points[row].Y))
 		m = next.(Model)
 	}
 
@@ -49,7 +47,7 @@ func TestFilePickerRowsFitSmallTerminal(t *testing.T) {
 			m.filePicker.CurrentDirectory = dir
 			m.openFilePicker(pickAttach)
 			next, _ := m.Update(m.filePicker.Init()())
-			next, _ = next.(Model).Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+			next, _ = next.(Model).Update(evResize(size[0], size[1]))
 			m = next.(Model)
 			if lines := strings.Count(m.View().Content, "\n") + 1; lines > size[1] {
 				t.Fatalf("frame is %d lines on a %d-line terminal", lines, size[1])
@@ -60,7 +58,7 @@ func TestFilePickerRowsFitSmallTerminal(t *testing.T) {
 				if z.StartY != z.EndY {
 					t.Fatalf("row %d spans lines %d-%d, want one line", row, z.StartY, z.EndY)
 				}
-				next, _ := m.Update(tea.MouseMotionMsg{X: (z.StartX + z.EndX) / 2, Y: z.StartY})
+				next, _ := m.Update(evMotion((z.StartX+z.EndX)/2, z.StartY))
 				m = next.(Model)
 				got := m.filePicker.HighlightedPath()
 				m.filePicker.SelectRow(row)

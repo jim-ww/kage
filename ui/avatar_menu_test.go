@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // Daemon is embedded (and left nil) purely so this satisfies the
@@ -81,7 +80,7 @@ func TestAvatarMenuIsAContextMenu(t *testing.T) {
 	if menuTitle(m) != "Avatar" {
 		t.Errorf("menu title = %q, want %q", menuTitle(m), "Avatar")
 	}
-	rendered := ansi.Strip(m.modals.View())
+	rendered := plainText(m.modals.View())
 	for _, want := range []string{"Avatar", "Set from file", "Remove avatar"} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("menu %q is missing %q", rendered, want)
@@ -120,7 +119,7 @@ func TestAvatarMenuRemoveByKeyboard(t *testing.T) {
 	m.openAvatarMenu()
 	menuOf(m).SetCursor(avatarMenuItem(t, m, "Remove avatar"))
 
-	next, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, cmd := m.Update(evKey("enter"))
 	if cmd == nil {
 		t.Fatal("enter produced no command")
 	}
@@ -167,7 +166,7 @@ func TestCancellingAvatarPickerClearsMode(t *testing.T) {
 	m := avatarMenuModel(t, &fakeAvatarPublisher{})
 	m.openFilePicker(pickAvatar)
 
-	next := updated(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	next := updated(t, m, evKey("esc"))
 	if pickerOpen(next) {
 		t.Error("esc left the avatar picker open")
 	}
@@ -235,16 +234,16 @@ func TestAvatarMenuShowsCurrentAvatar(t *testing.T) {
 	m.updateSizes()
 
 	sync := m.openAvatarMenu()
-	if view := ansi.Strip(m.View().Content); !strings.Contains(view, "checking…") {
+	if view := screenText(m); !strings.Contains(view, "checking…") {
 		t.Fatalf("menu doesn't say it's checking while fetching:\n%s", view)
 	}
 	m, _, _ = m.handleEventMsg(sync())
-	if view := ansi.Strip(m.View().Content); !strings.Contains(view, "no avatar set") {
+	if view := screenText(m); !strings.Contains(view, "no avatar set") {
 		t.Fatalf("menu without an avatar doesn't say so:\n%s", view)
 	}
 
 	SetAvatarImage("me", solidImage(64, 64, color.RGBA{40, 120, 200, 255}, 0))
-	view := ansi.Strip(m.View().Content)
+	view := screenText(m)
 	if strings.Contains(view, "no avatar set") || !strings.Contains(view, strings.Repeat("▀", 2*avatarMenuPictureRows)) {
 		t.Fatalf("avatar fetched while the menu is open isn't shown:\n%s", view)
 	}

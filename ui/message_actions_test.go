@@ -378,7 +378,7 @@ func TestSearchChatOpensPromptRunsSearchAndJumpsToResult(t *testing.T) {
 	}
 	m.daemon = searchAndLoad{loader, searcher}
 
-	next, _ := m.Update(tea.KeyPressMsg{Code: '/', Mod: tea.ModCtrl})
+	next, _ := m.Update(evKey("ctrl+/"))
 	m = next.(Model)
 	if modalTitle(m) != "Search" {
 		t.Fatalf("Ctrl+/ opened %q, want the search", modalTitle(m))

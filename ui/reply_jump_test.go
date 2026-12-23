@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // replyJumpModel is a chat whose loaded window ends with a reply to m5,
@@ -87,7 +86,7 @@ func TestAStoredQuoteShowsNoFileKey(t *testing.T) {
 	m, _ := replyJumpModel(t)
 	m.accounts[0].Messages[0][1].QuotedPreview = url
 	m.refreshViewport()
-	view := ansi.Strip(m.View().Content)
+	view := screenText(m)
 	if strings.Contains(view, "aesgcm://") || !strings.Contains(view, "pic.jpg") {
 		t.Fatalf("quote shows the URL, or not the name:\n%s", view)
 	}

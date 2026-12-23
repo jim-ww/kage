@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jim-ww/kage/ui/modal"
 )
@@ -15,7 +14,7 @@ func clickZone(t *testing.T, m Model, id string) (Model, tea.Cmd) {
 	t.Helper()
 	_ = m.View()
 	z := mustZone(t, m.zone, id)
-	next, cmd := m.Update(tea.MouseClickMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseLeft})
+	next, cmd := m.Update(evClick(z.StartX, z.StartY))
 	return next.(Model), cmd
 }
 
@@ -49,7 +48,7 @@ func TestConfirmClickable(t *testing.T) {
 	m.selectedMsg = 0
 	m.currentMessages()[0].Retracted = true
 	m.actionDeleteMessage()
-	if view := ansi.Strip(m.View().Content); !strings.Contains(view, "y yes") || !strings.Contains(view, "n no") {
+	if view := screenText(m); !strings.Contains(view, "y yes") || !strings.Contains(view, "n no") {
 		t.Fatal("confirmation has no yes/no buttons")
 	}
 
@@ -76,7 +75,7 @@ func TestConfirmClickOutsideCancels(t *testing.T) {
 	}
 	_ = m.View()
 	mustZone(t, m.zone, "modal-frame")
-	next, cmd := m.Update(tea.MouseClickMsg{X: 0, Y: 0, Button: tea.MouseLeft})
+	next, cmd := m.Update(evClick(0, 0))
 	if next.(Model).modals.Open() || nonIdleCmd(cmd) != nil {
 		t.Fatal("a click outside should close the confirmation without acting")
 	}
@@ -89,12 +88,12 @@ func TestContactRemoveAsks(t *testing.T) {
 	manager := &fakeContactManager{}
 	m.daemon = manager
 	m = openContacts(t, m)
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // bob's options
+	m = run(t, m, evKey("enter")) // bob's options
 	if modalTitle(m) != "bob@example.test" {
 		t.Fatalf("enter opened %q, want bob's options", modalTitle(m))
 	}
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyUp}) // Remove, last
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = run(t, m, evKey("up")) // Remove, last
+	m = run(t, m, evKey("enter"))
 	if modalTitle(m) != "Remove bob@example.test?" {
 		t.Fatalf("Remove opened %q, want the question", modalTitle(m))
 	}
@@ -103,9 +102,9 @@ func TestContactRemoveAsks(t *testing.T) {
 		t.Fatalf("no: on %q, removed %v - want back on the list, nothing removed", modalTitle(m), manager.removed)
 	}
 
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = run(t, m, evKey("enter"))
+	m = run(t, m, evKey("up"))
+	m = run(t, m, evKey("enter"))
 	next, cmd := m.Update(keyCode('y'))
 	m = next.(Model)
 	if len(manager.removed) != 0 {
@@ -136,13 +135,13 @@ func TestMessageInfoBothWays(t *testing.T) {
 	}
 	text := m.modals.Top().Body.(*modal.Text)
 	if !strings.Contains(text.View(), "fetching") {
-		t.Fatalf("size isn't shown as fetching:\n%s", ansi.Strip(text.View()))
+		t.Fatalf("size isn't shown as fetching:\n%s", plainText(text.View()))
 	}
 	m, _, _ = m.handleEventMsg(attachmentSizeMsg{target: "https://up.example.test/a.pdf", size: 2048, ok: true})
-	if !strings.Contains(ansi.Strip(m.modals.Top().Body.View()), "2.0 KB") {
-		t.Fatalf("size didn't update in the open modal:\n%s", ansi.Strip(m.modals.Top().Body.View()))
+	if !strings.Contains(plainText(m.modals.Top().Body.View()), "2.0 KB") {
+		t.Fatalf("size didn't update in the open modal:\n%s", plainText(m.modals.Top().Body.View()))
 	}
-	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, _ := m.Update(evKey("enter"))
 	if m = next.(Model); !m.modals.Open() || m.noticeText == "" {
 		t.Fatal("enter on the attachment line should act (copy) and keep the modal open")
 	}

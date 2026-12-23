@@ -37,32 +37,32 @@ func TestAccountPassword(t *testing.T) {
 		t.Fatal("the account menu has no account password item")
 	}
 	menuOf(m).SetCursor(idx)
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evKey("enter"))
 	if formOf(m, accountPasswordModalID) == nil {
 		t.Fatal("the form didn't open")
 	}
 	typeText := func(s string) {
 		for _, r := range s {
-			m = press(t, m, tea.KeyPressMsg{Text: string(r), Code: r})
+			m = press(t, m, evText(string(r)))
 		}
 	}
 
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evKey("enter"))
 	if formOf(m, accountPasswordModalID).Err() == "" || len(changer.calls) != 0 {
 		t.Fatalf("empty password: error %q, calls %v", formOf(m, accountPasswordModalID).Err(), changer.calls)
 	}
 	typeText("secret")
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m = press(t, m, evKey("tab"))
 	typeText("other")
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evKey("enter"))
 	if formOf(m, accountPasswordModalID).Err() == "" || len(changer.calls) != 0 {
 		t.Fatalf("mismatch: error %q, calls %v", formOf(m, accountPasswordModalID).Err(), changer.calls)
 	}
 	for range "other" {
-		m = press(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
+		m = press(t, m, evKey("backspace"))
 	}
 	typeText("secret")
-	next, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, cmd := m.Update(evKey("enter"))
 	m = next.(Model)
 	result, ok := findMsg[AccountPasswordChangedMsg](cmd)
 	if !ok || len(changer.calls) != 1 || changer.calls[0] != "secret" {
@@ -106,11 +106,11 @@ func TestDeleteAccount(t *testing.T) {
 		t.Fatal("the account menu has no delete item")
 	}
 	menuOf(m).SetCursor(idx)
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evKey("enter"))
 	if modalTitle(m) != "Delete account from server?" || len(deleter.deleted) != 0 {
 		t.Fatalf("before confirming: modal %q, deleted %v", modalTitle(m), deleter.deleted)
 	}
-	m = press(t, m, tea.KeyPressMsg{Code: 'y', Text: "y"})
+	m = press(t, m, evText("y"))
 	if len(deleter.deleted) != 1 || deleter.deleted[0] != 0 {
 		t.Fatalf("deleted %v", deleter.deleted)
 	}

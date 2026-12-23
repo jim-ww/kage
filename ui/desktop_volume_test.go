@@ -35,27 +35,27 @@ func TestDesktopVolumeKeyboard(t *testing.T) {
 	if !strings.Contains(m.View().Content, "100%") {
 		t.Fatal("popup doesn't show the volume")
 	}
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyLeft})
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	m = run(t, m, evKey("right"))
+	m = run(t, m, evKey("right"))
+	m = run(t, m, evKey("left"))
+	m = run(t, m, evText(" "))
 	if got := strings.Join(ctrl.calls, "|"); got != "volume 110|volume 120|volume 110|desktopaudio false" {
 		t.Fatalf("calls: %s", got)
 	}
 	// Bounds: never past 200 or below 10.
 	for range 30 {
-		m = run(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
+		m = run(t, m, evKey("right"))
 	}
 	if m.call.desktopVolume != 200 {
 		t.Fatalf("volume %d after holding right", m.call.desktopVolume)
 	}
 	for range 30 {
-		m = run(t, m, tea.KeyPressMsg{Code: tea.KeyLeft})
+		m = run(t, m, evKey("left"))
 	}
 	if m.call.desktopVolume != 10 {
 		t.Fatalf("volume %d after holding left", m.call.desktopVolume)
 	}
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	m = run(t, m, evKey("esc"))
 	if m.modals.Open() {
 		t.Fatal("esc didn't close it")
 	}
@@ -72,13 +72,13 @@ func TestDesktopVolumeMouse(t *testing.T) {
 	}
 	m, cmd = clickZone(t, m, "modal-1-cell-4")
 	nonIdleCmd(cmd)
-	m = run(t, m, tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	m = run(t, m, evWheelUp(0, 0))
 	m, cmd = clickZone(t, m, "modal-hint-0") // space: turn off
 	nonIdleCmd(cmd)
 	if got := strings.Join(ctrl.calls, "|"); got != "volume 50|volume 60|desktopaudio false" {
 		t.Fatalf("calls: %s", got)
 	}
-	m = run(t, m, tea.MouseClickMsg{X: 0, Y: 0, Button: tea.MouseLeft})
+	m = run(t, m, evClick(0, 0))
 	if m.modals.Open() {
 		t.Fatal("clicking outside didn't close it")
 	}

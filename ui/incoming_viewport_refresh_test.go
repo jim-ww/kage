@@ -7,8 +7,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // newChatPaneModel builds a model showing one chat with one existing message,
@@ -40,7 +38,7 @@ func newChatPaneModel(t *testing.T, view selectedView, chats ...string) Model {
 
 	// Sizes the viewport (the bare test model has height 0, which renders as
 	// an empty string) and establishes the pre-arrival baseline render.
-	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	next, _ := m.Update(evResize(100, 40))
 	m = next.(Model)
 	if !strings.Contains(m.viewport.View(), "first") {
 		t.Fatalf("baseline: existing message missing from rendered pane")
@@ -171,7 +169,7 @@ func TestIncomingMessageKeepsScrolledView(t *testing.T) {
 		m.selectedMsg = 20
 		m.refreshViewport()
 		m.viewport.SetYOffset(m.msgOffsets[20] + 1)
-		before := ansi.Strip(m.viewport.View())
+		before := plainText(m.viewport.View())
 
 		next, _ := m.Update(IncomingMessageMsg{
 			AccountIdx: 0,
@@ -179,7 +177,7 @@ func TestIncomingMessageKeepsScrolledView(t *testing.T) {
 			Message:    Message{ID: "new", Content: "NEW", Author: "bob", SentAt: time.Unix(2000, 0)},
 		})
 		m = next.(Model)
-		if after := ansi.Strip(m.viewport.View()); after != before {
+		if after := plainText(m.viewport.View()); after != before {
 			t.Errorf("limit %d: view moved on a new message:\nbefore:\n%s\nafter:\n%s", limit, before, after)
 		}
 	}
@@ -197,13 +195,13 @@ func TestOpenedAttachmentKeepsScrolledView(t *testing.T) {
 	m.selectedMsg = 30
 	m.refreshViewport()
 	m.viewport.SetYOffset(m.msgOffsets[30])
-	before := ansi.Strip(m.viewport.View())
+	before := plainText(m.viewport.View())
 
 	// Content above the view grew meanwhile, as a newly cached picture does.
 	m.accounts[0].Messages[0][5].Content = "a\nb\nc\nd"
 	next, _ := m.Update(openResultMsg{target: "https://example.test/a.txt"})
 	m = next.(Model)
-	if after := ansi.Strip(m.viewport.View()); after != before {
+	if after := plainText(m.viewport.View()); after != before {
 		t.Errorf("view moved after opening:\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 }

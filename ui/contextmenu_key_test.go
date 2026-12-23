@@ -7,7 +7,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // shortcutMenu opens a menu whose items record which one ran into *ran.
@@ -23,7 +22,7 @@ func TestContextMenuShortcutRunsItem(t *testing.T) {
 	var ran string
 	shortcutMenu(&m, &ran)
 
-	next, _ := m.Update(tea.KeyPressMsg{Code: 'm', Text: "m"})
+	next, _ := m.Update(evText("m"))
 	m = next.(Model)
 	if ran != "Mute" {
 		t.Fatalf("m ran %q, want Mute", ran)
@@ -40,7 +39,7 @@ func TestContextMenuShortcutBeatsConfirmNo(t *testing.T) {
 	var ran string
 	shortcutMenu(&m, &ran)
 
-	next, _ := m.Update(tea.KeyPressMsg{Code: 'n', Text: "n"})
+	next, _ := m.Update(evText("n"))
 	m = next.(Model)
 	if ran != "Reject" {
 		t.Fatalf("n ran %q, want Reject", ran)
@@ -49,7 +48,7 @@ func TestContextMenuShortcutBeatsConfirmNo(t *testing.T) {
 	// Without such an item, n is just a key the menu has no use for.
 	ran = ""
 	m.openContextMenu("Plain", []contextMenuItem{{label: "A", run: func(*Model) tea.Cmd { ran = "A"; return nil }}})
-	next, _ = m.Update(tea.KeyPressMsg{Code: 'n', Text: "n"})
+	next, _ = m.Update(evText("n"))
 	m = next.(Model)
 	if ran != "" || menuOf(m) == nil {
 		t.Fatalf("n in a menu without an n item: ran=%q open=%v, want nothing run and the menu still open", ran, menuOf(m) != nil)
@@ -61,7 +60,7 @@ func TestContextMenuRowShowsShortcut(t *testing.T) {
 	m.width, m.termHeight = 80, 24
 	m.updateSizes()
 	m.openContextMenu("x", []contextMenuItem{{label: "Mute", key: 'm'}, {label: "Copy"}})
-	view := ansi.Strip(m.modals.View())
+	view := plainText(m.modals.View())
 	if !regexp.MustCompile(`Mute +m`).MatchString(view) {
 		t.Fatalf("Mute's row doesn't end in its key:\n%s", view)
 	}

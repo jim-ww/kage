@@ -5,7 +5,6 @@ import (
 	"testing/synctest"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // fakeDraftSaver is a stub Daemon+Daemon: Send always succeeds,
@@ -33,9 +32,9 @@ func (f *fakeDraftSaver) SaveDraft(_, chatAddress, text string) error {
 	return nil
 }
 
-func ctrlZKey() tea.KeyMsg { return tea.KeyPressMsg{Code: 'z', Mod: tea.ModCtrl} }
-func ctrlShiftZKey() tea.KeyMsg {
-	return tea.KeyPressMsg{Code: 'z', Mod: tea.ModCtrl | tea.ModShift}
+func ctrlZKey() keyEvent { return evKey("ctrl+z") }
+func ctrlShiftZKey() keyEvent {
+	return evKey("ctrl+shift+z")
 }
 
 // TestComposeUndoRedo checks ctrl+z/ctrl+shift+z step the compose box back
@@ -102,7 +101,7 @@ func TestComposeUndoHistoryClearedOnSend(t *testing.T) {
 
 	next, _ := m.Update(keyText("hi"))
 	m = next.(Model)
-	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, _ = m.Update(evKey("enter"))
 	m = next.(Model)
 	if got := m.input.Value(); got != "" {
 		t.Fatalf("input should be cleared after send, got %q", got)
@@ -191,7 +190,7 @@ func TestDraftClearedOnSend(t *testing.T) {
 	// newTestModelWithSender leaks a bubblezone worker goroutine that
 	// synctest would otherwise flag as a deadlock.
 	synctest.Test(t, func(t *testing.T) {
-		next, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		next, cmd := m.Update(evKey("enter"))
 		m = next.(Model)
 		runCmd(cmd)
 	})

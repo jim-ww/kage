@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // TestHoverLongMessageStraddlingViewportEdge guards against a regression
@@ -62,8 +61,8 @@ func TestHoverLongMessageStraddlingViewportEdge(t *testing.T) {
 		t.Fatalf("message 1's header row %d is not within the visible viewport [%d, %d] - test setup is wrong", headerRow, vp.StartY, vp.EndY)
 	}
 
-	mouse := tea.Mouse{X: vp.StartX + 1, Y: headerRow}
-	got := m.zoneUnderMouse(tea.MouseMotionMsg(mouse))
+	mouse := mousePoint{X: vp.StartX + 1, Y: headerRow}
+	got := m.zoneUnderMouse(evMotion(mouse.X, mouse.Y))
 	if got != zoneMessage(1) {
 		t.Fatalf("hovering message 1's visible header returned zone %q, want %q (message 1's tail is scrolled off-screen, its own bubblezone mark is stale)", got, zoneMessage(1))
 	}

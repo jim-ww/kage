@@ -174,10 +174,10 @@ func (d *driver) typ(s string) {
 	d.t.Helper()
 	for _, r := range s {
 		if r == ' ' {
-			d.send(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+			d.send(evText(" "))
 			continue
 		}
-		d.send(tea.KeyPressMsg{Code: r, Text: string(r)})
+		d.send(evText(string(r)))
 	}
 }
 

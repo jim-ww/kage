@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // TestReplyKeyHoverRegistersOnSingleCellGlyph guards against a regression
@@ -42,7 +41,7 @@ func TestReplyKeyHoverRegistersOnSingleCellGlyph(t *testing.T) {
 	if vp.IsZero() {
 		t.Fatal("zonePaneViewport not marked after View()")
 	}
-	mm, _ := m.handleMouseMotion(tea.MouseMotionMsg(tea.Mouse{X: vp.StartX + 1, Y: vp.StartY}))
+	mm, _ := m.handleMouseMotion(evMotion(vp.StartX+1, vp.StartY))
 	m = mm.(Model)
 	if m.selectedMsg != 0 {
 		t.Fatalf("selectedMsg = %d, want 0 after hovering its row", m.selectedMsg)
@@ -59,7 +58,7 @@ func TestReplyKeyHoverRegistersOnSingleCellGlyph(t *testing.T) {
 		t.Fatalf("reply glyph zone spans multiple columns (StartX=%d EndX=%d) - this test needs a single-column zone to catch the regression", zk.StartX, zk.EndX)
 	}
 
-	mm, _ = m.handleMouseMotion(tea.MouseMotionMsg(tea.Mouse{X: zk.StartX, Y: zk.StartY}))
+	mm, _ = m.handleMouseMotion(evMotion(zk.StartX, zk.StartY))
 	m = mm.(Model)
 	if !m.isReplyKeyHovered(0) {
 		t.Fatalf("isReplyKeyHovered(0) = false with pointer exactly on the glyph at (%d,%d), zone=%+v", zk.StartX, zk.StartY, zk)

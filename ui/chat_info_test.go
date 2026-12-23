@@ -8,7 +8,6 @@ import (
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jim-ww/kage/ui/modal"
 )
@@ -31,7 +30,7 @@ func TestChatInfoFromStatusBarAndMenu(t *testing.T) {
 	if !m.modals.Open() {
 		t.Fatal("clicking the status bar opened nothing")
 	}
-	view := ansi.Strip(m.View().Content)
+	view := screenText(m)
 	for _, want := range []string{"Address: bob@example.test", "Conversations (phone1)", "you see them, they don't see you"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("contact info lacks %q:\n%s", want, view)
@@ -67,7 +66,7 @@ func TestChatInfoShowsAvatar(t *testing.T) {
 
 	SetAvatarImage("bob@example.test", solidImage(64, 64, color.RGBA{40, 120, 200, 255}, 0))
 	m.actionChatInfo()
-	view := ansi.Strip(m.View().Content)
+	view := screenText(m)
 	var row string
 	for _, l := range strings.Split(view, "\n") {
 		if strings.Contains(l, "Address: bob@example.test") {
@@ -96,7 +95,7 @@ func TestChatInfoShowsVCard(t *testing.T) {
 	card := VCard{Nickname: "bobby", Emails: []string{"bob@mail.test"}, Description: "line one\nline two"}
 	m.applyVCard(VCardMsg{AccountIdx: 0, JID: "carol@example.test", Card: VCard{Nickname: "carol"}})
 	m.applyVCard(VCardMsg{AccountIdx: 0, JID: chat.Address, Card: card})
-	view := ansi.Strip(m.View().Content)
+	view := screenText(m)
 	for _, want := range []string{"Address: bob@example.test", "Nickname: bobby", "Email: bob@mail.test", "  line two"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("contact info lacks %q:\n%s", want, view)

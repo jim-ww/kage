@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // Interactions that reach the system (clipboard, opening files, xdg-open,
@@ -195,7 +193,7 @@ var traceScenarios = []traceScenario{
 		tsend("retracted", MessageRetractedMsg{From: "bob@example.test", RetractID: "b6"}),
 	}},
 	{name: "events/focus-idle", world: chatWorld, steps: []traceStep{
-		tsend("blur", tea.BlurMsg{}), tsend("focus", tea.FocusMsg{}),
+		tsend("blur", evBlur()), tsend("focus", evFocus()),
 		tkey("esc"), tkey("down"), tkey("enter"),
 	}},
 	{name: "events/typing", world: chatWorld, steps: []traceStep{

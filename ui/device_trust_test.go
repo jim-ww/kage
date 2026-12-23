@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // fakeTrustDaemon lists fixed devices and records trust changes.
@@ -52,7 +51,7 @@ func openTrust(t *testing.T, d *fakeTrustDaemon) Model {
 func TestDeviceTrustScreen(t *testing.T) {
 	d := &fakeTrustDaemon{devices: []OmemoDevice{{Protocol: "v2", ID: 7, Fingerprint: bobKey, Trust: DeviceUndecided}}}
 	m := openTrust(t, d)
-	view := ansi.Strip(m.modals.View())
+	view := plainText(m.modals.View())
 	for _, want := range []string{"Device 7 (v2) · undecided", "aaaaaaaa bbbbbbbb cccccccc dddddddd"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("screen missing %q:\n%s", want, view)

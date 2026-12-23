@@ -10,7 +10,6 @@ import (
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jim-ww/kage/ui/modal"
 )
@@ -187,9 +186,9 @@ func TestJoinRoomForm(t *testing.T) {
 	for _, r := range testRoomAddr {
 		m = press(t, m, letter(r))
 	}
-	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
-	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
-	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = pressAndDeliver(t, m, evKey("enter"))
+	m = pressAndDeliver(t, m, evKey("enter"))
+	m = pressAndDeliver(t, m, evKey("enter"))
 	if !slices.Equal(d.joins, []string{testRoomAddr + " as me"}) {
 		t.Fatalf("joins = %v", d.joins)
 	}
@@ -207,7 +206,7 @@ func TestJoinRoomFormShowsRefusal(t *testing.T) {
 	m.accounts = []Account{{Name: "me@example.test", Messages: map[int][]Message{}}}
 	m.openJoinRoom(testRoomAddr, "")
 	for range 3 {
-		m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+		m = pressAndDeliver(t, m, evKey("enter"))
 	}
 	md := m.modals.Find(joinRoomModalID)
 	if md == nil {
@@ -228,7 +227,7 @@ func TestMessageParticipant(t *testing.T) {
 	if len(body.occupants) != 2 || body.occupants[0].Nick != "bob" {
 		t.Fatalf("participants = %+v", body.occupants)
 	}
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evKey("enter"))
 	m = pressAndDeliver(t, m, letter('c'))
 	if !slices.Equal(d.starts, []string{"bob@example.test"}) {
 		t.Fatalf("started chats = %v", d.starts)
@@ -263,7 +262,7 @@ func TestJoinRoomFormTakesALink(t *testing.T) {
 	m.accounts = []Account{{Name: "me@example.test", Messages: map[int][]Message{}}}
 	m.openJoinRoom("xmpp:"+testRoomAddr+"?join;password=pw", "")
 	for range 3 {
-		m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+		m = pressAndDeliver(t, m, evKey("enter"))
 	}
 	if !slices.Equal(d.joins, []string{testRoomAddr + " as me pw"}) {
 		t.Fatalf("joins = %v", d.joins)
@@ -277,7 +276,7 @@ func TestPrivateMessageParticipant(t *testing.T) {
 	m := roomModel(t, d)
 	m.updateChatEverywhere(0, testRoomAddr, func(c *Chat) { c.Occupants = []Occupant{{Nick: "anon"}, {Nick: "me"}} })
 	m.openParticipants()
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evKey("enter"))
 	m = pressAndDeliver(t, m, letter('p'))
 	if !slices.Equal(d.starts, []string{testRoomAddr + "/anon"}) {
 		t.Fatalf("started chats = %v", d.starts)
@@ -302,12 +301,12 @@ func TestChangeRoomNick(t *testing.T) {
 	m := roomModel(t, d)
 	m = press(t, m, letter('m'))
 	m = press(t, m, letter('n'))
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
+	m = press(t, m, evKey("backspace"))
+	m = press(t, m, evKey("backspace"))
 	for _, r := range "neo" {
 		m = press(t, m, letter(r))
 	}
-	pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	pressAndDeliver(t, m, evKey("enter"))
 	if !slices.Equal(d.nicks, []string{testRoomAddr + " neo"}) {
 		t.Errorf("nick changes = %v", d.nicks)
 	}
@@ -354,7 +353,7 @@ func TestNickTabComplete(t *testing.T) {
 	})
 	m.accounts[0].Messages[0] = []Message{{ID: "1", Author: "Bobby", Content: "hi"}}
 	m.enterChatPane()
-	tab := tea.KeyPressMsg{Code: tea.KeyTab}
+	tab := evKey("tab")
 	for _, r := range "bo" {
 		m = press(t, m, letter(r))
 	}
@@ -388,7 +387,7 @@ func TestChangeRoomSubject(t *testing.T) {
 	for _, r := range "news" {
 		m = press(t, m, letter(r))
 	}
-	pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	pressAndDeliver(t, m, evKey("enter"))
 	if !slices.Equal(d.subjects, []string{testRoomAddr + " news"}) {
 		t.Errorf("subject changes = %v", d.subjects)
 	}
@@ -402,7 +401,7 @@ func TestInviteToRoom(t *testing.T) {
 	for _, r := range "xmpp:carol@example.test" {
 		m = press(t, m, letter(r))
 	}
-	pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	pressAndDeliver(t, m, evKey("enter"))
 	if !slices.Equal(d.invites, []string{testRoomAddr + " carol@example.test"}) {
 		t.Errorf("invites = %v", d.invites)
 	}
@@ -528,13 +527,13 @@ func TestRoomMembers(t *testing.T) {
 		t.Fatalf("items = %+v", body.Items)
 	}
 	// alice, an owner: not an admin's to change.
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evKey("down"))
+	m = press(t, m, evKey("enter"))
 	if menuOf(m) != nil {
 		t.Fatalf("an admin was offered to change an owner: %s", strings.Join(callMenuLabels(m), "|"))
 	}
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evKey("down"))
+	m = press(t, m, evKey("enter"))
 	if labels := strings.Join(callMenuLabels(m), "|"); labels != "Ban|Remove from the list" {
 		t.Fatalf("an admin's options for a member = %q", labels)
 	}
@@ -547,7 +546,7 @@ func TestRoomMembers(t *testing.T) {
 	for _, r := range "carol@example.test" {
 		m = press(t, m, letter(r))
 	}
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evKey("enter"))
 	pressAndDeliver(t, m, letter('m'))
 	if want := []string{"bob@example.test outcast", "carol@example.test member"}; !slices.Equal(d.affSets, want) {
 		t.Errorf("changes = %v, want %v", d.affSets, want)
@@ -561,7 +560,7 @@ func TestKickConfirmed(t *testing.T) {
 		c.Occupants = []Occupant{{Nick: "bob", Role: "participant"}, {Nick: "me", Role: "moderator"}}
 	})
 	m.openParticipants()
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evKey("enter"))
 	m = press(t, m, letter('k'))
 	if len(d.mods) != 0 {
 		t.Fatalf("kicked unconfirmed: %v", d.mods)
@@ -601,18 +600,18 @@ func TestRoomSettings(t *testing.T) {
 	}
 	// In the form's order: members only: on; name: typed onto; addresses:
 	// anyone; password.
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m = press(t, m, evText(" "))
+	m = press(t, m, evKey("tab"))
 	for _, r := range "house" {
 		m = press(t, m, letter(r))
 	}
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m = press(t, m, evKey("tab"))
+	m = press(t, m, evKey("right"))
+	m = press(t, m, evKey("tab"))
 	for _, r := range "pw" {
 		m = press(t, m, letter(r))
 	}
-	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = pressAndDeliver(t, m, evKey("enter"))
 	want := map[string]string{
 		"muc#roomconfig_roomname":              "Teahouse",
 		"muc#roomconfig_roomsecret":            "pw",
@@ -645,20 +644,20 @@ func TestRoomSettingsDescAndRequired(t *testing.T) {
 		t.Fatal("settings screen not open")
 	}
 	form := md.Body.(*modal.Form)
-	view := ansi.Strip(form.View())
+	view := plainText(form.View())
 	if !strings.Contains(view, "Name (required)") || !strings.Contains(view, "Shown in the room list") || strings.Contains(view, "Only members may join") {
 		t.Fatalf("form with the name focused:\n%s", view)
 	}
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
-	if view := ansi.Strip(form.View()); strings.Contains(view, "Shown in the room list") || !strings.Contains(view, "Only members may join") {
+	m = press(t, m, evKey("tab"))
+	if view := plainText(form.View()); strings.Contains(view, "Shown in the room list") || !strings.Contains(view, "Only members may join") {
 		t.Fatalf("form with members only focused:\n%s", view)
 	}
 
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
+	m = press(t, m, evKey("shift+tab"))
 	for range 3 {
-		m = press(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
+		m = press(t, m, evKey("backspace"))
 	}
-	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = pressAndDeliver(t, m, evKey("enter"))
 	if len(d.saved) != 0 || !strings.Contains(form.Err(), "Name") {
 		t.Fatalf("saved %v with the name empty, error %q", d.saved, form.Err())
 	}
@@ -690,7 +689,7 @@ func TestCreateRoomForm(t *testing.T) {
 	if len(form.Fields) != 5 {
 		t.Fatalf("fields = %d: name, kind, address, then Bob and Zed", len(form.Fields))
 	}
-	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = pressAndDeliver(t, m, evKey("enter"))
 	if form.Err() == "" || len(d.created) != 0 {
 		t.Fatalf("created without a name: %v", d.created)
 	}
@@ -698,10 +697,10 @@ func TestCreateRoomForm(t *testing.T) {
 		m = press(t, m, letter(r))
 	}
 	for range 3 {
-		m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+		m = press(t, m, evKey("tab"))
 	}
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}) // Bob
-	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evText(" ")) // Bob
+	m = pressAndDeliver(t, m, evKey("enter"))
 	if !slices.Equal(d.created, []string{"Tea||false|[bob@example.test]"}) {
 		t.Fatalf("created %v", d.created)
 	}
@@ -728,8 +727,8 @@ func TestInviteOnOtherAccount(t *testing.T) {
 	if m.modals.Find(joinRoomModalID) == nil {
 		t.Fatal("join form not open")
 	}
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
-	pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = press(t, m, evKey("enter"))
+	pressAndDeliver(t, m, evKey("enter"))
 	if len(d.joins) != 1 || !strings.HasPrefix(d.joins[0], "new@muc.example.test as ") || d.joinedAs[0] != 1 {
 		t.Errorf("joins = %v from accounts %v", d.joins, d.joinedAs)
 	}
@@ -745,7 +744,7 @@ func TestDeclineInvite(t *testing.T) {
 		return next.(Model)
 	}
 	m = pressAndDeliver(t, invite(m, true), letter('n'))
-	m = press(t, invite(m, true), tea.KeyPressMsg{Code: tea.KeyEscape})
+	m = press(t, invite(m, true), evKey("esc"))
 	m = pressAndDeliver(t, invite(m, false), letter('n'))
 	if len(d.declines) != 1 || d.declines[0] != "new@muc.example.test bob@example.test" {
 		t.Errorf("declines = %v, want only the first", d.declines)
@@ -795,9 +794,9 @@ func TestRegisterWithRoom(t *testing.T) {
 	if m.modals.Find(roomRegisterModalID) == nil {
 		t.Fatal("registration form not open")
 	}
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m = press(t, m, evKey("tab"))
 	m = press(t, m, letter('x'))
-	m = pressAndDeliver(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = pressAndDeliver(t, m, evKey("enter"))
 	want := map[string]string{"muc#register_roomnick": "me", "muc#register_faqentry": "x"}
 	if len(d.regs) != 1 || !maps.Equal(d.regs[0], want) {
 		t.Fatalf("registered with %v, want %v", d.regs, want)

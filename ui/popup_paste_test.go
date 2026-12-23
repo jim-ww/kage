@@ -22,7 +22,7 @@ func pasteTestModel(t *testing.T) Model {
 }
 
 func paste(m Model, text string) Model {
-	next, _ := m.Update(tea.PasteMsg{Content: text})
+	next, _ := m.Update(evPaste(text))
 	return next.(Model)
 }
 

@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/charmbracelet/x/ansi"
 )
 
 // TestMeCommand checks a body starting with exactly "/me " is shown as
@@ -18,8 +16,8 @@ func TestMeCommand(t *testing.T) {
 	}
 
 	out := render("/me shrugs *a lot*")
-	if !strings.Contains(ansi.Strip(out), "* bob shrugs *a lot*") {
-		t.Errorf("/me message = %q, want \"* bob shrugs *a lot*\"", ansi.Strip(out))
+	if !strings.Contains(plainText(out), "* bob shrugs *a lot*") {
+		t.Errorf("/me message = %q, want \"* bob shrugs *a lot*\"", plainText(out))
 	}
 	if !strings.Contains(out, "\x1b[3m") {
 		t.Errorf("/me message not in italics: %q", out)
@@ -29,7 +27,7 @@ func TestMeCommand(t *testing.T) {
 	}
 
 	for _, body := range []string{"/me", "/meh, whatever", " /me shrugs", "/ME shrugs"} {
-		if strings.Contains(ansi.Strip(render(body)), "* bob") {
+		if strings.Contains(plainText(render(body)), "* bob") {
 			t.Errorf("%q shown as a /me message", body)
 		}
 	}

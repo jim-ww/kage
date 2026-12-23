@@ -3,8 +3,6 @@ package ui
 import (
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/mattn/go-runewidth"
 )
 
@@ -13,7 +11,7 @@ import (
 func TestTermTextWidthMatchesTerminal(t *testing.T) {
 	for _, s := range []string{"(ﾟДﾟ)ｳ", "ｶﾞｷﾞ", "ﾟ"} {
 		got := termText(s)
-		if lw, tw := lipgloss.Width(got), wcwidth(s); lw != tw {
+		if lw, tw := textWidth(got), wcwidth(s); lw != tw {
 			t.Errorf("termText(%q) = %q: laid out in %d cells, terminal draws %d", s, got, lw, tw)
 		}
 	}
@@ -23,7 +21,7 @@ func TestComposeKeepsHalfwidthSoundMarks(t *testing.T) {
 	m := newDraftSyncModel(t, "")
 	const kaomoji = "(ﾟДﾟ)ｳ ｶﾞ"
 	for _, r := range kaomoji {
-		next, _ := m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+		next, _ := m.Update(evText(string(r)))
 		m = next.(Model)
 	}
 	if got := m.composeValue(); got != kaomoji {

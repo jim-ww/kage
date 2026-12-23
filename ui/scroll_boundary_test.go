@@ -79,7 +79,7 @@ func zonePaneViewportBounds(t *testing.T, m *Model) *zone.ZoneInfo {
 func wheelUpInViewport(t *testing.T, m *Model) {
 	t.Helper()
 	z := zonePaneViewportBounds(t, m)
-	next, _ := m.Update(tea.MouseWheelMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseWheelUp})
+	next, _ := m.Update(evWheelUp(z.StartX, z.StartY))
 	*m = next.(Model)
 	_ = m.View()
 }
@@ -87,7 +87,7 @@ func wheelUpInViewport(t *testing.T, m *Model) {
 func wheelDownInViewport(t *testing.T, m *Model) {
 	t.Helper()
 	z := zonePaneViewportBounds(t, m)
-	next, _ := m.Update(tea.MouseWheelMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseWheelDown})
+	next, _ := m.Update(evWheelDown(z.StartX, z.StartY))
 	*m = next.(Model)
 	_ = m.View()
 }

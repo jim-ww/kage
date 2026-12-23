@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // newCacheEquivModel builds a model with fixed timestamps so two
@@ -62,23 +61,23 @@ func TestViewIdenticalWithWarmAndColdCaches(t *testing.T) {
 
 	// Sweep the pointer across a run of message rows and back, exactly as
 	// a user dragging through the chat does.
-	var points []tea.Mouse
+	var points []mousePoint
 	for i := 149 - 20; i < 150; i++ {
 		if z := warm.zone.Get(zoneMessage(i)); z != nil {
-			points = append(points, tea.Mouse{X: z.StartX, Y: z.StartY})
+			points = append(points, mousePoint{X: z.StartX, Y: z.StartY})
 		}
 	}
 	if len(points) < 3 {
 		t.Fatal("not enough visible message zones to sweep over")
 	}
 	for j := len(points) - 1; j >= 0; j-- {
-		next, _ := warm.Update(tea.MouseMotionMsg(points[j]))
+		next, _ := warm.Update(evMotion(points[j].X, points[j].Y))
 		warm = next.(Model)
 		_ = warm.View()
 	}
 	// Land back on the last row in the sweep.
 	final := points[len(points)-1]
-	next, _ := warm.Update(tea.MouseMotionMsg(final))
+	next, _ := warm.Update(evMotion(final.X, final.Y))
 	warm = next.(Model)
 	warmView := warm.View().Content
 
@@ -89,7 +88,7 @@ func TestViewIdenticalWithWarmAndColdCaches(t *testing.T) {
 	if cold.zone.Get(zonePaneViewport) == nil {
 		t.Fatal("cold model's viewport never got a zone")
 	}
-	next, _ = cold.Update(tea.MouseMotionMsg(final))
+	next, _ = cold.Update(evMotion(final.X, final.Y))
 	cold = next.(Model)
 	coldView := cold.View().Content
 
@@ -110,7 +109,7 @@ func TestViewIdenticalAfterIncomingMessage(t *testing.T) {
 	if z == nil || warm.zone.Get(zonePaneViewport) == nil {
 		t.Fatal("message 145 or the viewport never got a zone")
 	}
-	next, _ := warm.Update(tea.MouseMotionMsg(tea.Mouse{X: z.StartX, Y: z.StartY}))
+	next, _ := warm.Update(evMotion(z.StartX, z.StartY))
 	warm = next.(Model)
 	_ = warm.View()
 

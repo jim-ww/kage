@@ -65,7 +65,7 @@ func callTestModel(ctrl Daemon) Model {
 
 // press sends key through Update and runs whatever command came back, so
 // the fake controller sees the RPC the key triggered.
-func press(t *testing.T, m Model, key tea.KeyPressMsg) Model {
+func press(t *testing.T, m Model, key keyEvent) Model {
 	t.Helper()
 	next, cmd := m.Update(key)
 	nonIdleCmd(cmd)
@@ -73,11 +73,11 @@ func press(t *testing.T, m Model, key tea.KeyPressMsg) Model {
 }
 
 var (
-	ctrlG = tea.KeyPressMsg{Code: 'g', Mod: tea.ModCtrl}
-	ctrlH = tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl}
+	ctrlG = evKey("ctrl+g")
+	ctrlH = evKey("ctrl+h")
 )
 
-func letter(r rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: r, Text: string(r)} }
+func letter(r rune) keyEvent { return evText(string(r)) }
 
 func callMenuLabels(m Model) []string {
 	if menuOf(m) == nil {
@@ -119,7 +119,7 @@ func TestCallMenuPlacesCalls(t *testing.T) {
 func TestCallMenuEnterPlacesVoiceCall(t *testing.T) {
 	ctrl := &fakeCallController{}
 	m := press(t, callTestModel(ctrl), ctrlG)
-	press(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	press(t, m, evKey("enter"))
 	if len(ctrl.calls) != 1 || ctrl.calls[0] != "start bob@example.test" {
 		t.Fatalf("calls %v", ctrl.calls)
 	}
@@ -127,11 +127,11 @@ func TestCallMenuEnterPlacesVoiceCall(t *testing.T) {
 
 func TestCallMenuAnswerReject(t *testing.T) {
 	for _, tc := range []struct {
-		key  tea.KeyPressMsg
+		key  keyEvent
 		want string
 	}{
 		{letter('y'), "answer"},
-		{tea.KeyPressMsg{Code: tea.KeyEnter}, "answer"},
+		{evKey("enter"), "answer"},
 		{letter('n'), "reject"},
 	} {
 		ctrl := &fakeCallController{}
@@ -156,9 +156,9 @@ func TestCallKeysDontShadowChatKeys(t *testing.T) {
 	m := callTestModel(ctrl)
 	m, _ = m.handleCallStateMsg(CallStateMsg{Peer: "bob@example.test", SID: "s1", State: "connected"})
 
-	for _, k := range []tea.KeyPressMsg{
-		{Code: 'r', Mod: tea.ModCtrl}, {Code: 's', Mod: tea.ModCtrl}, {Code: 'm', Mod: tea.ModCtrl},
-		{Code: 'v', Mod: tea.ModCtrl}, letter('y'), letter('h'), letter('m'),
+	for _, k := range []keyEvent{
+		evKey("ctrl+r"), evKey("ctrl+s"), evKey("ctrl+m"),
+		evKey("ctrl+v"), letter('y'), letter('h'), letter('m'),
 	} {
 		m = press(t, m, k)
 	}
@@ -246,7 +246,7 @@ func TestCallBarIsOneRow(t *testing.T) {
 			if h := lipgloss.Height(bar); h != 1 {
 				t.Fatalf("%s at width %d: %d rows\n%s", st.State, w, h, bar)
 			}
-			if got := lipgloss.Width(bar); got != w {
+			if got := textWidth(bar); got != w {
 				t.Fatalf("%s at width %d: rendered %d wide", st.State, w, got)
 			}
 		}
@@ -268,7 +268,7 @@ func TestCallBarButtons(t *testing.T) {
 		t.Fatalf("narrow ringing bar:\n%s", bar)
 	}
 	// In between: the lowest-priority button (reject) goes first.
-	bar = m.renderCallBar(lipgloss.Width("[^G y answer] [^G menu]") + 4)
+	bar = m.renderCallBar(textWidth("[^G y answer] [^G menu]") + 4)
 	if !strings.Contains(bar, "[^G y answer]") || strings.Contains(bar, "reject") {
 		t.Fatalf("medium ringing bar:\n%s", bar)
 	}

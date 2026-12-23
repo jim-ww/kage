@@ -160,7 +160,7 @@ func TestBlurIsReported(t *testing.T) {
 	m, reporter := newFocusTestModel(t)
 	reporter.calls = nil
 
-	next, cmd := m.Update(tea.BlurMsg{})
+	next, cmd := m.Update(evBlur())
 	m = next.(Model)
 	if m.focused {
 		t.Fatal("BlurMsg did not clear focused")
@@ -210,7 +210,7 @@ func TestOneIdleTimer(t *testing.T) {
 		t.Fatalf("input after idle: idle %v, armed %v", m.idle, m.idleArmed)
 	}
 	for range 1000 {
-		next, _ = m.Update(tea.MouseMotionMsg{X: 5, Y: 5})
+		next, _ = m.Update(evMotion(5, 5))
 		m = next.(Model)
 	}
 	if !m.idleArmed {

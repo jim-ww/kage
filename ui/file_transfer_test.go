@@ -4,9 +4,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // fileTransferDaemon records the file transfer actions asked for.
@@ -110,7 +107,7 @@ func TestFileTransferUpdated(t *testing.T) {
 
 func renderedChat(m *Model) string {
 	content, _ := m.renderMessagesWithOffsets()
-	return ansi.Strip(content)
+	return plainText(content)
 }
 
 // directDaemon records the files sent directly; with noEncrypt set, as
@@ -136,7 +133,7 @@ func (d *directDaemon) SendFileDirect(_ int, to, path string, plain bool) (strin
 // pressYes answers the confirmation on top yes.
 func pressYes(t *testing.T, m Model) Model {
 	t.Helper()
-	next, cmd := m.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
+	next, cmd := m.Update(evText("y"))
 	runCmd(cmd)
 	return next.(Model)
 }
@@ -164,13 +161,13 @@ func TestSendFileDirectEncrypted(t *testing.T) {
 		}
 		next, _ := m.Update(msg)
 		m := next.(Model)
-		if modalTitle(m) != "Send unencrypted?" || !strings.Contains(strings.Join(strings.Fields(ansi.Strip(m.modals.Top().Body.View())), " "), "servers can read it") {
+		if modalTitle(m) != "Send unencrypted?" || !strings.Contains(strings.Join(strings.Fields(plainText(m.modals.Top().Body.View())), " "), "servers can read it") {
 			t.Fatalf("modal %q", modalTitle(m))
 		}
 		return m
 	}
 	m = ask()
-	next, _ := m.Update(tea.KeyPressMsg{Code: 'n', Text: "n"})
+	next, _ := m.Update(evText("n"))
 	if m = next.(Model); len(d.sent) != 1 || m.modals.Open() {
 		t.Fatalf("no: sent %v, modal open %v", d.sent, m.modals.Open())
 	}

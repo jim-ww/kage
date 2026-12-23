@@ -6,20 +6,18 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 )
 
-func shiftEnterKey() tea.KeyMsg {
-	return tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModShift}
+func shiftEnterKey() keyEvent {
+	return evKey("shift+enter")
 }
 
-func altEnterKey() tea.KeyMsg {
-	return tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModAlt}
+func altEnterKey() keyEvent {
+	return evKey("alt+enter")
 }
 
-func ctrlLeftKey() tea.KeyMsg  { return tea.KeyPressMsg{Code: tea.KeyLeft, Mod: tea.ModCtrl} }
-func ctrlRightKey() tea.KeyMsg { return tea.KeyPressMsg{Code: tea.KeyRight, Mod: tea.ModCtrl} }
+func ctrlLeftKey() keyEvent  { return evKey("ctrl+left") }
+func ctrlRightKey() keyEvent { return evKey("ctrl+right") }
 
 // TestComposeCtrlLeftRightJumpsWords checks ctrl+left/right move the compose
 // cursor a word at a time, in addition to the textarea's default alt+left/
@@ -63,7 +61,7 @@ func TestComposeCtrlLeftRightJumpsWords(t *testing.T) {
 func TestComposeShiftEnterInsertsNewline(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		key  tea.KeyMsg
+		key  keyEvent
 	}{
 		{"shift+enter", shiftEnterKey()},
 		{"alt+enter", altEnterKey()},
@@ -146,7 +144,7 @@ func TestComposeDownNotStuckOnExactWidthWrap(t *testing.T) {
 	m.input.MoveToBegin()
 
 	for i := 0; i < 3; i++ {
-		next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+		next, _ = m.Update(evKey("down"))
 		m = next.(Model)
 		if m.input.Line() == 1 {
 			return
@@ -172,7 +170,7 @@ func TestComposeUpDownCursorVsMessageNav(t *testing.T) {
 	m.selectedMsg = 1
 
 	// Single line: up/down navigate messages, untouched by the input.
-	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyUp})
+	next, _ := m.Update(evKey("up"))
 	m = next.(Model)
 	if m.selectedMsg != 0 {
 		t.Fatalf("selectedMsg after up (single-line input) = %d, want 0", m.selectedMsg)
@@ -193,7 +191,7 @@ func TestComposeUpDownCursorVsMessageNav(t *testing.T) {
 		t.Fatal("expected composeMultiline() true after inserting a newline")
 	}
 
-	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyUp})
+	next, _ = m.Update(evKey("up"))
 	m = next.(Model)
 	if m.selectedMsg != 0 {
 		t.Fatalf("selectedMsg changed by up while composing multiline, got %d", m.selectedMsg)
@@ -231,7 +229,7 @@ func TestComposeUpDownSoftWrapCountsAsMultiline(t *testing.T) {
 		t.Fatal("expected composeMultiline() true once the single line wraps onto multiple rows")
 	}
 
-	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyUp})
+	next, _ = m.Update(evKey("up"))
 	m = next.(Model)
 	if m.selectedMsg != 1 {
 		t.Fatalf("selectedMsg changed by up while the wrapped line is being edited, got %d", m.selectedMsg)
@@ -252,7 +250,7 @@ func TestComposeEnterSendsNotNewline(t *testing.T) {
 
 	next, _ := m.Update(keyText("hi"))
 	m = next.(Model)
-	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, _ = m.Update(evKey("enter"))
 	m = next.(Model)
 
 	if got := m.input.Value(); got != "" {
@@ -293,7 +291,7 @@ func TestComposeInputHeightOverride(t *testing.T) {
 	}
 }
 
-func ctrlBacktickKey() tea.KeyMsg { return tea.KeyPressMsg{Code: '`', Mod: tea.ModCtrl} }
+func ctrlBacktickKey() keyEvent { return evKey("ctrl+`") }
 
 // TestComposeToggleExpand checks ctrl+` grows the compose box to roughly
 // half the chat pane and a second press shrinks it back — and that it
@@ -339,7 +337,7 @@ func TestComposeToggleExpand(t *testing.T) {
 	}
 }
 
-func ctrlShiftYKey() tea.KeyMsg { return tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl | tea.ModShift} }
+func ctrlShiftYKey() keyEvent { return evKey("ctrl+shift+y") }
 
 // TestComposeYankDraft checks ctrl+shift+y copies the compose box's draft —
 // a no-op (no notification) on an empty draft, and a notification cmd
@@ -405,13 +403,13 @@ func TestComposeMouseWheelScrollsOverflowingInput(t *testing.T) {
 		t.Fatal("zonePaneInput has no bounds after View()")
 	}
 
-	next, _ := m.Update(tea.MouseWheelMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseWheelUp})
+	next, _ := m.Update(evWheelUp(z.StartX, z.StartY))
 	m = next.(Model)
 	if want := startLine - inputWheelScrollLines; m.input.Line() != want {
 		t.Fatalf("input cursor line after wheel-up = %d, want %d", m.input.Line(), want)
 	}
 
-	next, _ = m.Update(tea.MouseWheelMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseWheelDown})
+	next, _ = m.Update(evWheelDown(z.StartX, z.StartY))
 	m = next.(Model)
 	if m.input.Line() != startLine {
 		t.Fatalf("input cursor line after wheel-down = %d, want back to %d", m.input.Line(), startLine)
@@ -448,7 +446,7 @@ func TestComposeClickPositionsCursor(t *testing.T) {
 
 	// Click on the "w" of "world" (index 6 in "hello world"), accounting for
 	// the "› " prompt drawn before the text on screen.
-	click := tea.MouseClickMsg{X: z.StartX + lipgloss.Width(inputPrompt) + 6, Y: z.StartY, Button: tea.MouseLeft}
+	click := evClick(z.StartX+textWidth(inputPrompt)+6, z.StartY)
 	next, _ = m.Update(click)
 	m = next.(Model)
 
@@ -466,7 +464,7 @@ func TestComposeShiftBackspaceErases(t *testing.T) {
 
 	next, _ := m.Update(keyText("ab"))
 	m = next.(Model)
-	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace, Mod: tea.ModShift})
+	next, _ = m.Update(evKey("shift+backspace"))
 	m = next.(Model)
 
 	if got, want := m.input.Value(), "a"; got != want {

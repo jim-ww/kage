@@ -30,13 +30,13 @@ func newFilePickerBenchModel(b testing.TB, nFiles int) Model {
 }
 
 // filePickerSweepPoints returns one pointer position per visible picker row.
-func filePickerSweepPoints(b testing.TB, m *Model) []tea.Mouse {
+func filePickerSweepPoints(b testing.TB, m *Model) []mousePoint {
 	b.Helper()
 	_ = m.View()
-	var points []tea.Mouse
+	var points []mousePoint
 	for i := range m.filePicker.Height() {
 		if z := m.zone.Get(pickerRowZone(*m, i)); !z.IsZero() {
-			points = append(points, tea.Mouse{X: z.StartX + 5, Y: z.StartY})
+			points = append(points, mousePoint{X: z.StartX + 5, Y: z.StartY})
 		}
 	}
 	if len(points) < 10 {
@@ -90,8 +90,8 @@ func drain(b *testing.B, m Model, cmd tea.Cmd) Model {
 // whole app's Update+View.
 func BenchmarkFilePickerKeyDown(b *testing.B) {
 	m := newFilePickerBenchModel(b, 2000)
-	down := tea.KeyPressMsg{Code: tea.KeyDown}
-	up := tea.KeyPressMsg{Code: tea.KeyUp}
+	down := evKey("down")
+	up := evKey("up")
 	_ = m.View()
 	b.ResetTimer()
 	for i := range b.N {
@@ -115,12 +115,12 @@ func BenchmarkFilePickerHoverSweep(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		for _, p := range points {
-			next, cmd := m.Update(tea.MouseMotionMsg(p))
+			next, cmd := m.Update(evMotion(p.X, p.Y))
 			m = drain(b, next.(Model), cmd)
 			_ = m.View()
 		}
 		for j := len(points) - 1; j >= 0; j-- {
-			next, cmd := m.Update(tea.MouseMotionMsg(points[j]))
+			next, cmd := m.Update(evMotion(points[j].X, points[j].Y))
 			m = drain(b, next.(Model), cmd)
 			_ = m.View()
 		}
@@ -150,11 +150,11 @@ func BenchmarkFilePickerHoverMotionOnly(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		for _, p := range points {
-			next, _ := m.Update(tea.MouseMotionMsg(p))
+			next, _ := m.Update(evMotion(p.X, p.Y))
 			m = next.(Model)
 		}
 		for j := len(points) - 1; j >= 0; j-- {
-			next, _ := m.Update(tea.MouseMotionMsg(points[j]))
+			next, _ := m.Update(evMotion(points[j].X, points[j].Y))
 			m = next.(Model)
 		}
 	}

@@ -13,21 +13,23 @@ import (
 // Every key the user can hit in that window reaches a model whose account
 // and chat lists are empty, and several handlers index into them.
 func TestNoAccountsSurvivesEveryKey(t *testing.T) {
-	plain := []rune{tea.KeyEnter, tea.KeyEscape, tea.KeyTab, tea.KeyUp, tea.KeyDown,
-		tea.KeyLeft, tea.KeyRight, tea.KeyPgUp, tea.KeyPgDown, tea.KeyHome, tea.KeyEnd,
-		tea.KeySpace, tea.KeyBackspace, tea.KeyDelete}
+	var plain []rune
+	for _, name := range []string{"enter", "esc", "tab", "up", "down", "left", "right",
+		"pgup", "pgdown", "home", "end", "space", "backspace", "delete"} {
+		plain = append(plain, evKey(name).Code)
+	}
 	letters := []rune("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ/?:0123456789")
-	var msgs []tea.KeyMsg
+	var msgs []keyEvent
 	for _, c := range plain {
-		msgs = append(msgs, tea.KeyPressMsg{Code: c})
-		msgs = append(msgs, tea.KeyPressMsg{Code: c, Mod: tea.ModCtrl})
-		msgs = append(msgs, tea.KeyPressMsg{Code: c, Mod: tea.ModShift})
-		msgs = append(msgs, tea.KeyPressMsg{Code: c, Mod: tea.ModAlt})
+		msgs = append(msgs, evRawKey(c, "", 0, 0))
+		msgs = append(msgs, evRawKey(c, "", modCtrl, 0))
+		msgs = append(msgs, evRawKey(c, "", modShift, 0))
+		msgs = append(msgs, evRawKey(c, "", modAlt, 0))
 	}
 	for _, c := range letters {
-		msgs = append(msgs, tea.KeyPressMsg{Code: c, BaseCode: c, Text: string(c)})
-		msgs = append(msgs, tea.KeyPressMsg{Code: c, BaseCode: c, Mod: tea.ModCtrl})
-		msgs = append(msgs, tea.KeyPressMsg{Code: c, BaseCode: c, Mod: tea.ModAlt})
+		msgs = append(msgs, evRawKey(c, string(c), 0, c))
+		msgs = append(msgs, evRawKey(c, "", modCtrl, c))
+		msgs = append(msgs, evRawKey(c, "", modAlt, c))
 	}
 	for _, view := range []selectedView{viewAccounts, viewChats, viewChat} {
 		for _, msg := range msgs {

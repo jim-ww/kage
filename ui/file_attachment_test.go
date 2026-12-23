@@ -12,7 +12,6 @@ import (
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 type sendCall struct {
@@ -231,7 +230,7 @@ func TestFilePickerEnterStagesAttachmentWithoutUploading(t *testing.T) {
 	m = next.(Model)
 
 	// Select the file, then select it again — should toggle off.
-	next, cmd := m.Update(keyCode(tea.KeyEnter))
+	next, cmd := m.Update(evKey("enter"))
 	m = next.(Model)
 	if msg := nonIdleCmd(cmd); msg != nil {
 		t.Fatalf("staging a file must not start any command — nothing uploads until send, got %T", msg)
@@ -243,7 +242,7 @@ func TestFilePickerEnterStagesAttachmentWithoutUploading(t *testing.T) {
 		t.Fatalf("pendingAttachments = %#v, want report.pdf staged exactly once", m.pendingAttachments)
 	}
 
-	next, cmd = m.Update(keyCode(tea.KeyEnter))
+	next, cmd = m.Update(evKey("enter"))
 	m = next.(Model)
 	if msg := nonIdleCmd(cmd); msg != nil {
 		t.Fatalf("staging a file must not start any command — nothing uploads until send, got %T", msg)
@@ -296,7 +295,7 @@ func TestFilePickerPopupShrinksWhenAttachmentsRowAppears(t *testing.T) {
 	before := m.renderChatArea(m.styles.colors)
 	beforeLines := strings.Count(before, "\n") + 1
 
-	next, _ = m.Update(keyCode(tea.KeyEnter))
+	next, _ = m.Update(evKey("enter"))
 	m = next.(Model)
 
 	after := m.renderChatArea(m.styles.colors)
@@ -329,19 +328,19 @@ func TestTabCyclesSelectedAttachmentAndBackspaceRemovesIt(t *testing.T) {
 		t.Fatalf("selectedAttachment = %d, want 2 (most recently staged)", m.selectedAttachment)
 	}
 
-	next, _ := m.Update(keyCode(tea.KeyTab))
+	next, _ := m.Update(evKey("tab"))
 	m = next.(Model)
 	if m.selectedAttachment != 0 {
 		t.Fatalf("selectedAttachment after tab = %d, want 0 (wrapped)", m.selectedAttachment)
 	}
 
-	next, _ = m.Update(keyCode(tea.KeyTab))
+	next, _ = m.Update(evKey("tab"))
 	m = next.(Model)
 	if m.selectedAttachment != 1 {
 		t.Fatalf("selectedAttachment after second tab = %d, want 1", m.selectedAttachment)
 	}
 
-	next, _ = m.Update(keyCode(tea.KeyBackspace))
+	next, _ = m.Update(evKey("backspace"))
 	m = next.(Model)
 	if len(m.pendingAttachments) != 2 {
 		t.Fatalf("got %d pendingAttachments, want 2 after removing one", len(m.pendingAttachments))
@@ -806,7 +805,7 @@ func TestOpenMsgOpensSelectedPendingAttachment(t *testing.T) {
 	}
 	m.stageAttachment(path)
 
-	_, cmd, handled := m.updateKeyMsg(tea.KeyPressMsg{Code: 'o', Mod: tea.ModCtrl})
+	_, cmd, handled := m.updateKeyMsg(evKey("ctrl+o"))
 	if !handled {
 		t.Fatal("ctrl+o was not handled while an attachment is staged")
 	}
@@ -982,7 +981,7 @@ func TestOpenPopupShowsFilenameForAttachmentAndRawURLForPlainLink(t *testing.T) 
 		"https://example.com/some/page",
 	}, 1, nil) // only the first entry is a real attachment
 
-	popup := ansi.Strip(m.modals.View())
+	popup := plainText(m.modals.View())
 	if strings.Contains(popup, "https://upload.example.test") {
 		t.Fatalf("open popup leaked raw attachment URL: %q", popup)
 	}
@@ -1110,7 +1109,7 @@ func TestDraggedFilePastedIntoChatStagesAttachment(t *testing.T) {
 		_ = cmd()
 	}
 
-	next, cmd := m.Update(tea.PasteMsg{Content: path})
+	next, cmd := m.Update(evPaste(path))
 	m = next.(Model)
 	if cmd != nil {
 		t.Fatal("dropping a file must not start any command — nothing uploads until send")
@@ -1143,7 +1142,7 @@ func TestDraggedFileWithChatListFocusedStagesAttachment(t *testing.T) {
 	}
 	m.selectedView = viewChats
 
-	next, _ := m.Update(tea.PasteMsg{Content: path})
+	next, _ := m.Update(evPaste(path))
 	m = next.(Model)
 	if len(m.pendingAttachments) != 1 || m.pendingAttachments[0].path != path {
 		t.Fatalf("pendingAttachments = %#v, want %q staged", m.pendingAttachments, path)
@@ -1190,7 +1189,7 @@ func TestMultiFileDroppedIntoChatStagesEachAttachment(t *testing.T) {
 
 	t.Run("newline separated", func(t *testing.T) {
 		m := newModel()
-		next, cmd := m.Update(tea.PasteMsg{Content: pathA + "\n" + pathB})
+		next, cmd := m.Update(evPaste(pathA + "\n" + pathB))
 		m = next.(Model)
 		if cmd != nil {
 			t.Fatal("multi-file drop must not start any command — nothing uploads until send")
@@ -1200,7 +1199,7 @@ func TestMultiFileDroppedIntoChatStagesEachAttachment(t *testing.T) {
 
 	t.Run("space separated, quoted", func(t *testing.T) {
 		m := newModel()
-		next, cmd := m.Update(tea.PasteMsg{Content: pathA + " '" + pathB + "'"})
+		next, cmd := m.Update(evPaste(pathA + " '" + pathB + "'"))
 		m = next.(Model)
 		if cmd != nil {
 			t.Fatal("multi-file drop must not start any command — nothing uploads until send")
@@ -1218,7 +1217,7 @@ func TestPastedTextThatIsNotAFilePathGoesToInput(t *testing.T) {
 		_ = cmd()
 	}
 
-	next, _ := m.Update(tea.PasteMsg{Content: "hello world"})
+	next, _ := m.Update(evPaste("hello world"))
 	m = next.(Model)
 	if m.input.Value() != "hello world" {
 		t.Fatalf("input = %q, want pasted text", m.input.Value())
@@ -1235,7 +1234,7 @@ func TestLongPastedTextIsStagedAsAttachment(t *testing.T) {
 	}
 
 	content := strings.Repeat("x", pasteAsFileThreshold+1)
-	next, _ := m.Update(tea.PasteMsg{Content: content})
+	next, _ := m.Update(evPaste(content))
 	m = next.(Model)
 
 	if m.input.Value() != "" {
@@ -1266,7 +1265,7 @@ func TestBinaryPastedContentIsStagedAsAttachment(t *testing.T) {
 	// invalid UTF-8, mimicking a "copy image" landing in the paste buffer
 	// as raw bytes instead of a file path.
 	content := "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\xff\xfe\xfd"
-	next, _ := m.Update(tea.PasteMsg{Content: content})
+	next, _ := m.Update(evPaste(content))
 	m = next.(Model)
 
 	if m.input.Value() != "" {
@@ -1296,7 +1295,7 @@ func TestPasteImageKeybindStartsClipboardRead(t *testing.T) {
 		_ = cmd()
 	}
 
-	_, cmd, handled := m.updateKeyMsg(tea.KeyPressMsg{Code: 'p', Mod: tea.ModCtrl})
+	_, cmd, handled := m.updateKeyMsg(evKey("ctrl+p"))
 	if !handled {
 		t.Fatal("ctrl+g was not handled")
 	}

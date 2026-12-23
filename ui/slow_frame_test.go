@@ -2,12 +2,11 @@ package ui
 
 import (
 	"bytes"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // TestLogSlowFrame: an Update past a frame's time is logged at debug level
@@ -18,12 +17,12 @@ func TestLogSlowFrame(t *testing.T) {
 	var buf bytes.Buffer
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
 
-	logSlowFrame("update", tea.KeyPressMsg{}, time.Now())
+	logSlowFrame("update", evRawKey(0, "", 0, 0), time.Now())
 	if buf.Len() != 0 {
 		t.Fatalf("quick update logged: %s", buf.String())
 	}
-	logSlowFrame("update", tea.KeyPressMsg{}, time.Now().Add(-time.Second))
-	if out := buf.String(); !strings.Contains(out, "ui: slow update") || !strings.Contains(out, "tea.KeyPressMsg") {
+	logSlowFrame("update", evRawKey(0, "", 0, 0), time.Now().Add(-time.Second))
+	if out := buf.String(); !strings.Contains(out, "ui: slow update") || !strings.Contains(out, fmt.Sprintf("msg=%T", keyEvent{})) {
 		t.Fatalf("slow update logged as %q", out)
 	}
 

@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // TestHalfPageJumpsByHalfVisibleMessages guards against a regression where
@@ -25,14 +23,14 @@ func TestHalfPageJumpsByHalfVisibleMessages(t *testing.T) {
 		t.Fatalf("visibleMessageCount() = %d, want > 0", visible)
 	}
 
-	next, _ := m.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
+	next, _ := m.Update(evKey("ctrl+d"))
 	nm := next.(Model)
 	wantDown := min(len(nm.currentMessages())-1, visible/2)
 	if nm.selectedMsg != wantDown {
 		t.Fatalf("ctrl+d: selectedMsg = %d, want %d (half of %d visible)", nm.selectedMsg, wantDown, visible)
 	}
 
-	next, _ = nm.Update(tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
+	next, _ = nm.Update(evKey("ctrl+u"))
 	nm2 := next.(Model)
 	wantUp := max(0, wantDown-visible/2)
 	if nm2.selectedMsg != wantUp {
@@ -50,11 +48,11 @@ func TestHalfPageMovesInMultilineDraft(t *testing.T) {
 	half := max(1, m.input.Height()/2)
 	selected := m.selectedMsg
 
-	m = updated(t, m, tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
+	m = updated(t, m, evKey("ctrl+u"))
 	if got := m.input.Line(); got != 19-half {
 		t.Errorf("ctrl+u: draft line %d, want %d", got, 19-half)
 	}
-	m = updated(t, m, tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
+	m = updated(t, m, evKey("ctrl+d"))
 	if got := m.input.Line(); got != 19 {
 		t.Errorf("ctrl+d: draft line %d, want 19", got)
 	}
@@ -63,7 +61,7 @@ func TestHalfPageMovesInMultilineDraft(t *testing.T) {
 	}
 
 	m.input.MoveToBegin()
-	m = updated(t, m, tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
+	m = updated(t, m, evKey("ctrl+u"))
 	if m.selectedMsg >= selected {
 		t.Errorf("ctrl+u at the draft's top: selected message %d, want above %d", m.selectedMsg, selected)
 	}

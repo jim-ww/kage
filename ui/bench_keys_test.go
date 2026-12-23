@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // benchKeyNav moves the message selection up then down steps times each,
@@ -25,11 +23,11 @@ func benchKeyNavModel(b *testing.B, m Model, steps int, view bool, w, h int) {
 	m.refreshViewport()
 	m.viewport.GotoBottom()
 	_ = m.View()
-	up := tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl}
-	down := tea.KeyPressMsg{Code: 'j', Mod: tea.ModCtrl}
+	up := evKey("ctrl+k")
+	down := evKey("ctrl+j")
 	b.ResetTimer()
 	for b.Loop() {
-		for _, k := range []tea.KeyPressMsg{up, down} {
+		for _, k := range []keyEvent{up, down} {
 			for range steps {
 				next, _ := m.Update(k)
 				m = next.(Model)
@@ -132,7 +130,7 @@ func benchMouseSweep(b *testing.B, m Model, w, h int, view bool) {
 				if dir < 0 {
 					p = points[len(points)-1-j]
 				}
-				next, _ := m.Update(tea.MouseMotionMsg(p))
+				next, _ := m.Update(evMotion(p.X, p.Y))
 				m = next.(Model)
 				if view {
 					_ = m.View()
@@ -176,16 +174,16 @@ func BenchmarkMouseCellByCellRealistic(b *testing.B) {
 	if vp == nil {
 		b.Fatal("no viewport zone")
 	}
-	var points []tea.Mouse
+	var points []mousePoint
 	for y := vp.StartY; y <= vp.EndY; y++ {
 		for x := vp.StartX; x < vp.StartX+4; x++ {
-			points = append(points, tea.Mouse{X: x + (y-vp.StartY)*3, Y: y})
+			points = append(points, mousePoint{X: x + (y-vp.StartY)*3, Y: y})
 		}
 	}
 	b.ResetTimer()
 	for b.Loop() {
 		for _, p := range points {
-			next, _ := m.Update(tea.MouseMotionMsg(p))
+			next, _ := m.Update(evMotion(p.X, p.Y))
 			m = next.(Model)
 			_ = m.View()
 		}

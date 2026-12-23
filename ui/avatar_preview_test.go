@@ -12,8 +12,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 func avatarPreviewModel(t *testing.T, pub *fakeAvatarPublisher) Model {
@@ -159,7 +157,7 @@ func TestAvatarPreviewConfirmPublishes(t *testing.T) {
 	cmd := m.startAvatarPreview(0, path)
 	m = updated(t, m, loadedFrom(t, cmd))
 
-	next, pubCmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, pubCmd := m.Update(evKey("enter"))
 	got := next.(Model)
 	if previewOf(got) != nil {
 		t.Error("the preview stayed open after confirming")
@@ -186,7 +184,7 @@ func TestAvatarPreviewRejectKeepsThePickerOpen(t *testing.T) {
 	cmd := m.startAvatarPreview(0, writeTestPNG(t, 32))
 	m = updated(t, m, loadedFrom(t, cmd))
 
-	next := updated(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	next := updated(t, m, evKey("esc"))
 	if previewOf(next) != nil {
 		t.Error("esc left the preview open")
 	}
@@ -223,14 +221,14 @@ func TestAvatarPreviewRefusesUnpublishableFormats(t *testing.T) {
 		t.Error("a BMP was staged as publishable")
 	}
 
-	next := updated(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	next := updated(t, m, evKey("enter"))
 	if pub.setCalls != 0 {
 		t.Errorf("SetOwnAvatar called %d times for an unpublishable file, want 0", pub.setCalls)
 	}
 	if previewOf(next) == nil {
 		t.Error("enter dismissed a preview it could not act on")
 	}
-	rendered := ansi.Strip(next.modals.View())
+	rendered := plainText(next.modals.View())
 	if !strings.Contains(rendered, "use PNG,") || !strings.Contains(rendered, "GIF") {
 		t.Errorf("popup %q does not say why the file was refused", rendered)
 	}
@@ -243,7 +241,7 @@ func TestAvatarPreviewConfirmWaitsForTheDecode(t *testing.T) {
 	m := avatarPreviewModel(t, pub)
 	m.startAvatarPreview(0, writeTestPNG(t, 32))
 
-	next := updated(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	next := updated(t, m, evKey("enter"))
 	if pub.setCalls != 0 {
 		t.Errorf("SetOwnAvatar called %d times while still loading, want 0", pub.setCalls)
 	}
@@ -281,7 +279,7 @@ func TestAvatarPreviewRendersThePicture(t *testing.T) {
 	if !strings.Contains(raw, upperHalfBlock) {
 		t.Error("the popup rendered no picture cells")
 	}
-	rendered := ansi.Strip(raw)
+	rendered := plainText(raw)
 	for _, want := range []string{"Publish as avatar?", "face.png", "PNG", "64×64", "publish"} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("popup %q is missing %q", rendered, want)
@@ -300,7 +298,7 @@ func TestAvatarPreviewIsWhatTheChatAreaShows(t *testing.T) {
 	if !m.modals.Open() {
 		t.Error("popupActive() is false while the preview is up")
 	}
-	if !strings.Contains(ansi.Strip(m.View().Content), "Publish as avatar?") {
+	if !strings.Contains(screenText(m), "Publish as avatar?") {
 		t.Error("the view does not show the preview")
 	}
 }
@@ -375,7 +373,7 @@ func TestAvatarPreviewRefusesHumongousImages(t *testing.T) {
 
 	m.startAvatarPreview(0, path)
 	m = updated(t, m, loaded)
-	if !strings.Contains(ansi.Strip(m.modals.View()), "too large") {
+	if !strings.Contains(plainText(m.modals.View()), "too large") {
 		t.Error("the popup does not say the image was too large")
 	}
 }
@@ -404,7 +402,7 @@ func TestAvatarPreviewRefusesOversizeFiles(t *testing.T) {
 		t.Error("an unpublishable file was decoded anyway")
 	}
 	m = updated(t, m, loaded)
-	rendered := ansi.Strip(m.modals.View())
+	rendered := plainText(m.modals.View())
 	if !strings.Contains(rendered, "limit") {
 		t.Errorf("popup %q does not mention the size limit", rendered)
 	}
@@ -423,10 +421,10 @@ func TestAvatarPreviewPopupStaysInsideTheChatArea(t *testing.T) {
 	widthOK := func(t *testing.T, m Model, state string) {
 		t.Helper()
 		raw := m.modals.View()
-		if w := lipgloss.Width(raw); w > m.chatAreaWidth() {
+		if w := textWidth(raw); w > m.chatAreaWidth() {
 			t.Errorf("%s: popup is %d wide, want at most the chat area's %d", state, w, m.chatAreaWidth())
 		}
-		if !strings.Contains(ansi.Strip(raw), "…") {
+		if !strings.Contains(plainText(raw), "…") {
 			t.Errorf("%s: the long filename was not truncated", state)
 		}
 	}

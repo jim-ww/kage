@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // BenchmarkMouseWheelScroll drives the same Update path a real mouse wheel
@@ -21,8 +19,8 @@ func BenchmarkMouseWheelScroll(b *testing.B) {
 	if z == nil {
 		b.Fatal("no message zone visible — check viewport height/window setup")
 	}
-	wheelUp := tea.MouseWheelMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseWheelUp}
-	wheelDown := tea.MouseWheelMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseWheelDown}
+	wheelUp := evWheelUp(z.StartX, z.StartY)
+	wheelDown := evWheelDown(z.StartX, z.StartY)
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

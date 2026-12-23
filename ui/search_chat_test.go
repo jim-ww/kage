@@ -7,7 +7,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // fakeHistoryLoader stands in for a real Daemon: records the anchor
@@ -150,11 +149,11 @@ func TestSearchResultsPreviewSelected(t *testing.T) {
 	if body.previewRows() == 0 {
 		t.Fatal("test setup: no room for the preview")
 	}
-	if view := ansi.Strip(m.View().Content); !strings.Contains(view, "tailend") {
+	if view := screenText(m); !strings.Contains(view, "tailend") {
 		t.Fatalf("preview doesn't show the selected match's whole text:\n%s", view)
 	}
-	m = run(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
-	if got := ansi.Strip(resultsOf(m).preview()); got != "needle short" {
+	m = run(t, m, evKey("up"))
+	if got := plainText(resultsOf(m).preview()); got != "needle short" {
 		t.Fatalf("preview after moving up = %q, want the first match", got)
 	}
 }
@@ -220,7 +219,7 @@ func TestSearchResultDate(t *testing.T) {
 func TestSearchResultsMoveByPhysicalKey(t *testing.T) {
 	history := []Message{{Content: "a q"}, {Content: "b q"}, {Content: "c q"}}
 	m := searchResultsWith(t, history, []int{0, 1, 2})
-	m = run(t, m, tea.KeyPressMsg{Code: 'л', Text: "л", BaseCode: 'k'})
+	m = run(t, m, evRawKey('л', "л", 0, 'k'))
 	if got := resultsOf(m).Cursor(); got != 1 {
 		t.Fatalf("cursor after the k key on a Cyrillic layout = %d, want 1", got)
 	}

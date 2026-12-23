@@ -5,8 +5,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // TestPopupsFitChatArea renders every text-heavy popup at a range of
@@ -54,7 +52,7 @@ func TestPopupsFitChatArea(t *testing.T) {
 			m.updateSizes()
 
 			for i, line := range strings.Split(render(&m), "\n") {
-				if got := ansi.StringWidth(line); got > m.chatAreaWidth() {
+				if got := textWidth(line); got > m.chatAreaWidth() {
 					t.Errorf("%s popup at width %d: line %d is %d columns wide, chat area is %d",
 						name, width, i, got, m.chatAreaWidth())
 					break
@@ -72,7 +70,7 @@ func TestPopupFrameFitsTerminal(t *testing.T) {
 	m := newMouseSweepBenchModel(30, 150)
 	m.openContextMenu("Menu", []contextMenuItem{{label: "one"}, {label: "two"}})
 	for _, size := range [][2]int{{120, 40}, {60, 16}} {
-		next, _ := m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+		next, _ := m.Update(evResize(size[0], size[1]))
 		m = next.(Model)
 		if lines := strings.Count(m.View().Content, "\n") + 1; lines != size[1] {
 			t.Errorf("%dx%d: frame is %d lines, want %d", size[0], size[1], lines, size[1])

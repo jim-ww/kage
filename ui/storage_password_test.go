@@ -89,7 +89,7 @@ func TestChangeStoragePasswordOpenValidateSubmit(t *testing.T) {
 		t.Fatal("the account menu does not offer storage-password rotation")
 	}
 	menuOf(m).SetCursor(idx)
-	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, _ := m.Update(evKey("enter"))
 	m = next.(Model)
 	if formOf(m, storagePasswordModalID) == nil {
 		t.Fatal("the account menu's storage-password entry did not open the popup")
@@ -97,7 +97,7 @@ func TestChangeStoragePasswordOpenValidateSubmit(t *testing.T) {
 
 	// Submitting with nothing typed opens a confirmation popup instead of
 	// calling the changer right away.
-	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, _ = m.Update(evKey("enter"))
 	m = next.(Model)
 	if modalTitle(m) != "Disable local storage encryption?" {
 		t.Fatal("expected a confirmation popup for an empty password")
@@ -107,7 +107,7 @@ func TestChangeStoragePasswordOpenValidateSubmit(t *testing.T) {
 	}
 
 	// Confirming calls through with an empty password.
-	next, disableCmd := m.Update(tea.KeyPressMsg{Code: 'y'})
+	next, disableCmd := m.Update(evKey("y"))
 	m = next.(Model)
 	if modalTitle(m) != "Change storage password" {
 		t.Fatal("confirmation popup should close after confirming, back to the form")
@@ -131,17 +131,17 @@ func TestChangeStoragePasswordOpenValidateSubmit(t *testing.T) {
 	m.openChangePasswordPopup()
 
 	for _, r := range "newpass" {
-		next, _ = m.Update(tea.KeyPressMsg{Text: string(r), Code: r})
+		next, _ = m.Update(evText(string(r)))
 		m = next.(Model)
 	}
 	// Tab to the confirm field and type a mismatched value.
-	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	next, _ = m.Update(evKey("tab"))
 	m = next.(Model)
 	for _, r := range "different" {
-		next, _ = m.Update(tea.KeyPressMsg{Text: string(r), Code: r})
+		next, _ = m.Update(evText(string(r)))
 		m = next.(Model)
 	}
-	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, _ = m.Update(evKey("enter"))
 	m = next.(Model)
 	if formOf(m, storagePasswordModalID).Err() == "" {
 		t.Fatal("expected an error for mismatched passwords")
@@ -152,14 +152,14 @@ func TestChangeStoragePasswordOpenValidateSubmit(t *testing.T) {
 
 	// Fix the confirm field to match, then submit for real.
 	for range "different" {
-		next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+		next, _ = m.Update(evKey("backspace"))
 		m = next.(Model)
 	}
 	for _, r := range "newpass" {
-		next, _ = m.Update(tea.KeyPressMsg{Text: string(r), Code: r})
+		next, _ = m.Update(evText(string(r)))
 		m = next.(Model)
 	}
-	next, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, cmd := m.Update(evKey("enter"))
 	m = next.(Model)
 	if !formOf(m, storagePasswordModalID).Busy() {
 		t.Fatal("popup should be marked busy while the change is in flight")
@@ -236,7 +236,7 @@ func TestRotateStorageKeyFromTheAccountMenu(t *testing.T) {
 		t.Fatal("the account menu does not offer rotating the storage key")
 	}
 	menuOf(m).SetCursor(idx)
-	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, _ := m.Update(evKey("enter"))
 	m = next.(Model)
 	if modalTitle(m) != "Rotate the storage key?" {
 		t.Fatalf("modal %q, want the rotation confirmed first", modalTitle(m))
@@ -244,7 +244,7 @@ func TestRotateStorageKeyFromTheAccountMenu(t *testing.T) {
 	if rotator.rotations != 0 {
 		t.Fatal("rotated before confirming")
 	}
-	next, cmd := m.Update(tea.KeyPressMsg{Code: 'y'})
+	next, cmd := m.Update(evKey("y"))
 	m = next.(Model)
 	msg, ok := findMsg[StorageKeyRotatedMsg](cmd)
 	if !ok || rotator.rotations != 1 {

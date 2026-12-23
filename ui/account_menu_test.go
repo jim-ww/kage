@@ -4,9 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 func accountMenuModel(t *testing.T) Model {
@@ -24,7 +21,7 @@ func TestAccountMenuOpensFromAnyView(t *testing.T) {
 		m := accountMenuModel(t)
 		m.selectedView = view
 
-		next := updated(t, m, tea.KeyPressMsg{Code: 'a', Mod: tea.ModCtrl})
+		next := updated(t, m, evKey("ctrl+a"))
 		if menuOf(next) == nil {
 			t.Errorf("view %v: account menu did not open", view)
 			continue
@@ -75,25 +72,25 @@ func TestContextMenuKeyboardNavigation(t *testing.T) {
 		t.Fatalf("menu has %d items, too few to test navigation", n)
 	}
 
-	next := updated(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	next := updated(t, m, evKey("down"))
 	if menuOf(next).Cursor() != 1 {
 		t.Errorf("cursor = %d after one down, want 1", menuOf(next).Cursor())
 	}
-	next = updated(t, next, tea.KeyPressMsg{Code: tea.KeyUp})
+	next = updated(t, next, evKey("up"))
 	if menuOf(next).Cursor() != 0 {
 		t.Errorf("cursor = %d after down then up, want 0", menuOf(next).Cursor())
 	}
 	// Wraps rather than sticking at the ends.
-	next = updated(t, next, tea.KeyPressMsg{Code: tea.KeyUp})
+	next = updated(t, next, evKey("up"))
 	if menuOf(next).Cursor() != n-1 {
 		t.Errorf("cursor = %d after up from the top, want %d", menuOf(next).Cursor(), n-1)
 	}
-	next = updated(t, next, tea.KeyPressMsg{Code: tea.KeyDown})
+	next = updated(t, next, evKey("down"))
 	if menuOf(next).Cursor() != 0 {
 		t.Errorf("cursor = %d after down from the bottom, want 0", menuOf(next).Cursor())
 	}
 
-	if closed := updated(t, next, tea.KeyPressMsg{Code: tea.KeyEscape}); menuOf(closed) != nil {
+	if closed := updated(t, next, evKey("esc")); menuOf(closed) != nil {
 		t.Error("esc did not close the menu")
 	}
 }
@@ -115,7 +112,7 @@ func TestContextMenuEnterRunsTheItem(t *testing.T) {
 	}
 	menuOf(m).SetCursor(idx)
 
-	next := updated(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	next := updated(t, m, evKey("enter"))
 	if menuOf(next) == nil {
 		t.Fatal("enter on Avatar closed the menus instead of opening the avatar one")
 	}
@@ -136,7 +133,7 @@ func TestContextMenuRendersCursor(t *testing.T) {
 	first := m.modals.View()
 	menuOf(m).SetCursor(2)
 	second := m.modals.View()
-	if ansi.Strip(first) != ansi.Strip(second) {
+	if plainText(first) != plainText(second) {
 		t.Fatalf("stripped rendering changed with the cursor; highlight must be color only")
 	}
 	if first == second {
@@ -181,7 +178,7 @@ func TestAccountBarHoverDoesNotMoveTheMenuButton(t *testing.T) {
 	buttonColumn := func(hoverZone string) int {
 		t.Helper()
 		m.hover.id = hoverZone
-		first := strings.Split(ansi.Strip(fmt.Sprint(m.View())), "\n")[0]
+		first := strings.Split(plainText(fmt.Sprint(m.View())), "\n")[0]
 		// The button is the only "..." on the account bar (icons are off
 		// in a DisplayOptions{} model, so it renders as dots).
 		at := strings.Index(first, "...")
@@ -191,7 +188,7 @@ func TestAccountBarHoverDoesNotMoveTheMenuButton(t *testing.T) {
 		// Columns, not bytes: the panel-toggle arrow this is guarding
 		// against is a multi-byte, single-column rune, so a byte offset
 		// would report a shift that isn't there.
-		return ansi.StringWidth(first[:at])
+		return textWidth(first[:at])
 	}
 
 	plain := buttonColumn("")
@@ -221,7 +218,7 @@ func TestAccountMenuIsTitledWithTheAccount(t *testing.T) {
 	if menuTitle(m) != want {
 		t.Errorf("menu title = %q, want %q", menuTitle(m), want)
 	}
-	rendered := ansi.Strip(m.modals.View())
+	rendered := plainText(m.modals.View())
 	if !strings.Contains(rendered, want) {
 		t.Errorf("rendered menu does not show %q:\n%s", want, rendered)
 	}
@@ -238,7 +235,7 @@ func TestContextMenuFallsBackToGenericTitle(t *testing.T) {
 	m.updateSizes()
 	m.openContextMenu("", []contextMenuItem{{label: "Something"}})
 
-	if !strings.Contains(ansi.Strip(m.modals.View()), contextMenuDefaultTitle) {
+	if !strings.Contains(plainText(m.modals.View()), contextMenuDefaultTitle) {
 		t.Errorf("untitled menu lost its heading")
 	}
 }

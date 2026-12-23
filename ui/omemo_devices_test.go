@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // TestRemovableDevicesExcludesLocalPerProtocol guards the core correctness
@@ -93,7 +92,7 @@ func TestDeviceListShowsFingerprints(t *testing.T) {
 		},
 	}
 	m := openDevices(t, manager)
-	prompt := ansi.Strip(m.modals.View())
+	prompt := plainText(m.modals.View())
 	for _, want := range []string{
 		"11111111 22222222 33333333 44444444", "55555555 66666666 77777777 88888888", // local, two lines
 		"Device 7 fingerprint:", "aaaaaaaa bbbbbbbb cccccccc dddddddd", // highlighted device
@@ -105,7 +104,7 @@ func TestDeviceListShowsFingerprints(t *testing.T) {
 
 	manager.local[0].Fingerprint = ""
 	m = openDevices(t, manager)
-	if !strings.Contains(ansi.Strip(m.modals.View()), "fingerprint unavailable") {
+	if !strings.Contains(plainText(m.modals.View()), "fingerprint unavailable") {
 		t.Fatal("no placeholder for a fingerprint that couldn't be fetched")
 	}
 }
@@ -119,8 +118,8 @@ func TestDeviceListMarkAndRemove(t *testing.T) {
 	}
 	m := openDevices(t, manager)
 	m = run(t, m, keyText("1"))
-	if !strings.Contains(ansi.Strip(m.modals.View()), "[x] Device 7") {
-		t.Fatalf("1 didn't mark device 7:\n%s", ansi.Strip(m.modals.View()))
+	if !strings.Contains(plainText(m.modals.View()), "[x] Device 7") {
+		t.Fatalf("1 didn't mark device 7:\n%s", plainText(m.modals.View()))
 	}
 	m = run(t, m, keyText("y"))
 	if modalTitle(m) != "Remove 1 device(s) from account?" {
@@ -136,7 +135,7 @@ func TestDeviceListMarkAndRemove(t *testing.T) {
 	if len(manager.purged) != 1 || len(manager.purged[0]) != 2 {
 		t.Fatalf("republished %v, want devices 99 and 8 kept", manager.purged)
 	}
-	if strings.Contains(ansi.Strip(m.modals.View()), "Device 7") {
+	if strings.Contains(plainText(m.modals.View()), "Device 7") {
 		t.Fatal("device 7 still listed after removing it")
 	}
 }

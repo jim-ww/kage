@@ -7,8 +7,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 func avatarPanelModel(t *testing.T, width, height int) Model {
@@ -214,7 +212,7 @@ func TestAvatarPanelLinesFitSidebarWidth(t *testing.T) {
 	m := avatarPanelModel(t, 120, 40)
 	width := m.sidebarContentWidth()
 	for i, line := range strings.Split(m.renderAvatarPanel(width, freeRowsOf(m)), "\n") {
-		if got := lipgloss.Width(line); got > width {
+		if got := textWidth(line); got > width {
 			t.Errorf("panel line %d is %d columns wide, sidebar content is %d", i, got, width)
 		}
 	}
@@ -277,7 +275,7 @@ func TestAvatarPanelOverlaysInTheListsFreeRows(t *testing.T) {
 		t.Fatalf("overlay y = %d, want %d (the bottom of the list's rows)", y, want)
 	}
 
-	lines := strings.Split(ansi.Strip(fmt.Sprint(m.View().Content)), "\n")
+	lines := strings.Split(plainText(fmt.Sprint(m.View().Content)), "\n")
 	if y+height > len(lines) {
 		t.Fatalf("panel runs past the frame: y=%d height=%d frame=%d rows", y, height, len(lines))
 	}
@@ -318,7 +316,7 @@ func TestAvatarPanelOverlayKeepsFrameWidth(t *testing.T) {
 	}
 	for i := range plain {
 		// Columns, not bytes: a half-block is three bytes and one column.
-		if got, want := ansi.StringWidth(withPanel[i]), ansi.StringWidth(plain[i]); got != want {
+		if got, want := textWidth(withPanel[i]), textWidth(plain[i]); got != want {
 			t.Errorf("row %d is %d columns with the panel, %d without", i, got, want)
 		}
 	}
@@ -376,8 +374,8 @@ func TestAvatarsDisabled(t *testing.T) {
 		t.Errorf("renderTintedName = %q with avatars off, want the name unstyled", got)
 	}
 	title := Chat{Name: "alice", Address: "alice@localhost", Presence: PresenceOnline}.Title()
-	if !strings.HasSuffix(ansi.Strip(title), " alice") {
-		t.Errorf("Title() = %q, want it to still end in the name", ansi.Strip(title))
+	if !strings.HasSuffix(plainText(title), " alice") {
+		t.Errorf("Title() = %q, want it to still end in the name", plainText(title))
 	}
 }
 

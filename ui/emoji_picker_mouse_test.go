@@ -3,8 +3,6 @@ package ui
 import (
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/emojipicker"
 	"github.com/jim-ww/kage/ui/zone"
 )
@@ -60,7 +58,7 @@ func TestEmojiPickerCellUnderMouseSnapsToNearestInRow(t *testing.T) {
 	}
 	gapX := z0.EndX + 1 // strictly inside the gap, in neither box
 
-	click := tea.MouseClickMsg{X: gapX, Y: z0.StartY, Button: tea.MouseLeft}
+	click := evClick(gapX, z0.StartY)
 	i, ok := body.cellUnderMouse(click)
 	if !ok {
 		t.Fatal("expected a hit via nearest-in-row fallback for a click in the gap")

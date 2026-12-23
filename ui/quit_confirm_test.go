@@ -51,7 +51,7 @@ func TestCtrlCQuitsWithoutConfirmation(t *testing.T) {
 	m := newTestModel(nil)
 	m.selectedView = viewChats
 
-	_, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	_, cmd := m.Update(evKey("ctrl+c"))
 	if cmd == nil {
 		t.Fatal("expected a tea.Quit cmd from ctrl+c, got nil")
 	}
