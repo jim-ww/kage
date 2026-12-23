@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image/color"
 	"strconv"
+	"strings"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -169,4 +170,33 @@ func FromLipgloss(st lipgloss.Style) Style {
 		out.UL = FromColor(st.GetUnderlineColor())
 	}
 	return out
+}
+
+// PrintLipgloss prints s at x, y in r as st.Render would style it: an
+// underlined or struck-through style draws spaces with only its colours
+// and the underline/strike, as lipgloss does. It returns the width printed.
+func (r Region) PrintLipgloss(x, y int, s string, st lipgloss.Style) int {
+	full := FromLipgloss(st)
+	if !st.GetUnderline() && !st.GetStrikethrough() || !strings.Contains(s, " ") {
+		return r.Print(x, y, s, full)
+	}
+	space := Style{Fg: full.Fg, Bg: full.Bg, Underline: full.Underline, UL: full.UL}
+	if st.GetStrikethrough() {
+		space.Attrs |= Strike
+	}
+	w := 0
+	for s != "" {
+		i := strings.IndexByte(s, ' ')
+		switch {
+		case i == 0:
+			w += r.Print(x+w, y, " ", space)
+			s = s[1:]
+			continue
+		case i < 0:
+			i = len(s)
+		}
+		w += r.Print(x+w, y, s[:i], full)
+		s = s[i:]
+	}
+	return w
 }

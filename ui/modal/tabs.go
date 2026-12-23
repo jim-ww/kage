@@ -1,6 +1,7 @@
 package modal
 
 import (
+	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
@@ -202,4 +203,71 @@ func (t *Tabs) Hints() []Hint {
 	}
 	next := t.Tabs[(t.active+1)%len(t.Tabs)].Title
 	return append(hints, KeyHint(tabKey, strings.ToLower(next)))
+}
+
+// tabsDrawer is Tabs drawn into cells: the title row, then the active
+// tab's body (natively if it can, else from its View's lines), as tall as
+// the tallest tab.
+type tabsDrawer struct{ *Tabs }
+
+func (t tabsDrawer) Rows() int {
+	return 1 + max(t.tallest(), bodyRows(t.Tabs.Tabs[t.active].Body))
+}
+
+func (t tabsDrawer) Draw(r draw.Region, first int) {
+	w, h := r.Size()
+	at := r.Bounds()
+	row := -first
+	if row == 0 {
+		x := 0
+		// ellipsis is the style at column w-1, where a row too wide for r
+		// is cut with "…" as padTo cuts it.
+		var ellipsis draw.Style
+		for i, tab := range t.Tabs.Tabs {
+			if i > 0 {
+				if x <= w-1 && w-1 < x+3 {
+					ellipsis = draw.Style{}
+				}
+				r.Print(x, 0, "   ", draw.Style{})
+				x += 3
+			}
+			style := t.Styles.Inactive
+			switch {
+			case i == t.active:
+				style = t.Styles.Active
+			case i == t.hover:
+				style = t.Styles.Hover
+			}
+			r.PrintLipgloss(x, 0, tab.Title, style)
+			tw := draw.Width(tab.Title)
+			if x <= w-1 && w-1 < x+tw {
+				ellipsis = draw.FromLipgloss(style)
+			}
+			if t.zone != nil && tw > 0 {
+				if x < w {
+					t.zone.Set(t.titleID(i), zone.ZoneInfo{StartX: at.X + x, StartY: at.Y, EndX: at.X + min(x+tw, w) - 1, EndY: at.Y})
+				}
+			}
+			x += tw
+		}
+		if x > w {
+			r.Print(w-1, 0, "…", ellipsis)
+		}
+	}
+	body := t.Tabs.Tabs[t.active].Body
+	top := max(0, row+1)
+	skip := max(0, -(row + 1))
+	if d := drawerOf(body); d != nil {
+		d.Draw(r.Sub(draw.Rect{Y: top, W: w, H: h - top}), skip)
+		return
+	}
+	lines := strings.Split(body.View(), "\n")
+	for i := skip; i < len(lines) && top+i-skip < h; i++ {
+		y := top + i - skip
+		line := padTo(lines[i], w)
+		if t.zone != nil {
+			line = t.zone.ScanAt(line, at.X, at.Y+y)
+		}
+		draw.Blit(r.Sub(draw.Rect{Y: y, W: w, H: 1}), line)
+	}
 }
