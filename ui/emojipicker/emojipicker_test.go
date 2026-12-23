@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jim-ww/kage/ui/keyname"
 )
 
 func TestSearchFlagReturnsManyResultsAndDedupes(t *testing.T) {
@@ -60,17 +60,17 @@ func TestClearPickedThenConfirmSendsEmptySet(t *testing.T) {
 	// an emoji look like it did nothing whenever the message already had a
 	// reaction. The default cursor cell here happens to already be one of
 	// the seeded emoji ("👍"), so confirming it removes just that one.
-	got, ok := m.DidConfirm(tea.KeyPressMsg{Code: tea.KeyEnter})
+	got, ok := m.DidConfirm(keyname.Key{Code: keyname.KeyEnter})
 	if !ok || len(got) != 1 || got[0] != "❤️" {
 		t.Fatalf("expected untouched confirm to remove the already-picked cursor cell, got %v ok=%v", got, ok)
 	}
 
-	m.Update(tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
+	m.Update(keyname.Key{Code: 'x', Mod: keyname.ModCtrl})
 	if len(m.picked) != 0 {
 		t.Fatalf("expected ClearPicked to empty the set, got %v", m.picked)
 	}
 
-	got, ok = m.DidConfirm(tea.KeyPressMsg{Code: tea.KeyEnter})
+	got, ok = m.DidConfirm(keyname.Key{Code: keyname.KeyEnter})
 	if !ok {
 		t.Fatal("expected confirm to match enter")
 	}
@@ -174,7 +174,7 @@ func TestUntouchedConfirmFallsBackToCursorCell(t *testing.T) {
 	if len(m.visible) == 0 {
 		t.Fatal("expected a default grid to be populated")
 	}
-	got, ok := m.DidConfirm(tea.KeyPressMsg{Code: tea.KeyEnter})
+	got, ok := m.DidConfirm(keyname.Key{Code: keyname.KeyEnter})
 	if !ok || len(got) != 1 || got[0] != m.visible[m.cursor].Emoji {
 		t.Fatalf("expected untouched confirm to pick the highlighted cell, got %v ok=%v", got, ok)
 	}

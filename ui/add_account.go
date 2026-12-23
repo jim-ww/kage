@@ -3,8 +3,7 @@ package ui
 import (
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
-
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -26,10 +25,10 @@ type addAccountBody struct {
 	register bool
 }
 
-var ctrlR = tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl}
+var ctrlR = keyname.Key{Code: 'r', Mod: keyname.ModCtrl}
 
 func (b *addAccountBody) Update(msg Msg) (Cmd, modal.Outcome) {
-	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == ctrlR.String() && !b.Busy() {
+	if k, ok := msg.(keyname.Key); ok && k.String() == ctrlR.String() && !b.Busy() {
 		b.register = !b.register
 		b.SetError("")
 		b.Note = addAccountLoginNote

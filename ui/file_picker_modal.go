@@ -2,11 +2,12 @@ package ui
 
 import (
 	"fmt"
-	"github.com/jim-ww/kage/ui/event"
 	"strings"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
+
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -61,7 +62,7 @@ func (b *filePickerBody) rowAt(msg event.MouseMsg) int {
 
 func (b *filePickerBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		switch {
 		case matchesKey(msg, b.keys.AttachFile):
 			return nil, modal.Cancel()
@@ -84,9 +85,9 @@ func (b *filePickerBody) Update(msg Msg) (Cmd, modal.Outcome) {
 		}
 		return nil, modal.Continue
 	case event.MouseWheel:
-		key := tea.KeyPressMsg{Code: tea.KeyDown}
+		key := keyname.Key{Code: keyname.KeyDown}
 		if msg.Button == event.MouseWheelUp {
-			key = tea.KeyPressMsg{Code: tea.KeyUp}
+			key = keyname.Key{Code: keyname.KeyUp}
 		}
 		return b.picker.Update(key), modal.Continue
 	case event.MouseClick:
@@ -108,7 +109,7 @@ func (b *filePickerBody) click(msg event.MouseClick) (Cmd, modal.Outcome) {
 	}
 	switch {
 	case b.zone.Get(b.id+"-back").InBounds(msg) && b.picker.CanGoBack():
-		return b.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+		return b.Update(keyname.Key{Code: keyname.KeyBackspace})
 	case b.zone.Get(b.id+"-forward").InBounds(msg) && b.picker.CanGoForward():
 		return b.picker.GoForward(), modal.Continue
 	}
@@ -121,7 +122,7 @@ func (b *filePickerBody) click(msg event.MouseClick) (Cmd, modal.Outcome) {
 	b.lastRow, b.lastClick = row, now
 	b.picker.SelectRow(row)
 	if double || b.picker.IsDirRow(row) {
-		return b.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		return b.Update(keyname.Key{Code: keyname.KeyEnter})
 	}
 	return nil, modal.Continue
 }
@@ -166,14 +167,14 @@ func (b *filePickerBody) PreferredWidth() int { return 80 }
 func (b *filePickerBody) Bind(z *zone.Manager, id string) { b.zone, b.id = z, id }
 
 func (b *filePickerBody) Hints() []modal.Hint {
-	sort := tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl}
+	sort := keyname.Key{Code: 's', Mod: keyname.ModCtrl}
 	if keys := b.keys.SortFilePicker.Keys(); len(keys) > 0 && keys[0] != "ctrl+s" {
-		sort = tea.KeyPressMsg{Text: keys[0]}
+		sort = keyname.Key{Text: keys[0]}
 	}
 	return []modal.Hint{
-		modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyEnter}, "open/pick"),
+		modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "open/pick"),
 		modal.KeyHint(sort, "sort: "+b.picker.SortLabel()),
-		modal.KeyHint(tea.KeyPressMsg{Code: '.', Text: "."}, "hidden files"),
+		modal.KeyHint(keyname.Key{Code: '.', Text: "."}, "hidden files"),
 	}
 }
 

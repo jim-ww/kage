@@ -7,7 +7,6 @@ package filepicker
 
 import (
 	"fmt"
-	"github.com/jim-ww/kage/ui/runtime"
 	"os"
 	"path/filepath"
 	"sort"
@@ -15,6 +14,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/jim-ww/kage/ui/runtime"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -494,7 +495,7 @@ func (m *Model) Update(msg runtime.Msg) runtime.Cmd {
 			m.SetHeight(msg.Height - marginBottom)
 		}
 		m.maxIdx = m.Height() - 1
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		switch {
 		case keyname.Matches(msg, m.KeyMap.GoToTop):
 			m.selected = 0
@@ -922,7 +923,7 @@ func (m *Model) didSelectFile(msg runtime.Msg) (bool, string) {
 		return false, ""
 	}
 	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		// If the msg does not match the Select keymap then this could not have been a selection.
 		if !keyname.Matches(msg, m.KeyMap.Select) {
 			return false, ""

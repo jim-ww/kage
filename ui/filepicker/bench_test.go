@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/keyname"
 )
 
 // benchDir fills a temp dir with n files (plus a few dirs and a symlink),
@@ -71,8 +71,8 @@ func BenchmarkView(b *testing.B) {
 func BenchmarkCursorDownView(b *testing.B) {
 	m := loadedPicker(b, benchDir(b, 2000), 35)
 	m.SetWidth(100)
-	down := tea.KeyPressMsg{Code: tea.KeyDown}
-	up := tea.KeyPressMsg{Code: tea.KeyUp}
+	down := keyname.Key{Code: keyname.KeyDown}
+	up := keyname.Key{Code: keyname.KeyUp}
 	b.ResetTimer()
 	for i := range b.N {
 		k := down

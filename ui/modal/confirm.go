@@ -3,7 +3,6 @@ package modal
 import (
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/key"
@@ -24,7 +23,7 @@ type Confirm struct {
 	// Match decides whether a key press is a binding's (key.Matches if
 	// nil) - for an embedder matching keys its own way, by physical key
 	// position, say.
-	Match func(tea.KeyMsg, key.Binding) bool
+	Match func(keyname.Key, key.Binding) bool
 
 	width int
 }
@@ -39,10 +38,10 @@ func NewConfirm(detail string) *Confirm {
 }
 
 func (c *Confirm) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
-	if k, ok := msg.(tea.KeyPressMsg); ok {
+	if k, ok := msg.(keyname.Key); ok {
 		match := c.Match
 		if match == nil {
-			match = func(k tea.KeyMsg, b key.Binding) bool { return keyname.Matches(k, b) }
+			match = func(k keyname.Key, b key.Binding) bool { return keyname.Matches(k, b) }
 		}
 		switch {
 		case match(k, c.Yes):
@@ -78,20 +77,20 @@ func bindingHint(b key.Binding) Hint {
 
 // keyPress is the key press s (a key.Binding key string, like "y" or
 // "enter") stands for - what a click on its hint sends.
-func keyPress(s string) tea.KeyPressMsg {
+func keyPress(s string) keyname.Key {
 	switch s {
 	case "enter":
 		return enterKey
 	case "esc":
 		return escKey
 	case "tab":
-		return tea.KeyPressMsg{Code: tea.KeyTab}
+		return keyname.Key{Code: keyname.KeyTab}
 	}
 	r := []rune(s)
 	if len(r) == 1 {
-		return tea.KeyPressMsg{Code: r[0], Text: s}
+		return keyname.Key{Code: r[0], Text: s}
 	}
-	return tea.KeyPressMsg{Text: s}
+	return keyname.Key{Text: s}
 }
 
 // lines is Detail as View lays it out, wrapped to the width (tabs as four

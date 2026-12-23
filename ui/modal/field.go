@@ -1,10 +1,10 @@
 package modal
 
 import (
-	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/runtime"
+
 	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/keyname"
 )
@@ -33,8 +33,8 @@ type (
 )
 
 var (
-	spaceKey = tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
-	rightKey = tea.KeyPressMsg{Code: tea.KeyRight}
+	spaceKey = keyname.Key{Code: keyname.KeySpace, Text: " "}
+	rightKey = keyname.Key{Code: keyname.KeyRight}
 )
 
 // FieldStyles style a Toggle's or Choice's row, by whether it has focus.
@@ -79,7 +79,7 @@ func (t *Toggle) View() string {
 func (t *Toggle) Value() string { return strconv.FormatBool(t.On) }
 
 func (t *Toggle) UpdateField(msg runtime.Msg) runtime.Cmd {
-	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == spaceKey.String() {
+	if k, ok := msg.(keyname.Key); ok && k.String() == spaceKey.String() {
 		t.On = !t.On
 	}
 	return nil
@@ -145,7 +145,7 @@ func (c *Choice) move(dir int) {
 }
 
 func (c *Choice) UpdateField(msg runtime.Msg) runtime.Cmd {
-	if k, ok := msg.(tea.KeyPressMsg); ok {
+	if k, ok := msg.(keyname.Key); ok {
 		switch keyname.Of(k) {
 		case "left", "h":
 			c.move(-1)

@@ -108,6 +108,8 @@ func ToTea(msg any) any {
 		return tea.MouseWheelMsg(Mouse(m).tea())
 	case Paste:
 		return tea.PasteMsg{Content: m.Content}
+	case keyname.Key:
+		return m.Tea()
 	}
 	return msg
 }

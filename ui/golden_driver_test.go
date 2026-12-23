@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/jim-ww/kage/ui/filepicker"
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/uitest/grid"
 )
 
@@ -230,43 +231,43 @@ func (d *driver) screen() grid.Grid {
 
 // parseKey turns a binding-style key name into the key press a terminal
 // with the Kitty protocol would deliver for it.
-func parseKey(t testing.TB, name string) tea.KeyPressMsg {
+func parseKey(t testing.TB, name string) keyname.Key {
 	t.Helper()
 	parts := strings.Split(name, "+")
 	base := parts[len(parts)-1]
 	if base == "" { // "ctrl++"
 		base = "+"
 	}
-	var mod tea.KeyMod
+	var mod keyname.Mod
 	for _, p := range parts[:len(parts)-1] {
 		switch p {
 		case "ctrl":
-			mod |= tea.ModCtrl
+			mod |= keyname.ModCtrl
 		case "alt":
-			mod |= tea.ModAlt
+			mod |= keyname.ModAlt
 		case "shift":
-			mod |= tea.ModShift
+			mod |= keyname.ModShift
 		case "super":
-			mod |= tea.ModSuper
+			mod |= keyname.ModSuper
 		case "":
 		default:
 			t.Fatalf("key %q: unknown modifier %q", name, p)
 		}
 	}
 	special := map[string]rune{
-		"enter": tea.KeyEnter, "esc": tea.KeyEscape, "tab": tea.KeyTab,
-		"backspace": tea.KeyBackspace, "delete": tea.KeyDelete, "space": tea.KeySpace,
-		"up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft, "right": tea.KeyRight,
-		"home": tea.KeyHome, "end": tea.KeyEnd, "pgup": tea.KeyPgUp, "pgdown": tea.KeyPgDown,
-		"insert": tea.KeyInsert,
-		"f1":     tea.KeyF1, "f2": tea.KeyF2, "f3": tea.KeyF3, "f4": tea.KeyF4, "f5": tea.KeyF5,
-		"f6": tea.KeyF6, "f7": tea.KeyF7, "f8": tea.KeyF8, "f9": tea.KeyF9, "f10": tea.KeyF10,
-		"f11": tea.KeyF11, "f12": tea.KeyF12,
+		"enter": keyname.KeyEnter, "esc": keyname.KeyEscape, "tab": keyname.KeyTab,
+		"backspace": keyname.KeyBackspace, "delete": keyname.KeyDelete, "space": keyname.KeySpace,
+		"up": keyname.KeyUp, "down": keyname.KeyDown, "left": keyname.KeyLeft, "right": keyname.KeyRight,
+		"home": keyname.KeyHome, "end": keyname.KeyEnd, "pgup": keyname.KeyPgUp, "pgdown": keyname.KeyPgDown,
+		"insert": keyname.KeyInsert,
+		"f1":     keyname.KeyF1, "f2": keyname.KeyF2, "f3": keyname.KeyF3, "f4": keyname.KeyF4, "f5": keyname.KeyF5,
+		"f6": keyname.KeyF6, "f7": keyname.KeyF7, "f8": keyname.KeyF8, "f9": keyname.KeyF9, "f10": keyname.KeyF10,
+		"f11": keyname.KeyF11, "f12": keyname.KeyF12,
 	}
-	k := tea.KeyPressMsg{Mod: mod}
+	k := keyname.Key{Mod: mod}
 	if c, ok := special[base]; ok {
 		k.Code = c
-		if base == "space" && mod&^tea.ModShift == 0 {
+		if base == "space" && mod&^keyname.ModShift == 0 {
 			k.Text = " "
 		}
 	} else {
@@ -275,9 +276,9 @@ func parseKey(t testing.TB, name string) tea.KeyPressMsg {
 			t.Fatalf("key %q: unknown key %q", name, base)
 		}
 		k.Code = r[0]
-		if mod&^tea.ModShift == 0 {
+		if mod&^keyname.ModShift == 0 {
 			k.Text = base
-			if mod&tea.ModShift != 0 {
+			if mod&keyname.ModShift != 0 {
 				k.Text = strings.ToUpper(base)
 			}
 		}

@@ -4,12 +4,12 @@ import (
 	"strings"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jim-ww/kage/ui/cells"
 	"github.com/jim-ww/kage/ui/datepicker"
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -127,7 +127,7 @@ func (b *searchResultsBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if b.status != "" || b.err != "" {
 		return nil, modal.Continue
 	}
-	if k, ok := msg.(tea.KeyPressMsg); ok {
+	if k, ok := msg.(keyname.Key); ok {
 		switch {
 		case matchesLetter(k, 'a'):
 			b.author = b.author.next()
@@ -233,9 +233,9 @@ func (b *searchResultsBody) Hints() []modal.Hint {
 		return nil
 	}
 	return []modal.Hint{
-		modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyEnter}, "jump"),
-		modal.KeyHint(tea.KeyPressMsg{Code: '/', Text: "/"}, "filter"),
-		modal.KeyHint(tea.KeyPressMsg{Code: 'a', Text: "a"}, "author"),
+		modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "jump"),
+		modal.KeyHint(keyname.Key{Code: '/', Text: "/"}, "filter"),
+		modal.KeyHint(keyname.Key{Code: 'a', Text: "a"}, "author"),
 	}
 }
 

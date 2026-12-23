@@ -3,9 +3,9 @@ package ui
 import (
 	"fmt"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -37,7 +37,7 @@ func (b *contactsBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if b.Busy() {
 		return nil, modal.Continue
 	}
-	if k, ok := msg.(tea.KeyPressMsg); ok && matchesLetter(k, 'a') {
+	if k, ok := msg.(keyname.Key); ok && matchesLetter(k, 'a') {
 		return nil, modal.Act(contactsAdd{})
 	}
 	return b.Menu.Update(msg)
@@ -71,8 +71,8 @@ func (b *contactsBody) Hints() []modal.Hint {
 		return nil
 	}
 	return []modal.Hint{
-		modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyEnter}, "options"),
-		modal.KeyHint(tea.KeyPressMsg{Code: 'a', Text: "a"}, "add"),
+		modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "options"),
+		modal.KeyHint(keyname.Key{Code: 'a', Text: "a"}, "add"),
 	}
 }
 

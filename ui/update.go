@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"github.com/jim-ww/kage/ui/event"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -11,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/jim-ww/kage/ui/event"
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
@@ -160,7 +161,7 @@ func splitQuotedTokens(s string) []string {
 // receive with nobody actually at the keyboard — see Model.idle.
 func isActivityMsg(msg Msg) bool {
 	switch msg.(type) {
-	case tea.KeyMsg, event.MouseClick, event.MouseWheel, event.MouseMotion, event.MouseRelease, tea.FocusMsg:
+	case keyname.Key, event.MouseClick, event.MouseWheel, event.MouseMotion, event.MouseRelease, tea.FocusMsg:
 		return true
 	default:
 		return false
@@ -171,8 +172,8 @@ func isActivityMsg(msg Msg) bool {
 // protocol report it as "shift+backspace", which no text input binds, so
 // erasing stopped working while shift was held.
 func normalizeKey(msg Msg) Msg {
-	if k, ok := msg.(tea.KeyPressMsg); ok && k.Code == tea.KeyBackspace && k.Mod&tea.ModShift != 0 {
-		k.Mod &^= tea.ModShift
+	if k, ok := msg.(keyname.Key); ok && k.Code == keyname.KeyBackspace && k.Mod&keyname.ModShift != 0 {
+		k.Mod &^= keyname.ModShift
 		return k
 	}
 	return msg
@@ -210,7 +211,7 @@ func (m Model) Update(msg Msg) (retModel tea.Model, retCmd Cmd) {
 		// switching panes or sessions, a terminal that only reports the
 		// blur), which left messages counted unread mid-conversation.
 		switch msg.(type) {
-		case tea.KeyMsg, event.MouseClick:
+		case keyname.Key, event.MouseClick:
 			m.focused = true
 		}
 		m.lastActivity = time.Now()
@@ -287,7 +288,7 @@ func (m Model) Update(msg Msg) (retModel tea.Model, retCmd Cmd) {
 
 	var cmds []Cmd
 
-	if keyMsg, ok := msg.(tea.KeyMsg); ok {
+	if keyMsg, ok := msg.(keyname.Key); ok {
 		if model, cmd, handled := m.updateKeyMsg(keyMsg); handled {
 			return model, cmd
 		}
@@ -322,7 +323,7 @@ func (m Model) Update(msg Msg) (retModel tea.Model, retCmd Cmd) {
 		// Not filtering here (see updateKeyMsg), so no text is typed: the
 		// list's own bindings (j/k, /, ...) match by physical key.
 		listMsg := msg
-		if k, ok := msg.(tea.KeyPressMsg); ok {
+		if k, ok := msg.(keyname.Key); ok {
 			if p, ok := keyname.Physical(k); ok {
 				listMsg = p
 			}
@@ -351,11 +352,11 @@ func (m Model) Update(msg Msg) (retModel tea.Model, retCmd Cmd) {
 		wasMultiline := m.composeMultiline()
 		beforeLine, beforeCol := m.input.Line(), m.input.Column()
 		isDownKey := false
-		if keyMsg, ok := msg.(tea.KeyMsg); ok {
+		if keyMsg, ok := msg.(keyname.Key); ok {
 			isDownKey = keyMsg.String() == "down"
 		}
 		completed := false
-		if keyMsg, ok := msg.(tea.KeyPressMsg); ok {
+		if keyMsg, ok := msg.(keyname.Key); ok {
 			if completed = keyMsg.String() == "tab" && m.completeNick(); !completed {
 				m.nickCompletion = nil
 			}
@@ -477,7 +478,7 @@ func (m *Model) notifyTypingStopped() {
 	}
 }
 
-func isViewportPagingKey(msg tea.KeyMsg) bool {
+func isViewportPagingKey(msg keyname.Key) bool {
 	switch msg.String() {
 	case "pgup", "pgdown", "pageup", "pagedown":
 		return true

@@ -1,14 +1,15 @@
 package modal
 
 import (
-	"github.com/jim-ww/kage/ui/event"
-	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/runtime"
+
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jim-ww/kage/ui/datepicker"
@@ -56,7 +57,7 @@ func click(z *zone.ZoneInfo) event.MouseClick {
 
 func typeText(s *Stack[*host], h *host, text string) {
 	for _, r := range text {
-		s.Update(h, tea.KeyPressMsg{Code: r, Text: string(r)})
+		s.Update(h, keyname.Key{Code: r, Text: string(r)})
 	}
 }
 
@@ -96,9 +97,9 @@ func TestConfirmBothWays(t *testing.T) {
 	s, zm := newStack(80, 20)
 	h := &host{}
 	open(s, "Delete?", NewConfirm("bob: hi"))
-	s.Update(h, tea.KeyPressMsg{Code: 'y', Text: "y"})
+	s.Update(h, keyname.Key{Code: 'y', Text: "y"})
 	open(s, "Delete?", NewConfirm("bob: hi"))
-	s.Update(h, tea.KeyPressMsg{Code: 'n', Text: "n"})
+	s.Update(h, keyname.Key{Code: 'n', Text: "n"})
 	open(s, "Delete?", NewConfirm("bob: hi"))
 	s.Update(h, click(renderZones(t, s, zm, s.hintID(0)))) // "y yes"
 	open(s, "Delete?", NewConfirm("bob: hi"))
@@ -111,9 +112,9 @@ func TestConfirmBothWays(t *testing.T) {
 	c := NewConfirm("join?")
 	c.NoAnswers = true
 	open(s, "Join?", c)
-	s.Update(h, tea.KeyPressMsg{Code: 'n', Text: "n"})
+	s.Update(h, keyname.Key{Code: 'n', Text: "n"})
 	open(s, "Join?", c)
-	s.Update(h, tea.KeyPressMsg{Code: tea.KeyEscape})
+	s.Update(h, keyname.Key{Code: keyname.KeyEscape})
 	if len(h.submitted) != 1 || h.submitted[0] != false || h.canceled != 1 {
 		t.Fatalf("NoAnswers, n then esc: submitted %v, canceled %d", h.submitted, h.canceled)
 	}
@@ -228,10 +229,10 @@ func TestMenuBothWays(t *testing.T) {
 	h := &host{}
 	items := []MenuItem{{Label: "Copy", Key: 'y'}, {Label: "Reply", Key: 'r'}, {Label: "Info"}}
 	open(s, "Message", NewMenu(items...))
-	s.Update(h, tea.KeyPressMsg{Code: tea.KeyDown})
+	s.Update(h, keyname.Key{Code: keyname.KeyDown})
 	s.Update(h, enterKey)
 	open(s, "Message", NewMenu(items...))
-	s.Update(h, tea.KeyPressMsg{Code: 'r', Text: "r"})
+	s.Update(h, keyname.Key{Code: 'r', Text: "r"})
 	open(s, "Message", NewMenu(items...))
 	menu := s.Top().Body.(*Menu)
 	s.Update(h, click(renderZones(t, s, zm, menu.itemID(2))))
@@ -248,7 +249,7 @@ func TestMenuScrollsToTheCursor(t *testing.T) {
 	}
 	open(s, "Pick", NewMenu(items...))
 	for range 10 {
-		s.Update(&host{}, tea.KeyPressMsg{Code: tea.KeyDown})
+		s.Update(&host{}, keyname.Key{Code: keyname.KeyDown})
 	}
 	if view := ansi.Strip(s.View()); !strings.Contains(view, "item 10") || strings.Contains(view, "item 0 ") {
 		t.Fatalf("cursor on item 10 isn't in view:\n%s", view)
@@ -335,17 +336,17 @@ func TestMenuVimKeys(t *testing.T) {
 	m := NewMenu(items...)
 	m.SetSize(20, 10)
 	steps := []struct {
-		key  tea.KeyPressMsg
+		key  keyname.Key
 		want int
 	}{
-		{tea.KeyPressMsg{Code: 'j', Text: "j"}, 1},
-		{tea.KeyPressMsg{Code: 'j', Mod: tea.ModCtrl}, 2},
-		{tea.KeyPressMsg{Code: 'k', Text: "k"}, 1},
-		{tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}, 6},
-		{tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}, 1},
-		{tea.KeyPressMsg{Code: 'g', Text: "G", Mod: tea.ModShift}, 19},
-		{tea.KeyPressMsg{Code: 'g', Text: "g"}, 0},
-		{tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl}, 19},
+		{keyname.Key{Code: 'j', Text: "j"}, 1},
+		{keyname.Key{Code: 'j', Mod: keyname.ModCtrl}, 2},
+		{keyname.Key{Code: 'k', Text: "k"}, 1},
+		{keyname.Key{Code: 'd', Mod: keyname.ModCtrl}, 6},
+		{keyname.Key{Code: 'u', Mod: keyname.ModCtrl}, 1},
+		{keyname.Key{Code: 'g', Text: "G", Mod: keyname.ModShift}, 19},
+		{keyname.Key{Code: 'g', Text: "g"}, 0},
+		{keyname.Key{Code: 'k', Mod: keyname.ModCtrl}, 19},
 	}
 	for i, s := range steps {
 		m.Update(s.key)

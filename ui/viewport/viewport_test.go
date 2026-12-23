@@ -1,11 +1,12 @@
 package viewport
 
 import (
-	"github.com/jim-ww/kage/ui/event"
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
+
 	"charm.land/lipgloss/v2"
 )
 
@@ -65,7 +66,7 @@ func TestScrollingClampsToContent(t *testing.T) {
 
 func TestUpdatePagesAndWheels(t *testing.T) {
 	m := newSized(5, 3, strings.Split(strings.Repeat("x\n", 19)+"x", "\n")...)
-	m.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
+	m.Update(keyname.Key{Code: keyname.KeyPgDown})
 	if m.YOffset() != 3 {
 		t.Fatalf("pgdown: YOffset = %d, want 3", m.YOffset())
 	}
@@ -74,7 +75,7 @@ func TestUpdatePagesAndWheels(t *testing.T) {
 		t.Fatalf("wheel down: YOffset = %d, want %d", m.YOffset(), 3+wheelDelta)
 	}
 	m.Update(event.MouseWheel{Button: event.MouseWheelUp})
-	m.Update(tea.KeyPressMsg{Code: tea.KeyPgUp})
+	m.Update(keyname.Key{Code: keyname.KeyPgUp})
 	if m.YOffset() != 0 {
 		t.Fatalf("wheel up, pgup: YOffset = %d, want 0", m.YOffset())
 	}

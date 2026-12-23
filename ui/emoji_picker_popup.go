@@ -1,8 +1,8 @@
 package ui
 
 import (
-	tea "charm.land/bubbletea/v2"
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
 
 	"github.com/jim-ww/kage/ui/emojipicker"
 	"github.com/jim-ww/kage/ui/modal"
@@ -18,7 +18,7 @@ type emojiPickerBody struct {
 
 func (b *emojiPickerBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		if picked, ok := b.picker.DidConfirm(msg); ok {
 			return nil, modal.Submit(picked)
 		}
@@ -65,9 +65,9 @@ func (b *emojiPickerBody) Bind(z *zone.Manager, id string) {
 
 func (b *emojiPickerBody) Hints() []modal.Hint {
 	return []modal.Hint{
-		modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyEnter}, "react"),
-		modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyTab}, "pick several"),
-		modal.KeyHint(tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl}, "clear"),
+		modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "react"),
+		modal.KeyHint(keyname.Key{Code: keyname.KeyTab}, "pick several"),
+		modal.KeyHint(keyname.Key{Code: 'x', Mod: keyname.ModCtrl}, "clear"),
 	}
 }
 

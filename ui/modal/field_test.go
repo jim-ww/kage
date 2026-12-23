@@ -1,12 +1,13 @@
 package modal
 
 import (
-	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/runtime"
+
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -40,7 +41,7 @@ func TestToggleAndChoiceBothWays(t *testing.T) {
 	if view := ansi.Strip(choice.View()); view != "Addresses: ‹ everyone ›" {
 		t.Errorf("focused choice = %q", view)
 	}
-	s.Update(h, tea.KeyPressMsg{Code: tea.KeyLeft})
+	s.Update(h, keyname.Key{Code: keyname.KeyLeft})
 	s.Update(h, enterKey)
 	if len(acted) != 1 || strings.Join(acted[0], ",") != "Room,true,moderators" {
 		t.Fatalf("acted %v", acted)

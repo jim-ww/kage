@@ -1,13 +1,13 @@
 package ui
 
 import (
-	bubbleskey "charm.land/bubbles/v2/key"
 	"strings"
+
+	bubbleskey "charm.land/bubbles/v2/key"
 
 	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
-	tea "charm.land/bubbletea/v2"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
 )
@@ -258,7 +258,7 @@ var Keybinds = []Keybind{
 
 // matchesKey reports whether msg matches any of b's bound keys, by
 // physical key on non-Latin layouts (see keyname).
-func matchesKey(msg tea.KeyMsg, b key.Binding) bool { return keyname.Matches(msg, b) }
+func matchesKey(msg keyname.Key, b key.Binding) bool { return keyname.Matches(msg, b) }
 
 // fromBubbles is a binding of a Bubbles widget's keymap (the list, text
 // input and compose box, until they're replaced) as a key.Binding.
@@ -272,7 +272,7 @@ func fromBubbles(b bubbleskey.Binding) key.Binding {
 
 // matchesLetter is matchesKey's counterpart for call sites that switch on a
 // raw letter instead of a key.Binding.
-func matchesLetter(msg tea.KeyMsg, r rune) bool { return keyname.Of(msg) == string(r) }
+func matchesLetter(msg keyname.Key, r rune) bool { return keyname.Of(msg) == string(r) }
 
 // helpEntry pairs a binding with the description it should show for a
 // particular view — the same binding can mean different things depending on

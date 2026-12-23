@@ -1,9 +1,9 @@
 package ui
 
 import (
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -19,7 +19,7 @@ type roomAffiliationsBody struct {
 }
 
 func (b *roomAffiliationsBody) Hints() []modal.Hint {
-	return []modal.Hint{modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyEnter}, "options")}
+	return []modal.Hint{modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "options")}
 }
 
 // affiliationNames is how each affiliation reads on the members screen.

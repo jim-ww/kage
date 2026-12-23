@@ -8,13 +8,13 @@
 package datepicker
 
 import (
-	"github.com/jim-ww/kage/ui/event"
-	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
+
 	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
@@ -164,7 +164,7 @@ func (m Model) Init() runtime.Cmd { return nil }
 func (m Model) Update(msg runtime.Msg) (Model, runtime.Cmd) {
 	m.picked = false
 	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		switch {
 		case keyname.Matches(msg, m.KeyMap.PrevDay):
 			m.SetCursor(m.cursor.AddDate(0, 0, -1))

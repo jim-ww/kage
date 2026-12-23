@@ -1,13 +1,13 @@
 package modal
 
 import (
-	"github.com/jim-ww/kage/ui/draw"
-	"github.com/jim-ww/kage/ui/event"
-	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/draw"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
+
 	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/keyname"
 
@@ -145,7 +145,7 @@ func (t *Text) lineAt(msg event.MouseMsg) int {
 
 func (t *Text) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		switch keyname.Of(msg) {
 		case "up", "k":
 			t.move(-1)
@@ -230,8 +230,8 @@ func (t *Text) Hints() []Hint {
 	}
 	if t.overflows() {
 		hints = append(hints,
-			KeyHint(tea.KeyPressMsg{Code: tea.KeyPgUp}, "page up"),
-			KeyHint(tea.KeyPressMsg{Code: tea.KeyPgDown}, "page down"))
+			KeyHint(keyname.Key{Code: keyname.KeyPgUp}, "page up"),
+			KeyHint(keyname.Key{Code: keyname.KeyPgDown}, "page down"))
 	}
 	return hints
 }

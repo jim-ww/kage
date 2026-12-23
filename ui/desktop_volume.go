@@ -2,10 +2,11 @@ package ui
 
 import (
 	"fmt"
-	"github.com/jim-ww/kage/ui/event"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
+
 	"charm.land/lipgloss/v2"
 
 	"github.com/jim-ww/kage/ui/modal"
@@ -78,7 +79,7 @@ func (b *desktopVolumeBody) step(n int) (Cmd, modal.Outcome) {
 
 func (b *desktopVolumeBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		switch {
 		case msg.String() == "left" || matchesLetter(msg, 'h'):
 			return b.step(-1)
@@ -139,9 +140,9 @@ func (b *desktopVolumeBody) Hints() []modal.Hint {
 	// The toggle first, so it's the last to give way on a narrow screen:
 	// quieter/louder can be clicked and scrolled on the slider too.
 	return []modal.Hint{
-		modal.KeyHint(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}, toggle),
-		modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyLeft}, "quieter"),
-		modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyRight}, "louder"),
+		modal.KeyHint(keyname.Key{Code: keyname.KeySpace, Text: " "}, toggle),
+		modal.KeyHint(keyname.Key{Code: keyname.KeyLeft}, "quieter"),
+		modal.KeyHint(keyname.Key{Code: keyname.KeyRight}, "louder"),
 	}
 }
 

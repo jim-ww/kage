@@ -3,34 +3,33 @@ package keyname
 import (
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/jim-ww/kage/ui/key"
 )
 
 func TestOf(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		k    tea.KeyPressMsg
+		k    Key
 		want string
 	}{
-		{"latin letter", tea.KeyPressMsg{Code: 'j', Text: "j"}, "j"},
-		{"kitty cyrillic letter", tea.KeyPressMsg{Code: 'о', BaseCode: 'j', Text: "о"}, "j"},
-		{"kitty cyrillic shift", tea.KeyPressMsg{Code: 'п', ShiftedCode: 'П', BaseCode: 'g', Mod: tea.ModShift, Text: "П"}, "G"},
-		{"kitty cyrillic ctrl", tea.KeyPressMsg{Code: 'у', BaseCode: 'e', Mod: tea.ModCtrl}, "ctrl+e"},
-		{"kitty cyrillic ctrl+shift", tea.KeyPressMsg{Code: 'в', BaseCode: 'd', Mod: tea.ModCtrl | tea.ModShift}, "ctrl+shift+d"},
-		{"kitty moved punctuation with ctrl", tea.KeyPressMsg{Code: '.', BaseCode: '/', Mod: tea.ModCtrl}, "ctrl+/"},
-		{"kitty moved punctuation typed", tea.KeyPressMsg{Code: '.', BaseCode: '/', Text: "."}, "."},
-		{"dvorak keeps label", tea.KeyPressMsg{Code: 'e', BaseCode: 'd', Mod: tea.ModCtrl}, "ctrl+e"},
-		{"legacy cyrillic letter", tea.KeyPressMsg{Code: 'о', Text: "о"}, "j"},
-		{"legacy cyrillic upper", tea.KeyPressMsg{Code: 'П', Text: "П"}, "G"},
-		{"legacy cyrillic ctrl", tea.KeyPressMsg{Code: 'у', Mod: tea.ModCtrl}, "ctrl+e"},
-		{"legacy ukrainian", tea.KeyPressMsg{Code: 'і', Text: "і"}, "s"},
-		{"legacy greek", tea.KeyPressMsg{Code: 'κ', Text: "κ"}, "k"},
-		{"legacy hebrew", tea.KeyPressMsg{Code: 'ח', Text: "ח"}, "j"},
-		{"kitty caps lock letter", tea.KeyPressMsg{Code: 'y', Mod: tea.ModCapsLock, Text: "Y"}, "y"},
-		{"kitty caps lock shift letter", tea.KeyPressMsg{Code: 'g', Mod: tea.ModCapsLock | tea.ModShift, Text: "g"}, "G"},
-		{"kitty caps lock cyrillic", tea.KeyPressMsg{Code: 'н', BaseCode: 'y', Mod: tea.ModCapsLock, Text: "Н"}, "y"},
-		{"special key", tea.KeyPressMsg{Code: tea.KeyEnter}, "enter"},
+		{"latin letter", Key{Code: 'j', Text: "j"}, "j"},
+		{"kitty cyrillic letter", Key{Code: 'о', BaseCode: 'j', Text: "о"}, "j"},
+		{"kitty cyrillic shift", Key{Code: 'п', ShiftedCode: 'П', BaseCode: 'g', Mod: ModShift, Text: "П"}, "G"},
+		{"kitty cyrillic ctrl", Key{Code: 'у', BaseCode: 'e', Mod: ModCtrl}, "ctrl+e"},
+		{"kitty cyrillic ctrl+shift", Key{Code: 'в', BaseCode: 'd', Mod: ModCtrl | ModShift}, "ctrl+shift+d"},
+		{"kitty moved punctuation with ctrl", Key{Code: '.', BaseCode: '/', Mod: ModCtrl}, "ctrl+/"},
+		{"kitty moved punctuation typed", Key{Code: '.', BaseCode: '/', Text: "."}, "."},
+		{"dvorak keeps label", Key{Code: 'e', BaseCode: 'd', Mod: ModCtrl}, "ctrl+e"},
+		{"legacy cyrillic letter", Key{Code: 'о', Text: "о"}, "j"},
+		{"legacy cyrillic upper", Key{Code: 'П', Text: "П"}, "G"},
+		{"legacy cyrillic ctrl", Key{Code: 'у', Mod: ModCtrl}, "ctrl+e"},
+		{"legacy ukrainian", Key{Code: 'і', Text: "і"}, "s"},
+		{"legacy greek", Key{Code: 'κ', Text: "κ"}, "k"},
+		{"legacy hebrew", Key{Code: 'ח', Text: "ח"}, "j"},
+		{"kitty caps lock letter", Key{Code: 'y', Mod: ModCapsLock, Text: "Y"}, "y"},
+		{"kitty caps lock shift letter", Key{Code: 'g', Mod: ModCapsLock | ModShift, Text: "g"}, "G"},
+		{"kitty caps lock cyrillic", Key{Code: 'н', BaseCode: 'y', Mod: ModCapsLock, Text: "Н"}, "y"},
+		{"special key", Key{Code: KeyEnter}, "enter"},
 	} {
 		if got := Of(tc.k); got != tc.want {
 			t.Errorf("%s: Of = %q, want %q", tc.name, got, tc.want)
@@ -40,20 +39,20 @@ func TestOf(t *testing.T) {
 
 func TestMatches(t *testing.T) {
 	edit := key.NewBinding(key.WithKeys("ctrl+e"))
-	if !Matches(tea.KeyPressMsg{Code: 'у', BaseCode: 'e', Mod: tea.ModCtrl}, edit) {
+	if !Matches(Key{Code: 'у', BaseCode: 'e', Mod: ModCtrl}, edit) {
 		t.Error("ctrl+у on a Cyrillic layout doesn't match ctrl+e")
 	}
-	if Matches(tea.KeyPressMsg{Code: 'e', BaseCode: 'd', Mod: tea.ModCtrl}, key.NewBinding(key.WithKeys("ctrl+d"))) {
+	if Matches(Key{Code: 'e', BaseCode: 'd', Mod: ModCtrl}, key.NewBinding(key.WithKeys("ctrl+d"))) {
 		t.Error("ctrl+e on Dvorak matches ctrl+d")
 	}
-	if Matches(tea.KeyPressMsg{Code: 'о', Text: "о"}, key.NewBinding(key.WithKeys("j"), key.WithDisabled())) {
+	if Matches(Key{Code: 'о', Text: "о"}, key.NewBinding(key.WithKeys("j"), key.WithDisabled())) {
 		t.Error("disabled binding matches")
 	}
 }
 
 func TestSetLayouts(t *testing.T) {
 	defer SetLayouts(nil)
-	legacy := func(r rune) string { return Of(tea.KeyPressMsg{Code: r, Text: string(r)}) }
+	legacy := func(r rune) string { return Of(Key{Code: r, Text: string(r)}) }
 
 	// я is on z in ЙЦУКЕН, on q in the phonetic layout.
 	if got := legacy('я'); got != "z" {

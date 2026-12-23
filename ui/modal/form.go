@@ -1,13 +1,14 @@
 package modal
 
 import (
-	"github.com/jim-ww/kage/ui/event"
-	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/runtime"
+
 	"charm.land/bubbles/v2/textinput"
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/jim-ww/kage/ui/zone"
@@ -126,7 +127,7 @@ func (f *Form) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 		return nil, Continue
 	}
 	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		switch msg.String() {
 		case "tab", "down":
 			return f.move(1), Continue

@@ -5,15 +5,15 @@ package emojipicker
 
 import (
 	"fmt"
-	"github.com/jim-ww/kage/ui/event"
-	"github.com/jim-ww/kage/ui/runtime"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
+
 	"charm.land/bubbles/v2/textinput"
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/enescakir/emoji"
@@ -220,7 +220,7 @@ func (m *Model) Init() runtime.Cmd {
 // Update implements tea.Model. Confirm and Cancel do nothing here: callers
 // check DidConfirm/DidCancel with the same msg and close the picker.
 func (m *Model) Update(msg runtime.Msg) runtime.Cmd {
-	if keyMsg, ok := msg.(tea.KeyMsg); ok {
+	if keyMsg, ok := msg.(keyname.Key); ok {
 		switch {
 		case keyname.Matches(keyMsg, m.KeyMap.Up):
 			m.moveCursor(-m.Columns)
@@ -259,7 +259,7 @@ func (m *Model) Update(msg runtime.Msg) runtime.Cmd {
 // DidConfirm reports whether msg is the Confirm key, and the set it confirms
 // (see confirmFrom).
 func (m *Model) DidConfirm(msg runtime.Msg) ([]string, bool) {
-	keyMsg, ok := msg.(tea.KeyMsg)
+	keyMsg, ok := msg.(keyname.Key)
 	if !ok || !keyname.Matches(keyMsg, m.KeyMap.Confirm) {
 		return nil, false
 	}
@@ -354,7 +354,7 @@ func clampInt(v, lo, hi int) int {
 
 // DidCancel reports whether msg is the Cancel key.
 func (m *Model) DidCancel(msg runtime.Msg) bool {
-	keyMsg, ok := msg.(tea.KeyMsg)
+	keyMsg, ok := msg.(keyname.Key)
 	return ok && keyname.Matches(keyMsg, m.KeyMap.Cancel)
 }
 

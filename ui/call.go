@@ -2,11 +2,11 @@ package ui
 
 import (
 	"fmt"
-	"github.com/jim-ww/kage/ui/event"
 	"strings"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
 
 	"github.com/jim-ww/kage/ui/modal"
 )
@@ -412,7 +412,7 @@ func (m *Model) callBarInput(msg Msg) (Cmd, bool) {
 		return nil, false
 	}
 	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		if matchesKey(msg, m.keys.CallMenu) {
 			return m.openCallMenu(), true
 		}

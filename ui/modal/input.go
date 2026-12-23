@@ -2,12 +2,12 @@ package modal
 
 import (
 	"charm.land/bubbles/v2/textinput"
-	tea "charm.land/bubbletea/v2"
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/runtime"
 )
 
-var enterKey = tea.KeyPressMsg{Code: tea.KeyEnter}
+var enterKey = keyname.Key{Code: keyname.KeyEnter}
 
 // Input is a one-line text field: enter submits its text (a string).
 // Model is the underlying textinput, for the embedder to configure (prompt,
@@ -28,7 +28,7 @@ func NewInput(value, placeholder string) *Input {
 }
 
 func (in *Input) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
-	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == enterKey.String() {
+	if k, ok := msg.(keyname.Key); ok && k.String() == enterKey.String() {
 		return nil, Submit(in.Model.Value())
 	}
 	var cmd runtime.Cmd

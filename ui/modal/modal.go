@@ -18,12 +18,13 @@
 package modal
 
 import (
-	"github.com/jim-ww/kage/ui/event"
-	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/runtime"
+
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -103,12 +104,12 @@ func Act(value any) Outcome { return Outcome{kind: acted, value: value} }
 // sends Key to the modal as if pressed, so every key shown is also a
 // button.
 type Hint struct {
-	Key   tea.KeyPressMsg
+	Key   keyname.Key
 	Label string
 }
 
 // KeyHint is a Hint for key, labeled label.
-func KeyHint(key tea.KeyPressMsg, label string) Hint { return Hint{Key: key, Label: label} }
+func KeyHint(key keyname.Key, label string) Hint { return Hint{Key: key, Label: label} }
 
 // Modal is one overlay: Body in a frame titled Title.
 type Modal[H any] struct {
@@ -172,9 +173,9 @@ type Stack[H any] struct {
 }
 
 var (
-	escKey     = tea.KeyPressMsg{Code: tea.KeyEscape}
-	scrollUp   = tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
-	scrollDown = tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}
+	escKey     = keyname.Key{Code: keyname.KeyEscape}
+	scrollUp   = keyname.Key{Code: 'u', Mod: keyname.ModCtrl}
+	scrollDown = keyname.Key{Code: 'd', Mod: keyname.ModCtrl}
 )
 
 // Open reports whether any modal is open.
@@ -282,7 +283,7 @@ func (s *Stack[H]) Update(h H, msg runtime.Msg) (runtime.Cmd, bool) {
 		busy = b.Busy()
 	}
 	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		if busy && msg.String() == escKey.String() {
 			return nil, true
 		}
@@ -323,7 +324,7 @@ func (s *Stack[H]) Update(h H, msg runtime.Msg) (runtime.Cmd, bool) {
 	return runtime.Batch(cmd, s.finish(h, outcome)), false
 }
 
-func (s *Stack[H]) key(h H, top *Modal[H], msg tea.KeyPressMsg) runtime.Cmd {
+func (s *Stack[H]) key(h H, top *Modal[H], msg keyname.Key) runtime.Cmd {
 	switch {
 	case msg.String() == escKey.String():
 		return s.finish(h, Cancel())
@@ -603,7 +604,7 @@ func (s *Stack[H]) View() string {
 
 // keyName is how a hint shows key: "^D" for ctrl+d, as terminals do,
 // otherwise its usual name ("enter", "y").
-func keyName(key tea.KeyPressMsg) string {
+func keyName(key keyname.Key) string {
 	name := key.String()
 	if rest, ok := strings.CutPrefix(name, "ctrl+"); ok && len(rest) == 1 {
 		return "^" + strings.ToUpper(rest)

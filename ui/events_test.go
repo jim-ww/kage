@@ -1,9 +1,11 @@
 package ui
 
 import (
-	"github.com/jim-ww/kage/ui/event"
-	"github.com/jim-ww/kage/ui/uitest/grid"
 	"strings"
+
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/uitest/grid"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -13,36 +15,36 @@ import (
 // under them: key presses by name, mouse, paste, focus and size.
 
 // keyEvent is a key press.
-type keyEvent = tea.KeyPressMsg
+type keyEvent = keyname.Key
 
 // mousePoint is a cell the pointer is on, for evMotion.
 type mousePoint struct{ X, Y int }
 
 // keyMod is a key press's modifiers, for evRawKey.
-type keyMod = tea.KeyMod
+type keyMod = keyname.Mod
 
 const (
-	modShift = tea.ModShift
-	modAlt   = tea.ModAlt
-	modCtrl  = tea.ModCtrl
-	modSuper = tea.ModSuper
+	modShift = keyname.ModShift
+	modAlt   = keyname.ModAlt
+	modCtrl  = keyname.ModCtrl
+	modSuper = keyname.ModSuper
 )
 
 // keyNames are the named keys, as config.toml names them.
 var keyNames = map[string]rune{
-	"enter": tea.KeyEnter, "esc": tea.KeyEscape, "tab": tea.KeyTab,
-	"backspace": tea.KeyBackspace, "delete": tea.KeyDelete, "space": tea.KeySpace,
-	"up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft, "right": tea.KeyRight,
-	"home": tea.KeyHome, "end": tea.KeyEnd, "pgup": tea.KeyPgUp, "pgdown": tea.KeyPgDown,
-	"insert": tea.KeyInsert,
-	"f1":     tea.KeyF1, "f2": tea.KeyF2, "f3": tea.KeyF3, "f4": tea.KeyF4, "f5": tea.KeyF5,
-	"f6": tea.KeyF6, "f7": tea.KeyF7, "f8": tea.KeyF8, "f9": tea.KeyF9, "f10": tea.KeyF10,
-	"f11": tea.KeyF11, "f12": tea.KeyF12,
+	"enter": keyname.KeyEnter, "esc": keyname.KeyEscape, "tab": keyname.KeyTab,
+	"backspace": keyname.KeyBackspace, "delete": keyname.KeyDelete, "space": keyname.KeySpace,
+	"up": keyname.KeyUp, "down": keyname.KeyDown, "left": keyname.KeyLeft, "right": keyname.KeyRight,
+	"home": keyname.KeyHome, "end": keyname.KeyEnd, "pgup": keyname.KeyPgUp, "pgdown": keyname.KeyPgDown,
+	"insert": keyname.KeyInsert,
+	"f1":     keyname.KeyF1, "f2": keyname.KeyF2, "f3": keyname.KeyF3, "f4": keyname.KeyF4, "f5": keyname.KeyF5,
+	"f6": keyname.KeyF6, "f7": keyname.KeyF7, "f8": keyname.KeyF8, "f9": keyname.KeyF9, "f10": keyname.KeyF10,
+	"f11": keyname.KeyF11, "f12": keyname.KeyF12,
 }
 
 // evKey is the key press name says ("enter", "ctrl+e", "j"): the key and
 // its modifiers, no text, as a binding is matched against.
-func evKey(name string) tea.KeyPressMsg {
+func evKey(name string) keyname.Key {
 	parts := strings.Split(name, "+")
 	base := parts[len(parts)-1]
 	if base == "" && len(parts) > 1 { // "ctrl++"
@@ -64,34 +66,34 @@ func evKey(name string) tea.KeyPressMsg {
 		}
 	}
 	if code, ok := keyNames[base]; ok {
-		return tea.KeyPressMsg{Code: code, Mod: mod}
+		return keyname.Key{Code: code, Mod: mod}
 	}
 	r := []rune(base)
 	if len(r) != 1 {
 		panic("evKey " + name + ": unknown key " + base)
 	}
-	return tea.KeyPressMsg{Code: r[0], Mod: mod}
+	return keyname.Key{Code: r[0], Mod: mod}
 }
 
 // evText is typing s, one character: the key and its text.
-func evText(s string) tea.KeyPressMsg {
+func evText(s string) keyname.Key {
 	r := []rune(s)
-	return tea.KeyPressMsg{Code: r[0], Text: s}
+	return keyname.Key{Code: r[0], Text: s}
 }
 
 // evRawKey is a key press spelled out: its key, the text it types, its
 // modifiers and, for a non-Latin layout under the Kitty protocol, the
 // physical key's base code.
-func evRawKey(code rune, text string, mod keyMod, base rune) tea.KeyPressMsg {
-	return tea.KeyPressMsg{Code: code, Text: text, Mod: mod, BaseCode: base}
+func evRawKey(code rune, text string, mod keyMod, base rune) keyname.Key {
+	return keyname.Key{Code: code, Text: text, Mod: mod, BaseCode: base}
 }
 
 // keyText is a key press whose text is s and whose key is s's first byte:
 // with a key name for s ("enter"), what the press reports as its string.
-func keyText(s string) tea.KeyPressMsg { return tea.KeyPressMsg{Text: s, Code: rune(s[0])} }
+func keyText(s string) keyname.Key { return keyname.Key{Text: s, Code: rune(s[0])} }
 
 // keyCode is a key press of code alone.
-func keyCode(code rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: code} }
+func keyCode(code rune) keyname.Key { return keyname.Key{Code: code} }
 
 func evClick(x, y int) event.MouseClick {
 	return event.MouseClick{X: x, Y: y, Button: event.MouseLeft}

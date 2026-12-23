@@ -313,7 +313,7 @@ func (p *Program) readInput(ctx context.Context) {
 func translate(ev uv.Event) Msg {
 	switch e := ev.(type) {
 	case uv.KeyPressEvent:
-		return keyname.FromTea(tea.KeyPressMsg(e)).Tea()
+		return keyname.FromTea(tea.KeyPressMsg(e))
 	case uv.MouseClickEvent:
 		return event.FromTea(tea.MouseClickMsg(e))
 	case uv.MouseReleaseEvent:

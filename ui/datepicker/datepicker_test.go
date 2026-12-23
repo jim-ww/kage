@@ -1,13 +1,14 @@
 package datepicker
 
 import (
-	"github.com/jim-ww/kage/ui/event"
-	"github.com/jim-ww/kage/ui/runtime"
 	"strings"
 	"testing"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/runtime"
+
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jim-ww/kage/ui/zone"
@@ -18,7 +19,7 @@ func date(y int, m time.Month, d int) time.Time {
 }
 
 func press(m Model, code rune) (Model, runtime.Cmd) {
-	return m.Update(tea.KeyPressMsg{Code: code})
+	return m.Update(keyname.Key{Code: code})
 }
 
 func picked(t *testing.T, cmd runtime.Cmd) PickedMsg {
@@ -39,12 +40,12 @@ func TestKeysMoveTheCursor(t *testing.T) {
 		code rune
 		want time.Time
 	}{
-		{tea.KeyRight, date(2026, time.February, 1)},
-		{tea.KeyLeft, date(2026, time.January, 31)},
-		{tea.KeyPgDown, date(2026, time.February, 28)}, // clamped, not 3 Mar
-		{tea.KeyUp, date(2026, time.February, 21)},
-		{tea.KeyDown, date(2026, time.February, 28)},
-		{tea.KeyPgUp, date(2026, time.January, 28)},
+		{keyname.KeyRight, date(2026, time.February, 1)},
+		{keyname.KeyLeft, date(2026, time.January, 31)},
+		{keyname.KeyPgDown, date(2026, time.February, 28)}, // clamped, not 3 Mar
+		{keyname.KeyUp, date(2026, time.February, 21)},
+		{keyname.KeyDown, date(2026, time.February, 28)},
+		{keyname.KeyPgUp, date(2026, time.January, 28)},
 		{'{', date(2025, time.January, 28)},
 		{'}', date(2026, time.January, 28)},
 	}
@@ -62,7 +63,7 @@ func TestKeysMoveTheCursor(t *testing.T) {
 
 func TestEnterPicksStartOfDay(t *testing.T) {
 	m := New(time.Date(2026, time.June, 1, 15, 4, 5, 0, time.Local))
-	_, cmd := press(m, tea.KeyEnter)
+	_, cmd := press(m, keyname.KeyEnter)
 	if got := picked(t, cmd); !got.Date.Equal(date(2026, time.June, 1)) || got.ID != m.ID {
 		t.Fatalf("picked %+v, want midnight 1 June", got)
 	}
@@ -71,10 +72,10 @@ func TestEnterPicksStartOfDay(t *testing.T) {
 func TestMinMaxBoundTheCursorAndPicks(t *testing.T) {
 	m := New(date(2026, time.June, 10))
 	m.Min, m.Max = date(2026, time.June, 5), time.Date(2026, time.June, 12, 18, 0, 0, 0, time.Local)
-	if m, _ = press(m, tea.KeyDown); !m.Cursor().Equal(date(2026, time.June, 12)) {
+	if m, _ = press(m, keyname.KeyDown); !m.Cursor().Equal(date(2026, time.June, 12)) {
 		t.Fatalf("cursor %s, want held at Max", m.Cursor().Format(time.DateOnly))
 	}
-	if m, _ = press(m, tea.KeyPgUp); !m.Cursor().Equal(date(2026, time.June, 5)) {
+	if m, _ = press(m, keyname.KeyPgUp); !m.Cursor().Equal(date(2026, time.June, 5)) {
 		t.Fatalf("cursor %s, want held at Min", m.Cursor().Format(time.DateOnly))
 	}
 	if cmd := m.pick(date(2026, time.June, 13)); cmd != nil {

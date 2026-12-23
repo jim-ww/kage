@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/keyname"
 )
 
 // nickCompletion is the tab completion of a nick in a room's compose box:
@@ -89,6 +89,6 @@ func (m Model) nickMatches(chat Chat, prefix string) []string {
 // deleteBeforeCursor deletes the n characters before the compose cursor.
 func (m *Model) deleteBeforeCursor(n int) {
 	for range n {
-		*m.input, _ = m.input.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+		*m.input, _ = m.input.Update(keyname.Key{Code: keyname.KeyBackspace}.Tea())
 	}
 }

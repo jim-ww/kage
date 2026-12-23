@@ -92,11 +92,8 @@ func PhysicalKey(k Key) (Key, bool) {
 	return p, true
 }
 
-// Physical is PhysicalKey for a Bubble Tea key press.
-func Physical(msg tea.KeyMsg) (tea.KeyPressMsg, bool) {
-	p, ok := PhysicalKey(FromTea(msg))
-	return p.Tea(), ok
-}
+// Physical is PhysicalKey.
+func Physical(k Key) (Key, bool) { return PhysicalKey(k) }
 
 // uncap is k as typed without caps lock, and whether that differs: a
 // terminal that reports caps lock (the Kitty protocol) sends caps+y as
@@ -135,11 +132,11 @@ func MatchesKey(k Key, b ...key.Binding) bool {
 	return ok && key.Matches(p, b...)
 }
 
-// Of is Name for a Bubble Tea key press.
-func Of(msg tea.KeyMsg) string { return Name(FromTea(msg)) }
+// Of is Name.
+func Of(k Key) string { return Name(k) }
 
-// Matches is MatchesKey for a Bubble Tea key press.
-func Matches(msg tea.KeyMsg, b ...key.Binding) bool { return MatchesKey(FromTea(msg), b...) }
+// Matches is MatchesKey.
+func Matches(k Key, b ...key.Binding) bool { return MatchesKey(k, b...) }
 
 // pc101Keys are the PC-101 alphanumeric keys, in keymaps' order.
 var pc101Keys = []rune("`1234567890-=qwertyuiop[]asdfghjkl;'\\zxcvbnm,./")

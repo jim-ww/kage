@@ -1,19 +1,20 @@
 package modal
 
 import (
-	"github.com/jim-ww/kage/ui/draw"
-	"github.com/jim-ww/kage/ui/event"
-	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/draw"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/runtime"
+
 	"charm.land/lipgloss/v2"
 
 	"github.com/jim-ww/kage/ui/zone"
 )
 
-var tabKey = tea.KeyPressMsg{Code: tea.KeyTab}
+var tabKey = keyname.Key{Code: keyname.KeyTab}
 
 // Tab is one tab of a Tabs: its title and what it shows.
 type Tab struct {
@@ -101,7 +102,7 @@ func (t *Tabs) titleAt(msg event.MouseMsg) int {
 
 func (t *Tabs) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		if msg.String() == tabKey.String() {
 			return t.Select((t.active + 1) % len(t.Tabs)), Continue
 		}

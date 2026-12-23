@@ -1,13 +1,13 @@
 package modal
 
 import (
-	"github.com/jim-ww/kage/ui/draw"
-	"github.com/jim-ww/kage/ui/event"
-	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/draw"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
+
 	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/keyname"
 
@@ -32,7 +32,7 @@ type Menu struct {
 	// MatchKey decides whether a key press is r (the press's text if nil)
 	// - for an embedder matching letters its own way, by physical key
 	// position, say.
-	MatchKey func(msg tea.KeyMsg, r rune) bool
+	MatchKey func(msg keyname.Key, r rune) bool
 	// ActOnPick makes picking an item act with its index (see Act) and
 	// keep the menu open, rather than submit it: a list whose items have
 	// actions of their own, like opening a menu of options for one.
@@ -124,7 +124,7 @@ func (m *Menu) itemAt(msg event.MouseMsg) int {
 	return -1
 }
 
-func (m *Menu) matches(msg tea.KeyMsg, r rune) bool {
+func (m *Menu) matches(msg keyname.Key, r rune) bool {
 	if m.MatchKey != nil {
 		return m.MatchKey(msg, r)
 	}
@@ -144,7 +144,7 @@ func (m *Menu) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 		return nil, Continue
 	}
 	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		// An item's own key first: it may be a letter the cursor keys use.
 		for i, item := range m.Items {
 			if item.Key != 0 && m.matches(msg, item.Key) {

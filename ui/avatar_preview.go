@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -84,7 +84,7 @@ type avatarPreviewBody struct {
 }
 
 func (b *avatarPreviewBody) Update(msg Msg) (Cmd, modal.Outcome) {
-	if k, ok := msg.(tea.KeyPressMsg); ok && b.img != nil &&
+	if k, ok := msg.(keyname.Key); ok && b.img != nil &&
 		(matchesKey(k, b.keys.ConfirmYes) || matchesKey(k, b.keys.SelectSend)) {
 		return nil, modal.Submit(b.path)
 	}
@@ -122,7 +122,7 @@ func (b *avatarPreviewBody) Hints() []modal.Hint {
 	if b.img == nil {
 		return nil
 	}
-	return []modal.Hint{modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyEnter}, "publish")}
+	return []modal.Hint{modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "publish")}
 }
 
 // avatarPreviewLoadedMsg carries the decoded candidate back to the UI

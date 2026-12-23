@@ -1,10 +1,10 @@
 package ui
 
 import (
-	"github.com/jim-ww/kage/ui/event"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
 )
 
 // Halfwidth katakana voiced/semi-voiced sound marks (ﾞ U+FF9E, ﾟ U+FF9F,
@@ -45,7 +45,7 @@ func (m *Model) setComposeValue(s string) {
 // substituted as termText.
 func termTextInput(msg Msg) Msg {
 	switch k := msg.(type) {
-	case tea.KeyPressMsg:
+	case keyname.Key:
 		k.Text = termText(k.Text)
 		return k
 	case event.Paste:

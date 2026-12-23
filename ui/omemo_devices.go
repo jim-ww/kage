@@ -5,9 +5,9 @@ import (
 	"slices"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -119,7 +119,7 @@ func (b *deviceListBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if b.Busy() {
 		return nil, modal.Continue
 	}
-	if k, ok := msg.(tea.KeyPressMsg); ok && matchesLetter(k, 'y') {
+	if k, ok := msg.(keyname.Key); ok && matchesLetter(k, 'y') {
 		if len(b.marked()) == 0 {
 			return nil, modal.Continue
 		}
@@ -193,9 +193,9 @@ func (b *deviceListBody) Hints() []modal.Hint {
 	if b.Busy() || len(b.removable) == 0 {
 		return nil
 	}
-	hints := []modal.Hint{modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyEnter}, "mark")}
+	hints := []modal.Hint{modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "mark")}
 	if len(b.marked()) > 0 {
-		hints = append(hints, modal.KeyHint(tea.KeyPressMsg{Code: 'y', Text: "y"}, "remove marked"))
+		hints = append(hints, modal.KeyHint(keyname.Key{Code: 'y', Text: "y"}, "remove marked"))
 	}
 	return hints
 }

@@ -1,19 +1,20 @@
 package ui
 
 import (
-	"github.com/jim-ww/kage/ui/event"
 	"strings"
 	"time"
 	"unicode"
 
+	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/keyname"
+
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
-// updateKeyMsg handles every tea.KeyMsg. handled is false only when the key
+// updateKeyMsg handles every keyname.Key. handled is false only when the key
 // didn't match anything and should fall through to Update's focused-component
 // routing (the compose input, chat list, etc).
-func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, Cmd, bool) {
+func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 	var cmds []Cmd
 
 	// ── Chat list filter input intercepts all input until dismissed ────

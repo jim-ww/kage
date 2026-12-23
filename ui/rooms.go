@@ -5,10 +5,10 @@ import (
 	"slices"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/atotto/clipboard"
 
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -319,7 +319,7 @@ type participantsBody struct {
 }
 
 func (b *participantsBody) Hints() []modal.Hint {
-	return []modal.Hint{modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyEnter}, "options")}
+	return []modal.Hint{modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "options")}
 }
 
 // openParticipants opens the selected room's participants screen.

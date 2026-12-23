@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/keyname"
 )
 
 func TestOpenFollowsSymlinkToDir(t *testing.T) {
@@ -30,7 +30,7 @@ func TestOpenFollowsSymlinkToDir(t *testing.T) {
 	m.Update(m.Init()())
 	for m.HighlightedPath() != filepath.Join(dir, "link") {
 		before := m.HighlightedPath()
-		m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+		m.Update(keyname.Key{Code: keyname.KeyDown})
 		if m.HighlightedPath() == before {
 			t.Fatal("symlink not listed")
 		}
@@ -39,7 +39,7 @@ func TestOpenFollowsSymlinkToDir(t *testing.T) {
 		t.Errorf("view doesn't show symlink target:\n%s", m.View())
 	}
 
-	cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	cmd := m.Update(keyname.Key{Code: keyname.KeyEnter})
 	if cmd == nil {
 		t.Fatal("enter on symlink to dir didn't descend")
 	}

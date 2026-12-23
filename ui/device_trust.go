@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -57,7 +57,7 @@ func (b *deviceTrustBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if b.Busy() {
 		return nil, modal.Continue
 	}
-	if k, ok := msg.(tea.KeyPressMsg); ok && b.highlighted() != nil {
+	if k, ok := msg.(keyname.Key); ok && b.highlighted() != nil {
 		for _, tk := range trustKeys {
 			if matchesLetter(k, tk.key) {
 				return nil, modal.Act(deviceTrustSet{tk.trust})
@@ -112,11 +112,11 @@ func (b *deviceTrustBody) Hints() []modal.Hint {
 	if b.Busy() || b.highlighted() == nil {
 		return nil
 	}
-	hints := []modal.Hint{modal.KeyHint(tea.KeyPressMsg{Code: tea.KeyEnter}, "actions")}
+	hints := []modal.Hint{modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "actions")}
 	for _, tk := range trustKeys {
-		hints = append(hints, modal.KeyHint(tea.KeyPressMsg{Code: tk.key, Text: string(tk.key)}, tk.label))
+		hints = append(hints, modal.KeyHint(keyname.Key{Code: tk.key, Text: string(tk.key)}, tk.label))
 	}
-	hints = append(hints, modal.KeyHint(tea.KeyPressMsg{Code: sessionResetKey, Text: string(sessionResetKey)}, "reset session"))
+	hints = append(hints, modal.KeyHint(keyname.Key{Code: sessionResetKey, Text: string(sessionResetKey)}, "reset session"))
 	return hints
 }
 
