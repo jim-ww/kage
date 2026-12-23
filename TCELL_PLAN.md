@@ -346,6 +346,11 @@ Each item is its own commit, with traces and goldens green.
      `ipc_client.go`/`ipc_events.go` use `ui.Msg`/`ui.Cmd`.
 4. **`Chat` out of `list.Item`.** `Account.Chats []Chat` (`account.go`
    too). The chat list widget wraps it until 4.3.
+   - *Re-scoped:* items 5 and 6 moved to phase 7. Each is a few hundred
+     lines of state handling that the port doesn't need, and either one
+     risks behaviour drift; the index remapping they'd replace is one
+     function (`remapChatIndices`). Item 7 is done with the message
+     rendering port in 3.3.6, where the draw pass collects the requests.
 5. **Key state by address, not index.** `Messages`, `HistoryMore`,
    `HistoryNewer`, `loadingHistoryWindow`, `pendingWindowAnchor`, the
    hidden-chat stash and the typing gens are keyed by chat address. Remove
@@ -560,6 +565,9 @@ strings.
 ---
 
 ## Phase 7: optional cleanups after parity (each separately approved)
+
+- Chat state keyed by address instead of list index (moved from 2.5).
+- The `updateMessage` helper for the event handlers (moved from 2.6).
 
 - Cancellable timers (`time.AfterFunc` + post) replacing the generation
   counters (typing pause, peer typing, flash, chat switch, hover devices,

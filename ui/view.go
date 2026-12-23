@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jim-ww/kage/ui/cells"
+	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -152,7 +153,15 @@ func (m Model) render() tea.View {
 		rendered = overlayAt(rendered, popup, x, y)
 	}
 
-	v := tea.NewView(rendered)
+	// The frame is cells from here on: what isn't drawn into them natively
+	// yet is laid out from its string.
+	height := m.termHeight
+	if height <= 0 { // no size yet: as tall as the frame
+		height = strings.Count(rendered, "\n") + 1
+	}
+	frame := draw.NewGrid(m.width, height)
+	draw.Blit(frame.Region(), rendered)
+	v := tea.NewView(frame.ANSI())
 	v.AltScreen = true
 	v.ReportFocus = true
 	// Kitty-protocol terminals report Key.BaseCode, the physical key, so
