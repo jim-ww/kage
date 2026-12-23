@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/jim-ww/kage/ui/draw"
 	"strings"
 	"testing"
 
@@ -240,7 +241,7 @@ func TestCallBarIsOneRow(t *testing.T) {
 		for _, w := range []int{8, 20, 40, 60, 80, 200} {
 			m := callTestModel(&fakeCallController{})
 			m, _ = m.handleCallStateMsg(st)
-			bar := m.renderCallBar(w)
+			bar := callBarText(m, w)
 			if h := lipgloss.Height(bar); h != 1 {
 				t.Fatalf("%s at width %d: %d rows\n%s", st.State, w, h, bar)
 			}
@@ -254,19 +255,19 @@ func TestCallBarIsOneRow(t *testing.T) {
 func TestCallBarButtons(t *testing.T) {
 	m := callTestModel(&fakeCallController{})
 	m, _ = m.handleIncomingCallMsg(IncomingCallMsg{From: "bob@example.test", SID: "s1"})
-	bar := m.renderCallBar(100)
+	bar := callBarText(m, 100)
 	for _, want := range []string{"Bob is calling", "[^G y answer]", "[^G n reject]", "[^G menu]"} {
 		if !strings.Contains(bar, want) {
 			t.Fatalf("ringing bar missing %q:\n%s", want, bar)
 		}
 	}
 	// Narrow: only the menu button survives.
-	bar = m.renderCallBar(16)
+	bar = callBarText(m, 16)
 	if strings.Contains(bar, "answer") || !strings.Contains(bar, "[^G menu]") {
 		t.Fatalf("narrow ringing bar:\n%s", bar)
 	}
 	// In between: the lowest-priority button (reject) goes first.
-	bar = m.renderCallBar(textWidth("[^G y answer] [^G menu]") + 4)
+	bar = callBarText(m, textWidth("[^G y answer] [^G menu]")+4)
 	if !strings.Contains(bar, "[^G y answer]") || strings.Contains(bar, "reject") {
 		t.Fatalf("medium ringing bar:\n%s", bar)
 	}
@@ -276,7 +277,7 @@ func TestCallMenuDesktopAudioToggle(t *testing.T) {
 	ctrl := &fakeCallController{}
 	m := callTestModel(ctrl)
 	m, _ = m.handleCallStateMsg(CallStateMsg{Peer: "bob@example.test", SID: "s1", State: "connected", Video: "screen", Sharing: true, DesktopAudio: true, DesktopAudioEnabled: true})
-	if bar := m.renderCallBar(200); !strings.Contains(bar, "[^G v 🔊 100%]") {
+	if bar := callBarText(m, 200); !strings.Contains(bar, "[^G v 🔊 100%]") {
 		t.Fatalf("bar:\n%s", bar)
 	}
 	m = press(t, m, ctrlG)
@@ -320,7 +321,7 @@ func TestCallBarShowsWhatWeSend(t *testing.T) {
 	ctrl := &fakeCallController{}
 	m := callTestModel(ctrl)
 	m, _ = m.handleCallStateMsg(CallStateMsg{Peer: "bob@example.test", SID: "s1", State: "connected", Video: "screen", Sharing: true})
-	bar := m.renderCallBar(200)
+	bar := callBarText(m, 200)
 	for _, want := range []string{"[^G m 🎤 on]", "[^G s 🖥 sharing ✕]", "[^G v 🔇 no desktop audio]", "[^G h hang up]"} {
 		if !strings.Contains(bar, want) {
 			t.Fatalf("bar missing %q:\n%s", want, bar)
@@ -333,7 +334,7 @@ func TestCallBarShowsWhatWeSend(t *testing.T) {
 	}
 
 	m, _ = m.handleCallStateMsg(CallStateMsg{Peer: "bob@example.test", SID: "s1", State: "connected", Muted: true, Video: "camera", Sharing: true})
-	bar = m.renderCallBar(200)
+	bar = callBarText(m, 200)
 	if !strings.Contains(bar, "[^G m 🔇 muted]") || !strings.Contains(bar, "[^G c 📷 on ✕]") || strings.Contains(bar, "desktop audio") {
 		t.Fatalf("muted, camera bar:\n%s", bar)
 	}
@@ -361,4 +362,17 @@ func TestCallMenuOverOpenScreen(t *testing.T) {
 	if len(ctrl.calls) != 1 || ctrl.calls[0] != "hangup" {
 		t.Fatalf("calls %v, want [hangup]", ctrl.calls)
 	}
+}
+
+// callBarText is the call bar drawn w columns wide, as plain text.
+func callBarText(m Model, w int) string {
+	g := draw.NewGrid(w, 1)
+	m.drawCallBar(g.Region())
+	var sb strings.Builder
+	for x := 0; x < w; x++ {
+		if c := g.At(x, 0); c.Width > 0 {
+			sb.WriteString(c.Text)
+		}
+	}
+	return sb.String()
 }

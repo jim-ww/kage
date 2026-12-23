@@ -89,6 +89,17 @@ func (m *Manager) Mark(id, v string) string {
 	return marker + v + marker
 }
 
+// Set records zone id at z for the current frame, for what's drawn into
+// cells rather than marked in a string; Scan starts every frame afresh.
+func (m *Manager) Set(id string, z ZoneInfo) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.disabled {
+		return
+	}
+	m.zones[id] = &z
+}
+
 // Get is id's zone in the last scanned frame, nil if it wasn't in it.
 func (m *Manager) Get(id string) *ZoneInfo {
 	m.mu.RLock()

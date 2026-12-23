@@ -12,6 +12,7 @@ import (
 
 	"github.com/jim-ww/kage/ui/cells"
 	"github.com/jim-ww/kage/ui/draw"
+	"github.com/jim-ww/kage/ui/zone"
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -117,16 +118,16 @@ func (m Model) render() tea.View {
 	}
 
 	mainRow := joinHorizontal(sidebar, chatArea)
-	footerText := wrapFooterHint(m.keys.helpHint(m.selectedView, len(m.pendingAttachments) > 0), max(1, m.width-2), footerMaxLines)
-	footer := m.styles.footerBar(m.width, footerText)
+	footerLines := footerWrapLines(m.keys.helpHint(m.selectedView, len(m.pendingAttachments) > 0), max(1, m.width-2), footerMaxLines)
 	rootRows := []string{mainRow}
 	if m.callBarActive() {
 		// A real, fixed layout row (not the toast overlay below) — only
 		// present at all while a call is active, so idle layout is exactly
 		// as before this existed. Reserved in updateSizes (callBarHeight).
-		rootRows = append(rootRows, m.renderCallBar(m.width))
+		rootRows = append(rootRows, "") // drawn below
 	}
-	rootRows = append(rootRows, "", footer)
+	// The footer's rows, drawn below.
+	rootRows = append(rootRows, "", strings.Repeat("\n", len(footerLines)-1))
 	root := m.styles.rootView(joinVertical(rootRows...))
 
 	rendered := m.zone.Scan(root)
@@ -139,6 +140,12 @@ func (m Model) render() tea.View {
 	frame := draw.NewGrid(m.width, height)
 	screen := frame.Region()
 	draw.Blit(screen, rendered)
+	frameRows := strings.Count(rendered, "\n") + 1
+	footerY := frameRows - len(footerLines)
+	m.drawFooter(screen.Sub(draw.Rect{Y: footerY, W: m.width, H: len(footerLines)}), footerLines)
+	if m.callBarActive() {
+		m.drawCallBar(screen.Sub(draw.Rect{Y: footerY - footerMarginTop - callBarHeight, W: m.width, H: callBarHeight}))
+	}
 	if panel, px, py, ok := m.avatarPanelOverlay(sidebarBody); ok {
 		blitAt(screen, panel, px, py, m.sidebarContentWidth())
 	}
@@ -357,36 +364,54 @@ func (m Model) renderChatArea(colors uiColors) string {
 	return joinVertical(chatStatus, viewportArea, inputBox)
 }
 
-// renderCallBar builds the call bar's one row: status, then buttons, the
+// drawCallBar draws the call bar's one row: status, then buttons, the
 // least important dropped when narrow (fitCallBarButtons) - the menu last.
-// "" without a call.
-func (m Model) renderCallBar(width int) string {
+func (m Model) drawCallBar(r draw.Region) {
 	if m.call == nil {
-		return ""
+		return
 	}
-	inner := max(0, width-2) // callBar's own horizontal padding
-	buttons := m.callBarButtons()
-	rendered := func(bs []callBarButton) (string, int) {
-		parts := make([]string, len(bs))
+	width, _ := r.Size()
+	accent := draw.FromColor(m.styles.colors.accentCyan)
+	// The padding either side isn't bold; what's between is.
+	r.Fill(draw.Style{Fg: accent, Attrs: draw.Reverse})
+	bar := draw.Style{Fg: accent, Attrs: draw.Reverse | draw.Bold}
+	inner := max(0, width-2) // the bar's own horizontal padding
+	buttonsWidth := func(bs []callBarButton) int {
+		w := 0
 		for i, b := range bs {
-			parts[i] = m.zone.Mark(b.zone, m.styles.renderCallBarButton("["+b.label+"]", m.isHovered(b.zone)))
+			if i > 0 {
+				w++
+			}
+			w += draw.Width("[" + b.label + "]")
 		}
-		out := strings.Join(parts, m.styles.callBarText(" "))
-		return out, cells.BlockWidth(out)
-	}
-	buttons = fitCallBarButtons(buttons, inner, func(bs []callBarButton) int {
-		_, w := rendered(bs)
 		return w
-	})
-	btns, btnsWidth := rendered(buttons)
-
+	}
+	buttons := fitCallBarButtons(m.callBarButtons(), inner, buttonsWidth)
+	btnsWidth := buttonsWidth(buttons)
 	room := inner
 	if btnsWidth > 0 {
 		room -= btnsWidth + 1
 	}
 	status := ansi.Truncate(m.callStatus(), max(0, room), "…")
-	gap := max(0, inner-cells.BlockWidth(status)-btnsWidth)
-	return m.styles.callBarLine(width, m.styles.callBarText(status+strings.Repeat(" ", gap))+btns)
+	content := r.Sub(draw.Rect{X: 1, W: inner, H: 1})
+	content.Fill(bar)
+	content.Print(0, 0, status, bar)
+	x := max(draw.Width(status), inner-btnsWidth)
+	at := r.Bounds()
+	for i, b := range buttons {
+		if i > 0 {
+			x++
+		}
+		st := bar
+		if m.isHovered(b.zone) {
+			st.Attrs &^= draw.Reverse
+		}
+		w := content.Print(x, 0, "["+b.label+"]", st)
+		if w > 0 {
+			m.zone.Set(b.zone, zone.ZoneInfo{StartX: at.X + 1 + x, StartY: at.Y, EndX: at.X + x + w, EndY: at.Y})
+		}
+		x += w
+	}
 }
 
 // toastMarginBottom is how many rows off the bottom of the screen a toast
