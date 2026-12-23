@@ -2,13 +2,11 @@ package ui
 
 import (
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // Daemon is everything the UI asks of the kage daemon, which owns the XMPP
 // connections, storage and config - ui knows nothing of either. The
-// methods returning tea.Msg or tea.Cmd may block on the network or on a
+// methods returning Msg or Cmd may block on the network or on a
 // slow scan of storage, so ui runs them as commands; the rest are quick
 // local writes, called straight from Update.
 type Daemon interface {
@@ -39,7 +37,7 @@ type Daemon interface {
 
 	// SendFile uploads a file (XEP-0363) and sends its URL to a chat. Of
 	// opts only the reply fields mean anything here.
-	SendFile(accountIdx int, to, path string, opts SendOptions) tea.Msg
+	SendFile(accountIdx int, to, path string, opts SendOptions) Msg
 	// FileTransferAction accepts, declines or cancels the Jingle file
 	// transfer that is message id in chat.
 	FileTransferAction(accountIdx int, chat, id string, action FileTransferAction) error
@@ -53,7 +51,7 @@ type Daemon interface {
 	// are that message: offline, the upload and send are queued whole, and
 	// the result comes back Queued rather than failed, so the caller must
 	// not Send for it too.
-	UploadFile(accountIdx int, to, path, text string, opts SendOptions) tea.Msg
+	UploadFile(accountIdx int, to, path, text string, opts SendOptions) Msg
 	// CancelUpload aborts the upload of path, if it's still running.
 	CancelUpload(path string)
 
@@ -63,13 +61,13 @@ type Daemon interface {
 	// anchor - half older than it, half newer or equal - or its latest
 	// messages for a nil anchor: paging, jumping to the latest message and
 	// jumping to a search result are all this.
-	LoadHistoryWindow(accountIdx int, to string, anchor *HistoryAnchor) tea.Cmd
+	LoadHistoryWindow(accountIdx int, to string, anchor *HistoryAnchor) Cmd
 	// SearchHistory finds the messages of a chat's whole stored history
 	// containing query.
-	SearchHistory(accountIdx int, to, query string) tea.Cmd
+	SearchHistory(accountIdx int, to, query string) Cmd
 	// ChatFiles lists the messages of a chat's whole stored history that
 	// carry attachments, oldest first.
-	ChatFiles(accountIdx int, to string) tea.Cmd
+	ChatFiles(accountIdx int, to string) Cmd
 	// MessageDays lists the local days a chat has stored messages on,
 	// oldest first.
 	MessageDays(accountIdx int, to string) ([]time.Time, error)
@@ -78,78 +76,78 @@ type Daemon interface {
 
 	// RenameContact sets a contact's display name, a roster set (RFC 6121).
 	RenameContact(accountIdx int, address, name string) error
-	AddContact(accountIdx int, address string) tea.Msg
-	RemoveContact(accountIdx int, address string) tea.Msg
-	ResubscribeContact(accountIdx int, address string) tea.Msg
+	AddContact(accountIdx int, address string) Msg
+	RemoveContact(accountIdx int, address string) Msg
+	ResubscribeContact(accountIdx int, address string) Msg
 	// AnswerSubscription answers a contact's request to see our presence:
-	// allowed, or denied. Network I/O, run as a tea.Cmd. Returns
+	// allowed, or denied. Network I/O, run as a Cmd. Returns
 	// SubscriptionAnsweredMsg.
-	AnswerSubscription(accountIdx int, address string, allow bool) tea.Msg
+	AnswerSubscription(accountIdx int, address string, allow bool) Msg
 	// SetBlocked blocks or unblocks a contact on the server (XEP-0191),
 	// or in kage alone where the server can't; network I/O, run as a
-	// tea.Cmd. Returns BlockedSetMsg.
-	SetBlocked(accountIdx int, address string, blocked bool) tea.Msg
+	// Cmd. Returns BlockedSetMsg.
+	SetBlocked(accountIdx int, address string, blocked bool) Msg
 	// JoinRoom enters a group chat (XEP-0045) as nick, bookmarking it
-	// (XEP-0402); slow, run as a tea.Cmd. Returns RoomJoinedMsg once the
+	// (XEP-0402); slow, run as a Cmd. Returns RoomJoinedMsg once the
 	// room let us in or refused.
-	JoinRoom(accountIdx int, room, nick, password string) tea.Msg
+	JoinRoom(accountIdx int, room, nick, password string) Msg
 	// LeaveRoom exits a group chat and drops its bookmark; history stays.
 	// Returns RoomLeftMsg.
-	LeaveRoom(accountIdx int, room string) tea.Msg
+	LeaveRoom(accountIdx int, room string) Msg
 	// DestroyRoom destroys a room we own (everyone in it is removed) and
 	// drops its bookmark; history stays. Returns RoomDestroyedMsg.
-	DestroyRoom(accountIdx int, room string) tea.Msg
+	DestroyRoom(accountIdx int, room string) Msg
 	// SetRoomNick changes our nick in a room. Returns RoomNickSetMsg.
-	SetRoomNick(accountIdx int, room, nick string) tea.Msg
+	SetRoomNick(accountIdx int, room, nick string) Msg
 	// SetRoomSubject changes a room's subject, once the room took it.
 	// Returns RoomSubjectSetMsg.
-	SetRoomSubject(accountIdx int, room, subject string) tea.Msg
+	SetRoomSubject(accountIdx int, room, subject string) Msg
 	// InviteToRoom invites someone to a room, making them a member of a
 	// members-only one we administer. Returns RoomInviteSentMsg.
-	InviteToRoom(accountIdx int, room, who string) tea.Msg
+	InviteToRoom(accountIdx int, room, who string) Msg
 	// RoomAffiliations reads a room's owners, admins, members and bans, as
-	// many of them as it shows us; slow, run as a tea.Cmd. Returns
+	// many of them as it shows us; slow, run as a Cmd. Returns
 	// RoomAffiliationsMsg.
-	RoomAffiliations(accountIdx int, room string) tea.Msg
+	RoomAffiliations(accountIdx int, room string) Msg
 	// SetRoomAffiliation makes address an owner, admin, member or outcast
-	// (banned) of a room, or, "none", none of them; slow, run as a tea.Cmd.
+	// (banned) of a room, or, "none", none of them; slow, run as a Cmd.
 	// Returns RoomAffiliationSetMsg.
-	SetRoomAffiliation(accountIdx int, room, address, affiliation string) tea.Msg
+	SetRoomAffiliation(accountIdx int, room, address, affiliation string) Msg
 	// RoomRegistration asks a room what registering with it takes; slow,
-	// run as a tea.Cmd. Returns RoomRegistrationMsg.
-	RoomRegistration(accountIdx int, room string) tea.Msg
+	// run as a Cmd. Returns RoomRegistrationMsg.
+	RoomRegistration(accountIdx int, room string) Msg
 	// RegisterWithRoom registers with a room, its form filled in with
-	// values, by Var. Slow, run as a tea.Cmd. Returns RoomRegisteredMsg.
-	RegisterWithRoom(accountIdx int, room string, values map[string]string) tea.Msg
+	// values, by Var. Slow, run as a Cmd. Returns RoomRegisteredMsg.
+	RegisterWithRoom(accountIdx int, room string, values map[string]string) Msg
 	// RequestVoice asks a room's moderators to let us speak in it, where
 	// we're a visitor. Returns VoiceRequestedMsg.
-	RequestVoice(accountIdx int, room string) tea.Msg
+	RequestVoice(accountIdx int, room string) Msg
 	// ModerateMessage removes someone's message id in a room for everyone,
 	// as one of its moderators. Returns MessageModeratedMsg.
-	ModerateMessage(accountIdx int, room, id string) tea.Msg
+	ModerateMessage(accountIdx int, room, id string) Msg
 	// DeclineRoomInvite declines inviter's invitation to room, one the
 	// room relayed (RoomInviteMsg.Mediated). Returns
 	// RoomInviteDeclineSentMsg.
-	DeclineRoomInvite(accountIdx int, room, inviter string) tea.Msg
+	DeclineRoomInvite(accountIdx int, room, inviter string) Msg
 	// ModerateOccupant applies a Mod* action to nick in a room. Returns
 	// OccupantModeratedMsg.
-	ModerateOccupant(accountIdx int, room, nick, action string) tea.Msg
+	ModerateOccupant(accountIdx int, room, nick, action string) Msg
 	// CreateRoom makes a room on the account's server, as a private group
 	// or a public channel, joins it and invites invitees; localpart "" is
-	// made up. Slow, run as a tea.Cmd. Returns RoomCreatedMsg.
-	CreateRoom(accountIdx int, name, localpart string, public bool, invitees []string) tea.Msg
+	// made up. Slow, run as a Cmd. Returns RoomCreatedMsg.
+	CreateRoom(accountIdx int, name, localpart string, public bool, invitees []string) Msg
 	// RoomSettings reads a room's settings, for its owners; slow, run as a
-	// tea.Cmd. Returns RoomSettingsMsg.
-	RoomSettings(accountIdx int, room string) tea.Msg
+	// Cmd. Returns RoomSettingsMsg.
+	RoomSettings(accountIdx int, room string) Msg
 	// SaveRoomSettings changes the settings in values, by Var. Slow, run
-	// as a tea.Cmd. Returns RoomSettingsSavedMsg.
-	SaveRoomSettings(accountIdx int, room string, values map[string]string) tea.Msg
+	// as a Cmd. Returns RoomSettingsSavedMsg.
+	SaveRoomSettings(accountIdx int, room string, values map[string]string) Msg
 	// StartChat makes a chat with address, locally: no roster item or
 	// subscription request. Returns ChatStartedMsg.
-	StartChat(accountIdx int, address string) tea.Msg
+	StartChat(accountIdx int, address string) Msg
 	// ResyncChat re-walks a chat's server archive for messages an earlier
-	// sync missed; slow, run as a tea.Cmd. Returns ChatResyncedMsg.
-	ResyncChat(accountIdx int, address string) tea.Msg
+	// sync missed; slow, run as a Cmd. Returns ChatResyncedMsg.
+	ResyncChat(accountIdx int, address string) Msg
 	// SetChatFlag turns a chat's ChatHidden, ChatPinned or ChatMuted on or
 	// off - all local and reversible.
 	SetChatFlag(accountJID, chatAddress string, flag ChatSetting, on bool) error
@@ -171,45 +169,45 @@ type Daemon interface {
 
 	// AddAccount connects and saves a new account - registering it on the
 	// server first (XEP-0077) when register is set.
-	AddAccount(jid, password, gpgKeyID string, register bool) tea.Msg
+	AddAccount(jid, password, gpgKeyID string, register bool) Msg
 	// RemoveAccount disconnects an account and drops it from config; its
 	// local history and keys are kept.
-	RemoveAccount(accountIdx int) tea.Msg
+	RemoveAccount(accountIdx int) Msg
 	// DeleteAccount deletes the account from its server, then removes it as
 	// RemoveAccount does (AccountRemovedMsg or AccountRemoveErrorMsg).
-	DeleteAccount(accountIdx int) tea.Msg
+	DeleteAccount(accountIdx int) Msg
 	// SetAccountStatus sets and saves an account's own presence:
 	// PresenceOffline disconnects it, anything else connects it if needed.
-	SetAccountStatus(accountIdx int, status Presence) tea.Msg
+	SetAccountStatus(accountIdx int, status Presence) Msg
 	// SetOwnAvatar publishes the account's avatar (XEP-0084);
 	// RemoveOwnAvatar removes it.
 	SetOwnAvatar(accountIdx int, path string) error
 	RemoveOwnAvatar(accountIdx int) error
 	// SyncOwnAvatar fetches the account's published avatar into the cache,
 	// as AvatarUpdatedMsg reports, should it differ from the cached one.
-	SyncOwnAvatar(accountIdx int) tea.Msg
+	SyncOwnAvatar(accountIdx int) Msg
 	// FetchOwnDeviceList and PurgeOwnDeviceList read and republish the
 	// account's own OMEMO device lists (v1 and v2).
-	FetchOwnDeviceList(accountIdx int) tea.Msg
+	FetchOwnDeviceList(accountIdx int) Msg
 	// PeerDevices lists jid's OMEMO devices with their trust
 	// (PeerDevicesMsg). SetDeviceTrust sets one's (DeviceTrustSetMsg);
 	// every TUI then hears DeviceTrustChangedMsg.
-	PeerDevices(accountIdx int, jid string) tea.Msg
-	SetDeviceTrust(accountIdx int, jid string, device OmemoDevice, trust DeviceTrust) tea.Msg
+	PeerDevices(accountIdx int, jid string) Msg
+	SetDeviceTrust(accountIdx int, jid string, device OmemoDevice, trust DeviceTrust) Msg
 	// PeerOpenPGPKeys lists the OpenPGP keys jid announces with their
 	// trust (PeerOpenPGPKeysMsg). SetOpenPGPKeyTrust sets one's
 	// (OpenPGPKeyTrustSetMsg); every TUI then hears DeviceTrustChangedMsg.
-	PeerOpenPGPKeys(accountIdx int, jid string) tea.Msg
-	SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, trust DeviceTrust) tea.Msg
+	PeerOpenPGPKeys(accountIdx int, jid string) Msg
+	SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, trust DeviceTrust) Msg
 	// ContactVCard fetches jid's vCard (VCardMsg). SaveVCard changes the
 	// account's own: changes set elements (FN, EMAIL, ...) by name, ""
 	// removing one (VCardSavedMsg).
-	ContactVCard(accountIdx int, jid string) tea.Msg
-	SaveVCard(accountIdx int, changes map[string]string) tea.Msg
+	ContactVCard(accountIdx int, jid string) Msg
+	SaveVCard(accountIdx int, changes map[string]string) Msg
 	// ResetOmemoSession replaces the OMEMO session with jid's device by a
 	// new one, for when it's broken (OmemoSessionResetMsg).
-	ResetOmemoSession(accountIdx int, jid string, device OmemoDevice) tea.Msg
-	PurgeOwnDeviceList(accountIdx int, keep []OmemoDevice) tea.Msg
+	ResetOmemoSession(accountIdx int, jid string, device OmemoDevice) Msg
+	PurgeOwnDeviceList(accountIdx int, keep []OmemoDevice) Msg
 	// ChangeAccountPassword changes the account's password on its server
 	// and where kage keeps it.
 	ChangeAccountPassword(accountIdx int, password string) error
@@ -218,7 +216,7 @@ type Daemon interface {
 	ChangeStoragePassword(newPassword string) error
 	// RotateStorageKey has new text stored under a new data key and the rest
 	// re-encrypted under it in the background (StorageKeyRotatedMsg).
-	RotateStorageKey() tea.Msg
+	RotateStorageKey() Msg
 
 	// ── UI state, saved for the next start ──────────────────────────────
 
@@ -233,9 +231,9 @@ type Daemon interface {
 	// CallAction does something to accountIdx's call. The result only says
 	// whether the daemon took it (CallActionResultMsg); the call's state
 	// transitions arrive as CallStateMsg/IncomingCallMsg events.
-	CallAction(accountIdx int, action CallAction) tea.Msg
+	CallAction(accountIdx int, action CallAction) Msg
 	// ListAudioDevices lists the microphones and speakers (AudioDevicesMsg).
-	ListAudioDevices() tea.Msg
+	ListAudioDevices() Msg
 }
 
 // StateChange is one piece of UI state the daemon saves for the next start.
@@ -288,8 +286,8 @@ func (VideoQuality) stateChange()       {}
 // saveStateCmd saves change off the UI goroutine - applying it can take a
 // while, like moving a call over to another audio device - reporting a
 // failure to save what as a notice.
-func saveStateCmd(d Daemon, change StateChange, what string) tea.Cmd {
-	return func() tea.Msg {
+func saveStateCmd(d Daemon, change StateChange, what string) Cmd {
+	return func() Msg {
 		if err := d.SaveState(change); err != nil {
 			return NoticeMsg{Text: "saving " + what + ": " + err.Error()}
 		}

@@ -1,6 +1,7 @@
 package modal
 
 import (
+	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,7 +18,7 @@ func TestToggleAndChoiceBothWays(t *testing.T) {
 	toggle := NewToggle("Members only", false)
 	choice := NewChoice("Addresses", "moderators", ChoiceOption{"moderators", "moderators"}, ChoiceOption{"anyone", "everyone"})
 	form := NewForm("", NewInput("Room", ""), toggle, choice)
-	s.Push(&Modal[*host]{Title: "Settings", Body: form, OnAct: func(_ *host, v any) tea.Cmd {
+	s.Push(&Modal[*host]{Title: "Settings", Body: form, OnAct: func(_ *host, v any) runtime.Cmd {
 		acted = append(acted, v.([]string))
 		return nil
 	}})

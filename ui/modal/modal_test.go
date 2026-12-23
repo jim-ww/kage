@@ -2,6 +2,7 @@ package modal
 
 import (
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -32,8 +33,8 @@ func open(s *Stack[*host], title string, body Component) {
 	s.Push(&Modal[*host]{
 		Title:    title,
 		Body:     body,
-		OnSubmit: func(h *host, v any) tea.Cmd { h.submitted = append(h.submitted, v); return nil },
-		OnCancel: func(h *host) tea.Cmd { h.canceled++; return nil },
+		OnSubmit: func(h *host, v any) runtime.Cmd { h.submitted = append(h.submitted, v); return nil },
+		OnCancel: func(h *host) runtime.Cmd { h.canceled++; return nil },
 	})
 }
 
@@ -258,7 +259,7 @@ func TestFormBothWaysAndBusy(t *testing.T) {
 	s, zm := newStack(80, 20)
 	var acted [][]string
 	form := NewForm("note", NewInput("", "jid"), NewPassword("password"))
-	s.Push(&Modal[*host]{Title: "Add", Body: form, OnAct: func(_ *host, v any) tea.Cmd {
+	s.Push(&Modal[*host]{Title: "Add", Body: form, OnAct: func(_ *host, v any) runtime.Cmd {
 		acted = append(acted, v.([]string))
 		return nil
 	}})

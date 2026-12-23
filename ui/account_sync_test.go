@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // An account another client added has to land in every client's list at the
@@ -32,11 +30,11 @@ func TestAccountAddedIsIdempotent(t *testing.T) {
 			added := AccountAddedMsg{Account: Account{Name: "bob@example.test"}}
 			appeared := AccountAppearedMsg{Index: 1, Account: Account{Name: "bob@example.test"}}
 
-			var msgs []tea.Msg
+			var msgs []Msg
 			if order == "result first" {
-				msgs = []tea.Msg{added, appeared}
+				msgs = []Msg{added, appeared}
 			} else {
-				msgs = []tea.Msg{appeared, added}
+				msgs = []Msg{appeared, added}
 			}
 			for _, msg := range msgs {
 				next, _ := m.Update(msg)

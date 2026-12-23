@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/crypto/aesgcm"
 )
 
@@ -131,7 +129,7 @@ type mediaPreviewFetchedMsg struct {
 // actionPreviewMessage fetches the selected message's images and videos
 // that aren't cached, for their previews: what auto-download does for a
 // new message, for one that arrived before it, or over its size limit.
-func (m *Model) actionPreviewMessage() tea.Cmd {
+func (m *Model) actionPreviewMessage() Cmd {
 	msgs := m.currentMessages()
 	chat, ok := m.currentChat()
 	if !ok || m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
@@ -141,12 +139,12 @@ func (m *Model) actionPreviewMessage() tea.Cmd {
 	if len(targets) == 0 {
 		return m.showNotification("nothing to preview")
 	}
-	cmds := make([]tea.Cmd, len(targets))
+	cmds := make([]Cmd, len(targets))
 	for i, target := range targets {
 		jid := chat.Address
-		cmds[i] = func() tea.Msg {
+		cmds[i] = func() Msg {
 			return mediaPreviewFetchedMsg{target: target, err: DownloadToCache(target, jid, previewMaxBytes)}
 		}
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }

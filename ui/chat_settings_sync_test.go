@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // recordingSettingsSender fails the test if a setting arriving from another
@@ -82,7 +81,7 @@ func TestChatSettingFromAnotherTUI(t *testing.T) {
 func TestAccountStatusAppliedOnce(t *testing.T) {
 	m := syncTestModel(&fakeSuccessSender{})
 	newChats := []list.Item{Chat{Name: "Dave", Address: "dave@x"}}
-	for _, msg := range []tea.Msg{
+	for _, msg := range []Msg{
 		AccountStatusChangedMsg{Index: 0, Status: PresenceAway, NewChats: newChats},
 		AccountStatusSetMsg{Index: 0, Status: PresenceAway},
 	} {

@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // TestRemovableDevicesExcludesLocalPerProtocol guards the core correctness
@@ -56,11 +54,11 @@ type fakeDeviceManager struct {
 	purged         [][]OmemoDevice
 }
 
-func (f *fakeDeviceManager) FetchOwnDeviceList(accountIdx int) tea.Msg {
+func (f *fakeDeviceManager) FetchOwnDeviceList(accountIdx int) Msg {
 	return OmemoDeviceListMsg{AccountIdx: accountIdx, Local: f.local, Devices: f.devices}
 }
 
-func (f *fakeDeviceManager) PurgeOwnDeviceList(accountIdx int, keep []OmemoDevice) tea.Msg {
+func (f *fakeDeviceManager) PurgeOwnDeviceList(accountIdx int, keep []OmemoDevice) Msg {
 	f.purged = append(f.purged, keep)
 	return OmemoDevicePurgedMsg{AccountIdx: accountIdx, Local: f.local, Devices: keep}
 }

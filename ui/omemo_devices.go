@@ -115,7 +115,7 @@ type deviceListBody struct {
 // devicePurge is what the device list acts with on y.
 type devicePurge struct{}
 
-func (b *deviceListBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
+func (b *deviceListBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if b.Busy() {
 		return nil, modal.Continue
 	}
@@ -229,7 +229,7 @@ func (b *deviceListBody) relist() {
 
 // openDeviceList opens the device list for the current account and kicks
 // off a fetch of its published OMEMO device lists.
-func (m *Model) openDeviceList() tea.Cmd {
+func (m *Model) openDeviceList() Cmd {
 	accountIdx := m.currentAccount
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
@@ -248,20 +248,20 @@ func (m *Model) openDeviceList() tea.Cmd {
 		ID:    deviceListModalID,
 		Title: "OMEMO devices",
 		Body:  body,
-		OnAct: func(m *Model, _ any) tea.Cmd {
+		OnAct: func(m *Model, _ any) Cmd {
 			marked := body.marked()
 			return m.confirm(fmt.Sprintf("Remove %d device(s) from account?", len(marked)),
 				"This republishes the affected protocol's device list without them.",
-				func(m *Model) tea.Cmd { return m.purgeDevices(body) })
+				func(m *Model) Cmd { return m.purgeDevices(body) })
 		},
 	})
 	manager := m.daemon
-	return tea.Batch(cmd, func() tea.Msg { return manager.FetchOwnDeviceList(accountIdx) })
+	return Batch(cmd, func() Msg { return manager.FetchOwnDeviceList(accountIdx) })
 }
 
 // purgeDevices republishes body's account's device lists without its
 // marked devices.
-func (m *Model) purgeDevices(body *deviceListBody) tea.Cmd {
+func (m *Model) purgeDevices(body *deviceListBody) Cmd {
 	var keep []OmemoDevice
 	for _, d := range body.devices {
 		if !body.selected[d] {
@@ -270,7 +270,7 @@ func (m *Model) purgeDevices(body *deviceListBody) tea.Cmd {
 	}
 	body.status, body.err = "removing…", ""
 	accountIdx, manager := body.accountIdx, m.daemon
-	return func() tea.Msg { return manager.PurgeOwnDeviceList(accountIdx, keep) }
+	return func() Msg { return manager.PurgeOwnDeviceList(accountIdx, keep) }
 }
 
 // deviceListResult applies a fetch's or purge's answer to the open device

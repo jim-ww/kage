@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -43,7 +41,7 @@ type profileBody struct {
 }
 
 // openProfile shows account idx's vCard (XEP-0054) to edit, once it's read.
-func (m *Model) openProfile(idx int) tea.Cmd {
+func (m *Model) openProfile(idx int) Cmd {
 	if idx < 0 || idx >= len(m.accounts) {
 		return nil
 	}
@@ -59,17 +57,17 @@ func (m *Model) openProfile(idx int) tea.Cmd {
 		ID:    profileModalID,
 		Title: m.accounts[idx].DisplayName() + " · Profile",
 		Body:  body,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			changes := body.changes(v.([]string))
 			if len(changes) == 0 {
 				m.modals.Remove(profileModalID)
 				return nil
 			}
 			body.SetBusy("saving…")
-			return func() tea.Msg { return daemon.SaveVCard(idx, changes) }
+			return func() Msg { return daemon.SaveVCard(idx, changes) }
 		},
 	})
-	return tea.Batch(open, func() tea.Msg { return daemon.ContactVCard(idx, address) })
+	return Batch(open, func() Msg { return daemon.ContactVCard(idx, address) })
 }
 
 // changes is what values change of the loaded vCard, by element.
@@ -118,7 +116,7 @@ func (m *Model) applyProfileVCard(msg VCardMsg) {
 
 // profileSaved closes the profile screen once its vCard is saved, or shows
 // why it isn't.
-func (m *Model) profileSaved(msg VCardSavedMsg) tea.Cmd {
+func (m *Model) profileSaved(msg VCardSavedMsg) Cmd {
 	body := m.profileOpen(msg.AccountIdx)
 	if body == nil {
 		if msg.Err != nil {

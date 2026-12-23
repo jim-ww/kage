@@ -1,8 +1,6 @@
 package ui
 
-import (
-	tea "charm.land/bubbletea/v2"
-)
+import ()
 
 // Pinning a chat holds it at the top of the chat list: pinned chats sort as
 // a block above every unpinned one, activity-sorted among themselves (see
@@ -17,7 +15,7 @@ import (
 // re-sorts the list. The persist call failing leaves the chat pinned for
 // this session rather than refusing the action, since the user has already
 // seen the row move — same trade as hideChat.
-func (m *Model) togglePinChat(accountIdx, chatIdx int) tea.Cmd {
+func (m *Model) togglePinChat(accountIdx, chatIdx int) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -32,7 +30,7 @@ func (m *Model) togglePinChat(accountIdx, chatIdx int) tea.Cmd {
 	chat.Pinned = !chat.Pinned
 	m.accounts[accountIdx].Chats[chatIdx] = chat
 
-	cmds := []tea.Cmd{m.sortChatsByActivity(accountIdx)}
+	cmds := []Cmd{m.sortChatsByActivity(accountIdx)}
 	if err := m.persistChatPinned(accountIdx, chat.Address, chat.Pinned); err != nil {
 		cmds = append(cmds, m.showNotification("pinning "+chat.Address+": "+err.Error()))
 	} else if chat.Pinned {
@@ -40,7 +38,7 @@ func (m *Model) togglePinChat(accountIdx, chatIdx int) tea.Cmd {
 	} else {
 		cmds = append(cmds, m.showNotification("unpinned "+chat.Address))
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
 func (m Model) persistChatPinned(accountIdx int, address string, pinned bool) error {
@@ -51,7 +49,7 @@ func (m Model) persistChatPinned(accountIdx int, address string, pinned bool) er
 // notifications. Like pinning, a failed persist leaves the flag flipped for
 // the session - but here that's only what the row shows: the daemon, which
 // does the notifying, didn't take it, so the notice says so.
-func (m *Model) toggleMuteChat(accountIdx, chatIdx int) tea.Cmd {
+func (m *Model) toggleMuteChat(accountIdx, chatIdx int) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -65,22 +63,22 @@ func (m *Model) toggleMuteChat(accountIdx, chatIdx int) tea.Cmd {
 	}
 	chat.Muted = !chat.Muted
 	m.accounts[accountIdx].Chats[chatIdx] = chat
-	var cmd tea.Cmd
+	var cmd Cmd
 	if accountIdx == m.currentAccount {
 		cmd = m.chats.SetItem(chatIdx, chat)
 	}
 	if err := m.daemon.SetChatFlag(m.accounts[accountIdx].Name, chat.Address, ChatMuted, chat.Muted); err != nil {
-		return tea.Batch(cmd, m.showNotification("muting "+chat.Address+": "+err.Error()))
+		return Batch(cmd, m.showNotification("muting "+chat.Address+": "+err.Error()))
 	}
 	if chat.Muted {
-		return tea.Batch(cmd, m.showNotification("muted notifications from "+chat.Address))
+		return Batch(cmd, m.showNotification("muted notifications from "+chat.Address))
 	}
-	return tea.Batch(cmd, m.showNotification("unmuted "+chat.Address))
+	return Batch(cmd, m.showNotification("unmuted "+chat.Address))
 }
 
 // actionToggleMuteChat mutes or unmutes the selected chat's notifications
 // (the chat menu's "Mute notifications").
-func (m *Model) actionToggleMuteChat() tea.Cmd {
+func (m *Model) actionToggleMuteChat() Cmd {
 	chatIdx := m.currentChatIndex()
 	if chatIdx < 0 {
 		return m.showNotification("no chat selected")
@@ -90,7 +88,7 @@ func (m *Model) actionToggleMuteChat() tea.Cmd {
 
 // actionTogglePinChat pins or unpins the selected chat (viewChats' PinChat
 // keybind / a chat-item context menu's "Pin chat").
-func (m *Model) actionTogglePinChat() tea.Cmd {
+func (m *Model) actionTogglePinChat() Cmd {
 	chatIdx := m.currentChatIndex()
 	if chatIdx < 0 {
 		return m.showNotification("no chat selected")
@@ -100,22 +98,22 @@ func (m *Model) actionTogglePinChat() tea.Cmd {
 
 // actionToggleBlockChat blocks the selected chat's contact on the server,
 // once confirmed, or unblocks them.
-func (m *Model) actionToggleBlockChat() tea.Cmd {
+func (m *Model) actionToggleBlockChat() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || chat.Address == "" {
 		return m.showNotification("no chat selected")
 	}
 	d, accountIdx, address := m.daemon, m.currentAccount, chat.Address
-	set := func(blocked bool) tea.Cmd {
-		return func() tea.Msg { return d.SetBlocked(accountIdx, address, blocked) }
+	set := func(blocked bool) Cmd {
+		return func() Msg { return d.SetBlocked(accountIdx, address, blocked) }
 	}
 	if chat.Blocked || chat.BlockedLocally {
 		return set(false)
 	}
 	if chat.BlockedDomain {
 		domain := chatDomain(address)
-		return func() tea.Msg { return d.SetBlocked(accountIdx, domain, false) }
+		return func() Msg { return d.SetBlocked(accountIdx, domain, false) }
 	}
 	return m.confirm("Block "+address+"?", "Nothing from them reaches any of your devices, and they see you offline.",
-		func(*Model) tea.Cmd { return set(true) })
+		func(*Model) Cmd { return set(true) })
 }

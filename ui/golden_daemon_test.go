@@ -2,8 +2,6 @@ package ui
 
 import (
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // goldenDaemon answers the calls screens load their content with, with
@@ -17,22 +15,22 @@ var goldenDevices = []OmemoDevice{
 	{Protocol: "v1", ID: 4004, Fingerprint: "05deadbe efdeadbe efdeadbe efdeadbe efdeadbe efdeadbe efdeadbe efdeadbe", Trust: DeviceBlocked},
 }
 
-func (goldenDaemon) FetchOwnDeviceList(idx int) tea.Msg {
+func (goldenDaemon) FetchOwnDeviceList(idx int) Msg {
 	return OmemoDeviceListMsg{AccountIdx: idx, Local: goldenDevices[:1], Devices: goldenDevices}
 }
 
-func (goldenDaemon) PeerDevices(idx int, jid string) tea.Msg {
+func (goldenDaemon) PeerDevices(idx int, jid string) Msg {
 	return PeerDevicesMsg{AccountIdx: idx, JID: jid, Devices: goldenDevices[1:]}
 }
 
-func (goldenDaemon) PeerOpenPGPKeys(idx int, jid string) tea.Msg {
+func (goldenDaemon) PeerOpenPGPKeys(idx int, jid string) Msg {
 	return PeerOpenPGPKeysMsg{AccountIdx: idx, JID: jid, Keys: []OpenPGPKey{
 		{Fingerprint: "0123456789ABCDEF0123456789ABCDEF01234567", Announced: true, Trust: DeviceTrusted},
 		{Fingerprint: "FEDCBA9876543210FEDCBA9876543210FEDCBA98", Announced: false, Trust: DeviceUndecided},
 	}}
 }
 
-func (goldenDaemon) ContactVCard(idx int, jid string) tea.Msg {
+func (goldenDaemon) ContactVCard(idx int, jid string) Msg {
 	return VCardMsg{AccountIdx: idx, JID: jid, Card: VCard{
 		FullName: "Bob Builder", Nickname: "bob", Emails: []string{"bob@example.org"},
 		URLs: []string{"https://bob.example.org"}, Organization: "Builders Ltd", TimeZone: "Europe/Kyiv",
@@ -40,8 +38,8 @@ func (goldenDaemon) ContactVCard(idx int, jid string) tea.Msg {
 	}}
 }
 
-func (goldenDaemon) ChatFiles(idx int, to string) tea.Cmd {
-	return func() tea.Msg {
+func (goldenDaemon) ChatFiles(idx int, to string) Cmd {
+	return func() Msg {
 		return ChatFilesMsg{AccountIdx: idx, From: to, Messages: []Message{
 			{ID: "f1", StoreID: 21, Author: "Bob", SentAt: ts(10, 9, 0), Attachments: []string{"https://upload.example.test/abc/holiday.jpg"}},
 			{ID: "f2", StoreID: 22, Author: "alice@example.test", IsMe: true, SentAt: ts(12, 14, 30), Attachments: []string{"https://upload.example.test/def/report-final-v2.pdf"}},
@@ -50,8 +48,8 @@ func (goldenDaemon) ChatFiles(idx int, to string) tea.Cmd {
 	}
 }
 
-func (goldenDaemon) SearchHistory(idx int, to, query string) tea.Cmd {
-	return func() tea.Msg {
+func (goldenDaemon) SearchHistory(idx int, to, query string) Cmd {
+	return func() Msg {
 		msgs := bobMessages()
 		return HistorySearchResultMsg{AccountIdx: idx, From: to, Query: query, Messages: msgs, Matches: []int{2, 4}}
 	}
@@ -61,7 +59,7 @@ func (goldenDaemon) MessageDays(int, string) ([]time.Time, error) {
 	return []time.Time{ts(2, 0, 0), ts(12, 0, 0), ts(13, 0, 0), ts(14, 0, 0)}, nil
 }
 
-func (goldenDaemon) ListAudioDevices() tea.Msg {
+func (goldenDaemon) ListAudioDevices() Msg {
 	return AudioDevicesMsg{
 		Inputs:  []AudioDevice{{Name: "Built-in Microphone", Default: true}, {Name: "USB Headset Mic"}},
 		Outputs: []AudioDevice{{Name: "Speakers", Default: true}, {Name: "USB Headset"}},
@@ -69,7 +67,7 @@ func (goldenDaemon) ListAudioDevices() tea.Msg {
 	}
 }
 
-func (goldenDaemon) RoomAffiliations(idx int, room string) tea.Msg {
+func (goldenDaemon) RoomAffiliations(idx int, room string) Msg {
 	return RoomAffiliationsMsg{AccountIdx: idx, Room: room, Affiliates: []RoomAffiliate{
 		{Address: "alice@example.test", Affiliation: "owner", Nick: "alice"},
 		{Address: "dave@example.test", Affiliation: "admin", Nick: "dave"},
@@ -78,7 +76,7 @@ func (goldenDaemon) RoomAffiliations(idx int, room string) tea.Msg {
 	}}
 }
 
-func (goldenDaemon) RoomSettings(idx int, room string) tea.Msg {
+func (goldenDaemon) RoomSettings(idx int, room string) Msg {
 	return RoomSettingsMsg{AccountIdx: idx, Room: room, Settings: []RoomSetting{
 		{Var: "muc#roomconfig_roomname", Kind: "text", Label: "Name", Value: "dev"},
 		{Var: "muc#roomconfig_roomdesc", Kind: "text", Label: "Description", Value: "kage development"},
@@ -88,7 +86,7 @@ func (goldenDaemon) RoomSettings(idx int, room string) tea.Msg {
 	}}
 }
 
-func (goldenDaemon) RoomRegistration(idx int, room string) tea.Msg {
+func (goldenDaemon) RoomRegistration(idx int, room string) Msg {
 	return RoomRegistrationMsg{AccountIdx: idx, Room: room, Registration: RoomRegistration{
 		Instructions: "Pick the nick you'll be known by here.",
 		Settings: []RoomSetting{

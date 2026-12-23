@@ -13,8 +13,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // Media previews: a message's image or video attachment drawn under its
@@ -145,7 +143,7 @@ func lookupMediaThumb(path string) (mediaThumb, bool) {
 
 // takeMediaThumbRequests drains what renders found missing, as one decode
 // or link fetch command each.
-func takeMediaThumbRequests() tea.Cmd {
+func takeMediaThumbRequests() Cmd {
 	mediaThumbMu.Lock()
 	queue := mediaThumbQueue
 	mediaThumbQueue = nil
@@ -157,7 +155,7 @@ func takeMediaThumbRequests() tea.Cmd {
 	if len(cmds) == 0 {
 		return nil
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
 // mediaThumbMsg is a finished decode, applied by applyMediaThumb.
@@ -170,8 +168,8 @@ type mediaThumbMsg struct {
 // asks for all of them at once.
 var mediaDecodeSlots = make(chan struct{}, 2)
 
-func decodeMediaThumbCmd(path string) tea.Cmd {
-	return func() tea.Msg {
+func decodeMediaThumbCmd(path string) Cmd {
+	return func() Msg {
 		mediaDecodeSlots <- struct{}{}
 		defer func() { <-mediaDecodeSlots }()
 		var thumb mediaThumb

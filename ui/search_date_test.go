@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -68,14 +66,14 @@ func TestSearchDateTabJumpsToStartOfDay(t *testing.T) {
 
 // windowMsg runs cmd - a batch, possibly - and returns the HistoryWindowMsg
 // among what it produces.
-func windowMsg(t *testing.T, cmd tea.Cmd) HistoryWindowMsg {
+func windowMsg(t *testing.T, cmd Cmd) HistoryWindowMsg {
 	t.Helper()
-	var find func(tea.Msg) (HistoryWindowMsg, bool)
-	find = func(msg tea.Msg) (HistoryWindowMsg, bool) {
+	var find func(Msg) (HistoryWindowMsg, bool)
+	find = func(msg Msg) (HistoryWindowMsg, bool) {
 		switch msg := msg.(type) {
 		case HistoryWindowMsg:
 			return msg, true
-		case tea.BatchMsg:
+		case BatchMsg:
 			for _, c := range msg {
 				if c != nil && !isTimerCmd(c) {
 					if w, ok := find(c()); ok {

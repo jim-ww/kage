@@ -3,8 +3,6 @@ package ui
 import (
 	"fmt"
 	"path/filepath"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // pendingAttachment is one file staged (via the file picker) to go out with
@@ -90,7 +88,7 @@ func failedAttachmentPlaceholder(msg ComposedSendResultMsg) (Message, bool) {
 // result to the target chat, updating selection/viewport if it's the one
 // currently open — same treatment the Queued branch's placeholder gets.
 // false (nil Cmd) if there's no failure info or chat to attach it to.
-func (m *Model) showFailedAttachmentPlaceholder(msg ComposedSendResultMsg) (tea.Cmd, bool) {
+func (m *Model) showFailedAttachmentPlaceholder(msg ComposedSendResultMsg) (Cmd, bool) {
 	placeholder, ok := failedAttachmentPlaceholder(msg)
 	if !ok {
 		return nil, false
@@ -127,7 +125,7 @@ func (m *Model) showFailedAttachmentPlaceholder(msg ComposedSendResultMsg) (tea.
 // network. reply carries the same reply metadata the text-only send path
 // resolves inline, since by the time the async upload finishes the message
 // being replied to might have scrolled out of m.currentMessages().
-func (m *Model) startAttachedSend(to string, reply SendOptions) tea.Cmd {
+func (m *Model) startAttachedSend(to string, reply SendOptions) Cmd {
 	paths := make([]string, len(m.pendingAttachments))
 	for i, a := range m.pendingAttachments {
 		paths[i] = a.path
@@ -140,7 +138,7 @@ func (m *Model) startAttachedSend(to string, reply SendOptions) tea.Cmd {
 // PendingAttachmentPaths, and localID is its existing Message.LocalID, so
 // the first outcome updates that placeholder in place (ComposedSendResultMsg
 // .RetryOfLocalID) instead of appending a new message.
-func (m *Model) retryAttachedSend(to string, reply SendOptions, paths []string, localID string) tea.Cmd {
+func (m *Model) retryAttachedSend(to string, reply SendOptions, paths []string, localID string) Cmd {
 	return m.sendAttachments(to, reply, paths, localID)
 }
 
@@ -156,7 +154,7 @@ func (m *Model) retryAttachedSend(to string, reply SendOptions, paths []string, 
 // for a retry (retryAttachedSend) it's the LocalID of the existing Failed
 // placeholder the first path's outcome should update in place rather than
 // append.
-func (m *Model) sendAttachments(to string, reply SendOptions, paths []string, retryLocalID string) tea.Cmd {
+func (m *Model) sendAttachments(to string, reply SendOptions, paths []string, retryLocalID string) Cmd {
 	accountIdx := m.currentAccount
 	fileSender := m.daemon
 	sender := m.daemon
@@ -164,7 +162,7 @@ func (m *Model) sendAttachments(to string, reply SendOptions, paths []string, re
 	// outbox) first.
 	ready := m.sends.chat(accountIdx, to).after()
 
-	return func() tea.Msg {
+	return func() Msg {
 		<-ready
 		result := ComposedSendResultMsg{AccountIdx: accountIdx, To: to, ReplyToID: reply.ReplyToID, QuotedAuthor: reply.QuotedAuthor, QuotedPreview: reply.QuotedBody, Paths: paths, RetryOfLocalID: retryLocalID}
 		for i, path := range paths {

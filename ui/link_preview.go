@@ -17,7 +17,6 @@ import (
 	"syscall"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/net/html"
 )
@@ -68,12 +67,12 @@ func lookupLinkPreview(link string) (linkPagePreview, bool) {
 	return linkPagePreview{}, false
 }
 
-func takeLinkPreviewRequests() []tea.Cmd {
+func takeLinkPreviewRequests() []Cmd {
 	linkPreviewMu.Lock()
 	queue := linkPreviewQueue
 	linkPreviewQueue = nil
 	linkPreviewMu.Unlock()
-	cmds := make([]tea.Cmd, len(queue))
+	cmds := make([]Cmd, len(queue))
 	for i, link := range queue {
 		cmds[i] = fetchLinkPreviewCmd(link)
 	}
@@ -154,8 +153,8 @@ var linkPreviewClient = &http.Client{
 	},
 }
 
-func fetchLinkPreviewCmd(link string) tea.Cmd {
-	return func() tea.Msg {
+func fetchLinkPreviewCmd(link string) Cmd {
+	return func() Msg {
 		linkPreviewSlots <- struct{}{}
 		defer func() { <-linkPreviewSlots }()
 		p, err := fetchLinkPreview(link)

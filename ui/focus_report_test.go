@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // recordingFocusReporter captures every focus state the UI pushes to the
@@ -48,17 +47,17 @@ func newFocusTestModel(t *testing.T) (Model, *recordingFocusReporter) {
 	return m, reporter
 }
 
-// drainCmds runs cmd and every sub-command of a tea.BatchMsg it produces,
+// drainCmds runs cmd and every sub-command of a BatchMsg it produces,
 // which is what the real Program loop does and what makes the deferred
 // SetFocusState closure actually fire - Update only returns commands, it
 // never runs them. The idle timer is skipped: invoking it would block on
 // notifyIdleTimeout's real 10-minute tick (see isTimerCmd).
-func drainCmds(cmd tea.Cmd) {
+func drainCmds(cmd Cmd) {
 	if cmd == nil || isTimerCmd(cmd) {
 		return
 	}
 	msg := cmd()
-	if batch, ok := msg.(tea.BatchMsg); ok {
+	if batch, ok := msg.(BatchMsg); ok {
 		for _, c := range batch {
 			drainCmds(c)
 		}

@@ -3,6 +3,7 @@ package modal
 import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/jim-ww/kage/ui/runtime"
 
 	"github.com/jim-ww/kage/ui/datepicker"
 	"github.com/jim-ww/kage/ui/zone"
@@ -21,7 +22,7 @@ type Date struct {
 // NewDate is a calendar on picker's cursor day.
 func NewDate(picker datepicker.Model) *Date { return &Date{Picker: picker} }
 
-func (d *Date) Update(msg tea.Msg) (tea.Cmd, Outcome) {
+func (d *Date) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 	d.Picker, _ = d.Picker.Update(msg)
 	if day, ok := d.Picker.Picked(); ok {
 		return nil, Submit(day)

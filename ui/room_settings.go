@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -35,21 +33,21 @@ var curatedRoomSettings = []struct {
 const passwordProtectedVar = "muc#roomconfig_passwordprotectedroom"
 
 // actionRoomSettings reads the selected room's settings, to change them.
-func (m *Model) actionRoomSettings() tea.Cmd {
+func (m *Model) actionRoomSettings() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || !chat.Room {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon
-	return tea.Batch(
+	return Batch(
 		m.showNotification("reading the room's settings…"),
-		func() tea.Msg { return daemon.RoomSettings(accountIdx, chat.Address) },
+		func() Msg { return daemon.RoomSettings(accountIdx, chat.Address) },
 	)
 }
 
 // openRoomSettings opens the settings screen of room with settings, as
 // the room sent them.
-func (m *Model) openRoomSettings(accountIdx int, room string, settings []RoomSetting) tea.Cmd {
+func (m *Model) openRoomSettings(accountIdx int, room string, settings []RoomSetting) Cmd {
 	byVar := make(map[string]RoomSetting, len(settings))
 	for _, s := range settings {
 		byVar[s.Var] = s
@@ -97,7 +95,7 @@ func (m *Model) openRoomSettings(accountIdx int, room string, settings []RoomSet
 		ID:    roomSettingsModalID,
 		Title: name + " · Settings",
 		Body:  form,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			if i := missingRoomSetting(shown, v.([]string)); i >= 0 {
 				form.SetError(labels[shown[i].Var] + " can't be empty")
 				return nil
@@ -111,7 +109,7 @@ func (m *Model) openRoomSettings(accountIdx int, room string, settings []RoomSet
 				return nil
 			}
 			form.SetBusy("saving…")
-			return func() tea.Msg { return daemon.SaveRoomSettings(accountIdx, room, changed) }
+			return func() Msg { return daemon.SaveRoomSettings(accountIdx, room, changed) }
 		},
 	})
 }

@@ -9,6 +9,7 @@ package datepicker
 
 import (
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -156,11 +157,11 @@ func (m Model) Cursor() time.Time { return m.cursor }
 func (m *Model) SetCursor(day time.Time) { m.cursor = m.clamp(startOfDay(day)) }
 
 // Init implements tea.Model.
-func (m Model) Init() tea.Cmd { return nil }
+func (m Model) Init() runtime.Cmd { return nil }
 
 // Update handles keys and, with Zone set, mouse messages. A pick (enter, or
 // a click on a day) returns a command producing a PickedMsg.
-func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
+func (m Model) Update(msg runtime.Msg) (Model, runtime.Cmd) {
 	m.picked = false
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
@@ -224,12 +225,12 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) pick(day time.Time) tea.Cmd {
+func (m Model) pick(day time.Time) runtime.Cmd {
 	if !m.enabled(day) {
 		return nil
 	}
 	id := m.ID
-	return func() tea.Msg { return PickedMsg{ID: id, Date: day} }
+	return func() runtime.Msg { return PickedMsg{ID: id, Date: day} }
 }
 
 // dayAt is the enabled day of the shown month under the pointer, if any.

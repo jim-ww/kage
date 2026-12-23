@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // anchorLoader records the anchor of every window load asked for.
@@ -14,9 +13,9 @@ type anchorLoader struct {
 	anchors []*HistoryAnchor
 }
 
-func (l *anchorLoader) LoadHistoryWindow(_ int, _ string, a *HistoryAnchor) tea.Cmd {
+func (l *anchorLoader) LoadHistoryWindow(_ int, _ string, a *HistoryAnchor) Cmd {
 	l.anchors = append(l.anchors, a)
-	return func() tea.Msg { return nil }
+	return func() Msg { return nil }
 }
 
 // An unstored message at an edge of the loaded window - our own, sent and

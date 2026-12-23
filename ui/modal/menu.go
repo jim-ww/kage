@@ -2,6 +2,7 @@ package modal
 
 import (
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 
@@ -137,7 +138,7 @@ func (m *Menu) pick(i int) Outcome {
 	return Submit(i)
 }
 
-func (m *Menu) Update(msg tea.Msg) (tea.Cmd, Outcome) {
+func (m *Menu) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 	if len(m.Items) == 0 {
 		return nil, Continue
 	}

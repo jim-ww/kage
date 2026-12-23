@@ -3,8 +3,6 @@ package ui
 import (
 	"errors"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // TestNilFetchDoesNotStallPagingForever is the regression for "rarely,
@@ -39,14 +37,14 @@ func TestNilFetchDoesNotStallPagingForever(t *testing.T) {
 }
 
 // nilCmdLoader models the daemon-side loader refusing a fetch outright -
-// adapter.LoadHistoryWindow returns a nil tea.Cmd for an account that
+// adapter.LoadHistoryWindow returns a nil Cmd for an account that
 // hasn't finished connecting yet.
 type nilCmdLoader struct {
 	stubDaemon
 	calls int
 }
 
-func (l *nilCmdLoader) LoadHistoryWindow(int, string, *HistoryAnchor) tea.Cmd {
+func (l *nilCmdLoader) LoadHistoryWindow(int, string, *HistoryAnchor) Cmd {
 	l.calls++
 	return nil
 }
@@ -59,10 +57,10 @@ type replayLoader struct {
 	calls int
 }
 
-func (l *replayLoader) LoadHistoryWindow(int, string, *HistoryAnchor) tea.Cmd {
+func (l *replayLoader) LoadHistoryWindow(int, string, *HistoryAnchor) Cmd {
 	l.calls++
 	reply := l.reply
-	return func() tea.Msg { return reply }
+	return func() Msg { return reply }
 }
 
 // TestFailedFetchKeepsLoadedHistory is the other half of the same symptom.

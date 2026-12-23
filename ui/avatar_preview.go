@@ -83,7 +83,7 @@ type avatarPreviewBody struct {
 	cols, rows int // the space it's shown in
 }
 
-func (b *avatarPreviewBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
+func (b *avatarPreviewBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if k, ok := msg.(tea.KeyPressMsg); ok && b.img != nil &&
 		(matchesKey(k, b.keys.ConfirmYes) || matchesKey(k, b.keys.SelectSend)) {
 		return nil, modal.Submit(b.path)
@@ -139,21 +139,21 @@ type avatarPreviewLoadedMsg struct {
 }
 
 // startAvatarPreview stages a picked file for confirmation.
-func (m *Model) startAvatarPreview(accountIdx int, path string) tea.Cmd {
+func (m *Model) startAvatarPreview(accountIdx int, path string) Cmd {
 	body := &avatarPreviewBody{accountIdx: accountIdx, path: path, loading: true, keys: m.keys, styles: m.styles}
-	return tea.Batch(loadAvatarPreviewCmd(path), m.openModal(&modal.Modal[*Model]{
+	return Batch(loadAvatarPreviewCmd(path), m.openModal(&modal.Modal[*Model]{
 		ID:    avatarPreviewModalID,
 		Title: "Publish as avatar?",
 		Body:  body,
-		OnSubmit: func(m *Model, _ any) tea.Cmd {
+		OnSubmit: func(m *Model, _ any) Cmd {
 			m.modals.Remove(filePickerModalID)
 			return m.setOwnAvatarCmd(body.accountIdx, body.path)
 		},
 	}))
 }
 
-func loadAvatarPreviewCmd(path string) tea.Cmd {
-	return func() tea.Msg {
+func loadAvatarPreviewCmd(path string) Cmd {
+	return func() Msg {
 		out := avatarPreviewLoadedMsg{path: path}
 		info, err := os.Stat(path)
 		if err != nil {

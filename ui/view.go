@@ -578,7 +578,7 @@ func (m Model) infoLines() []modal.Line {
 const infoModalID = "msg-info"
 
 // openHelp lists every keybinding by view, in as many columns as fit.
-func (m *Model) openHelp() tea.Cmd {
+func (m *Model) openHelp() Cmd {
 	var sections []modal.Section
 	for _, section := range m.keys.helpSections() {
 		var lines []string

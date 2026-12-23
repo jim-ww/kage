@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 var errTestSend = errors.New("simulated send failure")
@@ -323,8 +322,8 @@ type fakeHistorySearcher struct {
 	matches  []int
 }
 
-func (f *fakeHistorySearcher) SearchHistory(accountIdx int, to, query string) tea.Cmd {
-	return func() tea.Msg {
+func (f *fakeHistorySearcher) SearchHistory(accountIdx int, to, query string) Cmd {
+	return func() Msg {
 		return HistorySearchResultMsg{AccountIdx: accountIdx, From: to, Query: query, Messages: f.messages, Matches: f.matches}
 	}
 }
@@ -336,7 +335,7 @@ type searchAndLoad struct {
 	searcher *fakeHistorySearcher
 }
 
-func (s searchAndLoad) SearchHistory(accountIdx int, to, query string) tea.Cmd {
+func (s searchAndLoad) SearchHistory(accountIdx int, to, query string) Cmd {
 	return s.searcher.SearchHistory(accountIdx, to, query)
 }
 

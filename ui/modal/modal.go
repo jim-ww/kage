@@ -19,6 +19,7 @@ package modal
 
 import (
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 
@@ -33,7 +34,7 @@ import (
 // - keys, mouse, paste, and the program's other messages (a text input's
 // cursor blink) - and says through its Outcome whether it's done.
 type Component interface {
-	Update(msg tea.Msg) (tea.Cmd, Outcome)
+	Update(msg runtime.Msg) (runtime.Cmd, Outcome)
 	View() string
 }
 
@@ -51,7 +52,7 @@ type (
 	}
 	// Focuser takes focus when its modal (or its tab) is showing.
 	Focuser interface {
-		Focus() tea.Cmd
+		Focus() runtime.Cmd
 		Blur()
 	}
 	// Widther says how wide it would like to be; the frame is otherwise as
@@ -125,12 +126,12 @@ type Modal[H any] struct {
 	// rather than answered.
 	Fill bool
 	// OnSubmit gets the value the body submitted, after the modal closed.
-	OnSubmit func(h H, value any) tea.Cmd
+	OnSubmit func(h H, value any) runtime.Cmd
 	// OnCancel, if set, runs when the modal is closed without a value.
-	OnCancel func(h H) tea.Cmd
+	OnCancel func(h H) runtime.Cmd
 	// OnAct gets the values the body acts with (see Act); the modal stays
 	// open.
-	OnAct func(h H, value any) tea.Cmd
+	OnAct func(h H, value any) runtime.Cmd
 
 	scroll int // first body line shown, when the body is taller than the space
 	width  int // outer width, fixed when shown or resized - see sizeTop
@@ -199,7 +200,7 @@ func (s Stack[H]) Find(id string) *Modal[H] {
 
 // Remove closes the modal with id wherever it is in the stack, without
 // running its callbacks - when what it shows is gone.
-func (s *Stack[H]) Remove(id string) tea.Cmd {
+func (s *Stack[H]) Remove(id string) runtime.Cmd {
 	for i := len(s.modals) - 1; i >= 0; i-- {
 		if s.modals[i].ID != id {
 			continue
@@ -214,7 +215,7 @@ func (s *Stack[H]) Remove(id string) tea.Cmd {
 }
 
 // Push opens m on top of whatever is open.
-func (s *Stack[H]) Push(m *Modal[H]) tea.Cmd {
+func (s *Stack[H]) Push(m *Modal[H]) runtime.Cmd {
 	if top := s.Top(); top != nil {
 		if f, ok := top.Body.(Focuser); ok {
 			f.Blur()
@@ -233,7 +234,7 @@ func (s *Stack[H]) Push(m *Modal[H]) tea.Cmd {
 }
 
 // Close closes the top modal without running its callbacks.
-func (s *Stack[H]) Close() tea.Cmd {
+func (s *Stack[H]) Close() runtime.Cmd {
 	if len(s.modals) == 0 {
 		return nil
 	}
@@ -271,7 +272,7 @@ func (s *Stack[H]) styles() Styles {
 // Update routes msg to the top modal. Input - keys, mouse, paste - is
 // consumed (true): nothing under a modal sees it. Anything else also
 // reaches the program, which still has to handle its own messages.
-func (s *Stack[H]) Update(h H, msg tea.Msg) (tea.Cmd, bool) {
+func (s *Stack[H]) Update(h H, msg runtime.Msg) (runtime.Cmd, bool) {
 	top := s.Top()
 	if top == nil {
 		return nil, false
@@ -319,10 +320,10 @@ func (s *Stack[H]) Update(h H, msg tea.Msg) (tea.Cmd, bool) {
 		return s.body(h, top, msg), true
 	}
 	cmd, outcome := top.Body.Update(msg)
-	return tea.Batch(cmd, s.finish(h, outcome)), false
+	return runtime.Batch(cmd, s.finish(h, outcome)), false
 }
 
-func (s *Stack[H]) key(h H, top *Modal[H], msg tea.KeyPressMsg) tea.Cmd {
+func (s *Stack[H]) key(h H, top *Modal[H], msg tea.KeyPressMsg) runtime.Cmd {
 	switch {
 	case msg.String() == escKey.String():
 		return s.finish(h, Cancel())
@@ -336,7 +337,7 @@ func (s *Stack[H]) key(h H, top *Modal[H], msg tea.KeyPressMsg) tea.Cmd {
 	return s.body(h, top, msg)
 }
 
-func (s *Stack[H]) body(h H, top *Modal[H], msg tea.Msg) tea.Cmd {
+func (s *Stack[H]) body(h H, top *Modal[H], msg runtime.Msg) runtime.Cmd {
 	cmd, outcome := top.Body.Update(msg)
 	if c, ok := top.Body.(Cursorer); ok && s.overflows(top) {
 		line, height := c.CursorLine(), s.bodyHeight()
@@ -347,12 +348,12 @@ func (s *Stack[H]) body(h H, top *Modal[H], msg tea.Msg) tea.Cmd {
 			top.scroll = line - height + 1
 		}
 	}
-	return tea.Batch(cmd, s.finish(h, outcome))
+	return runtime.Batch(cmd, s.finish(h, outcome))
 }
 
 // finish closes the top modal on a submit or cancel and runs its callback
 // - after closing, so the callback can open another modal.
-func (s *Stack[H]) finish(h H, o Outcome) tea.Cmd {
+func (s *Stack[H]) finish(h H, o Outcome) runtime.Cmd {
 	top := s.Top()
 	switch o.kind {
 	case keepGoing:
@@ -366,9 +367,9 @@ func (s *Stack[H]) finish(h H, o Outcome) tea.Cmd {
 	focus := s.Close()
 	switch {
 	case o.kind == submitted && top.OnSubmit != nil:
-		return tea.Batch(focus, top.OnSubmit(h, o.value))
+		return runtime.Batch(focus, top.OnSubmit(h, o.value))
 	case o.kind == canceled && top.OnCancel != nil:
-		return tea.Batch(focus, top.OnCancel(h))
+		return runtime.Batch(focus, top.OnCancel(h))
 	}
 	return focus
 }

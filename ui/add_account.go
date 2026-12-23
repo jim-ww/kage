@@ -28,7 +28,7 @@ type addAccountBody struct {
 
 var ctrlR = tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl}
 
-func (b *addAccountBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
+func (b *addAccountBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == ctrlR.String() && !b.Busy() {
 		b.register = !b.register
 		b.SetError("")
@@ -54,7 +54,7 @@ func (b *addAccountBody) Hints() []modal.Hint {
 }
 
 // openAddAccount opens the add-account form, logging in by default.
-func (m *Model) openAddAccount() tea.Cmd {
+func (m *Model) openAddAccount() Cmd {
 	jid := m.newInput("", "user@server", "JID:      ", "")
 	password := m.newPasswordInput("Password: ")
 	password.Model.Placeholder = "(leave blank to use password_cmd/keyring)"
@@ -67,13 +67,13 @@ func (m *Model) openAddAccount() tea.Cmd {
 		ID:    addAccountModalID,
 		Title: "Add account",
 		Body:  body,
-		OnAct: func(m *Model, v any) tea.Cmd { return m.submitAddAccount(body, v.([]string)) },
+		OnAct: func(m *Model, v any) Cmd { return m.submitAddAccount(body, v.([]string)) },
 	})
 }
 
 // submitAddAccount checks the form's values and starts adding the account;
 // AccountAddedMsg or AccountAddErrorMsg says how it went.
-func (m *Model) submitAddAccount(body *addAccountBody, values []string) tea.Cmd {
+func (m *Model) submitAddAccount(body *addAccountBody, values []string) Cmd {
 	jid := strings.TrimSpace(values[0])
 	password, confirm, gpgKeyID := values[1], values[2], strings.TrimSpace(values[3])
 	switch {
@@ -93,7 +93,7 @@ func (m *Model) submitAddAccount(body *addAccountBody, values []string) tea.Cmd 
 		body.SetBusy("logging in…")
 	}
 	adder, register := m.daemon, body.register
-	return func() tea.Msg { return adder.AddAccount(jid, password, gpgKeyID, register) }
+	return func() Msg { return adder.AddAccount(jid, password, gpgKeyID, register) }
 }
 
 // OpenAddAccountForm switches to the accounts panel and opens the

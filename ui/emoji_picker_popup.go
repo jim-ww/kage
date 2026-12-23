@@ -16,7 +16,7 @@ type emojiPickerBody struct {
 	zone   *zone.Manager
 }
 
-func (b *emojiPickerBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
+func (b *emojiPickerBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		if picked, ok := b.picker.DidConfirm(msg); ok {
@@ -127,8 +127,8 @@ func (b *emojiPickerBody) cellUnderMouse(msg event.MouseMsg) (int, bool) {
 
 // confirmEmojiPick records a confirmed pick's usage and sends the reaction
 // to message idx.
-func (m *Model) confirmEmojiPick(idx int, picked []string) tea.Cmd {
-	var cmds []tea.Cmd
+func (m *Model) confirmEmojiPick(idx int, picked []string) Cmd {
+	var cmds []Cmd
 	if len(picked) > 0 {
 		if m.reactionEmojiUsage == nil {
 			m.reactionEmojiUsage = make(map[string]int, len(picked))
@@ -140,5 +140,5 @@ func (m *Model) confirmEmojiPick(idx int, picked []string) tea.Cmd {
 	}
 	cmds = append(cmds, m.sendReaction(idx, picked))
 	m.refreshViewport()
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }

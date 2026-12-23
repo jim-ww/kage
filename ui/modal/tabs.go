@@ -2,6 +2,7 @@ package modal
 
 import (
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 
@@ -65,7 +66,7 @@ func NewTabs(tabs ...Tab) *Tabs {
 func (t *Tabs) Active() int { return t.active }
 
 // Select shows tab i.
-func (t *Tabs) Select(i int) tea.Cmd {
+func (t *Tabs) Select(i int) runtime.Cmd {
 	if i < 0 || i >= len(t.Tabs) || i == t.active {
 		return nil
 	}
@@ -97,7 +98,7 @@ func (t *Tabs) titleAt(msg event.MouseMsg) int {
 	return -1
 }
 
-func (t *Tabs) Update(msg tea.Msg) (tea.Cmd, Outcome) {
+func (t *Tabs) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		if msg.String() == tabKey.String() {
@@ -181,7 +182,7 @@ func (t *Tabs) Bind(z *zone.Manager, id string) {
 	}
 }
 
-func (t *Tabs) Focus() tea.Cmd {
+func (t *Tabs) Focus() runtime.Cmd {
 	if f, ok := t.Tabs[t.active].Body.(Focuser); ok {
 		return f.Focus()
 	}

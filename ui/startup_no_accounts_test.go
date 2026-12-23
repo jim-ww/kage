@@ -4,8 +4,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // The TUI is built with no accounts at all and runs that way until the
@@ -55,7 +53,7 @@ func TestNoAccountsSurvivesEveryKey(t *testing.T) {
 // every attached client), addressed by account index into lists this model
 // doesn't have yet.
 func TestNoAccountsSurvivesDaemonEvents(t *testing.T) {
-	msgs := []tea.Msg{
+	msgs := []Msg{
 		IncomingMessageMsg{AccountIdx: 0, From: "bob@x", Message: Message{ID: "m1", Content: "hi"}},
 		ChatAddedMsg{AccountIdx: 0, Chat: Chat{Name: "bob", Address: "bob@x"}},
 		ChatRemovedMsg{AccountIdx: 0, Address: "bob@x"},

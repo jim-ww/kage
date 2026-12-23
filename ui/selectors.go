@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 func (m Model) currentChatIndex() int {
@@ -77,7 +75,7 @@ func (m Model) chatIndexByAddress(accountIdx int, address string) int {
 // maybeLoadHistoryWindow loads a window around edgeMsg, the loaded edge
 // reached, if storage has more that way and none is loading. Not for an
 // unstored message, which has no row to page from.
-func (m *Model) maybeLoadHistoryWindow(older bool, edgeMsg Message) tea.Cmd {
+func (m *Model) maybeLoadHistoryWindow(older bool, edgeMsg Message) Cmd {
 	chatIdx := m.currentChatIndex()
 	if chatIdx < 0 || m.currentAccount < 0 || m.currentAccount >= len(m.accounts) {
 		return nil
@@ -111,7 +109,7 @@ func (m *Model) maybeLoadHistoryWindow(older bool, edgeMsg Message) tea.Cmd {
 // maybeLoadOlderHistory loads older history, at the top of what's loaded.
 // Anchored on the oldest stored message: one not stored (yet) at the edge
 // has no row to page from, and would stop paging there for good.
-func (m *Model) maybeLoadOlderHistory() tea.Cmd {
+func (m *Model) maybeLoadOlderHistory() Cmd {
 	msgs := m.currentMessages()
 	for _, msg := range msgs {
 		if msg.StoreID != 0 {
@@ -123,7 +121,7 @@ func (m *Model) maybeLoadOlderHistory() tea.Cmd {
 
 // maybeLoadNewerHistory loads newer history, at the bottom of a
 // mid-history window, anchored on the newest stored message.
-func (m *Model) maybeLoadNewerHistory() tea.Cmd {
+func (m *Model) maybeLoadNewerHistory() Cmd {
 	msgs := m.currentMessages()
 	for i := len(msgs) - 1; i >= 0; i-- {
 		if msgs[i].StoreID != 0 {
@@ -134,7 +132,7 @@ func (m *Model) maybeLoadNewerHistory() tea.Cmd {
 }
 
 // setChatLastMessage sets a chat's preview and activity, re-sorting the list.
-func (m *Model) setChatLastMessage(accountIdx, chatIdx int, content string) tea.Cmd {
+func (m *Model) setChatLastMessage(accountIdx, chatIdx int, content string) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -166,7 +164,7 @@ func (m *Model) countUnloaded(accountIdx, chatIdx, before, after int) {
 // setChatUnread updates the chat list's unread count for the chat at
 // chatIdx and, if that chat's account is currently displayed, refreshes the
 // visible list item.
-func (m *Model) setChatUnread(accountIdx, chatIdx, count int) tea.Cmd {
+func (m *Model) setChatUnread(accountIdx, chatIdx, count int) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -205,7 +203,7 @@ func peerTypingKey(accountIdx int, from, nick string) string {
 // nick's in room from. A "composing" also (re)arms the expiry timer that
 // clears the indicator if no contradicting state ever arrives — see
 // peerTypingTimeout.
-func (m *Model) setPeerTyping(accountIdx int, from, nick string, typing bool) tea.Cmd {
+func (m *Model) setPeerTyping(accountIdx int, from, nick string, typing bool) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -241,14 +239,14 @@ func (m *Model) setPeerTyping(accountIdx int, from, nick string, typing bool) te
 	m.peerTypingGen[key]++
 	gen := m.peerTypingGen[key]
 
-	var cmd tea.Cmd
+	var cmd Cmd
 	if accountIdx == m.currentAccount {
 		cmd = m.chats.SetItem(chatIdx, chat)
 	}
 	if !typing {
 		return cmd
 	}
-	return tea.Batch(cmd, peerTypingTimer(accountIdx, from, nick, gen))
+	return Batch(cmd, peerTypingTimer(accountIdx, from, nick, gen))
 }
 
 // typingLabel is who in a room is typing, for the status bar; "" for
@@ -293,7 +291,7 @@ func (m Model) isChatOnScreen(accountIdx, chatIdx int) bool {
 
 // resetChatUnread clears a chat's unread count, here and in the daemon - even
 // when it's 0 here, which says nothing about the stored count.
-func (m *Model) resetChatUnread(accountIdx, chatIdx int) tea.Cmd {
+func (m *Model) resetChatUnread(accountIdx, chatIdx int) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -307,7 +305,7 @@ func (m *Model) resetChatUnread(accountIdx, chatIdx int) tea.Cmd {
 	cmd := m.setChatUnread(accountIdx, chatIdx, 0)
 	accountJID, address := m.accounts[accountIdx].Name, chat.Address
 	tracker := m.daemon
-	return tea.Batch(cmd, func() tea.Msg {
+	return Batch(cmd, func() Msg {
 		_ = tracker.ResetChatUnread(accountJID, address)
 		return nil
 	})
@@ -316,7 +314,7 @@ func (m *Model) resetChatUnread(accountIdx, chatIdx int) tea.Cmd {
 // setChatDraft updates the chat list's stored draft text for the chat at
 // chatIdx and, if that chat's account is currently displayed, refreshes the
 // visible list item. A no-op if the draft didn't actually change.
-func (m *Model) setChatDraft(accountIdx, chatIdx int, text string) tea.Cmd {
+func (m *Model) setChatDraft(accountIdx, chatIdx int, text string) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -335,7 +333,7 @@ func (m *Model) setChatDraft(accountIdx, chatIdx int, text string) tea.Cmd {
 // applyChatDraft takes a draft another TUI stored for chatIdx. The compose
 // box follows if it holds that chat's previous draft unchanged; text typed
 // here since is kept, to be saved over it.
-func (m *Model) applyChatDraft(accountIdx, chatIdx int, text string) tea.Cmd {
+func (m *Model) applyChatDraft(accountIdx, chatIdx int, text string) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -373,7 +371,7 @@ func (m *Model) applyChatDraft(accountIdx, chatIdx int, text string) tea.Cmd {
 // saveChatDraft updates chatIdx's draft in memory and persists it so it
 // survives a restart. Best-effort: a persistence
 // failure doesn't roll back the in-memory draft.
-func (m *Model) saveChatDraft(accountIdx, chatIdx int, text string) tea.Cmd {
+func (m *Model) saveChatDraft(accountIdx, chatIdx int, text string) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -386,7 +384,7 @@ func (m *Model) saveChatDraft(accountIdx, chatIdx int, text string) tea.Cmd {
 		return cmd
 	}
 	accountJID, address, saver := m.accounts[accountIdx].Name, chat.Address, m.daemon
-	return tea.Batch(cmd, func() tea.Msg {
+	return Batch(cmd, func() Msg {
 		_ = saver.SaveDraft(accountJID, address, text)
 		return nil
 	})
@@ -411,7 +409,7 @@ func (m Model) FlushDraft() {
 
 // swapComposeDraft saves the input's draft and loads the new chat's; a no-op
 // for the same chat.
-func (m *Model) swapComposeDraft(newAccountIdx, newChatIdx int) tea.Cmd {
+func (m *Model) swapComposeDraft(newAccountIdx, newChatIdx int) Cmd {
 	if newAccountIdx < 0 || newAccountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -423,7 +421,7 @@ func (m *Model) swapComposeDraft(newAccountIdx, newChatIdx int) tea.Cmd {
 		return nil
 	}
 
-	var cmd tea.Cmd
+	var cmd Cmd
 	if oldIdx := m.chatIndexByAddress(m.openChatAccountIdx, m.openChatAddress); oldIdx >= 0 {
 		cmd = m.saveChatDraft(m.openChatAccountIdx, oldIdx, m.composeValue())
 	}

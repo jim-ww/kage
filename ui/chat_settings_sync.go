@@ -3,8 +3,6 @@ package ui
 import (
 	"maps"
 	"strings"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // Several TUIs can be attached to one daemon at once (see the daemon's
@@ -14,7 +12,7 @@ import (
 
 // applyAccountStatus applies an account's new own status, and appends the
 // chats coming back online loaded, if any.
-func (m *Model) applyAccountStatus(msg AccountStatusChangedMsg) tea.Cmd {
+func (m *Model) applyAccountStatus(msg AccountStatusChangedMsg) Cmd {
 	m.accounts[msg.Index].Status = msg.Status
 	if len(msg.NewChats) == 0 {
 		return nil
@@ -38,7 +36,7 @@ func (m *Model) applyAccountStatus(msg AccountStatusChangedMsg) tea.Cmd {
 
 // applyChatSetting brings one chat's setting in line with msg, unless it
 // already is.
-func (m *Model) applyChatSetting(msg ChatSettingMsg) tea.Cmd {
+func (m *Model) applyChatSetting(msg ChatSettingMsg) Cmd {
 	accountIdx := -1
 	for i, a := range m.accounts {
 		if a.Name == msg.AccountJID {
@@ -125,7 +123,7 @@ func chatDomain(address string) string {
 
 // applyDomainBlocked marks every contact at domain as blocked with it, or
 // not.
-func (m *Model) applyDomainBlocked(accountIdx int, domain string, on bool) tea.Cmd {
+func (m *Model) applyDomainBlocked(accountIdx int, domain string, on bool) Cmd {
 	for key, h := range m.hiddenChats[accountIdx] {
 		if onDomain(h.chat, domain) {
 			h.chat.BlockedDomain = on

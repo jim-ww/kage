@@ -4,6 +4,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
 )
 
 var enterKey = tea.KeyPressMsg{Code: tea.KeyEnter}
@@ -26,11 +27,11 @@ func NewInput(value, placeholder string) *Input {
 	return &Input{Model: ti}
 }
 
-func (in *Input) Update(msg tea.Msg) (tea.Cmd, Outcome) {
+func (in *Input) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == enterKey.String() {
 		return nil, Submit(in.Model.Value())
 	}
-	var cmd tea.Cmd
+	var cmd runtime.Cmd
 	in.Model, cmd = in.Model.Update(event.ToTea(msg))
 	return cmd, Continue
 }
@@ -41,8 +42,8 @@ func (in *Input) View() string { return in.Model.View() }
 func (in *Input) Value() string { return in.Model.Value() }
 
 // UpdateField takes msg as a Form field: enter is the form's.
-func (in *Input) UpdateField(msg tea.Msg) tea.Cmd {
-	var cmd tea.Cmd
+func (in *Input) UpdateField(msg runtime.Msg) runtime.Cmd {
+	var cmd runtime.Cmd
 	in.Model, cmd = in.Model.Update(event.ToTea(msg))
 	return cmd
 }
@@ -55,7 +56,7 @@ func (in *Input) SetSize(width, _ int) {
 // would be a few columns wide.
 func (in *Input) PreferredWidth() int { return 48 }
 
-func (in *Input) Focus() tea.Cmd { return in.Model.Focus() }
+func (in *Input) Focus() runtime.Cmd { return in.Model.Focus() }
 
 func (in *Input) Blur() { in.Model.Blur() }
 

@@ -1,8 +1,6 @@
 package ui
 
 import (
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -12,7 +10,7 @@ const accountPasswordModalID = "account-password"
 
 // openAccountPassword opens the form changing the password the account at
 // idx logs in to its server with.
-func (m *Model) openAccountPassword(idx int) tea.Cmd {
+func (m *Model) openAccountPassword(idx int) Cmd {
 	if idx < 0 || idx >= len(m.accounts) {
 		return nil
 	}
@@ -23,7 +21,7 @@ func (m *Model) openAccountPassword(idx int) tea.Cmd {
 		ID:    accountPasswordModalID,
 		Title: m.accounts[idx].DisplayName() + " · Password",
 		Body:  form,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			values := v.([]string)
 			switch {
 			case values[0] == "":
@@ -36,7 +34,7 @@ func (m *Model) openAccountPassword(idx int) tea.Cmd {
 			form.SetError("")
 			form.SetBusy("changing the password…")
 			changer, password := m.daemon, values[0]
-			return func() tea.Msg {
+			return func() Msg {
 				return AccountPasswordChangedMsg{AccountIdx: idx, Err: changer.ChangeAccountPassword(idx, password)}
 			}
 		},

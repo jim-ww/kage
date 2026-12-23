@@ -3,8 +3,6 @@ package ui
 import (
 	"errors"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 type fakePasswordChanger struct {
@@ -83,7 +81,7 @@ type fakeAccountDeleter struct {
 	deleted []int
 }
 
-func (f *fakeAccountDeleter) DeleteAccount(idx int) tea.Msg {
+func (f *fakeAccountDeleter) DeleteAccount(idx int) Msg {
 	f.deleted = append(f.deleted, idx)
 	return AccountRemovedMsg{Index: idx}
 }

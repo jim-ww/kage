@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 )
 
@@ -17,7 +16,7 @@ type fakeCallController struct {
 	calls []string
 }
 
-func (f *fakeCallController) record(format string, args ...any) tea.Msg {
+func (f *fakeCallController) record(format string, args ...any) Msg {
 	f.calls = append(f.calls, fmt.Sprintf(format, args...))
 	return nil
 }
@@ -34,7 +33,7 @@ func (f *fakeCallController) SaveState(change StateChange) error {
 	return nil
 }
 
-func (f *fakeCallController) CallAction(_ int, action CallAction) tea.Msg {
+func (f *fakeCallController) CallAction(_ int, action CallAction) Msg {
 	switch a := action.(type) {
 	case CallStart:
 		if a.Video {

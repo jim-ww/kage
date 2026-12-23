@@ -8,20 +8,19 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
-// runCmd executes cmd and, if it produced a tea.BatchMsg, recursively
+// runCmd executes cmd and, if it produced a BatchMsg, recursively
 // executes every sub-command too — mirroring what the real Program loop
 // does, since Update() itself only returns commands without running them.
 // Needed here so Daemon side effects (which ride inline func()
-// tea.Msg closures batched alongside the list-item refresh) actually fire.
-func runCmd(cmd tea.Cmd) {
+// Msg closures batched alongside the list-item refresh) actually fire.
+func runCmd(cmd Cmd) {
 	if cmd == nil || isTimerCmd(cmd) {
 		return
 	}
 	msg := cmd()
-	if batch, ok := msg.(tea.BatchMsg); ok {
+	if batch, ok := msg.(BatchMsg); ok {
 		for _, c := range batch {
 			runCmd(c)
 		}
@@ -33,7 +32,7 @@ func runCmd(cmd tea.Cmd) {
 // message (see isActivityMsg in update.go), or a text input's cursor blink.
 // Running one would block for its real duration, up to notifyIdleTimeout's
 // 10 minutes.
-func isTimerCmd(cmd tea.Cmd) bool {
+func isTimerCmd(cmd Cmd) bool {
 	if cmd == nil {
 		return false
 	}
@@ -41,16 +40,16 @@ func isTimerCmd(cmd tea.Cmd) bool {
 	return strings.Contains(name, "bubbletea/v2.Tick.func1") || strings.Contains(name, "cursor.(*Model).Blink.func1")
 }
 
-// nonIdleCmd runs cmd, unwrapping any tea.BatchMsg, and returns the first
+// nonIdleCmd runs cmd, unwrapping any BatchMsg, and returns the first
 // resulting message that isn't the idle-activity timer — or nil if that
 // timer was the only thing batched. Sub-commands identified as the idle
 // timer are never invoked.
-func nonIdleCmd(cmd tea.Cmd) tea.Msg {
+func nonIdleCmd(cmd Cmd) Msg {
 	if cmd == nil || isTimerCmd(cmd) {
 		return nil
 	}
 	msg := cmd()
-	if batch, ok := msg.(tea.BatchMsg); ok {
+	if batch, ok := msg.(BatchMsg); ok {
 		for _, c := range batch {
 			if m := nonIdleCmd(c); m != nil {
 				return m

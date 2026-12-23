@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/uitest/grid"
 )
 
@@ -111,7 +109,7 @@ func twheel(down bool, zone string, n int) traceStep {
 	}}
 }
 
-func tsend(label string, msg tea.Msg) traceStep {
+func tsend(label string, msg Msg) traceStep {
 	return traceStep{"event " + label, func(d *driver) { d.send(msg) }}
 }
 

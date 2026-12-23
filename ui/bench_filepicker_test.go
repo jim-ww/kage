@@ -7,8 +7,6 @@ import (
 	"reflect"
 	"testing"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // newFilePickerBenchModel opens the attach-file picker over a directory of
@@ -47,16 +45,16 @@ func filePickerSweepPoints(b testing.TB, m *Model) []mousePoint {
 
 // drain runs cmd and feeds every message it yields back through Update+View,
 // the way the tea.Program would (tea.Sequence included).
-func drain(b *testing.B, m Model, cmd tea.Cmd) Model {
+func drain(b *testing.B, m Model, cmd Cmd) Model {
 	if cmd == nil {
 		return m
 	}
 	// Timers (the idle tick every Update schedules) would block for
 	// seconds; a cmd that doesn't return promptly isn't part of the
 	// cursor-move work, and waiting it out isn't counted.
-	done := make(chan tea.Msg, 1)
+	done := make(chan Msg, 1)
 	go func() { done <- cmd() }()
-	var msg tea.Msg
+	var msg Msg
 	b.StopTimer()
 	select {
 	case msg = <-done:
@@ -67,7 +65,7 @@ func drain(b *testing.B, m Model, cmd tea.Cmd) Model {
 	b.StartTimer()
 	switch msg := msg.(type) {
 	case nil:
-	case tea.BatchMsg:
+	case BatchMsg:
 		for _, c := range msg {
 			m = drain(b, m, c)
 		}
@@ -128,14 +126,14 @@ func BenchmarkFilePickerHoverSweep(b *testing.B) {
 }
 
 // sequenceCmds unwraps tea.Sequence's unexported message type.
-func sequenceCmds(msg tea.Msg) ([]tea.Cmd, bool) {
+func sequenceCmds(msg Msg) ([]Cmd, bool) {
 	v := reflect.ValueOf(msg)
-	if v.Kind() != reflect.Slice || v.Type().Elem() != reflect.TypeOf(tea.Cmd(nil)) {
+	if v.Kind() != reflect.Slice || v.Type().Elem() != reflect.TypeOf(Cmd(nil)) {
 		return nil, false
 	}
-	cmds := make([]tea.Cmd, v.Len())
+	cmds := make([]Cmd, v.Len())
 	for i := range cmds {
-		cmds[i] = v.Index(i).Interface().(tea.Cmd)
+		cmds[i] = v.Index(i).Interface().(Cmd)
 	}
 	return cmds, true
 }

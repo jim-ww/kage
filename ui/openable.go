@@ -19,8 +19,6 @@ import (
 	"strings"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/crypto/aesgcm"
 )
 
@@ -328,7 +326,7 @@ func renderAttachmentLine(target string, icons bool, jid string) string {
 
 // openItemMenu asks which of items (openableItems) to act on. The first
 // attachCount, attachments, show by name: an aesgcm:// URL holds the key.
-func (m *Model) openItemMenu(title string, items []string, attachCount int, act func(m *Model, target string, isAttachment bool) tea.Cmd) tea.Cmd {
+func (m *Model) openItemMenu(title string, items []string, attachCount int, act func(m *Model, target string, isAttachment bool) Cmd) Cmd {
 	menu := make([]contextMenuItem, len(items))
 	for i, target := range items {
 		isAttachment := i < attachCount
@@ -340,7 +338,7 @@ func (m *Model) openItemMenu(title string, items []string, attachCount int, act 
 		if i < 9 {
 			key = rune('1' + i)
 		}
-		menu[i] = contextMenuItem{label: previewText(label, previewLen), key: key, run: func(m *Model) tea.Cmd {
+		menu[i] = contextMenuItem{label: previewText(label, previewLen), key: key, run: func(m *Model) Cmd {
 			return act(m, target, isAttachment)
 		}}
 	}
@@ -368,8 +366,8 @@ var sizeFetchSlots = make(chan struct{}, 4)
 
 // fetchAttachmentSizeCmd HEAD-requests target's size, only on asking for a
 // message's info or a chat's files (see renderAttachmentLine).
-func fetchAttachmentSizeCmd(target string) tea.Cmd {
-	return func() tea.Msg {
+func fetchAttachmentSizeCmd(target string) Cmd {
+	return func() Msg {
 		sizeFetchSlots <- struct{}{}
 		defer func() { <-sizeFetchSlots }()
 		downloadURL := attachmentDownloadURL(target)
@@ -416,12 +414,12 @@ func opensViaDownload(target string, isAttachment bool) bool {
 // openWithXDGOpen opens target with xdg-open. A local path or a plain link
 // goes as is; an attachment is downloaded (and decrypted) first, so the
 // file's viewer opens it rather than the browser.
-func openWithXDGOpen(target string, isAttachment bool, jid string) tea.Cmd {
+func openWithXDGOpen(target string, isAttachment bool, jid string) Cmd {
 	if !opensViaDownload(target, isAttachment) {
-		return func() tea.Msg { return openResultMsg{target: target, err: xdgOpen(target)} }
+		return func() Msg { return openResultMsg{target: target, err: xdgOpen(target)} }
 	}
 
-	ch := make(chan tea.Msg, 8)
+	ch := make(chan Msg, 8)
 	go func() {
 		ch <- downloadAndOpen(target, jid, ch)
 	}()
@@ -430,8 +428,8 @@ func openWithXDGOpen(target string, isAttachment bool, jid string) tea.Cmd {
 
 // downloadAndOpen downloads an attachment into the cache, keyed by the whole
 // target (an aesgcm:// key too), and opens it, reporting progress on ch.
-func downloadAndOpen(target, jid string, ch chan tea.Msg) tea.Msg {
-	result := func(err error) tea.Msg { return openResultMsg{target: target, isAttachment: true, err: err} }
+func downloadAndOpen(target, jid string, ch chan Msg) Msg {
+	result := func(err error) Msg { return openResultMsg{target: target, isAttachment: true, err: err} }
 	dest, err := attachmentCachePath(target, jid)
 	if err != nil {
 		return result(err)
@@ -460,7 +458,7 @@ var downloadStallTimeout = time.Minute
 // latter decrypted (XEP-0454) - into a new file in dir, readable by the user
 // alone, reporting progress on ch as it goes. The file is whole, and
 // authenticated, once this returns; it's for the caller to move or remove.
-func fetchAttachmentFile(target, dir string, ch chan tea.Msg) (path string, err error) {
+func fetchAttachmentFile(target, dir string, ch chan Msg) (path string, err error) {
 	downloadURL := attachmentDownloadURL(target)
 	if downloadURL == "" {
 		return "", fmt.Errorf("not a downloadable URL: %s", target)
@@ -605,8 +603,8 @@ func uniqueDestPath(dir, base string) string {
 }
 
 // saveURLToDownloads downloads target, decrypted, into the downloads dir.
-func saveURLToDownloads(target, jid string) tea.Cmd {
-	ch := make(chan tea.Msg, 8)
+func saveURLToDownloads(target, jid string) Cmd {
+	ch := make(chan Msg, 8)
 	go func() {
 		ch <- downloadToDest(target, "", jid, ch)
 	}()
@@ -616,8 +614,8 @@ func saveURLToDownloads(target, jid string) tea.Cmd {
 // saveURLToPath downloads target to the explicit destination path dest
 // (from the "save as" prompt) instead of the default downloads directory,
 // overwriting any existing file there — the user chose that exact path.
-func saveURLToPath(target, dest, jid string) tea.Cmd {
-	ch := make(chan tea.Msg, 8)
+func saveURLToPath(target, dest, jid string) Cmd {
+	ch := make(chan Msg, 8)
 	go func() {
 		ch <- downloadToDest(target, dest, jid, ch)
 	}()
@@ -626,8 +624,8 @@ func saveURLToPath(target, dest, jid string) tea.Cmd {
 
 // downloadToDest downloads target to dest, or a new name in the downloads
 // dir for "", reporting progress on ch.
-func downloadToDest(target, dest, jid string, ch chan tea.Msg) tea.Msg {
-	result := func(err error) tea.Msg { return saveResultMsg{target: target, err: err} }
+func downloadToDest(target, dest, jid string, ch chan Msg) Msg {
+	result := func(err error) Msg { return saveResultMsg{target: target, err: err} }
 	downloadURL := attachmentDownloadURL(target)
 	if downloadURL == "" {
 		return result(fmt.Errorf("not a downloadable URL: %s", target))

@@ -3,24 +3,22 @@ package ui
 import (
 	"testing"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // collectMsgs runs cmd, flattening batches, and returns every message.
-func collectMsgs(cmd tea.Cmd) []tea.Msg {
+func collectMsgs(cmd Cmd) []Msg {
 	if cmd == nil || isTimerCmd(cmd) {
 		return nil
 	}
 	msg := cmd()
-	if batch, ok := msg.(tea.BatchMsg); ok {
-		var out []tea.Msg
+	if batch, ok := msg.(BatchMsg); ok {
+		var out []Msg
 		for _, c := range batch {
 			out = append(out, collectMsgs(c)...)
 		}
 		return out
 	}
-	return []tea.Msg{msg}
+	return []Msg{msg}
 }
 
 // TestSendWhileInOlderWindowLoadsTail: a message sent while an older window

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 
 	"github.com/jim-ww/kage/ui/zone"
 )
@@ -25,9 +24,9 @@ type spyHistoryLoader struct {
 // one (see ipcClient.LoadHistoryWindow), and returning nil would instead
 // model "the fetch never started", which callers deliberately treat
 // differently - see markHistoryWindowLoading.
-func (s *spyHistoryLoader) LoadHistoryWindow(accountIdx int, to string, anchor *HistoryAnchor) tea.Cmd {
+func (s *spyHistoryLoader) LoadHistoryWindow(accountIdx int, to string, anchor *HistoryAnchor) Cmd {
 	s.calls++
-	return func() tea.Msg { return nil }
+	return func() Msg { return nil }
 }
 
 // newScrollBoundaryTestModel builds a Model with n loaded messages in a

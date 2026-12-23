@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 func pasteTestModel(t *testing.T) Model {
@@ -46,9 +45,9 @@ func TestPasteDoesNotLeakBehindPopups(t *testing.T) {
 	for name, open := range map[string]func(*Model){
 		"help":         func(m *Model) { m.openHelp() },
 		"message info": func(m *Model) { m.actionInfoMessage() },
-		"confirm":      func(m *Model) { m.confirm("Quit kage?", "", func(*Model) tea.Cmd { return tea.Quit }) },
+		"confirm":      func(m *Model) { m.confirm("Quit kage?", "", func(*Model) Cmd { return Quit }) },
 		"context menu": func(m *Model) {
-			m.openContextMenu("x", []contextMenuItem{{label: "a", run: func(*Model) tea.Cmd { return nil }}})
+			m.openContextMenu("x", []contextMenuItem{{label: "a", run: func(*Model) Cmd { return nil }}})
 		},
 	} {
 		m := pasteTestModel(t)

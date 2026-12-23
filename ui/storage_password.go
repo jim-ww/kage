@@ -1,8 +1,6 @@
 package ui
 
 import (
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -16,7 +14,7 @@ const storagePasswordModalID = "storage-password"
 // a loud warning: unlike an account password, this key isn't recoverable
 // from anywhere else (not the server, not a peer) — losing it means losing
 // every locally-stored message/draft it protects.
-func (m *Model) openChangePasswordPopup() tea.Cmd {
+func (m *Model) openChangePasswordPopup() Cmd {
 	newPassword := m.newPasswordInput("New password:     ")
 	confirm := m.newPasswordInput("Confirm password: ")
 	form := m.newForm(m.styles.popupDanger.Render("Write this down. If you lose it, your local message history is unrecoverable.")+
@@ -25,7 +23,7 @@ func (m *Model) openChangePasswordPopup() tea.Cmd {
 		ID:    storagePasswordModalID,
 		Title: "Change storage password",
 		Body:  form,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			return m.submitChangePassword(form, v.([]string))
 		},
 	})
@@ -36,7 +34,7 @@ func (m *Model) openChangePasswordPopup() tea.Cmd {
 // pair (both fields blank) is a request to turn local storage encryption
 // *off* entirely, which is destructive enough (every message/draft gets
 // rewritten to disk in plain text) to ask about first.
-func (m *Model) submitChangePassword(form *modal.Form, values []string) tea.Cmd {
+func (m *Model) submitChangePassword(form *modal.Form, values []string) Cmd {
 	newPassword, confirm := values[0], values[1]
 	if newPassword != confirm {
 		form.SetError("passwords don't match")
@@ -46,7 +44,7 @@ func (m *Model) submitChangePassword(form *modal.Form, values []string) tea.Cmd 
 	if newPassword == "" {
 		return m.confirm("Disable local storage encryption?",
 			"Every stored message and draft will be rewritten to disk in plain text.",
-			func(m *Model) tea.Cmd { return m.startStoragePasswordChange("") })
+			func(m *Model) Cmd { return m.startStoragePasswordChange("") })
 	}
 	return m.startStoragePasswordChange(newPassword)
 }
@@ -54,7 +52,7 @@ func (m *Model) submitChangePassword(form *modal.Form, values []string) tea.Cmd 
 // startStoragePasswordChange asks the daemon to change the password (see
 // adapter.ChangeStoragePassword), asynchronously. newPassword may be "" to
 // turn local storage encryption off (see submitChangePassword).
-func (m *Model) startStoragePasswordChange(newPassword string) tea.Cmd {
+func (m *Model) startStoragePasswordChange(newPassword string) Cmd {
 	md := m.modals.Find(storagePasswordModalID)
 	if md == nil {
 		return nil
@@ -66,18 +64,18 @@ func (m *Model) startStoragePasswordChange(newPassword string) tea.Cmd {
 		form.SetBusy("saving the storage password…")
 	}
 	changer := m.daemon
-	return func() tea.Msg {
+	return func() Msg {
 		return StoragePasswordChangedMsg{Err: changer.ChangeStoragePassword(newPassword)}
 	}
 }
 
 // confirmRotateStorageKey asks, then has the daemon rotate the local storage
 // data key (adapter.RotateStorageKey); reached from the account menu.
-func (m *Model) confirmRotateStorageKey() tea.Cmd {
+func (m *Model) confirmRotateStorageKey() Cmd {
 	return m.confirm("Rotate the storage key?",
 		"New messages are encrypted under a new key, and stored ones are re-encrypted with it in the background. The storage password stays the same.",
-		func(m *Model) tea.Cmd {
+		func(m *Model) Cmd {
 			rotator := m.daemon
-			return func() tea.Msg { return rotator.RotateStorageKey() }
+			return func() Msg { return rotator.RotateStorageKey() }
 		})
 }

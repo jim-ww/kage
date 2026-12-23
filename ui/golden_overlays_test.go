@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // inBobMenu opens the chat menu on Bob from the list.
@@ -227,10 +225,10 @@ var overlayScenarios = []goldenScenario{
 			c.StartedAt = goldenNow.Add(-5 * time.Second)
 			c.Video, c.Sharing, c.DesktopAudio, c.DesktopAudioEnabled, c.DesktopAudioVolume = "screen", true, true, true, 70
 		}))
-		d.do(func(m *Model) tea.Cmd { return m.openDesktopVolume() })
+		d.do(func(m *Model) Cmd { return m.openDesktopVolume() })
 	}},
 	{name: "screen/xmpp-link-join", world: chatWorld, steps: func(d *driver) {
-		d.do(func(m *Model) tea.Cmd { return m.openXMPPLink("xmpp:lounge@conference.example.test?join") })
+		d.do(func(m *Model) Cmd { return m.openXMPPLink("xmpp:lounge@conference.example.test?join") })
 	}},
 
 	// ── Floating
@@ -319,7 +317,7 @@ var overlayScenarios = []goldenScenario{
 			d.t.Fatal(err)
 		}
 		f.Close()
-		d.do(func(m *Model) tea.Cmd { return m.startAvatarPreview(0, path) })
+		d.do(func(m *Model) Cmd { return m.startAvatarPreview(0, path) })
 	}},
 
 	// ── Themes

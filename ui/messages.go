@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // ErrQueued is Send's error when the account is offline and the message was
@@ -694,8 +693,8 @@ type typingPauseMsg struct {
 	gen  int
 }
 
-func typingPauseTimer(addr string, gen int) tea.Cmd {
-	return tea.Tick(typingPauseTimeout, func(time.Time) tea.Msg {
+func typingPauseTimer(addr string, gen int) Cmd {
+	return Tick(typingPauseTimeout, func(time.Time) Msg {
 		return typingPauseMsg{addr: addr, gen: gen}
 	})
 }
@@ -713,8 +712,8 @@ type peerTypingExpiredMsg struct {
 	gen        int
 }
 
-func peerTypingTimer(accountIdx int, from, nick string, gen int) tea.Cmd {
-	return tea.Tick(peerTypingTimeout, func(time.Time) tea.Msg {
+func peerTypingTimer(accountIdx int, from, nick string, gen int) Cmd {
+	return Tick(peerTypingTimeout, func(time.Time) Msg {
 		return peerTypingExpiredMsg{accountIdx: accountIdx, from: from, nick: nick, gen: gen}
 	})
 }
@@ -729,8 +728,8 @@ type flashClearMsg struct {
 	gen int
 }
 
-func flashTimer(gen int) tea.Cmd {
-	return tea.Tick(flashDuration, func(time.Time) tea.Msg {
+func flashTimer(gen int) Cmd {
+	return Tick(flashDuration, func(time.Time) Msg {
 		return flashClearMsg{gen: gen}
 	})
 }
@@ -746,8 +745,8 @@ type chatSwitchSettledMsg struct {
 	gen int
 }
 
-func chatSwitchTimer(gen int) tea.Cmd {
-	return tea.Tick(chatSwitchDebounce, func(time.Time) tea.Msg {
+func chatSwitchTimer(gen int) Cmd {
+	return Tick(chatSwitchDebounce, func(time.Time) Msg {
 		return chatSwitchSettledMsg{gen: gen}
 	})
 }
@@ -763,8 +762,8 @@ type hoverDevicesRevealMsg struct {
 	gen int
 }
 
-func hoverDevicesTimer(id string, gen int) tea.Cmd {
-	return tea.Tick(hoverDevicesDelay, func(time.Time) tea.Msg {
+func hoverDevicesTimer(id string, gen int) Cmd {
+	return Tick(hoverDevicesDelay, func(time.Time) Msg {
 		return hoverDevicesRevealMsg{id: id, gen: gen}
 	})
 }
@@ -781,8 +780,8 @@ type draftSaveMsg struct {
 	gen        int
 }
 
-func draftSaveTimer(accountIdx int, addr string, gen int) tea.Cmd {
-	return tea.Tick(draftSaveDebounce, func(time.Time) tea.Msg {
+func draftSaveTimer(accountIdx int, addr string, gen int) Cmd {
+	return Tick(draftSaveDebounce, func(time.Time) Msg {
 		return draftSaveMsg{accountIdx: accountIdx, addr: addr, gen: gen}
 	})
 }
@@ -800,8 +799,8 @@ type idleMsg struct {
 	at time.Time
 }
 
-func idleTimer(d time.Duration) tea.Cmd {
-	return tea.Tick(d, func(at time.Time) tea.Msg {
+func idleTimer(d time.Duration) Cmd {
+	return Tick(d, func(at time.Time) Msg {
 		return idleMsg{at: at}
 	})
 }

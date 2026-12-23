@@ -4,13 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
 // clickZone renders m, waits for zone id to be recorded and clicks it.
-func clickZone(t *testing.T, m Model, id string) (Model, tea.Cmd) {
+func clickZone(t *testing.T, m Model, id string) (Model, Cmd) {
 	t.Helper()
 	_ = m.View()
 	z := mustZone(t, m.zone, id)

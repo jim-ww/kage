@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 type fakeAudioDevices struct {
@@ -14,7 +12,7 @@ type fakeAudioDevices struct {
 	set  []string
 }
 
-func (f *fakeAudioDevices) ListAudioDevices() tea.Msg { return f.list }
+func (f *fakeAudioDevices) ListAudioDevices() Msg { return f.list }
 func (f *fakeAudioDevices) SaveState(change StateChange) error {
 	if a, ok := change.(AudioDeviceChoice); ok {
 		f.set = append(f.set, fmt.Sprintf("output=%v %q", a.Output, a.Name))

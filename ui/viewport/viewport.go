@@ -5,6 +5,7 @@ package viewport
 
 import (
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -63,7 +64,7 @@ func (m *Model) GotoTop()       { m.SetYOffset(0) }
 func (m *Model) GotoBottom()    { m.SetYOffset(m.maxYOffset()) }
 
 // Update scrolls a page on pgup/pgdown and wheelDelta lines per wheel tick.
-func (m *Model) Update(msg tea.Msg) tea.Cmd {
+func (m *Model) Update(msg runtime.Msg) runtime.Cmd {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch keyname.Of(msg) {

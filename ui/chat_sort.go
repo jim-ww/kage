@@ -4,7 +4,6 @@ import (
 	"sort"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // sortChatsByActivity reorders accountIdx's chat list by most recent
@@ -20,7 +19,7 @@ import (
 // Always call it after anything that changes a chat's LastActivity or
 // otherwise appends/reorders Chats, even for a backgrounded account — so its
 // order is already right by the time the user switches to it.
-func (m *Model) sortChatsByActivity(accountIdx int) tea.Cmd {
+func (m *Model) sortChatsByActivity(accountIdx int) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}

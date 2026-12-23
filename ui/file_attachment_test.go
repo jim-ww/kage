@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 type sendCall struct {
@@ -75,7 +74,7 @@ func (h *heldCaptionSender) Send(accountIdx int, to, body string, opts SendOptio
 	return h.fakeFileSender.Send(accountIdx, to, body, opts)
 }
 
-func (h *heldCaptionSender) UploadFile(accountIdx int, to, path, text string, opts SendOptions) tea.Msg {
+func (h *heldCaptionSender) UploadFile(accountIdx int, to, path, text string, opts SendOptions) Msg {
 	if !h.captionDone.Load() {
 		h.uploadedEarly.Store(true)
 	}
@@ -124,12 +123,12 @@ func (f *fakeFileSender) SetTyping(int, string, Typing) error     { return nil }
 func (f *fakeFileSender) MarkRetracted(int, string, string) error { return nil }
 func (f *fakeFileSender) PurgeMessage(int, string, string) error  { return nil }
 func (f *fakeFileSender) DeleteQueued(int, string) error          { return nil }
-func (f *fakeFileSender) SendFile(_ int, to, path string, opts SendOptions) tea.Msg {
+func (f *fakeFileSender) SendFile(_ int, to, path string, opts SendOptions) Msg {
 	f.path = path
 	f.opts = opts
 	return FileSendResultMsg{To: to, Path: path, URL: "https://upload.example.test/report.pdf", ID: "file-id", ReplyToID: opts.ReplyToID}
 }
-func (f *fakeFileSender) UploadFile(_ int, to, path, text string, opts SendOptions) tea.Msg {
+func (f *fakeFileSender) UploadFile(_ int, to, path, text string, opts SendOptions) Msg {
 	f.path = path
 	f.uploadCalls++
 	f.lastUploadText = text
@@ -148,24 +147,24 @@ func (f *fakeFileSender) UploadFile(_ int, to, path, text string, opts SendOptio
 }
 func (f *fakeFileSender) CancelUpload(path string) { f.canceledPath = path }
 
-// collectComposedSendResult runs cmd (unwrapping any tea.BatchMsg, mirroring
+// collectComposedSendResult runs cmd (unwrapping any BatchMsg, mirroring
 // what the real Program loop does) and returns the ComposedSendResultMsg
 // among its resulting messages - needed since sendCurrentInput's
 // hasAttachments branch now batches the attachment upload command alongside
 // the caption send's own side-effect commands (notification,
-// setChatLastMessage), so the raw result of the returned tea.Cmd is a
-// tea.BatchMsg rather than the ComposedSendResultMsg directly.
-func collectComposedSendResult(t *testing.T, cmd tea.Cmd) ComposedSendResultMsg {
+// setChatLastMessage), so the raw result of the returned Cmd is a
+// BatchMsg rather than the ComposedSendResultMsg directly.
+func collectComposedSendResult(t *testing.T, cmd Cmd) ComposedSendResultMsg {
 	t.Helper()
 	var result ComposedSendResultMsg
 	found := false
-	var walk func(tea.Cmd)
-	walk = func(c tea.Cmd) {
+	var walk func(Cmd)
+	walk = func(c Cmd) {
 		if c == nil || isTimerCmd(c) {
 			return
 		}
 		msg := c()
-		if batch, ok := msg.(tea.BatchMsg); ok {
+		if batch, ok := msg.(BatchMsg); ok {
 			for _, sub := range batch {
 				walk(sub)
 			}

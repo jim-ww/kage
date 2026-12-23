@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -22,7 +20,7 @@ const (
 // openCreateRoom asks what group chat to make on the current account:
 // its name, a private group or a public channel, its address, and which
 // contacts to invite.
-func (m *Model) openCreateRoom() tea.Cmd {
+func (m *Model) openCreateRoom() Cmd {
 	accountIdx := m.currentAccount
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
@@ -51,7 +49,7 @@ func (m *Model) openCreateRoom() tea.Cmd {
 		ID:    createRoomModalID,
 		Title: "New group chat",
 		Body:  form,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			values := v.([]string)
 			name, public, localpart := strings.TrimSpace(values[0]), values[1] == roomKindPublic, strings.TrimSpace(values[2])
 			if name == "" {
@@ -65,7 +63,7 @@ func (m *Model) openCreateRoom() tea.Cmd {
 				}
 			}
 			form.SetBusy("creating…")
-			return func() tea.Msg { return daemon.CreateRoom(accountIdx, name, localpart, public, invitees) }
+			return func() Msg { return daemon.CreateRoom(accountIdx, name, localpart, public, invitees) }
 		},
 	})
 }
@@ -89,7 +87,7 @@ func (m Model) invitableContacts(accountIdx int) []Chat {
 
 // handleRoomCreated answers the new group chat form: closed and the room
 // opened once it's made.
-func (m *Model) handleRoomCreated(msg RoomCreatedMsg) tea.Cmd {
+func (m *Model) handleRoomCreated(msg RoomCreatedMsg) Cmd {
 	md := m.modals.Find(createRoomModalID)
 	if msg.Room == "" {
 		if md != nil {
@@ -105,7 +103,7 @@ func (m *Model) handleRoomCreated(msg RoomCreatedMsg) tea.Cmd {
 	}
 	cmd := m.openChatByAddress(msg.AccountIdx, msg.Room)
 	if msg.Err != nil {
-		return tea.Batch(cmd, m.showNotification("created, but "+msg.Err.Error()))
+		return Batch(cmd, m.showNotification("created, but "+msg.Err.Error()))
 	}
 	return cmd
 }

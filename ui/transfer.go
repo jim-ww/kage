@@ -5,8 +5,6 @@ import (
 	"io"
 	"strings"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // progressReader wraps an io.Reader, calling onProgress after every Read
@@ -38,16 +36,16 @@ func (p *progressReader) Read(b []byte) (int, error) {
 // listening naturally stops once it arrives - see listenForTransferChan.
 type transferProgressChanMsg struct {
 	FileTransferProgressMsg
-	ch chan tea.Msg
+	ch chan Msg
 }
 
 // listenForTransferChan returns a Cmd that reads exactly one message off ch
-// and returns it verbatim. Used by a download's tea.Cmd to drain a
+// and returns it verbatim. Used by a download's Cmd to drain a
 // background goroutine's progress + terminal messages one at a time into
 // the Bubble Tea update loop, since a Cmd can otherwise only ever return a
 // single message.
-func listenForTransferChan(ch chan tea.Msg) tea.Cmd {
-	return func() tea.Msg {
+func listenForTransferChan(ch chan Msg) Cmd {
+	return func() Msg {
 		return <-ch
 	}
 }
@@ -57,7 +55,7 @@ func listenForTransferChan(ch chan tea.Msg) tea.Cmd {
 // percentage point, so a large download doesn't flood the channel with a
 // message per 32KB read. Drops (rather than blocks on) a full channel - the
 // next percentage change will likely get through.
-func throttledProgressSender(ch chan tea.Msg, id, label string) func(sent, total int64) {
+func throttledProgressSender(ch chan Msg, id, label string) func(sent, total int64) {
 	lastPercent := -1
 	var lastSent int64
 	return func(sent, total int64) {
@@ -92,7 +90,7 @@ func throttledProgressSender(ch chan tea.Msg, id, label string) func(sent, total
 // satisfies both presses). A plain link/local path never downloads (see
 // openWithXDGOpen), so those aren't tracked or deduped - only re-launching
 // the browser on it, which is harmless.
-func (m *Model) startOpen(target string, isAttachment bool) tea.Cmd {
+func (m *Model) startOpen(target string, isAttachment bool) Cmd {
 	if isXMPPLink(target) {
 		return m.openXMPPLink(target)
 	}
@@ -114,7 +112,7 @@ func (m *Model) startOpen(target string, isAttachment bool) tea.Cmd {
 
 // startSave begins downloading target to the downloads directory unless a
 // download of the same URL is already in flight - see startOpen.
-func (m *Model) startSave(target string) tea.Cmd {
+func (m *Model) startSave(target string) Cmd {
 	if m.downloadsInFlight[target] {
 		return nil
 	}
@@ -131,7 +129,7 @@ func (m *Model) startSave(target string) tea.Cmd {
 // startSaveAs begins downloading target to the user-chosen dest path (from
 // the "save as" prompt) unless a download of the same URL is already in
 // flight - see startOpen.
-func (m *Model) startSaveAs(target, dest string) tea.Cmd {
+func (m *Model) startSaveAs(target, dest string) Cmd {
 	if m.downloadsInFlight[target] {
 		return nil
 	}

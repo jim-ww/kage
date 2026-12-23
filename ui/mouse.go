@@ -212,7 +212,7 @@ func (m Model) isReactKeyHovered(i int) bool {
 
 // handleMouseMotion updates what's hovered. In a chat, hovering a message
 // selects it, as the chat list cursor follows the mouse.
-func (m Model) handleMouseMotion(msg event.MouseMotion) (tea.Model, tea.Cmd) {
+func (m Model) handleMouseMotion(msg event.MouseMotion) (tea.Model, Cmd) {
 	if m.resizingSidebar {
 		if z := m.zone.Get(zonePaneSidebar); !z.IsZero() {
 			m.sidebarWidthOverride = msg.Mouse().X - z.StartX
@@ -250,7 +250,7 @@ func (m Model) handleMouseMotion(msg event.MouseMotion) (tea.Model, tea.Cmd) {
 
 	newHoverID := m.zoneUnderMouse(msg)
 	prevHoverID := m.hover.id
-	var hoverCmd tea.Cmd
+	var hoverCmd Cmd
 	if newHoverID != m.hover.id {
 		m.hover.id = newHoverID
 		m.hover.devicesID = ""
@@ -269,7 +269,7 @@ func (m Model) handleMouseMotion(msg event.MouseMotion) (tea.Model, tea.Cmd) {
 			}
 		} else if m.zone.Get(zonePaneViewport).InBounds(msg) || m.zone.Get(zonePaneInput).InBounds(msg) {
 			if m.currentChatIndex() >= 0 && m.selectedView != viewChat {
-				hoverCmd = tea.Batch(hoverCmd, m.enterChatPane())
+				hoverCmd = Batch(hoverCmd, m.enterChatPane())
 			}
 		}
 	}
@@ -432,7 +432,7 @@ func (m Model) zoneUnderMouse(mouse event.MouseMsg) string {
 // handleMouseClick routes a click to the context menu (if one is open), or
 // otherwise dispatches by button: left click acts directly, right click
 // opens a context menu of actions for whatever was clicked.
-func (m Model) handleMouseClick(msg event.MouseClick) (tea.Model, tea.Cmd) {
+func (m Model) handleMouseClick(msg event.MouseClick) (tea.Model, Cmd) {
 	if msg.Mouse().Button == event.MouseLeft {
 		// The border is one column; the blank one right of it grabs it too.
 		if z := m.zone.Get(zonePaneSidebar); !z.IsZero() && (msg.Mouse().X == z.EndX || msg.Mouse().X == z.EndX+1) &&
@@ -504,19 +504,19 @@ func (m *Model) keepSelectionOnScreen() {
 
 // loadPastScrolledEdge pages in more history once the viewport is scrolled
 // to an end of what's loaded.
-func (m *Model) loadPastScrolledEdge() tea.Cmd {
-	var cmds []tea.Cmd
+func (m *Model) loadPastScrolledEdge() Cmd {
+	var cmds []Cmd
 	if m.viewport.YOffset() == 0 {
 		cmds = append(cmds, m.maybeLoadOlderHistory())
 	}
 	if m.viewport.AtBottom() {
 		cmds = append(cmds, m.maybeLoadNewerHistory())
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
 // handleMouseRelease ends a border or scrollbar drag, saving the size.
-func (m Model) handleMouseRelease(msg event.MouseRelease) (tea.Model, tea.Cmd) {
+func (m Model) handleMouseRelease(msg event.MouseRelease) (tea.Model, Cmd) {
 	switch {
 	case m.scrollDrag != nil:
 		return m, m.endScrollDrag()
@@ -537,7 +537,7 @@ func (m Model) handleMouseRelease(msg event.MouseRelease) (tea.Model, tea.Cmd) {
 }
 
 // handleLeftClick acts on the zone clicked, falling back to its pane.
-func (m Model) handleLeftClick(msg event.MouseClick) (tea.Model, tea.Cmd) {
+func (m Model) handleLeftClick(msg event.MouseClick) (tea.Model, Cmd) {
 	for _, b := range m.callBarButtons() {
 		if m.zone.Get(b.zone).InBounds(msg) {
 			return m, b.run(&m)
@@ -758,7 +758,7 @@ func (m *Model) positionInputCursorAt(msg event.MouseClick, z *zone.ZoneInfo) {
 
 // handleRightClick selects what was clicked, as a left-click would, and
 // opens its menu, whose actions act on the selection.
-func (m Model) handleRightClick(msg event.MouseClick) (tea.Model, tea.Cmd) {
+func (m Model) handleRightClick(msg event.MouseClick) (tea.Model, Cmd) {
 	for i := range m.accounts {
 		if m.zone.Get(zoneAccountRow(i)).InBounds(msg) {
 			m.setSelectedView(viewAccounts)
@@ -811,7 +811,7 @@ func (m *Model) selectChatItem(i int) {
 // handleMouseWheel scrolls whichever pane the wheel event landed over: the
 // chat list in the sidebar, or the message viewport. Swallowed entirely
 // while a context menu is open, so it can't scroll what's underneath it.
-func (m Model) handleMouseWheel(msg event.MouseWheel) (tea.Model, tea.Cmd) {
+func (m Model) handleMouseWheel(msg event.MouseWheel) (tea.Model, Cmd) {
 	mouse := msg.Mouse()
 
 	if m.zone.Get(zonePaneSidebar).InBounds(msg) {
@@ -830,7 +830,7 @@ func (m Model) handleMouseWheel(msg event.MouseWheel) (tea.Model, tea.Cmd) {
 	if m.zone.Get(zonePaneViewport).InBounds(msg) {
 		cmd := m.viewport.Update(msg)
 		m.keepSelectionOnScreen()
-		return m, tea.Batch(cmd, m.loadPastScrolledEdge())
+		return m, Batch(cmd, m.loadPastScrolledEdge())
 	}
 
 	if m.zone.Get(zonePaneInput).InBounds(msg) {

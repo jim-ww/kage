@@ -1,8 +1,6 @@
 package ui
 
-import (
-	tea "charm.land/bubbletea/v2"
-)
+import ()
 
 // The avatar menu: publishing or removing this account's own avatar
 // (XEP-0084, see the daemon's avatars.go).
@@ -15,25 +13,25 @@ import (
 //
 // Reached from the account menu, since an avatar belongs to the account
 // rather than to a chat.
-func (m *Model) openAvatarMenu() tea.Cmd {
+func (m *Model) openAvatarMenu() Cmd {
 	accountIdx := m.currentAccount
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return m.showNotification("no account selected")
 	}
 	body := m.openContextMenu("Avatar", []contextMenuItem{
-		{label: "Set from file…", run: func(m *Model) tea.Cmd {
+		{label: "Set from file…", run: func(m *Model) Cmd {
 			// The file picker already used for attachments, rather than
 			// a second one.
 			return m.openFilePicker(pickAvatar)
 		}},
-		{label: "Remove avatar", run: func(m *Model) tea.Cmd {
+		{label: "Remove avatar", run: func(m *Model) Cmd {
 			return m.removeOwnAvatarCmd(accountIdx)
 		}},
 	})
 	body.header = &ownAvatarHeader{jid: m.accounts[accountIdx].Name, accountIdx: accountIdx, checking: true, styles: m.styles, gen: ^uint64(0)}
 	// What's cached may be stale or missing - set from another client.
 	daemon := m.daemon
-	return func() tea.Msg { return daemon.SyncOwnAvatar(accountIdx) }
+	return func() Msg { return daemon.SyncOwnAvatar(accountIdx) }
 }
 
 // avatarMenuPictureRows is the current avatar's height in the avatar menu;
@@ -85,16 +83,16 @@ func (m *Model) ownAvatarSynced(accountIdx int) {
 // setOwnAvatarCmd and removeOwnAvatarCmd run as commands, not inline: both
 // are IPC round trips that publish to the network, which would block the
 // UI for as long as the server takes (see CLAUDE.md on slow ops).
-func (m Model) setOwnAvatarCmd(accountIdx int, path string) tea.Cmd {
+func (m Model) setOwnAvatarCmd(accountIdx int, path string) Cmd {
 	publisher := m.daemon
-	return func() tea.Msg {
+	return func() Msg {
 		return AvatarPublishedMsg{AccountIdx: accountIdx, Removed: false, Err: publisher.SetOwnAvatar(accountIdx, path)}
 	}
 }
 
-func (m Model) removeOwnAvatarCmd(accountIdx int) tea.Cmd {
+func (m Model) removeOwnAvatarCmd(accountIdx int) Cmd {
 	publisher := m.daemon
-	return func() tea.Msg {
+	return func() Msg {
 		return AvatarPublishedMsg{AccountIdx: accountIdx, Removed: true, Err: publisher.RemoveOwnAvatar(accountIdx)}
 	}
 }

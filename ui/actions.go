@@ -6,13 +6,12 @@ import (
 	"strings"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/atotto/clipboard"
 
 	"github.com/jim-ww/kage/ui/modal"
 )
 
-func (m *Model) switchAccount(index int) tea.Cmd {
+func (m *Model) switchAccount(index int) Cmd {
 	if index < 0 || index >= len(m.accounts) || index == m.currentAccount || m.accounts[index].Removed {
 		return nil
 	}
@@ -75,7 +74,7 @@ func (m Model) scrolledPastFirstPage() bool {
 // nil (see HistoryAnchor's doc comment: nil means "the true latest window"),
 // same as opening the chat fresh. Otherwise it's already showing the tail,
 // so this is just a local selection/scroll move — no round trip needed.
-func (m *Model) jumpToLatestMessage() tea.Cmd {
+func (m *Model) jumpToLatestMessage() Cmd {
 	chatIdx := m.currentChatIndex()
 	if chatIdx < 0 || m.currentAccount < 0 || m.currentAccount >= len(m.accounts) {
 		return nil
@@ -101,7 +100,7 @@ func (m *Model) jumpToLatestMessage() tea.Cmd {
 	return nil
 }
 
-func (m *Model) actionMakeDefaultAccount(index int) tea.Cmd {
+func (m *Model) actionMakeDefaultAccount(index int) Cmd {
 	if index < 0 || index >= len(m.accounts) {
 		return nil
 	}
@@ -132,7 +131,7 @@ var encryptionModes = []string{"omemo-v1", "omemo-v2", "gpg", "none"}
 // "Encryption") listing every mode with the current one marked, so picking
 // one sets it directly instead of cycling through them one keypress at a
 // time.
-func (m *Model) actionOpenEncryptionMenu() tea.Cmd {
+func (m *Model) actionOpenEncryptionMenu() Cmd {
 	idx := m.currentChatIndex()
 	items := m.chats.Items()
 	if idx < 0 || idx >= len(items) {
@@ -165,7 +164,7 @@ func (m *Model) actionOpenEncryptionMenu() tea.Cmd {
 		}
 		menuItems = append(menuItems, contextMenuItem{
 			label: label,
-			run:   func(m *Model) tea.Cmd { return m.actionSetChatEncryption(mode) },
+			run:   func(m *Model) Cmd { return m.actionSetChatEncryption(mode) },
 		})
 	}
 	m.openContextMenu("Encryption", menuItems)
@@ -174,7 +173,7 @@ func (m *Model) actionOpenEncryptionMenu() tea.Cmd {
 
 // actionSetChatEncryption sets the selected chat's outgoing message
 // encryption to mode directly (the encryption picker's per-mode entries).
-func (m *Model) actionSetChatEncryption(mode string) tea.Cmd {
+func (m *Model) actionSetChatEncryption(mode string) Cmd {
 	idx := m.currentChatIndex()
 	items := m.chats.Items()
 	if idx < 0 || idx >= len(items) {
@@ -191,14 +190,14 @@ func (m *Model) actionSetChatEncryption(mode string) tea.Cmd {
 	chat.EncryptionMode = mode
 	m.accounts[m.currentAccount].Chats[idx] = chat
 	cmd := m.chats.SetItem(idx, chat)
-	return tea.Batch(cmd, m.showNotification("Encryption: "+mode))
+	return Batch(cmd, m.showNotification("Encryption: "+mode))
 }
 
-func (m *Model) showNotification(text string) tea.Cmd {
+func (m *Model) showNotification(text string) Cmd {
 	m.noticeID++
 	m.noticeText = text
 	id := m.noticeID
-	return tea.Tick(m.noticeDuration, func(time.Time) tea.Msg {
+	return Tick(m.noticeDuration, func(time.Time) Msg {
 		return noticeClearMsg{id: id}
 	})
 }
@@ -219,7 +218,7 @@ func (m *Model) cancelPending() {
 
 // actionChatInfo shows what's known about the current chat's contact; its
 // address line, and a room's link, copy themselves.
-func (m *Model) actionChatInfo() tea.Cmd {
+func (m *Model) actionChatInfo() Cmd {
 	chat, ok := m.currentChat()
 	if !ok {
 		return m.showNotification("no chat selected")
@@ -243,7 +242,7 @@ func (m *Model) actionChatInfo() tea.Cmd {
 		ID:    chatInfoModalID,
 		Title: title,
 		Body:  body,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			if err := clipboard.WriteAll(v.(string)); err != nil {
 				return m.showNotification("copy failed")
 			}
@@ -254,7 +253,7 @@ func (m *Model) actionChatInfo() tea.Cmd {
 		return open
 	}
 	daemon, accountIdx, address := m.daemon, m.currentAccount, chat.Address
-	return tea.Batch(open, func() tea.Msg { return daemon.ContactVCard(accountIdx, address) })
+	return Batch(open, func() Msg { return daemon.ContactVCard(accountIdx, address) })
 }
 
 const chatInfoModalID = "chat-info"

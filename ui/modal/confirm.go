@@ -5,6 +5,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
+	"github.com/jim-ww/kage/ui/runtime"
 )
 
 // Confirm is a yes/no question: Detail says what's being asked about, Yes
@@ -34,7 +35,7 @@ func NewConfirm(detail string) *Confirm {
 	}
 }
 
-func (c *Confirm) Update(msg tea.Msg) (tea.Cmd, Outcome) {
+func (c *Confirm) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 	if k, ok := msg.(tea.KeyPressMsg); ok {
 		match := c.Match
 		if match == nil {

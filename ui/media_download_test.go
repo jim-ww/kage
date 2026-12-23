@@ -8,8 +8,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // pngServer serves one PNG at any path, counting requests.
@@ -32,13 +30,13 @@ func pngServer(t *testing.T, w, h int) (*httptest.Server, *atomic.Int32) {
 // runBatch runs cmd, a tea.Batch or a single command, feeding every
 // resulting message to m and running what that returns in turn - only
 // media work, which is all these tests' Updates return.
-func runBatch(t *testing.T, m Model, cmd tea.Cmd) Model {
+func runBatch(t *testing.T, m Model, cmd Cmd) Model {
 	t.Helper()
 	if cmd == nil || isTimerCmd(cmd) {
 		return m
 	}
 	msg := cmd()
-	if batch, ok := msg.(tea.BatchMsg); ok {
+	if batch, ok := msg.(BatchMsg); ok {
 		for _, c := range batch {
 			m = runBatch(t, m, c)
 		}

@@ -29,26 +29,26 @@ var affiliationNames = map[string]string{
 
 // actionRoomMembers asks the selected room for its owners, admins, members
 // and bans.
-func (m *Model) actionRoomMembers() tea.Cmd {
+func (m *Model) actionRoomMembers() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || !chat.Room {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon
-	return tea.Batch(
+	return Batch(
 		m.showNotification("asking the room…"),
-		func() tea.Msg { return daemon.RoomAffiliations(accountIdx, chat.Address) },
+		func() Msg { return daemon.RoomAffiliations(accountIdx, chat.Address) },
 	)
 }
 
 // showRoomAffiliations lists msg's affiliates on the members screen,
 // opening it unless it's open.
-func (m *Model) showRoomAffiliations(msg RoomAffiliationsMsg) tea.Cmd {
+func (m *Model) showRoomAffiliations(msg RoomAffiliationsMsg) Cmd {
 	md := m.modals.Find(roomAffiliationsModalID)
 	if msg.Err != nil {
 		return m.showNotification("reading " + msg.Room + "'s members: " + msg.Err.Error())
 	}
-	var cmd tea.Cmd
+	var cmd Cmd
 	var body *roomAffiliationsBody
 	if md != nil {
 		body = md.Body.(*roomAffiliationsBody)
@@ -70,7 +70,7 @@ func (m *Model) showRoomAffiliations(msg RoomAffiliationsMsg) tea.Cmd {
 			ID:    roomAffiliationsModalID,
 			Title: name + " · Members",
 			Body:  body,
-			OnAct: func(m *Model, v any) tea.Cmd {
+			OnAct: func(m *Model, v any) Cmd {
 				i, ok := v.(int)
 				switch {
 				case !ok:
@@ -102,11 +102,11 @@ func (m *Model) showRoomAffiliations(msg RoomAffiliationsMsg) tea.Cmd {
 }
 
 // addRoomAffiliate asks whom to add to room's lists, then as what.
-func (m *Model) addRoomAffiliate(accountIdx int, room string) tea.Cmd {
+func (m *Model) addRoomAffiliate(accountIdx int, room string) Cmd {
 	return m.openModal(&modal.Modal[*Model]{
 		Title: "Add to " + room,
 		Body:  m.newInput("", "someone@server", "Add: ", "choose"),
-		OnSubmit: func(m *Model, v any) tea.Cmd {
+		OnSubmit: func(m *Model, v any) Cmd {
 			who := parseAddress(v.(string)).addr
 			if who == "" {
 				return nil
@@ -119,7 +119,7 @@ func (m *Model) addRoomAffiliate(accountIdx int, room string) tea.Cmd {
 // openAffiliationMenu offers what who, now current in room, can be made:
 // by an admin only a member, banned or neither, and only if they're no
 // owner or admin.
-func (m *Model) openAffiliationMenu(accountIdx int, room, who, current string) tea.Cmd {
+func (m *Model) openAffiliationMenu(accountIdx int, room, who, current string) Cmd {
 	own := ""
 	if chat, ok := m.chatByAddress(accountIdx, room); ok {
 		own = ownOccupant(chat).Affiliation
@@ -128,13 +128,13 @@ func (m *Model) openAffiliationMenu(accountIdx int, room, who, current string) t
 		return m.showNotification("only an owner can change an owner or admin")
 	}
 	daemon := m.daemon
-	set := func(affiliation string) func(*Model) tea.Cmd {
-		return func(m *Model) tea.Cmd {
-			return func() tea.Msg { return daemon.SetRoomAffiliation(accountIdx, room, who, affiliation) }
+	set := func(affiliation string) func(*Model) Cmd {
+		return func(m *Model) Cmd {
+			return func() Msg { return daemon.SetRoomAffiliation(accountIdx, room, who, affiliation) }
 		}
 	}
 	var items []contextMenuItem
-	add := func(affiliation, label string, key rune, run func(*Model) tea.Cmd) {
+	add := func(affiliation, label string, key rune, run func(*Model) Cmd) {
 		if affiliation != current {
 			items = append(items, contextMenuItem{label: label, key: key, run: run})
 		}
@@ -144,7 +144,7 @@ func (m *Model) openAffiliationMenu(accountIdx int, room, who, current string) t
 		add("admin", "Make admin", 'a', set("admin"))
 	}
 	add("member", "Make member", 'm', set("member"))
-	add("outcast", "Ban", 'b', func(m *Model) tea.Cmd {
+	add("outcast", "Ban", 'b', func(m *Model) Cmd {
 		return m.confirm("Ban "+who+"?", "They can't come back into the room until unbanned.", set("outcast"))
 	})
 	if current != "none" {
@@ -156,7 +156,7 @@ func (m *Model) openAffiliationMenu(accountIdx int, room, who, current string) t
 
 // roomAffiliationSet reports a change to a room's lists, and relists the
 // open members screen.
-func (m *Model) roomAffiliationSet(msg RoomAffiliationSetMsg) tea.Cmd {
+func (m *Model) roomAffiliationSet(msg RoomAffiliationSetMsg) Cmd {
 	if msg.Err != nil {
 		return m.showNotification(msg.Address + ": " + msg.Err.Error())
 	}
@@ -167,12 +167,12 @@ func (m *Model) roomAffiliationSet(msg RoomAffiliationSetMsg) tea.Cmd {
 	case "none":
 		done = "took " + msg.Address + " off the lists"
 	}
-	cmds := []tea.Cmd{m.showNotification(done)}
+	cmds := []Cmd{m.showNotification(done)}
 	if md := m.modals.Find(roomAffiliationsModalID); md != nil {
 		if body := md.Body.(*roomAffiliationsBody); body.accountIdx == msg.AccountIdx && body.room == msg.Room {
 			daemon := m.daemon
-			cmds = append(cmds, func() tea.Msg { return daemon.RoomAffiliations(msg.AccountIdx, msg.Room) })
+			cmds = append(cmds, func() Msg { return daemon.RoomAffiliations(msg.AccountIdx, msg.Room) })
 		}
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }

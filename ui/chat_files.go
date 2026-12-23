@@ -3,8 +3,6 @@ package ui
 import (
 	"fmt"
 	"strings"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // chatFilesModalID finds the open files list, to fill it when
@@ -19,7 +17,7 @@ const sizeColumn = 8
 // narrowed by filter (a name, empty for all): the search results' list,
 // with names, sizes and dates for rows. Busy until ChatFilesMsg brings
 // them; picking one jumps the chat to its message.
-func (m *Model) openChatFiles(filter string) tea.Cmd {
+func (m *Model) openChatFiles(filter string) Cmd {
 	chat, ok := m.currentChat()
 	if !ok || m.currentChatIndex() < 0 {
 		return nil
@@ -38,12 +36,12 @@ func (m *Model) openChatFiles(filter string) tea.Cmd {
 	}
 	body := &searchResultsBody{accountIdx: accountIdx, chatAddress: chat.Address, peerName: chat.Name, files: true, filter: strings.TrimSpace(filter), status: "loading…"}
 	open := m.openResults(chatFilesModalID, "Files", body)
-	return tea.Batch(open, m.daemon.ChatFiles(accountIdx, chat.Address))
+	return Batch(open, m.daemon.ChatFiles(accountIdx, chat.Address))
 }
 
 // fillChatFiles puts msg's files into the open files list, if it's still
 // the one for that chat: one row per attachment, newest first.
-func (m *Model) fillChatFiles(msg ChatFilesMsg) tea.Cmd {
+func (m *Model) fillChatFiles(msg ChatFilesMsg) Cmd {
 	md := m.modals.Find(chatFilesModalID)
 	if md == nil {
 		return nil
@@ -83,13 +81,13 @@ type chatFileSizesMsg struct {
 
 // fetchChatFileSizes finds msg's sizes not known yet: from a local copy, or
 // else asked of the host as message info does (see fetchAttachmentSizeCmd).
-func (m *Model) fetchChatFileSizes(msg chatFileSizesMsg) tea.Cmd {
-	var cmds []tea.Cmd
+func (m *Model) fetchChatFileSizes(msg chatFileSizesMsg) Cmd {
+	var cmds []Cmd
 	for _, target := range msg.targets {
 		cmds = append(cmds, m.fetchAttachmentSize(target, msg.jid))
 	}
 	m.relabelChatFiles()
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
 // relabelChatFiles redraws the open files list's rows in view, for a size
@@ -104,7 +102,7 @@ func (m *Model) relabelChatFiles() {
 
 // fetchAttachmentSize asks for target's size unless it's known, already
 // being asked for, or failed before. A local copy's size is taken as known.
-func (m *Model) fetchAttachmentSize(target, jid string) tea.Cmd {
+func (m *Model) fetchAttachmentSize(target, jid string) Cmd {
 	if _, ok := m.attachmentSizes[target]; ok || m.attachmentSizeFetching[target] || m.attachmentSizeFailed[target] {
 		return nil
 	}

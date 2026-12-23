@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // fakeContactManager records contact changes and answers them at once.
@@ -12,16 +10,16 @@ type fakeContactManager struct {
 	removed []string
 }
 
-func (f *fakeContactManager) AddContact(accountIdx int, address string) tea.Msg {
+func (f *fakeContactManager) AddContact(accountIdx int, address string) Msg {
 	return ContactAddedMsg{AccountIdx: accountIdx, Address: address}
 }
 
-func (f *fakeContactManager) RemoveContact(accountIdx int, address string) tea.Msg {
+func (f *fakeContactManager) RemoveContact(accountIdx int, address string) Msg {
 	f.removed = append(f.removed, address)
 	return ContactRemovedMsg{AccountIdx: accountIdx, Address: address}
 }
 
-func (f *fakeContactManager) ResubscribeContact(accountIdx int, address string) tea.Msg {
+func (f *fakeContactManager) ResubscribeContact(accountIdx int, address string) Msg {
 	return ContactResubscribedMsg{AccountIdx: accountIdx, Address: address}
 }
 

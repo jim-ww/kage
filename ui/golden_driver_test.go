@@ -35,7 +35,7 @@ func fixClock(t testing.TB) {
 type driver struct {
 	t     testing.TB
 	m     Model
-	ticks []tea.Cmd
+	ticks []Cmd
 	// budget caps the messages one send may cascade into.
 	budget int
 }
@@ -48,13 +48,13 @@ func newDriver(t testing.TB, m Model) *driver {
 }
 
 // send delivers msg and everything the commands it returns lead to.
-func (d *driver) send(msg tea.Msg) {
+func (d *driver) send(msg Msg) {
 	d.t.Helper()
 	d.budget = 500
 	d.deliver(msg)
 }
 
-func (d *driver) deliver(msg tea.Msg) {
+func (d *driver) deliver(msg Msg) {
 	d.t.Helper()
 	if d.budget--; d.budget < 0 {
 		d.t.Fatalf("message cascade did not settle (last %T)", msg)
@@ -62,16 +62,16 @@ func (d *driver) deliver(msg tea.Msg) {
 	switch msg := msg.(type) {
 	case nil:
 		return
-	case tea.BatchMsg:
+	case BatchMsg:
 		for _, c := range msg {
 			d.run(c)
 		}
 		return
 	}
-	// tea.Sequence's message is unexported: a []tea.Cmd by another name.
-	if v := reflect.ValueOf(msg); v.Kind() == reflect.Slice && v.Type().Elem() == reflect.TypeFor[tea.Cmd]() {
+	// tea.Sequence's message is unexported: a []Cmd by another name.
+	if v := reflect.ValueOf(msg); v.Kind() == reflect.Slice && v.Type().Elem() == reflect.TypeFor[Cmd]() {
 		for i := range v.Len() {
-			d.run(v.Index(i).Interface().(tea.Cmd))
+			d.run(v.Index(i).Interface().(Cmd))
 		}
 		return
 	}
@@ -90,9 +90,9 @@ var timerCmds = []string{
 // cursor as it is right after the last key.
 const blinkCmd = "charm.land/bubbles/v2/cursor.(*Model).Blink."
 
-func cmdName(c tea.Cmd) string { return runtime.FuncForPC(reflect.ValueOf(c).Pointer()).Name() }
+func cmdName(c Cmd) string { return runtime.FuncForPC(reflect.ValueOf(c).Pointer()).Name() }
 
-func isTimerCommand(c tea.Cmd) bool {
+func isTimerCommand(c Cmd) bool {
 	name := cmdName(c)
 	for _, p := range timerCmds {
 		if strings.HasPrefix(name, p) {
@@ -102,7 +102,7 @@ func isTimerCommand(c tea.Cmd) bool {
 	return false
 }
 
-func (d *driver) run(c tea.Cmd) {
+func (d *driver) run(c Cmd) {
 	d.t.Helper()
 	if c == nil {
 		return
@@ -114,7 +114,7 @@ func (d *driver) run(c tea.Cmd) {
 		d.ticks = append(d.ticks, c)
 		return
 	}
-	done := make(chan tea.Msg, 1)
+	done := make(chan Msg, 1)
 	go func() { done <- c() }()
 	select {
 	case msg := <-done:
@@ -131,12 +131,12 @@ func (d *driver) wait(dur time.Duration) {
 	d.t.Helper()
 	ticks := d.ticks
 	d.ticks = nil
-	fired := make(chan tea.Msg, len(ticks))
+	fired := make(chan Msg, len(ticks))
 	for _, c := range ticks {
 		go func() { fired <- c() }()
 	}
 	deadline := time.After(dur)
-	var msgs []tea.Msg
+	var msgs []Msg
 	for len(msgs) < len(ticks) {
 		select {
 		case msg := <-fired:
@@ -294,7 +294,7 @@ func goldenPath(scenario string, w, h int) string {
 }
 
 // do runs fn on the model, as an Update would, and the command it returns.
-func (d *driver) do(fn func(m *Model) tea.Cmd) {
+func (d *driver) do(fn func(m *Model) Cmd) {
 	d.t.Helper()
 	d.budget = 500
 	cmd := fn(&d.m)

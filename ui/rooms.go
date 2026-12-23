@@ -54,7 +54,7 @@ func roomStatus(c Chat) string {
 
 // openJoinRoom asks for a room to join on the current account, room and
 // password filled in (an invitation's).
-func (m *Model) openJoinRoom(room, password string) tea.Cmd {
+func (m *Model) openJoinRoom(room, password string) Cmd {
 	accountIdx := m.currentAccount
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
@@ -74,7 +74,7 @@ func (m *Model) openJoinRoom(room, password string) tea.Cmd {
 		ID:    joinRoomModalID,
 		Title: "Join group chat",
 		Body:  form,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			fields := v.([]string)
 			link := parseAddress(fields[0])
 			room, nick, password := link.addr, strings.TrimSpace(fields[1]), fields[2]
@@ -87,7 +87,7 @@ func (m *Model) openJoinRoom(room, password string) tea.Cmd {
 			}
 			form.SetBusy("joining…")
 			daemon := m.daemon
-			return func() tea.Msg { return daemon.JoinRoom(accountIdx, room, nick, password) }
+			return func() Msg { return daemon.JoinRoom(accountIdx, room, nick, password) }
 		},
 	})
 }
@@ -159,7 +159,7 @@ func (m *Model) roomChatMenuItems(chat Chat) []contextMenuItem {
 		)
 	}
 	if !chat.Joined {
-		items = append(items, contextMenuItem{label: "Join again", key: 'j', run: func(m *Model) tea.Cmd {
+		items = append(items, contextMenuItem{label: "Join again", key: 'j', run: func(m *Model) Cmd {
 			return m.rejoinRoom(chat)
 		}})
 	}
@@ -172,17 +172,17 @@ func (m *Model) roomChatMenuItems(chat Chat) []contextMenuItem {
 
 // actionRequestVoice asks the selected room's moderators to let us speak
 // in it.
-func (m *Model) actionRequestVoice() tea.Cmd {
+func (m *Model) actionRequestVoice() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || !chat.Room {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon
-	return func() tea.Msg { return daemon.RequestVoice(accountIdx, chat.Address) }
+	return func() Msg { return daemon.RequestVoice(accountIdx, chat.Address) }
 }
 
 // actionChangeRoomNick asks for our new nick in the selected room.
-func (m *Model) actionChangeRoomNick() tea.Cmd {
+func (m *Model) actionChangeRoomNick() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || !chat.Room {
 		return nil
@@ -191,18 +191,18 @@ func (m *Model) actionChangeRoomNick() tea.Cmd {
 	return m.openModal(&modal.Modal[*Model]{
 		Title: "Nick in " + chat.Name,
 		Body:  m.newInput(chat.Nick, "nick", "Nick: ", "change"),
-		OnSubmit: func(m *Model, v any) tea.Cmd {
+		OnSubmit: func(m *Model, v any) Cmd {
 			nick := strings.TrimSpace(v.(string))
 			if nick == "" || nick == chat.Nick {
 				return nil
 			}
-			return func() tea.Msg { return daemon.SetRoomNick(accountIdx, chat.Address, nick) }
+			return func() Msg { return daemon.SetRoomNick(accountIdx, chat.Address, nick) }
 		},
 	})
 }
 
 // actionChangeRoomSubject asks for the selected room's new subject.
-func (m *Model) actionChangeRoomSubject() tea.Cmd {
+func (m *Model) actionChangeRoomSubject() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || !chat.Room {
 		return nil
@@ -214,18 +214,18 @@ func (m *Model) actionChangeRoomSubject() tea.Cmd {
 	return m.openModal(&modal.Modal[*Model]{
 		Title: "Subject of " + chat.Name,
 		Body:  m.newInput(chat.Subject, "empty clears it", "Subject: ", "change"),
-		OnSubmit: func(m *Model, v any) tea.Cmd {
+		OnSubmit: func(m *Model, v any) Cmd {
 			subject := strings.TrimSpace(v.(string))
 			if subject == chat.Subject {
 				return nil
 			}
-			return func() tea.Msg { return daemon.SetRoomSubject(accountIdx, chat.Address, subject) }
+			return func() Msg { return daemon.SetRoomSubject(accountIdx, chat.Address, subject) }
 		},
 	})
 }
 
 // actionInviteToRoom asks whom to invite to the selected room.
-func (m *Model) actionInviteToRoom() tea.Cmd {
+func (m *Model) actionInviteToRoom() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || !chat.Room {
 		return nil
@@ -237,48 +237,48 @@ func (m *Model) actionInviteToRoom() tea.Cmd {
 	return m.openModal(&modal.Modal[*Model]{
 		Title: "Invite to " + chat.Name,
 		Body:  m.newInput("", "someone@server", "Invite: ", "invite"),
-		OnSubmit: func(m *Model, v any) tea.Cmd {
+		OnSubmit: func(m *Model, v any) Cmd {
 			who := parseAddress(v.(string)).addr
 			if who == "" {
 				return nil
 			}
-			return func() tea.Msg { return daemon.InviteToRoom(accountIdx, chat.Address, who) }
+			return func() Msg { return daemon.InviteToRoom(accountIdx, chat.Address, who) }
 		},
 	})
 }
 
 // rejoinRoom enters chat's room again, as the nick we had.
-func (m *Model) rejoinRoom(chat Chat) tea.Cmd {
+func (m *Model) rejoinRoom(chat Chat) Cmd {
 	accountIdx, daemon := m.currentAccount, m.daemon
-	return tea.Batch(
+	return Batch(
 		m.showNotification("joining "+chat.Name+"…"),
-		func() tea.Msg { return daemon.JoinRoom(accountIdx, chat.Address, chat.Nick, "") },
+		func() Msg { return daemon.JoinRoom(accountIdx, chat.Address, chat.Nick, "") },
 	)
 }
 
 // actionLeaveRoom leaves the selected room, once confirmed.
-func (m *Model) actionLeaveRoom() tea.Cmd {
+func (m *Model) actionLeaveRoom() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || !chat.Room {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon
 	return m.confirm("Leave "+chat.Name+"?", "Its bookmark goes too, on every client. History stays.",
-		func(m *Model) tea.Cmd {
-			return func() tea.Msg { return daemon.LeaveRoom(accountIdx, chat.Address) }
+		func(m *Model) Cmd {
+			return func() Msg { return daemon.LeaveRoom(accountIdx, chat.Address) }
 		})
 }
 
 // actionDestroyRoom destroys the selected room, which we own.
-func (m *Model) actionDestroyRoom() tea.Cmd {
+func (m *Model) actionDestroyRoom() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || !chat.Room {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon
 	return m.confirm("Destroy "+chat.Name+"?", "Everyone in it is removed, and its bookmark goes, on every client. History stays.",
-		func(m *Model) tea.Cmd {
-			return func() tea.Msg { return daemon.DestroyRoom(accountIdx, chat.Address) }
+		func(m *Model) Cmd {
+			return func() Msg { return daemon.DestroyRoom(accountIdx, chat.Address) }
 		})
 }
 
@@ -323,7 +323,7 @@ func (b *participantsBody) Hints() []modal.Hint {
 }
 
 // openParticipants opens the selected room's participants screen.
-func (m *Model) openParticipants() tea.Cmd {
+func (m *Model) openParticipants() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || !chat.Room {
 		return nil
@@ -339,7 +339,7 @@ func (m *Model) openParticipants() tea.Cmd {
 		ID:    participantsModalID,
 		Title: chat.Name + " · Participants",
 		Body:  body,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			if i, ok := v.(int); ok && i < len(body.occupants) {
 				o := body.occupants[i]
 				m.openContextMenu(o.Nick, m.occupantMenuItems(body.accountIdx, o))
@@ -395,20 +395,20 @@ func occupantRank(o Occupant) string {
 // occupantMenuItems is what can be done with occupant o: with their real
 // JID known, chat with them and copy it.
 func (m *Model) occupantMenuItems(accountIdx int, o Occupant) []contextMenuItem {
-	mention := contextMenuItem{label: "Mention", key: 'm', run: func(m *Model) tea.Cmd {
+	mention := contextMenuItem{label: "Mention", key: 'm', run: func(m *Model) Cmd {
 		m.modals.Remove(participantsModalID)
 		m.input.InsertString(o.Nick + ": ")
 		return m.enterChatPane()
 	}}
 	// Through the room: the room's service relays it, no one else sees it.
 	room := m.participantsRoom()
-	private := contextMenuItem{label: "Private message", key: 'p', run: func(m *Model) tea.Cmd {
+	private := contextMenuItem{label: "Private message", key: 'p', run: func(m *Model) Cmd {
 		occupant := room + "/" + o.Nick
 		if m.chatIndexByAddress(accountIdx, occupant) >= 0 {
 			return m.openChatByAddress(accountIdx, occupant)
 		}
 		daemon := m.daemon
-		return func() tea.Msg { return daemon.StartChat(accountIdx, occupant) }
+		return func() Msg { return daemon.StartChat(accountIdx, occupant) }
 	}}
 	moderation := m.moderationItems(accountIdx, room, o)
 	if o.JID == "" {
@@ -417,17 +417,17 @@ func (m *Model) occupantMenuItems(accountIdx int, o Occupant) []contextMenuItem 
 	daemon, addr := m.daemon, o.JID
 	return append([]contextMenuItem{
 		private,
-		{label: "Message", key: 'c', run: func(m *Model) tea.Cmd {
+		{label: "Message", key: 'c', run: func(m *Model) Cmd {
 			if m.chatIndexByAddress(accountIdx, addr) >= 0 {
 				return m.openChatByAddress(accountIdx, addr)
 			}
-			return func() tea.Msg { return daemon.StartChat(accountIdx, addr) }
+			return func() Msg { return daemon.StartChat(accountIdx, addr) }
 		}},
 		mention,
-		{label: "OMEMO devices", key: 'd', run: func(m *Model) tea.Cmd {
+		{label: "OMEMO devices", key: 'd', run: func(m *Model) Cmd {
 			return m.openDeviceTrust(accountIdx, addr, o.Nick)
 		}},
-		{label: "Copy address", key: 'y', run: func(m *Model) tea.Cmd {
+		{label: "Copy address", key: 'y', run: func(m *Model) Cmd {
 			if err := clipboard.WriteAll(addr); err != nil {
 				return m.showNotification("copy failed")
 			}
@@ -459,13 +459,13 @@ func (m *Model) moderationItems(accountIdx int, room string, o Occupant) []conte
 	}
 	me := ownOccupant(chat)
 	daemon, nick := m.daemon, o.Nick
-	act := func(action string) func(*Model) tea.Cmd {
-		return func(*Model) tea.Cmd {
-			return func() tea.Msg { return daemon.ModerateOccupant(accountIdx, room, nick, action) }
+	act := func(action string) func(*Model) Cmd {
+		return func(*Model) Cmd {
+			return func() Msg { return daemon.ModerateOccupant(accountIdx, room, nick, action) }
 		}
 	}
-	confirmed := func(title, detail, action string) func(*Model) tea.Cmd {
-		return func(m *Model) tea.Cmd { return m.confirm(title, detail, act(action)) }
+	confirmed := func(title, detail, action string) func(*Model) Cmd {
+		return func(m *Model) Cmd { return m.confirm(title, detail, act(action)) }
 	}
 	privileged := affiliationRank[o.Affiliation] >= affiliationRank["admin"]
 	var items []contextMenuItem
@@ -557,11 +557,11 @@ func (m Model) chatByAddress(accountIdx int, address string) (Chat, bool) {
 
 // openChatByAddress closes the screens open and opens accountIdx's chat
 // with address.
-func (m *Model) openChatByAddress(accountIdx int, address string) tea.Cmd {
+func (m *Model) openChatByAddress(accountIdx int, address string) Cmd {
 	for m.modals.Open() {
 		m.modals.Close()
 	}
-	var cmds []tea.Cmd
+	var cmds []Cmd
 	if accountIdx != m.currentAccount {
 		cmds = append(cmds, m.switchAccount(accountIdx))
 	}
@@ -579,15 +579,15 @@ func (m *Model) openChatByAddress(accountIdx int, address string) tea.Cmd {
 			m.chats.Select(i)
 			model, cmd := m.openCurrentChat()
 			*m = model.(Model)
-			return tea.Batch(append(cmds, cmd)...)
+			return Batch(append(cmds, cmd)...)
 		}
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
 // updateChatEverywhere applies fn to accountIdx's chat with address, listed
 // or hidden, reporting whether there was one.
-func (m *Model) updateChatEverywhere(accountIdx int, address string, fn func(*Chat)) (tea.Cmd, bool) {
+func (m *Model) updateChatEverywhere(accountIdx int, address string, fn func(*Chat)) (Cmd, bool) {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil, false
 	}
@@ -613,7 +613,7 @@ func (m *Model) updateChatEverywhere(accountIdx int, address string, fn func(*Ch
 
 // handleRoomMsg handles the daemon's room messages; handled is false for
 // any other.
-func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
+func (m Model) handleRoomMsg(msg Msg) (Model, Cmd, bool) {
 	switch msg := msg.(type) {
 	case RoomStateMsg:
 		renamed := false
@@ -628,7 +628,7 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 				return !slices.ContainsFunc(msg.Occupants, func(o Occupant) bool { return o.Nick == nick })
 			})
 		})
-		cmds := []tea.Cmd{cmd}
+		cmds := []Cmd{cmd}
 		// What mentions us is drawn by our nick.
 		if chat, ok := m.currentChat(); renamed && ok && msg.AccountIdx == m.currentAccount && chat.Address == msg.Room {
 			m.refreshViewport()
@@ -647,7 +647,7 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			}
 		}
 		m.refreshParticipants()
-		return m, tea.Batch(cmds...), true
+		return m, Batch(cmds...), true
 
 	case RoomJoinedMsg:
 		if md := m.modals.Find(joinRoomModalID); md != nil {
@@ -745,16 +745,16 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			detail += ": " + msg.Reason
 		}
 		accountIdx, room, password := msg.AccountIdx, msg.Room, msg.Password
-		join := func(m *Model) tea.Cmd {
-			return tea.Batch(m.switchAccount(accountIdx), m.openJoinRoom(room, password))
+		join := func(m *Model) Cmd {
+			return Batch(m.switchAccount(accountIdx), m.openJoinRoom(room, password))
 		}
 		if !msg.Mediated || msg.From == "" {
 			return m, m.confirm("Join group chat?", detail, join), true
 		}
 		// No tells them, through the room; esc leaves it unanswered.
 		inviter, d := msg.From, m.daemon
-		return m, m.ask("Join group chat?", detail, join, func(*Model) tea.Cmd {
-			return func() tea.Msg { return d.DeclineRoomInvite(accountIdx, room, inviter) }
+		return m, m.ask("Join group chat?", detail, join, func(*Model) Cmd {
+			return func() Msg { return d.DeclineRoomInvite(accountIdx, room, inviter) }
 		}), true
 
 	case RoomInviteDeclinedMsg:
@@ -795,8 +795,8 @@ func (m Model) handleRoomMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			detail += ", as " + m.accounts[msg.AccountIdx].Name
 		}
 		accountIdx, room, nick, d := msg.AccountIdx, msg.Room, msg.Nick, m.daemon
-		return m, m.confirm("Let "+nick+" speak?", detail, func(*Model) tea.Cmd {
-			return func() tea.Msg { return d.ModerateOccupant(accountIdx, room, nick, ModVoice) }
+		return m, m.confirm("Let "+nick+" speak?", detail, func(*Model) Cmd {
+			return func() Msg { return d.ModerateOccupant(accountIdx, room, nick, ModVoice) }
 		}), true
 
 	case VoiceRequestedMsg:

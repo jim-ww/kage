@@ -43,7 +43,7 @@ func (m *Model) setComposeValue(s string) {
 
 // termTextInput is a key press or paste headed for the compose box, its text
 // substituted as termText.
-func termTextInput(msg tea.Msg) tea.Msg {
+func termTextInput(msg Msg) Msg {
 	switch k := msg.(type) {
 	case tea.KeyPressMsg:
 		k.Text = termText(k.Text)

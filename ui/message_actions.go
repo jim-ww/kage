@@ -56,8 +56,8 @@ func isBlank(s string) bool {
 
 // sendCurrentInput sends what's composed - a message, reply, edit or
 // attachments - and clears the input.
-func (m *Model) sendCurrentInput() tea.Cmd {
-	var cmds []tea.Cmd
+func (m *Model) sendCurrentInput() Cmd {
+	var cmds []Cmd
 
 	text := trimComposed(m.composeValue())
 	hasAttachments := len(m.pendingAttachments) > 0 && m.editingMsg.empty()
@@ -95,7 +95,7 @@ func (m *Model) sendCurrentInput() tea.Cmd {
 		cmds = append(cmds, m.saveChatDraft(m.currentAccount, chatIdx, m.composeValue()))
 		m.updateSizes()
 		cmds = append(cmds, m.loadTailAfterSend())
-		return tea.Batch(cmds...)
+		return Batch(cmds...)
 	}
 
 	isEdit := !m.editingMsg.empty()
@@ -146,7 +146,7 @@ func (m *Model) sendCurrentInput() tea.Cmd {
 				cmds = append(cmds, m.saveChatDraft(m.currentAccount, chatIdx, m.composeValue()))
 			}
 			m.updateSizes()
-			return tea.Batch(cmds...)
+			return Batch(cmds...)
 		}
 		cmds = append(cmds, m.sendText(text, chat, sendOpts))
 	}
@@ -166,14 +166,14 @@ func (m *Model) sendCurrentInput() tea.Cmd {
 	if !isEdit {
 		cmds = append(cmds, m.loadTailAfterSend())
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
 // loadTailAfterSend loads the latest window when a message was sent while
 // an older one is shown (paged up, or jumped to a search result or date), so
 // the sent message lands where it belongs rather than at the bottom of
 // stale history.
-func (m *Model) loadTailAfterSend() tea.Cmd {
+func (m *Model) loadTailAfterSend() Cmd {
 	chatIdx := m.currentChatIndex()
 	if chatIdx < 0 || m.currentAccount < 0 || m.currentAccount >= len(m.accounts) {
 		return nil
@@ -241,7 +241,7 @@ func (m Model) echoEncryption(msg *Message, chat Chat) {
 // is always its own message, never bundled into an attachment's body.
 // sendOpts carries the reply target (if any), captured by the caller before
 // m.replyTo is cleared. The outcome arrives as textSentMsg.
-func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) tea.Cmd {
+func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) Cmd {
 	newMsg := Message{
 		Author:    "me",
 		Content:   text,
@@ -257,7 +257,7 @@ func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) tea.Cmd {
 	m.echoEncryption(&newMsg, chat)
 
 	daemon, accountIdx, to := m.daemon, m.currentAccount, chat.Address
-	cmds := []tea.Cmd{m.sends.chat(accountIdx, to).run(func() tea.Msg {
+	cmds := []Cmd{m.sends.chat(accountIdx, to).run(func() Msg {
 		id, err := daemon.Send(accountIdx, to, text, sendOpts)
 		return textSentMsg{accountIdx: accountIdx, to: to, localID: sendOpts.LocalID, id: id, err: err}
 	})}
@@ -267,15 +267,15 @@ func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) tea.Cmd {
 	if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
 		cmds = append(cmds, m.setChatLastMessage(m.currentAccount, chatIdx, MessagePreviewContent(newMsg)))
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
 // sendChange queues a send changing one already made (an edit, reaction or
 // retraction) behind the chat's earlier sends; what names it in the notice
 // should it fail.
-func (m *Model) sendChange(to, text string, opts SendOptions, what string) tea.Cmd {
+func (m *Model) sendChange(to, text string, opts SendOptions, what string) Cmd {
 	daemon, accountIdx := m.daemon, m.currentAccount
-	return m.sends.chat(accountIdx, to).run(func() tea.Msg {
+	return m.sends.chat(accountIdx, to).run(func() Msg {
 		_, err := daemon.Send(accountIdx, to, text, opts)
 		return changeSentMsg{what: what, err: err}
 	})
@@ -309,8 +309,8 @@ type textSentMsg struct {
 }
 
 // applyTextSent marks the message sendText echoed with how its send went.
-func (m *Model) applyTextSent(msg textSentMsg) tea.Cmd {
-	var cmd tea.Cmd
+func (m *Model) applyTextSent(msg textSentMsg) Cmd {
+	var cmd Cmd
 	switch {
 	case errors.Is(msg.err, ErrQueued):
 		// Queued for replay once the account reconnects (see the daemon's
@@ -364,7 +364,7 @@ func (m *Model) applyTextSent(msg textSentMsg) tea.Cmd {
 
 // actionDeleteMessage asks to delete the selected message; a retracted one,
 // to purge it (see purgeSelectedMsg).
-func (m *Model) actionDeleteMessage() tea.Cmd {
+func (m *Model) actionDeleteMessage() Cmd {
 	if m.currentChatIndex() < 0 {
 		return nil
 	}
@@ -389,7 +389,7 @@ func (m *Model) actionDeleteMessage() tea.Cmd {
 		detail := fmt.Sprintf("%s: %s\n", msg.Author, previewText(messagePreviewBody(msg), previewLen))
 		return m.confirm("Erase this message for good?",
 			detail+"Wipes the original from local storage. Can't be undone; the peer's copy stays.",
-			func(m *Model) tea.Cmd {
+			func(m *Model) Cmd {
 				cmd := m.purgeSelectedMsg()
 				m.refreshViewport()
 				return cmd
@@ -411,7 +411,7 @@ func (m Model) canModerate(msg Message) bool {
 
 // actionModerateMessage asks to remove the selected message for everyone
 // in the room; it's flagged once the room announces it.
-func (m *Model) actionModerateMessage() tea.Cmd {
+func (m *Model) actionModerateMessage() Cmd {
 	msgs := m.currentMessages()
 	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) || !m.canModerate(msgs[m.selectedMsg]) {
 		return nil
@@ -421,14 +421,14 @@ func (m *Model) actionModerateMessage() tea.Cmd {
 	accountIdx, daemon := m.currentAccount, m.daemon
 	// Nothing makes every client honor it (XEP-0425 §6).
 	return m.confirm("Remove for everyone?", fmt.Sprintf("%s: %s\nClients that don't support removal keep showing it.", msg.Author, previewText(MessagePreviewContent(msg), previewLen)),
-		func(*Model) tea.Cmd {
-			return func() tea.Msg { return daemon.ModerateMessage(accountIdx, chat.Address, msg.ID) }
+		func(*Model) Cmd {
+			return func() Msg { return daemon.ModerateMessage(accountIdx, chat.Address, msg.ID) }
 		})
 }
 
 // actionRetryMessage resends a failed message under its LocalID, so a
 // MessageSendResolvedMsg for a queued retry still finds it.
-func (m *Model) actionRetryMessage() tea.Cmd {
+func (m *Model) actionRetryMessage() Cmd {
 	if m.currentChatIndex() < 0 {
 		return nil
 	}
@@ -473,7 +473,7 @@ func (m *Model) actionRetryMessage() tea.Cmd {
 	msgs[idx].LocalID, msgs[idx].ID, msgs[idx].Failed = sendOpts.LocalID, "", false
 	m.echoEncryption(&msgs[idx], chat)
 	daemon, accountIdx, to, text := m.daemon, m.currentAccount, chat.Address, msgs[idx].Content
-	cmds := []tea.Cmd{m.sends.chat(accountIdx, to).run(func() tea.Msg {
+	cmds := []Cmd{m.sends.chat(accountIdx, to).run(func() Msg {
 		id, err := daemon.Send(accountIdx, to, text, sendOpts)
 		return textSentMsg{accountIdx: accountIdx, to: to, localID: sendOpts.LocalID, id: id, err: err, supersedes: sendOpts.SupersedesID}
 	})}
@@ -483,12 +483,12 @@ func (m *Model) actionRetryMessage() tea.Cmd {
 		cmds = append(cmds, m.setChatLastMessage(m.currentAccount, chatIdx, MessagePreviewContent(msgs[idx])))
 	}
 	m.refreshViewport()
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
 // actionLeaveChat opens the leave-chat confirmation popup for the selected
 // chat (viewChats' DeleteMsg / a chat-item context-menu's "Leave chat").
-func (m *Model) actionHideChat() tea.Cmd {
+func (m *Model) actionHideChat() Cmd {
 	chat, ok := m.currentChat()
 	if !ok {
 		return m.showNotification("no chat selected")
@@ -502,23 +502,23 @@ func (m *Model) actionHideChat() tea.Cmd {
 }
 
 // actionResyncChat re-walks the selected chat's server archive for messages
-// that never arrived, as a tea.Cmd since it's network I/O (see
+// that never arrived, as a Cmd since it's network I/O (see
 // Daemon.ResyncChat).
-func (m *Model) actionResyncChat() tea.Cmd {
+func (m *Model) actionResyncChat() Cmd {
 	chat, ok := m.currentChat()
 	if !ok {
 		return m.showNotification("no chat selected")
 	}
 	daemon, accountIdx, address := m.daemon, m.currentAccount, chat.Address
-	return tea.Batch(
+	return Batch(
 		m.showNotification("re-syncing "+chat.Name+"…"),
-		func() tea.Msg { return daemon.ResyncChat(accountIdx, address) },
+		func() Msg { return daemon.ResyncChat(accountIdx, address) },
 	)
 }
 
 // actionRenameChat asks for the selected chat's name, prefilled with its
 // custom one if any - not with the JID, which would pin it as the name.
-func (m *Model) actionRenameChat() tea.Cmd {
+func (m *Model) actionRenameChat() Cmd {
 	chat, ok := m.currentChat()
 	if !ok {
 		return m.showNotification("no chat selected")
@@ -535,14 +535,14 @@ func (m *Model) actionRenameChat() tea.Cmd {
 	return m.openModal(&modal.Modal[*Model]{
 		Title: "Rename chat",
 		Body:  m.newInput(value, chat.Address, "Name: ", "rename"),
-		OnSubmit: func(m *Model, v any) tea.Cmd {
+		OnSubmit: func(m *Model, v any) Cmd {
 			return m.renameChat(idx, v.(string))
 		},
 	})
 }
 
 // renameChat names the chat at idx; "" clears the name.
-func (m *Model) renameChat(idx int, typed string) tea.Cmd {
+func (m *Model) renameChat(idx int, typed string) Cmd {
 	items := m.chats.Items()
 	if idx < 0 || idx >= len(items) {
 		return nil
@@ -589,7 +589,7 @@ func (m *Model) renameChat(idx int, typed string) tea.Cmd {
 const searchTabFiles = 2
 
 // actionSearchChat asks for a query to search the chat's whole history for.
-func (m *Model) actionSearchChat() tea.Cmd {
+func (m *Model) actionSearchChat() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || m.currentChatIndex() < 0 {
 		return m.showNotification("no chat selected")
@@ -608,7 +608,7 @@ func (m *Model) actionSearchChat() tea.Cmd {
 			modal.Tab{Title: "Go to date", Body: date},
 			modal.Tab{Title: "Files", Body: m.newInput("", "filter by name, or enter for all", "/ ", "list")},
 		),
-		OnSubmit: func(m *Model, v any) tea.Cmd {
+		OnSubmit: func(m *Model, v any) Cmd {
 			r := v.(modal.TabResult)
 			if day, ok := r.Value.(time.Time); ok {
 				return m.jumpToDate(day)
@@ -622,7 +622,7 @@ func (m *Model) actionSearchChat() tea.Cmd {
 }
 
 // searchChat searches the chat, opening the results busy meanwhile.
-func (m *Model) searchChat(query string) tea.Cmd {
+func (m *Model) searchChat(query string) Cmd {
 	query = strings.TrimSpace(query)
 	chat, ok := m.currentChat()
 	if !ok || query == "" {
@@ -631,17 +631,17 @@ func (m *Model) searchChat(query string) tea.Cmd {
 
 	accountIdx := m.currentAccount
 	to := chat.Address
-	return tea.Batch(m.openSearchResults(accountIdx, chat, query), m.daemon.SearchHistory(accountIdx, to, query))
+	return Batch(m.openSearchResults(accountIdx, chat, query), m.daemon.SearchHistory(accountIdx, to, query))
 }
 
-func (m *Model) actionYankMessage() tea.Cmd {
+func (m *Model) actionYankMessage() Cmd {
 	if err := m.yankSelectedMsg(); err != nil {
 		return m.showNotification("copy failed")
 	}
 	return m.showNotification("message copied")
 }
 
-func (m *Model) actionYankDraft() tea.Cmd {
+func (m *Model) actionYankDraft() Cmd {
 	if m.composeValue() == "" {
 		return nil
 	}
@@ -651,7 +651,7 @@ func (m *Model) actionYankDraft() tea.Cmd {
 	return m.showNotification("draft copied")
 }
 
-func (m *Model) actionEditMessage() tea.Cmd {
+func (m *Model) actionEditMessage() Cmd {
 	if m.currentChatIndex() < 0 {
 		return nil
 	}
@@ -692,7 +692,7 @@ func lastOwnMessageIdx(msgs []Message) int {
 }
 
 // actionGoToReplied selects the message the selected one replies to.
-func (m *Model) actionGoToReplied() tea.Cmd {
+func (m *Model) actionGoToReplied() Cmd {
 	msgs := m.currentMessages()
 	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
 		return nil
@@ -702,7 +702,7 @@ func (m *Model) actionGoToReplied() tea.Cmd {
 
 // goToReplied selects and flashes the open chat's message with id, first
 // loading a history window around it if it isn't loaded.
-func (m *Model) goToReplied(id string) tea.Cmd {
+func (m *Model) goToReplied(id string) Cmd {
 	if id == "" {
 		return nil
 	}
@@ -726,7 +726,7 @@ func (m *Model) goToReplied(id string) tea.Cmd {
 
 // flashMessage selects the message at idx, scrolls to it and briefly
 // highlights it.
-func (m *Model) flashMessage(idx int) tea.Cmd {
+func (m *Model) flashMessage(idx int) Cmd {
 	m.selectedMsg = idx
 	m.flashMsgIdx = idx
 	m.flashGen++
@@ -734,7 +734,7 @@ func (m *Model) flashMessage(idx int) tea.Cmd {
 	return flashTimer(m.flashGen)
 }
 
-func (m *Model) actionReplyMessage() tea.Cmd {
+func (m *Model) actionReplyMessage() Cmd {
 	if m.currentChatIndex() < 0 {
 		return nil
 	}
@@ -759,7 +759,7 @@ func (m *Model) actionReplyMessage() tea.Cmd {
 // actionToggleExpandMessage expands the selected message if it's a long
 // one shown collapsed, or collapses it back - what clicking its expand
 // button does.
-func (m *Model) actionToggleExpandMessage() tea.Cmd {
+func (m *Model) actionToggleExpandMessage() Cmd {
 	idx := m.selectedMsg
 	expanded, ok := m.messageCollapsible(idx)
 	if !ok {
@@ -789,7 +789,7 @@ func (m Model) messageCollapsible(idx int) (expanded, ok bool) {
 	return m.expandedMsgs[key], full != short
 }
 
-func (m *Model) actionInfoMessage() tea.Cmd {
+func (m *Model) actionInfoMessage() Cmd {
 	msgs := m.currentMessages()
 	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
 		return m.showNotification("no message selected")
@@ -799,7 +799,7 @@ func (m *Model) actionInfoMessage() tea.Cmd {
 	// render: each is a HEAD request (see fetchAttachmentSizeCmd).
 	msg := msgs[m.selectedMsg]
 	chat, _ := m.currentChat()
-	var cmds []tea.Cmd
+	var cmds []Cmd
 	for _, a := range msg.Attachments {
 		cmds = append(cmds, m.fetchAttachmentSize(a, chat.Address))
 	}
@@ -809,17 +809,17 @@ func (m *Model) actionInfoMessage() tea.Cmd {
 		ID:    infoModalID,
 		Title: "Message info",
 		Body:  text,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			if err := clipboard.WriteAll(v.(string)); err != nil {
 				return m.showNotification("copy failed")
 			}
 			return m.showNotification("URL copied")
 		},
 	}))
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
-func (m *Model) actionOpenMessage() tea.Cmd {
+func (m *Model) actionOpenMessage() Cmd {
 	msgs := m.currentMessages()
 	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
 		return m.showNotification("no message selected")
@@ -837,13 +837,13 @@ func (m *Model) actionOpenMessage() tea.Cmd {
 		isAttachment := len(msgs[m.selectedMsg].Attachments) > 0
 		return m.startOpen(items[0], isAttachment)
 	default:
-		return m.openItemMenu("Open which?", items, len(msgs[m.selectedMsg].Attachments), func(m *Model, target string, isAttachment bool) tea.Cmd {
+		return m.openItemMenu("Open which?", items, len(msgs[m.selectedMsg].Attachments), func(m *Model, target string, isAttachment bool) Cmd {
 			return m.startOpen(target, isAttachment)
 		})
 	}
 }
 
-func (m *Model) actionSaveMessage() tea.Cmd {
+func (m *Model) actionSaveMessage() Cmd {
 	msgs := m.currentMessages()
 	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
 		return m.showNotification("no message selected")
@@ -855,7 +855,7 @@ func (m *Model) actionSaveMessage() tea.Cmd {
 	case 1:
 		return m.startSave(items[0])
 	default:
-		return m.openItemMenu("Save which?", items, len(msgs[m.selectedMsg].Attachments), func(m *Model, target string, _ bool) tea.Cmd {
+		return m.openItemMenu("Save which?", items, len(msgs[m.selectedMsg].Attachments), func(m *Model, target string, _ bool) Cmd {
 			return m.startSave(target)
 		})
 	}
@@ -863,7 +863,7 @@ func (m *Model) actionSaveMessage() tea.Cmd {
 
 // actionSaveMessageAs is actionSaveMessage asking where to save, after
 // picking which item if there are several.
-func (m *Model) actionSaveMessageAs() tea.Cmd {
+func (m *Model) actionSaveMessageAs() Cmd {
 	msgs := m.currentMessages()
 	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
 		return m.showNotification("no message selected")
@@ -875,7 +875,7 @@ func (m *Model) actionSaveMessageAs() tea.Cmd {
 	case 1:
 		return m.openSaveAsPrompt(items[0])
 	default:
-		return m.openItemMenu("Save which as?", items, len(msgs[m.selectedMsg].Attachments), func(m *Model, target string, _ bool) tea.Cmd {
+		return m.openItemMenu("Save which as?", items, len(msgs[m.selectedMsg].Attachments), func(m *Model, target string, _ bool) Cmd {
 			return m.openSaveAsPrompt(target)
 		})
 	}
@@ -883,7 +883,7 @@ func (m *Model) actionSaveMessageAs() tea.Cmd {
 
 // openSaveAsPrompt asks where to save target, prefilled with where a plain
 // save would.
-func (m *Model) openSaveAsPrompt(target string) tea.Cmd {
+func (m *Model) openSaveAsPrompt(target string) Cmd {
 	dest := target
 	if dir, err := downloadsDir(); err == nil {
 		dest = uniqueDestPath(dir, attachmentDisplayName(target))
@@ -892,7 +892,7 @@ func (m *Model) openSaveAsPrompt(target string) tea.Cmd {
 	return m.openModal(&modal.Modal[*Model]{
 		Title: "Save as",
 		Body:  m.newInput(dest, "", "Path: ", "save"),
-		OnSubmit: func(m *Model, v any) tea.Cmd {
+		OnSubmit: func(m *Model, v any) Cmd {
 			// An empty path cancels instead of saving nowhere.
 			if dest := strings.TrimSpace(v.(string)); dest != "" {
 				return m.startSaveAs(target, dest)
@@ -903,7 +903,7 @@ func (m *Model) openSaveAsPrompt(target string) tea.Cmd {
 }
 
 // actionReactMessage opens the emoji picker on the selected message.
-func (m *Model) actionReactMessage() tea.Cmd {
+func (m *Model) actionReactMessage() Cmd {
 	msgs := m.currentMessages()
 	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
 		return m.showNotification("no message selected")
@@ -919,16 +919,16 @@ func (m *Model) actionReactMessage() tea.Cmd {
 	}
 	picker.Compact = true // the modal titles it and lists its keys
 	applyEmojiPickerStyles(&picker, m.styles.colors)
-	return tea.Batch(picker.Init(), m.openModal(&modal.Modal[*Model]{
+	return Batch(picker.Init(), m.openModal(&modal.Modal[*Model]{
 		Title:    "React to: " + previewText(MessagePreviewContent(msgs[idx]), previewLen),
 		Body:     &emojiPickerBody{picker: &picker},
-		OnSubmit: func(m *Model, v any) tea.Cmd { return m.confirmEmojiPick(idx, v.([]string)) },
+		OnSubmit: func(m *Model, v any) Cmd { return m.confirmEmojiPick(idx, v.([]string)) },
 	}))
 }
 
 // openPendingChat opens pendingOpenChatAddress once the current account's
 // chats are loaded.
-func (m *Model) openPendingChat() tea.Cmd {
+func (m *Model) openPendingChat() Cmd {
 	if m.pendingOpenChatAddress == "" {
 		return nil
 	}
@@ -951,7 +951,7 @@ func (m *Model) openPendingChat() tea.Cmd {
 // which nothing opened: shows the newest message and clears its unread
 // count. Called by whichever message first brings the chats in, it acts
 // once (landedOnce); the snapshot re-arms it.
-func (m *Model) landedInChat() tea.Cmd {
+func (m *Model) landedInChat() Cmd {
 	if m.landedOnce || m.currentChatIndex() < 0 {
 		return nil
 	}
@@ -971,14 +971,14 @@ func (m *Model) landedInChat() tea.Cmd {
 
 // readOpenChat marks the chat on screen read, when focus or input returns:
 // messages arriving meanwhile counted as unread (see isChatFocused).
-func (m *Model) readOpenChat() tea.Cmd {
+func (m *Model) readOpenChat() Cmd {
 	if m.selectedView != viewChat {
 		return nil
 	}
 	return m.resetChatUnread(m.currentAccount, m.currentChatIndex())
 }
 
-func (m Model) openCurrentChat() (tea.Model, tea.Cmd) {
+func (m Model) openCurrentChat() (tea.Model, Cmd) {
 	chatIdx := m.currentChatIndex()
 	if chatIdx < 0 {
 		return m, nil
@@ -986,7 +986,7 @@ func (m Model) openCurrentChat() (tea.Model, tea.Cmd) {
 	m.setSelectedView(viewChat)
 	// Left mid-history, load the latest window: messages arriving meanwhile
 	// weren't appended (see IncomingMessageMsg).
-	var jumpCmd tea.Cmd
+	var jumpCmd Cmd
 	if m.currentAccount >= 0 && m.currentAccount < len(m.accounts) &&
 		m.accounts[m.currentAccount].HistoryNewer[chatIdx] {
 		jumpCmd = m.jumpToLatestMessage()
@@ -996,7 +996,7 @@ func (m Model) openCurrentChat() (tea.Model, tea.Cmd) {
 		m.selectedMsg = len(msgs) - 1
 	}
 	// Saving it writes state.yaml through to disk: off the UI goroutine.
-	var saveCmd tea.Cmd
+	var saveCmd Cmd
 	if m.currentAccount >= 0 && m.currentAccount < len(m.accounts) {
 		if chat, ok := m.currentChat(); ok {
 			d, last := m.daemon, LastChat{AccountJID: m.accounts[m.currentAccount].Name, ChatAddress: chat.Address}
@@ -1009,7 +1009,7 @@ func (m Model) openCurrentChat() (tea.Model, tea.Cmd) {
 	m.refreshViewportFor(oldSel)
 	m.viewport.GotoBottom()
 	unreadCmd := m.resetChatUnread(m.currentAccount, m.currentChatIndex())
-	return m, tea.Batch(draftCmd, unreadCmd, m.input.Focus(), jumpCmd, saveCmd)
+	return m, Batch(draftCmd, unreadCmd, m.input.Focus(), jumpCmd, saveCmd)
 }
 
 // canEdit returns true only when selectedMsg is an "IsMe" message and isn't
@@ -1022,7 +1022,7 @@ func (m Model) canEdit(msgs []Message) bool {
 }
 
 // retractSelectedMsg flags the selected message deleted; its content is kept.
-func (m *Model) retractSelectedMsg() tea.Cmd {
+func (m *Model) retractSelectedMsg() Cmd {
 	chatIdx := m.currentChatIndex()
 	if chatIdx < 0 {
 		return nil
@@ -1032,7 +1032,7 @@ func (m *Model) retractSelectedMsg() tea.Cmd {
 		return nil
 	}
 	msgs[m.selectedMsg].Retracted = true
-	var cmd tea.Cmd
+	var cmd Cmd
 	if m.selectedMsg == len(msgs)-1 {
 		cmd = m.setChatLastMessage(m.currentAccount, chatIdx, retractedPreview)
 	}
@@ -1041,7 +1041,7 @@ func (m *Model) retractSelectedMsg() tea.Cmd {
 
 // purgeSelectedMsg erases a retracted message for good, locally - the second
 // delete (see Daemon.PurgeMessage).
-func (m *Model) purgeSelectedMsg() tea.Cmd {
+func (m *Model) purgeSelectedMsg() Cmd {
 	chatIdx := m.currentChatIndex()
 	if chatIdx < 0 {
 		return nil
@@ -1054,7 +1054,7 @@ func (m *Model) purgeSelectedMsg() tea.Cmd {
 	wasLast := idx == len(msgs)-1
 	target := msgs[idx]
 
-	var cmds []tea.Cmd
+	var cmds []Cmd
 	// A message with no stanza ID was never persisted under one (so there's
 	// nothing for the daemon to look up) - it only has to leave this view.
 	if target.ID != "" {
@@ -1075,7 +1075,7 @@ func (m *Model) purgeSelectedMsg() tea.Cmd {
 		}
 		cmds = append(cmds, m.setChatLastMessage(m.currentAccount, chatIdx, preview))
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
 func (m Model) yankSelectedMsg() error {
@@ -1092,13 +1092,13 @@ func (m Model) yankSelectedMsg() error {
 // hideSelectedChat takes the selected chat out of the list, deleting nothing.
 // It comes back from the contact manager, or when they write unless
 // auto_unhide_disabled.
-func (m *Model) hideSelectedChat() tea.Cmd {
+func (m *Model) hideSelectedChat() Cmd {
 	return m.hideChat(m.currentAccount, m.currentChatIndex())
 }
 
 // sendReaction sets our reactions on the message at idx to newMine
 // (XEP-0444).
-func (m *Model) sendReaction(idx int, newMine []string) tea.Cmd {
+func (m *Model) sendReaction(idx int, newMine []string) Cmd {
 	msgs := m.currentMessages()
 	if idx < 0 || idx >= len(msgs) {
 		return nil
@@ -1117,7 +1117,7 @@ func (m *Model) sendReaction(idx int, newMine []string) tea.Cmd {
 	newMine = fitted
 
 	msgs[idx].Reactions = setMyReactions(msgs[idx].Reactions, newMine)
-	var cmd tea.Cmd
+	var cmd Cmd
 	if idx == len(msgs)-1 {
 		if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
 			preview := MessagePreviewContent(msgs[idx])
@@ -1127,7 +1127,7 @@ func (m *Model) sendReaction(idx int, newMine []string) tea.Cmd {
 			cmd = m.setChatLastMessage(m.currentAccount, chatIdx, preview)
 		}
 	}
-	return tea.Batch(cmd, m.sendChange(chat.Address, "", SendOptions{
+	return Batch(cmd, m.sendChange(chat.Address, "", SendOptions{
 		ReactionTargetID: msgs[idx].ID,
 		Reactions:        newMine,
 	}, "reaction"))

@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -21,7 +19,7 @@ type fakeAccountAdder struct {
 	err                                 error
 }
 
-func (f *fakeAccountAdder) AddAccount(jid, password, gpgKeyID string, register bool) tea.Msg {
+func (f *fakeAccountAdder) AddAccount(jid, password, gpgKeyID string, register bool) Msg {
 	f.calls++
 	f.lastJID, f.lastPassword, f.lastGPGKeyID = jid, password, gpgKeyID
 	f.lastRegister = register
@@ -125,7 +123,7 @@ func TestAddAccountFormFieldNavigationAndSubmit(t *testing.T) {
 		t.Fatal("expected addAccountBusy to be true right after submit")
 	}
 	if cmd == nil {
-		t.Fatal("expected a tea.Cmd to run AddAccount")
+		t.Fatal("expected a Cmd to run AddAccount")
 	}
 
 	msg := nonIdleCmd(cmd)

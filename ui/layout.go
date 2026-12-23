@@ -2,8 +2,6 @@ package ui
 
 import (
 	"strings"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // setSelectedView switches the focused view; always through here, as the
@@ -21,7 +19,7 @@ func (m *Model) setSelectedView(v selectedView) {
 // enterChatPane focuses the chat pane on the chat the list has selected,
 // with that chat's draft in the compose box - not the one last opened with
 // enter, whose draft would otherwise be typed on and sent to this chat.
-func (m *Model) enterChatPane() tea.Cmd {
+func (m *Model) enterChatPane() Cmd {
 	m.setSelectedView(viewChat)
 	chatIdx := m.currentChatIndex()
 	if chatIdx < 0 {
@@ -149,7 +147,7 @@ func (m Model) sidebarWidth() int {
 
 // toggleSidebar shows or hides the chat list, saving it; when narrow, it
 // switches the pane shown, not saved.
-func (m Model) toggleSidebar() (Model, tea.Cmd) {
+func (m Model) toggleSidebar() (Model, Cmd) {
 	if m.narrow() {
 		if m.selectedView == viewChat {
 			m.setSelectedView(viewChats)

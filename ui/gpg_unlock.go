@@ -3,8 +3,6 @@ package ui
 import (
 	"os/exec"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -26,7 +24,7 @@ type gpgRetriedMsg struct{ err error }
 
 // askGPGUnlock offers to unlock the key msg reports locked, unless already
 // asking or unlocking.
-func (m *Model) askGPGUnlock(msg GPGLockedMsg) tea.Cmd {
+func (m *Model) askGPGUnlock(msg GPGLockedMsg) Cmd {
 	if m.gpgUnlock == nil || m.gpgUnlocking || msg.KeyID == "" ||
 		msg.AccountIdx < 0 || msg.AccountIdx >= len(m.accounts) {
 		return nil
@@ -38,12 +36,12 @@ func (m *Model) askGPGUnlock(msg GPGLockedMsg) tea.Cmd {
 	return m.openModal(&modal.Modal[*Model]{
 		Title: "Unlock gpg key?",
 		Body:  c,
-		OnSubmit: func(m *Model, _ any) tea.Cmd {
-			return tea.ExecProcess(m.gpgUnlock(msg.KeyID), func(err error) tea.Msg {
+		OnSubmit: func(m *Model, _ any) Cmd {
+			return execProcess(m.gpgUnlock(msg.KeyID), func(err error) Msg {
 				return gpgUnlockedMsg{accountIdx: msg.AccountIdx, err: err}
 			})
 		},
-		OnCancel: func(m *Model) tea.Cmd {
+		OnCancel: func(m *Model) Cmd {
 			m.gpgUnlocking = false
 			return nil
 		},
@@ -51,19 +49,19 @@ func (m *Model) askGPGUnlock(msg GPGLockedMsg) tea.Cmd {
 }
 
 // gpgUnlocked has the daemon read what arrived while the key was locked.
-func (m *Model) gpgUnlocked(msg gpgUnlockedMsg) tea.Cmd {
+func (m *Model) gpgUnlocked(msg gpgUnlockedMsg) Cmd {
 	m.gpgUnlocking = false
 	if msg.err != nil {
 		return m.showNotification("unlocking gpg key: " + msg.err.Error())
 	}
 	d := m.daemon
-	return func() tea.Msg {
+	return func() Msg {
 		return gpgRetriedMsg{err: d.RetryGPGDecrypt(msg.accountIdx)}
 	}
 }
 
 // applyMessageDecrypted replaces a message's ciphertext with what it says.
-func (m *Model) applyMessageDecrypted(msg MessageDecryptedMsg) tea.Cmd {
+func (m *Model) applyMessageDecrypted(msg MessageDecryptedMsg) Cmd {
 	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
 	if chatIdx < 0 {
 		return nil
@@ -82,7 +80,7 @@ func (m *Model) applyMessageDecrypted(msg MessageDecryptedMsg) tea.Cmd {
 	msgs[idx].Content, msgs[idx].Unstyled = msg.Content, msg.Unstyled
 	msgs[idx].DecryptFailed = false
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	var cmd tea.Cmd
+	var cmd Cmd
 	if idx == len(msgs)-1 {
 		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(msgs[idx]))
 	}

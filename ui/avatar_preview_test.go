@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 func avatarPreviewModel(t *testing.T, pub *fakeAvatarPublisher) Model {
@@ -77,7 +75,7 @@ func pickerRowZone(m Model, i int) string {
 }
 
 // loadedFrom runs startAvatarPreview's command and returns its decode.
-func loadedFrom(t *testing.T, cmd tea.Cmd) avatarPreviewLoadedMsg {
+func loadedFrom(t *testing.T, cmd Cmd) avatarPreviewLoadedMsg {
 	t.Helper()
 	loaded, ok := findMsg[avatarPreviewLoadedMsg](cmd)
 	if !ok {

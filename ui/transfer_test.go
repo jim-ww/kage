@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 func TestRenderProgressBarFillsProportionally(t *testing.T) {
@@ -169,7 +167,7 @@ func TestUpdateHandlesFileTransferDoneMsg(t *testing.T) {
 
 func TestUpdateChannelProgressReArmsListening(t *testing.T) {
 	m := newTestModel(nil)
-	ch := make(chan tea.Msg, 2)
+	ch := make(chan Msg, 2)
 	next, cmd := m.Update(transferProgressChanMsg{
 		FileTransferProgressMsg: FileTransferProgressMsg{ID: "url1", Label: "downloading y.png", Sent: 1, Total: 4},
 		ch:                      ch,

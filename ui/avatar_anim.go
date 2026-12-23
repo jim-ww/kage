@@ -9,8 +9,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // avatarsAnimated applies the config's AvatarsAnimated: an animated GIF
@@ -184,7 +182,7 @@ func (m Model) shownAvatars() []string {
 // animateAvatars shows the avatars on screen at their current frames and
 // keeps one tick pending while any of them plays; nothing plays while
 // nobody's looking (idle, or the terminal without focus).
-func (m *Model) animateAvatars() tea.Cmd {
+func (m *Model) animateAvatars() Cmd {
 	if m.avatarTicking || !avatarsAnimated.Load() || !m.focused || m.idle {
 		return nil
 	}
@@ -193,5 +191,5 @@ func (m *Model) animateAvatars() tea.Cmd {
 		return nil
 	}
 	m.avatarTicking = true
-	return tea.Tick(next, func(time.Time) tea.Msg { return avatarFrameMsg{} })
+	return Tick(next, func(time.Time) Msg { return avatarFrameMsg{} })
 }

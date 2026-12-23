@@ -5,14 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 )
 
 // shortcutMenu opens a menu whose items record which one ran into *ran.
 func shortcutMenu(m *Model, ran *string) {
 	item := func(label string, key rune) contextMenuItem {
-		return contextMenuItem{label: label, key: key, run: func(*Model) tea.Cmd { *ran = label; return nil }}
+		return contextMenuItem{label: label, key: key, run: func(*Model) Cmd { *ran = label; return nil }}
 	}
 	m.openContextMenu("Test", []contextMenuItem{item("First", 0), item("Mute", 'm'), item("Reject", 'n')})
 }
@@ -47,7 +46,7 @@ func TestContextMenuShortcutBeatsConfirmNo(t *testing.T) {
 
 	// Without such an item, n is just a key the menu has no use for.
 	ran = ""
-	m.openContextMenu("Plain", []contextMenuItem{{label: "A", run: func(*Model) tea.Cmd { ran = "A"; return nil }}})
+	m.openContextMenu("Plain", []contextMenuItem{{label: "A", run: func(*Model) Cmd { ran = "A"; return nil }}})
 	next, _ = m.Update(evText("n"))
 	m = next.(Model)
 	if ran != "" || menuOf(m) == nil {
@@ -75,7 +74,7 @@ func TestRefreshContextMenu(t *testing.T) {
 	items := func() []contextMenuItem {
 		out := make([]contextMenuItem, n)
 		for i := range out {
-			out[i] = contextMenuItem{label: string(rune('a' + i)), run: func(*Model) tea.Cmd { return nil }}
+			out[i] = contextMenuItem{label: string(rune('a' + i)), run: func(*Model) Cmd { return nil }}
 		}
 		return out
 	}
@@ -103,8 +102,8 @@ func TestContextMenuRowsNeverWrap(t *testing.T) {
 	m := newTestModel(nil)
 	open := func(label string) string {
 		m.openContextMenu("x", []contextMenuItem{
-			{label: label, run: func(*Model) tea.Cmd { return nil }},
-			{label: "Short", key: 's', run: func(*Model) tea.Cmd { return nil }},
+			{label: label, run: func(*Model) Cmd { return nil }},
+			{label: "Short", key: 's', run: func(*Model) Cmd { return nil }},
 		})
 		return m.modals.View()
 	}

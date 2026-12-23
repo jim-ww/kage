@@ -5,8 +5,6 @@ import (
 	"image/color"
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // Daemon is embedded (and left nil) purely so this satisfies the
@@ -21,7 +19,7 @@ type fakeAvatarPublisher struct {
 	err        error
 }
 
-func (f *fakeAvatarPublisher) SyncOwnAvatar(accountIdx int) tea.Msg {
+func (f *fakeAvatarPublisher) SyncOwnAvatar(accountIdx int) Msg {
 	f.syncCalls++
 	return OwnAvatarSyncedMsg{AccountIdx: accountIdx}
 }
@@ -192,7 +190,7 @@ func TestAvatarPublishResultIsANotice(t *testing.T) {
 }
 
 // updated runs one message through Update and returns the resulting Model.
-func updated(t *testing.T, m Model, msg tea.Msg) Model {
+func updated(t *testing.T, m Model, msg Msg) Model {
 	t.Helper()
 	next, _ := m.Update(msg)
 	got, ok := next.(Model)
@@ -204,14 +202,14 @@ func updated(t *testing.T, m Model, msg tea.Msg) Model {
 
 // containsAvatarPublished reports whether cmd yields an AvatarPublishedMsg,
 // looking inside a batch since Update batches its commands.
-func containsAvatarPublished(cmd tea.Cmd) bool {
+func containsAvatarPublished(cmd Cmd) bool {
 	if cmd == nil || isTimerCmd(cmd) {
 		return false
 	}
 	switch msg := cmd().(type) {
 	case AvatarPublishedMsg:
 		return true
-	case tea.BatchMsg:
+	case BatchMsg:
 		for _, inner := range msg {
 			if containsAvatarPublished(inner) {
 				return true

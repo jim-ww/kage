@@ -2,7 +2,6 @@ package ui
 
 import (
 	"charm.land/bubbles/v2/textinput"
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/jim-ww/kage/ui/modal"
@@ -23,33 +22,33 @@ func newModalStack(zm *zone.Manager, colors uiColors) modal.Stack[*Model] {
 }
 
 // openModal shows md over the chat area, on top of any modal already open.
-func (m *Model) openModal(md *modal.Modal[*Model]) tea.Cmd {
+func (m *Model) openModal(md *modal.Modal[*Model]) Cmd {
 	m.modals.SetSize(m.chatAreaWidth(), m.popupAreaHeight())
 	return m.modals.Push(md)
 }
 
 // confirm asks a yes/no question, title with detail under it; yes runs
 // onYes.
-func (m *Model) confirm(title, detail string, onYes func(*Model) tea.Cmd) tea.Cmd {
+func (m *Model) confirm(title, detail string, onYes func(*Model) Cmd) Cmd {
 	c := modal.NewConfirm(detail)
 	c.Yes, c.No, c.Match = m.keys.ConfirmYes, m.keys.ConfirmNo, matchesKey
 	return m.openModal(&modal.Modal[*Model]{
 		Title:    title,
 		Body:     c,
-		OnSubmit: func(m *Model, _ any) tea.Cmd { return onYes(m) },
+		OnSubmit: func(m *Model, _ any) Cmd { return onYes(m) },
 	})
 }
 
 // ask is confirm for a question where no is an answer too: onNo runs on
 // it, nothing on esc.
-func (m *Model) ask(title, detail string, onYes, onNo func(*Model) tea.Cmd) tea.Cmd {
+func (m *Model) ask(title, detail string, onYes, onNo func(*Model) Cmd) Cmd {
 	c := modal.NewConfirm(detail)
 	c.Yes, c.No, c.Match = m.keys.ConfirmYes, m.keys.ConfirmNo, matchesKey
 	c.NoAnswers = true
 	return m.openModal(&modal.Modal[*Model]{
 		Title: title,
 		Body:  c,
-		OnSubmit: func(m *Model, v any) tea.Cmd {
+		OnSubmit: func(m *Model, v any) Cmd {
 			if yes, _ := v.(bool); yes {
 				return onYes(m)
 			}

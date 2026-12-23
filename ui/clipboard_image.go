@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // readClipboardImage fetches raw image bytes directly from the system
@@ -117,7 +115,7 @@ func writeClipboardImage(data []byte) (string, error) {
 
 // pasteClipboardImage is the PasteImage keybind's Cmd: fetch the clipboard
 // image directly and report a path (or error) via clipboardImageResultMsg.
-func pasteClipboardImage() tea.Msg {
+func pasteClipboardImage() Msg {
 	data, err := readClipboardImage()
 	if err != nil {
 		return clipboardImageResultMsg{err: err}

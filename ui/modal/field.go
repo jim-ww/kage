@@ -1,6 +1,7 @@
 package modal
 
 import (
+	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 
 	tea "charm.land/bubbletea/v2"
@@ -15,8 +16,8 @@ type Field interface {
 	// Value is the field's value as text: what's typed, "true"/"false",
 	// the chosen option's Value.
 	Value() string
-	UpdateField(msg tea.Msg) tea.Cmd
-	Focus() tea.Cmd
+	UpdateField(msg runtime.Msg) runtime.Cmd
+	Focus() runtime.Cmd
 	Blur()
 	SetSize(width, height int)
 }
@@ -77,7 +78,7 @@ func (t *Toggle) View() string {
 
 func (t *Toggle) Value() string { return strconv.FormatBool(t.On) }
 
-func (t *Toggle) UpdateField(msg tea.Msg) tea.Cmd {
+func (t *Toggle) UpdateField(msg runtime.Msg) runtime.Cmd {
 	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == spaceKey.String() {
 		t.On = !t.On
 	}
@@ -85,7 +86,7 @@ func (t *Toggle) UpdateField(msg tea.Msg) tea.Cmd {
 }
 
 func (t *Toggle) Click()             { t.On = !t.On }
-func (t *Toggle) Focus() tea.Cmd     { t.focused = true; return nil }
+func (t *Toggle) Focus() runtime.Cmd { t.focused = true; return nil }
 func (t *Toggle) Blur()              { t.focused = false }
 func (t *Toggle) SetSize(int, int)   {}
 func (t *Toggle) FieldHints() []Hint { return []Hint{KeyHint(spaceKey, "toggle")} }
@@ -143,7 +144,7 @@ func (c *Choice) move(dir int) {
 	}
 }
 
-func (c *Choice) UpdateField(msg tea.Msg) tea.Cmd {
+func (c *Choice) UpdateField(msg runtime.Msg) runtime.Cmd {
 	if k, ok := msg.(tea.KeyPressMsg); ok {
 		switch keyname.Of(k) {
 		case "left", "h":
@@ -156,7 +157,7 @@ func (c *Choice) UpdateField(msg tea.Msg) tea.Cmd {
 }
 
 func (c *Choice) Click()             { c.move(1) }
-func (c *Choice) Focus() tea.Cmd     { c.focused = true; return nil }
+func (c *Choice) Focus() runtime.Cmd { c.focused = true; return nil }
 func (c *Choice) Blur()              { c.focused = false }
 func (c *Choice) SetSize(int, int)   {}
 func (c *Choice) FieldHints() []Hint { return []Hint{KeyHint(rightKey, "change")} }

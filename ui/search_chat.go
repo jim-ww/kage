@@ -44,7 +44,7 @@ func (m Model) newSearchDatePicker(days []time.Time) datepicker.Model {
 // jumpToDate loads the current chat's history from the start of day on and
 // lands on its first message there (see landOnDate) - or on the newest
 // before it, if nothing was said that day or since.
-func (m *Model) jumpToDate(day time.Time) tea.Cmd {
+func (m *Model) jumpToDate(day time.Time) Cmd {
 	chat, ok := m.currentChat()
 	chatIdx := m.currentChatIndex()
 	if !ok || chatIdx < 0 {
@@ -123,7 +123,7 @@ type searchResultsBody struct {
 // What the results act with: ask for a filter (/).
 type searchResultsFilter struct{}
 
-func (b *searchResultsBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
+func (b *searchResultsBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if b.status != "" || b.err != "" {
 		return nil, modal.Continue
 	}
@@ -139,7 +139,7 @@ func (b *searchResultsBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
 	}
 	cmd, outcome := b.Menu.Update(msg)
 	b.label()
-	return tea.Batch(cmd, b.sizesCmd()), outcome
+	return Batch(cmd, b.sizesCmd()), outcome
 }
 
 // header says how the results are narrowed.
@@ -289,7 +289,7 @@ func (b *searchResultsBody) label() {
 
 // sizesCmd asks for the sizes of a files list's rows in view, when those
 // are rows it hasn't asked for yet (see chatFileSizesMsg).
-func (b *searchResultsBody) sizesCmd() tea.Cmd {
+func (b *searchResultsBody) sizesCmd() Cmd {
 	start, end := b.Window()
 	win := [3]int{start, end, b.listed}
 	if !b.files || win == b.sized || start >= end {
@@ -301,7 +301,7 @@ func (b *searchResultsBody) sizesCmd() tea.Cmd {
 		targets = append(targets, b.messages[idx].Attachments[0])
 	}
 	jid := b.chatAddress
-	return func() tea.Msg { return chatFileSizesMsg{jid: jid, targets: targets} }
+	return func() Msg { return chatFileSizesMsg{jid: jid, targets: targets} }
 }
 
 // filterText is what the filter matches message idx against: its content,
@@ -386,7 +386,7 @@ func searchResultDate(t, now time.Time, timePart string) string {
 
 // openSearchResults shows the results of searching the current chat for
 // query, busy until HistorySearchResultMsg brings them.
-func (m *Model) openSearchResults(accountIdx int, chat Chat, query string) tea.Cmd {
+func (m *Model) openSearchResults(accountIdx int, chat Chat, query string) Cmd {
 	body := &searchResultsBody{accountIdx: accountIdx, chatAddress: chat.Address, peerName: chat.Name, query: query, status: "searching…"}
 	return m.openResults(searchResultsModalID, "Search: "+query, body)
 }
@@ -394,7 +394,7 @@ func (m *Model) openSearchResults(accountIdx int, chat Chat, query string) tea.C
 // openResults opens body, a text search's results or a chat's files: a
 // list whose pick jumps the chat to that message, and whose / asks for a
 // filter.
-func (m *Model) openResults(id, title string, body *searchResultsBody) tea.Cmd {
+func (m *Model) openResults(id, title string, body *searchResultsBody) Cmd {
 	menu := modal.NewMenu()
 	menu.Styles.Cursor = onAccent(m.styles.colors.accentCyan)
 	menu.Styles.Hover = lipgloss.NewStyle().Foreground(m.styles.colors.accentCyan)
@@ -409,14 +409,14 @@ func (m *Model) openResults(id, title string, body *searchResultsBody) tea.Cmd {
 		Title:    title,
 		Body:     body,
 		MaxWidth: body.PreferredWidth(),
-		OnSubmit: func(m *Model, v any) tea.Cmd {
+		OnSubmit: func(m *Model, v any) Cmd {
 			return m.loadSearchResult(body.accountIdx, body.chatAddress, body.messages[body.shown[v.(int)]])
 		},
-		OnAct: func(m *Model, _ any) tea.Cmd {
+		OnAct: func(m *Model, _ any) Cmd {
 			return m.openModal(&modal.Modal[*Model]{
 				Title: filterTitle,
 				Body:  m.newInput(body.filter, placeholder, "/ ", "filter"),
-				OnSubmit: func(m *Model, v any) tea.Cmd {
+				OnSubmit: func(m *Model, v any) Cmd {
 					body.filter = v.(string)
 					body.relist()
 					return body.sizesCmd()
@@ -430,7 +430,7 @@ func (m *Model) openResults(id, title string, body *searchResultsBody) tea.Cmd {
 // on target — the same anchor-based load every other window
 // transition uses (see HistoryAnchor's doc comment), just with the anchor
 // coming from a search match instead of a scroll edge.
-func (m *Model) loadSearchResult(accountIdx int, chatAddress string, target Message) tea.Cmd {
+func (m *Model) loadSearchResult(accountIdx int, chatAddress string, target Message) Cmd {
 	chatIdx := m.chatIndexByAddress(accountIdx, chatAddress)
 	if chatIdx < 0 {
 		return nil

@@ -13,14 +13,14 @@ import (
 // updateKeyMsg handles every tea.KeyMsg. handled is false only when the key
 // didn't match anything and should fall through to Update's focused-component
 // routing (the compose input, chat list, etc).
-func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
-	var cmds []tea.Cmd
+func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, Cmd, bool) {
+	var cmds []Cmd
 
 	// ── Chat list filter input intercepts all input until dismissed ────
 	// Otherwise keys typed into the filter (e.g. "l") get matched against
 	// global bindings like ChatOpen first and never reach the list.
 	if m.selectedView == viewChats && m.chats.FilterState() == list.Filtering {
-		var cmd tea.Cmd
+		var cmd Cmd
 		*m.chats, cmd = m.chats.Update(event.ToTea(msg))
 		return m, cmd, true
 	}
@@ -33,10 +33,10 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 
 	case matchesKey(msg, m.keys.Quit):
 		if msg.String() == "ctrl+c" {
-			return m, tea.Quit, true
+			return m, Quit, true
 		}
 		if m.selectedView != viewChat {
-			return m, m.confirm("Quit kage?", "", func(*Model) tea.Cmd { return tea.Quit }), true
+			return m, m.confirm("Quit kage?", "", func(*Model) Cmd { return Quit }), true
 		}
 
 	case matchesKey(msg, m.keys.Back):
@@ -137,7 +137,7 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		if m.selectedView == viewChat {
 			if m.currentChatIndex() < 0 {
 				cmds = append(cmds, m.showNotification("no chat selected"))
-				return m, tea.Batch(cmds...), true
+				return m, Batch(cmds...), true
 			}
 			return m, m.openFilePicker(pickAttach), true
 		}
@@ -146,7 +146,7 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		if m.selectedView == viewChat {
 			if m.currentChatIndex() < 0 {
 				cmds = append(cmds, m.showNotification("no chat selected"))
-				return m, tea.Batch(cmds...), true
+				return m, Batch(cmds...), true
 			}
 			return m, pasteClipboardImage, true
 		}
@@ -190,7 +190,7 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			m.setComposeValue("")
 			m.pushDraftSnapshot("")
 			m.notifyTypingStopped()
-			var cmd tea.Cmd
+			var cmd Cmd
 			if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
 				cmd = m.saveChatDraft(m.currentAccount, chatIdx, "")
 			}
@@ -224,7 +224,7 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case isViewportPagingKey(msg):
 		if m.selectedView == viewChat {
 			oldOffset := m.viewport.YOffset()
-			var viewportCmd tea.Cmd
+			var viewportCmd Cmd
 			viewportCmd = m.viewport.Update(msg)
 			cmds = append(cmds, viewportCmd)
 			// Keep the message selection in sync with whatever paging
@@ -245,7 +245,7 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			if m.viewport.AtBottom() {
 				cmds = append(cmds, m.maybeLoadNewerHistory())
 			}
-			return m, tea.Batch(cmds...), true
+			return m, Batch(cmds...), true
 		}
 
 	// ── Compose box word-left guard ─────────────────────────────────────
@@ -292,7 +292,7 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		if m.selectedView == viewAccounts && m.currentAccount > 0 {
 			cmds = append(cmds, m.switchAccount(m.currentAccount-1))
-			return m, tea.Batch(cmds...), true
+			return m, Batch(cmds...), true
 		}
 		if m.selectedView == viewChat && m.selectedMsg > 0 {
 			old := m.selectedMsg
@@ -312,7 +312,7 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		if m.selectedView == viewAccounts && m.currentAccount < len(m.accounts)-1 {
 			cmds = append(cmds, m.switchAccount(m.currentAccount+1))
-			return m, tea.Batch(cmds...), true
+			return m, Batch(cmds...), true
 		}
 		if m.selectedView == viewChat {
 			chatIdx := m.currentChatIndex()
@@ -453,8 +453,8 @@ func (m Model) updateKeyMsg(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 
 // deleteSelectedMessage deletes the selected message, as the delete
 // confirmation's yes does.
-func (m *Model) deleteSelectedMessage() tea.Cmd {
-	var cmds []tea.Cmd
+func (m *Model) deleteSelectedMessage() Cmd {
+	var cmds []Cmd
 	// A still-Pending or Failed message was never actually sent
 	// (both are backed by an outbox row - see
 	// account.go's enqueueOutbox/markOutboxFailed) - nothing to
@@ -492,5 +492,5 @@ func (m *Model) deleteSelectedMessage() tea.Cmd {
 		}
 	}
 	m.refreshViewport()
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }

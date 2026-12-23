@@ -72,11 +72,11 @@ func (b *desktopVolumeBody) cellAt(msg event.MouseMsg) int {
 	return -1
 }
 
-func (b *desktopVolumeBody) step(n int) (tea.Cmd, modal.Outcome) {
+func (b *desktopVolumeBody) step(n int) (Cmd, modal.Outcome) {
 	return nil, modal.Act(desktopVolumeSet(b.volume + n*desktopVolumeStep))
 }
 
-func (b *desktopVolumeBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
+func (b *desktopVolumeBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch {
@@ -147,7 +147,7 @@ func (b *desktopVolumeBody) Hints() []modal.Hint {
 
 // openDesktopVolume opens the volume modal, if there's a screen share whose
 // audio it could adjust.
-func (m *Model) openDesktopVolume() tea.Cmd {
+func (m *Model) openDesktopVolume() Cmd {
 	if m.call == nil || m.call.video != "screen" {
 		return m.showNotification("not sharing the screen")
 	}
@@ -156,7 +156,7 @@ func (m *Model) openDesktopVolume() tea.Cmd {
 		ID:    desktopVolumeModalID,
 		Title: "Desktop audio volume",
 		Body:  body,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			switch v := v.(type) {
 			case desktopVolumeSet:
 				return m.setDesktopVolume(int(v))
@@ -187,7 +187,7 @@ func (m *Model) refreshDesktopVolume() {
 
 // setDesktopVolume sets the volume to percent (clamped and snapped to a
 // step), showing it at once rather than waiting for the daemon's echo.
-func (m *Model) setDesktopVolume(percent int) tea.Cmd {
+func (m *Model) setDesktopVolume(percent int) Cmd {
 	if m.call == nil {
 		return nil
 	}

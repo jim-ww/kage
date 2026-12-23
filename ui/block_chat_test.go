@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 type fakeBlocker struct {
@@ -13,7 +12,7 @@ type fakeBlocker struct {
 	calls []string
 }
 
-func (f *fakeBlocker) SetBlocked(accountIdx int, address string, blocked bool) tea.Msg {
+func (f *fakeBlocker) SetBlocked(accountIdx int, address string, blocked bool) Msg {
 	f.calls = append(f.calls, address+" "+map[bool]string{true: "block", false: "unblock"}[blocked])
 	return BlockedSetMsg{AccountIdx: accountIdx, Address: address, Blocked: blocked}
 }

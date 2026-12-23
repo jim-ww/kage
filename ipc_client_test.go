@@ -14,11 +14,11 @@ import (
 // recordingModel is a minimal tea.Model that reports every Msg it receives
 // on a channel, so the test can observe what actually reached the program.
 type recordingModel struct {
-	received chan tea.Msg
+	received chan ui.Msg
 }
 
-func (m recordingModel) Init() tea.Cmd { return nil }
-func (m recordingModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m recordingModel) Init() ui.Cmd { return nil }
+func (m recordingModel) Update(msg ui.Msg) (tea.Model, ui.Cmd) {
 	if _, ok := msg.(tea.QuitMsg); ok {
 		return m, tea.Quit
 	}
@@ -39,8 +39,8 @@ type stallingModel struct {
 	received chan string
 }
 
-func (m stallingModel) Init() tea.Cmd { return nil }
-func (m stallingModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m stallingModel) Init() ui.Cmd { return nil }
+func (m stallingModel) Update(msg ui.Msg) (tea.Model, ui.Cmd) {
 	pm, ok := msg.(ui.PresenceMsg)
 	if !ok {
 		return m, nil
@@ -92,7 +92,7 @@ func TestIPCClientDoesNotDropEventsBeforeProgramReady(t *testing.T) {
 
 	// Roomy enough that bubbletea's own startup traffic can't fill the buffer
 	// and get our PresenceMsg dropped by the non-blocking send in Update.
-	model := recordingModel{received: make(chan tea.Msg, 64)}
+	model := recordingModel{received: make(chan ui.Msg, 64)}
 	p := tea.NewProgram(model, tea.WithoutRenderer(), tea.WithInput(nil), tea.WithOutput(io.Discard), tea.WithoutSignalHandler())
 	go p.Run()
 	defer p.Quit()

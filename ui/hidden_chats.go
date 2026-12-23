@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // Hiding a chat takes it out of the chat list without touching anything
@@ -105,23 +104,23 @@ func (m Model) isChatHidden(accountIdx int, address string) bool {
 // persist call is what makes it survive a restart; failing it leaves the
 // chat hidden for this session rather than refusing the action, since the
 // user has already seen it go.
-func (m *Model) hideChat(accountIdx, chatIdx int) tea.Cmd {
+func (m *Model) hideChat(accountIdx, chatIdx int) Cmd {
 	chat, cmd, ok := m.applyHideChat(accountIdx, chatIdx)
 	if !ok {
 		return nil
 	}
-	cmds := []tea.Cmd{cmd}
+	cmds := []Cmd{cmd}
 	if err := m.persistChatHidden(accountIdx, chat.Address, true); err != nil {
 		cmds = append(cmds, m.showNotification("hiding "+chat.Address+": "+err.Error()))
 	} else {
 		cmds = append(cmds, m.showNotification("hid "+chat.Address+" — unhide from the contact manager"))
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
 // applyHideChat is hideChat's state change alone, without persisting it -
 // also how a chat another attached TUI hid disappears from this one.
-func (m *Model) applyHideChat(accountIdx, chatIdx int) (Chat, tea.Cmd, bool) {
+func (m *Model) applyHideChat(accountIdx, chatIdx int) (Chat, Cmd, bool) {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return Chat{}, nil, false
 	}
@@ -141,21 +140,21 @@ func (m *Model) applyHideChat(accountIdx, chatIdx int) (Chat, tea.Cmd, bool) {
 
 // unhideChat puts a hidden chat back at the end of the list, with whatever
 // history was loaded when it was hidden.
-func (m *Model) unhideChat(accountIdx int, address string) tea.Cmd {
+func (m *Model) unhideChat(accountIdx int, address string) Cmd {
 	cmd, ok := m.applyUnhideChat(accountIdx, address)
 	if !ok {
 		return nil
 	}
-	cmds := []tea.Cmd{cmd}
+	cmds := []Cmd{cmd}
 	if err := m.persistChatHidden(accountIdx, address, false); err != nil {
 		cmds = append(cmds, m.showNotification("unhiding "+address+": "+err.Error()))
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }
 
 // applyUnhideChat is unhideChat's state change alone, without persisting
 // it - see applyHideChat.
-func (m *Model) applyUnhideChat(accountIdx int, address string) (tea.Cmd, bool) {
+func (m *Model) applyUnhideChat(accountIdx int, address string) (Cmd, bool) {
 	stash := m.hiddenChats[accountIdx]
 	key := strings.ToLower(address)
 	h, ok := stash[key]
@@ -189,7 +188,7 @@ func (m Model) persistChatHidden(accountIdx int, address string, hidden bool) er
 
 // reselectAfterHide keeps the chat list usable once a row disappears from
 // under the cursor, mirroring what removing a chat used to do.
-func (m *Model) reselectAfterHide(accountIdx, chatIdx int) tea.Cmd {
+func (m *Model) reselectAfterHide(accountIdx, chatIdx int) Cmd {
 	if accountIdx != m.currentAccount {
 		return nil
 	}

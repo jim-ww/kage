@@ -56,7 +56,7 @@ type openPGPKeysBody struct {
 	height     int
 }
 
-func (b *openPGPKeysBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
+func (b *openPGPKeysBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if b.Busy() {
 		return nil, modal.Continue
 	}
@@ -153,7 +153,7 @@ func shortFingerprint(fingerprint string) string {
 
 // openOpenPGPKeys opens the OpenPGP keys screen for jid's keys on
 // accountIdx, titled after who they are, and asks the daemon for them.
-func (m *Model) openOpenPGPKeys(accountIdx int, jid, who string) tea.Cmd {
+func (m *Model) openOpenPGPKeys(accountIdx int, jid, who string) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -171,7 +171,7 @@ func (m *Model) openOpenPGPKeys(accountIdx int, jid, who string) tea.Cmd {
 		ID:    openPGPKeysModalID,
 		Title: who + " · OpenPGP keys",
 		Body:  body,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			k := body.highlighted()
 			if k == nil {
 				return nil
@@ -185,12 +185,12 @@ func (m *Model) openOpenPGPKeys(accountIdx int, jid, who string) tea.Cmd {
 			return nil
 		},
 	})
-	return tea.Batch(cmd, m.fetchOpenPGPKeys(body))
+	return Batch(cmd, m.fetchOpenPGPKeys(body))
 }
 
 // actionChatOpenPGPKeys opens the OpenPGP keys screen for the selected
 // chat's contact.
-func (m *Model) actionChatOpenPGPKeys() tea.Cmd {
+func (m *Model) actionChatOpenPGPKeys() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || chat.Room || chat.PrivateRoom != "" {
 		return m.showNotification("no contact chat selected")
@@ -206,7 +206,7 @@ func (m *Model) openPGPKeyMenuItems(body *openPGPKeysBody, k OpenPGPKey) []conte
 			continue
 		}
 		label := strings.ToUpper(tk.label[:1]) + tk.label[1:]
-		items = append(items, contextMenuItem{label: label, key: tk.key, run: func(m *Model) tea.Cmd {
+		items = append(items, contextMenuItem{label: label, key: tk.key, run: func(m *Model) Cmd {
 			return m.setOpenPGPKeyTrust(body, k, tk.trust)
 		}})
 	}
@@ -214,19 +214,19 @@ func (m *Model) openPGPKeyMenuItems(body *openPGPKeysBody, k OpenPGPKey) []conte
 }
 
 // fetchOpenPGPKeys asks the daemon for body's keys.
-func (m *Model) fetchOpenPGPKeys(body *openPGPKeysBody) tea.Cmd {
+func (m *Model) fetchOpenPGPKeys(body *openPGPKeysBody) Cmd {
 	body.status, body.err = "loading…", ""
 	daemon, accountIdx, jid := m.daemon, body.accountIdx, body.jid
-	return func() tea.Msg { return daemon.PeerOpenPGPKeys(accountIdx, jid) }
+	return func() Msg { return daemon.PeerOpenPGPKeys(accountIdx, jid) }
 }
 
 // setOpenPGPKeyTrust sets k's trust - verifying only once the user
 // confirms the fingerprint matches the one their contact has.
-func (m *Model) setOpenPGPKeyTrust(body *openPGPKeysBody, k OpenPGPKey, trust DeviceTrust) tea.Cmd {
-	set := func(m *Model) tea.Cmd {
+func (m *Model) setOpenPGPKeyTrust(body *openPGPKeysBody, k OpenPGPKey, trust DeviceTrust) Cmd {
+	set := func(m *Model) Cmd {
 		body.status, body.err = "saving…", ""
 		daemon, accountIdx, jid := m.daemon, body.accountIdx, body.jid
-		return func() tea.Msg { return daemon.SetOpenPGPKeyTrust(accountIdx, jid, k.Fingerprint, trust) }
+		return func() Msg { return daemon.SetOpenPGPKeyTrust(accountIdx, jid, k.Fingerprint, trust) }
 	}
 	if trust != DeviceVerified {
 		return set(m)
@@ -251,7 +251,7 @@ func (m *Model) openPGPKeysOpen(accountIdx int, jid string) *openPGPKeysBody {
 
 // openPGPKeysUpdate applies the daemon's OpenPGP key messages to the open
 // screen.
-func (m *Model) openPGPKeysUpdate(msg tea.Msg) tea.Cmd {
+func (m *Model) openPGPKeysUpdate(msg Msg) Cmd {
 	switch msg := msg.(type) {
 	case PeerOpenPGPKeysMsg:
 		if body := m.openPGPKeysOpen(msg.AccountIdx, msg.JID); body != nil {

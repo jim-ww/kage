@@ -2,8 +2,6 @@ package ui
 
 import (
 	"sync"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // sendQueues is a sendQueue per chat, so a slow one holds back no other.
@@ -74,8 +72,8 @@ func (q *sendQueue) after() <-chan struct{} {
 
 // run queues send now, in Update, and returns the command that waits for
 // its result: commands themselves start in no particular order.
-func (q *sendQueue) run(send func() tea.Msg) tea.Cmd {
-	result := make(chan tea.Msg, 1)
+func (q *sendQueue) run(send func() Msg) Cmd {
+	result := make(chan Msg, 1)
 	q.push(func() { result <- send() })
-	return func() tea.Msg { return <-result }
+	return func() Msg { return <-result }
 }

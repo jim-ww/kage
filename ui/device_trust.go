@@ -53,7 +53,7 @@ const sessionResetKey = 'r'
 // with the highlighted device.
 type deviceSessionReset struct{}
 
-func (b *deviceTrustBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
+func (b *deviceTrustBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if b.Busy() {
 		return nil, modal.Continue
 	}
@@ -139,7 +139,7 @@ func (b *deviceTrustBody) setDevices(devices []OmemoDevice) {
 
 // openDeviceTrust opens the device trust screen for jid's devices on
 // accountIdx, titled after who they are, and asks the daemon for them.
-func (m *Model) openDeviceTrust(accountIdx int, jid, who string) tea.Cmd {
+func (m *Model) openDeviceTrust(accountIdx int, jid, who string) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
@@ -157,7 +157,7 @@ func (m *Model) openDeviceTrust(accountIdx int, jid, who string) tea.Cmd {
 		ID:    deviceTrustModalID,
 		Title: who + " · OMEMO devices",
 		Body:  body,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			d := body.highlighted()
 			if d == nil {
 				return nil
@@ -173,12 +173,12 @@ func (m *Model) openDeviceTrust(accountIdx int, jid, who string) tea.Cmd {
 			return nil
 		},
 	})
-	return tea.Batch(cmd, m.fetchDeviceTrust(body))
+	return Batch(cmd, m.fetchDeviceTrust(body))
 }
 
 // actionChatDevices opens the device trust screen for the selected chat's
 // contact.
-func (m *Model) actionChatDevices() tea.Cmd {
+func (m *Model) actionChatDevices() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || chat.Room || chat.PrivateRoom != "" {
 		return m.showNotification("no contact chat selected")
@@ -194,32 +194,32 @@ func (m *Model) deviceTrustMenuItems(body *deviceTrustBody, d OmemoDevice) []con
 			continue
 		}
 		label := strings.ToUpper(tk.label[:1]) + tk.label[1:]
-		items = append(items, contextMenuItem{label: label, key: tk.key, run: func(m *Model) tea.Cmd {
+		items = append(items, contextMenuItem{label: label, key: tk.key, run: func(m *Model) Cmd {
 			return m.setDeviceTrust(body, d, tk.trust)
 		}})
 	}
-	return append(items, contextMenuItem{label: "Reset session", key: sessionResetKey, run: func(m *Model) tea.Cmd {
+	return append(items, contextMenuItem{label: "Reset session", key: sessionResetKey, run: func(m *Model) Cmd {
 		return m.resetSession(body, d)
 	}})
 }
 
 // fetchDeviceTrust asks the daemon for body's devices.
-func (m *Model) fetchDeviceTrust(body *deviceTrustBody) tea.Cmd {
+func (m *Model) fetchDeviceTrust(body *deviceTrustBody) Cmd {
 	body.status, body.err = "loading…", ""
 	daemon, accountIdx, jid := m.daemon, body.accountIdx, body.jid
-	return func() tea.Msg { return daemon.PeerDevices(accountIdx, jid) }
+	return func() Msg { return daemon.PeerDevices(accountIdx, jid) }
 }
 
 // setDeviceTrust sets d's trust - verifying only once the user confirms
 // the fingerprint matches the device's own.
-func (m *Model) setDeviceTrust(body *deviceTrustBody, d OmemoDevice, trust DeviceTrust) tea.Cmd {
+func (m *Model) setDeviceTrust(body *deviceTrustBody, d OmemoDevice, trust DeviceTrust) Cmd {
 	if d.Fingerprint == "" {
 		return m.showNotification("this device's key is unknown")
 	}
-	set := func(m *Model) tea.Cmd {
+	set := func(m *Model) Cmd {
 		body.status, body.err = "saving…", ""
 		daemon, accountIdx, jid := m.daemon, body.accountIdx, body.jid
-		return func() tea.Msg { return daemon.SetDeviceTrust(accountIdx, jid, d, trust) }
+		return func() Msg { return daemon.SetDeviceTrust(accountIdx, jid, d, trust) }
 	}
 	if trust != DeviceVerified {
 		return set(m)
@@ -230,13 +230,13 @@ func (m *Model) setDeviceTrust(body *deviceTrustBody, d OmemoDevice, trust Devic
 
 // resetSession replaces the OMEMO session with d by a new one, once the
 // user confirms (XEP-0384 §6).
-func (m *Model) resetSession(body *deviceTrustBody, d OmemoDevice) tea.Cmd {
+func (m *Model) resetSession(body *deviceTrustBody, d OmemoDevice) Cmd {
 	return m.confirm(fmt.Sprintf("Reset the session with device %d?", d.ID),
 		"For when messages from or to it can't be decrypted. A new session is built and the device told of it.",
-		func(m *Model) tea.Cmd {
+		func(m *Model) Cmd {
 			body.status, body.err = "resetting…", ""
 			daemon, accountIdx, jid := m.daemon, body.accountIdx, body.jid
-			return func() tea.Msg { return daemon.ResetOmemoSession(accountIdx, jid, d) }
+			return func() Msg { return daemon.ResetOmemoSession(accountIdx, jid, d) }
 		})
 }
 
@@ -256,7 +256,7 @@ func (m *Model) deviceTrustOpen(accountIdx int, jid string) *deviceTrustBody {
 
 // deviceTrustUpdate applies the daemon's device trust messages to the open
 // screen.
-func (m *Model) deviceTrustUpdate(msg tea.Msg) tea.Cmd {
+func (m *Model) deviceTrustUpdate(msg Msg) Cmd {
 	switch msg := msg.(type) {
 	case PeerDevicesMsg:
 		if body := m.deviceTrustOpen(msg.AccountIdx, msg.JID); body != nil {

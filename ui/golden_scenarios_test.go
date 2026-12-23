@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // with returns a world builder: base, then each change applied in turn.
@@ -275,7 +273,7 @@ var baseScenarios = []goldenScenario{
 	{name: "select/hover-reaction", world: chatWorld, steps: func(d *driver) { d.hoverZone(zoneMessageReaction(5, 0)) }, sizes: noTiny},
 	{name: "select/flash", world: chatWorld, steps: func(d *driver) {
 		d.keys("up up up up up")
-		d.do(func(m *Model) tea.Cmd { return m.actionGoToReplied() })
+		d.do(func(m *Model) Cmd { return m.actionGoToReplied() })
 	}},
 	{name: "select/message-menu", world: chatWorld, steps: func(d *driver) { d.rightClickText("answer below") }, sizes: noTiny},
 	{name: "select/message-menu-own", world: chatWorld, steps: func(d *driver) { d.rightClickText("nice, replying") }, sizes: noTiny},

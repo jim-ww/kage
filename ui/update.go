@@ -158,7 +158,7 @@ func splitQuotedTokens(s string) []string {
 // isActivityMsg reports whether msg represents real keyboard/mouse input,
 // as opposed to a tick, an IPC event, or anything else the program can
 // receive with nobody actually at the keyboard — see Model.idle.
-func isActivityMsg(msg tea.Msg) bool {
+func isActivityMsg(msg Msg) bool {
 	switch msg.(type) {
 	case tea.KeyMsg, event.MouseClick, event.MouseWheel, event.MouseMotion, event.MouseRelease, tea.FocusMsg:
 		return true
@@ -170,7 +170,7 @@ func isActivityMsg(msg tea.Msg) bool {
 // normalizeKey drops shift from backspace: terminals with the kitty keyboard
 // protocol report it as "shift+backspace", which no text input binds, so
 // erasing stopped working while shift was held.
-func normalizeKey(msg tea.Msg) tea.Msg {
+func normalizeKey(msg Msg) Msg {
 	if k, ok := msg.(tea.KeyPressMsg); ok && k.Code == tea.KeyBackspace && k.Mod&tea.ModShift != 0 {
 		k.Mod &^= tea.ModShift
 		return k
@@ -179,7 +179,7 @@ func normalizeKey(msg tea.Msg) tea.Msg {
 }
 
 // Update implements tea.Model.
-func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
+func (m Model) Update(msg Msg) (retModel tea.Model, retCmd Cmd) {
 	// Mouse and paste in the UI's own types from here on.
 	msg = event.FromTea(msg)
 	defer logSlowFrame("update", msg, time.Now())
@@ -198,7 +198,7 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 		if left := notifyIdleTimeout - im.at.Sub(m.lastActivity); left > 0 {
 			m.idleArmed = true
 			defer func() {
-				retCmd = tea.Batch(retCmd, idleTimer(left))
+				retCmd = Batch(retCmd, idleTimer(left))
 			}()
 		} else {
 			m.idle = true
@@ -217,7 +217,7 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 		if !m.idleArmed {
 			m.idleArmed = true
 			defer func() {
-				retCmd = tea.Batch(retCmd, idleTimer(notifyIdleTimeout))
+				retCmd = Batch(retCmd, idleTimer(notifyIdleTimeout))
 			}()
 		}
 	}
@@ -233,7 +233,7 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 			return
 		}
 		if cmd := rm.animateAvatars(); cmd != nil {
-			retModel, retCmd = rm, tea.Batch(retCmd, cmd)
+			retModel, retCmd = rm, Batch(retCmd, cmd)
 		}
 	}()
 
@@ -253,22 +253,22 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 		// Only once counted here: the daemon pushes every count (and
 		// opening a chat resets on its own).
 		if chat, ok := rm.currentChat(); ok && newFocused && newChatAddress != "" && chat.Unread > 0 {
-			retCmd = tea.Batch(retCmd, rm.readOpenChat())
+			retCmd = Batch(retCmd, rm.readOpenChat())
 			retModel = rm
 		}
 		slog.Debug("ui: focus state changed, reporting to daemon", "oldFocused", oldFocused, "newFocused", newFocused, "accountJID", newAccountJID, "chatAddress", newChatAddress)
-		retCmd = tea.Batch(retCmd, rm.focusReport.report(rm.daemon, newAccountJID, newChatAddress, newFocused))
+		retCmd = Batch(retCmd, rm.focusReport.report(rm.daemon, newAccountJID, newChatAddress, newFocused))
 	}()
 
 	// Renders during this Update queue the media previews they found
 	// missing; see lookupMediaThumb.
-	defer func() { retCmd = tea.Batch(retCmd, takeMediaThumbRequests()) }()
+	defer func() { retCmd = Batch(retCmd, takeMediaThumbRequests()) }()
 
 	msg = normalizeKey(msg)
 	if cmd, ok := m.callBarInput(msg); ok {
 		return m, cmd
 	}
-	var modalCmd tea.Cmd
+	var modalCmd Cmd
 	if m.modals.Open() {
 		// The top modal takes all input; everything else still reaches the
 		// rest of the app below.
@@ -278,14 +278,14 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 		}
 	}
 	if modalCmd != nil {
-		defer func() { retCmd = tea.Batch(retCmd, modalCmd) }()
+		defer func() { retCmd = Batch(retCmd, modalCmd) }()
 	}
 
 	if model, cmd, handled := m.handleEventMsg(msg); handled {
 		return model, cmd
 	}
 
-	var cmds []tea.Cmd
+	var cmds []Cmd
 
 	if keyMsg, ok := msg.(tea.KeyMsg); ok {
 		if model, cmd, handled := m.updateKeyMsg(keyMsg); handled {
@@ -304,7 +304,7 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 			for _, path := range paths {
 				m.stageAttachment(path)
 			}
-			var cmd tea.Cmd
+			var cmd Cmd
 			if m.selectedView != viewChat {
 				cmd = m.enterChatPane()
 			}
@@ -313,7 +313,7 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 	}
 
 	// Route remaining events to the focused component.
-	var cmd tea.Cmd
+	var cmd Cmd
 	switch m.selectedView {
 	case viewAccounts:
 		// Account focus is handled by global keys only.
@@ -401,7 +401,7 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 		cmds = append(cmds, m.notifyTypingChanged(oldValue))
 	}
 
-	return m, tea.Batch(cmds...)
+	return m, Batch(cmds...)
 }
 
 // notifyTypingChanged reacts to a keystroke in the compose input by sending
@@ -415,7 +415,7 @@ func (m Model) Update(msg tea.Msg) (retModel tea.Model, retCmd tea.Cmd) {
 //     every tick) — just re-arm the pause timer so it doesn't fire early.
 //   - Input went empty: send "stopped" and don't arm a timer.
 //   - The pause timer fired: send "paused" (typingPauseMsg).
-func (m *Model) notifyTypingChanged(oldValue string) tea.Cmd {
+func (m *Model) notifyTypingChanged(oldValue string) Cmd {
 	chat, ok := m.currentChat()
 	if !ok || chat.Address == "" {
 		return nil

@@ -33,7 +33,7 @@ type contactsBody struct {
 // contactsAdd is what the contact manager acts with on a: add a contact.
 type contactsAdd struct{}
 
-func (b *contactsBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
+func (b *contactsBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if b.Busy() {
 		return nil, modal.Continue
 	}
@@ -77,7 +77,7 @@ func (b *contactsBody) Hints() []modal.Hint {
 }
 
 // openContactManager opens the contact manager for the current account.
-func (m *Model) openContactManager() tea.Cmd {
+func (m *Model) openContactManager() Cmd {
 	accountIdx := m.currentAccount
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
@@ -96,7 +96,7 @@ func (m *Model) openContactManager() tea.Cmd {
 		ID:    contactsModalID,
 		Title: "Contacts",
 		Body:  body,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			switch v := v.(type) {
 			case int:
 				addr := body.addrs[v]
@@ -162,13 +162,13 @@ func (m Model) contactsOf(accountIdx int) []Chat {
 // openAddContact asks for the address of a contact to add to the contact
 // manager's account, addr filled in; the form stays open (busy) until the
 // server answers (ContactAddedMsg).
-func (m *Model) openAddContact(addr string) tea.Cmd {
+func (m *Model) openAddContact(addr string) Cmd {
 	form := m.newForm("", "add", m.newInput(addr, "user@server", "JID: ", ""))
 	return m.openModal(&modal.Modal[*Model]{
 		ID:    addContactModalID,
 		Title: "Add contact",
 		Body:  form,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			addr := parseAddress(v.([]string)[0]).addr
 			body := m.contactsOpen()
 			if addr == "" || body == nil {
@@ -177,7 +177,7 @@ func (m *Model) openAddContact(addr string) tea.Cmd {
 			}
 			form.SetBusy("adding…")
 			accountIdx, manager := body.accountIdx, m.daemon
-			return func() tea.Msg { return manager.AddContact(accountIdx, addr) }
+			return func() Msg { return manager.AddContact(accountIdx, addr) }
 		},
 	})
 }
@@ -206,14 +206,14 @@ func subscriptionLabel(c Chat) string {
 }
 
 // removeContact removes address from the contact manager's account.
-func (m *Model) removeContact(address string) tea.Cmd {
+func (m *Model) removeContact(address string) Cmd {
 	body := m.contactsOpen()
 	if body == nil {
 		return nil
 	}
 	body.setBusy("removing " + address + "…")
 	accountIdx, manager := body.accountIdx, m.daemon
-	return func() tea.Msg { return manager.RemoveContact(accountIdx, address) }
+	return func() Msg { return manager.RemoveContact(accountIdx, address) }
 }
 
 // contactResult applies the server's answer to a contact change on

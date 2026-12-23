@@ -2,8 +2,6 @@ package ui
 
 import (
 	"strings"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // openXMPPLink acts on an xmpp: link opened from a message (RFC 5122,
@@ -11,7 +9,7 @@ import (
 // it's joined already; roster and subscribe ask to add the contact;
 // anything else opens the chat with the address, a message's body put in
 // its compose box if that's empty. Nothing is sent without the user.
-func (m *Model) openXMPPLink(link string) tea.Cmd {
+func (m *Model) openXMPPLink(link string) Cmd {
 	u := parseAddress(link)
 	addr, _, _ := strings.Cut(u.addr, "/")
 	if addr == "" || strings.ContainsAny(addr, " \t\n") {
@@ -32,7 +30,7 @@ func (m *Model) openXMPPLink(link string) tea.Cmd {
 		if m.contactsOpen() == nil {
 			return cmd
 		}
-		return tea.Batch(cmd, m.openAddContact(addr))
+		return Batch(cmd, m.openAddContact(addr))
 	}
 	cmd := m.openChatByAddress(accountIdx, addr)
 	if body := u.params["body"]; u.action == "message" && body != "" && m.openChatAddress == addr && m.composeValue() == "" {

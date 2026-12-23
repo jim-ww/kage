@@ -340,6 +340,10 @@ Each item is its own commit, with traces and goldens green.
    aliases at first (`type Cmd = tea.Cmd`) so the change is a rename; the
    Daemon interface, `ipc_client.go` and `ipc_events.go` use them. Later
    (phase 5) they become our own types without touching callers again.
+   - *As built:* the aliases live in `ui/runtime` (Msg, Cmd, BatchMsg,
+     QuitMsg, Batch, Sequence, Tick, Quit, Exec), a leaf package the widget
+     packages use too; `ui` re-exports them, and the main package's
+     `ipc_client.go`/`ipc_events.go` use `ui.Msg`/`ui.Cmd`.
 4. **`Chat` out of `list.Item`.** `Account.Chats []Chat` (`account.go`
    too). The chat list widget wraps it until 4.3.
 5. **Key state by address, not index.** `Messages`, `HistoryMore`,

@@ -2,6 +2,7 @@ package datepicker
 
 import (
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
 	"strings"
 	"testing"
 	"time"
@@ -16,11 +17,11 @@ func date(y int, m time.Month, d int) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.Local)
 }
 
-func press(m Model, code rune) (Model, tea.Cmd) {
+func press(m Model, code rune) (Model, runtime.Cmd) {
 	return m.Update(tea.KeyPressMsg{Code: code})
 }
 
-func picked(t *testing.T, cmd tea.Cmd) PickedMsg {
+func picked(t *testing.T, cmd runtime.Cmd) PickedMsg {
 	t.Helper()
 	if cmd == nil {
 		t.Fatal("no pick")

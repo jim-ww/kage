@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 
 	"github.com/jim-ww/kage/ui/modal"
 )
@@ -112,7 +111,7 @@ type recordingVCardDaemon struct {
 	saved map[string]string
 }
 
-func (d *recordingVCardDaemon) SaveVCard(_ int, changes map[string]string) tea.Msg {
+func (d *recordingVCardDaemon) SaveVCard(_ int, changes map[string]string) Msg {
 	d.saved = changes
 	return VCardSavedMsg{}
 }

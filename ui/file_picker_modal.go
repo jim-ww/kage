@@ -59,7 +59,7 @@ func (b *filePickerBody) rowAt(msg event.MouseMsg) int {
 	return -1
 }
 
-func (b *filePickerBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
+func (b *filePickerBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch {
@@ -102,7 +102,7 @@ func (b *filePickerBody) Update(msg tea.Msg) (tea.Cmd, modal.Outcome) {
 // right away if it's a directory (a click there can never be a final
 // pick), and on a second click within the double-click window otherwise.
 // Opening goes through the same Enter the keyboard uses.
-func (b *filePickerBody) click(msg event.MouseClick) (tea.Cmd, modal.Outcome) {
+func (b *filePickerBody) click(msg event.MouseClick) (Cmd, modal.Outcome) {
 	if msg.Button != event.MouseLeft || b.zone == nil {
 		return nil, modal.Continue
 	}
@@ -192,7 +192,7 @@ const (
 )
 
 // openFilePicker opens the file picker, for purpose.
-func (m *Model) openFilePicker(purpose pickPurpose) tea.Cmd {
+func (m *Model) openFilePicker(purpose pickPurpose) Cmd {
 	title := "Attach file"
 	switch purpose {
 	case pickAvatar:
@@ -205,7 +205,7 @@ func (m *Model) openFilePicker(purpose pickPurpose) tea.Cmd {
 		ID:    filePickerModalID,
 		Title: title,
 		Body:  body,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			switch v := v.(type) {
 			case filePicked:
 				switch purpose {
@@ -230,5 +230,5 @@ func (m *Model) openFilePicker(purpose pickPurpose) tea.Cmd {
 			return nil
 		},
 	})
-	return tea.Batch(cmd, m.filePicker.Init())
+	return Batch(cmd, m.filePicker.Init())
 }

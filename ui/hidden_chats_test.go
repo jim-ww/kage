@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 type fakeChatHider struct {
@@ -282,7 +281,7 @@ func TestHideConfirmationMentionsNothingIsDeleted(t *testing.T) {
 	}
 }
 
-var _ tea.Msg = IncomingMessageMsg{}
+var _ Msg = IncomingMessageMsg{}
 
 // The chat list's hide key is a plain letter, so it works without the Kitty
 // keyboard protocol.

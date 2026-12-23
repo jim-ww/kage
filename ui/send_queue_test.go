@@ -8,25 +8,24 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 // runCmds runs cmd's commands once each and returns what they produced. A
 // command still running after a moment (a notification's timer) is left to
 // itself.
-func runCmds(cmd tea.Cmd) []tea.Msg {
+func runCmds(cmd Cmd) []Msg {
 	if cmd == nil || isTimerCmd(cmd) {
 		return nil
 	}
-	done := make(chan tea.Msg, 1)
+	done := make(chan Msg, 1)
 	go func() { done <- cmd() }()
 	select {
 	case msg := <-done:
-		batch, ok := msg.(tea.BatchMsg)
+		batch, ok := msg.(BatchMsg)
 		if !ok {
-			return []tea.Msg{msg}
+			return []Msg{msg}
 		}
-		var out []tea.Msg
+		var out []Msg
 		for _, sub := range batch {
 			out = append(out, runCmds(sub)...)
 		}
@@ -39,10 +38,10 @@ func runCmds(cmd tea.Cmd) []tea.Msg {
 // settleSends runs cmd's commands, applies every textSentMsg to m, and
 // returns m, the rest of what the commands produced, and what applying the
 // textSentMsgs returned.
-func settleSends(t *testing.T, m Model, cmd tea.Cmd) (Model, []tea.Msg, tea.Cmd) {
+func settleSends(t *testing.T, m Model, cmd Cmd) (Model, []Msg, Cmd) {
 	t.Helper()
-	var others []tea.Msg
-	var applied []tea.Cmd
+	var others []Msg
+	var applied []Cmd
 	for _, msg := range runCmds(cmd) {
 		sent, ok := msg.(textSentMsg)
 		if !ok {
@@ -53,7 +52,7 @@ func settleSends(t *testing.T, m Model, cmd tea.Cmd) (Model, []tea.Msg, tea.Cmd)
 		m = next
 		applied = append(applied, cmd)
 	}
-	return m, others, tea.Batch(applied...)
+	return m, others, Batch(applied...)
 }
 
 // modelWithChat is a model with bob's chat open, sending through d.
@@ -117,9 +116,9 @@ func TestSendTextDoesNotWaitForTheDaemon(t *testing.T) {
 	m := modelWithChat(sender)
 	m.input.SetValue("hello")
 
-	returned := make(chan tea.Cmd, 1)
+	returned := make(chan Cmd, 1)
 	go func() { returned <- m.sendCurrentInput() }()
-	var cmd tea.Cmd
+	var cmd Cmd
 	select {
 	case cmd = <-returned:
 	case <-time.After(2 * time.Second):
@@ -170,7 +169,7 @@ func TestSendTextKeepsTypedOrder(t *testing.T) {
 
 	// Commands run in no particular order; the later one starts first here.
 	var wg sync.WaitGroup
-	for _, c := range []tea.Cmd{second, first} {
+	for _, c := range []Cmd{second, first} {
 		wg.Go(func() { runCmds(c) })
 	}
 	wg.Wait()
@@ -189,7 +188,7 @@ func TestASendingMessageCantBeChangedYet(t *testing.T) {
 	cmd := m.sendCurrentInput()
 	m.selectedMsg = 0
 
-	for name, act := range map[string]func(*Model) tea.Cmd{
+	for name, act := range map[string]func(*Model) Cmd{
 		"edit":           (*Model).actionEditMessage,
 		"delete":         (*Model).actionDeleteMessage,
 		"confirm delete": (*Model).deleteSelectedMessage,
@@ -281,7 +280,7 @@ func TestChangesDoNotWaitForTheDaemon(t *testing.T) {
 	m.setCurrentMessages([]Message{{ID: "m1", Content: "helo", IsMe: true, Author: "me"}})
 	m.selectedMsg = 0
 
-	var cmds []tea.Cmd
+	var cmds []Cmd
 	acts := []func(){
 		func() { m.input.SetValue("earlier"); cmds = append(cmds, m.sendCurrentInput()) },
 		func() {
@@ -346,9 +345,9 @@ func TestAResendDoesNotWaitForTheDaemon(t *testing.T) {
 	m.setCurrentMessages([]Message{{ID: "old", LocalID: "l1", Content: "hi", IsMe: true, Author: "me", Failed: true}})
 	m.selectedMsg = 0
 
-	returned := make(chan tea.Cmd, 1)
+	returned := make(chan Cmd, 1)
 	go func() { returned <- m.actionRetryMessage() }()
-	var cmd tea.Cmd
+	var cmd Cmd
 	select {
 	case cmd = <-returned:
 	case <-time.After(2 * time.Second):

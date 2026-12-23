@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/jim-ww/kage/ui/cells"
@@ -13,7 +12,7 @@ import (
 
 // contextMenuItem is one entry in a right-click popup menu: a label plus
 // the action it runs when clicked. run mutates m directly (pointer
-// receiver) and returns whatever tea.Cmd the equivalent keybinding would.
+// receiver) and returns whatever Cmd the equivalent keybinding would.
 type contextMenuItem struct {
 	label string
 	// key, when set, is a single-letter shortcut that runs the item straight
@@ -22,7 +21,7 @@ type contextMenuItem struct {
 	// letter ConfirmNo uses ("n") only belongs on an item that itself means
 	// "no".
 	key rune
-	run func(m *Model) tea.Cmd
+	run func(m *Model) Cmd
 }
 
 // menuModalID finds the open menu, to rebuild it (see refreshContextMenu).
@@ -103,7 +102,7 @@ func (m *Model) openContextMenu(title string, items []contextMenuItem) *contextM
 		ID:    menuModalID,
 		Title: title,
 		Body:  body,
-		OnSubmit: func(m *Model, v any) tea.Cmd {
+		OnSubmit: func(m *Model, v any) Cmd {
 			return body.items[v.(int)].run(m)
 		},
 	})
@@ -220,8 +219,8 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 	var items []contextMenuItem
 	if chat, ok := m.chats.Items()[idx].(Chat); ok && chat.SubscriptionRequest {
 		items = append(items,
-			contextMenuItem{label: "Let them see your status", key: 'a', run: func(m *Model) tea.Cmd { return m.answerSubscription(chat.Address, true) }},
-			contextMenuItem{label: "Don't let them see your status", key: 'n', run: func(m *Model) tea.Cmd { return m.answerSubscription(chat.Address, false) }},
+			contextMenuItem{label: "Let them see your status", key: 'a', run: func(m *Model) Cmd { return m.answerSubscription(chat.Address, true) }},
+			contextMenuItem{label: "Don't let them see your status", key: 'n', run: func(m *Model) Cmd { return m.answerSubscription(chat.Address, false) }},
 		)
 	}
 	items = append(items, []contextMenuItem{
@@ -245,9 +244,9 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 
 // answerSubscription answers address's request to see our presence, on
 // the current account.
-func (m *Model) answerSubscription(address string, allow bool) tea.Cmd {
+func (m *Model) answerSubscription(address string, allow bool) Cmd {
 	d, accountIdx := m.daemon, m.currentAccount
-	return func() tea.Msg { return d.AnswerSubscription(accountIdx, address, allow) }
+	return func() Msg { return d.AnswerSubscription(accountIdx, address, allow) }
 }
 
 // contactRowContextMenuItems builds the options menu for the contact-manager
@@ -259,17 +258,17 @@ func (m *Model) contactRowContextMenuItems(address string) []contextMenuItem {
 	// lists the whole roster, hidden or not, so a contact you never hear
 	// from isn't stranded off the chat list forever.
 	if accountIdx := m.contactManagerAccount(); m.isChatHidden(accountIdx, address) {
-		items = append(items, contextMenuItem{label: "Unhide chat", run: func(m *Model) tea.Cmd {
+		items = append(items, contextMenuItem{label: "Unhide chat", run: func(m *Model) Cmd {
 			cmd := m.unhideChat(accountIdx, address)
 			m.refreshContacts()
 			return cmd
 		}})
 	}
 	return append(items,
-		contextMenuItem{label: "Resubscribe", run: func(m *Model) tea.Cmd { return m.actionResubscribeContact(address) }},
-		contextMenuItem{label: "Remove", run: func(m *Model) tea.Cmd {
+		contextMenuItem{label: "Resubscribe", run: func(m *Model) Cmd { return m.actionResubscribeContact(address) }},
+		contextMenuItem{label: "Remove", run: func(m *Model) Cmd {
 			return m.confirm("Remove "+address+"?", "This also unsubscribes from their presence.",
-				func(m *Model) tea.Cmd { return m.removeContact(address) })
+				func(m *Model) Cmd { return m.removeContact(address) })
 		}},
 	)
 }
@@ -284,9 +283,9 @@ func (m Model) contactManagerAccount() int {
 }
 
 // actionResubscribeContact re-sends a subscription request for address on
-// the contact manager's current account, run as a tea.Cmd since it's
+// the contact manager's current account, run as a Cmd since it's
 // network I/O (see Daemon.ResubscribeContact).
-func (m *Model) actionResubscribeContact(address string) tea.Cmd {
+func (m *Model) actionResubscribeContact(address string) Cmd {
 	body := m.contactsOpen()
 	if body == nil {
 		return nil
@@ -294,7 +293,7 @@ func (m *Model) actionResubscribeContact(address string) tea.Cmd {
 	accountIdx := body.accountIdx
 	manager := m.daemon
 	body.setBusy("resubscribing to " + address + "…")
-	return func() tea.Msg { return manager.ResubscribeContact(accountIdx, address) }
+	return func() Msg { return manager.ResubscribeContact(accountIdx, address) }
 }
 
 // accountRowContextMenuItems builds the right-click menu for the account at
@@ -304,53 +303,53 @@ func (m *Model) accountRowContextMenuItems(idx int) []contextMenuItem {
 		return nil
 	}
 	items := []contextMenuItem{
-		{label: "Status", run: func(m *Model) tea.Cmd { return m.actionOpenAccountStatusMenu(idx) }},
-		{label: "Avatar", run: func(m *Model) tea.Cmd {
+		{label: "Status", run: func(m *Model) Cmd { return m.actionOpenAccountStatusMenu(idx) }},
+		{label: "Avatar", run: func(m *Model) Cmd {
 			m.switchAccount(idx)
 			return m.openAvatarMenu()
 		}},
-		{label: "Profile", run: func(m *Model) tea.Cmd {
+		{label: "Profile", run: func(m *Model) Cmd {
 			m.switchAccount(idx)
 			return m.openProfile(idx)
 		}},
-		{label: "Contacts", run: func(m *Model) tea.Cmd {
+		{label: "Contacts", run: func(m *Model) Cmd {
 			m.switchAccount(idx)
 			return m.openContactManager()
 		}},
-		{label: "Join group chat", run: func(m *Model) tea.Cmd {
+		{label: "Join group chat", run: func(m *Model) Cmd {
 			m.switchAccount(idx)
 			return m.openJoinRoom("", "")
 		}},
-		{label: "New group chat", run: func(m *Model) tea.Cmd {
+		{label: "New group chat", run: func(m *Model) Cmd {
 			m.switchAccount(idx)
 			return m.openCreateRoom()
 		}},
-		{label: "OMEMO devices", run: func(m *Model) tea.Cmd {
+		{label: "OMEMO devices", run: func(m *Model) Cmd {
 			m.switchAccount(idx)
 			return m.openDeviceList()
 		}},
-		{label: "Trust own devices", run: func(m *Model) tea.Cmd {
+		{label: "Trust own devices", run: func(m *Model) Cmd {
 			m.switchAccount(idx)
 			return m.openDeviceTrust(idx, m.accounts[idx].Name, "Your devices")
 		}},
 	}
 	items = append(items,
-		contextMenuItem{label: "Account password", run: func(m *Model) tea.Cmd {
+		contextMenuItem{label: "Account password", run: func(m *Model) Cmd {
 			m.switchAccount(idx)
 			return m.openAccountPassword(idx)
 		}},
-		contextMenuItem{label: "Storage password", run: func(m *Model) tea.Cmd {
+		contextMenuItem{label: "Storage password", run: func(m *Model) Cmd {
 			m.switchAccount(idx)
 			return m.openChangePasswordPopup()
 		}},
-		contextMenuItem{label: "Rotate storage key", run: func(m *Model) tea.Cmd {
+		contextMenuItem{label: "Rotate storage key", run: func(m *Model) Cmd {
 			return m.confirmRotateStorageKey()
 		}},
 	)
 	return append(items,
-		contextMenuItem{label: "Make default", run: func(m *Model) tea.Cmd { return m.actionMakeDefaultAccount(idx) }},
-		contextMenuItem{label: "Remove account", run: func(m *Model) tea.Cmd { return m.actionRemoveAccount(idx) }},
-		contextMenuItem{label: "Delete account from server", run: func(m *Model) tea.Cmd { return m.actionDeleteAccount(idx) }},
+		contextMenuItem{label: "Make default", run: func(m *Model) Cmd { return m.actionMakeDefaultAccount(idx) }},
+		contextMenuItem{label: "Remove account", run: func(m *Model) Cmd { return m.actionRemoveAccount(idx) }},
+		contextMenuItem{label: "Delete account from server", run: func(m *Model) Cmd { return m.actionDeleteAccount(idx) }},
 	)
 }
 
@@ -358,7 +357,7 @@ func (m *Model) accountRowContextMenuItems(idx int) []contextMenuItem {
 // the one place every account-scoped action lives. Reached by the account
 // bar's menu button, by right-clicking an account row, and by the
 // AccountMenu keybinding, rather than only from inside the accounts panel.
-func (m *Model) openAccountMenu() tea.Cmd {
+func (m *Model) openAccountMenu() Cmd {
 	idx := m.currentAccount
 	if idx < 0 || idx >= len(m.accounts) {
 		return m.showNotification("no account selected")
@@ -375,7 +374,7 @@ func (m *Model) openAccountMenu() tea.Cmd {
 // at idx (already selected/switched to by the caller — see
 // accountRowContextMenuItems). Confirming disconnects it and drops it from
 // config.toml (see Daemon) without touching local storage.
-func (m *Model) actionRemoveAccount(idx int) tea.Cmd {
+func (m *Model) actionRemoveAccount(idx int) Cmd {
 	if idx < 0 || idx >= len(m.accounts) {
 		return m.showNotification("account removal unavailable")
 	}
@@ -389,27 +388,27 @@ func (m *Model) actionRemoveAccount(idx int) tea.Cmd {
 
 // actionDeleteAccount asks, then has the daemon delete the account at idx
 // from its server and remove it here (see Daemon.DeleteAccount).
-func (m *Model) actionDeleteAccount(idx int) tea.Cmd {
+func (m *Model) actionDeleteAccount(idx int) Cmd {
 	if idx < 0 || idx >= len(m.accounts) || idx != m.currentAccount {
 		return nil
 	}
 	return m.confirm("Delete account from server?",
 		m.styles.popupDanger.Render(m.accounts[idx].DisplayName()+" is deleted on its server, with its contacts and what the server keeps for it; this can't be undone.")+" Local history is kept.",
-		func(m *Model) tea.Cmd {
+		func(m *Model) Cmd {
 			deleter := m.daemon
-			return func() tea.Msg { return deleter.DeleteAccount(idx) }
+			return func() Msg { return deleter.DeleteAccount(idx) }
 		})
 }
 
-// removeCurrentAccount runs as a tea.Cmd since it purges the account's
+// removeCurrentAccount runs as a Cmd since it purges the account's
 // published OMEMO device list over the network before disconnecting (see
 // Daemon.RemoveAccount).
-func (m *Model) removeCurrentAccount() tea.Cmd {
+func (m *Model) removeCurrentAccount() Cmd {
 	if m.currentAccount < 0 || m.currentAccount >= len(m.accounts) {
 		return nil
 	}
 	accountIdx := m.currentAccount
-	return func() tea.Msg { return m.daemon.RemoveAccount(accountIdx) }
+	return func() Msg { return m.daemon.RemoveAccount(accountIdx) }
 }
 
 // accountStatuses lists every selectable account status, in the order
@@ -419,7 +418,7 @@ var accountStatuses = []Presence{PresenceOnline, PresenceChat, PresenceAway, Pre
 // actionOpenAccountStatusMenu opens a picker submenu (account row context
 // menu's "Status") listing every status with the current one marked, so
 // picking one sets it directly — mirrors actionOpenEncryptionMenu.
-func (m *Model) actionOpenAccountStatusMenu(idx int) tea.Cmd {
+func (m *Model) actionOpenAccountStatusMenu(idx int) Cmd {
 	if idx < 0 || idx >= len(m.accounts) {
 		return nil
 	}
@@ -439,7 +438,7 @@ func (m *Model) actionOpenAccountStatusMenu(idx int) tea.Cmd {
 		}
 		items = append(items, contextMenuItem{
 			label: label,
-			run:   func(m *Model) tea.Cmd { return m.actionSetAccountStatus(idx, status) },
+			run:   func(m *Model) Cmd { return m.actionSetAccountStatus(idx, status) },
 		})
 	}
 	m.openContextMenu("Status", items)
@@ -447,13 +446,13 @@ func (m *Model) actionOpenAccountStatusMenu(idx int) tea.Cmd {
 }
 
 // actionSetAccountStatus sets account idx's status directly (the status
-// picker's per-status entries) — runs as a tea.Cmd since it may dial or
+// picker's per-status entries) — runs as a Cmd since it may dial or
 // disconnect the account over the network.
-func (m *Model) actionSetAccountStatus(idx int, status Presence) tea.Cmd {
+func (m *Model) actionSetAccountStatus(idx int, status Presence) Cmd {
 	if idx < 0 || idx >= len(m.accounts) {
 		return nil
 	}
-	return func() tea.Msg { return m.daemon.SetAccountStatus(idx, status) }
+	return func() Msg { return m.daemon.SetAccountStatus(idx, status) }
 }
 
 // chatMenuTitle names the chat a right-click menu applies to, falling back

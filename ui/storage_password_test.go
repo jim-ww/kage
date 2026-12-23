@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -18,13 +16,13 @@ type fakeStoragePasswordChanger struct {
 
 // findMsg runs cmd - a batch, possibly - and returns the first message of
 // type T it produces, skipping the idle timer.
-func findMsg[T any](cmd tea.Cmd) (T, bool) {
+func findMsg[T any](cmd Cmd) (T, bool) {
 	var zero T
 	if cmd == nil || isTimerCmd(cmd) {
 		return zero, false
 	}
 	msg := cmd()
-	if batch, ok := msg.(tea.BatchMsg); ok {
+	if batch, ok := msg.(BatchMsg); ok {
 		for _, c := range batch {
 			if t, ok := findMsg[T](c); ok {
 				return t, true
@@ -214,7 +212,7 @@ type fakeKeyRotator struct {
 	rotations int
 }
 
-func (f *fakeKeyRotator) RotateStorageKey() tea.Msg {
+func (f *fakeKeyRotator) RotateStorageKey() Msg {
 	f.rotations++
 	return StorageKeyRotatedMsg{Total: 42}
 }

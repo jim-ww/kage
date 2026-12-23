@@ -8,7 +8,6 @@ import (
 	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
-	tea "charm.land/bubbletea/v2"
 
 	"github.com/jim-ww/kage/ui/cells"
 	"github.com/jim-ww/kage/ui/filepicker"
@@ -446,7 +445,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 
 // installAccounts replaces the model's accounts with a daemon snapshot, for
 // New and AccountsSnapshotMsg, and updates what derives from them.
-func (m *Model) installAccounts(accounts []Account, startAccount int) tea.Cmd {
+func (m *Model) installAccounts(accounts []Account, startAccount int) Cmd {
 	m.accounts = accounts
 	if startAccount < 0 || startAccount >= len(accounts) {
 		startAccount = 0
@@ -476,9 +475,9 @@ const DefaultNoticeDuration = 3 * time.Second
 // ── Init ──────────────────────────────────────────────────────────────────────
 
 // Init implements tea.Model.
-func (m Model) Init() tea.Cmd {
+func (m Model) Init() Cmd {
 	// The idle timer New armed.
-	cmds := []tea.Cmd{textinput.Blink, func() tea.Msg { return openPendingChatMsg{} }, idleTimer(notifyIdleTimeout)}
+	cmds := []Cmd{textinput.Blink, func() Msg { return openPendingChatMsg{} }, idleTimer(notifyIdleTimeout)}
 	if m.call != nil && m.call.ticking {
 		// New started the attached call's tick chain but can't return it.
 		cmds = append(cmds, callTick(m.call.startedAt, m.call.sid))
@@ -490,5 +489,5 @@ func (m Model) Init() tea.Cmd {
 		accountJID, chatAddress := m.activeChatKey()
 		cmds = append(cmds, m.focusReport.report(m.daemon, accountJID, chatAddress, m.focused && !m.idle))
 	}
-	return tea.Batch(cmds...)
+	return Batch(cmds...)
 }

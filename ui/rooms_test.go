@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 
 	"github.com/jim-ww/kage/ui/modal"
 )
@@ -36,80 +35,80 @@ type fakeRoomDaemon struct {
 	joinErr   error
 }
 
-func (f *fakeRoomDaemon) JoinRoom(accountIdx int, room, nick, password string) tea.Msg {
+func (f *fakeRoomDaemon) JoinRoom(accountIdx int, room, nick, password string) Msg {
 	f.joins = append(f.joins, strings.TrimSpace(room+" as "+nick+" "+password))
 	f.joinedAs = append(f.joinedAs, accountIdx)
 	return RoomJoinedMsg{AccountIdx: accountIdx, Room: room, Err: f.joinErr}
 }
 
-func (f *fakeRoomDaemon) SetRoomNick(accountIdx int, room, nick string) tea.Msg {
+func (f *fakeRoomDaemon) SetRoomNick(accountIdx int, room, nick string) Msg {
 	f.nicks = append(f.nicks, room+" "+nick)
 	return RoomNickSetMsg{AccountIdx: accountIdx, Room: room, Nick: nick}
 }
 
-func (f *fakeRoomDaemon) SetRoomSubject(accountIdx int, room, subject string) tea.Msg {
+func (f *fakeRoomDaemon) SetRoomSubject(accountIdx int, room, subject string) Msg {
 	f.subjects = append(f.subjects, room+" "+subject)
 	return RoomSubjectSetMsg{AccountIdx: accountIdx, Room: room}
 }
 
-func (f *fakeRoomDaemon) RoomRegistration(accountIdx int, room string) tea.Msg {
+func (f *fakeRoomDaemon) RoomRegistration(accountIdx int, room string) Msg {
 	return RoomRegistrationMsg{AccountIdx: accountIdx, Room: room, Registration: f.reg}
 }
 
-func (f *fakeRoomDaemon) RegisterWithRoom(accountIdx int, room string, values map[string]string) tea.Msg {
+func (f *fakeRoomDaemon) RegisterWithRoom(accountIdx int, room string, values map[string]string) Msg {
 	f.regs = append(f.regs, values)
 	return RoomRegisteredMsg{AccountIdx: accountIdx, Room: room}
 }
 
-func (f *fakeRoomDaemon) RequestVoice(accountIdx int, room string) tea.Msg {
+func (f *fakeRoomDaemon) RequestVoice(accountIdx int, room string) Msg {
 	f.voice = append(f.voice, room)
 	return VoiceRequestedMsg{AccountIdx: accountIdx, Room: room}
 }
 
-func (f *fakeRoomDaemon) DeclineRoomInvite(accountIdx int, room, inviter string) tea.Msg {
+func (f *fakeRoomDaemon) DeclineRoomInvite(accountIdx int, room, inviter string) Msg {
 	f.declines = append(f.declines, room+" "+inviter)
 	return RoomInviteDeclineSentMsg{AccountIdx: accountIdx, Room: room}
 }
 
-func (f *fakeRoomDaemon) InviteToRoom(accountIdx int, room, who string) tea.Msg {
+func (f *fakeRoomDaemon) InviteToRoom(accountIdx int, room, who string) Msg {
 	f.invites = append(f.invites, room+" "+who)
 	return RoomInviteSentMsg{AccountIdx: accountIdx, Room: room, Who: who}
 }
 
-func (f *fakeRoomDaemon) ModerateOccupant(accountIdx int, room, nick, action string) tea.Msg {
+func (f *fakeRoomDaemon) ModerateOccupant(accountIdx int, room, nick, action string) Msg {
 	f.mods = append(f.mods, action+" "+nick)
 	return OccupantModeratedMsg{AccountIdx: accountIdx, Room: room, Nick: nick, Action: action}
 }
 
-func (f *fakeRoomDaemon) RoomSettings(accountIdx int, room string) tea.Msg {
+func (f *fakeRoomDaemon) RoomSettings(accountIdx int, room string) Msg {
 	return RoomSettingsMsg{AccountIdx: accountIdx, Room: room, Settings: f.settings}
 }
 
-func (f *fakeRoomDaemon) SaveRoomSettings(accountIdx int, room string, values map[string]string) tea.Msg {
+func (f *fakeRoomDaemon) SaveRoomSettings(accountIdx int, room string, values map[string]string) Msg {
 	f.saved = append(f.saved, values)
 	return RoomSettingsSavedMsg{AccountIdx: accountIdx, Room: room}
 }
 
-func (f *fakeRoomDaemon) LeaveRoom(accountIdx int, room string) tea.Msg {
+func (f *fakeRoomDaemon) LeaveRoom(accountIdx int, room string) Msg {
 	f.leaves = append(f.leaves, room)
 	return RoomLeftMsg{AccountIdx: accountIdx, Room: room}
 }
 
-func (f *fakeRoomDaemon) DestroyRoom(accountIdx int, room string) tea.Msg {
+func (f *fakeRoomDaemon) DestroyRoom(accountIdx int, room string) Msg {
 	f.destroyed = append(f.destroyed, room)
 	return RoomDestroyedMsg{AccountIdx: accountIdx, Room: room}
 }
 
-func (f *fakeRoomDaemon) RoomAffiliations(accountIdx int, room string) tea.Msg {
+func (f *fakeRoomDaemon) RoomAffiliations(accountIdx int, room string) Msg {
 	return RoomAffiliationsMsg{AccountIdx: accountIdx, Room: room, Affiliates: f.affs}
 }
 
-func (f *fakeRoomDaemon) SetRoomAffiliation(accountIdx int, room, address, affiliation string) tea.Msg {
+func (f *fakeRoomDaemon) SetRoomAffiliation(accountIdx int, room, address, affiliation string) Msg {
 	f.affSets = append(f.affSets, address+" "+affiliation)
 	return RoomAffiliationSetMsg{AccountIdx: accountIdx, Room: room, Address: address, Affiliation: affiliation}
 }
 
-func (f *fakeRoomDaemon) StartChat(accountIdx int, address string) tea.Msg {
+func (f *fakeRoomDaemon) StartChat(accountIdx int, address string) Msg {
 	f.starts = append(f.starts, address)
 	return ChatStartedMsg{AccountIdx: accountIdx, Address: address}
 }
@@ -668,7 +667,7 @@ type fakeCreateDaemon struct {
 	created []string
 }
 
-func (f *fakeCreateDaemon) CreateRoom(accountIdx int, name, localpart string, public bool, invitees []string) tea.Msg {
+func (f *fakeCreateDaemon) CreateRoom(accountIdx int, name, localpart string, public bool, invitees []string) Msg {
 	f.created = append(f.created, fmt.Sprintf("%s|%s|%v|%v", name, localpart, public, invitees))
 	return RoomCreatedMsg{AccountIdx: accountIdx, Room: "new@muc.example.test"}
 }

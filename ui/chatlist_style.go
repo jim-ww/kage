@@ -8,7 +8,6 @@ import (
 	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -86,7 +85,7 @@ func newPtrDelegate(d *list.DefaultDelegate) ptrDelegate {
 func (d ptrDelegate) Height() int  { return d.height }
 func (d ptrDelegate) Spacing() int { return d.spacing }
 
-func (d ptrDelegate) Update(msg tea.Msg, m *list.Model) tea.Cmd {
+func (d ptrDelegate) Update(msg Msg, m *list.Model) Cmd {
 	if d.UpdateFunc == nil {
 		return nil
 	}

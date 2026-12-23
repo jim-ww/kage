@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 func sharingScreenModel(t *testing.T, ctrl *fakeCallController) Model {
@@ -17,7 +15,7 @@ func sharingScreenModel(t *testing.T, ctrl *fakeCallController) Model {
 	return m
 }
 
-func run(t *testing.T, m Model, msg tea.Msg) Model {
+func run(t *testing.T, m Model, msg Msg) Model {
 	t.Helper()
 	next, cmd := m.Update(msg)
 	nonIdleCmd(cmd)

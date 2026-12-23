@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/list"
-	tea "charm.land/bubbletea/v2"
 )
 
 type fakeResyncer struct {
@@ -12,7 +11,7 @@ type fakeResyncer struct {
 	calls []string
 }
 
-func (f *fakeResyncer) ResyncChat(accountIdx int, address string) tea.Msg {
+func (f *fakeResyncer) ResyncChat(accountIdx int, address string) Msg {
 	f.calls = append(f.calls, address)
 	return ChatResyncedMsg{AccountIdx: accountIdx, Address: address, Recovered: 4}
 }
@@ -25,7 +24,7 @@ func TestResyncChatMenuItem(t *testing.T) {
 	m.chats.SetItems(m.accounts[0].Chats)
 	m.chats.Select(0)
 
-	var run func(*Model) tea.Cmd
+	var run func(*Model) Cmd
 	for _, it := range m.chatItemContextMenuItems(0) {
 		if it.label == "Re-sync history" {
 			run = it.run
@@ -34,7 +33,7 @@ func TestResyncChatMenuItem(t *testing.T) {
 	if run == nil {
 		t.Fatal("chat menu has no Re-sync history item")
 	}
-	batch, ok := run(&m)().(tea.BatchMsg)
+	batch, ok := run(&m)().(BatchMsg)
 	if !ok || len(batch) != 2 {
 		t.Fatalf("action returned %T, want the notice and the daemon call", batch)
 	}

@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // replyJumpModel is a chat whose loaded window ends with a reply to m5,
@@ -31,7 +29,7 @@ func replyJumpModel(t *testing.T) (Model, *fakeHistoryLoader) {
 	return m, loader
 }
 
-func assertLandedOnM5(t *testing.T, m Model, loader *fakeHistoryLoader, run func() tea.Msg) {
+func assertLandedOnM5(t *testing.T, m Model, loader *fakeHistoryLoader, run func() Msg) {
 	t.Helper()
 	if loader.lastAnchor == nil || loader.lastAnchor.ID != "m5" {
 		t.Fatalf("LoadHistoryWindow anchor = %+v, want the replied-to message's ID", loader.lastAnchor)
@@ -57,7 +55,7 @@ func TestClickingAReplyLoadsItsTarget(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("click loaded nothing")
 	}
-	assertLandedOnM5(t, m, loader, func() tea.Msg { return cmd() })
+	assertLandedOnM5(t, m, loader, func() Msg { return cmd() })
 }
 
 // TestGoToRepliedFromTheMenu is the same from the message menu, the
@@ -76,7 +74,7 @@ func TestGoToRepliedFromTheMenu(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("loaded nothing")
 	}
-	assertLandedOnM5(t, m, loader, func() tea.Msg { return cmd() })
+	assertLandedOnM5(t, m, loader, func() Msg { return cmd() })
 }
 
 // TestAStoredQuoteShowsNoFileKey: a quote stored with an aesgcm:// URL

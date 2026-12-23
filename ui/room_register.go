@@ -3,8 +3,6 @@ package ui
 import (
 	"cmp"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -12,21 +10,21 @@ const roomRegisterModalID = "room-register"
 
 // actionRegisterWithRoom asks the selected room what registering with it
 // takes, to fill it in.
-func (m *Model) actionRegisterWithRoom() tea.Cmd {
+func (m *Model) actionRegisterWithRoom() Cmd {
 	chat, ok := m.currentChat()
 	if !ok || !chat.Room {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon
-	return tea.Batch(
+	return Batch(
 		m.showNotification("asking the room…"),
-		func() tea.Msg { return daemon.RoomRegistration(accountIdx, chat.Address) },
+		func() Msg { return daemon.RoomRegistration(accountIdx, chat.Address) },
 	)
 }
 
 // openRoomRegistration opens room's registration form, every field the
 // room asks for, under its labels.
-func (m *Model) openRoomRegistration(accountIdx int, room string, reg RoomRegistration) tea.Cmd {
+func (m *Model) openRoomRegistration(accountIdx int, room string, reg RoomRegistration) Cmd {
 	if reg.Registered {
 		return m.showNotification("already registered with " + room)
 	}
@@ -51,7 +49,7 @@ func (m *Model) openRoomRegistration(accountIdx int, room string, reg RoomRegist
 		ID:    roomRegisterModalID,
 		Title: name + " · Register",
 		Body:  form,
-		OnAct: func(m *Model, v any) tea.Cmd {
+		OnAct: func(m *Model, v any) Cmd {
 			values := map[string]string{}
 			for i, s := range shown {
 				value := v.([]string)[i]
@@ -61,14 +59,14 @@ func (m *Model) openRoomRegistration(accountIdx int, room string, reg RoomRegist
 				values[s.Var] = value
 			}
 			form.SetBusy("registering…")
-			return func() tea.Msg { return daemon.RegisterWithRoom(accountIdx, room, values) }
+			return func() Msg { return daemon.RegisterWithRoom(accountIdx, room, values) }
 		},
 	})
 }
 
 // roomRegistered closes the registration form, or shows why the room
 // refused.
-func (m *Model) roomRegistered(msg RoomRegisteredMsg) tea.Cmd {
+func (m *Model) roomRegistered(msg RoomRegisteredMsg) Cmd {
 	md := m.modals.Find(roomRegisterModalID)
 	if md == nil {
 		if msg.Err != nil {

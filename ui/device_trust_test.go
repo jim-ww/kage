@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // fakeTrustDaemon lists fixed devices and records trust changes.
@@ -15,16 +13,16 @@ type fakeTrustDaemon struct {
 	reset   []uint32
 }
 
-func (f *fakeTrustDaemon) PeerDevices(accountIdx int, jid string) tea.Msg {
+func (f *fakeTrustDaemon) PeerDevices(accountIdx int, jid string) Msg {
 	return PeerDevicesMsg{AccountIdx: accountIdx, JID: jid, Devices: f.devices}
 }
 
-func (f *fakeTrustDaemon) ResetOmemoSession(accountIdx int, jid string, d OmemoDevice) tea.Msg {
+func (f *fakeTrustDaemon) ResetOmemoSession(accountIdx int, jid string, d OmemoDevice) Msg {
 	f.reset = append(f.reset, d.ID)
 	return OmemoSessionResetMsg{AccountIdx: accountIdx, JID: jid, Device: d}
 }
 
-func (f *fakeTrustDaemon) SetDeviceTrust(accountIdx int, jid string, d OmemoDevice, trust DeviceTrust) tea.Msg {
+func (f *fakeTrustDaemon) SetDeviceTrust(accountIdx int, jid string, d OmemoDevice, trust DeviceTrust) Msg {
 	f.set = append(f.set, trust)
 	return DeviceTrustSetMsg{AccountIdx: accountIdx, JID: jid}
 }

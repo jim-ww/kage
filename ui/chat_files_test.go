@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // filesAndLoad is a fake daemon listing files with ChatFiles and loading
@@ -16,8 +14,8 @@ type filesAndLoad struct {
 	files []Message
 }
 
-func (f filesAndLoad) ChatFiles(accountIdx int, to string) tea.Cmd {
-	return func() tea.Msg { return ChatFilesMsg{AccountIdx: accountIdx, From: to, Messages: f.files} }
+func (f filesAndLoad) ChatFiles(accountIdx int, to string) Cmd {
+	return func() Msg { return ChatFilesMsg{AccountIdx: accountIdx, From: to, Messages: f.files} }
 }
 
 func filesOf(m Model) *searchResultsBody {

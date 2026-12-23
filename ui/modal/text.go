@@ -2,6 +2,7 @@ package modal
 
 import (
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 
@@ -141,7 +142,7 @@ func (t *Text) lineAt(msg event.MouseMsg) int {
 	return -1
 }
 
-func (t *Text) Update(msg tea.Msg) (tea.Cmd, Outcome) {
+func (t *Text) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch keyname.Of(msg) {

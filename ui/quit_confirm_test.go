@@ -2,8 +2,6 @@ package ui
 
 import (
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // TestQuitAsksForConfirmation guards against 'q' exiting the app outright:
@@ -33,15 +31,15 @@ func TestQuitAsksForConfirmation(t *testing.T) {
 		t.Fatalf("expected no cmd after cancelling quit, got %T", msg)
 	}
 
-	// Re-open and confirm with 'y': must yield tea.Quit.
+	// Re-open and confirm with 'y': must yield Quit.
 	next, _ = nm.Update(keyText("q"))
 	nm = next.(Model)
 	_, cmd = nm.Update(keyText("y"))
 	if cmd == nil {
-		t.Fatal("expected a tea.Quit cmd after confirming quit, got nil")
+		t.Fatal("expected a Quit cmd after confirming quit, got nil")
 	}
-	if _, ok := nonIdleCmd(cmd).(tea.QuitMsg); !ok {
-		t.Fatalf("expected cmd to produce tea.QuitMsg, got %T", nonIdleCmd(cmd))
+	if _, ok := nonIdleCmd(cmd).(QuitMsg); !ok {
+		t.Fatalf("expected cmd to produce QuitMsg, got %T", nonIdleCmd(cmd))
 	}
 }
 
@@ -53,9 +51,9 @@ func TestCtrlCQuitsWithoutConfirmation(t *testing.T) {
 
 	_, cmd := m.Update(evKey("ctrl+c"))
 	if cmd == nil {
-		t.Fatal("expected a tea.Quit cmd from ctrl+c, got nil")
+		t.Fatal("expected a Quit cmd from ctrl+c, got nil")
 	}
-	if _, ok := nonIdleCmd(cmd).(tea.QuitMsg); !ok {
-		t.Fatalf("expected cmd to produce tea.QuitMsg, got %T", nonIdleCmd(cmd))
+	if _, ok := nonIdleCmd(cmd).(QuitMsg); !ok {
+		t.Fatalf("expected cmd to produce QuitMsg, got %T", nonIdleCmd(cmd))
 	}
 }

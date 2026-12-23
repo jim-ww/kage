@@ -2,6 +2,7 @@ package modal
 
 import (
 	"github.com/jim-ww/kage/ui/event"
+	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
 	"strings"
 
@@ -93,7 +94,7 @@ func (f *Form) SetBusy(status string) {
 func (f *Form) Busy() bool { return f.status != "" }
 
 // SetHidden hides or shows field i, moving focus off it if it's hidden.
-func (f *Form) SetHidden(i int, hidden bool) tea.Cmd {
+func (f *Form) SetHidden(i int, hidden bool) runtime.Cmd {
 	f.hidden[i] = hidden
 	if hidden && f.focus == i {
 		return f.move(1)
@@ -102,7 +103,7 @@ func (f *Form) SetHidden(i int, hidden bool) tea.Cmd {
 }
 
 // move focuses the next (dir 1) or previous (dir -1) shown field.
-func (f *Form) move(dir int) tea.Cmd {
+func (f *Form) move(dir int) runtime.Cmd {
 	for n, i := 0, f.focus; n < len(f.Fields); n++ {
 		i = (i + dir + len(f.Fields)) % len(f.Fields)
 		if !f.hidden[i] {
@@ -112,7 +113,7 @@ func (f *Form) move(dir int) tea.Cmd {
 	return nil
 }
 
-func (f *Form) focusOn(i int) tea.Cmd {
+func (f *Form) focusOn(i int) runtime.Cmd {
 	f.Fields[f.focus].Blur()
 	f.focus = i
 	return f.Fields[i].Focus()
@@ -120,7 +121,7 @@ func (f *Form) focusOn(i int) tea.Cmd {
 
 func (f *Form) fieldID(i int) string { return f.id + "-field-" + strconv.Itoa(i) }
 
-func (f *Form) Update(msg tea.Msg) (tea.Cmd, Outcome) {
+func (f *Form) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 	if f.Busy() {
 		return nil, Continue
 	}
@@ -227,7 +228,7 @@ func (f *Form) PreferredWidth() int { return 60 }
 
 func (f *Form) Bind(z *zone.Manager, id string) { f.zone, f.id = z, id }
 
-func (f *Form) Focus() tea.Cmd {
+func (f *Form) Focus() runtime.Cmd {
 	if f.hidden[f.focus] {
 		return f.move(1)
 	}

@@ -7,6 +7,7 @@ package filepicker
 
 import (
 	"fmt"
+	"github.com/jim-ww/kage/ui/runtime"
 	"os"
 	"path/filepath"
 	"sort"
@@ -424,9 +425,9 @@ func sortEntries(entries []entry, field SortField, ascending, dirsFirst bool) {
 	})
 }
 
-func (m *Model) readDir(path string, showHidden bool) tea.Cmd {
+func (m *Model) readDir(path string, showHidden bool) runtime.Cmd {
 	id, sortField, sortAscending, dirsFirst := m.id, m.SortField, m.SortAscending, m.DirsFirst
-	return func() tea.Msg {
+	return func() runtime.Msg {
 		dirEntries, err := os.ReadDir(path)
 		if err != nil {
 			return errorMsg{err}
@@ -475,12 +476,12 @@ func (m *Model) Height() int {
 }
 
 // Init initializes the file picker model.
-func (m *Model) Init() tea.Cmd {
+func (m *Model) Init() runtime.Cmd {
 	return m.readDir(m.CurrentDirectory, m.ShowHidden)
 }
 
 // Update handles user interactions within the file picker model.
-func (m *Model) Update(msg tea.Msg) tea.Cmd {
+func (m *Model) Update(msg runtime.Msg) runtime.Cmd {
 	switch msg := msg.(type) {
 	case readDirMsg:
 		if msg.id != m.id {
@@ -635,7 +636,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 // and returns a command to re-read the current directory under it. The host
 // app calls this from its own keybinding rather than the picker owning one
 // itself, so the binding stays config-overridable and matched by key code.
-func (m *Model) CycleSort() tea.Cmd {
+func (m *Model) CycleSort() runtime.Cmd {
 	switch {
 	case m.SortField == SortByUpdated && !m.SortAscending:
 		m.SortField, m.SortAscending = SortByUpdated, true
@@ -668,7 +669,7 @@ func (m *Model) CanGoForward() bool {
 // restoring its cursor position, mirroring a browser's forward button. A
 // no-op if CanGoForward is false. Driven by the host app (e.g. a mouse click
 // on a forward button) rather than bound to a key here, same as CycleSort.
-func (m *Model) GoForward() tea.Cmd {
+func (m *Model) GoForward() runtime.Cmd {
 	if !m.CanGoForward() {
 		return nil
 	}
@@ -683,7 +684,7 @@ func (m *Model) GoForward() tea.Cmd {
 // ToggleHidden flips ShowHidden and returns a command to re-read the current
 // directory under it. Like CycleSort, the host app drives this from its own
 // keybinding rather than the picker owning one itself.
-func (m *Model) ToggleHidden() tea.Cmd {
+func (m *Model) ToggleHidden() runtime.Cmd {
 	m.ShowHidden = !m.ShowHidden
 	m.selected = 0
 	m.minIdx = 0
@@ -897,7 +898,7 @@ func (m *Model) IsDirRow(row int) bool {
 }
 
 // DidSelectFile returns whether a user has selected a file (on this msg).
-func (m *Model) DidSelectFile(msg tea.Msg) (bool, string) {
+func (m *Model) DidSelectFile(msg runtime.Msg) (bool, string) {
 	didSelect, path := m.didSelectFile(msg)
 	if didSelect && m.canSelect(path) {
 		return true, path
@@ -908,7 +909,7 @@ func (m *Model) DidSelectFile(msg tea.Msg) (bool, string) {
 // DidSelectDisabledFile returns whether a user tried to select a disabled file
 // (on this msg). This is necessary only if you would like to warn the user that
 // they tried to select a disabled file.
-func (m *Model) DidSelectDisabledFile(msg tea.Msg) (bool, string) {
+func (m *Model) DidSelectDisabledFile(msg runtime.Msg) (bool, string) {
 	didSelect, path := m.didSelectFile(msg)
 	if didSelect && !m.canSelect(path) {
 		return true, path
@@ -916,7 +917,7 @@ func (m *Model) DidSelectDisabledFile(msg tea.Msg) (bool, string) {
 	return false, ""
 }
 
-func (m *Model) didSelectFile(msg tea.Msg) (bool, string) {
+func (m *Model) didSelectFile(msg runtime.Msg) (bool, string) {
 	if len(m.files) == 0 {
 		return false, ""
 	}

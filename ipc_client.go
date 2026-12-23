@@ -120,7 +120,7 @@ func (c *ipcClient) SetTyping(accountIdx int, to string, typing ui.Typing) error
 	return err
 }
 
-func (c *ipcClient) SendFile(accountIdx int, to, path string, opts ui.SendOptions) tea.Msg {
+func (c *ipcClient) SendFile(accountIdx int, to, path string, opts ui.SendOptions) ui.Msg {
 	msg, err := do(c.conn, sendFileReq{AccountIdx: accountIdx, To: to, Path: path, Opts: opts})
 	if err != nil {
 		return ui.FileSendResultMsg{AccountIdx: accountIdx, To: to, Path: path, ReplyToID: opts.ReplyToID, QuotedAuthor: opts.QuotedAuthor, QuotedPreview: opts.QuotedBody, Err: err}
@@ -128,7 +128,7 @@ func (c *ipcClient) SendFile(accountIdx int, to, path string, opts ui.SendOption
 	return msg
 }
 
-func (c *ipcClient) UploadFile(accountIdx int, to, path, text string, opts ui.SendOptions) tea.Msg {
+func (c *ipcClient) UploadFile(accountIdx int, to, path, text string, opts ui.SendOptions) ui.Msg {
 	msg, err := do(c.conn, uploadFileReq{AccountIdx: accountIdx, To: to, Path: path, Text: text, Opts: opts})
 	if err != nil {
 		return ui.FileUploadResultMsg{Path: path, Err: err}
@@ -142,8 +142,8 @@ func (c *ipcClient) CancelUpload(path string) {
 	}
 }
 
-func (c *ipcClient) LoadHistoryWindow(accountIdx int, to string, anchor *ui.HistoryAnchor) tea.Cmd {
-	return func() tea.Msg {
+func (c *ipcClient) LoadHistoryWindow(accountIdx int, to string, anchor *ui.HistoryAnchor) ui.Cmd {
+	return func() ui.Msg {
 		msg, err := do(c.conn, loadHistoryWindowReq{AccountIdx: accountIdx, To: to, Anchor: anchor})
 		if err != nil {
 			slog.Warn("loading history window", "err", err)
@@ -156,8 +156,8 @@ func (c *ipcClient) LoadHistoryWindow(accountIdx int, to string, anchor *ui.Hist
 	}
 }
 
-func (c *ipcClient) SearchHistory(accountIdx int, to, query string) tea.Cmd {
-	return func() tea.Msg {
+func (c *ipcClient) SearchHistory(accountIdx int, to, query string) ui.Cmd {
+	return func() ui.Msg {
 		msg, err := do(c.conn, searchHistoryReq{AccountIdx: accountIdx, To: to, Query: query})
 		if err != nil {
 			return ui.HistorySearchResultMsg{AccountIdx: accountIdx, From: to, Query: query, Err: err}
@@ -166,8 +166,8 @@ func (c *ipcClient) SearchHistory(accountIdx int, to, query string) tea.Cmd {
 	}
 }
 
-func (c *ipcClient) ChatFiles(accountIdx int, to string) tea.Cmd {
-	return func() tea.Msg {
+func (c *ipcClient) ChatFiles(accountIdx int, to string) ui.Cmd {
+	return func() ui.Msg {
 		msg, err := do(c.conn, chatFilesReq{AccountIdx: accountIdx, To: to})
 		if err != nil {
 			return ui.ChatFilesMsg{AccountIdx: accountIdx, From: to, Err: err}
@@ -199,92 +199,92 @@ func (c *ipcClient) RenameContact(accountIdx int, address, name string) error {
 	return err
 }
 
-func (c *ipcClient) AddContact(accountIdx int, address string) tea.Msg {
+func (c *ipcClient) AddContact(accountIdx int, address string) ui.Msg {
 	_, err := do(c.conn, addContactReq{AccountIdx: accountIdx, Address: address})
 	return ui.ContactAddedMsg{AccountIdx: accountIdx, Address: address, Err: err}
 }
 
-func (c *ipcClient) RemoveContact(accountIdx int, address string) tea.Msg {
+func (c *ipcClient) RemoveContact(accountIdx int, address string) ui.Msg {
 	_, err := do(c.conn, removeContactReq{AccountIdx: accountIdx, Address: address})
 	return ui.ContactRemovedMsg{AccountIdx: accountIdx, Address: address, Err: err}
 }
 
-func (c *ipcClient) SetBlocked(accountIdx int, address string, blocked bool) tea.Msg {
+func (c *ipcClient) SetBlocked(accountIdx int, address string, blocked bool) ui.Msg {
 	locally, err := do(c.conn, setBlockedReq{AccountIdx: accountIdx, Address: address, Blocked: blocked})
 	return ui.BlockedSetMsg{AccountIdx: accountIdx, Address: address, Blocked: blocked, Locally: locally, Err: err}
 }
 
-func (c *ipcClient) JoinRoom(accountIdx int, room, nick, password string) tea.Msg {
+func (c *ipcClient) JoinRoom(accountIdx int, room, nick, password string) ui.Msg {
 	_, err := do(c.conn, joinRoomReq{AccountIdx: accountIdx, Room: room, Nick: nick, Password: password})
 	return ui.RoomJoinedMsg{AccountIdx: accountIdx, Room: room, Err: err}
 }
 
-func (c *ipcClient) LeaveRoom(accountIdx int, room string) tea.Msg {
+func (c *ipcClient) LeaveRoom(accountIdx int, room string) ui.Msg {
 	_, err := do(c.conn, leaveRoomReq{AccountIdx: accountIdx, Room: room})
 	return ui.RoomLeftMsg{AccountIdx: accountIdx, Room: room, Err: err}
 }
 
-func (c *ipcClient) DestroyRoom(accountIdx int, room string) tea.Msg {
+func (c *ipcClient) DestroyRoom(accountIdx int, room string) ui.Msg {
 	_, err := do(c.conn, destroyRoomReq{AccountIdx: accountIdx, Room: room})
 	return ui.RoomDestroyedMsg{AccountIdx: accountIdx, Room: room, Err: err}
 }
 
-func (c *ipcClient) SetRoomNick(accountIdx int, room, nick string) tea.Msg {
+func (c *ipcClient) SetRoomNick(accountIdx int, room, nick string) ui.Msg {
 	_, err := do(c.conn, setRoomNickReq{AccountIdx: accountIdx, Room: room, Nick: nick})
 	return ui.RoomNickSetMsg{AccountIdx: accountIdx, Room: room, Nick: nick, Err: err}
 }
 
-func (c *ipcClient) SetRoomSubject(accountIdx int, room, subject string) tea.Msg {
+func (c *ipcClient) SetRoomSubject(accountIdx int, room, subject string) ui.Msg {
 	_, err := do(c.conn, setRoomSubjectReq{AccountIdx: accountIdx, Room: room, Subject: subject})
 	return ui.RoomSubjectSetMsg{AccountIdx: accountIdx, Room: room, Err: err}
 }
 
-func (c *ipcClient) InviteToRoom(accountIdx int, room, who string) tea.Msg {
+func (c *ipcClient) InviteToRoom(accountIdx int, room, who string) ui.Msg {
 	_, err := do(c.conn, inviteToRoomReq{AccountIdx: accountIdx, Room: room, Who: who})
 	return ui.RoomInviteSentMsg{AccountIdx: accountIdx, Room: room, Who: who, Err: err}
 }
 
-func (c *ipcClient) RoomAffiliations(accountIdx int, room string) tea.Msg {
+func (c *ipcClient) RoomAffiliations(accountIdx int, room string) ui.Msg {
 	list, err := do(c.conn, roomAffiliationsReq{AccountIdx: accountIdx, Room: room})
 	return ui.RoomAffiliationsMsg{AccountIdx: accountIdx, Room: room, Affiliates: list, Err: err}
 }
 
-func (c *ipcClient) SetRoomAffiliation(accountIdx int, room, address, affiliation string) tea.Msg {
+func (c *ipcClient) SetRoomAffiliation(accountIdx int, room, address, affiliation string) ui.Msg {
 	_, err := do(c.conn, setRoomAffiliationReq{AccountIdx: accountIdx, Room: room, Address: address, Affiliation: affiliation})
 	return ui.RoomAffiliationSetMsg{AccountIdx: accountIdx, Room: room, Address: address, Affiliation: affiliation, Err: err}
 }
 
-func (c *ipcClient) RoomRegistration(accountIdx int, room string) tea.Msg {
+func (c *ipcClient) RoomRegistration(accountIdx int, room string) ui.Msg {
 	reg, err := do(c.conn, roomRegistrationReq{AccountIdx: accountIdx, Room: room})
 	return ui.RoomRegistrationMsg{AccountIdx: accountIdx, Room: room, Registration: reg, Err: err}
 }
 
-func (c *ipcClient) RegisterWithRoom(accountIdx int, room string, values map[string]string) tea.Msg {
+func (c *ipcClient) RegisterWithRoom(accountIdx int, room string, values map[string]string) ui.Msg {
 	_, err := do(c.conn, registerWithRoomReq{AccountIdx: accountIdx, Room: room, Values: values})
 	return ui.RoomRegisteredMsg{AccountIdx: accountIdx, Room: room, Err: err}
 }
 
-func (c *ipcClient) RequestVoice(accountIdx int, room string) tea.Msg {
+func (c *ipcClient) RequestVoice(accountIdx int, room string) ui.Msg {
 	_, err := do(c.conn, requestVoiceReq{AccountIdx: accountIdx, Room: room})
 	return ui.VoiceRequestedMsg{AccountIdx: accountIdx, Room: room, Err: err}
 }
 
-func (c *ipcClient) ModerateMessage(accountIdx int, room, id string) tea.Msg {
+func (c *ipcClient) ModerateMessage(accountIdx int, room, id string) ui.Msg {
 	_, err := do(c.conn, moderateMessageReq{AccountIdx: accountIdx, Room: room, ID: id})
 	return ui.MessageModeratedMsg{AccountIdx: accountIdx, Room: room, ID: id, Err: err}
 }
 
-func (c *ipcClient) DeclineRoomInvite(accountIdx int, room, inviter string) tea.Msg {
+func (c *ipcClient) DeclineRoomInvite(accountIdx int, room, inviter string) ui.Msg {
 	_, err := do(c.conn, declineRoomInviteReq{AccountIdx: accountIdx, Room: room, Inviter: inviter})
 	return ui.RoomInviteDeclineSentMsg{AccountIdx: accountIdx, Room: room, Err: err}
 }
 
-func (c *ipcClient) ModerateOccupant(accountIdx int, room, nick, action string) tea.Msg {
+func (c *ipcClient) ModerateOccupant(accountIdx int, room, nick, action string) ui.Msg {
 	_, err := do(c.conn, moderateOccupantReq{AccountIdx: accountIdx, Room: room, Nick: nick, Action: action})
 	return ui.OccupantModeratedMsg{AccountIdx: accountIdx, Room: room, Nick: nick, Action: action, Err: err}
 }
 
-func (c *ipcClient) CreateRoom(accountIdx int, name, localpart string, public bool, invitees []string) tea.Msg {
+func (c *ipcClient) CreateRoom(accountIdx int, name, localpart string, public bool, invitees []string) ui.Msg {
 	reply, err := do(c.conn, createRoomReq{AccountIdx: accountIdx, Name: name, Localpart: localpart, Public: public, Invitees: invitees})
 	if err == nil && reply.InviteErr != "" {
 		err = errors.New(reply.InviteErr)
@@ -292,32 +292,32 @@ func (c *ipcClient) CreateRoom(accountIdx int, name, localpart string, public bo
 	return ui.RoomCreatedMsg{AccountIdx: accountIdx, Room: reply.Room, Err: err}
 }
 
-func (c *ipcClient) RoomSettings(accountIdx int, room string) tea.Msg {
+func (c *ipcClient) RoomSettings(accountIdx int, room string) ui.Msg {
 	settings, err := do(c.conn, roomSettingsReq{AccountIdx: accountIdx, Room: room})
 	return ui.RoomSettingsMsg{AccountIdx: accountIdx, Room: room, Settings: settings, Err: err}
 }
 
-func (c *ipcClient) SaveRoomSettings(accountIdx int, room string, values map[string]string) tea.Msg {
+func (c *ipcClient) SaveRoomSettings(accountIdx int, room string, values map[string]string) ui.Msg {
 	_, err := do(c.conn, saveRoomSettingsReq{AccountIdx: accountIdx, Room: room, Values: values})
 	return ui.RoomSettingsSavedMsg{AccountIdx: accountIdx, Room: room, Err: err}
 }
 
-func (c *ipcClient) StartChat(accountIdx int, address string) tea.Msg {
+func (c *ipcClient) StartChat(accountIdx int, address string) ui.Msg {
 	_, err := do(c.conn, startChatReq{AccountIdx: accountIdx, Address: address})
 	return ui.ChatStartedMsg{AccountIdx: accountIdx, Address: address, Err: err}
 }
 
-func (c *ipcClient) ResubscribeContact(accountIdx int, address string) tea.Msg {
+func (c *ipcClient) ResubscribeContact(accountIdx int, address string) ui.Msg {
 	_, err := do(c.conn, resubscribeContactReq{AccountIdx: accountIdx, Address: address})
 	return ui.ContactResubscribedMsg{AccountIdx: accountIdx, Address: address, Err: err}
 }
 
-func (c *ipcClient) AnswerSubscription(accountIdx int, address string, allow bool) tea.Msg {
+func (c *ipcClient) AnswerSubscription(accountIdx int, address string, allow bool) ui.Msg {
 	_, err := do(c.conn, answerSubscriptionReq{AccountIdx: accountIdx, Address: address, Allow: allow})
 	return ui.SubscriptionAnsweredMsg{AccountIdx: accountIdx, Address: address, Allow: allow, Err: err}
 }
 
-func (c *ipcClient) ResyncChat(accountIdx int, address string) tea.Msg {
+func (c *ipcClient) ResyncChat(accountIdx int, address string) ui.Msg {
 	n, err := do(c.conn, resyncChatReq{AccountIdx: accountIdx, Address: address})
 	return ui.ChatResyncedMsg{AccountIdx: accountIdx, Address: address, Recovered: n, Err: err}
 }
@@ -357,7 +357,7 @@ func (c *ipcClient) listAccounts() ([]ui.Account, error) {
 	return do(c.conn, listAccountsReq{})
 }
 
-func (c *ipcClient) AddAccount(jid, password, gpgKeyID string, register bool) tea.Msg {
+func (c *ipcClient) AddAccount(jid, password, gpgKeyID string, register bool) ui.Msg {
 	acct, err := do(c.conn, addAccountReq{JID: jid, Password: password, GPGKeyID: gpgKeyID, Register: register})
 	if err != nil {
 		return ui.AccountAddErrorMsg{Err: err}
@@ -365,14 +365,14 @@ func (c *ipcClient) AddAccount(jid, password, gpgKeyID string, register bool) te
 	return ui.AccountAddedMsg{Account: acct}
 }
 
-func (c *ipcClient) RemoveAccount(accountIdx int) tea.Msg {
+func (c *ipcClient) RemoveAccount(accountIdx int) ui.Msg {
 	if _, err := do(c.conn, removeAccountReq{AccountIdx: accountIdx}); err != nil {
 		return ui.AccountRemoveErrorMsg{Index: accountIdx, Err: err}
 	}
 	return ui.AccountRemovedMsg{Index: accountIdx}
 }
 
-func (c *ipcClient) DeleteAccount(accountIdx int) tea.Msg {
+func (c *ipcClient) DeleteAccount(accountIdx int) ui.Msg {
 	if _, err := do(c.conn, deleteAccountReq{AccountIdx: accountIdx}); err != nil {
 		return ui.AccountRemoveErrorMsg{Index: accountIdx, Err: err, Deleting: true}
 	}
@@ -381,7 +381,7 @@ func (c *ipcClient) DeleteAccount(accountIdx int) tea.Msg {
 
 // SetAccountStatus only reports success or failure: the change itself
 // reaches every attached TUI as an AccountStatusChangedMsg.
-func (c *ipcClient) SetAccountStatus(accountIdx int, status ui.Presence) tea.Msg {
+func (c *ipcClient) SetAccountStatus(accountIdx int, status ui.Presence) ui.Msg {
 	_, err := do(c.conn, setAccountStatusReq{AccountIdx: accountIdx, Status: status})
 	return ui.AccountStatusSetMsg{Index: accountIdx, Status: status, Err: err}
 }
@@ -396,7 +396,7 @@ func (c *ipcClient) RemoveOwnAvatar(accountIdx int) error {
 	return err
 }
 
-func (c *ipcClient) SyncOwnAvatar(accountIdx int) tea.Msg {
+func (c *ipcClient) SyncOwnAvatar(accountIdx int) ui.Msg {
 	own, err := do(c.conn, syncOwnAvatarReq{AccountIdx: accountIdx})
 	if err == nil && own.Path != "" {
 		// Loaded here, off the UI's goroutine, as dispatch does.
@@ -405,7 +405,7 @@ func (c *ipcClient) SyncOwnAvatar(accountIdx int) tea.Msg {
 	return ui.OwnAvatarSyncedMsg{AccountIdx: accountIdx, Err: err}
 }
 
-func (c *ipcClient) FetchOwnDeviceList(accountIdx int) tea.Msg {
+func (c *ipcClient) FetchOwnDeviceList(accountIdx int) ui.Msg {
 	msg, err := do(c.conn, fetchOwnDeviceListReq{AccountIdx: accountIdx})
 	if err != nil {
 		return ui.OmemoDeviceListMsg{AccountIdx: accountIdx, Err: err}
@@ -413,7 +413,7 @@ func (c *ipcClient) FetchOwnDeviceList(accountIdx int) tea.Msg {
 	return msg
 }
 
-func (c *ipcClient) PeerDevices(accountIdx int, jid string) tea.Msg {
+func (c *ipcClient) PeerDevices(accountIdx int, jid string) ui.Msg {
 	msg, err := do(c.conn, peerDevicesReq{AccountIdx: accountIdx, JID: jid})
 	if err != nil {
 		return ui.PeerDevicesMsg{AccountIdx: accountIdx, JID: jid, Err: err}
@@ -421,12 +421,12 @@ func (c *ipcClient) PeerDevices(accountIdx int, jid string) tea.Msg {
 	return msg
 }
 
-func (c *ipcClient) SetDeviceTrust(accountIdx int, jid string, device ui.OmemoDevice, trust ui.DeviceTrust) tea.Msg {
+func (c *ipcClient) SetDeviceTrust(accountIdx int, jid string, device ui.OmemoDevice, trust ui.DeviceTrust) ui.Msg {
 	_, err := do(c.conn, setDeviceTrustReq{AccountIdx: accountIdx, JID: jid, Device: device, Trust: trust})
 	return ui.DeviceTrustSetMsg{AccountIdx: accountIdx, JID: jid, Err: err}
 }
 
-func (c *ipcClient) ContactVCard(accountIdx int, jid string) tea.Msg {
+func (c *ipcClient) ContactVCard(accountIdx int, jid string) ui.Msg {
 	msg, err := do(c.conn, contactVCardReq{AccountIdx: accountIdx, JID: jid})
 	if err != nil {
 		return ui.VCardMsg{AccountIdx: accountIdx, JID: jid, Err: err}
@@ -434,12 +434,12 @@ func (c *ipcClient) ContactVCard(accountIdx int, jid string) tea.Msg {
 	return msg
 }
 
-func (c *ipcClient) SaveVCard(accountIdx int, changes map[string]string) tea.Msg {
+func (c *ipcClient) SaveVCard(accountIdx int, changes map[string]string) ui.Msg {
 	_, err := do(c.conn, saveVCardReq{AccountIdx: accountIdx, Changes: changes})
 	return ui.VCardSavedMsg{AccountIdx: accountIdx, Err: err}
 }
 
-func (c *ipcClient) PeerOpenPGPKeys(accountIdx int, jid string) tea.Msg {
+func (c *ipcClient) PeerOpenPGPKeys(accountIdx int, jid string) ui.Msg {
 	msg, err := do(c.conn, peerOpenPGPKeysReq{AccountIdx: accountIdx, JID: jid})
 	if err != nil {
 		return ui.PeerOpenPGPKeysMsg{AccountIdx: accountIdx, JID: jid, Err: err}
@@ -447,17 +447,17 @@ func (c *ipcClient) PeerOpenPGPKeys(accountIdx int, jid string) tea.Msg {
 	return msg
 }
 
-func (c *ipcClient) SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, trust ui.DeviceTrust) tea.Msg {
+func (c *ipcClient) SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, trust ui.DeviceTrust) ui.Msg {
 	_, err := do(c.conn, setOpenPGPKeyTrustReq{AccountIdx: accountIdx, JID: jid, Fingerprint: fingerprint, Trust: trust})
 	return ui.OpenPGPKeyTrustSetMsg{AccountIdx: accountIdx, JID: jid, Err: err}
 }
 
-func (c *ipcClient) ResetOmemoSession(accountIdx int, jid string, device ui.OmemoDevice) tea.Msg {
+func (c *ipcClient) ResetOmemoSession(accountIdx int, jid string, device ui.OmemoDevice) ui.Msg {
 	_, err := do(c.conn, resetOmemoSessionReq{AccountIdx: accountIdx, JID: jid, Device: device})
 	return ui.OmemoSessionResetMsg{AccountIdx: accountIdx, JID: jid, Device: device, Err: err}
 }
 
-func (c *ipcClient) PurgeOwnDeviceList(accountIdx int, keep []ui.OmemoDevice) tea.Msg {
+func (c *ipcClient) PurgeOwnDeviceList(accountIdx int, keep []ui.OmemoDevice) ui.Msg {
 	msg, err := do(c.conn, purgeOwnDeviceListReq{AccountIdx: accountIdx, Keep: keep})
 	if err != nil {
 		return ui.OmemoDevicePurgedMsg{AccountIdx: accountIdx, Err: err}
@@ -475,7 +475,7 @@ func (c *ipcClient) ChangeStoragePassword(newPassword string) error {
 	return err
 }
 
-func (c *ipcClient) RotateStorageKey() tea.Msg {
+func (c *ipcClient) RotateStorageKey() ui.Msg {
 	rot, err := do(c.conn, rotateStorageKeyReq{})
 	return ui.StorageKeyRotatedMsg{Total: rot.Total, Err: err}
 }
@@ -500,12 +500,12 @@ func (c *ipcClient) callState() (*ui.CallStateMsg, error) {
 	return &msg, nil
 }
 
-func (c *ipcClient) CallAction(accountIdx int, action ui.CallAction) tea.Msg {
+func (c *ipcClient) CallAction(accountIdx int, action ui.CallAction) ui.Msg {
 	_, err := do(c.conn, callActionReq{AccountIdx: accountIdx, Action: action})
 	return ui.CallActionResultMsg{Action: action, Err: err}
 }
 
-func (c *ipcClient) ListAudioDevices() tea.Msg {
+func (c *ipcClient) ListAudioDevices() ui.Msg {
 	msg, err := do(c.conn, listAudioDevicesReq{})
 	if err != nil {
 		return ui.AudioDevicesMsg{Err: err}

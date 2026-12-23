@@ -3,8 +3,6 @@ package ui
 import (
 	"fmt"
 	"path/filepath"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // Files sent or offered over Jingle (XEP-0234), each a message whose state
@@ -22,7 +20,7 @@ func (m *Model) selectedFileTransfer() (Message, bool) {
 }
 
 // fileTransferAction does action to the selected file transfer.
-func (m *Model) fileTransferAction(action FileTransferAction) tea.Cmd {
+func (m *Model) fileTransferAction(action FileTransferAction) Cmd {
 	msg, ok := m.selectedFileTransfer()
 	chat, chatOK := m.currentChat()
 	if !ok || !chatOK {
@@ -35,11 +33,11 @@ func (m *Model) fileTransferAction(action FileTransferAction) tea.Cmd {
 }
 
 // actionAcceptFile accepts the selected file offered.
-func (m *Model) actionAcceptFile() tea.Cmd { return m.fileTransferAction(FileTransferAccept) }
+func (m *Model) actionAcceptFile() Cmd { return m.fileTransferAction(FileTransferAccept) }
 
 // actionStopFile declines the selected file offered, or cancels the
 // selected transfer.
-func (m *Model) actionStopFile() tea.Cmd {
+func (m *Model) actionStopFile() Cmd {
 	msg, ok := m.selectedFileTransfer()
 	if ok && msg.File.State == "offered" && !msg.IsMe {
 		return m.fileTransferAction(FileTransferDecline)
@@ -63,7 +61,7 @@ func fileTransferMenuItems(msg Message) []contextMenuItem {
 }
 
 // applyFileTransferUpdate shows a file transfer's new state.
-func (m *Model) applyFileTransferUpdate(msg FileTransferUpdatedMsg) tea.Cmd {
+func (m *Model) applyFileTransferUpdate(msg FileTransferUpdatedMsg) Cmd {
 	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.Chat)
 	if chatIdx < 0 {
 		return nil
@@ -76,7 +74,7 @@ func (m *Model) applyFileTransferUpdate(msg FileTransferUpdatedMsg) tea.Cmd {
 	file := msg.File
 	msgs[idx].File = &file
 	msgs[idx].Attachments = msg.Attachments
-	var cmd tea.Cmd
+	var cmd Cmd
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
 	if idx == len(msgs)-1 {
 		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(msgs[idx]))
@@ -89,19 +87,19 @@ func (m *Model) applyFileTransferUpdate(msg FileTransferUpdatedMsg) tea.Cmd {
 }
 
 // actionSendFileDirect picks a file to send directly to the selected chat.
-func (m *Model) actionSendFileDirect() tea.Cmd { return m.openFilePicker(pickDirect) }
+func (m *Model) actionSendFileDirect() Cmd { return m.openFilePicker(pickDirect) }
 
 // confirmSendFileDirect sends paths directly to the current chat's peer,
 // encrypted end to end; when why ("" if not) says the server wouldn't
 // take them, once the user agreed to send them so instead. sending, if
 // not nil, runs as they're sent.
-func (m *Model) confirmSendFileDirect(paths []string, why string, sending func(*Model)) tea.Cmd {
+func (m *Model) confirmSendFileDirect(paths []string, why string, sending func(*Model)) Cmd {
 	chat, ok := m.currentChat()
 	if !ok || chat.Address == "" || len(paths) == 0 {
 		return nil
 	}
 	accountIdx := m.currentAccount
-	send := func(m *Model) tea.Cmd {
+	send := func(m *Model) Cmd {
 		if sending != nil {
 			sending(m)
 		}
@@ -125,9 +123,9 @@ func fileNames(paths []string) string {
 // sendFileDirect sends paths to chat directly, plain only if plain is set.
 // The first that can't go encrypted, and those after it, are put to the
 // user to send unencrypted (directUnencryptedMsg).
-func (m *Model) sendFileDirect(accountIdx int, chat Chat, paths []string, plain bool) tea.Cmd {
+func (m *Model) sendFileDirect(accountIdx int, chat Chat, paths []string, plain bool) Cmd {
 	d := m.daemon
-	return func() tea.Msg {
+	return func() Msg {
 		for i, path := range paths {
 			why, err := d.SendFileDirect(accountIdx, chat.Address, path, plain)
 			if err != nil {
@@ -151,9 +149,9 @@ type directUnencryptedMsg struct {
 }
 
 // askSendUnencrypted asks whether to send msg's files unencrypted.
-func (m *Model) askSendUnencrypted(msg directUnencryptedMsg) tea.Cmd {
+func (m *Model) askSendUnencrypted(msg directUnencryptedMsg) Cmd {
 	detail := msg.why + "\n" + fileNames(msg.paths) + " would go to " + msg.chat.Name + " unencrypted: both servers can read it."
-	return m.confirm("Send unencrypted?", detail, func(m *Model) tea.Cmd {
+	return m.confirm("Send unencrypted?", detail, func(m *Model) Cmd {
 		return m.sendFileDirect(msg.accountIdx, msg.chat, msg.paths, true)
 	})
 }
@@ -161,7 +159,7 @@ func (m *Model) askSendUnencrypted(msg directUnencryptedMsg) tea.Cmd {
 // offerDirectSend asks whether to send the files the server wouldn't take
 // directly instead, when the peer can take them so. Sent, their failed
 // placeholder goes.
-func (m *Model) offerDirectSend(msg ComposedSendResultMsg) tea.Cmd {
+func (m *Model) offerDirectSend(msg ComposedSendResultMsg) Cmd {
 	if !msg.DirectPossible || len(msg.FailedPaths) == 0 || msg.AccountIdx != m.currentAccount {
 		return nil
 	}

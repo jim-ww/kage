@@ -54,8 +54,8 @@ type callClearMsg struct {
 	gen        int
 }
 
-func callClearTimer(accountIdx, gen int) tea.Cmd {
-	return tea.Tick(callEndedDisplay, func(time.Time) tea.Msg {
+func callClearTimer(accountIdx, gen int) Cmd {
+	return Tick(callEndedDisplay, func(time.Time) Msg {
 		return callClearMsg{accountIdx: accountIdx, gen: gen}
 	})
 }
@@ -67,16 +67,16 @@ type callTickMsg struct {
 	sid string
 }
 
-func callTick(startedAt time.Time, sid string) tea.Cmd {
+func callTick(startedAt time.Time, sid string) Cmd {
 	// Land just past the next whole second of the call, so the shown
 	// duration changes on time.
 	d := time.Second - now().Sub(startedAt)%time.Second + 10*time.Millisecond
-	return tea.Tick(d, func(time.Time) tea.Msg { return callTickMsg{sid: sid} })
+	return Tick(d, func(time.Time) Msg { return callTickMsg{sid: sid} })
 }
 
 // handleCallTick reschedules the tick while the call it was for is still
 // connected, else ends its chain.
-func (m Model) handleCallTick(msg callTickMsg) (Model, tea.Cmd) {
+func (m Model) handleCallTick(msg callTickMsg) (Model, Cmd) {
 	if m.call == nil || m.call.sid != msg.sid || !m.call.ticking {
 		return m, nil
 	}
@@ -96,7 +96,7 @@ func (m Model) callInProgress() bool {
 
 // handleIncomingCallMsg shows an incoming call, ringing until answered or
 // rejected.
-func (m Model) handleIncomingCallMsg(msg IncomingCallMsg) (Model, tea.Cmd) {
+func (m Model) handleIncomingCallMsg(msg IncomingCallMsg) (Model, Cmd) {
 	if m.call != nil && m.call.accountIdx != msg.AccountIdx && m.callInProgress() {
 		// One call bar, a call per account: another account's call is only
 		// a notice, or actions would hit the wrong call.
@@ -124,7 +124,7 @@ func (m Model) handleIncomingCallMsg(msg IncomingCallMsg) (Model, tea.Cmd) {
 // handleCallStateMsg reacts to every transition of an account's current
 // call. On a terminal state ("ended"/"failed") the banner stays up briefly
 // (callEndedDisplay) showing Reason, then self-clears via callClearMsg.
-func (m Model) handleCallStateMsg(msg CallStateMsg) (Model, tea.Cmd) {
+func (m Model) handleCallStateMsg(msg CallStateMsg) (Model, Cmd) {
 	if m.call != nil && m.call.accountIdx != msg.AccountIdx && m.callInProgress() {
 		// As in handleIncomingCallMsg, until the shown call ends.
 		return m, nil
@@ -183,16 +183,16 @@ func (m Model) handleCallStateMsg(msg CallStateMsg) (Model, tea.Cmd) {
 	}
 	m.refreshContextMenu()
 	m.refreshDesktopVolume()
-	var notice tea.Cmd
+	var notice Cmd
 	if msg.Notice != "" {
 		notice = m.showNotification(msg.Notice)
 	}
 	if msg.State == "ended" || msg.State == "failed" {
-		return m, tea.Batch(notice, callClearTimer(msg.AccountIdx, gen))
+		return m, Batch(notice, callClearTimer(msg.AccountIdx, gen))
 	}
 	if msg.State == "connected" && !m.call.ticking && !startedAt.IsZero() {
 		m.call.ticking = true
-		return m, tea.Batch(notice, callTick(startedAt, msg.SID))
+		return m, Batch(notice, callTick(startedAt, msg.SID))
 	}
 	return m, notice
 }
@@ -307,7 +307,7 @@ type callBarButton struct {
 	zone     string
 	label    string
 	priority int
-	run      func(m *Model) tea.Cmd
+	run      func(m *Model) Cmd
 }
 
 // callBarButtons is the call bar's buttons, for drawing and hit-testing
@@ -347,7 +347,7 @@ func (m Model) callBarButtons() []callBarButton {
 	switch c.video {
 	case "screen":
 		buttons = append(buttons, callBarButton{zone: zoneCallStopScreen, label: keyed(callKeyScreen, "🖥 sharing"+starting+" ✕"), priority: 70,
-			run: func(m *Model) tea.Cmd { return m.stopSendingVideo(false) }})
+			run: func(m *Model) Cmd { return m.stopSendingVideo(false) }})
 		audio := keyed(callKeyVolume, "🔇 no desktop audio")
 		if c.desktopAudioEnabled {
 			audio = keyed(callKeyVolume, fmt.Sprintf("🔊 %d%%", c.desktopVolume))
@@ -355,7 +355,7 @@ func (m Model) callBarButtons() []callBarButton {
 		buttons = append(buttons, callBarButton{zone: zoneCallDesktopAudio, label: audio, priority: 60, run: (*Model).openDesktopVolume})
 	case "camera":
 		buttons = append(buttons, callBarButton{zone: zoneCallStopCamera, label: keyed(callKeyCamera, "📷 on"+starting+" ✕"), priority: 70,
-			run: func(m *Model) tea.Cmd { return m.stopSendingVideo(true) }})
+			run: func(m *Model) Cmd { return m.stopSendingVideo(true) }})
 	}
 	return append(buttons, hangup, menu)
 }
@@ -388,7 +388,7 @@ func formatCallDuration(d time.Duration) string {
 
 // openCallMenu opens the call menu, which has every call action and follows
 // the call's state while open (see contextMenuBody.refresh).
-func (m *Model) openCallMenu() tea.Cmd {
+func (m *Model) openCallMenu() Cmd {
 	if top := m.modals.Top(); top != nil {
 		if body, ok := top.Body.(*contextMenuBody); ok && body.call {
 			// Its key again closes it, as esc does.
@@ -407,7 +407,7 @@ func (m *Model) openCallMenu() tea.Cmd {
 // callBarInput handles the call bar's key and clicks while a screen, menu or
 // prompt is open: the bar stays on screen with its keys showing, and every
 // other input goes to what's open.
-func (m *Model) callBarInput(msg tea.Msg) (tea.Cmd, bool) {
+func (m *Model) callBarInput(msg Msg) (Cmd, bool) {
 	if !m.callBarActive() || !m.modals.Open() {
 		return nil, false
 	}
@@ -450,14 +450,14 @@ func (m *Model) callMenuItems() (string, []contextMenuItem) {
 			name = to
 		}
 		return "Call " + name, append([]contextMenuItem{
-			{label: "Voice call", key: callKeyVoice, run: func(*Model) tea.Cmd {
-				return func() tea.Msg { return ctrl.CallAction(accountIdx, CallStart{To: to}) }
+			{label: "Voice call", key: callKeyVoice, run: func(*Model) Cmd {
+				return func() Msg { return ctrl.CallAction(accountIdx, CallStart{To: to}) }
 			}},
-			{label: "Video call", key: callKeyCamera, run: func(*Model) tea.Cmd {
-				return func() tea.Msg { return ctrl.CallAction(accountIdx, CallStart{To: to, Video: true, UseCamera: true}) }
+			{label: "Video call", key: callKeyCamera, run: func(*Model) Cmd {
+				return func() Msg { return ctrl.CallAction(accountIdx, CallStart{To: to, Video: true, UseCamera: true}) }
 			}},
-			{label: "Call and share screen", key: callKeyScreen, run: func(*Model) tea.Cmd {
-				return func() tea.Msg { return ctrl.CallAction(accountIdx, CallStart{To: to, Video: true}) }
+			{label: "Call and share screen", key: callKeyScreen, run: func(*Model) Cmd {
+				return func() Msg { return ctrl.CallAction(accountIdx, CallStart{To: to, Video: true}) }
 			}},
 		}, devices...)
 	}
@@ -494,7 +494,7 @@ func (m *Model) callMenuItems() (string, []contextMenuItem) {
 	items = append(items, contextMenuItem{label: "Video quality (" + videoQualityLabel(c.videoQuality) + ")", key: callKeyQuality, run: (*Model).openVideoQualityPicker})
 	items = append(items, contextMenuItem{label: "Keypad tones", key: callKeyKeypad, run: (*Model).openKeypadPrompt})
 	if c.remoteVideo && !c.viewerOpen {
-		items = append(items, contextMenuItem{label: "Show their video", key: callKeyVideo, run: func(m *Model) tea.Cmd {
+		items = append(items, contextMenuItem{label: "Show their video", key: callKeyVideo, run: func(m *Model) Cmd {
 			return m.callCmd(CallReopenVideo{})
 		}})
 	}
@@ -505,7 +505,7 @@ func (m *Model) callMenuItems() (string, []contextMenuItem) {
 // requestAudioDevices asks for the device listing the "Audio devices" menu
 // is built from - enumerating devices is a round trip to the daemon's audio
 // backend, so the menu opens once handleAudioDevicesMsg has the answer.
-func (m *Model) requestAudioDevices() tea.Cmd {
+func (m *Model) requestAudioDevices() Cmd {
 	m.audioDevicesPending = true
 	ctrl := m.daemon
 	return ctrl.ListAudioDevices
@@ -514,7 +514,7 @@ func (m *Model) requestAudioDevices() tea.Cmd {
 // handleAudioDevicesMsg opens the "Audio devices" menu from a listing
 // requestAudioDevices asked for: the microphone and speaker in use, each
 // opening a picker of every device that kind.
-func (m *Model) handleAudioDevicesMsg(msg AudioDevicesMsg) tea.Cmd {
+func (m *Model) handleAudioDevicesMsg(msg AudioDevicesMsg) Cmd {
 	if !m.audioDevicesPending {
 		return nil
 	}
@@ -523,11 +523,11 @@ func (m *Model) handleAudioDevicesMsg(msg AudioDevicesMsg) tea.Cmd {
 		return m.showNotification("audio devices: " + msg.Err.Error())
 	}
 	m.openContextMenu("Audio devices", []contextMenuItem{
-		{label: "Microphone: " + audioDeviceLabel(msg.Input), key: 'm', run: func(m *Model) tea.Cmd {
+		{label: "Microphone: " + audioDeviceLabel(msg.Input), key: 'm', run: func(m *Model) Cmd {
 			m.openAudioDevicePicker("Microphone", false, msg.Inputs, msg.Input)
 			return nil
 		}},
-		{label: "Speaker: " + audioDeviceLabel(msg.Output), key: 's', run: func(m *Model) tea.Cmd {
+		{label: "Speaker: " + audioDeviceLabel(msg.Output), key: 's', run: func(m *Model) Cmd {
 			m.openAudioDevicePicker("Speaker", true, msg.Outputs, msg.Output)
 			return nil
 		}},
@@ -544,7 +544,7 @@ func (m *Model) openAudioDevicePicker(title string, output bool, devices []Audio
 		if name == current {
 			label = "✓ " + label
 		}
-		return contextMenuItem{label: label, run: func(*Model) tea.Cmd {
+		return contextMenuItem{label: label, run: func(*Model) Cmd {
 			return saveStateCmd(ctrl, AudioDeviceChoice{Output: output, Name: name}, "audio device")
 		}}
 	}
@@ -581,7 +581,7 @@ func videoMenuItem(current, source, start, stop, switchTo string, key rune) cont
 	default:
 		label = switchTo
 	}
-	return contextMenuItem{label: label, key: key, run: func(m *Model) tea.Cmd {
+	return contextMenuItem{label: label, key: key, run: func(m *Model) Cmd {
 		return m.callCmd(CallShareVideo{Sharing: sharing, UseCamera: useCamera})
 	}}
 }
@@ -590,11 +590,11 @@ func videoMenuItem(current, source, start, stop, switchTo string, key rune) cont
 
 // openKeypadPrompt asks for keypad tones to send, for a phone menu the call
 // reaches through a gateway.
-func (m *Model) openKeypadPrompt() tea.Cmd {
+func (m *Model) openKeypadPrompt() Cmd {
 	return m.openModal(&modal.Modal[*Model]{
 		Title: "Keypad tones",
 		Body:  m.newInput("", "0-9 * # A-D", "Tones: ", "send"),
-		OnSubmit: func(m *Model, v any) tea.Cmd {
+		OnSubmit: func(m *Model, v any) Cmd {
 			if digits := strings.TrimSpace(v.(string)); digits != "" {
 				return m.callCmd(CallDTMF{Digits: digits})
 			}
@@ -603,12 +603,12 @@ func (m *Model) openKeypadPrompt() tea.Cmd {
 	})
 }
 
-func (m *Model) answerRingingCall() tea.Cmd { return m.callCmd(CallAnswer{}) }
-func (m *Model) rejectRingingCall() tea.Cmd { return m.callCmd(CallReject{}) }
-func (m *Model) hangupCurrentCall() tea.Cmd { return m.callCmd(CallHangup{}) }
+func (m *Model) answerRingingCall() Cmd { return m.callCmd(CallAnswer{}) }
+func (m *Model) rejectRingingCall() Cmd { return m.callCmd(CallReject{}) }
+func (m *Model) hangupCurrentCall() Cmd { return m.callCmd(CallHangup{}) }
 
 // stopSendingVideo stops sending our camera (or screen) on the current call.
-func (m *Model) stopSendingVideo(camera bool) tea.Cmd {
+func (m *Model) stopSendingVideo(camera bool) Cmd {
 	return m.callCmd(CallShareVideo{UseCamera: camera})
 }
 
@@ -631,7 +631,7 @@ func videoQualityLabel(q string) string {
 
 // openVideoQualityPicker picks the quality our camera and screen are sent
 // at, the current one checked.
-func (m *Model) openVideoQualityPicker() tea.Cmd {
+func (m *Model) openVideoQualityPicker() Cmd {
 	if m.call == nil {
 		return nil
 	}
@@ -645,7 +645,7 @@ func (m *Model) openVideoQualityPicker() tea.Cmd {
 		if q == current {
 			label = "✓ " + label
 		}
-		items = append(items, contextMenuItem{label: label, key: videoQualityKeys[q], run: func(*Model) tea.Cmd {
+		items = append(items, contextMenuItem{label: label, key: videoQualityKeys[q], run: func(*Model) Cmd {
 			return saveStateCmd(ctrl, VideoQuality(q), "video quality")
 		}})
 	}
@@ -655,7 +655,7 @@ func (m *Model) openVideoQualityPicker() tea.Cmd {
 
 // toggleDesktopAudio flips whether sharing the screen also sends desktop
 // audio.
-func (m *Model) toggleDesktopAudio() tea.Cmd {
+func (m *Model) toggleDesktopAudio() Cmd {
 	if m.call == nil {
 		return nil
 	}
@@ -663,7 +663,7 @@ func (m *Model) toggleDesktopAudio() tea.Cmd {
 }
 
 // toggleMuteCall flips the mic mute on the current (connected) call.
-func (m *Model) toggleMuteCall() tea.Cmd {
+func (m *Model) toggleMuteCall() Cmd {
 	if m.call == nil {
 		return nil
 	}
@@ -671,10 +671,10 @@ func (m *Model) toggleMuteCall() tea.Cmd {
 }
 
 // callCmd does action to the current call, if any.
-func (m *Model) callCmd(action CallAction) tea.Cmd {
+func (m *Model) callCmd(action CallAction) Cmd {
 	if m.call == nil {
 		return nil
 	}
 	ctrl, accountIdx := m.daemon, m.call.accountIdx
-	return func() tea.Msg { return ctrl.CallAction(accountIdx, action) }
+	return func() Msg { return ctrl.CallAction(accountIdx, action) }
 }

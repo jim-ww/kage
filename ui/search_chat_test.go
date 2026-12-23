@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // fakeHistoryLoader stands in for a real Daemon: records the anchor
@@ -19,12 +17,12 @@ type fakeHistoryLoader struct {
 	response   HistoryWindowMsg
 }
 
-func (f *fakeHistoryLoader) LoadHistoryWindow(accountIdx int, to string, anchor *HistoryAnchor) tea.Cmd {
+func (f *fakeHistoryLoader) LoadHistoryWindow(accountIdx int, to string, anchor *HistoryAnchor) Cmd {
 	f.lastAnchor = anchor
 	resp := f.response
 	resp.AccountIdx = accountIdx
 	resp.From = to
-	return func() tea.Msg { return resp }
+	return func() Msg { return resp }
 }
 
 // TestLoadSearchResultFiresAnchoredWindowLoad guards loadSearchResult's

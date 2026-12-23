@@ -4,8 +4,6 @@ import (
 	"github.com/jim-ww/kage/ui/event"
 	"math"
 	"strings"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // scrollbarWidth is the column right of the messages the scrollbar takes,
@@ -150,7 +148,7 @@ func (m Model) onScrollbar(mouse event.MouseMsg) bool {
 // thumb is the share of the chat's whole history above the screen's top,
 // the thumb at the bottom the newest end. Grabbed off the thumb, the thumb
 // centers on the pointer.
-func (m *Model) dragScrollbar(y int) tea.Cmd {
+func (m *Model) dragScrollbar(y int) Cmd {
 	_, top, height, ok := m.scrollbarTrack()
 	if !ok {
 		if m.scrollDrag == nil {
@@ -197,7 +195,7 @@ func (m *Model) dragScrollbar(y int) tea.Cmd {
 
 // endScrollDrag ends a scrollbar drag: loading the history it was let go
 // over, if that isn't loaded, else paging in more at an end it reached.
-func (m *Model) endScrollDrag() tea.Cmd {
+func (m *Model) endScrollDrag() Cmd {
 	d := m.scrollDrag
 	m.scrollDrag = nil
 	if d == nil || !d.pending {

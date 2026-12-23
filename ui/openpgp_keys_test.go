@@ -3,8 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // fakeOpenPGPDaemon lists fixed keys and records trust changes.
@@ -14,11 +12,11 @@ type fakeOpenPGPDaemon struct {
 	set  []string
 }
 
-func (f *fakeOpenPGPDaemon) PeerOpenPGPKeys(accountIdx int, jid string) tea.Msg {
+func (f *fakeOpenPGPDaemon) PeerOpenPGPKeys(accountIdx int, jid string) Msg {
 	return PeerOpenPGPKeysMsg{AccountIdx: accountIdx, JID: jid, Keys: f.keys}
 }
 
-func (f *fakeOpenPGPDaemon) SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, trust DeviceTrust) tea.Msg {
+func (f *fakeOpenPGPDaemon) SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, trust DeviceTrust) Msg {
 	f.set = append(f.set, fingerprint+" "+string(trust))
 	return OpenPGPKeyTrustSetMsg{AccountIdx: accountIdx, JID: jid}
 }

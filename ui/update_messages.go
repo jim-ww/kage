@@ -167,7 +167,7 @@ func (m *Model) retime(accountIdx, chatIdx, i int, sentAt time.Time) {
 
 // noteNewest makes msg, now the newest loaded in a chat, its preview and
 // activity: its own time, never moving the activity back.
-func (m *Model) noteNewest(accountIdx, chatIdx int, msg Message) tea.Cmd {
+func (m *Model) noteNewest(accountIdx, chatIdx int, msg Message) Cmd {
 	chat, ok := m.accounts[accountIdx].Chats[chatIdx].(Chat)
 	if !ok {
 		return nil
@@ -267,7 +267,7 @@ func mergeLiveTail(fresh, old []Message) []Message {
 
 // handleEventMsg handles every message but keys; handled is false for
 // those.
-func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
+func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 	if m, cmd, handled := m.handleRoomMsg(msg); handled {
 		return m, cmd, true
 	}
@@ -427,9 +427,9 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 				}
 				cmd, ok := m.showFailedAttachmentPlaceholder(msg)
 				if !ok {
-					return m, tea.Batch(m.showNotification(notification), m.offerDirectSend(msg)), true
+					return m, Batch(m.showNotification(notification), m.offerDirectSend(msg)), true
 				}
-				return m, tea.Batch(m.showNotification(notification), cmd, m.offerDirectSend(msg)), true
+				return m, Batch(m.showNotification(notification), cmd, m.offerDirectSend(msg)), true
 			}
 			if msg.Queued {
 				// A pending placeholder, as a queued text gets.
@@ -451,7 +451,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 				// applies re-sorts the list, after which chatIdx names a
 				// different chat (see IncomingMessageMsg).
 				isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-				cmd = tea.Batch(cmd, m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(placeholder)))
+				cmd = Batch(cmd, m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(placeholder)))
 				if isOpenChat {
 					m.followNew(true)
 				}
@@ -506,7 +506,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			}
 		}
 		m.appendAndTrim(msg.AccountIdx, chatIdx, newMsgs...)
-		var cmds []tea.Cmd
+		var cmds []Cmd
 		cmds = append(cmds, m.setChatLastMessage(msg.AccountIdx, chatIdx, lastContent))
 		// Re-resolved after the sort setChatLastMessage just applied - see
 		// IncomingMessageMsg. Guarded rather than returned on, so a send
@@ -525,7 +525,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		if chatIdx >= 0 && msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
 			m.followNew(true)
 		}
-		return m, tea.Batch(cmds...), true
+		return m, Batch(cmds...), true
 
 	case FileSendResultMsg:
 		m.clearTransfer(msg.Path)
@@ -559,19 +559,19 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		// Re-resolved after the sort setChatLastMessage just applied - see
 		// IncomingMessageMsg.
 		if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.To); chatIdx < 0 {
-			return m, tea.Batch(lastMsgCmd, notice), true
+			return m, Batch(lastMsgCmd, notice), true
 		}
 		// Same race as ComposedSendResultMsg's batch: the upload runs async,
 		// so the daemon's broadcast of this very message can land before the
 		// result does and already be in the chat.
 		if messageIndexByID(m.accounts[msg.AccountIdx].Messages[chatIdx], newMsg.ID) >= 0 {
-			return m, tea.Batch(lastMsgCmd, notice), true
+			return m, Batch(lastMsgCmd, notice), true
 		}
 		m.appendAndTrim(msg.AccountIdx, chatIdx, newMsg)
 		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
 			m.followNew(true)
 		}
-		return m, tea.Batch(lastMsgCmd, notice), true
+		return m, Batch(lastMsgCmd, notice), true
 
 	case IncomingMessageMsg:
 		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
@@ -586,7 +586,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 				return m, unhideCmd, true
 			}
 			next, cmd, handled := m.handleEventMsg(msg)
-			return next, tea.Batch(unhideCmd, cmd), handled
+			return next, Batch(unhideCmd, cmd), handled
 		}
 		if i := messageIndexByID(m.accounts[msg.AccountIdx].Messages[chatIdx], msg.Message.ID); i >= 0 {
 			// Our own message, shown already when we sent it.
@@ -602,9 +602,9 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
 		}
 		// Their message ends their typing; not every client says "active".
-		var typingCmd tea.Cmd
+		var typingCmd Cmd
 		if !msg.Message.IsMe {
-			typingCmd = tea.Batch(m.setPeerTyping(msg.AccountIdx, msg.From, "", false), m.setPeerTyping(msg.AccountIdx, msg.From, msg.Message.Author, false))
+			typingCmd = Batch(m.setPeerTyping(msg.AccountIdx, msg.From, "", false), m.setPeerTyping(msg.AccountIdx, msg.From, msg.Message.Author, false))
 		}
 		newMsg := msg.Message
 		newMsg.ReplyToID = msg.ReplyToID
@@ -622,12 +622,12 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		cmd := m.noteNewest(msg.AccountIdx, chatIdx, newMsg)
 		// Looked up again: the new activity re-sorted the chats.
 		if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.From); chatIdx < 0 {
-			return m, tea.Batch(typingCmd, cmd), true
+			return m, Batch(typingCmd, cmd), true
 		}
 		if m.isChatOnScreen(msg.AccountIdx, chatIdx) {
 			m.followNew(newMsg.IsMe)
 		}
-		return m, tea.Batch(typingCmd, cmd), true
+		return m, Batch(typingCmd, cmd), true
 
 	case HistoryWindowMsg:
 		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
@@ -751,7 +751,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		// re-sorts the list, after which chatIdx names a different chat (see
 		// IncomingMessageMsg).
 		isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-		var cmd tea.Cmd
+		var cmd Cmd
 		if idx == len(msgs)-1 {
 			cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(msgs[idx]))
 		}
@@ -775,7 +775,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		// re-sorts the list, after which chatIdx names a different chat (see
 		// IncomingMessageMsg).
 		isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-		var cmd tea.Cmd
+		var cmd Cmd
 		if idx == len(msgs)-1 {
 			cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, retractedPreview)
 		}
@@ -849,7 +849,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		msgs[idx].Failed = true
-		var cmd tea.Cmd
+		var cmd Cmd
 		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
 			m.refreshViewport()
 		} else {
@@ -878,7 +878,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		msgs[idx].Pending = false
-		var cmd tea.Cmd
+		var cmd Cmd
 		if msg.Err != "" {
 			msgs[idx].Failed = true
 			cmd = m.showNotification("send failed: " + msg.Err)
@@ -896,7 +896,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		if isOpenChat {
 			m.refreshViewport()
 		}
-		return m, tea.Batch(cmd, lastMsgCmd), true
+		return m, Batch(cmd, lastMsgCmd), true
 
 	case OutboxDeletedMsg:
 		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
@@ -938,7 +938,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		wasLast := idx == len(msgs)-1
 		msgs, selectedMsg = removeMessageAt(msgs, idx, selectedMsg)
 		m.accounts[msg.AccountIdx].Messages[chatIdx] = msgs
-		var cmd tea.Cmd
+		var cmd Cmd
 		if wasLast {
 			preview := ""
 			if len(msgs) > 0 {
@@ -967,7 +967,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		// re-sorts the list, after which chatIdx names a different chat (see
 		// IncomingMessageMsg).
 		isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-		var cmd tea.Cmd
+		var cmd Cmd
 		if idx == len(msgs)-1 {
 			preview := MessagePreviewContent(msgs[idx])
 			if len(msg.Reactions) > 0 {
@@ -1021,7 +1021,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		return m, m.deviceTrustUpdate(msg), true
 
 	case DeviceTrustChangedMsg:
-		return m, tea.Batch(m.deviceTrustUpdate(msg), m.openPGPKeysUpdate(msg)), true
+		return m, Batch(m.deviceTrustUpdate(msg), m.openPGPKeysUpdate(msg)), true
 
 	case PeerOpenPGPKeysMsg, OpenPGPKeyTrustSetMsg:
 		return m, m.openPGPKeysUpdate(msg), true
@@ -1067,7 +1067,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			}
 			chat.Subscription, chat.SubscriptionPending, chat.SubscriptionRequest = msg.Chat.Subscription, msg.Chat.SubscriptionPending, msg.Chat.SubscriptionRequest
 			m.accounts[msg.AccountIdx].Chats[idx] = chat
-			var cmd tea.Cmd
+			var cmd Cmd
 			if msg.AccountIdx == m.currentAccount {
 				cmd = m.chats.SetItems(m.accounts[msg.AccountIdx].Chats)
 			}
@@ -1094,7 +1094,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			}
 			m.accounts[msg.AccountIdx].Messages[chatIdx] = msg.Messages
 		}
-		var cmd tea.Cmd
+		var cmd Cmd
 		if msg.AccountIdx == m.currentAccount {
 			cmd = m.chats.SetItems(m.accounts[msg.AccountIdx].Chats)
 		}
@@ -1124,7 +1124,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		m.modals.Remove(addContactModalID)
-		var cmd tea.Cmd
+		var cmd Cmd
 		if m.chatIndexByAddress(msg.AccountIdx, msg.Address) < 0 {
 			chat := Chat{Name: msg.Address, Address: msg.Address}
 			m.accounts[msg.AccountIdx].Chats = append(m.accounts[msg.AccountIdx].Chats, chat)
@@ -1133,18 +1133,18 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			}
 		}
 		m.refreshContacts()
-		return m, tea.Batch(cmd, m.showNotification("contact added: "+msg.Address)), true
+		return m, Batch(cmd, m.showNotification("contact added: "+msg.Address)), true
 
 	case ContactRemovedMsg:
 		if !m.contactResult(msg.AccountIdx, msg.Err) {
 			return m, nil, true
 		}
-		var cmd tea.Cmd
+		var cmd Cmd
 		if idx := m.chatIndexByAddress(msg.AccountIdx, msg.Address); m.removeChatAt(msg.AccountIdx, idx) && msg.AccountIdx == m.currentAccount {
 			cmd = m.chats.SetItems(m.accounts[msg.AccountIdx].Chats)
 		}
 		m.refreshContacts()
-		return m, tea.Batch(cmd, m.showNotification("contact removed: "+msg.Address)), true
+		return m, Batch(cmd, m.showNotification("contact removed: "+msg.Address)), true
 
 	case ChatResyncedMsg:
 		switch {
@@ -1192,7 +1192,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		cmd := m.sortChatsByActivity(msg.Index)
 		if msg.Index == m.currentAccount {
 			m.refreshViewport()
-			cmd = tea.Batch(cmd, m.openPendingChat(), m.landedInChat())
+			cmd = Batch(cmd, m.openPendingChat(), m.landedInChat())
 		}
 		return m, cmd, true
 
@@ -1225,7 +1225,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, m.showNotification("loading accounts: " + msg.Err), true
 		}
 		cmd := m.installAccounts(msg.Accounts, msg.StartAccount)
-		var callCmd tea.Cmd
+		var callCmd Cmd
 		if msg.CallState != nil {
 			m, callCmd = m.handleCallStateMsg(*msg.CallState)
 		}
@@ -1233,7 +1233,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		// Re-armed: an AccountConnectedMsg may have landed on the chats this
 		// replaced.
 		m.landedOnce = false
-		return m, tea.Batch(cmd, callCmd, m.openPendingChat(), m.landedInChat()), true
+		return m, Batch(cmd, callCmd, m.openPendingChat(), m.landedInChat()), true
 
 	case AccountLiveMsg:
 		if msg.Index < 0 || msg.Index >= len(m.accounts) {
@@ -1242,7 +1242,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		m.accounts[msg.Index].Connecting = false
 		m.accounts[msg.Index].ConnectError = ""
 		m.accounts[msg.Index].SupportsInvisible = msg.SupportsInvisible
-		var cmd tea.Cmd
+		var cmd Cmd
 		if len(msg.NewChats) > 0 {
 			m.accounts[msg.Index].Chats = append(m.accounts[msg.Index].Chats, msg.NewChats...)
 			if m.accounts[msg.Index].Messages == nil {
@@ -1258,7 +1258,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		}
 		if msg.Index == m.currentAccount {
 			m.refreshViewport()
-			cmd = tea.Batch(cmd, m.openPendingChat(), m.landedInChat())
+			cmd = Batch(cmd, m.openPendingChat(), m.landedInChat())
 		}
 		return m, cmd, true
 
@@ -1341,7 +1341,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		if m.accounts[msg.AccountIdx].Messages == nil {
 			m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
 		}
-		var lastMsgCmd tea.Cmd
+		var lastMsgCmd Cmd
 		if m.placeAndTrim(msg.AccountIdx, chatIdx, msg.Messages...) {
 			lastMsgCmd = m.noteNewest(msg.AccountIdx, chatIdx, msg.Messages[len(msg.Messages)-1])
 		}
@@ -1559,14 +1559,14 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			chat.Presence = AggregatePresence(chat.Resources)
 		}
 		m.accounts[msg.AccountIdx].Chats[chatIdx] = chat
-		var cmd tea.Cmd
+		var cmd Cmd
 		if msg.AccountIdx == m.currentAccount {
 			cmd = m.chats.SetItem(chatIdx, chat)
 		}
 		if chat.Presence == PresenceOffline {
 			// They can't still be typing from a resource that just went
 			// away, and the "active" that would have said so never comes.
-			cmd = tea.Batch(cmd, m.setPeerTyping(msg.AccountIdx, msg.From, "", false))
+			cmd = Batch(cmd, m.setPeerTyping(msg.AccountIdx, msg.From, "", false))
 		}
 		return m, cmd, true
 	}

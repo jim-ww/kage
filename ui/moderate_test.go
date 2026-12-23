@@ -3,8 +3,6 @@ package ui
 import (
 	"slices"
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // fakeModerator records the messages it's asked to remove.
@@ -13,7 +11,7 @@ type fakeModerator struct {
 	removed []string
 }
 
-func (f *fakeModerator) ModerateMessage(accountIdx int, room, id string) tea.Msg {
+func (f *fakeModerator) ModerateMessage(accountIdx int, room, id string) Msg {
 	f.removed = append(f.removed, room+" "+id)
 	return MessageModeratedMsg{AccountIdx: accountIdx, Room: room, ID: id}
 }
