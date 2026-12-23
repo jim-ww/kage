@@ -1,10 +1,9 @@
 //go:build unix
 
-package termbg
+package termquery
 
 import (
 	"errors"
-	"image/color"
 	"os"
 	"time"
 
@@ -12,33 +11,33 @@ import (
 	"golang.org/x/term"
 )
 
-// Background asks the terminal on in and out for its background colour,
-// trying each as both ends (one of them must be a tty).
-func Background(in, out *os.File) (color.Color, error) {
+// Ask asks the terminal on in and out what it is, trying each as both
+// ends (one of them must be a tty).
+func Ask(in, out *os.File) (Info, error) {
 	if !term.IsTerminal(int(in.Fd())) || !term.IsTerminal(int(out.Fd())) {
-		return nil, errors.New("termbg: not a terminal")
+		return Info{}, errors.New("termquery: not a terminal")
 	}
 	var err error
 	for _, f := range []*os.File{in, out} {
-		var c color.Color
-		if c, err = ask(f); err == nil {
-			return c, nil
+		var info Info
+		if info, err = ask(f); err == nil {
+			return info, nil
 		}
 	}
-	return nil, err
+	return Info{}, err
 }
 
 // ask writes the query to f in raw mode and reads the replies until the
 // device attributes come back or the time's up.
-func ask(f *os.File) (color.Color, error) {
+func ask(f *os.File) (Info, error) {
 	fd := int(f.Fd())
 	state, err := term.MakeRaw(fd)
 	if err != nil {
-		return nil, err
+		return Info{}, err
 	}
 	defer term.Restore(fd, state) //nolint:errcheck
 	if _, err := f.WriteString(query); err != nil {
-		return nil, err
+		return Info{}, err
 	}
 	deadline := time.Now().Add(timeout)
 	var replies []byte
@@ -46,7 +45,7 @@ func ask(f *os.File) (color.Color, error) {
 	for {
 		left := time.Until(deadline)
 		if left <= 0 {
-			return nil, errNoAnswer
+			return Info{}, errNoAnswer
 		}
 		// Polled, never read blind: a read left waiting would take the
 		// UI's first key press.
@@ -56,21 +55,18 @@ func ask(f *os.File) (color.Color, error) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return Info{}, err
 		}
 		if n == 0 {
-			return nil, errNoAnswer
+			return Info{}, errNoAnswer
 		}
 		r, err := unix.Read(fd, buf)
 		if err != nil {
-			return nil, err
+			return Info{}, err
 		}
 		replies = append(replies, buf[:r]...)
-		if c, done := parse(string(replies)); done {
-			if c == nil {
-				return nil, errNoAnswer
-			}
-			return c, nil
+		if info, done := parse(string(replies)); done {
+			return info, nil
 		}
 	}
 }
