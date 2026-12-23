@@ -534,7 +534,7 @@ func (d *decoder) parseDCS(b []byte) (int, any) {
 		i++
 	}
 	nparams := 0
-	for j := 0; i < len(b) && nparams < 16 && b[i] >= 0x30 && b[i] <= 0x3f; i, j = i+1, j+1 {
+	for ; i < len(b) && nparams < 16 && b[i] >= 0x30 && b[i] <= 0x3f; i++ {
 		if b[i] == ';' || b[i] == ':' {
 			nparams++
 		}
@@ -545,7 +545,6 @@ func (d *decoder) parseDCS(b []byte) (int, any) {
 		return i, unknown{}
 	}
 	i++
-	start := i
 	for ; i < len(b); i++ {
 		if b[i] == c1ST || b[i] == esc {
 			break
@@ -554,13 +553,10 @@ func (d *decoder) parseDCS(b []byte) (int, any) {
 	if i >= len(b) {
 		return i, unknown{}
 	}
-	end := i
 	i++
 	if i < len(b) && b[i-1] == esc && b[i] == '\\' {
 		i++
 	}
-	_ = start
-	_ = end
 	return i, reply{}
 }
 
