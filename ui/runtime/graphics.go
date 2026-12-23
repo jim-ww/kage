@@ -29,6 +29,11 @@ type Graphics struct {
 	// CellWidth and CellHeight are a cell's size in pixels as the terminal
 	// reported it, used when the tty doesn't say.
 	CellWidth, CellHeight int
+	// Tmux is drawing through tmux, which keeps its own copy of each
+	// picture but redraws the text of a line on the terminal with erases
+	// that wipe a picture there: a picture on a row the frame changes is
+	// drawn again.
+	Tmux bool
 }
 
 // SetGraphics sets how pictures are drawn; before Run.
@@ -206,9 +211,18 @@ func (g *gfx) plan(images []Image, cw, ch, sw, sh int) (map[placement][]byte, []
 // were, so tcell draws them again, and writes to out what erases them
 // from the terminal first: whatever tcell then leaves out, no picture
 // stays behind over it.
-func (g *gfx) unplaceGone(s screenLocker, ready map[placement][]byte, out *bytes.Buffer) {
+//
+// Erased with ECH: tmux keeps its own copy of every picture and drops one
+// only when it's erased (text written over it doesn't), and then drops
+// every picture on the erased line, not just those cells. So a picture
+// still shown that shares a row with an erased one is taken as gone too,
+// and drawn again with the new ones.
+//
+// A picture on one of stale's rows is drawn again too (see Graphics.Tmux).
+func (g *gfx) unplaceGone(s screenLocker, ready map[placement][]byte, stale map[int]bool, out *bytes.Buffer) {
+	erased := map[int]bool{}
 	for pl := range g.placed {
-		if _, ok := ready[pl]; ok {
+		if _, ok := ready[pl]; ok && !onRows(pl, stale) {
 			continue
 		}
 		s.LockRegion(pl.x, pl.y, pl.cols, pl.rows, false)
@@ -217,6 +231,7 @@ func (g *gfx) unplaceGone(s screenLocker, ready map[placement][]byte, out *bytes
 		// erased cells take.
 		out.WriteString("\x1b7\x1b[m")
 		for y := pl.y; y < pl.y+pl.rows; y++ {
+			erased[y] = true
 			out.WriteString("\x1b[")
 			out.WriteString(strconv.Itoa(y + 1))
 			out.WriteByte(';')
@@ -227,6 +242,29 @@ func (g *gfx) unplaceGone(s screenLocker, ready map[placement][]byte, out *bytes
 		}
 		out.WriteString("\x1b8")
 	}
+	if len(erased) == 0 {
+		return
+	}
+	for pl := range g.placed {
+		if onRows(pl, erased) {
+			// Drawn again by placeNew, over its cells blanked again.
+			s.LockRegion(pl.x, pl.y, pl.cols, pl.rows, false)
+			delete(g.placed, pl)
+		}
+	}
+}
+
+// onRows reports whether pl covers any of rows.
+func onRows(pl placement, rows map[int]bool) bool {
+	if len(rows) == 0 {
+		return false
+	}
+	for y := pl.y; y < pl.y+pl.rows; y++ {
+		if rows[y] {
+			return true
+		}
+	}
+	return false
 }
 
 // hasNew reports whether ready holds a picture not on screen yet.

@@ -259,3 +259,80 @@ func TestEncodeSixelKeepsProportions(t *testing.T) {
 		t.Errorf("raster attributes: %q", b[:min(len(b), 24)])
 	}
 }
+
+// TestPicturesSharingRowsRedrawn: erasing a picture erases, in tmux,
+// every picture on its rows; one still shown there is drawn again, and
+// one on other rows isn't.
+func TestPicturesSharingRowsRedrawn(t *testing.T) {
+	p, _, out := gfxProgram(t)
+	g := halfBlocks(2, 1, 4, 3)
+	for y := 1; y < 4; y++ {
+		g.Region().Print(20, y, strings.Repeat("▀", 4), draw.Style{})
+	}
+	for y := 6; y < 9; y++ {
+		g.Region().Print(30, y, strings.Repeat("▀", 4), draw.Style{})
+	}
+	a := Image{X: 2, Y: 1, Cols: 4, Rows: 3, Key: "a", Src: pic()}
+	b := Image{X: 20, Y: 1, Cols: 4, Rows: 3, Key: "b", Src: pic()}
+	c := Image{X: 30, Y: 6, Cols: 4, Rows: 3, Key: "c", Src: pic()}
+	p.paint(Frame{Grid: g, Images: []Image{a, b, c}})
+	out.Reset()
+	// a goes: b, on its rows, is drawn again; c isn't.
+	p.paint(Frame{Grid: g, Images: []Image{b, c}})
+	got := out.String()
+	if !strings.Contains(got, "\x1b[2;3H\x1b[4X") || !strings.Contains(got, "\x1b7\x1b[2;21H<b@40x60>\x1b8") || strings.Contains(got, "<c@") || strings.Contains(got, "<a@") {
+		t.Errorf("wrote %q", got)
+	}
+	// Nothing changed: nothing drawn.
+	out.Reset()
+	p.paint(Frame{Grid: g, Images: []Image{b, c}})
+	if out.Len() != 0 {
+		t.Errorf("unchanged frame wrote %q", out)
+	}
+}
+
+// TestTmuxRowChangeRedraws: through tmux, a change on a picture's rows
+// (tmux redraws that line on the terminal with erases) draws the picture
+// again; a change on other rows, or outside tmux, doesn't.
+func TestTmuxRowChangeRedraws(t *testing.T) {
+	for _, tmux := range []bool{true, false} {
+		p, _, out := gfxProgram(t)
+		p.graphics.Tmux = tmux
+		img := Image{X: 2, Y: 1, Cols: 4, Rows: 3, Key: "a", Src: pic()}
+		p.paint(Frame{Grid: halfBlocks(2, 1, 4, 3), Images: []Image{img}})
+
+		other := halfBlocks(2, 1, 4, 3)
+		other.Region().Print(20, 8, "x", draw.Style{})
+		out.Reset()
+		p.paint(Frame{Grid: other, Images: []Image{img}})
+		if out.Len() != 0 {
+			t.Errorf("tmux=%v: a change on another row wrote %q", tmux, out)
+		}
+
+		beside := halfBlocks(2, 1, 4, 3)
+		beside.Region().Print(20, 8, "x", draw.Style{})
+		beside.Region().Print(20, 2, "y", draw.Style{})
+		out.Reset()
+		p.paint(Frame{Grid: beside, Images: []Image{img}})
+		got := out.String()
+		redrawn := strings.Contains(got, "\x1b[2;3H\x1b[4X") && strings.Contains(got, "<a@40x60>")
+		if redrawn != tmux {
+			t.Errorf("tmux=%v: a change beside the picture wrote %q", tmux, got)
+		}
+	}
+}
+
+// TestTmuxPicturesAfterSyncEnd: through tmux, pictures follow the end of
+// the synchronized update; elsewhere they're inside it.
+func TestTmuxPicturesAfterSyncEnd(t *testing.T) {
+	for _, tmux := range []bool{true, false} {
+		p, _, out := gfxProgram(t)
+		p.graphics.Tmux = tmux
+		p.paint(Frame{Grid: halfBlocks(2, 1, 4, 3), Images: []Image{{X: 2, Y: 1, Cols: 4, Rows: 3, Key: "a", Src: pic()}}})
+		got := out.String()
+		end, pic := strings.LastIndex(got, syncEnd), strings.Index(got, "<a@")
+		if pic < 0 || end < 0 || (end < pic) != tmux {
+			t.Errorf("tmux=%v: wrote %q", tmux, got)
+		}
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -60,6 +61,10 @@ type Program struct {
 	gfxOut io.Writer
 	// cellW and cellH are a cell's size in pixels, 0 if unknown.
 	cellW, cellH int
+	// lastCells is the frame last painted, lastW wide, for the rows a
+	// frame changes (see Graphics.Tmux).
+	lastCells []draw.Cell
+	lastW     int
 }
 
 // NewProgram is a program running app.
@@ -237,7 +242,11 @@ func (p *Program) paint(f Frame) {
 			p.screen.Sync()
 		}
 		ready, _ = p.gfx.plan(f.Images, p.cellW, p.cellH, sw, sh)
-		p.gfx.unplaceGone(p.screen, ready, &gfxOut)
+		var stale map[int]bool
+		if p.graphics.Tmux {
+			stale = p.changedRows(g)
+		}
+		p.gfx.unplaceGone(p.screen, ready, stale, &gfxOut)
 	}
 	// Pictures erased or drawn: the frame shown at once with them, never
 	// a step in between (blank cells before a picture is drawn over
@@ -275,10 +284,39 @@ func (p *Program) paint(f Frame) {
 		if p.tty != nil {
 			p.tty.holdSyncEnd(false)
 		}
-		p.gfx.placeNew(p.screen, &gfxOut, ready)
-		gfxOut.WriteString(syncEnd)
+		if p.graphics.Tmux {
+			// tmux holds a synchronized update's lines back until it
+			// ends, then writes them out with erases over whatever's
+			// drawn there - pictures too, which it passes on at once.
+			// Ended first, so the pictures land on top.
+			p.writeGfx(syncEnd, nil)
+			p.gfx.placeNew(p.screen, &gfxOut, ready)
+		} else {
+			p.gfx.placeNew(p.screen, &gfxOut, ready)
+			gfxOut.WriteString(syncEnd)
+		}
 		p.writeGfx("", gfxOut.Bytes())
 	}
+}
+
+// changedRows are the rows of g that differ from the frame painted last,
+// all of them when its size changed.
+func (p *Program) changedRows(g *draw.Grid) map[int]bool {
+	changed := map[int]bool{}
+	if g == nil {
+		p.lastCells = nil
+		return changed
+	}
+	same := len(p.lastCells) == len(g.Cells) && p.lastW == g.W
+	for y := range g.H {
+		row := g.Cells[y*g.W : (y+1)*g.W]
+		if !same || !slices.Equal(row, p.lastCells[y*g.W:(y+1)*g.W]) {
+			changed[y] = true
+		}
+	}
+	p.lastCells = append(p.lastCells[:0], g.Cells...)
+	p.lastW = g.W
+	return changed
 }
 
 // writeGfx writes prefix and b to the terminal, in one write.

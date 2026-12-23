@@ -291,6 +291,12 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		r, g, b, _ := term.Background.RGBA()
 		theme.AppBg = fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
 	}
+	if term.Sixel && termquery.InTmux() {
+		// tmux says sixel whatever the terminal behind it shows.
+		if sixel, known := termquery.TmuxSixel(); known && !sixel {
+			term.Sixel = false
+		}
+	}
 	display.SixelPreviews = wantSixel && term.Sixel
 	display.SixelCellWidth, display.SixelCellHeight = term.CellWidth, term.CellHeight
 	model := ui.New(nil, startAccountIdx, keyMap, theme, client, !cfg.MouseDisabled, cfg.State.SidebarWidth, cfg.State.SidebarHidden, openLastChatAddress, cfg.State.InputHeight, cfg.State.ReactionEmojiUsage, display, nil)
@@ -306,7 +312,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	}
 	app := ui.NewApp(model)
 	p := runtime.NewProgram(app)
-	p.SetGraphics(runtime.Graphics{Sixel: display.SixelPreviews, CellWidth: term.CellWidth, CellHeight: term.CellHeight})
+	p.SetGraphics(runtime.Graphics{Sixel: display.SixelPreviews, CellWidth: term.CellWidth, CellHeight: term.CellHeight, Tmux: termquery.InTmux()})
 	client.setProgram(p)
 
 	// p.Send blocks until p.Run's loop is draining, so this goroutine simply

@@ -4,8 +4,12 @@
 package termquery
 
 import (
+	"context"
 	"errors"
 	"image/color"
+	"os"
+	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -138,4 +142,26 @@ func xParseColor(s string) (color.Color, bool) {
 		return color.RGBA{uint8(v >> 16), uint8(v >> 8), uint8(v), 0xff}, true
 	}
 	return nil, false
+}
+
+// InTmux reports running inside tmux.
+func InTmux() bool { return os.Getenv("TMUX") != "" }
+
+// TmuxSixel asks tmux whether the terminal its client is attached from
+// shows sixel graphics: tmux reports sixel among its own device
+// attributes whenever it's built with it, and only passes pictures on to
+// a terminal it knows shows them. known is false if tmux didn't say.
+func TmuxSixel() (sixel, known bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "tmux", "display-message", "-p", "#{client_termfeatures}").Output()
+	if err != nil {
+		return false, false
+	}
+	return tmuxFeaturesSixel(string(out)), true
+}
+
+// tmuxFeaturesSixel reports whether tmux's client_termfeatures list sixel.
+func tmuxFeaturesSixel(features string) bool {
+	return slices.Contains(strings.Split(strings.TrimSpace(features), ","), "sixel")
 }

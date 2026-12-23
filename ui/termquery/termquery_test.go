@@ -31,3 +31,17 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+func TestTmuxFeaturesSixel(t *testing.T) {
+	for in, want := range map[string]bool{
+		"256,bpaste,clipboard,RGB,sixel,sync,title\n": true,
+		"256,bpaste,clipboard,RGB,sync,title\n":       false,
+		"sixel":                                       true,
+		"nosixel":                                     false,
+		"":                                            false,
+	} {
+		if got := tmuxFeaturesSixel(in); got != want {
+			t.Errorf("tmuxFeaturesSixel(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
