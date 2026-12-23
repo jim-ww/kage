@@ -20,6 +20,8 @@ func drawerOf(body Component) Drawer {
 	switch b := body.(type) {
 	case *Menu:
 		return menuDrawer{b}
+	case *Text:
+		return textDrawer{b}
 	case Drawer:
 		return b
 	}

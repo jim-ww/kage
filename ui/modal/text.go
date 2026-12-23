@@ -1,6 +1,7 @@
 package modal
 
 import (
+	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/runtime"
 	"strconv"
@@ -234,3 +235,45 @@ func (t *Text) Hints() []Hint {
 	}
 	return hints
 }
+
+// rows is the lines in view. Not Drawer's Rows: bodies embedding a Text
+// draw their own way (see drawerOf).
+func (t *Text) rows() int { return min(len(t.Lines), t.scroll+t.visible()) - t.scroll }
+
+// draw draws a line per row, the selected and hovered actionable ones
+// styled over their own styling.
+func (t *Text) draw(r draw.Region, first int) {
+	w, h := r.Size()
+	end := min(len(t.Lines), t.scroll+t.visible())
+	at := r.Bounds()
+	for row := 0; row < h; row++ {
+		i := t.scroll + first + row
+		if i >= end {
+			break
+		}
+		line := t.Lines[i].Text
+		var base draw.Style
+		if t.Lines[i].Value != nil {
+			switch {
+			case i == t.selected:
+				base = draw.FromLipgloss(t.Styles.Selected)
+			case i == t.hover:
+				base = draw.FromLipgloss(t.Styles.Hover)
+			}
+		}
+		lw := draw.Width(line)
+		if lw > w {
+			line = truncate(line, w)
+		}
+		r.PrintANSI(0, row, line, base)
+		if t.Lines[i].Value != nil && t.zone != nil && lw > 0 {
+			t.zone.Set(t.lineID(i), zone.ZoneInfo{StartX: at.X, StartY: at.Y + row, EndX: at.X + min(lw, w) - 1, EndY: at.Y + row})
+		}
+	}
+}
+
+// textDrawer is a Text shown as a modal's whole body.
+type textDrawer struct{ *Text }
+
+func (t textDrawer) Rows() int                     { return t.rows() }
+func (t textDrawer) Draw(r draw.Region, first int) { t.draw(r, first) }
