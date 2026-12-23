@@ -23,6 +23,10 @@ import (
 	"github.com/jim-ww/kage/ui/keyname"
 )
 
+// Now is the time file dates are shown relative to, swapped for a fixed
+// clock by tests that compare rendered frames.
+var Now = time.Now
+
 var lastID int64
 
 func nextID() int {
@@ -722,7 +726,7 @@ func (m *Model) visibleRows() ([]fileRow, int) {
 			idx:      i,
 			entry:    f,
 			disabled: !m.canSelect(f.name) && !f.isDir,
-			date:     humanize.Time(f.time(m.SortField)),
+			date:     humanize.RelTime(f.time(m.SortField), Now(), "ago", "from now"),
 		})
 	}
 	return rows, maxNameWidth

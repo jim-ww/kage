@@ -77,7 +77,7 @@ func (m Model) messageDateDivider(msgIdx int, allMsgs []Message) string {
 	if msgIdx > 0 && sameDay(allMsgs[msgIdx].SentAt, allMsgs[msgIdx-1].SentAt) {
 		return ""
 	}
-	return m.styles.renderDateDivider(dateDividerLabel(allMsgs[msgIdx].SentAt, time.Now()))
+	return m.styles.renderDateDivider(dateDividerLabel(allMsgs[msgIdx].SentAt, now()))
 }
 
 // callLogLine renders a call-log entry's one line, styled like a deleted

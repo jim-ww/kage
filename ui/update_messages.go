@@ -441,7 +441,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 					LocalID: msg.QueuedLocalID,
 					Author:  "me",
 					Content: "[queued: " + filepath.Base(msg.QueuedPath) + "]",
-					SentAt:  time.Now(),
+					SentAt:  now(),
 					IsMe:    true,
 					Pending: true,
 				}
@@ -474,7 +474,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 				LocalID:     sent.LocalID,
 				Author:      "me",
 				Content:     sent.Content,
-				SentAt:      time.Now(),
+				SentAt:      now(),
 				IsMe:        true,
 				Attachments: sent.Attachments,
 
@@ -545,7 +545,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			ID:          msg.ID,
 			Author:      "me",
 			Content:     msg.URL,
-			SentAt:      time.Now(),
+			SentAt:      now(),
 			IsMe:        true,
 			Attachments: []string{msg.URL},
 
@@ -608,7 +608,7 @@ func (m Model) handleEventMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		newMsg := msg.Message
 		newMsg.ReplyToID = msg.ReplyToID
 		if newMsg.SentAt.IsZero() {
-			newMsg.SentAt = time.Now()
+			newMsg.SentAt = now()
 		}
 		// Placed by when it was sent: one delayed on its way (offline
 		// storage, a re-sent stanza) can be older than what's shown.

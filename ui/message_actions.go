@@ -245,7 +245,7 @@ func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) tea.Cmd {
 	newMsg := Message{
 		Author:    "me",
 		Content:   text,
-		SentAt:    time.Now(),
+		SentAt:    now(),
 		IsMe:      true,
 		ReplyToID: sendOpts.ReplyToID,
 		LocalID:   newLocalID(),

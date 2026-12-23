@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -131,7 +130,7 @@ func (m Model) fileResultLabel(name string, msg Message) (text, right string) {
 	if msg.IsMe {
 		glyph = "»"
 	}
-	date := searchResultDate(msg.SentAt, time.Now(), m.formatMessageTime(msg.SentAt))
+	date := searchResultDate(msg.SentAt, now(), m.formatMessageTime(msg.SentAt))
 	return glyph + " " + attachmentIcon(name, m.icons) + " " + name, fmt.Sprintf("%*s  %s", sizeColumn, m.fileSizeLabel(msg.Attachments[0]), date)
 }
 

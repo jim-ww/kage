@@ -25,8 +25,10 @@ type dateJump struct {
 // future days disabled. Given the days the chat has messages on (oldest
 // first), days before the first are disabled too and the rest grayed.
 func (m Model) newSearchDatePicker(days []time.Time) datepicker.Model {
-	p := datepicker.New(time.Now())
-	p.Max = time.Now()
+	t := now()
+	p := datepicker.New(t)
+	p.Today = t
+	p.Max = t
 	if len(days) > 0 {
 		p.Min = days[0]
 		has := make(map[int64]bool, len(days))
@@ -362,7 +364,7 @@ func (m Model) searchResultLabel(msg Message) (text, date string) {
 		glyph = "»"
 	}
 	content := MessagePreviewContent(msg)
-	return glyph + " " + previewText(content, previewLen), searchResultDate(msg.SentAt, time.Now(), m.formatMessageTime(msg.SentAt))
+	return glyph + " " + previewText(content, previewLen), searchResultDate(msg.SentAt, now(), m.formatMessageTime(msg.SentAt))
 }
 
 // searchResultDate stamps a result row: timePart alone (the chat view's own

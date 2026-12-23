@@ -69,7 +69,7 @@ type callTickMsg struct {
 func callTick(startedAt time.Time, sid string) tea.Cmd {
 	// Land just past the next whole second of the call, so the shown
 	// duration changes on time.
-	d := time.Second - time.Since(startedAt)%time.Second + 10*time.Millisecond
+	d := time.Second - now().Sub(startedAt)%time.Second + 10*time.Millisecond
 	return tea.Tick(d, func(time.Time) tea.Msg { return callTickMsg{sid: sid} })
 }
 
@@ -146,7 +146,7 @@ func (m Model) handleCallStateMsg(msg CallStateMsg) (Model, tea.Cmd) {
 	if !msg.StartedAt.IsZero() {
 		startedAt = msg.StartedAt
 	} else if msg.State == "connected" && startedAt.IsZero() {
-		startedAt = time.Now()
+		startedAt = now()
 	}
 	wasActive := m.callBarActive()
 	m.call = &callUIState{
@@ -238,7 +238,7 @@ func (m Model) callStatus() string {
 	case "connected":
 		dur := "00:00"
 		if !c.startedAt.IsZero() {
-			dur = formatCallDuration(time.Since(c.startedAt))
+			dur = formatCallDuration(now().Sub(c.startedAt))
 		}
 		parts = append(parts, "📞 "+who, dur)
 	case "ended", "failed":

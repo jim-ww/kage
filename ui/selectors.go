@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -144,7 +143,7 @@ func (m *Model) setChatLastMessage(accountIdx, chatIdx int, content string) tea.
 		return nil
 	}
 	chat.LastMessage = content
-	chat.LastActivity = time.Now()
+	chat.LastActivity = now()
 	m.accounts[accountIdx].Chats[chatIdx] = chat
 	return m.sortChatsByActivity(accountIdx)
 }

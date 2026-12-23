@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"path/filepath"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -80,7 +79,7 @@ func failedAttachmentPlaceholder(msg ComposedSendResultMsg) (Message, bool) {
 		LocalID:                msg.FailedLocalID,
 		Author:                 "me",
 		Content:                name,
-		SentAt:                 time.Now(),
+		SentAt:                 now(),
 		IsMe:                   true,
 		Failed:                 true,
 		PendingAttachmentPaths: msg.FailedPaths,
