@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -228,9 +229,28 @@ func (p *Program) paint(f Frame) {
 	g := f.Grid
 	sw, sh := p.screen.Size()
 	var ready map[placement][]byte
+	var gfxOut bytes.Buffer
 	if p.graphics.Sixel && p.gfx != nil {
+		if p.cellSizeChanged() {
+			// Pictures drawn for the old size are the wrong size now.
+			p.gfx.forget(p.screen)
+			p.screen.Sync()
+		}
 		ready, _ = p.gfx.plan(f.Images, p.cellW, p.cellH, sw, sh)
-		p.gfx.unplaceGone(p.screen, ready)
+		p.gfx.unplaceGone(p.screen, ready, &gfxOut)
+	}
+	// Pictures erased or drawn: the frame shown at once with them, never
+	// a step in between (blank cells before a picture is drawn over
+	// them, a picture before the text around it moved). tcell ends the
+	// update it draws in; that end is held back until the pictures are
+	// written.
+	hold := gfxOut.Len() > 0 || p.gfx != nil && p.gfx.hasNew(ready)
+	if hold {
+		p.writeGfx(syncBegin, gfxOut.Bytes())
+		gfxOut.Reset()
+		if p.tty != nil {
+			p.tty.holdSyncEnd(true)
+		}
 	}
 	for y := 0; y < sh; y++ {
 		for x := 0; x < sw; {
@@ -251,9 +271,33 @@ func (p *Program) paint(f Frame) {
 		}
 	}
 	p.screen.Show()
-	if len(ready) > 0 {
-		p.gfx.placeNew(p.screen, p.gfxOut, ready)
+	if hold {
+		if p.tty != nil {
+			p.tty.holdSyncEnd(false)
+		}
+		p.gfx.placeNew(p.screen, &gfxOut, ready)
+		gfxOut.WriteString(syncEnd)
+		p.writeGfx("", gfxOut.Bytes())
 	}
+}
+
+// writeGfx writes prefix and b to the terminal, in one write.
+func (p *Program) writeGfx(prefix string, b []byte) {
+	if p.gfxOut == nil {
+		return
+	}
+	buf := make([]byte, 0, len(prefix)+len(b))
+	buf = append(append(buf, prefix...), b...)
+	_, _ = p.gfxOut.Write(buf)
+}
+
+// cellSizeChanged reads a cell's size in pixels again, reporting whether
+// it changed: a new scale can change it with no change of rows and
+// columns, which tcell reports no resize for.
+func (p *Program) cellSizeChanged() bool {
+	w, h := p.cellW, p.cellH
+	p.updateCellSize()
+	return w != p.cellW || h != p.cellH
 }
 
 // gfxReadyMsg is a picture's encoding being ready.

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"image"
 	"image/draw"
-	"io"
 	"strconv"
 	"sync"
 
@@ -185,21 +184,46 @@ func (g *gfx) plan(images []Image, cw, ch, sw, sh int) (map[placement][]byte, []
 }
 
 // unplaceGone unlocks the cells of pictures no longer drawn where they
-// were, so tcell draws them again.
-func (g *gfx) unplaceGone(s screenLocker, ready map[placement][]byte) {
+// were, so tcell draws them again, and writes to out what erases them
+// from the terminal first: whatever tcell then leaves out, no picture
+// stays behind over it.
+func (g *gfx) unplaceGone(s screenLocker, ready map[placement][]byte, out *bytes.Buffer) {
 	for pl := range g.placed {
-		if _, ok := ready[pl]; !ok {
-			s.LockRegion(pl.x, pl.y, pl.cols, pl.rows, false)
-			delete(g.placed, pl)
+		if _, ok := ready[pl]; ok {
+			continue
 		}
+		s.LockRegion(pl.x, pl.y, pl.cols, pl.rows, false)
+		delete(g.placed, pl)
+		// Saved and restored around it: the cursor, and the colours
+		// erased cells take.
+		out.WriteString("\x1b7\x1b[m")
+		for y := pl.y; y < pl.y+pl.rows; y++ {
+			out.WriteString("\x1b[")
+			out.WriteString(strconv.Itoa(y + 1))
+			out.WriteByte(';')
+			out.WriteString(strconv.Itoa(pl.x + 1))
+			out.WriteString("H\x1b[")
+			out.WriteString(strconv.Itoa(pl.cols))
+			out.WriteByte('X')
+		}
+		out.WriteString("\x1b8")
 	}
 }
 
-// placeNew draws the pictures not on screen yet over their cells (blank
-// by now) and locks those cells. The cursor is saved and restored around
-// each: tcell keeps track of where it left it.
-func (g *gfx) placeNew(s screenLocker, w io.Writer, ready map[placement][]byte) {
-	var out bytes.Buffer
+// hasNew reports whether ready holds a picture not on screen yet.
+func (g *gfx) hasNew(ready map[placement][]byte) bool {
+	for pl := range ready {
+		if !g.placed[pl] {
+			return true
+		}
+	}
+	return false
+}
+
+// placeNew writes to out the pictures not on screen yet, over their cells
+// (blank by now), and locks those cells. The cursor is saved and restored
+// around each: tcell keeps track of where it left it.
+func (g *gfx) placeNew(s screenLocker, out *bytes.Buffer, ready map[placement][]byte) {
 	for pl, b := range ready {
 		if g.placed[pl] {
 			continue
@@ -214,10 +238,14 @@ func (g *gfx) placeNew(s screenLocker, w io.Writer, ready map[placement][]byte) 
 		out.Write(b)
 		out.WriteString("\x1b8")
 	}
-	if out.Len() > 0 {
-		_, _ = w.Write(out.Bytes())
-	}
 }
+
+// Synchronized output (mode 2026): a terminal that knows it shows what's
+// written between these at once.
+const (
+	syncBegin = "\x1b[?2026h"
+	syncEnd   = "\x1b[?2026l"
+)
 
 // forget drops what's on screen, after the screen was cleared and drawn
 // again (resize, coming back from another program): every picture is

@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"io"
+	"sync/atomic"
 
 	"github.com/gdamore/tcell/v3"
 )
@@ -12,6 +13,18 @@ type teeTty struct {
 	tcell.Tty
 	input *io.PipeReader
 	out   *io.PipeWriter
+	// holdEnd drops tcell's end of synchronized output, for the program
+	// to end it once it's written its pictures.
+	holdEnd atomic.Bool
+}
+
+func (t *teeTty) holdSyncEnd(on bool) { t.holdEnd.Store(on) }
+
+func (t *teeTty) Write(p []byte) (int, error) {
+	if t.holdEnd.Load() && string(p) == syncEnd {
+		return len(p), nil
+	}
+	return t.Tty.Write(p)
 }
 
 func newTeeTty(t tcell.Tty) *teeTty {

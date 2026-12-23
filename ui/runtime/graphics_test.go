@@ -27,7 +27,7 @@ func gfxProgram(t *testing.T) (*Program, vt.MockTerm, *bytes.Buffer) {
 	}
 	t.Cleanup(scr.Fini)
 	out := &bytes.Buffer{}
-	p := &Program{screen: scr, gfxOut: out, graphics: Graphics{Sixel: true}, cellW: 10, cellH: 20}
+	p := &Program{screen: scr, gfxOut: out, graphics: Graphics{Sixel: true, CellWidth: 10, CellHeight: 20}}
 	p.gfx = newGfx(nil)
 	p.gfx.encode = func(key string, _ image.Image, _, _ int, done func([]byte)) { done([]byte("<" + key + ">")) }
 	return p, mt, out
@@ -63,8 +63,9 @@ func TestPicturesDrawnMovedAndRemoved(t *testing.T) {
 	f := Frame{Grid: halfBlocks(2, 1, 4, 3), Images: []Image{img}}
 
 	p.paint(f)
-	// 3 rows of 20 pixels, cut to whole sixel bands: 60, already whole.
-	want := "\x1b7\x1b[2;3H<a@40x60>\x1b8"
+	// 3 rows of 20 pixels, cut to whole sixel bands: 60, already whole;
+	// inside the update the frame's drawn in.
+	want := syncBegin + "\x1b7\x1b[2;3H<a@40x60>\x1b8" + syncEnd
 	if got := out.String(); got != want {
 		t.Fatalf("first paint wrote %q, want %q", got, want)
 	}
@@ -78,22 +79,25 @@ func TestPicturesDrawnMovedAndRemoved(t *testing.T) {
 		t.Errorf("an unchanged picture was sent again: %q", out)
 	}
 
-	// Moved: drawn at the new place, the old cells drawn again.
+	// Moved: the old place erased, drawn at the new one, the old cells
+	// drawn again.
 	out.Reset()
 	moved := Frame{Grid: halfBlocks(10, 4, 4, 3), Images: []Image{{X: 10, Y: 4, Cols: 4, Rows: 3, Key: "a", Src: pic()}}}
 	p.paint(moved)
-	if got := out.String(); got != "\x1b7\x1b[5;11H<a@40x60>\x1b8" {
-		t.Errorf("moved picture wrote %q", got)
+	erase := "\x1b7\x1b[m\x1b[2;3H\x1b[4X\x1b[3;3H\x1b[4X\x1b[4;3H\x1b[4X\x1b8"
+	if got, want := out.String(), syncBegin+erase+"\x1b7\x1b[5;11H<a@40x60>\x1b8"+syncEnd; got != want {
+		t.Errorf("moved picture wrote %q, want %q", got, want)
 	}
 	if c := cellText(mt, 3, 2); c != "." {
 		t.Errorf("cell the picture left shows %q, want the frame's", c)
 	}
 
-	// Gone (covered, scrolled away): its cells show the frame again.
+	// Gone (covered, scrolled away): erased, its cells show the frame
+	// again.
 	out.Reset()
 	p.paint(Frame{Grid: halfBlocks(10, 4, 4, 3)})
-	if out.Len() != 0 {
-		t.Errorf("removing a picture wrote %q", out)
+	if got := out.String(); !strings.HasPrefix(got, syncBegin+"\x1b7\x1b[m\x1b[5;11H\x1b[4X") || !strings.HasSuffix(got, syncEnd) || strings.Contains(got, "<a@") {
+		t.Errorf("removing a picture wrote %q", got)
 	}
 	if c := cellText(mt, 11, 5); c != "▀" {
 		t.Errorf("cell the picture left shows %q, want its half-block", c)
@@ -128,7 +132,7 @@ func TestPicturesNotDrawn(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			p, _, out := gfxProgram(t)
-			p.cellW, p.cellH, p.graphics.Sixel = tc.cellW, tc.cellH, tc.sixel
+			p.graphics.CellWidth, p.graphics.CellHeight, p.graphics.Sixel = tc.cellW, tc.cellH, tc.sixel
 			tc.img.Src = pic()
 			p.paint(Frame{Grid: halfBlocks(0, 0, 4, 3), Images: []Image{tc.img}})
 			if out.Len() != 0 {
@@ -189,5 +193,45 @@ func TestGfxCacheBounded(t *testing.T) {
 	}
 	if _, ok := g.encoded["a"]; ok || g.size > gfxCacheBytes {
 		t.Errorf("cache holds %d bytes, oldest kept: %v", g.size, ok)
+	}
+}
+
+// TestCellSizeChange: a new cell size with the same rows and columns (a
+// new scale) draws the pictures again, at the new size.
+func TestCellSizeChange(t *testing.T) {
+	p, _, out := gfxProgram(t)
+	f := Frame{Grid: halfBlocks(2, 1, 4, 3), Images: []Image{{X: 2, Y: 1, Cols: 4, Rows: 3, Key: "a", Src: pic()}}}
+	p.paint(f)
+	out.Reset()
+	p.graphics.CellWidth, p.graphics.CellHeight = 20, 40
+	p.paint(f)
+	if got := out.String(); !strings.Contains(got, "<a@80x120>") {
+		t.Errorf("after the cell size changed wrote %q", got)
+	}
+}
+
+// recordTty records what's written to it.
+type recordTty struct {
+	tcell.Tty
+	got bytes.Buffer
+}
+
+func (r *recordTty) Write(p []byte) (int, error) { return r.got.Write(p) }
+
+// TestSyncEndHeld: while pictures are being drawn, tcell's end of the
+// synchronized update is held back; anything else goes through.
+func TestSyncEndHeld(t *testing.T) {
+	rec := &recordTty{}
+	tty := newTeeTty(rec)
+	tty.holdSyncEnd(true)
+	for _, w := range []string{syncBegin + "frame", syncEnd, "x"} {
+		if n, err := tty.Write([]byte(w)); n != len(w) || err != nil {
+			t.Fatalf("write %q: %d, %v", w, n, err)
+		}
+	}
+	tty.holdSyncEnd(false)
+	_, _ = tty.Write([]byte(syncEnd))
+	if got, want := rec.got.String(), syncBegin+"framex"+syncEnd; got != want {
+		t.Errorf("terminal got %q, want %q", got, want)
 	}
 }
