@@ -23,7 +23,6 @@ import (
 	"sync/atomic"
 	"unicode"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/jim-ww/kage/ui/key"
 )
 
@@ -37,17 +36,6 @@ var usShifted = map[rune]rune{
 func isPunct(r rune) bool {
 	_, ok := usShifted[r]
 	return ok && !unicode.IsDigit(r)
-}
-
-// FromTea is a Bubble Tea key press as a Key.
-func FromTea(msg tea.KeyMsg) Key {
-	k := msg.Key()
-	return Key{Text: k.Text, Mod: Mod(k.Mod), Code: k.Code, ShiftedCode: k.ShiftedCode, BaseCode: k.BaseCode, IsRepeat: k.IsRepeat}
-}
-
-// Tea is k as a Bubble Tea key press.
-func (k Key) Tea() tea.KeyPressMsg {
-	return tea.KeyPressMsg{Text: k.Text, Mod: tea.KeyMod(k.Mod), Code: k.Code, ShiftedCode: k.ShiftedCode, BaseCode: k.BaseCode, IsRepeat: k.IsRepeat}
 }
 
 // PhysicalKey is k as the PC-101 key at the same position would have sent

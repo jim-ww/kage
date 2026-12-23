@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jim-ww/kage/ui/uitest/teaconv"
+
 	old "charm.land/bubbles/v2/textinput"
 
 	"github.com/jim-ww/kage/ui/event"
@@ -67,7 +69,7 @@ func TestParityWithBubbles(t *testing.T) {
 			case 0:
 				p := parityPastes[rng.IntN(len(parityPastes))]
 				log = append(log, "paste:"+p)
-				o, _ = o.Update(event.ToTea(event.Paste{Content: p}))
+				o, _ = o.Update(teaconv.Paste(event.Paste{Content: p}))
 				n, _ = n.Update(event.Paste{Content: p})
 			case 1:
 				pos := rng.IntN(len([]rune(o.Value())) + 2)
@@ -84,7 +86,7 @@ func TestParityWithBubbles(t *testing.T) {
 					k = keyname.Key{Code: []rune(name)[0], Text: name}
 				}
 				log = append(log, name)
-				o, _ = o.Update(k.Tea())
+				o, _ = o.Update(teaconv.Key(k))
 				n, _ = n.Update(k)
 			}
 			check()

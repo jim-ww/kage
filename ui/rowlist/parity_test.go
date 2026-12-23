@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jim-ww/kage/ui/uitest/teaconv"
+
 	old "charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -216,7 +218,7 @@ func TestParityWithBubbles(t *testing.T) {
 				log = append(log, name)
 				var oc tea.Cmd
 				var nc runtime.Cmd
-				o, oc = o.Update(k.Tea())
+				o, oc = o.Update(teaconv.Key(k))
 				n, nc = n.Update(k)
 				o, n = runOld(o, oc), runNew(n, nc)
 			}

@@ -5,6 +5,8 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/jim-ww/kage/ui/uitest/teaconv"
+
 	old "charm.land/bubbles/v2/textarea"
 
 	"charm.land/lipgloss/v2"
@@ -122,7 +124,7 @@ func TestParityWithBubbles(t *testing.T) {
 			case r == 0:
 				p := parityPastes[rng.IntN(len(parityPastes))]
 				log = append(log, "paste:"+p)
-				o, _ = o.Update(event.ToTea(event.Paste{Content: p}))
+				o, _ = o.Update(teaconv.Paste(event.Paste{Content: p}))
 				n, _ = n.Update(event.Paste{Content: p})
 			case r == 1:
 				p := parityPastes[rng.IntN(len(parityPastes))]
@@ -155,7 +157,7 @@ func TestParityWithBubbles(t *testing.T) {
 				s := parityText[rng.IntN(len(parityText))]
 				log = append(log, s)
 				k := keyname.Key{Code: []rune(s)[0], Text: s}
-				o, _ = o.Update(k.Tea())
+				o, _ = o.Update(teaconv.Key(k))
 				n, _ = n.Update(k)
 			default:
 				name := parityKeys[rng.IntN(len(parityKeys))]
@@ -164,7 +166,7 @@ func TestParityWithBubbles(t *testing.T) {
 					t.Fatalf("can't parse %q", name)
 				}
 				log = append(log, name)
-				o, _ = o.Update(k.Tea())
+				o, _ = o.Update(teaconv.Key(k))
 				n, _ = n.Update(k)
 			}
 			check()

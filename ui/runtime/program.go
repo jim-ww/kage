@@ -6,18 +6,14 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"sync"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
-	uv "github.com/charmbracelet/ultraviolet"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/gdamore/tcell/v3"
 	tcolor "github.com/gdamore/tcell/v3/color"
 
 	"github.com/jim-ww/kage/ui/draw"
-	"github.com/jim-ww/kage/ui/event"
-	"github.com/jim-ww/kage/ui/keyname"
 )
 
 // App is what a Program runs: it keeps its own state, updated message by
@@ -264,53 +260,19 @@ func tcellStyle(st draw.Style) tcell.Style {
 // with: xterm's modifyOtherKeys and the Kitty protocol, both, as
 // terminals ignore what they don't support.
 func (p *Program) enableKeyboard() {
-	_, _ = io.WriteString(p.tty, ansi.SetModifyOtherKeys2+ansi.PushKittyKeyboard(kittyFlags))
+	// modifyOtherKeys level 2, then push the Kitty flags.
+	_, _ = io.WriteString(p.tty, "\x1b[>4;2m"+"\x1b[>"+strconv.Itoa(kittyFlags)+"u")
 }
 
 func (p *Program) disableKeyboard() {
-	_, _ = io.WriteString(p.tty, ansi.ResetModifyOtherKeys+ansi.PopKittyKeyboard(1))
+	// modifyOtherKeys reset, then pop the Kitty flags pushed.
+	_, _ = io.WriteString(p.tty, "\x1b[>4m"+"\x1b[<1u")
 }
 
-// readInput decodes what the terminal sends, as Bubble Tea did, and posts
-// it as the UI's events.
+// readInput decodes what the terminal sends and posts it as the UI's
+// events.
 func (p *Program) readInput(ctx context.Context) {
-	term := os.Getenv("TERM")
-	events := make(chan uv.Event, 64)
-	r := uv.NewTerminalReader(p.tty.input, term)
-	go func() { _ = r.StreamEvents(ctx, events) }()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case ev := <-events:
-			if msg := translate(ev); msg != nil {
-				p.Send(msg)
-			}
-		}
-	}
-}
-
-// translate is a decoded terminal event as the message the UI gets.
-func translate(ev uv.Event) Msg {
-	switch e := ev.(type) {
-	case uv.KeyPressEvent:
-		return keyname.FromTea(tea.KeyPressMsg(e))
-	case uv.MouseClickEvent:
-		return event.FromTea(tea.MouseClickMsg(e))
-	case uv.MouseReleaseEvent:
-		return event.FromTea(tea.MouseReleaseMsg(e))
-	case uv.MouseMotionEvent:
-		return event.FromTea(tea.MouseMotionMsg(e))
-	case uv.MouseWheelEvent:
-		return event.FromTea(tea.MouseWheelMsg(e))
-	case uv.PasteEvent:
-		return event.Paste{Content: e.Content}
-	case uv.FocusEvent:
-		return FocusMsg{}
-	case uv.BlurEvent:
-		return BlurMsg{}
-	}
-	return nil
+	_ = streamInput(ctx, p.tty.input, p.Send)
 }
 
 // watchScreen posts the terminal's size changes, and drops tcell's own

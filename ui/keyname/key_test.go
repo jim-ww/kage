@@ -32,14 +32,14 @@ func TestKeyNamesMatchBubbleTea(t *testing.T) {
 			for _, text := range []string{"", " ", string(code), "ab", "Й"} {
 				for _, base := range []rune{0, 'q', '/'} {
 					k := Key{Text: text, Mod: mod, Code: code, BaseCode: base, ShiftedCode: code}
-					want := tea.Key(k.Tea()).String()
+					want := tea.Key(toTea(k)).String()
 					if got := k.String(); got != want {
 						t.Fatalf("%+v: String %q, Bubble Tea %q", k, got, want)
 					}
-					if got, want := k.Keystroke(), tea.Key(k.Tea()).Keystroke(); got != want {
+					if got, want := k.Keystroke(), tea.Key(toTea(k)).Keystroke(); got != want {
 						t.Fatalf("%+v: Keystroke %q, Bubble Tea %q", k, got, want)
 					}
-					if back := FromTea(k.Tea()); back != k {
+					if back := fromTea(toTea(k)); back != k {
 						t.Fatalf("%+v: round trip gave %+v", k, back)
 					}
 					n++
@@ -65,4 +65,13 @@ func TestParse(t *testing.T) {
 			t.Errorf("Parse(%q) accepted", bad)
 		}
 	}
+}
+
+func toTea(k Key) tea.KeyPressMsg {
+	return tea.KeyPressMsg{Text: k.Text, Mod: tea.KeyMod(k.Mod), Code: k.Code, ShiftedCode: k.ShiftedCode, BaseCode: k.BaseCode, IsRepeat: k.IsRepeat}
+}
+
+func fromTea(msg tea.KeyMsg) Key {
+	k := msg.Key()
+	return Key{Text: k.Text, Mod: Mod(k.Mod), Code: k.Code, ShiftedCode: k.ShiftedCode, BaseCode: k.BaseCode, IsRepeat: k.IsRepeat}
 }

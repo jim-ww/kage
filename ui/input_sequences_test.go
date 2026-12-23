@@ -1,20 +1,15 @@
 package ui
 
 import (
-	"context"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 
-	tea "charm.land/bubbletea/v2"
-	uv "github.com/charmbracelet/ultraviolet"
-
+	"github.com/jim-ww/kage/ui/event"
 	"github.com/jim-ww/kage/ui/keyname"
+	kruntime "github.com/jim-ww/kage/ui/runtime"
 	"github.com/jim-ww/kage/ui/uitest/grid"
 )
 
@@ -85,81 +80,53 @@ var inputSequences = func() []string {
 }()
 
 // decodeInput is what Bubble Tea's reader makes of seq: each event as text.
-func decodeInput(t *testing.T, seq string) string {
-	t.Helper()
-	pr, pw := io.Pipe()
-	r := uv.NewTerminalReader(pr, "xterm-256color")
-	events := make(chan uv.Event, 16)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan struct{})
-	go func() {
-		_ = r.StreamEvents(ctx, events)
-		close(done)
-	}()
-	if _, err := pw.Write([]byte(seq)); err != nil {
-		t.Error(err)
-		return ""
-	}
+func decodeInput(seq string) string {
 	var out []string
-	timeout := time.After(150 * time.Millisecond)
-loop:
-	for {
-		select {
-		case ev := <-events:
-			out = append(out, describeEvent(ev))
-		case <-timeout:
-			break loop
-		}
+	for _, ev := range kruntime.DecodeInput([]byte(seq)) {
+		out = append(out, describeEvent(ev))
 	}
-	pw.Close()
-	cancel()
-	<-done
 	if len(out) == 0 {
 		return "(nothing)"
 	}
 	return strings.Join(out, " ; ")
 }
 
-func describeEvent(ev uv.Event) string {
+func describeEvent(ev any) string {
 	switch e := ev.(type) {
-	case uv.KeyPressEvent:
-		k := keyname.FromTea(tea.KeyPressMsg(e))
+	case keyname.Key:
 		return fmt.Sprintf("key %q name=%q code=%q text=%q mod=%d shifted=%q base=%q repeat=%t",
-			k.String(), keyname.Name(k), k.Code, k.Text, k.Mod, k.ShiftedCode, k.BaseCode, k.IsRepeat)
-	case uv.KeyReleaseEvent:
-		return fmt.Sprintf("key-release %q", uv.Key(e).String())
-	case uv.MouseClickEvent:
-		return "mouse-press " + describeMouse(uv.Mouse(e))
-	case uv.MouseReleaseEvent:
-		return "mouse-release " + describeMouse(uv.Mouse(e))
-	case uv.MouseMotionEvent:
-		return "mouse-motion " + describeMouse(uv.Mouse(e))
-	case uv.MouseWheelEvent:
-		return "mouse-wheel " + describeMouse(uv.Mouse(e))
-	case uv.FocusEvent:
+			e.String(), keyname.Name(e), e.Code, e.Text, e.Mod, e.ShiftedCode, e.BaseCode, e.IsRepeat)
+	case kruntime.KeyRelease:
+		return fmt.Sprintf("key-release %q", keyname.Key(e).String())
+	case event.MouseClick:
+		return "mouse-press " + describeMouse(event.Mouse(e))
+	case event.MouseRelease:
+		return "mouse-release " + describeMouse(event.Mouse(e))
+	case event.MouseMotion:
+		return "mouse-motion " + describeMouse(event.Mouse(e))
+	case event.MouseWheel:
+		return "mouse-wheel " + describeMouse(event.Mouse(e))
+	case event.Paste:
+		return fmt.Sprintf("paste %q", e.Content)
+	case kruntime.FocusMsg:
 		return "focus"
-	case uv.BlurEvent:
+	case kruntime.BlurMsg:
 		return "blur"
 	}
 	return fmt.Sprintf("other %T", ev)
 }
 
-func describeMouse(m uv.Mouse) string {
+func describeMouse(m event.Mouse) string {
 	return fmt.Sprintf("x=%d y=%d button=%s mod=%d", m.X, m.Y, m.Button, m.Mod)
 }
 
 func TestInputSequences(t *testing.T) {
 	// Every layout, as with no keyboard_layouts and none found.
 	keyname.SetLayouts(nil)
-	// Each decode waits out the reader's escape timeout; together they'd
-	// take long one after another.
 	decoded := make([]string, len(inputSequences))
-	var wg sync.WaitGroup
 	for i, seq := range inputSequences {
-		wg.Go(func() { decoded[i] = decodeInput(t, seq) })
+		decoded[i] = decodeInput(seq)
 	}
-	wg.Wait()
 	var sb strings.Builder
 	for i, seq := range inputSequences {
 		fmt.Fprintf(&sb, "%q\t%s\n", seq, decoded[i])
