@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"image/gif"
@@ -124,5 +125,26 @@ func TestGIFPausedUnfocused(t *testing.T) {
 	d.wait(150 * time.Millisecond)
 	if f := gifFrameShown(); f != 0 {
 		t.Errorf("frame %d shown while unfocused", f)
+	}
+}
+
+// TestGIFLoops: a playing GIF keeps going round, past its last frame,
+// its picture in pixels following.
+func TestGIFLoops(t *testing.T) {
+	d := startGIF(t, true)
+	drawn := map[string]int{}
+	for range 8 {
+		d.wait(130 * time.Millisecond)
+		img, ok := imageKeyed(frameImagesOf(d), "gif:")
+		if !ok {
+			t.Fatalf("no GIF picture at frame %d", gifFrameShown())
+		}
+		if want := fmt.Sprintf("@f%d", gifFrameShown()); !strings.HasSuffix(img.Key, want) {
+			t.Errorf("frame %d drawn as %q", gifFrameShown(), img.Key)
+		}
+		drawn[img.Key[strings.LastIndex(img.Key, "@"):]]++
+	}
+	if drawn["@f0"] < 2 || drawn["@f1"] < 2 {
+		t.Errorf("frames drawn over 8 waits: %v", drawn)
 	}
 }

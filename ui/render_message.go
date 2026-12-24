@@ -323,6 +323,11 @@ func (m Model) renderMessageRow(msgs []Message, idx, cw, nameWidth int) string {
 		c.cw, c.nameWidth = cw, nameWidth
 	}
 	key := m.msgRowCacheKey(msgs, idx)
+	if key.gifFrame >= 0 {
+		// Its GIF's frame marker stands for the frame last rendered
+		// (imageFrameMarker): rendered every time.
+		return render()
+	}
 	if row, ok := c.rows[key]; ok {
 		return row
 	}
