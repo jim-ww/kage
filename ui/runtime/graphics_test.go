@@ -315,10 +315,39 @@ func TestTmuxRowChangeRedraws(t *testing.T) {
 		out.Reset()
 		p.paint(Frame{Grid: beside, Images: []Image{img}})
 		got := out.String()
-		redrawn := strings.Contains(got, "\x1b[2;3H\x1b[4X") && strings.Contains(got, "<a@40x60>")
-		if redrawn != tmux {
+		if redrawn := strings.Contains(got, "<a@40x60>"); redrawn != tmux {
 			t.Errorf("tmux=%v: a change beside the picture wrote %q", tmux, got)
 		}
+		// Only its changed row erased (for tmux to drop its copy), not
+		// the rest of it: that would blank it till drawn again.
+		if strings.Contains(got, "\x1b[3;3H\x1b[4X") != tmux || strings.Contains(got, "\x1b[2;3H\x1b[4X") || strings.Contains(got, "\x1b[4;3H") {
+			t.Errorf("tmux=%v: a picture drawn again erased %q", tmux, got)
+		}
+	}
+}
+
+// TestTmuxRowChangeLeavesOthers: through tmux, a picture drawn again for
+// a change on its rows takes no other picture with it, even one sharing
+// those rows.
+func TestTmuxRowChangeLeavesOthers(t *testing.T) {
+	p, _, out := gfxProgram(t)
+	p.graphics.Tmux = true
+	big := Image{X: 10, Y: 1, Cols: 6, Rows: 6, Key: "big", Src: pic()}
+	small := Image{X: 1, Y: 5, Cols: 2, Rows: 2, Key: "small", Src: pic()}
+	grid := func() *draw.Grid {
+		g := halfBlocks(10, 1, 6, 6)
+		for y := 5; y < 7; y++ {
+			g.Region().Print(1, y, "▀▀", draw.Style{})
+		}
+		return g
+	}
+	p.paint(Frame{Grid: grid(), Images: []Image{big, small}})
+	g := grid()
+	g.Region().Print(30, 2, "y", draw.Style{})
+	out.Reset()
+	p.paint(Frame{Grid: g, Images: []Image{big, small}})
+	if got := out.String(); !strings.Contains(got, "<big@") || strings.Contains(got, "<small@") {
+		t.Errorf("a change on the big picture's row 2 wrote %q", got)
 	}
 }
 

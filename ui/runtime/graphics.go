@@ -240,11 +240,28 @@ func (g *gfx) plan(images []Image, cw, ch, sw, sh int) (map[placement][]byte, []
 // still shown that shares a row with an erased one is taken as gone too,
 // and drawn again with the new ones.
 //
-// A picture on one of stale's rows is drawn again too (see Graphics.Tmux).
+// A picture still drawn where it was, on one of stale's rows, is drawn
+// again over itself (see Graphics.Tmux). Only its stale rows are erased,
+// which tmux wipes on the terminal anyway: enough for tmux to drop its
+// copy (it keeps 20 pictures, so copies would push out others still on
+// screen) without blanking the rest of it, or the pictures on its other
+// rows, until it's drawn again.
 func (g *gfx) unplaceGone(s screenLocker, ready map[placement][]byte, stale map[int]bool, out *bytes.Buffer) {
 	erased := map[int]bool{}
 	for pl := range g.placed {
-		if _, ok := ready[pl]; ok && !onRows(pl, stale) {
+		if _, ok := ready[pl]; ok {
+			if onRows(pl, stale) {
+				// Its cells stay locked: placeNew draws it again.
+				delete(g.placed, pl)
+				out.WriteString("\x1b7\x1b[m")
+				for y := pl.y; y < pl.y+pl.rows; y++ {
+					if stale[y] {
+						erased[y] = true
+						writeECH(out, pl, y)
+					}
+				}
+				out.WriteString("\x1b8")
+			}
 			continue
 		}
 		s.LockRegion(pl.x, pl.y, pl.cols, pl.rows, false)
@@ -254,13 +271,7 @@ func (g *gfx) unplaceGone(s screenLocker, ready map[placement][]byte, stale map[
 		out.WriteString("\x1b7\x1b[m")
 		for y := pl.y; y < pl.y+pl.rows; y++ {
 			erased[y] = true
-			out.WriteString("\x1b[")
-			out.WriteString(strconv.Itoa(y + 1))
-			out.WriteByte(';')
-			out.WriteString(strconv.Itoa(pl.x + 1))
-			out.WriteString("H\x1b[")
-			out.WriteString(strconv.Itoa(pl.cols))
-			out.WriteByte('X')
+			writeECH(out, pl, y)
 		}
 		out.WriteString("\x1b8")
 	}
@@ -274,6 +285,17 @@ func (g *gfx) unplaceGone(s screenLocker, ready map[placement][]byte, stale map[
 			delete(g.placed, pl)
 		}
 	}
+}
+
+// writeECH writes what erases pl's cells on row y.
+func writeECH(out *bytes.Buffer, pl placement, y int) {
+	out.WriteString("\x1b[")
+	out.WriteString(strconv.Itoa(y + 1))
+	out.WriteByte(';')
+	out.WriteString(strconv.Itoa(pl.x + 1))
+	out.WriteString("H\x1b[")
+	out.WriteString(strconv.Itoa(pl.cols))
+	out.WriteByte('X')
 }
 
 // onRows reports whether pl covers any of rows.
