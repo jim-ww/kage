@@ -401,6 +401,20 @@ func TestChatInfoAvatarWithAvatarsDisabled(t *testing.T) {
 	}
 }
 
+// TestSquareAvatars: round_avatars_disabled keeps avatars and initials
+// square.
+func TestSquareAvatars(t *testing.T) {
+	setRoundAvatars(false)
+	t.Cleanup(func() { setRoundAvatars(true) })
+	src := goldenImage(64, 32)
+	if circleAvatar(src) != src {
+		t.Error("avatar cut while round avatars are off")
+	}
+	if a := placeholderAvatar("Dave", "dave@example.test", 40); alpha(a.At(0, 0)) != 0xffff {
+		t.Error("initial's corner cut while round avatars are off")
+	}
+}
+
 func alpha(c color.Color) uint32 { _, _, _, a := c.RGBA(); return a }
 
 // TestCircleAvatar: the middle square, transparent outside its circle;

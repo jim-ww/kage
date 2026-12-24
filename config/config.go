@@ -149,6 +149,9 @@ type MediaConfig struct {
 	// avatars only in sixel: at the size of a row, characters can't draw a
 	// face.
 	MediaPreviewsSixelDisabled bool `toml:"previews_sixel_disabled,omitempty"`
+	// RoundAvatarsDisabled draws avatars square. They're round only when
+	// drawn in sixel.
+	RoundAvatarsDisabled bool `toml:"round_avatars_disabled,omitempty"`
 	// MediaPreviewNamesShown keeps a previewed attachment's name line
 	// above its picture. Off by default: the picture is the attachment,
 	// and one with no preview yet still shows its name.

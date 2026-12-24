@@ -241,6 +241,12 @@ boolean · default `false`
 
 Draws previews and avatars with characters even in a terminal that shows sixel graphics. The chat list shows avatars only in sixel: at the size of a row, characters can't draw a face.
 
+### `round_avatars_disabled`
+
+boolean · default `false`
+
+Draws avatars square. They're round only when drawn in sixel.
+
 ### `preview_names_shown`
 
 boolean · default `false`

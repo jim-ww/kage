@@ -8,6 +8,7 @@ import (
 	"math"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode"
 
 	"golang.org/x/image/font"
@@ -16,9 +17,17 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// Avatars drawn in pixels are round: the picture's middle square, its
-// corners transparent, which shows the terminal's background behind them
-// (cells under a picture are blank).
+// Avatars drawn in pixels are round unless turned off: the picture's
+// middle square, its corners transparent, which shows the terminal's
+// background behind them (cells under a picture are blank).
+
+// roundAvatars is the config's setting; see
+// DisplayOptions.RoundAvatarsDisabled.
+var roundAvatars atomic.Bool
+
+func init() { roundAvatars.Store(true) }
+
+func setRoundAvatars(on bool) { roundAvatars.Store(on) }
 
 // circleCacheMax bounds the round copies kept; past it they're made
 // again, as a new picture to encode.
@@ -30,10 +39,11 @@ var (
 )
 
 // circleAvatar is src cut to a circle, the same copy for the same src (a
-// mark's picture is told apart by identity, see imageMarker).
+// mark's picture is told apart by identity, see imageMarker); src itself
+// with round avatars off.
 func circleAvatar(src image.Image) image.Image {
-	if src == nil {
-		return nil
+	if src == nil || !roundAvatars.Load() {
+		return src
 	}
 	circleMu.Lock()
 	defer circleMu.Unlock()
@@ -93,6 +103,7 @@ type placeholderKey struct {
 	initial rune
 	color   avatarColor
 	side    int
+	round   bool
 }
 
 // placeholderAvatar is the round initial of the contact named name at
@@ -100,7 +111,7 @@ type placeholderKey struct {
 // same.
 func placeholderAvatar(name, address string, side int) image.Image {
 	side = max(8, side)
-	k := placeholderKey{initial: avatarInitial(name, address), color: placeholderColor(address), side: side}
+	k := placeholderKey{initial: avatarInitial(name, address), color: placeholderColor(address), side: side, round: roundAvatars.Load()}
 	placeholderMu.Lock()
 	defer placeholderMu.Unlock()
 	if img, ok := placeholderCache[k]; ok {
@@ -186,7 +197,9 @@ func drawPlaceholder(k placeholderKey) image.Image {
 		d.DrawString(text)
 		face.Close()
 	}
-	maskCircle(img)
+	if k.round {
+		maskCircle(img)
+	}
 	return img
 }
 

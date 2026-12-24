@@ -153,6 +153,9 @@ password_cmd = "pass show xmpp/user"
 # a row, characters can't draw a face.
 # previews_sixel_disabled = false
 
+# Draws avatars square. They're round only when drawn in sixel.
+# round_avatars_disabled = false
+
 # Keeps a previewed attachment's name line above its picture. Off by
 # default: the picture is the attachment, and one with no preview yet still
 # shows its name.

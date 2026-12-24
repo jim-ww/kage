@@ -261,6 +261,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		MediaPreviewsDisabled:   cfg.MediaPreviewsDisabled,
 		MediaPreviewHeight:      cfg.MediaPreviewHeight,
 		MediaPreviewNamesShown:  cfg.MediaPreviewNamesShown,
+		RoundAvatarsDisabled:    cfg.RoundAvatarsDisabled,
 		LinkPreviews:            cfg.LinkPreviews,
 		AutoUnhideDisabled:      cfg.AutoUnhideDisabled,
 		HoverSelectDisabled:     cfg.HoverSelectDisabled,

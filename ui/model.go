@@ -306,6 +306,8 @@ type DisplayOptions struct {
 	// TransferProgressHidden are the parts of a transfer's progress line
 	// left out.
 	TransferProgressHidden []TransferPart
+	// RoundAvatarsDisabled draws avatars in pixels square.
+	RoundAvatarsDisabled bool
 	// SixelPreviews draws media and link previews in pixels too, for a
 	// terminal that shows sixel graphics. SixelCellWidth and
 	// SixelCellHeight are its cell size in pixels, 0 if it didn't say:
@@ -323,6 +325,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 	setMediaPreviewsEnabled(!display.MediaPreviewsDisabled)
 	setMediaPreviewHeight(display.MediaPreviewHeight)
 	setSixelPreviews(display.SixelPreviews && !display.MediaPreviewsDisabled, display.SixelCellWidth, display.SixelCellHeight)
+	setRoundAvatars(!display.RoundAvatarsDisabled)
 	mediaPreviewNamesShown.Store(display.MediaPreviewNamesShown)
 	setLinkPreviewsEnabled(display.LinkPreviews)
 	styles := newUIStyles(theme)
