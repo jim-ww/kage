@@ -86,6 +86,11 @@ func (p *Program) Run() (err error) {
 		return fmt.Errorf("opening the terminal: %w", err)
 	}
 	p.tty = newTeeTty(tty)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// Read before Init: every byte tcell reads waits for this end of the
+	// tee, and Init waits for the terminal's answers to its queries.
+	go p.readInput(ctx)
 	screen, err := tcell.NewTerminfoScreenFromTty(p.tty,
 		// The keyboard protocol is set up here (enableKeyboard); input is
 		// decoded here too, from the bytes tcell reads.
@@ -110,9 +115,6 @@ func (p *Program) Run() (err error) {
 		screen.Fini()
 	}()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go p.readInput(ctx)
 	go p.watchScreen(ctx)
 
 	w, h := screen.Size()
