@@ -247,7 +247,8 @@ func allHalfBlocks(g *draw.Grid, r draw.Rect) bool {
 // Avatars in the chat list's rows: two rows tall, left of the name and
 // the last message, drawn only in pixels - at that size half-blocks are a
 // smear of four pixels by four. The rows make room for them (see
-// newChatListDelegate) only when pictures are drawn in pixels at all.
+// newChatListDelegate) only when pictures are drawn in pixels at all, and
+// a chat without an avatar has its initial there, so rows line up.
 
 // listAvatarsOn is the config's leave for them; see
 // DisplayOptions.ListAvatarsDisabled.
@@ -282,8 +283,9 @@ func rowAvatarSpace() int {
 
 // rowAvatarSource is chat's avatar for its row, round: the kept picture
 // (plenty at that size), an animated one's first frame, which the row
-// doesn't play; nil without one.
-func rowAvatarSource(chat Chat) image.Image {
+// doesn't play; without one, its initial (placeholderAvatar), side pixels
+// wide.
+func rowAvatarSource(chat Chat, side int) image.Image {
 	key := strings.ToLower(chat.Address)
 	avatarMu.RLock()
 	img := avatarPictures[key]
@@ -291,7 +293,18 @@ func rowAvatarSource(chat Chat) image.Image {
 		img = a.frames[0]
 	}
 	avatarMu.RUnlock()
+	if img == nil {
+		return placeholderAvatar(chat.Name, chat.Address, side)
+	}
 	return circleAvatar(img)
+}
+
+// rowAvatarPixels is a row avatar's side in pixels: two rows.
+func rowAvatarPixels() int {
+	if ch := int(sixelCellH.Load()); ch > 0 {
+		return rowAvatarRows * ch
+	}
+	return 48
 }
 
 // rowAvatarBlocks caches each row avatar's half-blocks, by picture and
@@ -312,15 +325,13 @@ func (m Model) drawChatListAvatars(body draw.Region) {
 	}
 	items, _, top := m.chats.PageItems()
 	area := body.Bounds()
+	side := rowAvatarPixels()
 	for i, item := range items {
 		chat, ok := item.(Chat)
 		if !ok {
 			continue
 		}
-		src := rowAvatarSource(chat)
-		if src == nil {
-			continue
-		}
+		src := rowAvatarSource(chat, side)
 		k := rowAvatarKey{src, cols}
 		blocks, ok := rowAvatarBlocks[k]
 		if !ok {

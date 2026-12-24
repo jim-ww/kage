@@ -343,7 +343,8 @@ func TestSixelAvatarCandidate(t *testing.T) {
 
 // TestSixelChatListAvatars: with pictures in pixels, a chat's row has its
 // avatar, round, two rows tall and square in the terminal's cells, left
-// of the name; without pixels, rows are as they were.
+// of the name, and a chat without one its initial; without pixels, rows
+// are as they were.
 func TestSixelChatListAvatars(t *testing.T) {
 	d := startSixelAvatar(t, true)
 	img, ok := imageKeyed(frameImagesOf(d), "avatar-row:bob@example.test")
@@ -362,8 +363,12 @@ func TestSixelChatListAvatars(t *testing.T) {
 	if a := img.Src.At(0, 0); alpha(a) != 0 {
 		t.Errorf("row avatar's corner drawn: %v", a)
 	}
-	if _, ok := imageKeyed(frameImagesOf(d), "avatar-row:carol"); ok {
-		t.Error("Carol, without an avatar, has one in her row")
+	carol, ok := imageKeyed(frameImagesOf(d), "avatar-row:carol")
+	if !ok {
+		t.Fatal("Carol, without an avatar, has no initial in her row")
+	}
+	if carol.X != img.X || carol.Cols != img.Cols {
+		t.Errorf("Carol's initial at %+v, Bob's avatar at %+v", carol, img)
 	}
 
 	off := startSixelAvatar(t, false)
@@ -407,5 +412,43 @@ func TestCircleAvatar(t *testing.T) {
 	}
 	if circleAvatar(src) != c {
 		t.Error("a new copy for the same picture")
+	}
+}
+
+// TestPlaceholderAvatar: the initial of the name, else the address; the
+// same picture for the same contact, a configured tint as its color.
+func TestPlaceholderAvatar(t *testing.T) {
+	for _, tc := range []struct {
+		name, address string
+		want          rune
+	}{
+		{"carol", "c@x", 'C'},
+		{"  élan", "e@x", 'É'},
+		{"", "dave@example.test", 'D'},
+		{"!!", "@@", '?'},
+	} {
+		if got := avatarInitial(tc.name, tc.address); got != tc.want {
+			t.Errorf("avatarInitial(%q, %q) = %q, want %q", tc.name, tc.address, got, tc.want)
+		}
+	}
+	a := placeholderAvatar("Carol", "carol@example.test", 40)
+	if placeholderAvatar("Carol", "carol@example.test", 40) != a {
+		t.Error("a new picture for the same contact")
+	}
+	if b := a.Bounds(); b.Dx() != 40 || b.Dy() != 40 {
+		t.Errorf("sized %v", b)
+	}
+	if alpha(a.At(0, 0)) != 0 {
+		t.Error("placeholder's corner drawn")
+	}
+	if placeholderColor("carol@example.test") != placeholderColor("CAROL@example.test") {
+		t.Error("color depends on the address's case")
+	}
+	t.Cleanup(func() { _ = SetContactColors(nil) })
+	if err := SetContactColors(map[string]string{"carol@example.test": "#102030"}); err != nil {
+		t.Fatal(err)
+	}
+	if c := placeholderColor("carol@example.test"); c != (avatarColor{R: 0x10, G: 0x20, B: 0x30}) {
+		t.Errorf("tint not used: %v", c)
 	}
 }
