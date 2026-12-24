@@ -229,6 +229,21 @@ func (g *gfx) plan(images []Image, cw, ch, sw, sh int) (map[placement][]byte, []
 	return ready, waiting
 }
 
+// keepReplaced keeps each picture on screen that one still encoding is to
+// replace in the same cells (an animation's next frame) until it's ready:
+// the cells show the old picture meanwhile, not their half-blocks.
+func (g *gfx) keepReplaced(ready map[placement][]byte, waiting []Image) {
+	for _, img := range waiting {
+		for pl := range g.placed {
+			if pl.x == img.X && pl.y == img.Y && pl.cols == img.Cols && pl.rows == img.Rows {
+				if _, ok := ready[pl]; !ok {
+					ready[pl] = nil
+				}
+			}
+		}
+	}
+}
+
 // unplaceGone unlocks the cells of pictures no longer drawn where they
 // were, so tcell draws them again, and writes to out what erases them
 // from the terminal first: whatever tcell then leaves out, no picture

@@ -365,3 +365,30 @@ func TestTmuxPicturesAfterSyncEnd(t *testing.T) {
 		}
 	}
 }
+
+// TestReplacedKeptUntilReady: a picture still encoding, to go where one
+// is drawn (an animation's next frame), leaves the old one up meanwhile,
+// not the cells' half-blocks; drawn once ready.
+func TestReplacedKeptUntilReady(t *testing.T) {
+	p, mt, out := gfxProgram(t)
+	p.paint(Frame{Grid: halfBlocks(2, 1, 4, 3), Images: []Image{{X: 2, Y: 1, Cols: 4, Rows: 3, Key: "f0", Src: pic()}}})
+	var finish func([]byte)
+	p.gfx.encode = func(key string, _ image.Image, _, _ int, done func([]byte)) {
+		finish = func([]byte) { done([]byte("<" + key + ">")) }
+	}
+	next := Frame{Grid: halfBlocks(2, 1, 4, 3), Images: []Image{{X: 2, Y: 1, Cols: 4, Rows: 3, Key: "f1", Src: pic()}}}
+	out.Reset()
+	p.paint(next)
+	if got := out.String(); strings.Contains(got, "X") {
+		t.Errorf("old frame erased before the next was ready: %q", got)
+	}
+	if c := mt.Backend().GetCell(vt.Coord{X: 3, Y: 2}); string(c.C) == "▀" {
+		t.Error("half-blocks drawn under the waiting frame")
+	}
+	finish(nil)
+	out.Reset()
+	p.paint(next)
+	if got := out.String(); !strings.Contains(got, "<f1@40x60>") {
+		t.Errorf("next frame not drawn once ready: %q", got)
+	}
+}

@@ -241,7 +241,9 @@ func (p *Program) paint(f Frame) {
 			p.gfx.forget(p.screen)
 			p.screen.Sync()
 		}
-		ready, _ = p.gfx.plan(f.Images, p.cellW, p.cellH, sw, sh)
+		var waiting []Image
+		ready, waiting = p.gfx.plan(f.Images, p.cellW, p.cellH, sw, sh)
+		p.gfx.keepReplaced(ready, waiting)
 		var stale map[int]bool
 		if p.graphics.Tmux {
 			stale = p.changedRows(g)
