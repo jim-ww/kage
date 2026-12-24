@@ -340,6 +340,18 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		m.refreshViewportKeepBottom()
 		return m, m.showNotification("opened " + label), true
 
+	case yankImageResultMsg:
+		if msg.downloaded {
+			m.clearTransfer(msg.target)
+			delete(m.downloadsInFlight, msg.target)
+			retryFailedMediaThumbs()
+			m.refreshViewportKeepBottom()
+		}
+		if msg.err != nil {
+			return m, m.showNotification("copy failed: " + msg.err.Error()), true
+		}
+		return m, m.showNotification("image copied"), true
+
 	case attachmentSizeMsg:
 		delete(m.attachmentSizeFetching, msg.target)
 		if msg.ok {

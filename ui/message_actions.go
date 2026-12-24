@@ -630,6 +630,11 @@ func (m *Model) searchChat(query string) Cmd {
 }
 
 func (m *Model) actionYankMessage() Cmd {
+	if msgs := m.currentMessages(); m.selectedMsg >= 0 && m.selectedMsg < len(msgs) {
+		if target := imageAttachment(msgs[m.selectedMsg]); target != "" {
+			return m.startYankImage(target)
+		}
+	}
 	if err := m.yankSelectedMsg(); err != nil {
 		return m.showNotification("copy failed")
 	}
@@ -1071,6 +1076,55 @@ func (m *Model) purgeSelectedMsg() Cmd {
 		cmds = append(cmds, m.setChatLastMessage(m.currentAccount, chatIdx, preview))
 	}
 	return Batch(cmds...)
+}
+
+// imageAttachment is msg's first image attachment, "" for none.
+func imageAttachment(msg Message) string {
+	if msg.Retracted {
+		return ""
+	}
+	for _, a := range msg.Attachments {
+		switch previewKind(attachmentDisplayName(a)) {
+		case mediaImage, mediaFFmpeg, mediaSVG:
+			return a
+		}
+	}
+	return ""
+}
+
+// startYankImage copies the image target to the clipboard, downloading it
+// into the attachment cache first if it isn't there.
+func (m *Model) startYankImage(target string) Cmd {
+	chat, _ := m.currentChat()
+	jid := chat.Address
+	cached := isAttachmentDownloaded(target, jid)
+	if !cached {
+		if m.downloadsInFlight[target] {
+			return m.showNotification("still downloading " + attachmentDisplayName(target))
+		}
+		if m.downloadsInFlight == nil {
+			m.downloadsInFlight = make(map[string]bool)
+		}
+		m.downloadsInFlight[target] = true
+		delete(m.finishedTransfers, target)
+		m.seedTransferProgress(target, "downloading "+attachmentDisplayName(target))
+	}
+	ch := make(chan Msg, 8)
+	go func() {
+		path, err := cacheAttachment(target, jid, ch)
+		if err == nil {
+			err = copyImageFile(path)
+		}
+		ch <- yankImageResultMsg{target: target, downloaded: !cached, err: err}
+	}()
+	return listenForTransferChan(ch)
+}
+
+// yankImageResultMsg is startYankImage's result.
+type yankImageResultMsg struct {
+	target     string
+	downloaded bool // fetched for it, now in the cache
+	err        error
 }
 
 func (m Model) yankSelectedMsg() error {

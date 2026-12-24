@@ -430,7 +430,7 @@ Keys are written as kage sees them: `a`, `ctrl+a`, `alt+a`, `enter`, `esc`, `tab
 | `ctrl+shift+d` | delete the selected message | `delete` |
 | `ctrl+shift+t` | resend a message that failed to send | `retry` |
 | `ctrl+t` | react to the selected message | `react` |
-| `ctrl+y` | copy the selected message | `yank` |
+| `ctrl+y` | copy the selected message; a picture is copied as the image | `yank` |
 | `ctrl+i` | details of the selected message | `info` |
 | `ctrl+x` | expand or collapse a long message | `expand` |
 | `ctrl+o` | open the selected message's links and attachments | `open` |

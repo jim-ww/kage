@@ -22,9 +22,57 @@ var errNoImage = errors.New("no image on clipboard")
 
 // Swapped out by tests.
 var (
-	readClipboardImageFn = readClipboardImage
-	readClipboardText    = clipboard.ReadAll
+	readClipboardImageFn  = readClipboardImage
+	readClipboardText     = clipboard.ReadAll
+	writeClipboardImageFn = writeClipboardImageData
 )
+
+// writeClipboardImageData puts data, an image of type mimeType, on the
+// system clipboard. wl-copy and xclip stay behind to serve it, detached so
+// it outlives kage.
+func writeClipboardImageData(data []byte, mimeType string) error {
+	var cmd *exec.Cmd
+	switch {
+	case os.Getenv("WAYLAND_DISPLAY") != "":
+		if _, err := exec.LookPath("wl-copy"); err != nil {
+			return fmt.Errorf("wl-copy not found (install wl-clipboard)")
+		}
+		cmd = exec.Command("wl-copy", "--type", mimeType)
+	case os.Getenv("DISPLAY") != "":
+		if _, err := exec.LookPath("xclip"); err != nil {
+			return fmt.Errorf("xclip not found")
+		}
+		cmd = exec.Command("xclip", "-selection", "clipboard", "-t", mimeType, "-i")
+	default:
+		return fmt.Errorf("no Wayland or X11 display detected")
+	}
+	// No output captured: the process left serving the clipboard would
+	// hold the pipe open, and Run wait on it.
+	cmd.Stdin = bytes.NewReader(data)
+	cmd.SysProcAttr = detachedSysProcAttr()
+	return cmd.Run()
+}
+
+// copyImageFile puts the image at path on the clipboard.
+func copyImageFile(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	return writeClipboardImageFn(data, imageMIMEType(path, data))
+}
+
+// imageMIMEType is the type of the image at path holding data: by its
+// content, else by its name (an SVG sniffs as text).
+func imageMIMEType(path string, data []byte) string {
+	if t := http.DetectContentType(data); strings.HasPrefix(t, "image/") {
+		return t
+	}
+	if t, _, err := mime.ParseMediaType(mime.TypeByExtension(filepath.Ext(path))); err == nil && strings.HasPrefix(t, "image/") {
+		return t
+	}
+	return "application/octet-stream"
+}
 
 // readClipboardImage fetches raw image bytes directly from the system
 // clipboard, bypassing the terminal entirely: terminals only paste text, and

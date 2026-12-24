@@ -236,7 +236,7 @@ var Keybinds = []Keybind{
 	{"delete", "Messages", "delete the selected message", func(k *KeyMap) *key.Binding { return &k.DeleteMsg }},
 	{"retry", "Messages", "resend a message that failed to send", func(k *KeyMap) *key.Binding { return &k.RetryMsg }},
 	{"react", "Messages", "react to the selected message", func(k *KeyMap) *key.Binding { return &k.ReactMsg }},
-	{"yank", "Messages", "copy the selected message", func(k *KeyMap) *key.Binding { return &k.YankMsg }},
+	{"yank", "Messages", "copy the selected message; a picture is copied as the image", func(k *KeyMap) *key.Binding { return &k.YankMsg }},
 	{"info", "Messages", "details of the selected message", func(k *KeyMap) *key.Binding { return &k.InfoMsg }},
 	{"expand", "Messages", "expand or collapse a long message", func(k *KeyMap) *key.Binding { return &k.ExpandMsg }},
 	{"open", "Messages", "open the selected message's links and attachments", func(k *KeyMap) *key.Binding { return &k.OpenMsg }},

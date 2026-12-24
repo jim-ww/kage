@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -35,9 +36,10 @@ func TestMain(m *testing.M) {
 	// Link previews refuse loopback outside tests; publicOnlyDial's own
 	// test turns this back off.
 	allowLoopbackLinks = true
-	// The paste key never reads the user's real clipboard.
+	// Pasting and copying pictures never touch the user's real clipboard.
 	readClipboardImageFn = func() ([]byte, error) { return nil, errNoImage }
 	readClipboardText = func() (string, error) { return "", nil }
+	writeClipboardImageFn = func([]byte, string) error { return errors.New("no clipboard in tests") }
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)

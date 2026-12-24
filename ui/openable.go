@@ -430,24 +430,34 @@ func openWithXDGOpen(target string, isAttachment bool, jid string) Cmd {
 // target (an aesgcm:// key too), and opens it, reporting progress on ch.
 func downloadAndOpen(target, jid string, ch chan Msg) Msg {
 	result := func(err error) Msg { return openResultMsg{target: target, isAttachment: true, err: err} }
-	dest, err := attachmentCachePath(target, jid)
+	dest, err := cacheAttachment(target, jid, ch)
 	if err != nil {
-		return result(err)
-	}
-	if _, err := os.Stat(dest); err == nil {
-		return result(xdgOpen(dest))
-	}
-	tmp, err := fetchAttachmentFile(target, filepath.Dir(dest), ch)
-	if err != nil {
-		return result(err)
-	}
-	// A concurrent open of the same attachment may have got there first,
-	// with the same bytes.
-	if err := os.Rename(tmp, dest); err != nil {
-		os.Remove(tmp)
 		return result(err)
 	}
 	return result(xdgOpen(dest))
+}
+
+// cacheAttachment is target's file in the attachment cache, downloaded (and
+// decrypted) into it first if it isn't there, reporting progress on ch.
+func cacheAttachment(target, jid string, ch chan Msg) (string, error) {
+	dest, err := attachmentCachePath(target, jid)
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Stat(dest); err == nil {
+		return dest, nil
+	}
+	tmp, err := fetchAttachmentFile(target, filepath.Dir(dest), ch)
+	if err != nil {
+		return "", err
+	}
+	// A concurrent download of the same attachment may have got there
+	// first, with the same bytes.
+	if err := os.Rename(tmp, dest); err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	return dest, nil
 }
 
 // downloadStallTimeout is how long a download may go without a byte before

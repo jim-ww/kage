@@ -1,4 +1,6 @@
 https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Dino
+## TODO
+- chat(ctrl+y): image messages should be copied to clipboard as binary data
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - XEP-0479 (Compliance Suites 2023), goal Advanced Client everywhere. Self-assessed against kage.doap:
