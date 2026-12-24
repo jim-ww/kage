@@ -228,7 +228,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0198.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.6.3</xmpp:version>
-        <xmpp:note>When a stream can't be resumed, messages the server hadn't acknowledged are resent on the new one; those to a room, not rejoined yet, are shown as failed.</xmpp:note>
+        <xmpp:note>A message shows as reaching the server when the server acknowledges handling it. A slow acknowledgement is waited for, not taken as a dead connection. When a stream can't be resumed, messages the server hadn't acknowledged are resent on the new one; those to a room, not rejoined yet, are shown as failed.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -236,6 +236,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0199.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>2.0.1</xmpp:version>
+        <xmpp:note>On a server without Stream Management (XEP-0198), a ping's answer is what shows sent messages as reaching the server.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

@@ -133,11 +133,6 @@ type accountSession struct {
 	ackPending []pendingAck
 	ackTimer   *time.Timer
 
-	// resendMu orders confirmPendingAcks giving up on a batch against the
-	// stream that replaced its own counting the batch's messages sent
-	// again, so they don't end up marked failed after being resent.
-	resendMu sync.Mutex
-
 	// archiveSyncing keeps to one backfill at a time, see triggerArchiveSync.
 	archiveSyncing atomic.Bool
 }
@@ -163,10 +158,15 @@ type pendingAck struct {
 // pinging, so a burst of messages shares one ping.
 const ackDebounce = 500 * time.Millisecond
 
-// trackForServerAck queues a sent message to be confirmed by a debounced
-// XEP-0199 ping: a send without error only means it reached the local
-// socket buffer, not the server (see Message.ServerAcked).
+// trackForServerAck has a sent message confirmed as reaching the server: a
+// send without error only means it reached the local socket buffer (see
+// Message.ServerAcked). With stream management the server says so itself
+// (XEP-0198 §4, see markHandled); without, a debounced XEP-0199 ping does,
+// its answer coming after the server handled what we sent before it.
 func (s *accountSession) trackForServerAck(a *adapter, accountIdx int, to, id string) {
+	if client, err := s.liveClient(); err == nil && client.StreamManaged() {
+		return
+	}
 	s.ackMu.Lock()
 	defer s.ackMu.Unlock()
 	s.ackPending = append(s.ackPending, pendingAck{to: to, id: id})
@@ -179,8 +179,11 @@ func (s *accountSession) trackForServerAck(a *adapter, accountIdx int, to, id st
 }
 
 // confirmPendingAcks pings the server once and marks every queued message
-// ServerAcked if it answers. Runs on its own goroutine (time.AfterFunc), so
-// it recovers its own panics.
+// ServerAcked when it answers, or failed if the stream ends first: without
+// stream management nothing says whether they got through. The answer is
+// waited for as long as the stream lasts - a slow one isn't a dead one
+// (keepAlive tells those apart). Runs on its own goroutine
+// (time.AfterFunc), so it recovers its own panics.
 func (s *accountSession) confirmPendingAcks(ctx context.Context, srv *ipc.Server, accountIdx int) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -202,50 +205,53 @@ func (s *accountSession) confirmPendingAcks(ctx context.Context, srv *ipc.Server
 		return // offline: the batch stays unacked rather than guessed
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	if err := client.Ping(ctx); err != nil {
-		// No answer: likely a half-open connection, where writes still
-		// succeed locally. Mark the batch failed, and kill the connection so
-		// superviseAccount reconnects - a half-open one may never error on
-		// its own.
-		slog.Warn("confirming server ack failed; marking batch failed and forcing reconnect", "jid", s.account.JID, "batch", len(pending), "err", err)
-		client.Kill()
-		s.resendMu.Lock()
-		defer s.resendMu.Unlock()
-		// A stream that already replaced it resent them (see
-		// resendUnacked, trackResent).
-		if s.client.Load() != client {
-			return
-		}
-		// A fresh context: ctx's deadline likely just expired in Ping.
-		persistCtx, persistCancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer persistCancel()
+	err = client.Ping(ctx)
+	persistCtx, persistCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer persistCancel()
+	if err != nil {
+		slog.Warn("stream ended before the server confirmed messages; marking them failed", "jid", s.account.JID, "batch", len(pending), "err", err)
 		for _, p := range pending {
 			s.markSendFailed(persistCtx, srv, accountIdx, p.to, p.id)
 		}
 		return
 	}
-
-	persistCtx, persistCancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer persistCancel()
 	for _, p := range pending {
-		if n, err := s.db.MarkMessageServerAcked(persistCtx, storage.MarkMessageServerAckedParams{
-			AccountJid: s.account.JID,
-			IDAttr:     nullString(p.id),
-			RosterJid:  nullString(p.to),
-		}); err != nil || n == 0 {
-			if err != nil {
-				slog.Warn("persisting server ack", "jid", s.account.JID, "to", p.to, "err", err)
-			}
-			continue
-		}
-		broadcast(srv, ui.MessageServerAckedMsg{
-			AccountIdx: accountIdx,
-			To:         p.to,
-			MessageID:  p.id,
-		})
+		s.markServerAcked(persistCtx, srv, accountIdx, p.to, p.id)
 	}
+}
+
+// markHandled marks the messages the server acknowledged handling
+// (XEP-0198 §4) ServerAcked. Chat states and the like among them aren't
+// stored, and are passed over.
+func (s *accountSession) markHandled(ctx context.Context, srv *ipc.Server, accountIdx int, msgs []xmpp.SentMessage) {
+	for _, m := range msgs {
+		s.markServerAcked(ctx, srv, accountIdx, s.sentTo(m), m.ID)
+	}
+}
+
+// sentTo is the chat address one of our messages is stored under: a
+// contact's or room's bare JID, or a room occupant's for a private message.
+func (s *accountSession) sentTo(m xmpp.SentMessage) string {
+	if m.Type != "groupchat" && s.isRoomPrivate(m.To) {
+		return m.To
+	}
+	return bareJID(m.To)
+}
+
+// markServerAcked marks our message id to to as having reached the server.
+func (s *accountSession) markServerAcked(ctx context.Context, srv *ipc.Server, accountIdx int, to, id string) {
+	n, err := s.db.MarkMessageServerAcked(ctx, storage.MarkMessageServerAckedParams{
+		AccountJid: s.account.JID,
+		IDAttr:     nullString(id),
+		RosterJid:  nullString(to),
+	})
+	if err != nil {
+		slog.Warn("persisting server ack", "jid", s.account.JID, "to", to, "err", err)
+	}
+	if n == 0 {
+		return
+	}
+	broadcast(srv, ui.MessageServerAckedMsg{AccountIdx: accountIdx, To: to, MessageID: id})
 }
 
 // markSendFailed marks our message id to to as never having reached the
@@ -267,16 +273,14 @@ func (s *accountSession) markSendFailed(ctx context.Context, srv *ipc.Server, ac
 
 // unackedResender is the *xmpp.Client resendUnacked needs.
 type unackedResender interface {
-	Unacked() []xmpp.UnackedMessage
-	Resend(xmpp.UnackedMessage) error
+	Unacked() []xmpp.SentMessage
+	Resend(xmpp.SentMessage) error
 }
 
 // resendUnacked sends again, on a stream that didn't resume the broken one,
 // the messages of ours that stream's server never acknowledged (XEP-0198
 // §4). Those to a room, which isn't rejoined yet, are marked failed.
 func (s *accountSession) resendUnacked(ctx context.Context, a *adapter, client unackedResender) {
-	s.resendMu.Lock()
-	defer s.resendMu.Unlock()
 	for _, m := range client.Unacked() {
 		if m.Type == "groupchat" {
 			s.markSendFailed(ctx, a.srv, s.accountIdx, bareJID(m.To), m.ID)
@@ -303,29 +307,6 @@ func (s *accountSession) resendUnacked(ctx context.Context, a *adapter, client u
 			continue
 		}
 		slog.Debug("resent an unacknowledged message", "jid", s.account.JID, "to", to, "id", m.ID)
-		s.trackForServerAck(a, s.accountIdx, to, m.ID)
-	}
-}
-
-// trackResent has the messages of ours that resuming the broken stream
-// sent again (XEP-0198 §5) confirmed like any other send: a failed ack
-// ping may have marked them failed while the stream was down.
-func (s *accountSession) trackResent(ctx context.Context, a *adapter, resent []xmpp.UnackedMessage) {
-	s.resendMu.Lock()
-	defer s.resendMu.Unlock()
-	for _, m := range resent {
-		to := m.To
-		if m.Type == "groupchat" || !s.isRoomPrivate(m.To) {
-			to = bareJID(m.To)
-		}
-		n, err := s.db.MarkMessageResent(ctx, storage.MarkMessageResentParams{
-			AccountJid: s.account.JID,
-			IDAttr:     nullString(m.ID),
-			RosterJid:  nullString(to),
-		})
-		if err != nil || n == 0 {
-			continue
-		}
 		s.trackForServerAck(a, s.accountIdx, to, m.ID)
 	}
 }
@@ -1255,7 +1236,6 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession, pr
 				setupOmemo(ctx, s)
 				if client.Resumed() {
 					slog.Debug("account stream resumed", "jid", s.account.JID)
-					s.trackResent(ctx, a, client.Resent())
 					a.flushOutbox(ctx, s)
 					return true
 				}
@@ -1400,6 +1380,8 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 			From:       bareJID(ev.From),
 			Typing:     ev.State == xmpp.ChatStateComposing,
 		})
+	case xmpp.MessagesHandledEvent:
+		s.markHandled(ctx, srv, accountIdx, ev.Messages)
 	case xmpp.MessageDeliveredEvent:
 		from := bareJID(ev.From)
 		if s.isRoom(from) {

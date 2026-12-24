@@ -171,6 +171,11 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 	c.session = session
 	c.life, c.endLife = context.WithCancel(context.Background())
 	c.evCond = sync.NewCond(&c.evMu)
+	// What the previous stream's server said it handled, now that there's
+	// a queue to tell of it.
+	if msgs := messagesIn(c.sm.takeHandledAtConnect()); len(msgs) > 0 {
+		c.enqueue(MessagesHandledEvent{Messages: msgs})
+	}
 	c.discoMux = newDiscoMux(c.handleJingleIQ, c.handleIBB, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush, c.handlePing)
 	go c.serve()
 	go c.forwardEvents()

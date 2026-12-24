@@ -201,6 +201,14 @@ type ChatStateEvent struct {
 
 func (ChatStateEvent) isEvent() {}
 
+// MessagesHandledEvent is the server acknowledging it handled these
+// messages of ours (XEP-0198 §4): they reached it.
+type MessagesHandledEvent struct {
+	Messages []SentMessage
+}
+
+func (MessagesHandledEvent) isEvent() {}
+
 // MessageDeliveredEvent is a XEP-0184 delivery receipt: the peer acknowledged
 // receipt of the message we sent with this ID.
 type MessageDeliveredEvent struct {

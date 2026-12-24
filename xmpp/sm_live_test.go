@@ -5,6 +5,7 @@ package xmpp
 import (
 	"context"
 	"encoding/xml"
+	"slices"
 	"testing"
 	"time"
 
@@ -163,8 +164,8 @@ func TestUnackedResentAfterFailedResume(t *testing.T) {
 
 // TestUnackedResentOnResume: a message the broken stream's server never
 // acknowledged is sent again when the stream is resumed - before the new
-// Client has its session, which nothing may touch yet - reported by
-// Resent, and reaches its recipient.
+// Client has its session, which nothing may touch yet - reaches its
+// recipient, and its handling is acknowledged on the resumed stream.
 func TestUnackedResentOnResume(t *testing.T) {
 	aliceAcc := newAccount(t)
 	bobAcc := newAccount(t)
@@ -192,19 +193,50 @@ func TestUnackedResentOnResume(t *testing.T) {
 	if !next.Resumed() {
 		t.Fatal("alice's stream wasn't resumed")
 	}
-	if resent := next.Resent(); len(resent) != 1 || resent[0].ID != "lost-2" {
-		t.Fatalf("Resent() = %+v", resent)
-	}
 
 	timeout := time.After(5 * time.Second)
-	for {
+	for got, handled := false, false; !got || !handled; {
 		select {
 		case ev := <-bob.Events():
 			if m, ok := ev.(MessageEvent); ok && m.ID == "lost-2" {
+				got = true
+			}
+		case ev := <-next.Events():
+			if h, ok := ev.(MessagesHandledEvent); ok && slices.ContainsFunc(h.Messages, func(m SentMessage) bool { return m.ID == "lost-2" }) {
+				handled = true
+			}
+		case <-timeout:
+			t.Fatalf("bob got it: %v; alice's server acknowledged it: %v", got, handled)
+		}
+	}
+}
+
+// TestMessageHandledAgainstProsody: the server acknowledges a message we
+// send as handled (XEP-0198 §4).
+func TestMessageHandledAgainstProsody(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
+	alice, _ := dialAliceBob(t, aliceAcc, bobAcc)
+	deadline := time.Now().Add(5 * time.Second)
+	for !alice.StreamManaged() {
+		if time.Now().After(deadline) {
+			t.Fatal("alice's stream isn't stream managed")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	id, err := alice.Send(context.Background(), bobAcc.jid, "counted", SendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	timeout := time.After(5 * time.Second)
+	for {
+		select {
+		case ev := <-alice.Events():
+			if h, ok := ev.(MessagesHandledEvent); ok && slices.ContainsFunc(h.Messages, func(m SentMessage) bool { return m.ID == id }) {
 				return
 			}
 		case <-timeout:
-			t.Fatal("bob never got the message resent on resume")
+			t.Fatal("the server never acknowledged handling the message")
 		}
 	}
 }

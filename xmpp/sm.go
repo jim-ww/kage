@@ -57,9 +57,9 @@ type streamMgmt struct {
 	lost      [][]byte
 	lostAcked uint32
 
-	// resent is what resuming the previous stream sent again on this one
-	// (see Client.Resent).
-	resent [][]byte
+	// handledAtConnect is what of ours the previous stream's server said,
+	// resuming it or not, it had handled.
+	handledAtConnect [][]byte
 
 	// requestAck asks the server to acknowledge what we sent; called after
 	// we send a message, outside the write that sent it. Not while
@@ -159,20 +159,32 @@ func (sm *streamMgmt) receivedCount() (uint32, bool) {
 }
 
 // ack takes the server's count of our stanzas it handled (an <a/>'s h),
-// false if it's more than we sent (§5).
-func (sm *streamMgmt) ack(h uint32) bool {
+// and returns the ones that count newly covers; false if it's more than we
+// sent (§5).
+func (sm *streamMgmt) ack(h uint32) ([][]byte, bool) {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
 	if !sm.outOn {
-		return true
+		return nil, true
 	}
 	n := h - sm.acked // counts wrap at 2^32 (§4)
 	if n > uint32(len(sm.unacked)) {
-		return false
+		return nil, false
 	}
+	handled := sm.unacked[:n]
 	sm.unacked = sm.unacked[n:]
 	sm.acked = h
-	return true
+	return handled, true
+}
+
+// takeHandledAtConnect is what of ours the previous stream's server said
+// it had handled, once.
+func (sm *streamMgmt) takeHandledAtConnect() [][]byte {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
+	handled := sm.handledAtConnect
+	sm.handledAtConnect = nil
+	return handled
 }
 
 // handleStreamMgmt acts on a Stream Management element from the server.
@@ -190,10 +202,15 @@ func (c *Client) handleStreamMgmt(t xmlstream.TokenReadEncoder, start *xml.Start
 			slog.Debug("reading a stream management ack", "jid", c.JID.String(), "err", err)
 			return
 		}
-		if !c.sm.ack(h) {
+		handled, ok := c.sm.ack(h)
+		if !ok {
 			slog.Warn("server acknowledged more stanzas than were sent; closing the stream", "jid", c.JID.String(), "h", h)
 			_, _ = xmlstream.Copy(t, handledCountTooHigh(h))
 			go c.Kill()
+			return
+		}
+		if msgs := messagesIn(handled); len(msgs) > 0 {
+			c.enqueue(MessagesHandledEvent{Messages: msgs})
 		}
 	case "enabled":
 		var id string
@@ -236,6 +253,17 @@ func (c *Client) enableStreamMgmt(ctx context.Context) error {
 		return nil
 	}
 	return c.session.Send(ctx, smElement("enable", []xml.Attr{{Name: xml.Name{Local: "resume"}, Value: "true"}}))
+}
+
+// StreamManaged reports whether the server counts what we send (XEP-0198
+// §4): if so, a MessagesHandledEvent tells when it handled a message.
+func (c *Client) StreamManaged() bool {
+	if c.sm == nil {
+		return false
+	}
+	c.sm.mu.Lock()
+	defer c.sm.mu.Unlock()
+	return c.sm.outOn
 }
 
 // Resumable reports whether the server would let this stream be resumed
@@ -379,7 +407,8 @@ func (sm *streamMgmt) resume(h uint32) ([][]byte, bool) {
 		return nil, false
 	}
 	resend := sm.unacked[n:]
-	sm.acked, sm.unacked, sm.resumed, sm.lost, sm.resent = h, nil, true, nil, resend
+	sm.handledAtConnect = sm.unacked[:n]
+	sm.acked, sm.unacked, sm.resumed, sm.lost = h, nil, true, nil
 	return resend, true
 }
 
@@ -389,13 +418,13 @@ func (sm *streamMgmt) handledBeforeFailure(h uint32) {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
 	if n := h - sm.lostAcked; n <= uint32(len(sm.lost)) {
+		sm.handledAtConnect = sm.lost[:n]
 		sm.lost, sm.lostAcked = sm.lost[n:], h
 	}
 }
 
-// UnackedMessage is a message the previous stream sent that its server
-// never acknowledged handling.
-type UnackedMessage struct {
+// SentMessage is a message of ours as it was written to the stream.
+type SentMessage struct {
 	To, ID, Type string
 	raw          []byte
 }
@@ -403,7 +432,7 @@ type UnackedMessage struct {
 // Unacked is the messages prev's stream sent that its server never
 // acknowledged, when this stream didn't resume it: each was maybe never
 // delivered (XEP-0198 §4). Resend puts one on this stream as it was.
-func (c *Client) Unacked() []UnackedMessage {
+func (c *Client) Unacked() []SentMessage {
 	if c.sm == nil {
 		return nil
 	}
@@ -413,28 +442,15 @@ func (c *Client) Unacked() []UnackedMessage {
 	return messagesIn(lost)
 }
 
-// Resent is the messages prev's stream sent that its server hadn't
-// acknowledged, sent again on this one when it resumed prev's: whatever
-// gave up on them while the stream was down can count on them again.
-func (c *Client) Resent() []UnackedMessage {
-	if c.sm == nil {
-		return nil
-	}
-	c.sm.mu.Lock()
-	resent := c.sm.resent
-	c.sm.mu.Unlock()
-	return messagesIn(resent)
-}
-
 // messagesIn is the messages among raw stanzas.
-func messagesIn(raws [][]byte) []UnackedMessage {
-	var out []UnackedMessage
+func messagesIn(raws [][]byte) []SentMessage {
+	var out []SentMessage
 	for _, raw := range raws {
 		start, ok := rawStart(raw)
 		if !ok || start.Name.Local != "message" {
 			continue
 		}
-		m := UnackedMessage{raw: raw}
+		m := SentMessage{raw: raw}
 		for _, a := range start.Attr {
 			switch a.Name.Local {
 			case "to":
@@ -465,7 +481,7 @@ func rawStart(raw []byte) (xml.StartElement, bool) {
 }
 
 // Resend sends m again as it was first sent.
-func (c *Client) Resend(m UnackedMessage) error {
+func (c *Client) Resend(m SentMessage) error {
 	w := c.session.TokenWriter()
 	defer w.Close()
 	_, err := c.session.Conn().Write(m.raw)

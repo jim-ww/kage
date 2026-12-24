@@ -87,14 +87,18 @@ func TestStreamMgmtCounts(t *testing.T) {
 		t.Error("no ack requested after the message")
 	}
 
-	if !sm.ack(1) || len(sm.unacked) != 1 || !strings.Contains(string(sm.unacked[0]), "id='2'") {
+	handled, ok := sm.ack(1)
+	if !ok || len(sm.unacked) != 1 || !strings.Contains(string(sm.unacked[0]), "id='2'") {
 		t.Errorf("after <a h='1'/>, unacked = %q", sm.unacked)
 	}
-	if sm.ack(3) {
+	if got := unackedSansRaw(messagesIn(handled)); !reflect.DeepEqual(got, []SentMessage{{ID: "1"}}) {
+		t.Errorf("<a h='1'/> handled %+v, want message 1", got)
+	}
+	if _, ok := sm.ack(3); ok {
 		t.Error("an ack of more than was sent was taken")
 	}
-	if !sm.ack(2) || len(sm.unacked) != 0 {
-		t.Errorf("after <a h='2'/>, unacked = %q", sm.unacked)
+	if handled, ok := sm.ack(2); !ok || len(sm.unacked) != 0 || len(messagesIn(handled)) != 0 {
+		t.Errorf("after <a h='2'/>, unacked = %q, handled %q", sm.unacked, handled)
 	}
 
 	readAll(sm, `<failed xmlns='urn:xmpp:sm:3'/>`)
@@ -109,7 +113,7 @@ func TestStreamMgmtWraps(t *testing.T) {
 	sm := newStreamMgmt(nil, nil)
 	wroteAll(sm, smStream+`<enable xmlns='urn:xmpp:sm:3'/><iq/><iq/><iq/>`)
 	sm.acked = 1<<32 - 2
-	if !sm.ack(0) || len(sm.unacked) != 1 {
+	if _, ok := sm.ack(0); !ok || len(sm.unacked) != 1 {
 		t.Errorf("ack across the wrap: unacked = %d, want 1", len(sm.unacked))
 	}
 }
@@ -135,6 +139,13 @@ func TestStreamMgmtResume(t *testing.T) {
 	if !ok || len(resend) != 1 || string(resend[0]) != "<iq id='3'/>" || !sm.resumed {
 		t.Errorf("resume(2) = %q, %v", resend, ok)
 	}
+	// What <resumed h='2'/> newly covers was handled.
+	if handled := sm.takeHandledAtConnect(); len(handled) != 1 || string(handled[0]) != "<iq id='2'/>" {
+		t.Errorf("handled at resume = %q", handled)
+	}
+	if handled := sm.takeHandledAtConnect(); handled != nil {
+		t.Errorf("handled at resume taken twice: %q", handled)
+	}
 
 	if fresh := newStreamMgmt(nil, newStreamMgmt(nil, nil)); fresh.id != "" || fresh.outOn {
 		t.Error("a stream that can't be resumed was carried on")
@@ -153,7 +164,7 @@ func TestStreamMgmtUnacked(t *testing.T) {
 	prev.ack(1)
 
 	c := &Client{sm: newStreamMgmt(nil, prev)}
-	want := []UnackedMessage{
+	want := []SentMessage{
 		{To: "a@x", ID: "m2", Type: "chat"},
 		{To: "r@muc.x", ID: "m3", Type: "groupchat"},
 	}
@@ -165,24 +176,20 @@ func TestStreamMgmtUnacked(t *testing.T) {
 	if got := unackedSansRaw(c.Unacked()); !reflect.DeepEqual(got, want[1:]) {
 		t.Errorf("after <failed h='2'/>, Unacked() = %+v, want %+v", got, want[1:])
 	}
+	if got := unackedSansRaw(messagesIn(c.sm.takeHandledAtConnect())); !reflect.DeepEqual(got, want[:1]) {
+		t.Errorf("after <failed h='2'/>, handled %+v, want %+v", got, want[:1])
+	}
 	if raw := string(c.Unacked()[0].raw); raw != `<message id='m3' to='r@muc.x' type='groupchat'><body>yo</body></message>` {
 		t.Errorf("kept %q", raw)
 	}
 
 	c = &Client{sm: newStreamMgmt(nil, prev)}
-	if len(c.Resent()) != 0 {
-		t.Errorf("before resuming, Resent() = %+v", c.Resent())
-	}
 	if _, ok := c.sm.resume(1); !ok || len(c.Unacked()) != 0 {
 		t.Errorf("after resuming, Unacked() = %+v", c.Unacked())
 	}
-	// Resuming sent them again: the messages among them, not the IQ.
-	if got := unackedSansRaw(c.Resent()); !reflect.DeepEqual(got, want) {
-		t.Errorf("after resuming, Resent() = %+v, want %+v", got, want)
-	}
 }
 
-func unackedSansRaw(ms []UnackedMessage) []UnackedMessage {
+func unackedSansRaw(ms []SentMessage) []SentMessage {
 	for i := range ms {
 		ms[i].raw = nil
 	}
