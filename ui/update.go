@@ -282,7 +282,7 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 	// decode.
 	defer func() {
 		if rm, ok := retModel.(Model); ok && sixelOn.Load() {
-			for _, address := range rm.shownAvatars() {
+			for _, address := range rm.overlayAvatars() {
 				requestAvatarFile(address)
 			}
 		}

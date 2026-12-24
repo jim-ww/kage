@@ -693,11 +693,11 @@ boolean · default `false`
 
 Leaves avatars out of the chat list. A chat's info screen and your own avatar's menu show them regardless.
 
-### `avatars_animated`
+### `avatars_animation_disabled`
 
 boolean · default `false`
 
-Plays animated (GIF) avatars instead of showing their first frame.
+Shows animated (GIF) avatars' first frame only. Otherwise one plays where it's looked at: on the chat list's selected row while the list has focus, and on a chat's info screen and in the avatar menu when drawn with characters (drawn in sixel, those show it still, at full size).
 
 ### `previews_disabled`
 

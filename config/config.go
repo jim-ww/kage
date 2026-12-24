@@ -134,8 +134,15 @@ type MediaConfig struct {
 	// AvatarsDisabled leaves avatars out of the chat list. A chat's info
 	// screen and your own avatar's menu show them regardless.
 	AvatarsDisabled bool `toml:"avatars_disabled,omitempty"`
-	// AvatarsAnimated plays animated (GIF) avatars instead of showing
-	// their first frame.
+	// AvatarsAnimationDisabled shows animated (GIF) avatars' first frame
+	// only. Otherwise one plays where it's looked at: on the chat list's
+	// selected row while the list has focus, and on a chat's info screen
+	// and in the avatar menu when drawn with characters (drawn in sixel,
+	// those show it still, at full size).
+	AvatarsAnimationDisabled bool `toml:"avatars_animation_disabled,omitempty"`
+	// Deprecated: AvatarsAnimated is what avatars do now unless
+	// avatars_animation_disabled, read so a config.toml that sets it still
+	// loads.
 	AvatarsAnimated bool `toml:"avatars_animated,omitempty"`
 	// MediaPreviewsDisabled stops drawing image and video attachments in
 	// the chat. Only downloaded attachments are ever previewed.
@@ -528,6 +535,7 @@ func loadConfigFile(path string) (cfg Config, found bool, err error) {
 	if cfg.AutoDownloadDisabled {
 		cfg.AutoDownload, cfg.AutoDownloadDisabled = AutoDownloadOff, false
 	}
+	cfg.AvatarsAnimated = false
 	if !cfg.Autofocus.Valid() {
 		return cfg, false, fmt.Errorf("config %q: autofocus = %q, want \"own\", \"others\" or \"all\"", path, cfg.Autofocus)
 	}

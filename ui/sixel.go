@@ -167,8 +167,13 @@ func avatarPixelSource(address string) (image.Image, bool) {
 	avatarMu.RLock()
 	img, path, anim := avatarPictures[key], avatarFiles[key], avatarAnims[key] != nil
 	avatarMu.RUnlock()
-	if img == nil || anim && avatarsAnimated.Load() {
+	if img == nil {
 		return nil, false
+	}
+	if anim {
+		// Still at full size from its file, the first frame until then:
+		// it plays only in half-blocks (see shownAvatars).
+		img = firstAvatarFrame(key, img)
 	}
 	if path != "" {
 		mediaThumbMu.Lock()
@@ -295,21 +300,63 @@ func rowAvatarSpace() int {
 }
 
 // rowAvatarSource is chat's avatar for its row, round: the kept picture
-// (plenty at that size), an animated one's first frame, which the row
-// doesn't play; without one, its initial (placeholderAvatar), side pixels
-// wide.
-func rowAvatarSource(chat Chat, side int) image.Image {
+// (plenty at that size); an animated one's frame on screen while it plays
+// (playing), its first frame otherwise, and which frame (-1 for a still
+// avatar); without one, its initial (placeholderAvatar), side pixels wide.
+func rowAvatarSource(chat Chat, side int, playing bool) (image.Image, int) {
 	key := strings.ToLower(chat.Address)
-	avatarMu.RLock()
+	avatarMu.Lock()
 	img := avatarPictures[key]
 	if a := avatarAnims[key]; a != nil && len(a.frames) > 0 {
-		img = a.frames[0]
+		frame := 0
+		if playing {
+			frame = a.shown
+		}
+		src := roundFrame(a, frame)
+		avatarMu.Unlock()
+		return src, frame
 	}
-	avatarMu.RUnlock()
+	avatarMu.Unlock()
 	if img == nil {
-		return placeholderAvatar(chat.Name, chat.Address, side)
+		return placeholderAvatar(chat.Name, chat.Address, side), -1
 	}
-	return circleAvatar(img)
+	return circleAvatar(img), -1
+}
+
+// roundFrame is a's frame i cut to a circle (or as it is, with round
+// avatars off), kept with a. Called under avatarMu.
+func roundFrame(a *avatarAnim, i int) image.Image {
+	if !roundAvatars.Load() {
+		return a.frames[i]
+	}
+	if a.round == nil {
+		a.round = make([]image.Image, len(a.frames))
+	}
+	if a.round[i] == nil {
+		a.round[i] = cutCircle(a.frames[i])
+	}
+	return a.round[i]
+}
+
+// firstAvatarFrame is the first frame of key's animated avatar, img if
+// it has none.
+func firstAvatarFrame(key string, img image.Image) image.Image {
+	avatarMu.RLock()
+	defer avatarMu.RUnlock()
+	if a := avatarAnims[key]; a != nil && len(a.frames) > 0 {
+		return a.frames[0]
+	}
+	return img
+}
+
+// playingRowAvatar is the chat whose row avatar plays: the selected row's
+// while the chat list has focus and shows avatars.
+func (m Model) playingRowAvatar() (Chat, bool) {
+	if !avatarsAnimated.Load() || m.selectedView != viewChats || rowAvatarCols() <= 0 || m.sidebarWidth() <= 0 {
+		return Chat{}, false
+	}
+	chat, ok := m.chats.SelectedItem().(Chat)
+	return chat, ok
 }
 
 // rowAvatarPixels is a row avatar's side in pixels: two rows.
@@ -336,15 +383,16 @@ func (m Model) drawChatListAvatars(body draw.Region) {
 	if cols <= 0 {
 		return
 	}
-	items, _, top := m.chats.PageItems()
+	items, first, top := m.chats.PageItems()
 	area := body.Bounds()
 	side := rowAvatarPixels()
+	playing, isPlaying := m.playingRowAvatar()
 	for i, item := range items {
 		chat, ok := item.(Chat)
 		if !ok {
 			continue
 		}
-		src := rowAvatarSource(chat, side)
+		src, frame := rowAvatarSource(chat, side, isPlaying && first+i == m.chats.Index() && chat.Address == playing.Address)
 		k := rowAvatarKey{src, cols}
 		blocks, ok := rowAvatarBlocks[k]
 		if !ok {
@@ -355,7 +403,13 @@ func (m Model) drawChatListAvatars(body draw.Region) {
 			rowAvatarBlocks[k] = blocks
 		}
 		r := body.Sub(draw.Rect{X: 1, Y: top + i*rowAvatarRows, W: cols, H: rowAvatarRows})
-		text := imageMarker("avatar-row:"+strings.ToLower(chat.Address), src, cols, rowAvatarRows) + blocks
+		key := "avatar-row:" + strings.ToLower(chat.Address)
+		marker := imageMarker(key, src, cols, rowAvatarRows)
+		if frame >= 0 {
+			// Each frame its own picture to the runtime, kept encoded.
+			marker = imageFrameMarker(key, "f"+strconv.Itoa(frame), src, cols, rowAvatarRows)
+		}
+		text := marker + blocks
 		if f := m.lastFrame; f != nil {
 			at := r.Bounds()
 			draw.BlitMarked(r, text, func(x, y, id int) {

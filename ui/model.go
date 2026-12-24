@@ -277,8 +277,8 @@ type DisplayOptions struct {
 	// screen and the avatar menu show them regardless. Negative so the
 	// zero value is the default.
 	AvatarsDisabled bool
-	// AvatarsAnimated plays animated avatars; off by default.
-	AvatarsAnimated bool
+	// AvatarsAnimationDisabled shows animated avatars' first frame only.
+	AvatarsAnimationDisabled bool
 	// MediaPreviewsDisabled stops drawing image and video attachments in
 	// the chat.
 	MediaPreviewsDisabled bool
@@ -323,7 +323,7 @@ type DisplayOptions struct {
 // progress when the TUI attaches.
 func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon Daemon, mouseEnabled bool, initialSidebarWidth int, initialSidebarHidden bool, openLastChatAddress string, initialInputHeight int, initialReactionEmojiUsage map[string]int, display DisplayOptions, initialCallState *CallStateMsg) Model {
 	setAvatarsEnabled(!display.AvatarsDisabled)
-	setAvatarsAnimated(display.AvatarsAnimated)
+	setAvatarsAnimated(!display.AvatarsAnimationDisabled)
 	setMediaPreviewsEnabled(!display.MediaPreviewsDisabled)
 	setMediaPreviewHeight(display.MediaPreviewHeight)
 	setSixelPreviews(display.SixelPreviews && !display.MediaPreviewsDisabled, display.SixelCellWidth, display.SixelCellHeight)

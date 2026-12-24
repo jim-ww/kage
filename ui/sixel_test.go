@@ -202,7 +202,7 @@ func avatarFile(t testing.TB, jid string, img image.Image) {
 // startSixelAvatar is a chat with Bob, whose avatar is a 256-pixel file.
 func startSixelAvatar(t *testing.T, on bool) *driver {
 	t.Helper()
-	t.Cleanup(func() { setSixelPreviews(false, 0, 0); setAvatarsAnimated(false) })
+	t.Cleanup(func() { setSixelPreviews(false, 0, 0); setAvatarsAnimated(true) })
 	w := with(chatWorld, func(w *goldenWorld) {
 		w.before = func(t testing.TB) { avatarFile(t, "bob@example.test", goldenImage(256, 256)) }
 		w.display.SixelPreviews = on
@@ -239,19 +239,52 @@ func TestSixelRowAvatarChanged(t *testing.T) {
 	}
 }
 
-// TestSixelAvatarAnimated: a playing animated avatar stays half-blocks on
-// the info screen; its chat row has the first frame, still.
+// TestSixelAvatarAnimated: an animated avatar plays on the chat list's
+// selected row while the list has focus, and shows its first frame
+// otherwise; the info screen shows it still in pixels.
 func TestSixelAvatarAnimated(t *testing.T) {
 	d := startSixelAvatar(t, true)
-	setAvatarFrames("bob@example.test", []image.Image{goldenImage(64, 64), goldenImage(32, 32)}, []time.Duration{time.Second, time.Second})
-	setAvatarsAnimated(true)
+	setAvatarFrames("bob@example.test", []image.Image{goldenImage(64, 64), goldenImage(32, 32)}, []time.Duration{100 * time.Millisecond, 100 * time.Millisecond})
+	rowFrame := func() string {
+		t.Helper()
+		img, ok := imageKeyed(frameImagesOf(d), "avatar-row:bob")
+		if !ok {
+			t.Fatalf("no row avatar for Bob: %+v", frameImagesOf(d))
+		}
+		return img.Key[strings.LastIndex(img.Key, "@"):]
+	}
+
+	// The chat has focus: still.
+	d.key("ctrl+l")
+	d.wait(150 * time.Millisecond)
+	if f := rowFrame(); f != "@f0" {
+		t.Errorf("row avatar played without the list's focus: %s", f)
+	}
+
+	// The list, Bob selected: it plays, round after round.
+	d.do(func(m *Model) Cmd {
+		m.selectedView = viewChats
+		for i, it := range m.chats.Items() {
+			if c, ok := it.(Chat); ok && c.Address == "bob@example.test" {
+				m.chats.Select(i)
+			}
+		}
+		return nil
+	})
+	d.key("ctrl+l")
+	seen := map[string]int{}
+	for range 5 {
+		d.wait(130 * time.Millisecond)
+		seen[rowFrame()]++
+	}
+	if seen["@f0"] == 0 || seen["@f1"] == 0 {
+		t.Errorf("row frames while selected: %v", seen)
+	}
+
 	d.do(func(m *Model) Cmd { return m.actionChatInfo() })
 	d.key("ctrl+l")
-	if img, ok := imageKeyed(frameImagesOf(d), "avatar-info"); ok {
-		t.Errorf("animated avatar drawn in pixels: %+v", img)
-	}
-	if img, ok := imageKeyed(frameImagesOf(d), "avatar-row:bob"); !ok || img.Src.Bounds().Dx() != 64 {
-		t.Errorf("row avatar of an animated avatar: %+v", img)
+	if _, ok := imageKeyed(frameImagesOf(d), "avatar-info"); !ok {
+		t.Errorf("animated avatar not drawn in pixels on the info screen: %+v", frameImagesOf(d))
 	}
 }
 

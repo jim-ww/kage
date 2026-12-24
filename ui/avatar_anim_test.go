@@ -107,15 +107,16 @@ func TestAdvanceAvatars(t *testing.T) {
 func TestAnimateAvatarsOnlyWhenOn(t *testing.T) {
 	ClearAvatarImages()
 	t.Cleanup(ClearAvatarImages)
-	t.Cleanup(func() { setAvatarsAnimated(false) })
+	t.Cleanup(func() { setAvatarsAnimated(true) })
 	if err := LoadAvatarFile("bob@example.test", writeGIF(t, gif.DisposalNone)); err != nil {
 		t.Fatal(err)
 	}
 	m := newTestModel(nil)
+	setAvatarsAnimated(false)
 	m.focused = true
 	m.openModal(&modal.Modal[*Model]{ID: chatInfoModalID, Body: &chatInfoBody{Text: modal.NewText(), address: "bob@example.test"}})
 	if m.animateAvatars() != nil {
-		t.Error("animating with avatars_animated off")
+		t.Error("animating with avatars_animation_disabled")
 	}
 	setAvatarsAnimated(true)
 	if m.animateAvatars() == nil || !m.avatarTicking {

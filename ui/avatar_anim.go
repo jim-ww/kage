@@ -11,9 +11,12 @@ import (
 	"time"
 )
 
-// avatarsAnimated applies the config's AvatarsAnimated: an animated GIF
-// avatar plays instead of showing its first frame.
+// avatarsAnimated applies the config's AvatarsAnimationDisabled: an
+// animated GIF avatar plays where it's looked at (shownAvatars) instead of
+// showing its first frame. On by default.
 var avatarsAnimated atomic.Bool
+
+func init() { avatarsAnimated.Store(true) }
 
 func setAvatarsAnimated(on bool) { avatarsAnimated.Store(on) }
 
@@ -34,6 +37,9 @@ type avatarAnim struct {
 	total  time.Duration
 	start  time.Time
 	shown  int
+	// round are the frames cut to a circle, made as they're drawn in
+	// the chat list (roundFrame).
+	round []image.Image
 }
 
 // avatarAnims are the animated ones of avatarPictures, under avatarMu.
@@ -164,9 +170,24 @@ func advanceAvatars(addresses []string, now time.Time) (time.Duration, bool) {
 // avatarFrameMsg is the tick showing animated avatars' next frames.
 type avatarFrameMsg struct{}
 
-// shownAvatars are whose avatars are on screen and play: the open info
-// screen's and the avatar menu's. The chat list's rows show a first frame.
+// shownAvatars are whose avatars are on screen and play: the chat list's
+// selected row's while the list has focus, and drawn in half-blocks, the
+// open info screen's and the avatar menu's (in sixel those show the
+// picture still, at full size: frames are kept small).
 func (m Model) shownAvatars() []string {
+	var shown []string
+	if chat, ok := m.playingRowAvatar(); ok {
+		shown = append(shown, chat.Address)
+	}
+	if sixelOn.Load() {
+		return shown
+	}
+	return append(shown, m.overlayAvatars()...)
+}
+
+// overlayAvatars are whose avatars the open info screen and avatar menu
+// show.
+func (m Model) overlayAvatars() []string {
 	var shown []string
 	if md := m.modals.Find(chatInfoModalID); md != nil {
 		if b, ok := md.Body.(*chatInfoBody); ok {
