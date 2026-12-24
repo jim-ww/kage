@@ -367,11 +367,11 @@ func (b *chatInfoBody) avatar() string {
 		b.picture, b.rows, b.gen, b.src = renderImageBlocks(img, cols, prows), rows, gen, src
 		b.cols, b.prows = cols, prows
 		if pixels && b.picture != "" {
-			b.picture = imageMarker("avatar-info", circleAvatar(src), cols, prows) + b.picture
+			b.picture = imageMarker("avatar-info", src, cols, prows) + b.picture
 		}
 	} else if pixels {
 		// The one mark may stand for another avatar by now.
-		imageMarker("avatar-info", circleAvatar(src), b.cols, b.prows)
+		imageMarker("avatar-info", src, b.cols, b.prows)
 	}
 	return b.picture
 }

@@ -312,6 +312,10 @@ func TestSixelChatInfoAvatar(t *testing.T) {
 	if b := img.Src.Bounds(); b.Dx() <= avatarStoredSize {
 		t.Errorf("drawn from a %v picture, not the file at full size", b)
 	}
+	// Square, unlike the chat list's.
+	if alpha(img.Src.At(img.Src.Bounds().Min.X, img.Src.Bounds().Min.Y)) == 0 {
+		t.Error("info screen's avatar cut to a circle")
+	}
 	g := d.m.Frame()
 	if !allHalfBlocks(g, draw.Rect{X: img.X, Y: img.Y, W: img.Cols, H: img.Rows}) {
 		t.Errorf("picture at %+v isn't over the avatar's cells", img)
@@ -332,6 +336,9 @@ func TestSixelAvatarMenu(t *testing.T) {
 	}
 	if b := img.Src.Bounds(); b.Dx() <= avatarStoredSize {
 		t.Errorf("drawn from a %v picture, not the file at full size", b)
+	}
+	if alpha(img.Src.At(img.Src.Bounds().Min.X, img.Src.Bounds().Min.Y)) == 0 {
+		t.Error("avatar menu's avatar cut to a circle")
 	}
 }
 

@@ -308,7 +308,7 @@ type DisplayOptions struct {
 	// TransferProgressHidden are the parts of a transfer's progress line
 	// left out.
 	TransferProgressHidden []TransferPart
-	// RoundAvatarsDisabled draws avatars in pixels square.
+	// RoundAvatarsDisabled draws the chat list's avatars square.
 	RoundAvatarsDisabled bool
 	// SixelPreviews draws media and link previews in pixels too, for a
 	// terminal that shows sixel graphics. SixelCellWidth and

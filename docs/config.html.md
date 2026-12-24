@@ -245,7 +245,7 @@ Draws previews and avatars with characters even in a terminal that shows sixel g
 
 boolean · default `false`
 
-Draws avatars square. They're round only when drawn in sixel.
+Draws the chat list's avatars square. Round is for the list only, drawn in sixel: a chat's info screen and the avatar menu show the picture whole.
 
 ### `preview_names_shown`
 

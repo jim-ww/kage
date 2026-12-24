@@ -17,9 +17,10 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// Avatars drawn in pixels are round unless turned off: the picture's
+// The chat list's avatars are round unless turned off: the picture's
 // middle square, its corners transparent, which shows the terminal's
-// background behind them (cells under a picture are blank).
+// background behind them (cells under a picture are blank). The info
+// screen and the avatar menu show the picture whole.
 
 // roundAvatars is the config's setting; see
 // DisplayOptions.RoundAvatarsDisabled.

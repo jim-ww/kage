@@ -62,7 +62,7 @@ func (h *ownAvatarHeader) View() string {
 	if g == h.gen && h.rendered != "" && src == h.src {
 		if pixels && h.cols > 0 {
 			// The one mark may stand for another avatar by now.
-			imageMarker("avatar-menu", circleAvatar(src), h.cols, h.rows)
+			imageMarker("avatar-menu", src, h.cols, h.rows)
 		}
 		return h.rendered
 	}
@@ -76,7 +76,7 @@ func (h *ownAvatarHeader) View() string {
 		h.gen, h.src, h.cols, h.rows = g, src, cols, rows
 		h.rendered = renderImageBlocks(img, cols, rows)
 		if pixels && h.rendered != "" {
-			h.rendered = imageMarker("avatar-menu", circleAvatar(src), cols, rows) + h.rendered
+			h.rendered = imageMarker("avatar-menu", src, cols, rows) + h.rendered
 		}
 		return h.rendered
 	}
