@@ -131,7 +131,7 @@ type ChatsConfig struct {
 
 // MediaConfig is pictures, videos and other attachments.
 type MediaConfig struct {
-	// AvatarsDisabled hides the avatar panel and stops fetching avatars.
+	// AvatarsDisabled shows no avatars and stops fetching them.
 	AvatarsDisabled bool `toml:"avatars_disabled,omitempty"`
 	// AvatarsAnimated plays animated (GIF) avatars instead of showing
 	// their first frame.
@@ -143,8 +143,9 @@ type MediaConfig struct {
 	// characters, that's also its resolution (two pixels per row); a
 	// terminal showing sixel graphics draws it at full resolution.
 	MediaPreviewHeight int `toml:"preview_height,omitempty"`
-	// MediaPreviewsSixelDisabled draws previews and the avatar panel with
-	// characters even in a terminal that shows sixel graphics.
+	// MediaPreviewsSixelDisabled draws previews and avatars with characters
+	// even in a terminal that shows sixel graphics; the chat list's rows
+	// then have no avatars.
 	MediaPreviewsSixelDisabled bool `toml:"previews_sixel_disabled,omitempty"`
 	// ListAvatarsDisabled leaves avatars out of the chat list's rows. They
 	// are shown only in a terminal that shows sixel graphics: at the size

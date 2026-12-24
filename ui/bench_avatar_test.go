@@ -24,89 +24,15 @@ func gradientImage(size int) image.Image {
 	return img
 }
 
-// BenchmarkAvatarPictureCold is the cost a window-resize drag pays: every
-// size message renders the picture at a size never seen before, so the
-// cache can't help. Keep an eye on this one — it's multiplied by however
-// many size messages a drag produces.
-func BenchmarkAvatarPictureCold(b *testing.B) {
-	ClearAvatarImages()
-	b.Cleanup(ClearAvatarImages)
-	SetAvatarImage("alice@localhost", gradientImage(256))
-
+// BenchmarkImageBlocks is a picture's half-blocks at a size never seen
+// before, what a window-resize drag pays for each picture on screen per
+// size message.
+func BenchmarkImageBlocks(b *testing.B) {
+	img := gradientImage(256)
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		// Alternating sizes so every iteration misses the one-entry cache.
 		cols := 38 - 2*(i%2)
-		renderAvatarPicture("alice@localhost", cols, cols/2)
-	}
-}
-
-// BenchmarkAvatarPictureWarm is what every other frame pays — a keystroke,
-// a mouse motion, an incoming message — with nothing about the avatar
-// changed.
-func BenchmarkAvatarPictureWarm(b *testing.B) {
-	ClearAvatarImages()
-	b.Cleanup(ClearAvatarImages)
-	SetAvatarImage("alice@localhost", gradientImage(256))
-	renderAvatarPicture("alice@localhost", 38, 19)
-
-	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		renderAvatarPicture("alice@localhost", 38, 19)
-	}
-}
-
-func benchModel(b *testing.B, withAvatars bool) Model {
-	ClearAvatarImages()
-	if withAvatars {
-		SetAvatarImage("c@localhost", gradientImage(256))
-	}
-	m := newTestModel(nil)
-	items := make([]Chat, 0, 30)
-	for i := 0; i < 30; i++ {
-		items = append(items, Chat{Name: "contact", Address: "c@localhost", Presence: PresenceOnline, LastMessage: "hello there"})
-	}
-	m.accounts = []Account{{Name: "me", Chats: items}}
-	m.chats.SetItems(chatItems(items))
-	m.width, m.height, m.termHeight = 160, 40, 40
-	m.updateSizes()
-	return m
-}
-
-// BenchmarkAvatarPanel is the panel's own cost per frame once its cache is
-// warm — most frames.
-func BenchmarkAvatarPanel(b *testing.B) {
-	m := benchModel(b, true)
-	w := m.sidebarContentWidth()
-	free := trailingBlankRows(m.chats.View())
-	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		m.renderAvatarPanel(w, free)
-	}
-}
-
-// BenchmarkViewWithAvatarPanel and BenchmarkViewWithoutAvatarPanel bracket
-// what the panel costs a whole frame. The gap between them is what a window
-// resize pays per size message, since a resize invalidates every render
-// cache in the sidebar. Benchmarked against a gradient avatar, the worst
-// case for the renderer's run-length SGR elision.
-func BenchmarkViewWithAvatarPanel(b *testing.B) {
-	m := benchModel(b, true)
-	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		m.Frame()
-	}
-}
-
-func BenchmarkViewWithoutAvatarPanel(b *testing.B) {
-	m := benchModel(b, false)
-	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		m.Frame()
+		renderImageBlocks(img, cols, cols/2)
 	}
 }

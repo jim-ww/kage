@@ -132,7 +132,7 @@ password_cmd = "pass show xmpp/user"
 # Pictures, videos and other attachments.
 # [media]
 
-# Hides the avatar panel and stops fetching avatars.
+# Shows no avatars and stops fetching them.
 # avatars_disabled = false
 
 # Plays animated (GIF) avatars instead of showing their first frame.
@@ -147,8 +147,8 @@ password_cmd = "pass show xmpp/user"
 # it at full resolution.
 # preview_height = 10
 
-# Draws previews and the avatar panel with characters even in a terminal
-# that shows sixel graphics.
+# Draws previews and avatars with characters even in a terminal that shows
+# sixel graphics; the chat list's rows then have no avatars.
 # previews_sixel_disabled = false
 
 # Leaves avatars out of the chat list's rows. They are shown only in a

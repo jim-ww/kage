@@ -162,17 +162,8 @@ func writePNG(t *testing.T, path string, c color.RGBA) {
 // Callers lay the block out against the size they asked for, so the
 // rendered result has to be exactly that many rows of exactly that many
 // columns.
-func TestRenderAvatarPictureDimensions(t *testing.T) {
-	ClearAvatarImages()
-	t.Cleanup(ClearAvatarImages)
-
-	const jid = "alice@localhost"
-	SetAvatarImage(jid, solidImage(64, 64, color.RGBA{200, 40, 40, 255}, 32))
-
-	block, ok := renderAvatarPicture(jid, 8, 4)
-	if !ok {
-		t.Fatal("renderAvatarPicture reported no picture for a contact with one")
-	}
+func TestRenderImageBlocksDimensions(t *testing.T) {
+	block := renderImageBlocks(solidImage(64, 64, color.RGBA{200, 40, 40, 255}, 32), 8, 4)
 	lines := strings.Split(block, "\n")
 	if len(lines) != 4 {
 		t.Fatalf("got %d rows, want 4", len(lines))
@@ -186,17 +177,8 @@ func TestRenderAvatarPictureDimensions(t *testing.T) {
 
 // The left half of the fixture is grey and the right half red; the rendered
 // block must preserve that split rather than smearing one color across.
-func TestRenderAvatarPictureCarriesTheImage(t *testing.T) {
-	ClearAvatarImages()
-	t.Cleanup(ClearAvatarImages)
-
-	const jid = "alice@localhost"
-	SetAvatarImage(jid, solidImage(64, 64, color.RGBA{220, 30, 30, 255}, 32))
-
-	block, ok := renderAvatarPicture(jid, 4, 1)
-	if !ok {
-		t.Fatal("renderAvatarPicture reported no picture")
-	}
+func TestRenderImageBlocksCarriesTheImage(t *testing.T) {
+	block := renderImageBlocks(solidImage(64, 64, color.RGBA{220, 30, 30, 255}, 32), 4, 1)
 	if !strings.Contains(block, "128;128;128") {
 		t.Errorf("block %q lost the grey half of the image", block)
 	}
@@ -205,28 +187,22 @@ func TestRenderAvatarPictureCarriesTheImage(t *testing.T) {
 	}
 }
 
-func TestRenderAvatarPictureWithoutImage(t *testing.T) {
+func TestAvatarPictureWithoutImage(t *testing.T) {
 	ClearAvatarImages()
 	t.Cleanup(ClearAvatarImages)
 
-	if _, ok := renderAvatarPicture("nobody@localhost", 8, 4); ok {
-		t.Error("renderAvatarPicture reported a picture for a contact with none")
-	}
 	if hasAvatarPicture("nobody@localhost") {
 		t.Error("hasAvatarPicture = true for a contact with no image")
 	}
 }
 
-func TestRenderAvatarPictureZeroSize(t *testing.T) {
-	ClearAvatarImages()
-	t.Cleanup(ClearAvatarImages)
-
-	SetAvatarImage("alice@localhost", solidImage(8, 8, color.RGBA{200, 40, 40, 255}, 0))
-	if _, ok := renderAvatarPicture("alice@localhost", 0, 3); ok {
-		t.Error("renderAvatarPicture accepted zero columns")
+func TestRenderImageBlocksZeroSize(t *testing.T) {
+	img := solidImage(8, 8, color.RGBA{200, 40, 40, 255}, 0)
+	if got := renderImageBlocks(img, 0, 3); got != "" {
+		t.Error("renderImageBlocks drew zero columns")
 	}
-	if _, ok := renderAvatarPicture("alice@localhost", 6, 0); ok {
-		t.Error("renderAvatarPicture accepted zero rows")
+	if got := renderImageBlocks(img, 6, 0); got != "" {
+		t.Error("renderImageBlocks drew zero rows")
 	}
 }
 
@@ -255,9 +231,6 @@ func TestContactWithoutAvatarHasNoPicture(t *testing.T) {
 	if hasAvatarPicture("stranger@example.com") {
 		t.Error("a contact with no avatar of their own was given a picture")
 	}
-	if _, ok := renderAvatarPicture("stranger@example.com", 6, 3); ok {
-		t.Error("renderAvatarPicture served a picture to a contact without one")
-	}
 }
 
 // "default.png" used to be a magic name for a shared fallback; it is now
@@ -282,68 +255,5 @@ func TestLoadAvatarDirHasNoMagicNames(t *testing.T) {
 	}
 	if !hasAvatarPicture("default") {
 		t.Error("default.png was not loaded as its own contact")
-	}
-}
-
-// The render cache is keyed by size as well as contact, or a resize would
-// keep handing back the previous size's block.
-func TestAvatarPictureCacheKeyedBySize(t *testing.T) {
-	ClearAvatarImages()
-	t.Cleanup(ClearAvatarImages)
-	SetAvatarImage("alice@localhost", solidImage(64, 64, color.RGBA{200, 40, 40, 255}, 0))
-
-	small, ok := renderAvatarPicture("alice@localhost", 4, 2)
-	if !ok {
-		t.Fatal("no picture at 4x2")
-	}
-	large, ok := renderAvatarPicture("alice@localhost", 10, 5)
-	if !ok {
-		t.Fatal("no picture at 10x5")
-	}
-	if got := len(strings.Split(small, "\n")); got != 2 {
-		t.Errorf("4x2 render has %d rows, want 2", got)
-	}
-	if got := len(strings.Split(large, "\n")); got != 5 {
-		t.Errorf("10x5 render has %d rows, want 5", got)
-	}
-	if again, _ := renderAvatarPicture("alice@localhost", 4, 2); again != small {
-		t.Error("re-rendering the original size did not reproduce it")
-	}
-}
-
-// Nor may it survive the avatar itself changing.
-func TestAvatarPictureCacheInvalidatedOnNewImage(t *testing.T) {
-	ClearAvatarImages()
-	t.Cleanup(ClearAvatarImages)
-
-	const jid = "alice@localhost"
-	SetAvatarImage(jid, solidImage(64, 64, color.RGBA{220, 30, 30, 255}, 0))
-	before, _ := renderAvatarPicture(jid, 6, 3)
-
-	SetAvatarImage(jid, solidImage(64, 64, color.RGBA{30, 220, 60, 255}, 0))
-	after, _ := renderAvatarPicture(jid, 6, 3)
-
-	if before == after {
-		t.Error("render cache returned the old picture after the avatar changed")
-	}
-	if !strings.Contains(after, "30;220;60") {
-		t.Errorf("block %q is not the new avatar", after)
-	}
-}
-
-// One contact's cached block must not be served to another.
-func TestAvatarPictureCacheKeyedByContact(t *testing.T) {
-	ClearAvatarImages()
-	t.Cleanup(ClearAvatarImages)
-	SetAvatarImage("alice@localhost", solidImage(64, 64, color.RGBA{220, 30, 30, 255}, 0))
-	SetAvatarImage("bob@localhost", solidImage(64, 64, color.RGBA{40, 120, 200, 255}, 0))
-
-	alice, _ := renderAvatarPicture("alice@localhost", 6, 3)
-	bob, _ := renderAvatarPicture("bob@localhost", 6, 3)
-	if alice == bob {
-		t.Error("two contacts with different avatars rendered identically")
-	}
-	if !strings.Contains(bob, "40;120;200") {
-		t.Errorf("block %q is not bob's avatar", bob)
 	}
 }

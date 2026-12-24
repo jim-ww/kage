@@ -156,15 +156,10 @@ func advanceAvatars(addresses []string, now time.Time) (time.Duration, bool) {
 // avatarFrameMsg is the tick showing animated avatars' next frames.
 type avatarFrameMsg struct{}
 
-// shownAvatars are whose avatars are on screen: the sidebar panel's, the
-// open info screen's and the avatar menu's.
+// shownAvatars are whose avatars are on screen and play: the open info
+// screen's and the avatar menu's. The chat list's rows show a first frame.
 func (m Model) shownAvatars() []string {
 	var shown []string
-	if avatarsEnabled() && m.sidebarWidth() > 0 && !m.narrow() {
-		if chat, ok := m.avatarPanelChat(); ok {
-			shown = append(shown, chat.Address)
-		}
-	}
 	if md := m.modals.Find(chatInfoModalID); md != nil {
 		if b, ok := md.Body.(*chatInfoBody); ok {
 			shown = append(shown, b.address)

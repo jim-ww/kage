@@ -215,56 +215,41 @@ func startSixelAvatar(t *testing.T, on bool) *driver {
 	return d
 }
 
-func TestSixelAvatarPanel(t *testing.T) {
-	d := startSixelAvatar(t, true)
-	img, ok := imageKeyed(frameImagesOf(d), "avatar-panel")
-	if !ok {
-		t.Fatalf("no avatar panel picture: %+v", frameImagesOf(d))
-	}
-	if img.X+img.Cols > d.m.sidebarWidth() {
-		t.Errorf("avatar picture at %+v, outside the sidebar (%d wide)", img, d.m.sidebarWidth())
-	}
-	// Decoded again from its file, not the kept 64 pixels.
-	if b := img.Src.Bounds(); b.Dx() <= avatarStoredSize {
-		t.Errorf("drawn from a %v picture, not the file at full size", b)
-	}
-}
-
-func TestSixelAvatarPanelOff(t *testing.T) {
+func TestSixelAvatarsOff(t *testing.T) {
 	d := startSixelAvatar(t, false)
 	if imgs := frameImagesOf(d); len(imgs) != 0 {
 		t.Errorf("sixel off drew %d pictures", len(imgs))
 	}
 }
 
-// TestSixelAvatarPanelOtherContact: the panel showing someone else draws
-// another picture, under another key.
-func TestSixelAvatarPanelOtherContact(t *testing.T) {
+// TestSixelRowAvatarChanged: a new avatar is another picture in its row,
+// under another key.
+func TestSixelRowAvatarChanged(t *testing.T) {
 	d := startSixelAvatar(t, true)
-	first, ok := imageKeyed(frameImagesOf(d), "avatar-panel")
+	first, ok := imageKeyed(frameImagesOf(d), "avatar-row:bob")
 	if !ok {
 		t.Fatal("no avatar picture")
 	}
 	SetAvatarImage("bob@example.test", goldenImage(64, 32))
 	d.key("ctrl+l")
 	d.settleRender()
-	after, ok := imageKeyed(frameImagesOf(d), "avatar-panel")
+	after, ok := imageKeyed(frameImagesOf(d), "avatar-row:bob")
 	if !ok || after.Key == first.Key || after.Src == first.Src {
 		t.Errorf("new avatar drawn as %+v, was %+v", after, first)
 	}
 }
 
-// TestSixelAvatarPanelAnimated: a playing animated avatar stays
-// half-blocks.
-func TestSixelAvatarPanelAnimated(t *testing.T) {
+// TestSixelAvatarAnimated: a playing animated avatar stays half-blocks on
+// the info screen; its chat row has the first frame, still.
+func TestSixelAvatarAnimated(t *testing.T) {
 	d := startSixelAvatar(t, true)
 	setAvatarFrames("bob@example.test", []image.Image{goldenImage(64, 64), goldenImage(32, 32)}, []time.Duration{time.Second, time.Second})
 	setAvatarsAnimated(true)
+	d.do(func(m *Model) Cmd { return m.actionChatInfo() })
 	d.key("ctrl+l")
-	if img, ok := imageKeyed(frameImagesOf(d), "avatar-panel"); ok {
+	if img, ok := imageKeyed(frameImagesOf(d), "avatar-info"); ok {
 		t.Errorf("animated avatar drawn in pixels: %+v", img)
 	}
-	// Its chat row has the first frame, still.
 	if img, ok := imageKeyed(frameImagesOf(d), "avatar-row:bob"); !ok || img.Src.Bounds().Dx() != 64 {
 		t.Errorf("row avatar of an animated avatar: %+v", img)
 	}

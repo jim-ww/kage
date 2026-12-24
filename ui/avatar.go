@@ -20,8 +20,8 @@ import (
 // avatarColor is a configured contact tint, plain RGB so it compares.
 type avatarColor struct{ R, G, B uint8 }
 
-// avatarsOn gates the sidebar's avatar panel. Package-level like the store
-// it guards; on by default.
+// avatarsOn gates every avatar drawn. Package-level like the store it
+// guards; on by default.
 var avatarsOn atomic.Bool
 
 func init() { avatarsOn.Store(true) }
@@ -38,23 +38,13 @@ func avatarsEnabled() bool { return avatarsOn.Load() }
 var (
 	avatarMu       sync.RWMutex
 	avatarPictures = map[string]image.Image{}
-	// avatarFiles is the file each avatar was loaded from, which the
-	// avatar panel decodes again at full size to draw it in pixels.
+	// avatarFiles is the file each avatar was loaded from, decoded again
+	// at full size to draw it in pixels (avatarPixelSource).
 	avatarFiles = map[string]string{}
-	// avatarGen is bumped whenever any of the above changes, so the render
-	// cache below can be invalidated without comparing images.
+	// avatarGen is bumped whenever any of the above changes, so render
+	// caches can be invalidated without comparing images.
 	avatarGen uint64
-	// avatarBlockCache memoizes the last rendered picture: one is drawn per
-	// frame.
-	avatarBlockCache avatarBlockKey
 )
-
-type avatarBlockKey struct {
-	address    string
-	cols, rows int
-	gen        uint64
-	rendered   string
-}
 
 // avatarStoredSize is the edge avatars are downscaled to when stored.
 const avatarStoredSize = 64
@@ -82,7 +72,6 @@ func ClearAvatarImages() {
 	avatarAnims = map[string]*avatarAnim{}
 	avatarFiles = map[string]string{}
 	avatarGen++
-	avatarBlockCache = avatarBlockKey{}
 }
 
 // avatarPicture returns the stored image for a contact, if any.
@@ -206,39 +195,6 @@ func renderImageBlocks(img image.Image, cols, rows int) string {
 		sb.WriteString(ansiReset)
 	}
 	return sb.String()
-}
-
-// renderAvatarPicture renders a contact's avatar in cols x rows half-block
-// cells (U+2580, foreground the upper pixel, background the lower), plain
-// text that composes with other strings. False without an avatar.
-func renderAvatarPicture(address string, cols, rows int) (string, bool) {
-	if cols <= 0 || rows <= 0 {
-		return "", false
-	}
-	key := strings.ToLower(address)
-	avatarMu.RLock()
-	img, ok := avatarPictures[key]
-	c := avatarBlockCache
-	gen := avatarGen
-	avatarMu.RUnlock()
-	if !ok || img == nil {
-		return "", false
-	}
-	if c.rendered != "" && c.address == key && c.cols == cols && c.rows == rows && c.gen == gen {
-		return c.rendered, true
-	}
-
-	out := renderImageBlocks(img, cols, rows)
-	if out == "" {
-		return "", false
-	}
-
-	avatarMu.Lock()
-	if avatarGen == gen {
-		avatarBlockCache = avatarBlockKey{address: key, cols: cols, rows: rows, gen: gen, rendered: out}
-	}
-	avatarMu.Unlock()
-	return out, true
 }
 
 const ansiReset = "\x1b[m"
@@ -416,25 +372,6 @@ func (c avatarColor) hex() string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G
 // fixture avatars doesn't need its own import of image/png alongside this
 // file's decoder registration.
 var encodePNG = png.Encode
-
-// anyAvatarKnown reports whether any avatar is loaded, for the panel to take
-// space - per contact would resize the list on every move.
-func anyAvatarKnown() bool {
-	if !avatarsEnabled() {
-		return false
-	}
-	avatarMu.RLock()
-	defer avatarMu.RUnlock()
-	return len(avatarPictures) > 0
-}
-
-// mustRenderAvatarPicture is renderAvatarPicture for callers that have
-// already checked the contact has one (hasAvatarPicture). An empty result
-// would be a caller bug, not a contact without an avatar.
-func mustRenderAvatarPicture(address string, cols, rows int) string {
-	block, _ := renderAvatarPicture(address, cols, rows)
-	return block
-}
 
 // avatarGeneration is bumped every time any stored avatar changes; render
 // caches key on it so they never have to compare images.

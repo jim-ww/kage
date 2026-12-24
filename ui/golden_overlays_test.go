@@ -304,7 +304,6 @@ var overlayScenarios = []goldenScenario{
 			linkPreviewed("https://plain.example.org/", "", "", "", nil)
 		}
 	})},
-	{name: "avatar/panel", world: with(defaultWorld, withAvatar)},
 	{name: "avatar/chat-header", world: with(chatWorld, withAvatar)},
 	{name: "avatar/chat-info", world: with(defaultWorld, withAvatar), steps: func(d *driver) { d.keys("m i") }},
 	{name: "avatar/preview", world: defaultWorld, steps: func(d *driver) {

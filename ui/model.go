@@ -271,8 +271,8 @@ type DisplayOptions struct {
 	// saved sort (see filepicker.ParseSortField).
 	FilePickerSortField     string
 	FilePickerSortAscending bool
-	// AvatarsDisabled hides the sidebar's avatar panel; negative so the zero
-	// value is the default.
+	// AvatarsDisabled draws no avatars; negative so the zero value is the
+	// default.
 	AvatarsDisabled bool
 	// AvatarsAnimated plays animated avatars; off by default.
 	AvatarsAnimated bool

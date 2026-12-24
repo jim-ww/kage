@@ -354,8 +354,7 @@ func (b *chatInfoBody) avatarSize(rows int) (cols, prows int) {
 	return 2 * rows, rows
 }
 
-// avatar renders the picture once per size and avatar change: the shared
-// render cache holds one picture, the sidebar panel's.
+// avatar renders the picture once per size and avatar change.
 func (b *chatInfoBody) avatar() string {
 	rows := b.avatarRows()
 	if rows == 0 {

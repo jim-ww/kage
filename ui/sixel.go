@@ -112,7 +112,7 @@ func imageMarker(key string, src image.Image, cols, rows int) string {
 		base := key + "#" + strconv.Itoa(cols) + "x" + strconv.Itoa(rows)
 		imageMarks = append(imageMarks, imageMark{src: src, key: base, base: base, cols: cols, rows: rows})
 	} else if mk := &imageMarks[id]; mk.src != src {
-		// Another picture in the same place (the avatar panel showing
+		// Another picture in the same place (the info screen showing
 		// someone else), or decoded again.
 		mk.src = src
 		mk.ver++
@@ -123,7 +123,8 @@ func imageMarker(key string, src image.Image, cols, rows int) string {
 
 // Avatars in pixels: the picture decoded again from the
 // avatar's file at full size (avatars are kept at avatarStoredSize, a
-// blur at the panel's size in pixels), through the media preview queue.
+// blur at the info screen's size in pixels), through the media preview
+// queue. The chat list's rows draw the kept copy: plenty at their size.
 // Until it's decoded, the kept copy is drawn. An avatar that's playing
 // stays half-blocks: every frame would be a new picture to encode.
 
@@ -131,14 +132,14 @@ func imageMarker(key string, src image.Image, cols, rows int) string {
 // queue: decoded as an image whatever its name.
 const avatarThumbPrefix = "avatar\x00"
 
-// avatarThumbsKept bounds the avatars kept decoded at full size: the
-// panel shows one, and moving through the list comes back to a few.
+// avatarThumbsKept bounds the avatars kept decoded at full size: the info
+// screen and the avatar menu show one each, and a few are looked at again.
 const avatarThumbsKept = 4
 
 var avatarThumbOrder []string
 
 // avatarPixelSource is the picture of address's avatar to draw in pixels
-// (the panel, the chat's info screen, the avatar menu); false when it's
+// (the chat's info screen, the avatar menu); false when it's
 // drawn in half-blocks only.
 func avatarPixelSource(address string) (image.Image, bool) {
 	if !sixelOn.Load() {

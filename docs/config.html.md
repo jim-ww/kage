@@ -215,7 +215,7 @@ Pictures, videos and other attachments.
 
 boolean · default `false`
 
-Hides the avatar panel and stops fetching avatars.
+Shows no avatars and stops fetching them.
 
 ### `avatars_animated`
 
@@ -239,7 +239,7 @@ Caps a preview's height in rows. Drawn with characters, that's also its resoluti
 
 boolean · default `false`
 
-Draws previews and the avatar panel with characters even in a terminal that shows sixel graphics.
+Draws previews and avatars with characters even in a terminal that shows sixel graphics; the chat list's rows then have no avatars.
 
 ### `list_avatars_disabled`
 

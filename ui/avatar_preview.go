@@ -36,8 +36,8 @@ import (
 const avatarPreviewMaxEdge = 192
 
 // avatarPreviewMinCols is the narrowest preview worth drawing; below it a
-// picture stops resolving (same reasoning as avatarPanelMinCols) and the
-// popup shows the file's details alone.
+// picture stops resolving into a face, and the popup shows the file's
+// details alone.
 const avatarPreviewMinCols = 12
 
 // avatarPreviewTextWidth caps the popup's text lines. The picture is what
@@ -245,8 +245,8 @@ func (m *Model) applyAvatarPreviewLoaded(msg avatarPreviewLoadedMsg) {
 // popup. Zero when there's no room, in which case the popup shows the
 // file's details without a picture.
 //
-// Letterboxed rather than stretched to a square, unlike the sidebar's
-// avatar panel — a preview exists to show what the file is, and a banner
+// Letterboxed rather than cut to a square, unlike avatars drawn elsewhere
+// — a preview exists to show what the file is, and a banner
 // squashed into a square is a picture of something that isn't in the file.
 // A cell carries two pixels vertically, so a square image is half as many
 // rows as columns and a wide one fewer still.
