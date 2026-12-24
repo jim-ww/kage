@@ -133,6 +133,11 @@ type accountSession struct {
 	ackPending []pendingAck
 	ackTimer   *time.Timer
 
+	// resendMu orders confirmPendingAcks giving up on a batch against the
+	// stream that replaced its own counting the batch's messages sent
+	// again, so they don't end up marked failed after being resent.
+	resendMu sync.Mutex
+
 	// archiveSyncing keeps to one backfill at a time, see triggerArchiveSync.
 	archiveSyncing atomic.Bool
 }
@@ -206,8 +211,10 @@ func (s *accountSession) confirmPendingAcks(ctx context.Context, srv *ipc.Server
 		// its own.
 		slog.Warn("confirming server ack failed; marking batch failed and forcing reconnect", "jid", s.account.JID, "batch", len(pending), "err", err)
 		client.Kill()
+		s.resendMu.Lock()
+		defer s.resendMu.Unlock()
 		// A stream that already replaced it resent them (see
-		// resendUnacked).
+		// resendUnacked, trackResent).
 		if s.client.Load() != client {
 			return
 		}
@@ -268,6 +275,8 @@ type unackedResender interface {
 // the messages of ours that stream's server never acknowledged (XEP-0198
 // §4). Those to a room, which isn't rejoined yet, are marked failed.
 func (s *accountSession) resendUnacked(ctx context.Context, a *adapter, client unackedResender) {
+	s.resendMu.Lock()
+	defer s.resendMu.Unlock()
 	for _, m := range client.Unacked() {
 		if m.Type == "groupchat" {
 			s.markSendFailed(ctx, a.srv, s.accountIdx, bareJID(m.To), m.ID)
@@ -294,6 +303,29 @@ func (s *accountSession) resendUnacked(ctx context.Context, a *adapter, client u
 			continue
 		}
 		slog.Debug("resent an unacknowledged message", "jid", s.account.JID, "to", to, "id", m.ID)
+		s.trackForServerAck(a, s.accountIdx, to, m.ID)
+	}
+}
+
+// trackResent has the messages of ours that resuming the broken stream
+// sent again (XEP-0198 §5) confirmed like any other send: a failed ack
+// ping may have marked them failed while the stream was down.
+func (s *accountSession) trackResent(ctx context.Context, a *adapter, resent []xmpp.UnackedMessage) {
+	s.resendMu.Lock()
+	defer s.resendMu.Unlock()
+	for _, m := range resent {
+		to := m.To
+		if m.Type == "groupchat" || !s.isRoomPrivate(m.To) {
+			to = bareJID(m.To)
+		}
+		n, err := s.db.MarkMessageResent(ctx, storage.MarkMessageResentParams{
+			AccountJid: s.account.JID,
+			IDAttr:     nullString(m.ID),
+			RosterJid:  nullString(to),
+		})
+		if err != nil || n == 0 {
+			continue
+		}
 		s.trackForServerAck(a, s.accountIdx, to, m.ID)
 	}
 }
@@ -1223,6 +1255,7 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession, pr
 				setupOmemo(ctx, s)
 				if client.Resumed() {
 					slog.Debug("account stream resumed", "jid", s.account.JID)
+					s.trackResent(ctx, a, client.Resent())
 					a.flushOutbox(ctx, s)
 					return true
 				}

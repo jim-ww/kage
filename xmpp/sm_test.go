@@ -170,8 +170,15 @@ func TestStreamMgmtUnacked(t *testing.T) {
 	}
 
 	c = &Client{sm: newStreamMgmt(nil, prev)}
+	if len(c.Resent()) != 0 {
+		t.Errorf("before resuming, Resent() = %+v", c.Resent())
+	}
 	if _, ok := c.sm.resume(1); !ok || len(c.Unacked()) != 0 {
 		t.Errorf("after resuming, Unacked() = %+v", c.Unacked())
+	}
+	// Resuming sent them again: the messages among them, not the IQ.
+	if got := unackedSansRaw(c.Resent()); !reflect.DeepEqual(got, want) {
+		t.Errorf("after resuming, Resent() = %+v, want %+v", got, want)
 	}
 }
 

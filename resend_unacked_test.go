@@ -98,3 +98,60 @@ func TestResendUnacked(t *testing.T) {
 		t.Error("an acknowledged message was marked failed")
 	}
 }
+
+// TestTrackResent: our messages that resuming the broken stream sent again
+// are cleared of having failed (an ack ping given up on while the stream
+// was down) and await the server's ack again; one already acknowledged
+// isn't touched.
+func TestTrackResent(t *testing.T) {
+	ctx := context.Background()
+	_, q, err := storage.Open(filepath.Join(t.TempDir(), "resent.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const me = "alice@localhost"
+	for _, id := range []string{"lost", "acked"} {
+		if _, err := q.InsertMessage(ctx, storage.InsertMessageParams{
+			AccountJid: me, Sent: true, ToAttr: nullString("bob@localhost"), IDAttr: nullString(id),
+			StanzaType: "chat", RosterJid: nullString("bob@localhost"),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := q.MarkMessageServerAcked(ctx, storage.MarkMessageServerAckedParams{
+		AccountJid: me, IDAttr: nullString("acked"), RosterJid: nullString("bob@localhost"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.MarkMessageSendFailed(ctx, storage.MarkMessageSendFailedParams{
+		AccountJid: me, IDAttr: nullString("lost"), RosterJid: nullString("bob@localhost"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	s := &accountSession{account: config.Account{JID: me}, db: q}
+	a := &adapter{sessions: []*accountSession{s}}
+	s.trackResent(ctx, a, []xmpp.UnackedMessage{
+		{To: "bob@localhost/phone", ID: "lost", Type: "chat"},
+		{To: "bob@localhost", ID: "acked", Type: "chat"},
+	})
+	s.ackMu.Lock()
+	if s.ackTimer != nil {
+		s.ackTimer.Stop()
+	}
+	pending := s.ackPending
+	s.ackMu.Unlock()
+
+	if want := []pendingAck{{to: "bob@localhost", id: "lost"}}; !slices.Equal(pending, want) {
+		t.Errorf("awaiting ack %+v, want %+v", pending, want)
+	}
+	rows, err := q.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{AccountJid: me, RosterJid: nullString("bob@localhost")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.Sendfailed {
+			t.Errorf("%s still marked failed", r.Idattr.String)
+		}
+	}
+}

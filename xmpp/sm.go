@@ -57,6 +57,10 @@ type streamMgmt struct {
 	lost      [][]byte
 	lostAcked uint32
 
+	// resent is what resuming the previous stream sent again on this one
+	// (see Client.Resent).
+	resent [][]byte
+
 	// requestAck asks the server to acknowledge what we sent; called after
 	// we send a message, outside the write that sent it.
 	requestAck func()
@@ -347,7 +351,7 @@ func (sm *streamMgmt) resume(h uint32) ([][]byte, bool) {
 		return nil, false
 	}
 	resend := sm.unacked[n:]
-	sm.acked, sm.unacked, sm.resumed, sm.lost = h, nil, true, nil
+	sm.acked, sm.unacked, sm.resumed, sm.lost, sm.resent = h, nil, true, nil, resend
 	return resend, true
 }
 
@@ -378,8 +382,26 @@ func (c *Client) Unacked() []UnackedMessage {
 	c.sm.mu.Lock()
 	lost := c.sm.lost
 	c.sm.mu.Unlock()
+	return messagesIn(lost)
+}
+
+// Resent is the messages prev's stream sent that its server hadn't
+// acknowledged, sent again on this one when it resumed prev's: whatever
+// gave up on them while the stream was down can count on them again.
+func (c *Client) Resent() []UnackedMessage {
+	if c.sm == nil {
+		return nil
+	}
+	c.sm.mu.Lock()
+	resent := c.sm.resent
+	c.sm.mu.Unlock()
+	return messagesIn(resent)
+}
+
+// messagesIn is the messages among raw stanzas.
+func messagesIn(raws [][]byte) []UnackedMessage {
 	var out []UnackedMessage
-	for _, raw := range lost {
+	for _, raw := range raws {
 		start, ok := rawStart(raw)
 		if !ok || start.Name.Local != "message" {
 			continue
