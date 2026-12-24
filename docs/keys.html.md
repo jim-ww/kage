@@ -77,7 +77,7 @@ Keys are written as kage sees them: `a`, `ctrl+a`, `alt+a`, `enter`, `esc`, `tab
 | Keys | Does | Name |
 | --- | --- | --- |
 | `ctrl+f` | attach a file | `attach_file` |
-| `ctrl+p` | attach the image on the clipboard | `paste_image` |
+| `ctrl+v` | paste the clipboard: a picture is attached, text typed in | `paste` |
 | `backspace` | drop the selected attachment from the message being written | `remove_attachment` |
 
 ## File picker

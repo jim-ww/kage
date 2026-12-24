@@ -140,13 +140,13 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 			return m, m.openFilePicker(pickAttach), true
 		}
 
-	case matchesKey(msg, m.keys.PasteImage):
+	case matchesKey(msg, m.keys.Paste):
 		if m.selectedView == viewChat {
 			if m.currentChatIndex() < 0 {
 				cmds = append(cmds, m.showNotification("no chat selected"))
 				return m, Batch(cmds...), true
 			}
-			return m, pasteClipboardImage, true
+			return m, pasteClipboard, true
 		}
 
 	// Tab cycles which staged attachment is highlighted (shown "[in

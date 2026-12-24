@@ -359,6 +359,11 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 		}
 	case viewChat:
 		if pasteMsg, ok := msg.(event.Paste); ok {
+			// The terminal's paste key with no text on the clipboard:
+			// there may be an image.
+			if pasteMsg.Content == "" && m.currentChatIndex() >= 0 {
+				return m, pasteClipboardImage
+			}
 			// A long paste (log dump, code, config) or a binary one (e.g.
 			// an image copied in a browser landing here as raw bytes) is
 			// unreadable and unwieldy inline — stage it as an attachment

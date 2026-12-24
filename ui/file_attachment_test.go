@@ -2,7 +2,6 @@ package ui
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -1285,7 +1284,25 @@ func TestBinaryPastedContentIsStagedAsAttachment(t *testing.T) {
 	}
 }
 
-func TestPasteImageKeybindStartsClipboardRead(t *testing.T) {
+// stubClipboard has the paste key read image (if non-nil) and text for the
+// rest of the test.
+func stubClipboard(t *testing.T, image []byte, text string) {
+	t.Helper()
+	oldImage, oldText := readClipboardImageFn, readClipboardText
+	t.Cleanup(func() { readClipboardImageFn, readClipboardText = oldImage, oldText })
+	readClipboardImageFn = func() ([]byte, error) {
+		if image == nil {
+			return nil, errNoImage
+		}
+		return image, nil
+	}
+	readClipboardText = func() (string, error) { return text, nil }
+}
+
+// pasteKey presses ctrl+v in an open chat and feeds back what the
+// clipboard read brought.
+func pasteKey(t *testing.T) Model {
+	t.Helper()
 	m := newTestModel(nil)
 	m.selectedView = viewChat
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
@@ -1293,13 +1310,87 @@ func TestPasteImageKeybindStartsClipboardRead(t *testing.T) {
 	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
-
-	_, cmd, handled := m.updateKeyMsg(evKey("ctrl+p"))
-	if !handled {
-		t.Fatal("ctrl+g was not handled")
+	_, cmd, handled := m.updateKeyMsg(evKey("ctrl+v"))
+	if !handled || cmd == nil {
+		t.Fatal("ctrl+v didn't start a clipboard read")
 	}
-	if cmd == nil {
-		t.Fatal("ctrl+g did not start a clipboard read command")
+	next, _ := m.Update(cmd())
+	return next.(Model)
+}
+
+func TestPasteKeyStagesClipboardImage(t *testing.T) {
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+	stubClipboard(t, png, "https://example.test/cat.png")
+	m := pasteKey(t)
+	if m.input.Value() != "" {
+		t.Fatalf("input = %q, want empty: the image wins over its URL", m.input.Value())
+	}
+	if len(m.pendingAttachments) != 1 {
+		t.Fatalf("got %d pending attachments, want 1", len(m.pendingAttachments))
+	}
+	path := m.pendingAttachments[0].path
+	t.Cleanup(func() { os.Remove(path) })
+	if filepath.Ext(path) != ".png" {
+		t.Fatalf("staged %q, want a .png", path)
+	}
+}
+
+func TestPasteKeyTypesClipboardText(t *testing.T) {
+	stubClipboard(t, nil, "hello world")
+	m := pasteKey(t)
+	if m.input.Value() != "hello world" {
+		t.Fatalf("input = %q, want the clipboard's text", m.input.Value())
+	}
+	if len(m.pendingAttachments) != 0 {
+		t.Fatalf("got %d pending attachments, want none", len(m.pendingAttachments))
+	}
+}
+
+// TestPasteKeyStagesCopiedFile: a file copied in a file manager is its
+// path as text, staged like a dropped one.
+func TestPasteKeyStagesCopiedFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.txt")
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stubClipboard(t, nil, path)
+	m := pasteKey(t)
+	if len(m.pendingAttachments) != 1 || m.pendingAttachments[0].path != path {
+		t.Fatalf("pending attachments = %+v, want %s", m.pendingAttachments, path)
+	}
+}
+
+func TestPasteKeyEmptyClipboardNotifies(t *testing.T) {
+	stubClipboard(t, nil, "")
+	m := pasteKey(t)
+	if !strings.Contains(m.noticeText, "clipboard is empty") {
+		t.Fatalf("notice = %q, want it to say the clipboard is empty", m.noticeText)
+	}
+}
+
+// TestEmptyBracketedPasteStagesClipboardImage: the terminal's own paste key
+// with only an image on the clipboard pastes nothing; the image is read
+// from the clipboard instead.
+func TestEmptyBracketedPasteStagesClipboardImage(t *testing.T) {
+	stubClipboard(t, []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), "")
+	m := newTestModel(nil)
+	m.selectedView = viewChat
+	chat := Chat{Name: "Bob", Address: "bob@example.test"}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
+		_ = cmd()
+	}
+	next, cmd := m.Update(evPaste(""))
+	m = next.(Model)
+	msg := cmd()
+	res, ok := msg.(clipboardPasteResultMsg)
+	if !ok || res.err != nil {
+		t.Fatalf("empty paste brought %#v, want a clipboard image", msg)
+	}
+	t.Cleanup(func() { os.Remove(res.path) })
+	next, _ = m.Update(res)
+	if m = next.(Model); len(m.pendingAttachments) != 1 {
+		t.Fatalf("got %d pending attachments, want 1", len(m.pendingAttachments))
 	}
 }
 
@@ -1311,7 +1402,7 @@ func TestClipboardImageResultStagesAttachment(t *testing.T) {
 	}
 	m := newTestModel(nil)
 
-	next, _ := m.Update(clipboardImageResultMsg{path: path})
+	next, _ := m.Update(clipboardPasteResultMsg{path: path})
 	m = next.(Model)
 
 	if len(m.pendingAttachments) != 1 {
@@ -1325,7 +1416,7 @@ func TestClipboardImageResultStagesAttachment(t *testing.T) {
 func TestClipboardImageResultErrorShowsNotification(t *testing.T) {
 	m := newTestModel(nil)
 
-	next, _ := m.Update(clipboardImageResultMsg{err: fmt.Errorf("no image on clipboard")})
+	next, _ := m.Update(clipboardPasteResultMsg{err: errNoImage})
 	m = next.(Model)
 
 	if len(m.pendingAttachments) != 0 {

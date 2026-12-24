@@ -404,9 +404,9 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		m.clearTransfer(msg.ID)
 		return m, nil, true
 
-	case clipboardImageResultMsg:
+	case clipboardPasteResultMsg:
 		if msg.err != nil {
-			return m, m.showNotification("paste image: " + msg.err.Error()), true
+			return m, m.showNotification("paste: " + msg.err.Error()), true
 		}
 		m.stageAttachment(msg.path)
 		return m, nil, true

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"mime"
 	"net/http"
@@ -10,16 +11,25 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/atotto/clipboard"
+
+	"github.com/jim-ww/kage/ui/event"
+)
+
+// errNoImage is readClipboardImage's error for a clipboard without an image.
+var errNoImage = errors.New("no image on clipboard")
+
+// Swapped out by tests.
+var (
+	readClipboardImageFn = readClipboardImage
+	readClipboardText    = clipboard.ReadAll
 )
 
 // readClipboardImage fetches raw image bytes directly from the system
-// clipboard, bypassing the terminal entirely. Bracketed-paste (Ctrl+V) can't
-// carry binary clipboard content reliably: terminals run pasted bytes
-// through the same escape-sequence parser used for keystrokes, so an image
-// pasted that way gets mangled into garbage text and can stall the UI for
-// megabytes of data (see the PasteImage keybind in keybinds.go, wired in
-// update_keys.go). Going straight to wl-paste/xclip avoids the pty path
-// altogether.
+// clipboard, bypassing the terminal entirely: terminals only paste text, and
+// one that pastes binary runs it through the same escape-sequence parser
+// as keystrokes, mangling it.
 func readClipboardImage() ([]byte, error) {
 	switch {
 	case os.Getenv("WAYLAND_DISPLAY") != "":
@@ -41,7 +51,7 @@ func readClipboardImageWayland() ([]byte, error) {
 	}
 	mimeType, ok := firstImageMIMEType(string(types))
 	if !ok {
-		return nil, fmt.Errorf("no image on clipboard")
+		return nil, errNoImage
 	}
 	out, err := exec.Command("wl-paste", "-t", mimeType, "-n").Output()
 	if err != nil {
@@ -60,7 +70,7 @@ func readClipboardImageX11() ([]byte, error) {
 	}
 	mimeType, ok := firstImageMIMEType(string(targets))
 	if !ok {
-		return nil, fmt.Errorf("no image on clipboard")
+		return nil, errNoImage
 	}
 	out, err := exec.Command("xclip", "-selection", "clipboard", "-t", mimeType, "-o").Output()
 	if err != nil {
@@ -113,24 +123,47 @@ func writeClipboardImage(data []byte) (string, error) {
 	return path, nil
 }
 
-// pasteClipboardImage is the PasteImage keybind's Cmd: fetch the clipboard
-// image directly and report a path (or error) via clipboardImageResultMsg.
+// pasteClipboard is the compose box's paste key: the clipboard's image,
+// staged as an attachment, if it holds one, else its text, handed on as a
+// bracketed paste so it's handled the same (file paths staged, long or
+// binary text made a file). The image wins when both are offered: a
+// browser's "copy image" adds the image's URL as text.
+func pasteClipboard() Msg {
+	msg := pasteClipboardImage()
+	res, ok := msg.(clipboardPasteResultMsg)
+	if !ok || res.err == nil {
+		return msg
+	}
+	if text, err := readClipboardText(); err == nil && text != "" {
+		return event.Paste{Content: text}
+	}
+	if errors.Is(res.err, errNoImage) {
+		res.err = errors.New("clipboard is empty")
+	}
+	return res
+}
+
+// pasteClipboardImage stages the clipboard's image, for a bracketed paste
+// that came empty: the terminal's own paste key with no text on the
+// clipboard.
 func pasteClipboardImage() Msg {
-	data, err := readClipboardImage()
+	data, err := readClipboardImageFn()
 	if err != nil {
-		return clipboardImageResultMsg{err: err}
+		return clipboardPasteResultMsg{err: err}
 	}
 	if len(bytes.TrimSpace(data)) == 0 {
-		return clipboardImageResultMsg{err: fmt.Errorf("no image on clipboard")}
+		return clipboardPasteResultMsg{err: errNoImage}
 	}
 	path, err := writeClipboardImage(data)
 	if err != nil {
-		return clipboardImageResultMsg{err: err}
+		return clipboardPasteResultMsg{err: err}
 	}
-	return clipboardImageResultMsg{path: path}
+	return clipboardPasteResultMsg{path: path}
 }
 
-type clipboardImageResultMsg struct {
+// clipboardPasteResultMsg is a clipboard image saved to path to be staged,
+// or why it couldn't be.
+type clipboardPasteResultMsg struct {
 	path string
 	err  error
 }

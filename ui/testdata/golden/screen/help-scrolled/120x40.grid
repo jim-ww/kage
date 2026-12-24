@@ -17,7 +17,7 @@ grid 120 40
 |                             │            │ r           rename              ^S          save              │             |
 |                             │            │ p           pin                 ^Shift+S    save as           │             |
 |                             │            │ m           menu                ^F          attach            │             |
-|                             │            │ h           hide chat           ^P          paste image       │             |
+|                             │            │ h           hide chat           ^V          paste             │             |
 |                             │            │ /           filter              ^G          call              │             |
 |                             │            │ ^Shift+\    hide chats          ^Shift+E    erase draft       │             |
 |                             │            │                                 ^Shift+Y    copy draft        │             |

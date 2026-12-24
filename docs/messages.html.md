@@ -16,7 +16,7 @@ With nothing typed, `↑` selects the last message, and moving on picks another.
 
 ## Files and pictures
 
-[`ctrl+f`](https://jim-ww.github.io/kage/keys.html.md#attach_file) picks files to send, and [`ctrl+p`](https://jim-ww.github.io/kage/keys.html.md#paste_image) sends the picture on your clipboard. A file is uploaded to your server, and the message carries its link.
+[`ctrl+f`](https://jim-ww.github.io/kage/keys.html.md#attach_file) picks files to send, and [`ctrl+v`](https://jim-ww.github.io/kage/keys.html.md#paste) attaches the picture on your clipboard (text on it is typed in, like your terminal's own paste). A file is uploaded to your server, and the message carries its link.
 
 In an encrypted chat, OMEMO or GPG alike, kage encrypts the file before uploading it, with a new key for every file. The key travels in the link, inside the encrypted message, so only the people who can read the message can open the file. Your server stores only the scrambled data, but sees the file's name and size. These links start with `aesgcm://`, which most OMEMO clients understand; a client that doesn't shows a link it can't open.
 
