@@ -89,7 +89,14 @@ func gifFrames(g *gif.GIF) ([]image.Image, []time.Duration) {
 			draw.Draw(previous, bounds, canvas, bounds.Min, draw.Src)
 		}
 		draw.Draw(canvas, p.Bounds(), p, p.Bounds().Min, draw.Over)
-		frames = append(frames, downscale(canvas, avatarStoredSize))
+		frame := downscale(canvas, avatarStoredSize)
+		if frame == image.Image(canvas) {
+			// Small enough as it is: a copy, as the canvas is drawn on.
+			c := image.NewRGBA(bounds)
+			copy(c.Pix, canvas.Pix)
+			frame = c
+		}
+		frames = append(frames, frame)
 		delay := avatarMinFrameDelay
 		if i < len(g.Delay) {
 			delay = max(time.Duration(g.Delay[i])*10*time.Millisecond, avatarMinFrameDelay)

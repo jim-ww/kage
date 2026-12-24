@@ -51,6 +51,11 @@ func TestDecodeAnimatedAvatar(t *testing.T) {
 	if delays[0] != 300*time.Millisecond || delays[1] != 500*time.Millisecond {
 		t.Errorf("delays = %v", delays)
 	}
+	// Each frame as it was: a GIF this small isn't downscaled, so not the
+	// canvas the next one is drawn on.
+	if first := frames[0]; first.At(0, 0) == frames[1].At(0, 0) {
+		t.Errorf("first frame's corner = %v, the second's", first.At(0, 0))
+	}
 	// The second frame covers a corner only: the first shows through.
 	second := frames[1]
 	b := second.Bounds()
