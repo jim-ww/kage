@@ -62,8 +62,11 @@ type streamMgmt struct {
 	resent [][]byte
 
 	// requestAck asks the server to acknowledge what we sent; called after
-	// we send a message, outside the write that sent it.
+	// we send a message, outside the write that sent it. Not while
+	// resuming, whose resend asks once itself: the Client has no session
+	// to send it on until negotiation is done.
 	requestAck func()
+	resuming   bool
 }
 
 // newStreamMgmt starts counting a new stream, which resumes prev's if it can
@@ -128,7 +131,7 @@ func (sm *streamMgmt) wrote(name string, raw []byte) {
 			return
 		}
 		sm.unacked = append(sm.unacked, raw)
-		if name == "message" && sm.requestAck != nil {
+		if name == "message" && sm.requestAck != nil && !sm.resuming {
 			go sm.requestAck()
 		}
 	case "enable":
@@ -302,10 +305,8 @@ func resumeFeature(sm *streamMgmt) xmpp.StreamFeature {
 				}
 				s.UpdateAddr(bound)
 				// Ours it didn't get, in order, counted anew as they go.
-				for _, raw := range resend {
-					if _, err := s.Conn().Write(raw); err != nil {
-						return 0, nil, err
-					}
+				if err := resendOnResume(s, sm, resend); err != nil {
+					return 0, nil, err
 				}
 				return xmpp.Ready, nil, nil
 			case start.Name.Space == smNS && start.Name.Local == "failed":
@@ -320,6 +321,33 @@ func resumeFeature(sm *streamMgmt) xmpp.StreamFeature {
 			return 0, nil, fmt.Errorf("unexpected %s answering <resume/>", start.Name.Local)
 		},
 	}
+}
+
+// resendOnResume writes what the resumed stream's server didn't get of
+// ours to s, then asks it to acknowledge them (§4).
+func resendOnResume(s *xmpp.Session, sm *streamMgmt, resend [][]byte) error {
+	if len(resend) == 0 {
+		return nil
+	}
+	sm.mu.Lock()
+	sm.resuming = true
+	sm.mu.Unlock()
+	defer func() {
+		sm.mu.Lock()
+		sm.resuming = false
+		sm.mu.Unlock()
+	}()
+	for _, raw := range resend {
+		if _, err := s.Conn().Write(raw); err != nil {
+			return err
+		}
+	}
+	w := s.TokenWriter()
+	if _, err := xmlstream.Copy(w, smElement("r", nil)); err != nil {
+		w.Close()
+		return err
+	}
+	return w.Close()
 }
 
 // nextStart is the next element the server sends during negotiation, read

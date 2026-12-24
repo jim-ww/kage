@@ -160,3 +160,51 @@ func TestUnackedResentAfterFailedResume(t *testing.T) {
 		}
 	}
 }
+
+// TestUnackedResentOnResume: a message the broken stream's server never
+// acknowledged is sent again when the stream is resumed - before the new
+// Client has its session, which nothing may touch yet - reported by
+// Resent, and reaches its recipient.
+func TestUnackedResentOnResume(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
+	alice, bob := dialAliceBob(t, aliceAcc, bobAcc)
+	ctx := context.Background()
+	deadline := time.Now().Add(5 * time.Second)
+	for !alice.Resumable() {
+		if time.Now().After(deadline) {
+			t.Fatal("alice's stream isn't resumable")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	alice.sm.mu.Lock()
+	alice.sm.unacked = append(alice.sm.unacked, []byte(`<message to='`+bobAcc.jid+`' id='lost-2' type='chat'><body>again</body></message>`))
+	alice.sm.mu.Unlock()
+	alice.Kill()
+	for range alice.Events() {
+	}
+
+	next, err := Reconnect(ctx, alice, aliceAcc.pw, devtestTLSConfig(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { next.Close() })
+	if !next.Resumed() {
+		t.Fatal("alice's stream wasn't resumed")
+	}
+	if resent := next.Resent(); len(resent) != 1 || resent[0].ID != "lost-2" {
+		t.Fatalf("Resent() = %+v", resent)
+	}
+
+	timeout := time.After(5 * time.Second)
+	for {
+		select {
+		case ev := <-bob.Events():
+			if m, ok := ev.(MessageEvent); ok && m.ID == "lost-2" {
+				return
+			}
+		case <-timeout:
+			t.Fatal("bob never got the message resent on resume")
+		}
+	}
+}

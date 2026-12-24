@@ -188,3 +188,26 @@ func unackedSansRaw(ms []UnackedMessage) []UnackedMessage {
 	}
 	return ms
 }
+
+// TestStreamMgmtNoAckRequestWhileResuming: messages resent while resuming
+// don't each ask for an ack on their own - the Client they'd ask on has no
+// session yet; the resend asks once itself.
+func TestStreamMgmtNoAckRequestWhileResuming(t *testing.T) {
+	asked := make(chan struct{}, 4)
+	sm := newStreamMgmt(func() { asked <- struct{}{} }, nil)
+	wroteAll(sm, smStream+`<enable xmlns='urn:xmpp:sm:3' resume='true'/>`)
+	sm.resuming = true
+	wroteAll(sm, `<message id='m1'/>`)
+	sm.resuming = false
+	select {
+	case <-asked:
+		t.Fatal("asked for an ack while resuming")
+	case <-time.After(50 * time.Millisecond):
+	}
+	wroteAll(sm, `<message id='m2'/>`)
+	select {
+	case <-asked:
+	case <-time.After(time.Second):
+		t.Fatal("no ack asked for after a message")
+	}
+}
