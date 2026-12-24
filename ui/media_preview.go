@@ -296,8 +296,9 @@ func retryFailedMediaThumbs() {
 
 // renderMediaPreview is target's preview at most maxCols wide, "" when
 // there's none (yet): previews off, not an image or video, not cached,
-// still decoding, or not decodable.
-func renderMediaPreview(target, jid string, maxCols int) string {
+// still decoding, or not decodable. On the selected message (selected), a
+// GIF playing shows its current frame.
+func renderMediaPreview(target, jid string, maxCols int, selected bool) string {
 	if !mediaPreviewsOn.Load() || previewKind(attachmentDisplayName(target)) == mediaNone {
 		return ""
 	}
@@ -311,6 +312,11 @@ func renderMediaPreview(target, jid string, maxCols int) string {
 	thumb, ok := lookupMediaThumb(path)
 	if !ok || thumb.failed || thumb.img == nil {
 		return ""
+	}
+	if selected {
+		if block, ok := renderGIFFrame(path, maxCols); ok {
+			return block
+		}
 	}
 	return renderThumbBlock(path, thumb, maxCols)
 }

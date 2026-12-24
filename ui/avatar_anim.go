@@ -55,7 +55,7 @@ func decodeAvatarFile(path string) (image.Image, []image.Image, []time.Duration,
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	frames, delays := gifFrames(g)
+	frames, delays := gifFrames(g, avatarStoredSize, avatarMaxFrames)
 	if len(frames) == 0 {
 		return nil, nil, nil, image.ErrFormat
 	}
@@ -66,8 +66,9 @@ func decodeAvatarFile(path string) (image.Image, []image.Image, []time.Duration,
 }
 
 // gifFrames is g's frames as they're seen, each drawn over what the ones
-// before left (per their disposal), and how long each stays.
-func gifFrames(g *gif.GIF) ([]image.Image, []time.Duration) {
+// before left (per their disposal) and downscaled to edge, at most
+// maxFrames of them, and how long each stays.
+func gifFrames(g *gif.GIF, edge, maxFrames int) ([]image.Image, []time.Duration) {
 	bounds := image.Rect(0, 0, g.Config.Width, g.Config.Height)
 	if bounds.Empty() && len(g.Image) > 0 {
 		bounds = g.Image[0].Bounds()
@@ -76,7 +77,7 @@ func gifFrames(g *gif.GIF) ([]image.Image, []time.Duration) {
 	var frames []image.Image
 	var delays []time.Duration
 	for i, p := range g.Image {
-		if i == avatarMaxFrames {
+		if i == maxFrames {
 			break
 		}
 		var previous *image.RGBA
@@ -89,7 +90,7 @@ func gifFrames(g *gif.GIF) ([]image.Image, []time.Duration) {
 			draw.Draw(previous, bounds, canvas, bounds.Min, draw.Src)
 		}
 		draw.Draw(canvas, p.Bounds(), p, p.Bounds().Min, draw.Over)
-		frame := downscale(canvas, avatarStoredSize)
+		frame := downscale(canvas, edge)
 		if frame == image.Image(canvas) {
 			// Small enough as it is: a copy, as the canvas is drawn on.
 			c := image.NewRGBA(bounds)

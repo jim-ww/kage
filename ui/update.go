@@ -224,8 +224,13 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 		}
 	}
 
-	if _, ok := msg.(avatarFrameMsg); ok {
+	switch msg := msg.(type) {
+	case avatarFrameMsg:
 		m.avatarTicking = false
+	case gifFrameMsg:
+		m.gifTicking = false
+	case gifDecodedMsg:
+		m.applyGIFDecoded(msg)
 	}
 	// After every update: what's on screen (and so which avatars play) may
 	// have changed.
@@ -235,6 +240,13 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 			return
 		}
 		if cmd := rm.animateAvatars(); cmd != nil {
+			retModel, retCmd = rm, Batch(retCmd, cmd)
+		}
+	}()
+	// Likewise the selected message, and so whether a GIF plays.
+	defer func() {
+		if rm, ok := retModel.(Model); ok {
+			cmd := rm.animateGIF()
 			retModel, retCmd = rm, Batch(retCmd, cmd)
 		}
 	}()

@@ -102,6 +102,24 @@ var (
 // imageMarker is the marker for src drawn cols by rows under key, which
 // names the picture.
 func imageMarker(key string, src image.Image, cols, rows int) string {
+	return ansi.ImageMarker(imageMarkID(key, src, cols, rows))
+}
+
+// imageFrameMarker is imageMarker for one frame of an animation: one mark
+// for all of them, each frame (named by frame) its own picture to the
+// runtime, which keeps it encoded for when it comes round again. Called
+// on every render, as its mark only stands for the frame last asked for.
+func imageFrameMarker(key, frame string, src image.Image, cols, rows int) string {
+	id := imageMarkID(key, src, cols, rows)
+	imageMarksMu.Lock()
+	mk := &imageMarks[id]
+	mk.key = mk.base + "@" + frame
+	imageMarksMu.Unlock()
+	return ansi.ImageMarker(id)
+}
+
+// imageMarkID is the mark for src drawn cols by rows under key.
+func imageMarkID(key string, src image.Image, cols, rows int) int {
 	k := mediaBlockKey{path: key, cols: cols, rows: rows}
 	imageMarksMu.Lock()
 	defer imageMarksMu.Unlock()
@@ -118,7 +136,7 @@ func imageMarker(key string, src image.Image, cols, rows int) string {
 		mk.ver++
 		mk.key = mk.base + "/" + strconv.Itoa(mk.ver)
 	}
-	return ansi.ImageMarker(id)
+	return id
 }
 
 // Avatars in pixels: the picture decoded again from the

@@ -253,6 +253,7 @@ type msgRowKey struct {
 	expanded    bool
 	flashed     bool
 	reactionIdx int // hovered reaction chip on this row, -1 for none
+	gifFrame    int // the playing GIF's frame, on the selected row; else -1
 }
 
 // msgRowCacheState memoizes rendered message rows (before zone.Mark), so a
@@ -292,6 +293,10 @@ func (m Model) msgRowCacheKey(msgs []Message, idx int) msgRowKey {
 		expandBtn:   m.isExpandButtonHovered(idx),
 		flashed:     m.flashMsgIdx >= 0 && idx == m.flashMsgIdx,
 		reactionIdx: -1,
+		gifFrame:    -1,
+	}
+	if k.selected {
+		k.gifFrame = gifFrameShown()
 	}
 	if idx >= 0 && idx < len(msgs) {
 		k.expanded = m.expandedMsgs[msgKey(msgs[idx], idx)]
@@ -398,7 +403,7 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 		}
 		chat, _ := m.currentChat()
 		for _, a := range msg.Attachments {
-			p := renderMediaPreview(a, chat.Address, totalWidth-prefixWidth)
+			p := renderMediaPreview(a, chat.Address, totalWidth-prefixWidth, isSelected)
 			// The picture stands for the name: one without a preview (yet)
 			// is named, or it would show nothing at all.
 			if p == "" || mediaPreviewNamesShown.Load() {

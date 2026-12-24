@@ -213,8 +213,10 @@ type Model struct {
 	idle bool
 	// avatarTicking says an avatarFrameMsg is pending (one at most).
 	avatarTicking bool
-	lastActivity  time.Time
-	idleArmed     bool
+	// gifTicking says a gifFrameMsg is pending (one at most).
+	gifTicking   bool
+	lastActivity time.Time
+	idleArmed    bool
 
 	// loadingHistoryWindow marks chats with a history load in flight.
 	loadingHistoryWindow map[int]bool
