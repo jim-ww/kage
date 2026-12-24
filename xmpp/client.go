@@ -164,6 +164,7 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 		xmpp.SASL("", password, sasl.ScramSha256Plus, sasl.ScramSha256, sasl.ScramSha1Plus, sasl.ScramSha1, sasl.Plain),
 		roster.Versioning(),
 		csiFeature,
+		limitsFeature,
 	}
 	session, err := xmpp.NewSession(ctx, j.Domain(), j, conn, 0, xmpp.NewNegotiator(func(*xmpp.Session, *xmpp.StreamConfig) xmpp.StreamConfig {
 		return xmpp.StreamConfig{Features: features, TeeIn: c.sm.inTee(), TeeOut: c.sm.outTee()}

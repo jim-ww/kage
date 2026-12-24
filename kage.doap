@@ -135,7 +135,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0084.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.5</xmpp:version>
-        <xmpp:note>An avatar hosted only over HTTP is fetched, from public addresses only, for whoever media.http_avatars allows: by default your own and your contacts'. Yours is published scaled down to at most 192 pixels a side and 32 KB, small enough for any server to take in one stanza.</xmpp:note>
+        <xmpp:note>An avatar hosted only over HTTP is fetched, from public addresses only, for whoever media.http_avatars allows: by default your own and your contacts'. Yours is published scaled down to at most 192 pixels a side and 32 KB, or smaller if the server says it takes smaller stanzas (XEP-0478).</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -576,6 +576,14 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0461.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.1</xmpp:version>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0478.html"/>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>0.2.0</xmpp:version>
+        <xmpp:note>A message larger than the server takes isn't sent, and your avatar is scaled down to fit; keepalives come at least twice within the idle time the server allows.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
   </Project>

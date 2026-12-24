@@ -92,6 +92,7 @@ var specTitles = map[string]string{
 	"XEP-0453": "DOAP usage in XMPP",
 	"XEP-0454": "OMEMO Media sharing",
 	"XEP-0461": "Message Replies",
+	"XEP-0478": "Stream Limits Advertisement",
 }
 
 // specs reads src's kage.doap.

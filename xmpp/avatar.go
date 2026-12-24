@@ -178,6 +178,20 @@ func (c *Client) FetchAvatarData(ctx context.Context, peerJID, id string) ([]byt
 	return data, nil
 }
 
+// avatarPublishOverhead is what publishing an avatar's data adds around its
+// base64: the IQ, pubsub publish and item, and the publish-options form.
+const avatarPublishOverhead = 1024
+
+// AvatarFitBytes is the largest avatar whose publish stanza fits in what
+// the server says it accepts (XEP-0478), 0 if it didn't say.
+func (c *Client) AvatarFitBytes() int {
+	max := c.MaxStanzaBytes()
+	if max == 0 {
+		return 0
+	}
+	return base64.StdEncoding.DecodedLen(max - avatarPublishOverhead)
+}
+
 // AvatarImage is one rendition of an avatar to publish.
 type AvatarImage struct {
 	Data          []byte
@@ -206,6 +220,9 @@ func (c *Client) PublishAvatar(ctx context.Context, img AvatarImage, alternates 
 		}
 		if len(r.Data) > AvatarMaxBytes {
 			return "", fmt.Errorf("avatar is %d bytes, over the %d limit", len(r.Data), AvatarMaxBytes)
+		}
+		if fit := c.AvatarFitBytes(); fit > 0 && len(r.Data) > fit {
+			return "", fmt.Errorf("avatar is %d bytes, over the %d that fit in a stanza the server accepts", len(r.Data), fit)
 		}
 	}
 	if err := c.requirePEP(ctx); err != nil {

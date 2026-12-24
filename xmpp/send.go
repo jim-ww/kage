@@ -25,6 +25,9 @@ func (c *Client) Send(ctx context.Context, to, body string, opts SendOptions) (s
 	if msg.Request != nil && msg.To.Resourcepart() != "" && !c.entitySupports(ctx, msg.To, receiptsNS) {
 		msg.Request = nil
 	}
+	if err := c.checkFits(msg); err != nil {
+		return "", fmt.Errorf("message not sent: %w", err)
+	}
 	logXML("OUT", c.JID.String(), msg)
 	if err := c.session.Encode(ctx, msg); err != nil {
 		return "", err

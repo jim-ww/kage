@@ -242,7 +242,7 @@ func TestJPEGToPNG(t *testing.T) {
 	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 5, 3)), nil); err != nil {
 		t.Fatal(err)
 	}
-	out, w, h, err := publishablePNG(buf.Bytes(), "jpeg")
+	out, w, h, err := publishablePNG(buf.Bytes(), "jpeg", avatarPublishBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestPublishablePNGShrinks(t *testing.T) {
 	if err := png.Encode(&buf, src); err != nil {
 		t.Fatal(err)
 	}
-	out, w, h, err := publishablePNG(buf.Bytes(), "png")
+	out, w, h, err := publishablePNG(buf.Bytes(), "png", avatarPublishBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,11 +276,17 @@ func TestPublishablePNGShrinks(t *testing.T) {
 		t.Errorf("published %dx%d (said %dx%d), err %v; want 3:2 within %d", cfg.Width, cfg.Height, w, h, err, avatarMaxSide)
 	}
 
+	// A server taking smaller stanzas gets a smaller one.
+	const budget = 12 << 10
+	if out, _, _, err := publishablePNG(buf.Bytes(), "png", budget); err != nil || len(out) > budget {
+		t.Errorf("with a %d budget: %d bytes, err %v", budget, len(out), err)
+	}
+
 	buf.Reset()
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 64, 64))); err != nil {
 		t.Fatal(err)
 	}
-	small, _, _, err := publishablePNG(buf.Bytes(), "png")
+	small, _, _, err := publishablePNG(buf.Bytes(), "png", avatarPublishBytes)
 	if err != nil || !bytes.Equal(small, buf.Bytes()) {
 		t.Errorf("small PNG not kept as it is (err %v)", err)
 	}

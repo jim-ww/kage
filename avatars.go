@@ -360,17 +360,27 @@ const (
 	avatarPublishBytes = 32 << 10
 )
 
+// avatarBudget is how large each rendition of our avatar may be on
+// client's server: avatarPublishBytes, or less if the server says it takes
+// smaller stanzas (XEP-0478).
+func avatarBudget(client *xmpp.Client) int {
+	if fit := client.AvatarFitBytes(); fit > 0 {
+		return min(avatarPublishBytes, fit)
+	}
+	return avatarPublishBytes
+}
+
 // publishablePNG is data (PNG, JPEG or GIF's first frame) as the PNG we
 // publish: scaled down to avatarMaxSide, and further until it's within
-// avatarPublishBytes. A PNG already within both is kept as it is.
-func publishablePNG(data []byte, format string) (out []byte, width, height int, err error) {
+// budget. A PNG already within both is kept as it is.
+func publishablePNG(data []byte, format string, budget int) (out []byte, width, height int, err error) {
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, 0, 0, err
 	}
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
-	if format == "png" && len(data) <= avatarPublishBytes && max(w, h) <= avatarMaxSide {
+	if format == "png" && len(data) <= budget && max(w, h) <= avatarMaxSide {
 		return data, w, h, nil
 	}
 	side := min(max(w, h), avatarMaxSide)
@@ -389,12 +399,12 @@ func publishablePNG(data []byte, format string) (out []byte, width, height int, 
 		if err := png.Encode(&buf, src); err != nil {
 			return nil, 0, 0, err
 		}
-		if buf.Len() <= avatarPublishBytes {
+		if buf.Len() <= budget {
 			return buf.Bytes(), sw, sh, nil
 		}
 		if side <= avatarMinSide {
 			return nil, 0, 0, fmt.Errorf("avatar is %s as PNG even at %dx%d, over the %s limit",
-				humanBytes(buf.Len()), sw, sh, humanBytes(avatarPublishBytes))
+				humanBytes(buf.Len()), sw, sh, humanBytes(budget))
 		}
 		side = max(avatarMinSide, side*3/4)
 	}
@@ -434,13 +444,14 @@ func (a *adapter) SetOwnAvatar(accountIdx int, path string) error {
 	default:
 		return fmt.Errorf("avatar is %s; only PNG, JPEG and GIF can be published", format)
 	}
-	pngData, w, h, err := publishablePNG(data, format)
+	budget := avatarBudget(client)
+	pngData, w, h, err := publishablePNG(data, format, budget)
 	if err != nil {
 		return fmt.Errorf("reading avatar: %w", err)
 	}
 	img := xmpp.AvatarImage{Data: pngData, Type: "image/png", Width: w, Height: h}
 	var alternates []xmpp.AvatarImage
-	if format == "gif" && len(data) <= avatarPublishBytes && max(cfg.Width, cfg.Height) <= avatarMaxSide {
+	if format == "gif" && len(data) <= budget && max(cfg.Width, cfg.Height) <= avatarMaxSide {
 		alternates = append(alternates, xmpp.AvatarImage{Data: data, Type: "image/gif", Width: cfg.Width, Height: cfg.Height})
 	}
 

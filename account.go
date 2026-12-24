@@ -1152,6 +1152,19 @@ const (
 // A tick arriving long after the last one means the process was suspended:
 // messages sent meanwhile are only in the archive, so that forces a
 // reconnect and resync too, even if the connection still works.
+// keepAliveWait is how long to wait before the next keepalive: interval,
+// or half the idle time the server says it allows (XEP-0478) if that's
+// shorter, so it never takes us for idle.
+func keepAliveWait(client *xmpp.Client, interval time.Duration) time.Duration {
+	if client == nil {
+		return interval
+	}
+	if idle := client.IdleTimeout(); idle > 0 && idle/2 < interval {
+		return max(idle/2, time.Second)
+	}
+	return interval
+}
+
 func keepAlive(ctx context.Context, s *accountSession, interval time.Duration) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -1161,20 +1174,21 @@ func keepAlive(ctx context.Context, s *accountSession, interval time.Duration) {
 
 	const suspendGapThreshold = 3 * keepAliveInterval
 
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
+	timer := time.NewTimer(interval)
+	defer timer.Stop()
 	lastTick := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-timer.C:
 		}
 
 		gap := time.Since(lastTick)
 		lastTick = time.Now()
 
 		client, err := s.liveClient()
+		timer.Reset(keepAliveWait(client, interval))
 		if err != nil {
 			continue // offline; reconnectWithBackoff owns getting back
 		}
