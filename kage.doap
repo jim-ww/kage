@@ -236,7 +236,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0199.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>2.0.1</xmpp:version>
-        <xmpp:note>On a server without Stream Management (XEP-0198), a ping's answer is what shows sent messages as reaching the server.</xmpp:note>
+        <xmpp:note>Pings the server every minute to keep the connection up, and waits for the answer while anything still moves on the connection: it's taken for dead only after 20 seconds with nothing read from the server and nothing sent moving on. On a server without Stream Management (XEP-0198), a ping's answer is what shows sent messages as reaching the server.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

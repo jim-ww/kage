@@ -24,7 +24,7 @@ type dialCandidate struct {
 // it: mellium only treats a *tls.Conn as secure, and reads the TLS state
 // SCRAM-*-PLUS binds to off it, so the connection a session gets must be one.
 // tlsConfig, if not nil, also verifies direct TLS.
-func dialStream(ctx context.Context, j jid.JID, tlsConfig *tls.Config) (net.Conn, error) {
+func dialStream(ctx context.Context, j jid.JID, tlsConfig *tls.Config) (net.Conn, *traffic, error) {
 	domain := j.Domainpart()
 	var (
 		wg                     sync.WaitGroup
@@ -43,11 +43,11 @@ func dialStream(ctx context.Context, j jid.JID, tlsConfig *tls.Config) (net.Conn
 	}()
 	wg.Wait()
 	if tlsErr != nil && plainErr != nil {
-		return nil, errors.Join(tlsErr, plainErr)
+		return nil, nil, errors.Join(tlsErr, plainErr)
 	}
 	candidates := dialCandidates(domain, tlsAddrs, plainAddrs, tlsAbsent, plainAbsent)
 	if len(candidates) == 0 {
-		return nil, fmt.Errorf("no xmpp service found at %s", domain)
+		return nil, nil, fmt.Errorf("no xmpp service found at %s", domain)
 	}
 
 	var d net.Dialer
@@ -59,18 +59,19 @@ func dialStream(ctx context.Context, j jid.JID, tlsConfig *tls.Config) (net.Conn
 			err = e
 			continue
 		}
+		sc := newStreamConn(raw)
 		if !c.directTLS {
-			return streamConn{raw}, nil
+			return sc, sc.traffic, nil
 		}
-		conn := tls.Client(streamConn{raw}, directTLSConfig(tlsConfig, domain))
+		conn := tls.Client(sc, directTLSConfig(tlsConfig, domain))
 		if e := conn.HandshakeContext(ctx); e != nil {
 			raw.Close()
 			err = e
 			continue
 		}
-		return conn, nil
+		return conn, sc.traffic, nil
 	}
-	return nil, err
+	return nil, nil, err
 }
 
 // dialCandidates orders the addresses to try: direct TLS records first

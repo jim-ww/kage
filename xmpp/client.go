@@ -83,6 +83,10 @@ type Client struct {
 	life    context.Context
 	endLife context.CancelFunc
 
+	// traffic counts what the connection under the stream carries (see
+	// CheckAlive).
+	traffic *traffic
+
 	// clockOffset is how far the server's clock is ahead of ours, in
 	// nanoseconds (see Now).
 	clockOffset atomic.Int64
@@ -149,7 +153,7 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 		prevSM = prev.sm
 	}
 	c.sm = newStreamMgmt(c.requestAck, prevSM)
-	conn, err := dialStream(ctx, j, tlsConfig)
+	conn, traffic, err := dialStream(ctx, j, tlsConfig)
 	if err != nil {
 		return nil, fmt.Errorf("dialing %s: %w", j, err)
 	}
@@ -169,6 +173,7 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 		return nil, fmt.Errorf("dialing %s: %w", j, err)
 	}
 	c.session = session
+	c.traffic = traffic
 	c.life, c.endLife = context.WithCancel(context.Background())
 	c.evCond = sync.NewCond(&c.evMu)
 	// What the previous stream's server said it handled, now that there's

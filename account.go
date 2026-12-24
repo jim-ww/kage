@@ -1137,9 +1137,11 @@ const (
 	// the idle timeout of NATs on the path.
 	keepAliveInterval = 60 * time.Second
 
-	// keepAliveTimeout is generous: a false positive costs a reconnect and a
-	// MAM resync.
-	keepAliveTimeout = 20 * time.Second
+	// keepAliveSilence is how long a connection may go with nothing read
+	// from the server and nothing we write moving before it's taken for
+	// dead (see xmpp.Client.CheckAlive). Generous: a false positive costs a
+	// reconnect and a MAM resync.
+	keepAliveSilence = 20 * time.Second
 )
 
 // keepAlive pings s's server on a timer, killing the connection when a ping
@@ -1183,16 +1185,17 @@ func keepAlive(ctx context.Context, s *accountSession, interval time.Duration) {
 			continue
 		}
 
-		pingCtx, cancel := context.WithTimeout(ctx, keepAliveTimeout)
-		err = client.Ping(pingCtx)
-		cancel()
+		err = client.CheckAlive(ctx, keepAliveSilence)
 		if err == nil {
 			continue
 		}
 		if client.Closed() || ctx.Err() != nil {
 			return // shutting down, not a dead connection
 		}
-		slog.Warn("keepalive ping failed; forcing reconnect", "jid", s.account.JID, "err", err)
+		if !errors.Is(err, xmpp.ErrSilent) {
+			continue // the stream ended by itself; superviseAccount reconnects
+		}
+		slog.Warn("keepalive: connection silent; forcing reconnect", "jid", s.account.JID, "silence", keepAliveSilence)
 		client.Kill()
 	}
 }

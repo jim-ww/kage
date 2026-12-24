@@ -1,8 +1,12 @@
 package xmpp
 
 import (
+	"context"
+	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"mellium.im/xmpp/jid"
 )
@@ -22,5 +26,35 @@ func TestPingAnswered(t *testing.T) {
 		if !strings.Contains(reply, tc.want) {
 			t.Errorf("ping from %s: %s, want %s", tc.from, reply, tc.want)
 		}
+	}
+}
+
+// TestWaitAlive: a ping's answer is waited for while anything moves on the
+// connection, and given up on after a whole silence with nothing moving.
+func TestWaitAlive(t *testing.T) {
+	const silence = 20 * time.Millisecond
+	ctx := context.Background()
+
+	var n atomic.Int64
+	stop := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(silence / 4):
+				n.Add(1)
+			}
+		}
+	}()
+	answered := make(chan error, 1)
+	time.AfterFunc(10*silence, func() { answered <- nil })
+	if err := waitAlive(ctx, answered, n.Load, silence); err != nil {
+		t.Errorf("slow but moving: %v, want the answer", err)
+	}
+	close(stop)
+
+	if err := waitAlive(ctx, make(chan error), n.Load, silence); !errors.Is(err, ErrSilent) {
+		t.Errorf("nothing moving: %v, want ErrSilent", err)
 	}
 }

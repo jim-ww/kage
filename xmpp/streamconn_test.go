@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"io"
 	"math/big"
 	"net"
 	"slices"
@@ -34,7 +35,7 @@ func (c *deadlineConn) SetWriteDeadline(t time.Time) error {
 // write (one long past) never reaches the connection; real ones do.
 func TestStreamConnIgnoresAbortDeadline(t *testing.T) {
 	inner := &deadlineConn{}
-	c := streamConn{inner}
+	c := streamConn{Conn: inner}
 	real := time.Now().Add(5 * time.Second)
 	for _, d := range []time.Time{time.Unix(1, 0), {}, real, time.Now()} {
 		c.SetWriteDeadline(d)
@@ -87,7 +88,7 @@ func TestStreamNegotiatesWithChannelBinding(t *testing.T) {
 			}()
 
 			clientCfg := &tls.Config{ServerName: "example.com", InsecureSkipVerify: true}
-			var conn net.Conn = streamConn{clientRaw}
+			var conn net.Conn = newStreamConn(clientRaw)
 			if direct {
 				conn = tls.Client(conn, directTLSConfig(clientCfg, "example.com"))
 			}
@@ -188,4 +189,27 @@ func selfSignedCert(t *testing.T) tls.Certificate {
 		t.Fatal(err)
 	}
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+// TestStreamConnCountsTraffic: what's read and written through it is
+// counted.
+func TestStreamConnCountsTraffic(t *testing.T) {
+	a, b := net.Pipe()
+	defer b.Close()
+	c := newStreamConn(a)
+	go func() {
+		buf := make([]byte, 5)
+		io.ReadFull(b, buf)
+		b.Write([]byte("abc"))
+	}()
+	if _, err := c.Write([]byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 3)
+	if _, err := io.ReadFull(c, buf); err != nil {
+		t.Fatal(err)
+	}
+	if r, w := c.traffic.read.Load(), c.traffic.written.Load(); r != 3 || w != 5 {
+		t.Errorf("read %d, written %d; want 3, 5", r, w)
+	}
 }

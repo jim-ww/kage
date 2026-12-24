@@ -47,7 +47,7 @@ func Register(ctx context.Context, address, password string, tlsConfig *tls.Conf
 
 	var regErr error
 	var offered bool
-	conn, err := dialStream(ctx, j, tlsConfig)
+	conn, _, err := dialStream(ctx, j, tlsConfig)
 	if err != nil {
 		return fmt.Errorf("dialing %s: %w", j, err)
 	}

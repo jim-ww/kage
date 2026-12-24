@@ -2,6 +2,7 @@ package xmpp
 
 import (
 	"net"
+	"sync/atomic"
 	"time"
 )
 
@@ -12,7 +13,44 @@ import (
 // cut off part way would break the stream anyway: a stuck one ends when the
 // connection is closed (Kill, Close). It sits under TLS (see dialStream),
 // where TLS passes mellium's deadlines down to it.
-type streamConn struct{ net.Conn }
+//
+// It also counts what goes through it, for telling a slow connection from
+// a dead one (see Client.CheckAlive).
+type streamConn struct {
+	net.Conn
+	traffic *traffic
+}
+
+// traffic is the bytes a connection read and wrote, TLS records included.
+type traffic struct{ read, written atomic.Int64 }
+
+// moved is a count that changes whenever anything is read or written.
+func (t *traffic) moved() int64 {
+	if t == nil {
+		return 0
+	}
+	return t.read.Load() + t.written.Load()
+}
+
+func newStreamConn(c net.Conn) streamConn {
+	return streamConn{Conn: c, traffic: &traffic{}}
+}
+
+func (c streamConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if c.traffic != nil {
+		c.traffic.read.Add(int64(n))
+	}
+	return n, err
+}
+
+func (c streamConn) Write(p []byte) (int, error) {
+	n, err := c.Conn.Write(p)
+	if c.traffic != nil {
+		c.traffic.written.Add(int64(n))
+	}
+	return n, err
+}
 
 func (c streamConn) SetWriteDeadline(t time.Time) error {
 	if isAbortDeadline(t) {
