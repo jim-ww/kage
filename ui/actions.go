@@ -332,7 +332,7 @@ const chatInfoAvatarGap = 2
 // avatarRows is the avatar's height: as tall as the info lines, within
 // bounds. 0 without an avatar.
 func (b *chatInfoBody) avatarRows() int {
-	if !avatarsEnabled() || !hasAvatarPicture(b.address) {
+	if !hasAvatarPicture(b.address) {
 		return 0
 	}
 	rows := min(8, max(4, len(b.Lines)))

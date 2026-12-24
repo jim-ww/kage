@@ -228,9 +228,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		// entry shouldn't stop the app from starting.
 		fmt.Fprintf(os.Stderr, "warning: %v\n", err)
 	}
-	if !cfg.AvatarsDisabled {
-		loadLocalAvatars()
-	}
+	loadLocalAvatars()
 	if len(cfg.KeyboardLayouts) > 0 {
 		if unknown := keyname.SetLayouts(cfg.KeyboardLayouts); len(unknown) > 0 {
 			fmt.Fprintf(os.Stderr, "warning: unknown keyboard_layouts %q\n", unknown)
@@ -263,7 +261,6 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		MediaPreviewsDisabled:   cfg.MediaPreviewsDisabled,
 		MediaPreviewHeight:      cfg.MediaPreviewHeight,
 		MediaPreviewNamesShown:  cfg.MediaPreviewNamesShown,
-		ListAvatarsDisabled:     cfg.ListAvatarsDisabled,
 		LinkPreviews:            cfg.LinkPreviews,
 		AutoUnhideDisabled:      cfg.AutoUnhideDisabled,
 		HoverSelectDisabled:     cfg.HoverSelectDisabled,
@@ -304,7 +301,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		"terminalSixel", termSixel, "queryErr", termErr,
 		"tmux", termquery.InTmux(), "tmuxSixel", tmuxSixel, "tmuxKnown", tmuxKnown,
 		"cellWidth", term.CellWidth, "cellHeight", term.CellHeight,
-		"listAvatars", !cfg.ListAvatarsDisabled && !cfg.AvatarsDisabled)
+		"listAvatars", !cfg.AvatarsDisabled)
 	display.SixelCellWidth, display.SixelCellHeight = term.CellWidth, term.CellHeight
 	model := ui.New(nil, startAccountIdx, keyMap, theme, client, !cfg.MouseDisabled, cfg.State.SidebarWidth, cfg.State.SidebarHidden, openLastChatAddress, cfg.State.InputHeight, cfg.State.ReactionEmojiUsage, display, nil)
 	model.SetGPGUnlock(gpg.UnlockCommand)

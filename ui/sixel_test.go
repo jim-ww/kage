@@ -24,7 +24,7 @@ func sixelWorld(on bool) func() goldenWorld {
 	), withImage, func(w *goldenWorld) {
 		w.display.SixelPreviews = on
 		w.display.SixelCellWidth, w.display.SixelCellHeight = 10, 20
-		w.display.ListAvatarsDisabled = true
+		w.display.AvatarsDisabled = true
 	})
 }
 
@@ -37,7 +37,7 @@ func frameImagesOf(d *driver) []runtime.Image {
 
 func startSixel(t *testing.T, on bool) *driver {
 	t.Helper()
-	t.Cleanup(func() { setSixelPreviews(false, 0, 0); setListAvatars(true) })
+	t.Cleanup(func() { setSixelPreviews(false, 0, 0); setAvatarsEnabled(true) })
 	return sixelWorld(on)().start(t, 80, 24)
 }
 
@@ -362,20 +362,42 @@ func TestSixelChatListAvatars(t *testing.T) {
 	}
 }
 
-// TestSixelChatListAvatarsDisabled: list_avatars_disabled leaves rows as
-// they were.
+// TestSixelChatListAvatarsDisabled: avatars_disabled leaves rows as they
+// were; the info screen still shows the avatar, in pixels.
 func TestSixelChatListAvatarsDisabled(t *testing.T) {
-	t.Cleanup(func() { setSixelPreviews(false, 0, 0); setListAvatars(true) })
+	t.Cleanup(func() { setSixelPreviews(false, 0, 0); setAvatarsEnabled(true) })
 	w := with(chatWorld, func(w *goldenWorld) {
 		w.before = func(t testing.TB) { avatarFile(t, "bob@example.test", goldenImage(256, 256)) }
 		w.display.SixelPreviews = true
 		w.display.SixelCellWidth, w.display.SixelCellHeight = 10, 20
-		w.display.ListAvatarsDisabled = true
+		w.display.AvatarsDisabled = true
 	})
 	d := w().start(t, 100, 40)
 	d.settleRender()
 	if img, ok := imageKeyed(frameImagesOf(d), "avatar-row:"); ok {
 		t.Errorf("row avatar drawn while disabled: %+v", img)
+	}
+	d.do(func(m *Model) Cmd { return m.actionChatInfo() })
+	d.key("ctrl+l")
+	d.settleRender()
+	if _, ok := imageKeyed(frameImagesOf(d), "avatar-info"); !ok {
+		t.Error("no avatar on the info screen with avatars disabled")
+	}
+}
+
+// TestChatInfoAvatarWithAvatarsDisabled: without sixel, the info screen
+// still shows the avatar in half-blocks with avatars disabled.
+func TestChatInfoAvatarWithAvatarsDisabled(t *testing.T) {
+	t.Cleanup(func() { setAvatarsEnabled(true) })
+	w := with(chatWorld, func(w *goldenWorld) {
+		w.before = func(t testing.TB) { avatarFile(t, "bob@example.test", goldenImage(256, 256)) }
+		w.display.AvatarsDisabled = true
+	})
+	d := w().start(t, 100, 40)
+	d.do(func(m *Model) Cmd { return m.actionChatInfo() })
+	d.settleRender()
+	if !strings.Contains(d.m.View(), upperHalfBlock) {
+		t.Error("no avatar on the info screen with avatars disabled")
 	}
 }
 

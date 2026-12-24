@@ -20,8 +20,9 @@ import (
 // avatarColor is a configured contact tint, plain RGB so it compares.
 type avatarColor struct{ R, G, B uint8 }
 
-// avatarsOn gates every avatar drawn. Package-level like the store it
-// guards; on by default.
+// avatarsOn gates the chat list's avatars (the info screen and the avatar
+// menu show them regardless). Package-level like the store it guards; on
+// by default.
 var avatarsOn atomic.Bool
 
 func init() { avatarsOn.Store(true) }
@@ -30,7 +31,7 @@ func init() { avatarsOn.Store(true) }
 // DisplayOptions.AvatarsDisabled.
 func setAvatarsEnabled(on bool) { avatarsOn.Store(on) }
 
-// avatarsEnabled reports whether avatars are shown at all.
+// avatarsEnabled reports whether the chat list shows avatars.
 func avatarsEnabled() bool { return avatarsOn.Load() }
 
 // avatarPictures maps bare JID to avatar. Package-level: the rendering paths

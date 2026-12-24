@@ -29,11 +29,6 @@ var chatStatesEnabled atomic.Bool
 // the TUI process never reads it.
 var notifyEnabled atomic.Bool
 
-// avatarsEnabled mirrors !cfg.AvatarsDisabled for the avatar sync
-// (avatars.go), so the daemon doesn't fetch what nothing will render —
-// same reasoning as notifyEnabled above.
-var avatarsEnabled atomic.Bool
-
 // hiddenChats/pinnedChats mirror cfg.State.HiddenChats/PinnedChats for the
 // chat-list build (account.go), which has no other path back to the loaded
 // state — same reasoning as notifyEnabled above. Both are local, reversible
@@ -455,7 +450,6 @@ func (b *backend) Reload(cfg config.Config) { applyConfig(cfg) }
 func applyConfig(cfg config.Config) {
 	notifyEnabled.Store(!cfg.NotificationsDisabled)
 	chatStatesEnabled.Store(!cfg.ChatStatesDisabled)
-	avatarsEnabled.Store(!cfg.AvatarsDisabled)
 	autoDownloadEnabled.Store(cfg.AutoDownload != config.AutoDownloadOff)
 	autoDownloadAll.Store(cfg.AutoDownload == config.AutoDownloadAll)
 	httpAvatarsEnabled.Store(cfg.HTTPAvatars != config.HTTPAvatarsOff)

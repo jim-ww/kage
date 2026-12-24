@@ -251,19 +251,13 @@ func allHalfBlocks(g *draw.Grid, r draw.Rect) bool {
 // newChatListDelegate) only when pictures are drawn in pixels at all, and
 // a chat without an avatar has its initial there, so rows line up.
 
-// listAvatarsOn is the config's leave for them; see
-// DisplayOptions.ListAvatarsDisabled.
-var listAvatarsOn atomic.Bool
-
-func setListAvatars(on bool) { listAvatarsOn.Store(on) }
-
 // rowAvatarRows is a row avatar's height: a chat's two rows.
 const rowAvatarRows = 2
 
 // rowAvatarCols is a row avatar's width, 0 for none: square in the
 // terminal's cells.
 func rowAvatarCols() int {
-	if !sixelOn.Load() || !listAvatarsOn.Load() {
+	if !sixelOn.Load() || !avatarsEnabled() {
 		return 0
 	}
 	cw, ch := int(sixelCellW.Load()), int(sixelCellH.Load())
@@ -321,7 +315,7 @@ type rowAvatarKey struct {
 // body being the list's area, in the room its rows leave.
 func (m Model) drawChatListAvatars(body draw.Region) {
 	cols := rowAvatarCols()
-	if cols <= 0 || !avatarsEnabled() {
+	if cols <= 0 {
 		return
 	}
 	items, _, top := m.chats.PageItems()

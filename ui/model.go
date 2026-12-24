@@ -271,8 +271,9 @@ type DisplayOptions struct {
 	// saved sort (see filepicker.ParseSortField).
 	FilePickerSortField     string
 	FilePickerSortAscending bool
-	// AvatarsDisabled draws no avatars; negative so the zero value is the
-	// default.
+	// AvatarsDisabled leaves avatars out of the chat list; the info
+	// screen and the avatar menu show them regardless. Negative so the
+	// zero value is the default.
 	AvatarsDisabled bool
 	// AvatarsAnimated plays animated avatars; off by default.
 	AvatarsAnimated bool
@@ -305,9 +306,6 @@ type DisplayOptions struct {
 	// TransferProgressHidden are the parts of a transfer's progress line
 	// left out.
 	TransferProgressHidden []TransferPart
-	// ListAvatarsDisabled draws no avatars in the chat list's rows, which
-	// are drawn only in pixels (SixelPreviews).
-	ListAvatarsDisabled bool
 	// SixelPreviews draws media and link previews in pixels too, for a
 	// terminal that shows sixel graphics. SixelCellWidth and
 	// SixelCellHeight are its cell size in pixels, 0 if it didn't say:
@@ -325,7 +323,6 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 	setMediaPreviewsEnabled(!display.MediaPreviewsDisabled)
 	setMediaPreviewHeight(display.MediaPreviewHeight)
 	setSixelPreviews(display.SixelPreviews && !display.MediaPreviewsDisabled, display.SixelCellWidth, display.SixelCellHeight)
-	setListAvatars(!display.ListAvatarsDisabled && !display.AvatarsDisabled)
 	mediaPreviewNamesShown.Store(display.MediaPreviewNamesShown)
 	setLinkPreviewsEnabled(display.LinkPreviews)
 	styles := newUIStyles(theme)

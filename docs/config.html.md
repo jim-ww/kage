@@ -215,7 +215,7 @@ Pictures, videos and other attachments.
 
 boolean · default `false`
 
-Shows no avatars and stops fetching them.
+Leaves avatars out of the chat list. A chat's info screen and your own avatar's menu show them regardless.
 
 ### `avatars_animated`
 
@@ -239,13 +239,7 @@ Caps a preview's height in rows. Drawn with characters, that's also its resoluti
 
 boolean · default `false`
 
-Draws previews and avatars with characters even in a terminal that shows sixel graphics; the chat list's rows then have no avatars.
-
-### `list_avatars_disabled`
-
-boolean · default `false`
-
-Leaves avatars out of the chat list's rows. They are shown only in a terminal that shows sixel graphics: at the size of a row, characters can't draw a face.
+Draws previews and avatars with characters even in a terminal that shows sixel graphics. The chat list shows avatars only in sixel: at the size of a row, characters can't draw a face.
 
 ### `preview_names_shown`
 

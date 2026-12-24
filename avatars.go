@@ -144,16 +144,10 @@ func cachedAvatarHash(dir, bare string) string {
 // throughout: a contact with no avatar, a server that refuses the node, an
 // unsupported image type — all of it just leaves the monogram in place, so
 // nothing here is worth failing an account's event loop over.
+//
+// Fetched with avatars turned off too: that leaves them out of the chat
+// list, not the chat's info screen or the avatar menu.
 func (s *accountSession) syncAvatar(ctx context.Context, srv *ipc.Server, accountIdx int, bare string) {
-	if !avatarsEnabled.Load() {
-		return
-	}
-	s.fetchAvatar(ctx, srv, accountIdx, bare)
-}
-
-// fetchAvatar is syncAvatar even with avatars turned off - for the avatar
-// menu, which shows our own whatever the setting.
-func (s *accountSession) fetchAvatar(ctx context.Context, srv *ipc.Server, accountIdx int, bare string) {
 	if bare == "" {
 		return
 	}
@@ -458,7 +452,7 @@ func (a *adapter) SyncOwnAvatar(accountIdx int) (ownAvatar, error) {
 	} else {
 		ctx, cancel := context.WithTimeout(context.Background(), ownAvatarSyncTimeout)
 		defer cancel()
-		s.fetchAvatar(ctx, a.srv, accountIdx, bare)
+		s.syncAvatar(ctx, a.srv, accountIdx, bare)
 	}
 	path, _ := cachedAvatarPath(bare)
 	return ownAvatar{JID: bare, Path: path}, nil

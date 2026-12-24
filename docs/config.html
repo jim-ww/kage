@@ -298,7 +298,8 @@ chat.
 <div class="opts">
 <div class="opt" id="media.avatars_disabled">
 <div class="opt-head"><a href="#media.avatars_disabled">avatars_disabled</a><span class="meta">boolean · default <code>false</code></span></div>
-<p>Shows no avatars and stops fetching them.
+<p>Leaves avatars out of the chat list. A chat&apos;s info
+screen and your own avatar&apos;s menu show them regardless.
 
 </div>
 <div class="opt" id="media.avatars_animated">
@@ -323,15 +324,9 @@ terminal showing sixel graphics draws it at full resolution.
 <div class="opt" id="media.previews_sixel_disabled">
 <div class="opt-head"><a href="#media.previews_sixel_disabled">previews_sixel_disabled</a><span class="meta">boolean · default <code>false</code></span></div>
 <p>Draws previews and avatars with characters
-even in a terminal that shows sixel graphics; the chat list&apos;s rows
-then have no avatars.
-
-</div>
-<div class="opt" id="media.list_avatars_disabled">
-<div class="opt-head"><a href="#media.list_avatars_disabled">list_avatars_disabled</a><span class="meta">boolean · default <code>false</code></span></div>
-<p>Leaves avatars out of the chat list&apos;s rows. They
-are shown only in a terminal that shows sixel graphics: at the size
-of a row, characters can&apos;t draw a face.
+even in a terminal that shows sixel graphics. The chat list shows
+avatars only in sixel: at the size of a row, characters can&apos;t draw a
+face.
 
 </div>
 <div class="opt" id="media.preview_names_shown">

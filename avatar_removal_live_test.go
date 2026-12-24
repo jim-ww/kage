@@ -19,9 +19,6 @@ func TestSyncAvatarDropsRemovedAvatar(t *testing.T) {
 	aliceAcc := newAccount(t)
 	bobAcc := newAccount(t)
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	prev := avatarsEnabled.Load()
-	avatarsEnabled.Store(true)
-	t.Cleanup(func() { avatarsEnabled.Store(prev) })
 
 	ctx := context.Background()
 	alice := newCallTestSession(t, ctx, aliceAcc.jid, aliceAcc.pw)

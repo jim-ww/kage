@@ -131,7 +131,8 @@ type ChatsConfig struct {
 
 // MediaConfig is pictures, videos and other attachments.
 type MediaConfig struct {
-	// AvatarsDisabled shows no avatars and stops fetching them.
+	// AvatarsDisabled leaves avatars out of the chat list. A chat's info
+	// screen and your own avatar's menu show them regardless.
 	AvatarsDisabled bool `toml:"avatars_disabled,omitempty"`
 	// AvatarsAnimated plays animated (GIF) avatars instead of showing
 	// their first frame.
@@ -144,13 +145,10 @@ type MediaConfig struct {
 	// terminal showing sixel graphics draws it at full resolution.
 	MediaPreviewHeight int `toml:"preview_height,omitempty"`
 	// MediaPreviewsSixelDisabled draws previews and avatars with characters
-	// even in a terminal that shows sixel graphics; the chat list's rows
-	// then have no avatars.
+	// even in a terminal that shows sixel graphics. The chat list shows
+	// avatars only in sixel: at the size of a row, characters can't draw a
+	// face.
 	MediaPreviewsSixelDisabled bool `toml:"previews_sixel_disabled,omitempty"`
-	// ListAvatarsDisabled leaves avatars out of the chat list's rows. They
-	// are shown only in a terminal that shows sixel graphics: at the size
-	// of a row, characters can't draw a face.
-	ListAvatarsDisabled bool `toml:"list_avatars_disabled,omitempty"`
 	// MediaPreviewNamesShown keeps a previewed attachment's name line
 	// above its picture. Off by default: the picture is the attachment,
 	// and one with no preview yet still shows its name.
