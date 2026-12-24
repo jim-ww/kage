@@ -1,16 +1,4 @@
 https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Dino
-## TODO
-- decide place/look for chat list avatars. decide how to handle contacts without ones
-- preview gifs? via sixel. toggleble
-
-## Bugs
-- sixel chat previews show little black bottom margin
-
-## Release notes
-- going back to a release before attachment links and quotes were sealed at rest (1d629c8) shows them as base64: export the history with `kage export` before downgrading
-- going back to a release before storage data keys were wrapped by the password (0262d09) can't open an encrypted history: export it with `kage export` before downgrading
-- going back to a release before OMEMO keys were sealed at rest can't use this device's OMEMO identity while storage encryption is on: turn it off (Storage password, empty) before downgrading
-
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - XEP-0479 (Compliance Suites 2023), goal Advanced Client everywhere. Self-assessed against kage.doap:
@@ -33,17 +21,16 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - no screenshot (schema:screenshot): the site publishes none yet
 
 ## Features
-- auto adjust video/audio call quality on bad internet connection
-- add more clear mic/video
-- should also encrypt saved attachments?
-- archive contact chats? integrate that together with existing 'hide' feature? e.g. hidden == archived
+- auto adjust video/audio call quality on bad internet connection, while respecting/trying to go back to user preffered one?
+- ? ui: add more clear mic/video
+- security: should also encrypt saved attachments?
 - account logount option (that also cleans up OMEMO devices)
-- add image preview for file manager? same way we have avatars
+- file manager: add image preview (sixel with fallback to half blocks). toggleable
 - ux: open chat composer (textbox) of message size (with limits)
 - group chats: per-room notification setting (all / mentions / none)
 - group chats: room avatars (vcard-temp avatar of the room)
 - group chats: browse a server's public rooms (disco#items on its conference service) and search search.jabber.network
 - group chats: open xmpp: links clicked elsewhere (x-scheme-handler/xmpp desktop entry, `kage open <uri>` handing it to the TUI)
 - select & yank text in draft with mouse
-- chat view: vim motions for textinput (visual/insert mode emulation)
-- preview files text contents (in separate viewport?)
+- ? chat view: vim motions for textinput (visual/insert mode emulation)
+- ? preview files text contents (in separate viewport?)
