@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"image"
 	"image/jpeg"
+	"image/png"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
@@ -240,13 +242,47 @@ func TestJPEGToPNG(t *testing.T) {
 	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 5, 3)), nil); err != nil {
 		t.Fatal(err)
 	}
-	out, err := toPNG(buf.Bytes())
+	out, w, h, err := publishablePNG(buf.Bytes(), "jpeg")
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(out))
-	if err != nil || format != "png" || cfg.Width != 5 || cfg.Height != 3 {
-		t.Errorf("converted = %s %dx%d, err %v; want png 5x3", format, cfg.Width, cfg.Height, err)
+	if err != nil || format != "png" || cfg.Width != 5 || cfg.Height != 3 || w != 5 || h != 3 {
+		t.Errorf("converted = %s %dx%d (said %dx%d), err %v; want png 5x3", format, cfg.Width, cfg.Height, w, h, err)
+	}
+}
+
+// A large photo is scaled down until it fits in one small stanza, keeping
+// its aspect ratio; a small PNG is published as it is.
+func TestPublishablePNGShrinks(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 1200, 800))
+	rng := rand.New(rand.NewPCG(1, 2))
+	for i := range src.Pix {
+		src.Pix[i] = byte(rng.Uint32())
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, src); err != nil {
+		t.Fatal(err)
+	}
+	out, w, h, err := publishablePNG(buf.Bytes(), "png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) > avatarPublishBytes {
+		t.Errorf("published %d bytes, over %d", len(out), avatarPublishBytes)
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(out))
+	if err != nil || cfg.Width != w || cfg.Height != h || w > avatarMaxSide || w*2 != h*3 {
+		t.Errorf("published %dx%d (said %dx%d), err %v; want 3:2 within %d", cfg.Width, cfg.Height, w, h, err, avatarMaxSide)
+	}
+
+	buf.Reset()
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 64, 64))); err != nil {
+		t.Fatal(err)
+	}
+	small, _, _, err := publishablePNG(buf.Bytes(), "png")
+	if err != nil || !bytes.Equal(small, buf.Bytes()) {
+		t.Errorf("small PNG not kept as it is (err %v)", err)
 	}
 }
 

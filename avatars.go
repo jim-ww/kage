@@ -23,6 +23,7 @@ import (
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
+	"golang.org/x/image/draw"
 	"mellium.im/xmpp/jid"
 )
 
@@ -345,17 +346,58 @@ func (s *accountSession) syncAvatarOnce(ctx context.Context, srv *ipc.Server, ac
 	s.syncAvatar(ctx, srv, accountIdx, bare)
 }
 
-// toPNG re-encodes a JPEG or GIF image (its first frame) as PNG.
-func toPNG(data []byte) ([]byte, error) {
+const (
+	// avatarMaxSide is the largest width or height an avatar of ours is
+	// published at: contacts show it a few cells wide.
+	avatarMaxSide = 192
+	// avatarMinSide is as far down as publishablePNG scales to fit
+	// avatarPublishBytes.
+	avatarMinSide = 48
+	// avatarPublishBytes caps each rendition we publish. It goes base64
+	// in one stanza, ahead of everything else on the stream: servers
+	// refuse a large stanza (closing the stream), and a rate-limited one
+	// holds every message behind it until it's read.
+	avatarPublishBytes = 32 << 10
+)
+
+// publishablePNG is data (PNG, JPEG or GIF's first frame) as the PNG we
+// publish: scaled down to avatarMaxSide, and further until it's within
+// avatarPublishBytes. A PNG already within both is kept as it is.
+func publishablePNG(data []byte, format string) (out []byte, width, height int, err error) {
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		return nil, err
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if format == "png" && len(data) <= avatarPublishBytes && max(w, h) <= avatarMaxSide {
+		return data, w, h, nil
 	}
-	return buf.Bytes(), nil
+	side := min(max(w, h), avatarMaxSide)
+	for {
+		sw, sh := w, h
+		if max(w, h) > side {
+			sw, sh = max(1, w*side/max(w, h)), max(1, h*side/max(w, h))
+		}
+		var src image.Image = img
+		if sw != w || sh != h {
+			dst := image.NewRGBA(image.Rect(0, 0, sw, sh))
+			draw.CatmullRom.Scale(dst, dst.Bounds(), img, b, draw.Src, nil)
+			src = dst
+		}
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, src); err != nil {
+			return nil, 0, 0, err
+		}
+		if buf.Len() <= avatarPublishBytes {
+			return buf.Bytes(), sw, sh, nil
+		}
+		if side <= avatarMinSide {
+			return nil, 0, 0, fmt.Errorf("avatar is %s as PNG even at %dx%d, over the %s limit",
+				humanBytes(buf.Len()), sw, sh, humanBytes(avatarPublishBytes))
+		}
+		side = max(avatarMinSide, side*3/4)
+	}
 }
 
 // SetOwnAvatar publishes a local image file as this account's avatar
@@ -385,24 +427,21 @@ func (a *adapter) SetOwnAvatar(accountIdx int, path string) error {
 		return fmt.Errorf("reading avatar: not a usable image: %w", err)
 	}
 	// Every avatar is published as PNG at least (XEP-0084 §4.2.1); a GIF
-	// goes beside its first frame's, for clients that play it.
-	img := xmpp.AvatarImage{Data: data, Type: "image/png", Width: cfg.Width, Height: cfg.Height}
-	var alternates []xmpp.AvatarImage
+	// goes beside its first frame's, for clients that play it, if it's
+	// small enough to go as it is.
 	switch format {
-	case "png":
-	case "jpeg", "gif":
-		if img.Data, err = toPNG(data); err != nil {
-			return fmt.Errorf("reading avatar: %w", err)
-		}
-		if len(img.Data) > xmpp.AvatarMaxBytes {
-			return fmt.Errorf("avatar is %s as PNG, over the %s limit",
-				humanBytes(len(img.Data)), humanBytes(xmpp.AvatarMaxBytes))
-		}
-		if format == "gif" {
-			alternates = append(alternates, xmpp.AvatarImage{Data: data, Type: "image/gif", Width: cfg.Width, Height: cfg.Height})
-		}
+	case "png", "jpeg", "gif":
 	default:
 		return fmt.Errorf("avatar is %s; only PNG, JPEG and GIF can be published", format)
+	}
+	pngData, w, h, err := publishablePNG(data, format)
+	if err != nil {
+		return fmt.Errorf("reading avatar: %w", err)
+	}
+	img := xmpp.AvatarImage{Data: pngData, Type: "image/png", Width: w, Height: h}
+	var alternates []xmpp.AvatarImage
+	if format == "gif" && len(data) <= avatarPublishBytes && max(cfg.Width, cfg.Height) <= avatarMaxSide {
+		alternates = append(alternates, xmpp.AvatarImage{Data: data, Type: "image/gif", Width: cfg.Width, Height: cfg.Height})
 	}
 
 	id, err := client.PublishAvatar(context.Background(), img, alternates...)
