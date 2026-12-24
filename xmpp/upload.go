@@ -71,7 +71,7 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 	// Service discovery and slot negotiation are tiny XMPP round trips. Keep
 	// them tightly bounded so a server that does not implement XEP-0363 cannot
 	// leave the UI waiting forever before the HTTP transfer even begins.
-	discoveryCtx, cancelDiscovery := context.WithTimeout(ctx, 40*time.Second)
+	discoveryCtx, cancelDiscovery := context.WithTimeout(ctx, uploadWalkTimeout)
 	defer cancelDiscovery()
 	service, maxSize, err := c.uploadService(discoveryCtx)
 	if err != nil {
@@ -151,10 +151,13 @@ func putRequest(ctx context.Context, slot upload.Slot, body io.Reader, size int6
 }
 
 // uploadService returns the JID of the account domain's XEP-0363 HTTP upload
-// component and its max-file-size (0 if none), discovered via a disco walk the first time this is called and
-// cached on c afterward — including a cached failure, so a server that just
-// doesn't offer upload isn't re-walked on every single file send.
+// component and its max-file-size (0 if none), discovered via a disco walk the
+// first time this is called and cached on c afterward - including a cached
+// failure, so a server that just doesn't offer upload isn't re-walked on every
+// single file send. Callers at the same time share one walk.
 func (c *Client) uploadService(ctx context.Context) (jid.JID, int64, error) {
+	c.uploadWalk.Lock()
+	defer c.uploadWalk.Unlock()
 	c.mu.Lock()
 	if c.uploadSvcSet {
 		svc, maxSize, err := c.uploadSvc, c.uploadMax, c.uploadSvcErr
@@ -165,11 +168,11 @@ func (c *Client) uploadService(ctx context.Context) (jid.JID, int64, error) {
 
 	svc, maxSize, err := c.discoverUploadService(ctx)
 
-	// A timeout is transient - the service may just have been slow to answer
-	// this once. Only cache a definitive "not advertised" result, so a slow
-	// disco walk doesn't permanently disable uploads for the rest of the
-	// session.
-	if !errors.Is(err, context.DeadlineExceeded) {
+	// A timeout or a broken stream is transient - the service may just have
+	// been slow to answer this once. Only cache a definitive result, so a
+	// slow disco walk doesn't permanently disable uploads for the rest of
+	// the session.
+	if err == nil || errors.Is(err, ErrUploadUnavailable) {
 		c.mu.Lock()
 		c.uploadSvc, c.uploadMax, c.uploadSvcErr, c.uploadSvcSet = svc, maxSize, err, true
 		c.mu.Unlock()
@@ -177,6 +180,37 @@ func (c *Client) uploadService(ctx context.Context) (jid.JID, int64, error) {
 
 	return svc, maxSize, err
 }
+
+// PrefetchUploadService finds the upload service ahead of the first file
+// sent, so that send doesn't wait for the disco walk.
+func (c *Client) PrefetchUploadService(ctx context.Context) {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	ctx, cancelWalk := context.WithTimeout(ctx, uploadWalkTimeout)
+	defer cancelWalk()
+	if _, _, err := c.uploadService(ctx); err != nil {
+		slog.Debug("prefetching the upload service", "jid", c.JID.String(), "err", err)
+	}
+}
+
+// inheritUploadService takes prev's upload service, if it found one: the
+// server's components don't change with a reconnect.
+func (c *Client) inheritUploadService(prev *Client) {
+	prev.mu.Lock()
+	svc, maxSize, err, set := prev.uploadSvc, prev.uploadMax, prev.uploadSvcErr, prev.uploadSvcSet
+	prev.mu.Unlock()
+	c.mu.Lock()
+	c.uploadSvc, c.uploadMax, c.uploadSvcErr, c.uploadSvcSet = svc, maxSize, err, set
+	c.mu.Unlock()
+}
+
+const (
+	// uploadWalkTimeout bounds a whole upload-service discovery.
+	uploadWalkTimeout = 40 * time.Second
+	// uploadItemTimeout bounds asking one of the domain's items what it is:
+	// one that never answers mustn't hold up the rest.
+	uploadItemTimeout = 5 * time.Second
+)
 
 func (c *Client) discoverUploadService(ctx context.Context) (jid.JID, int64, error) {
 	root := c.JID.Domain()
@@ -199,30 +233,45 @@ func (c *Client) discoverUploadService(ctx context.Context) (jid.JID, int64, err
 		return jid.JID{}, 0, fmt.Errorf("closing upload-service discovery: %w", err)
 	}
 
-	// Query each item's features in turn. A single unresponsive item (a
-	// gateway or component that never answers) must not be able to burn the
-	// whole shared ctx before we ever reach the real upload service further
-	// down the list - so each query gets its own bounded slice of time,
-	// independent of how much the earlier items used.
-	for i, item := range services {
-		itemCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		info, err := disco.GetInfo(itemCtx, item.Node, item.JID, c.session)
-		cancel()
-		if err != nil {
-			slog.Warn("upload discovery: failed to get info", "service", item.JID, "err", err)
-			if ctx.Err() != nil {
-				return jid.JID{}, 0, fmt.Errorf("upload discovery timed out on %s (checked %d/%d services): %w", root, i, len(services), ctx.Err())
-			}
+	// Every item is asked at once: one at a time, a server with many
+	// components (gateways, pubsub services) takes a round trip each before
+	// the upload one is reached. The first that offers upload is taken.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type answer struct {
+		item items.Item
+		info disco.Info
+		err  error
+	}
+	answers := make(chan answer, len(services))
+	for _, item := range services {
+		go func() {
+			itemCtx, cancelItem := context.WithTimeout(ctx, uploadItemTimeout)
+			defer cancelItem()
+			info, err := disco.GetInfo(itemCtx, item.Node, item.JID, c.session)
+			answers <- answer{item, info, err}
+		}()
+	}
+	unanswered := 0
+	for range services {
+		a := <-answers
+		if a.err != nil {
+			slog.Debug("upload discovery: failed to get info", "service", a.item.JID, "err", a.err)
+			unanswered++
 			continue
 		}
-		var features []string
-		for _, f := range info.Features {
-			features = append(features, f.Var)
+		if supportsUpload(a.info) {
+			slog.Debug("upload discovery: found", "service", a.item.JID)
+			return a.item.JID, uploadMaxSize(a.info), nil
 		}
-		slog.Debug("upload discovery: service features", "service", item.JID, "features", features)
-		if supportsUpload(info) {
-			return item.JID, uploadMaxSize(info), nil
-		}
+	}
+	if err := ctx.Err(); err != nil {
+		return jid.JID{}, 0, fmt.Errorf("upload discovery on %s: %w", root, err)
+	}
+	// Not cached as unavailable: the upload service may be among those that
+	// didn't answer this time.
+	if unanswered > 0 {
+		return jid.JID{}, 0, fmt.Errorf("no upload service found on %s; %d of its %d services didn't answer", root, unanswered, len(services))
 	}
 	return jid.JID{}, 0, fmt.Errorf("%w: no XEP-0363 HTTP upload service advertised by %s", ErrUploadUnavailable, root)
 }

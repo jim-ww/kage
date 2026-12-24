@@ -56,6 +56,10 @@ type Client struct {
 	evBuf    []Event
 	evClosed bool
 
+	// uploadWalk is held through uploadService, so callers at once share
+	// one disco walk.
+	uploadWalk sync.Mutex
+
 	mu                    sync.Mutex
 	err                   error        // set when serve() returns, e.g. on an unexpected disconnect
 	uploadSvc             jid.JID      // cached result of uploadService's disco walk, once found
@@ -185,6 +189,10 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 	c.discoMux = newDiscoMux(c.handleJingleIQ, c.handleIBB, c.handleRosterPush, c.handleBlockPush, c.handleServicesPush, c.handlePing)
 	go c.serve()
 	go c.forwardEvents()
+
+	if prev != nil {
+		c.inheritUploadService(prev)
+	}
 
 	if c.Resumed() {
 		// The server kept what this stream had set up.

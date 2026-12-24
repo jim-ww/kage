@@ -1142,6 +1142,11 @@ func superviseAccount(ctx context.Context, srv *ipc.Server, a *adapter, accountI
 			go enterRooms(ctx, srv, accountIdx, s)
 		}
 		go selfPingRooms(ctx, srv, accountIdx, s, s.client.Load())
+		// Found before the first file is sent, not by it; a stream that
+		// carries on another already knows it.
+		go recoverAndLog(s.account.JID, "prefetching the upload service", func() {
+			s.client.Load().PrefetchUploadService(ctx)
+		})
 		listen(ctx, srv, accountIdx, s)
 
 		client := s.client.Load()
