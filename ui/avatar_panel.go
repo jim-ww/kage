@@ -130,7 +130,7 @@ func (m Model) renderAvatarPanel(width, freeRows int) string {
 	if cached, ok := avatarPanelCache.get(key); ok {
 		if pixels {
 			// The one mark may stand for another avatar by now.
-			imageMarker("avatar-panel", src, cols, rows)
+			imageMarker("avatar-panel", circleAvatar(src), cols, rows)
 		}
 		return cached
 	}
@@ -141,7 +141,7 @@ func (m Model) renderAvatarPanel(width, freeRows int) string {
 			sb.WriteByte('\n')
 		} else if pixels {
 			// One mark for whoever the panel shows: one picture kept.
-			line = imageMarker("avatar-panel", src, cols, rows) + line
+			line = imageMarker("avatar-panel", circleAvatar(src), cols, rows) + line
 		}
 		writeCentered(&sb, line, cols, width)
 	}

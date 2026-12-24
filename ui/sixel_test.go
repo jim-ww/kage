@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -14,7 +15,8 @@ import (
 )
 
 // sixelWorld is a chat with Bob's downloaded picture, previews drawn in
-// pixels on 10x20-pixel cells when on.
+// pixels on 10x20-pixel cells when on; no avatars in the chat list's rows,
+// so the preview is the one picture.
 func sixelWorld(on bool) func() goldenWorld {
 	return with(chatWorld, bobMsgs(
 		Message{ID: "i1", StoreID: 1, Author: "Bob", SentAt: ts(14, 9, 0), Content: imageURL, Attachments: []string{imageURL}},
@@ -22,6 +24,7 @@ func sixelWorld(on bool) func() goldenWorld {
 	), withImage, func(w *goldenWorld) {
 		w.display.SixelPreviews = on
 		w.display.SixelCellWidth, w.display.SixelCellHeight = 10, 20
+		w.display.ListAvatarsDisabled = true
 	})
 }
 
@@ -34,7 +37,7 @@ func frameImagesOf(d *driver) []runtime.Image {
 
 func startSixel(t *testing.T, on bool) *driver {
 	t.Helper()
-	t.Cleanup(func() { setSixelPreviews(false, 0, 0) })
+	t.Cleanup(func() { setSixelPreviews(false, 0, 0); setListAvatars(true) })
 	return sixelWorld(on)().start(t, 80, 24)
 }
 
@@ -339,8 +342,8 @@ func TestSixelAvatarCandidate(t *testing.T) {
 }
 
 // TestSixelChatListAvatars: with pictures in pixels, a chat's row has its
-// avatar, two rows tall and square in the terminal's cells, left of the
-// name; without, rows are as they were.
+// avatar, round, two rows tall and square in the terminal's cells, left
+// of the name; without pixels, rows are as they were.
 func TestSixelChatListAvatars(t *testing.T) {
 	d := startSixelAvatar(t, true)
 	img, ok := imageKeyed(frameImagesOf(d), "avatar-row:bob@example.test")
@@ -355,6 +358,9 @@ func TestSixelChatListAvatars(t *testing.T) {
 	g := d.m.Frame()
 	if c := g.At(img.X+img.Cols, img.Y); c.Text != " " {
 		t.Errorf("no gap after the avatar: %q", c.Text)
+	}
+	if a := img.Src.At(0, 0); alpha(a) != 0 {
+		t.Errorf("row avatar's corner drawn: %v", a)
 	}
 	if _, ok := imageKeyed(frameImagesOf(d), "avatar-row:carol"); ok {
 		t.Error("Carol, without an avatar, has one in her row")
@@ -380,5 +386,26 @@ func TestSixelChatListAvatarsDisabled(t *testing.T) {
 	d.settleRender()
 	if img, ok := imageKeyed(frameImagesOf(d), "avatar-row:"); ok {
 		t.Errorf("row avatar drawn while disabled: %+v", img)
+	}
+}
+
+func alpha(c color.Color) uint32 { _, _, _, a := c.RGBA(); return a }
+
+// TestCircleAvatar: the middle square, transparent outside its circle;
+// the same copy for the same picture.
+func TestCircleAvatar(t *testing.T) {
+	src := goldenImage(64, 32)
+	c := circleAvatar(src)
+	if b := c.Bounds(); b.Dx() != 32 || b.Dy() != 32 {
+		t.Fatalf("cut to %v", b)
+	}
+	if alpha(c.At(0, 0)) != 0 || alpha(c.At(31, 31)) != 0 {
+		t.Error("corners drawn")
+	}
+	if alpha(c.At(16, 16)) != 0xffff || alpha(c.At(16, 0)) != 0xffff {
+		t.Error("inside the circle not drawn")
+	}
+	if circleAvatar(src) != c {
+		t.Error("a new copy for the same picture")
 	}
 }

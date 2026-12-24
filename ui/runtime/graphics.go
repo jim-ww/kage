@@ -136,10 +136,11 @@ func (g *gfx) store(k string, b []byte) {
 }
 
 // encodeSixel is src scaled to fit w by h pixels, its proportions kept,
-// as sixel; nil if it can't be encoded. Transparent pixels show the
-// terminal's background, as does what of the box it leaves (its cells
-// are blank): the box is whole cells, and a picture stretched to fill it
-// would come out squeezed.
+// as sixel; nil if it can't be encoded. Transparent pixels leave what's
+// under them, the picture's blank cells (DECSIXEL P2=1: with P2=0, some
+// terminals paint them black), as does what of the box it leaves: the box
+// is whole cells, and a picture stretched to fill it would come out
+// squeezed.
 func encodeSixel(src image.Image, w, h int) []byte {
 	if src == nil || w <= 0 || h <= 0 {
 		return nil
@@ -154,12 +155,33 @@ func encodeSixel(src image.Image, w, h int) []byte {
 	} else {
 		xdraw.CatmullRom.Scale(dst, dst.Bounds(), src, b, xdraw.Src, nil)
 	}
+	hardenAlpha(dst)
 	var buf bytes.Buffer
 	enc := sixel.NewEncoder(&buf)
+	enc.Transparent = true
 	if err := enc.Encode(dst); err != nil {
 		return nil
 	}
 	return buf.Bytes()
+}
+
+// hardenAlpha makes each pixel of img opaque or transparent, as sixel
+// draws them: a partly transparent one (a round avatar's scaled edge)
+// would be drawn in its premultiplied color, darker.
+func hardenAlpha(img *image.RGBA) {
+	p := img.Pix
+	for i := 0; i+3 < len(p); i += 4 {
+		switch a := uint32(p[i+3]); {
+		case a == 255:
+		case a < 128:
+			p[i], p[i+1], p[i+2], p[i+3] = 0, 0, 0, 0
+		default:
+			p[i] = uint8(min(255, uint32(p[i])*255/a))
+			p[i+1] = uint8(min(255, uint32(p[i+1])*255/a))
+			p[i+2] = uint8(min(255, uint32(p[i+2])*255/a))
+			p[i+3] = 255
+		}
+	}
 }
 
 // fitSize is the largest size of srcW by srcH's proportions within w by

@@ -280,18 +280,18 @@ func rowAvatarSpace() int {
 	return 0
 }
 
-// rowAvatarSource is address's avatar for its chat row: the kept picture
+// rowAvatarSource is chat's avatar for its row, round: the kept picture
 // (plenty at that size), an animated one's first frame, which the row
-// doesn't play.
-func rowAvatarSource(address string) (image.Image, bool) {
-	key := strings.ToLower(address)
+// doesn't play; nil without one.
+func rowAvatarSource(chat Chat) image.Image {
+	key := strings.ToLower(chat.Address)
 	avatarMu.RLock()
-	defer avatarMu.RUnlock()
+	img := avatarPictures[key]
 	if a := avatarAnims[key]; a != nil && len(a.frames) > 0 {
-		return a.frames[0], true
+		img = a.frames[0]
 	}
-	img, ok := avatarPictures[key]
-	return img, ok && img != nil
+	avatarMu.RUnlock()
+	return circleAvatar(img)
 }
 
 // rowAvatarBlocks caches each row avatar's half-blocks, by picture and
@@ -317,8 +317,8 @@ func (m Model) drawChatListAvatars(body draw.Region) {
 		if !ok {
 			continue
 		}
-		src, ok := rowAvatarSource(chat.Address)
-		if !ok {
+		src := rowAvatarSource(chat)
+		if src == nil {
 			continue
 		}
 		k := rowAvatarKey{src, cols}
