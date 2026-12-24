@@ -220,6 +220,37 @@ func (s *accountSession) confirmPendingAcks(ctx context.Context, srv *ipc.Server
 	}
 }
 
+// settleTimeout bounds how long closing waits for the server to confirm
+// what was sent.
+const settleTimeout = 2 * time.Second
+
+// settle has what was sent on s's stream confirmed before it's closed on
+// purpose, marking failed whatever the server doesn't confirm in time:
+// otherwise it would show as neither reaching the server nor failed,
+// never to be retried.
+func (s *accountSession) settle(srv *ipc.Server) {
+	client, err := s.liveClient()
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), settleTimeout)
+	defer cancel()
+	if !client.StreamManaged() {
+		s.confirmPendingAcks(ctx, srv, s.accountIdx)
+		return
+	}
+	left := client.Settle(ctx)
+	if len(left) == 0 {
+		return
+	}
+	slog.Warn("closing with messages the server hasn't confirmed; marking them failed", "jid", s.account.JID, "count", len(left))
+	persistCtx, persistCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer persistCancel()
+	for _, m := range left {
+		s.markSendFailed(persistCtx, srv, s.accountIdx, s.sentTo(m), m.ID)
+	}
+}
+
 // markHandled marks the messages the server acknowledged handling
 // (XEP-0198 §4) ServerAcked. Chat states and the like among them aren't
 // stored, and are passed over.

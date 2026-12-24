@@ -240,3 +240,39 @@ func TestMessageHandledAgainstProsody(t *testing.T) {
 		}
 	}
 }
+
+// TestSettleAgainstProsody: before closing, what the server acknowledges
+// is settled; a message it never got is reported once the wait is over.
+func TestSettleAgainstProsody(t *testing.T) {
+	aliceAcc := newAccount(t)
+	bobAcc := newAccount(t)
+	alice, _ := dialAliceBob(t, aliceAcc, bobAcc)
+	ctx := context.Background()
+	deadline := time.Now().Add(5 * time.Second)
+	for !alice.StreamManaged() {
+		if time.Now().After(deadline) {
+			t.Fatal("alice's stream isn't stream managed")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if _, err := alice.Send(ctx, bobAcc.jid, "settled", SendOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	settleCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	left := alice.Settle(settleCtx)
+	cancel()
+	if len(left) != 0 {
+		t.Fatalf("left unacknowledged: %+v", left)
+	}
+
+	// Counted as sent, never written: the server can't acknowledge it.
+	alice.sm.mu.Lock()
+	alice.sm.unacked = append(alice.sm.unacked, []byte(`<message to='`+bobAcc.jid+`' id='never' type='chat'/>`))
+	alice.sm.mu.Unlock()
+	settleCtx, cancel = context.WithTimeout(ctx, 500*time.Millisecond)
+	left = alice.Settle(settleCtx)
+	cancel()
+	if len(left) != 1 || left[0].ID != "never" {
+		t.Fatalf("left unacknowledged: %+v, want the one never sent", left)
+	}
+}

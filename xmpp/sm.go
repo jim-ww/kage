@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"strconv"
 	"sync"
+	"time"
 
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp"
@@ -499,6 +500,41 @@ func bindFeature() xmpp.StreamFeature {
 		return bind(ctx, s, data)
 	}
 	return f
+}
+
+// settlePoll is how often Settle looks whether the server acknowledged
+// everything.
+const settlePoll = 20 * time.Millisecond
+
+// Settle asks the server to acknowledge what we sent (§4) and waits until
+// it has or ctx ends, returning the messages it still hasn't: before
+// closing, what may never have reached it. Nothing without stream
+// management.
+func (c *Client) Settle(ctx context.Context) []SentMessage {
+	if !c.StreamManaged() {
+		return nil
+	}
+	pending := func() []SentMessage {
+		c.sm.mu.Lock()
+		defer c.sm.mu.Unlock()
+		return messagesIn(c.sm.unacked)
+	}
+	if len(pending()) == 0 {
+		return nil
+	}
+	go c.requestAck() // a stuck stream mustn't hold this past ctx
+	tick := time.NewTicker(settlePoll)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return pending()
+		case <-tick.C:
+			if left := pending(); len(left) == 0 {
+				return nil
+			}
+		}
+	}
 }
 
 // requestAck sends an <r/> (§4).

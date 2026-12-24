@@ -496,6 +496,15 @@ func (b *backend) Shutdown() {
 	}
 	if b.adapter != nil {
 		b.adapter.mu.Lock()
+		// With nothing new sent (the TUIs are gone), what was is confirmed
+		// or marked failed, every account at once.
+		var wg sync.WaitGroup
+		for _, s := range b.adapter.sessions {
+			if s != nil {
+				wg.Go(func() { s.settle(nil) }) // the TUIs, gone, are told by storage
+			}
+		}
+		wg.Wait()
 		for _, s := range b.adapter.sessions {
 			if s == nil {
 				continue
