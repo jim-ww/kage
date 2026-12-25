@@ -87,8 +87,8 @@ func TestResyncRecoversSkippedMessage(t *testing.T) {
 	missed := send(alice, bobAcc.jid, "missed message")
 	deliver(bobSess, bobClient, aliceAcc.jid, send(alice, bobAcc.jid, "later message"))
 
-	if n := syncArchiveForContact(ctx, nil, 0, bobSess, bobClient, aliceAcc.jid, mamCursor{}, true, false); n < 1 {
-		t.Errorf("resync recovered %d messages, want at least 1", n)
+	if n, err := syncArchiveForContact(ctx, nil, 0, bobSess, bobClient, aliceAcc.jid, mamCursor{}, true, false); err != nil || n < 1 {
+		t.Errorf("resync recovered %d messages (err %v), want at least 1", n, err)
 	}
 
 	rows, err := bobDB.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{

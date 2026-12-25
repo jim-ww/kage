@@ -933,7 +933,7 @@ func (a *adapter) ResyncChat(accountIdx int, address string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return syncArchiveForContact(context.Background(), a.srv, accountIdx, s, client, address, mamCursor{}, true, false), nil
+	return syncArchiveForContact(context.Background(), a.srv, accountIdx, s, client, address, mamCursor{}, true, false)
 }
 
 // AnswerSubscription answers address's request to see our presence (RFC

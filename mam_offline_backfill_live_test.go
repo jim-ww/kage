@@ -299,8 +299,11 @@ func TestMAMCursorRecoversWithoutAStoredRowForItsArchiveID(t *testing.T) {
 	sendAll(t, ctx, bob, aliceAcc.jid, missed)
 
 	t.Run("recovers from the cursor's own timestamp", func(t *testing.T) {
-		page, ok := sess.recoverMAMCursor(ctx, alice, bobAcc.jid,
+		page, ok, err := sess.recoverMAMCursor(ctx, alice, bobAcc.jid,
 			mamCursor{archiveID: cur.Archiveid, sentAt: cur.Lastsentat}, 50)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if !ok {
 			t.Fatal("recoverMAMCursor gave up even though the cursor carries its own timestamp - this is the regression: it used to insist on a messages row that, by construction, is not there")
 		}
@@ -312,8 +315,11 @@ func TestMAMCursorRecoversWithoutAStoredRowForItsArchiveID(t *testing.T) {
 		// with its messages row gone there is nothing left to anchor a <start>
 		// date on - so the archive gets re-walked from the beginning instead
 		// of the contact being abandoned.
-		page, ok := sess.recoverMAMCursor(ctx, alice, bobAcc.jid,
+		page, ok, err := sess.recoverMAMCursor(ctx, alice, bobAcc.jid,
 			mamCursor{archiveID: cur.Archiveid, sentAt: 0}, 50)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if !ok {
 			t.Fatal("recoverMAMCursor gave up on a legacy cursor instead of re-walking the archive")
 		}

@@ -197,6 +197,12 @@ func (c *Client) dispatchArchiveResult(r *mamResultElem, from jid.JID) {
 // none.
 var ErrNoArchive = errors.New("the server keeps no message archive")
 
+// ErrArchiveUnanswered is an archive query that got no answer: the stream
+// ended, or the server didn't answer in time, though it must answer every
+// IQ (RFC 6120 §8.2.3). Unlike an error the server answers with, it says
+// nothing about the archive.
+var ErrArchiveUnanswered = errors.New("archive query unanswered")
+
 // accountInfo is what our bare JID advertises.
 type accountInfo struct {
 	features map[string]bool
@@ -351,7 +357,7 @@ func (c *Client) fetchArchive(ctx context.Context, q archiveQuery) (ArchivePage,
 	iq := stanza.IQ{Type: stanza.SetIQ, ID: randomID(), To: to}
 	rc, err := c.session.SendIQElement(ctx, query, iq)
 	if err != nil {
-		return ArchivePage{}, fmt.Errorf("sending mam query: %w", err)
+		return ArchivePage{}, fmt.Errorf("sending mam query: %w: %w", ErrArchiveUnanswered, err)
 	}
 	defer rc.Close()
 

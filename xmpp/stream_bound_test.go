@@ -2,6 +2,7 @@ package xmpp
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"sync"
@@ -64,5 +65,21 @@ func TestRequestEndsWithStream(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Roster still waiting after the connection died")
+	}
+}
+
+// TestArchiveQueryUnanswered: a MAM query the server doesn't answer is
+// ErrArchiveUnanswered, which says nothing about the archive, unlike an
+// error it answers with.
+func TestArchiveQueryUnanswered(t *testing.T) {
+	c := silentServerClient(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	_, err := c.FetchArchive(ctx, "bob@example.test", "", 10)
+	if !errors.Is(err, ErrArchiveUnanswered) {
+		t.Errorf("unanswered query: %v, want ErrArchiveUnanswered", err)
+	}
+	if ArchiveIDUnknown(err) {
+		t.Error("unanswered query taken for the server not knowing the id")
 	}
 }

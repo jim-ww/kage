@@ -133,21 +133,65 @@ type accountSession struct {
 	ackPending []pendingAck
 	ackTimer   *time.Timer
 
-	// archiveSyncing keeps to one backfill at a time, see triggerArchiveSync.
-	archiveSyncing atomic.Bool
+	// archiveSyncing keeps to one backfill at a time, archiveSyncAgain has
+	// it run again for a caller that came while it ran, and archiveSyncOwed
+	// is one cut short, owed once the account is back; see
+	// triggerArchiveSync.
+	archiveSyncing   atomic.Bool
+	archiveSyncAgain atomic.Bool
+	archiveSyncOwed  atomic.Bool
 }
 
-// triggerArchiveSync runs syncArchive for s unless one is already running,
-// which covers what this caller wanted too: MAM cursors only move forward.
+// triggerArchiveSync runs syncArchive for s. One already running is run
+// again once done instead, as it may be past contacts that have more by
+// now. One cut short by an unanswered query has the connection checked,
+// and is owed: superviseAccount runs it once it's reconnected.
 func triggerArchiveSync(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession) {
-	if !s.archiveSyncing.CompareAndSwap(false, true) {
-		return
-	}
-	defer s.archiveSyncing.Store(false)
+	s.coalesceArchiveSync(func() bool { return runArchiveSync(ctx, srv, accountIdx, s) })
+}
 
+// coalesceArchiveSync is triggerArchiveSync's one-at-a-time part: run, or
+// have the run under way run again once done; a run that didn't go through
+// isn't repeated.
+func (s *accountSession) coalesceArchiveSync(run func() bool) {
+	s.archiveSyncAgain.Store(true)
+	for s.archiveSyncAgain.Load() && s.archiveSyncing.CompareAndSwap(false, true) {
+		s.archiveSyncAgain.Store(false)
+		done := run()
+		s.archiveSyncing.Store(false)
+		if !done {
+			return
+		}
+	}
+}
+
+// runArchiveSync is one triggerArchiveSync run, reporting whether it went
+// through.
+func runArchiveSync(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession) bool {
+	client := s.client.Load()
+	if client == nil {
+		return false
+	}
+	s.archiveSyncOwed.Store(false)
+	slog.Debug("syncArchive starting", "jid", s.account.JID)
+	start := time.Now()
 	broadcast(srv, ui.HistorySyncStartedMsg{AccountIdx: accountIdx})
-	syncArchive(ctx, srv, accountIdx, s)
+	err := syncArchiveWith(ctx, srv, accountIdx, s, client)
 	broadcast(srv, ui.HistorySyncFinishedMsg{AccountIdx: accountIdx})
+	slog.Debug("syncArchive done", "jid", s.account.JID, "elapsed", time.Since(start), "err", err)
+	if err == nil {
+		return true
+	}
+	s.archiveSyncOwed.Store(true)
+	if ctx.Err() != nil || client.Closed() {
+		return false
+	}
+	// Every IQ gets an answer (RFC 6120 §8.2.3): none is the stream being
+	// gone, or the server slow. A dead one would otherwise wait for the
+	// next keepalive.
+	slog.Warn("archive sync cut short by an unanswered query; checking the connection", "jid", s.account.JID, "err", err)
+	endDeadStream(s.account.JID, client, client.CheckAlive(ctx, keepAliveSilence))
+	return false
 }
 
 type pendingAck struct {
@@ -768,12 +812,7 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 	// backfill would wait unprocessed.
 	go superviseAccount(ctx, srv, a, idx, sess)
 
-	slog.Debug("syncArchive starting", "jid", acct.JID)
-	start = time.Now()
-	broadcast(srv, ui.HistorySyncStartedMsg{AccountIdx: idx})
-	syncArchive(ctx, srv, idx, sess)
-	broadcast(srv, ui.HistorySyncFinishedMsg{AccountIdx: idx})
-	slog.Debug("syncArchive done", "jid", acct.JID, "elapsed", time.Since(start))
+	triggerArchiveSync(ctx, srv, idx, sess)
 }
 
 // retryInitialConnect retries connectAccountLive with backoff after the first
@@ -807,9 +846,7 @@ func retryInitialConnect(ctx context.Context, srv *ipc.Server, a *adapter, idx i
 		go superviseAccount(ctx, srv, a, idx, sess)
 		a.flushOutbox(ctx, sess)
 
-		broadcast(srv, ui.HistorySyncStartedMsg{AccountIdx: idx})
-		syncArchive(ctx, srv, idx, sess)
-		broadcast(srv, ui.HistorySyncFinishedMsg{AccountIdx: idx})
+		triggerArchiveSync(ctx, srv, idx, sess)
 		return
 	}
 }
@@ -1161,9 +1198,12 @@ func superviseAccount(ctx context.Context, srv *ipc.Server, a *adapter, accountI
 		}
 
 		// What was sent while disconnected is only in the archive, unless
-		// the server kept it for the resumed stream.
-		if !resumed {
-			triggerArchiveSync(ctx, srv, accountIdx, s)
+		// the server kept it for the resumed stream; a sync the drop cut
+		// short is owed either way.
+		// Alongside listen, as at the first connect: events arriving during
+		// a long backfill would wait unprocessed.
+		if !resumed || s.archiveSyncOwed.Load() {
+			go triggerArchiveSync(ctx, srv, accountIdx, s)
 		}
 	}
 }
@@ -1607,10 +1647,15 @@ func mapPresence(ev xmpp.PresenceEvent) ui.Presence {
 
 // syncArchive backfills every contact's history from the server archive
 // (XEP-0313 MAM): what was sent from other devices or while offline.
-// Best-effort per contact, since not every server offers MAM.
-func syncArchive(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession) {
-	client := s.client.Load()
+// Best-effort per contact, since not every server offers MAM. A query that
+// goes unanswered stops it with an error wrapping
+// xmpp.ErrArchiveUnanswered: the stream is likely gone, so the contacts
+// after it would each wait out the same timeout.
+func syncArchive(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession) error {
+	return syncArchiveWith(ctx, srv, accountIdx, s, s.client.Load())
+}
 
+func syncArchiveWith(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession, client *xmpp.Client) error {
 	lastCursor := make(map[string]mamCursor)
 	if cursors, err := s.db.ListMamSyncCursors(ctx, s.account.JID); err == nil {
 		for _, row := range cursors {
@@ -1620,7 +1665,7 @@ func syncArchive(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 
 	entries := s.roster.Load()
 	if entries == nil {
-		return
+		return nil
 	}
 	// With no cursor stored for any contact, this account has never synced
 	// (just added): its whole archive is history, not unread. A resumed sync
@@ -1629,9 +1674,13 @@ func syncArchive(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	slog.Debug("syncArchive: contacts to check", "jid", s.account.JID, "contacts", len(*entries))
 	for peerJID := range *entries {
 		start := time.Now()
-		syncArchiveForContact(ctx, srv, accountIdx, s, client, peerJID, lastCursor[peerJID], false, countsUnread)
-		slog.Debug("syncArchiveForContact done", "jid", s.account.JID, "peer", peerJID, "elapsed", time.Since(start))
+		_, err := syncArchiveForContact(ctx, srv, accountIdx, s, client, peerJID, lastCursor[peerJID], false, countsUnread)
+		slog.Debug("syncArchiveForContact done", "jid", s.account.JID, "peer", peerJID, "elapsed", time.Since(start), "err", err)
+		if err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 // mamCursor is how far a contact's archive has been backfilled: the archive
@@ -1653,7 +1702,9 @@ func unixOrZero(t time.Time) int64 {
 
 // syncArchiveForContact pages through peerJID's archive after cursor,
 // storing and broadcasting each page, and returns how many new messages it
-// stored.
+// stored. It stops with an error wrapping xmpp.ErrArchiveUnanswered when a
+// query goes unanswered, which says nothing about the archive: the cursor
+// stays where the last answered page left it.
 //
 // resync walks it all to pick up items an earlier sync skipped: they still
 // decrypt from the ratchet's skipped-message keys as long as the session
@@ -1663,7 +1714,7 @@ func unixOrZero(t time.Time) int64 {
 //
 // countsUnread counts what it stores as unread: messages that arrived while
 // offline, not a first backfill of a whole archive.
-func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession, client *xmpp.Client, peerJID string, cursor mamCursor, resync, countsUnread bool) int {
+func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession, client *xmpp.Client, peerJID string, cursor mamCursor, resync, countsUnread bool) (int, error) {
 	const pageSize = 50
 	maxPages := 200 // guards against a misbehaving server never reporting complete
 	if resync {
@@ -1687,6 +1738,9 @@ func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int,
 		res, err := client.FetchArchive(pageCtx, peerJID, cursor.archiveID, pageSize)
 		cancel()
 		slog.Debug("mam page fetched", "jid", s.account.JID, "peer", peerJID, "page", page, "elapsed", time.Since(pageStart), "after", prev.archiveID, "items", len(res.Items), "last", res.Last, "complete", res.Complete, "err", err)
+		if errors.Is(err, xmpp.ErrArchiveUnanswered) {
+			return stored, err
+		}
 		if err != nil && !(cursor.archiveID != "" && xmpp.ArchiveIDUnknown(err)) {
 			break // no MAM here
 		}
@@ -1697,7 +1751,10 @@ func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int,
 			if cursor.archiveID == "" {
 				break
 			}
-			recovered, ok := s.recoverMAMCursor(ctx, client, peerJID, cursor, pageSize)
+			recovered, ok, err := s.recoverMAMCursor(ctx, client, peerJID, cursor, pageSize)
+			if err != nil {
+				return stored, err
+			}
 			if !ok {
 				break
 			}
@@ -1763,7 +1820,7 @@ func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int,
 			break
 		}
 	}
-	return stored
+	return stored, nil
 }
 
 // recoverMAMCursor re-fetches from cursor's time with an XEP-0313 <start>
@@ -1771,8 +1828,9 @@ func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int,
 // accepted the id. Without a time (a cursor stored before it was recorded),
 // it's looked up from the messages table, and failing that the archive is
 // re-walked from the start - safe, since processMAMItem dedupes. ok is false
-// if this comes back empty too, so the empty page was real.
-func (s *accountSession) recoverMAMCursor(ctx context.Context, client *xmpp.Client, peerJID string, cursor mamCursor, max uint64) (page xmpp.ArchivePage, ok bool) {
+// if this comes back empty too, so the empty page was real; err is set only
+// for a query that went unanswered (xmpp.ErrArchiveUnanswered).
+func (s *accountSession) recoverMAMCursor(ctx context.Context, client *xmpp.Client, peerJID string, cursor mamCursor, max uint64) (page xmpp.ArchivePage, ok bool, err error) {
 	var since time.Time
 	if cursor.sentAt > 0 {
 		since = time.Unix(cursor.sentAt, 0)
@@ -1785,12 +1843,15 @@ func (s *accountSession) recoverMAMCursor(ctx context.Context, client *xmpp.Clie
 
 	pageCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	page, err := client.FetchArchiveSince(pageCtx, peerJID, since, max)
+	page, err = client.FetchArchiveSince(pageCtx, peerJID, since, max)
 	slog.Debug("mam start-date fallback fetched", "jid", s.account.JID, "peer", peerJID, "since", since, "full_rewalk", since.IsZero(), "items", len(page.Items), "last", page.Last, "complete", page.Complete, "err", err)
-	if err != nil || (len(page.Items) == 0 && page.Last == "") {
-		return xmpp.ArchivePage{}, false
+	if errors.Is(err, xmpp.ErrArchiveUnanswered) {
+		return xmpp.ArchivePage{}, false, err
 	}
-	return page, true
+	if err != nil || (len(page.Items) == 0 && page.Last == "") {
+		return xmpp.ArchivePage{}, false, nil
+	}
+	return page, true, nil
 }
 
 // mamWalk is the state of one syncArchiveForContact walk processMAMItem
