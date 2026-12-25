@@ -197,18 +197,13 @@ func TestUploadRefusedOffersDirect(t *testing.T) {
 	}
 }
 
-// TestChatMenuSendsFilesDirectly: the chat menu opens the picker for a
-// file sent directly.
-func TestChatMenuSendsFilesDirectly(t *testing.T) {
+// TestChatSettingsSendFilesDirectly: the chat settings open the picker
+// for a file sent directly.
+func TestChatSettingsSendFilesDirectly(t *testing.T) {
 	m := newTestModelWithMessages(nil, &directDaemon{})
-	for _, it := range m.chatItemContextMenuItems(0) {
-		if it.label == "Send a file directly" {
-			it.run(&m)
-			if modalTitle(m) != "Send a file directly" {
-				t.Errorf("modal %q", modalTitle(m))
-			}
-			return
-		}
+	run := chatSettingsRow(t, &m, "Send a file directly")
+	run(&m)
+	if modalTitle(m) != "Send a file directly" {
+		t.Errorf("modal %q", modalTitle(m))
 	}
-	t.Error("no item sending a file directly")
 }

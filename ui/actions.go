@@ -230,12 +230,15 @@ func (m *Model) actionChatInfo() Cmd {
 	if title == "" {
 		title = chat.Address
 	}
-	body := &chatInfoBody{Text: text, address: chat.Address, accountIdx: m.currentAccount, base: lines}
+	body := &chatInfoBody{Text: text, address: chat.Address, accountIdx: m.currentAccount, base: lines, contact: contact}
 	open := m.openModal(&modal.Modal[*Model]{
 		ID:    chatInfoModalID,
 		Title: title,
 		Body:  body,
 		OnAct: func(m *Model, v any) Cmd {
+			if _, ok := v.(chatInfoSettings); ok {
+				return m.actionChatSettings()
+			}
 			if err := clipboard.WriteAll(v.(string)); err != nil {
 				return m.showNotification("copy failed")
 			}
@@ -313,8 +316,10 @@ type chatInfoBody struct {
 	*modal.Text
 	address    string
 	accountIdx int
-	base       []modal.Line // lines before the vCard's
-	height     int          // rows the screen has for it, 0 until sized
+	// contact is set for a contact's chat, which has a settings screen.
+	contact bool
+	base    []modal.Line // lines before the vCard's
+	height  int          // rows the screen has for it, 0 until sized
 
 	// picture is the avatar rendered at rows, for avatar generation gen.
 	picture string

@@ -1,5 +1,5 @@
 grid 30 10
-|  ◨   Bob <bob@example.test>  |
+|  ◨   Bob <bob@example.te…  ⚙ |
 |React to: pending one         |
 |🔍 type to search, e.g. fire,…|
 |👍  ❤️  😂  😮  😢  🙏  🔥    |
@@ -30,17 +30,17 @@ styles
 1 fg=p6 attrs=reverse
 2 fg=p6 attrs=bold,reverse
 3 fg=p6 attrs=bold
-4 fg=p1 attrs=bold
-5 fg=p7
+4 fg=p7
+5 fg=p1 attrs=bold
 6 fg=p7 attrs=reverse
 7 fg=p240
 8 attrs=reverse
 9 fg=p8
 10 fg=p6
 runs
-0 0+1:1 1+3:2 4+1:1 6+22:3
-1 0+21:4
-2 0+1:5 2+1:5 3+1:6 4+26:7
+0 0+1:1 1+3:2 4+1:1 6+20:3 27+3:4
+1 0+21:5
+2 0+1:4 2+1:4 3+1:6 4+26:7
 3 0+1:8 2+2:8
 5 0+5:3 6+8:9 14+3:3 18+5:9
 6 0+30:10

@@ -35,12 +35,16 @@ func TestChatInfoFromStatusBarAndMenu(t *testing.T) {
 	}
 
 	m.modals.Close()
-	items := m.chatItemContextMenuItems(0)
-	last := items[len(items)-1]
-	if last.label != "Info" || last.key != 'i' {
-		t.Fatalf("chat menu's last item = %q %q, want Info on i", last.label, last.key)
+	var info *contextMenuItem
+	for _, it := range m.chatItemContextMenuItems(0) {
+		if it.label == "Info" {
+			info = &it
+		}
 	}
-	last.run(&m)
+	if info == nil || info.key != 'i' {
+		t.Fatalf("chat menu's Info item = %+v, want one on i", info)
+	}
+	info.run(&m)
 	if modalTitle(m) != "Bob" {
 		t.Fatalf("chat menu Info opened %q, want Bob's info", modalTitle(m))
 	}

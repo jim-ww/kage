@@ -61,6 +61,13 @@ func connected(d *driver) {
 var overlayScenarios = []goldenScenario{
 	// ── Menus
 	{name: "menu/chat", world: defaultWorld, steps: inBobMenu},
+	{name: "screen/chat-settings", world: chatWorld, steps: func(d *driver) { d.clickZone(zoneChatSettingsButton) }},
+	{name: "screen/chat-settings-subscription", world: defaultWorld, steps: func(d *driver) {
+		d.key("down")
+		d.key("down")
+		d.key("m")
+		d.key("s")
+	}},
 	{name: "menu/chat-hover-item", world: defaultWorld, steps: func(d *driver) {
 		inBobMenu(d)
 		d.hoverText("Pin chat")

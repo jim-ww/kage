@@ -276,8 +276,9 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 
 	// The settings screen shows what's set now, whatever changed it.
 	defer func() {
-		if rm, ok := retModel.(Model); ok {
+		if rm, ok := retModel.(Model); ok && rm.modals.Open() {
 			rm.refreshSettings()
+			retModel = rm
 		}
 	}()
 

@@ -336,6 +336,7 @@ func (m *Model) openSettings(tab int) Cmd {
 // refreshSettings brings the settings screen, if open, up to date with
 // what it shows - an account's status changed, another account picked.
 func (m *Model) refreshSettings() {
+	m.refreshChatSettings()
 	md := m.modals.Find(settingsModalID)
 	if md == nil {
 		return

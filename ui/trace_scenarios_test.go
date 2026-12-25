@@ -63,7 +63,7 @@ var traceScenarios = []traceScenario{
 		tkey("m"), tkey("h"),
 	}},
 	{name: "actions/chat-menu", world: defaultWorld, steps: []traceStep{
-		tkey("m"), tkey("e"), tkey("down"), tkey("enter"),
+		tkey("m"), tkey("s"), tkey("down down down"), tkey("enter"), tkey("down"), tkey("enter"), tkey("esc"),
 		tkey("m"), tkey("m"), tkey("r"), ttype("ob"), tkey("enter"),
 		tkey("down"), tkey("p"), tkey("h"),
 	}},

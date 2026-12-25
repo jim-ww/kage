@@ -1,9 +1,9 @@
 grid 30 10
-|  ◨   Bob <bob@example.test>  |
-|Encryption                    |
-|✓ omemo-v1                    |
-|omemo-v2                      |
-|gpg                           |
+|  ◨   Bob <bob@example.te…  ⚙ |
+|Bob                           |
+|Rename                       r|
+|Pin chat                     p|
+|Mute notifications           m|
 |enter select · esc close      |
 |──────────────────────────────|
 | › m             📎    Send   |
@@ -15,13 +15,16 @@ styles
 1 fg=p6 attrs=reverse
 2 fg=p6 attrs=bold,reverse
 3 fg=p6 attrs=bold
-4 fg=p1 attrs=bold
-5 fg=p8
+4 fg=p7
+5 fg=p1 attrs=bold
+6 fg=p8
 runs
-0 0+1:1 1+3:2 4+1:1 6+22:3
-1 0+10:4
+0 0+1:1 1+3:2 4+1:1 6+20:3 27+3:4
+1 0+3:5
 2 0+30:1
-5 0+5:3 6+9:5 15+3:3 19+5:5
-6 0+30:5
-7 1+3:5 21+1:1 22+6:2 28+1:1
-9 1+26:5
+3 29+1:6
+4 29+1:6
+5 0+5:3 6+9:6 15+3:3 19+5:6
+6 0+30:6
+7 1+3:6 21+1:1 22+6:2 28+1:1
+9 1+26:6

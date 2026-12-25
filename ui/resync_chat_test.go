@@ -14,7 +14,7 @@ func (f *fakeResyncer) ResyncChat(accountIdx int, address string) Msg {
 	return ChatResyncedMsg{AccountIdx: accountIdx, Address: address, Recovered: 4}
 }
 
-func TestResyncChatMenuItem(t *testing.T) {
+func TestResyncChatSetting(t *testing.T) {
 	d := &fakeResyncer{}
 	m := newTestModelWithSender(d, nil)
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
@@ -22,15 +22,7 @@ func TestResyncChatMenuItem(t *testing.T) {
 	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 
-	var run func(*Model) Cmd
-	for _, it := range m.chatItemContextMenuItems(0) {
-		if it.label == "Re-sync history" {
-			run = it.run
-		}
-	}
-	if run == nil {
-		t.Fatal("chat menu has no Re-sync history item")
-	}
+	run := chatSettingsRow(t, &m, "Re-sync history")
 	batch, ok := run(&m)().(BatchMsg)
 	if !ok || len(batch) != 2 {
 		t.Fatalf("action returned %T, want the notice and the daemon call", batch)
