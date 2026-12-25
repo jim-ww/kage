@@ -4,13 +4,13 @@ grid 50 20
 |                                                  |
 |                                                  |
 |                                                  |
-|…                                                 |
-|…                                                 |
-|…                                                 |
-|…                                                 |
-|…                                                 |
-|…                                                 |
-|…                                                 |
+|         ╭─ dev · Members ─────────────╮          |
+|         │ + Add someone             a │          |
+|         │ alice@example.test · owne…  │          |
+|         │ dave@example.test · admin…  │          |
+|         │ eve@example.test · member   │          |
+|         │ mallory@example.test · ba…  │          |
+|         ╰─ enter options · esc close ─╯          |
 |                                                  |
 |                            ╭──────────────────╮  |
 |                            │ asking the room… │  |
@@ -25,18 +25,23 @@ styles
 1 fg=p6 attrs=reverse
 2 fg=p6 attrs=bold,reverse
 3 fg=p6 attrs=bold
-4 fg=p1 attrs=bold
-5 fg=p6
-6 attrs=bold
-7 fg=p8
+4 fg=p1
+5 fg=p1 attrs=bold
+6 fg=p8
+7 fg=p6
+8 attrs=bold
 runs
 0 0+1:1 1+3:2 4+1:1 6+43:3
-5 0+1:4
-6 0+1:1
-11 0+1:3
-13 28+20:5
-14 28+1:5 30+16:6 47+1:5
-15 28+20:5
-16 0+50:7
-17 1+3:7 41+1:1 42+6:2 48+1:1
-19 1+45:7
+5 9+3:4 12+13:5 25+15:4
+6 9+2:4 11+27:1 38+2:4
+7 9+2:4 38+2:4
+8 9+2:4 38+2:4
+9 9+2:4 38+2:4
+10 9+2:4 38+2:4
+11 9+3:4 12+5:3 18+10:6 28+3:3 32+5:6 37+3:4
+13 28+20:7
+14 28+1:7 30+16:8 47+1:7
+15 28+20:7
+16 0+50:6
+17 1+3:6 41+1:1 42+6:2 48+1:1
+19 1+45:6

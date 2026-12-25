@@ -22,9 +22,12 @@ func newModalStack(zm *zone.Manager, colors uiColors) modal.Stack[*Model] {
 }
 
 // openModal shows md over the chat area, on top of any modal already open.
+// Sized once it's open: in narrow mode the chat area only shows while a
+// modal does.
 func (m *Model) openModal(md *modal.Modal[*Model]) Cmd {
+	cmd := m.modals.Push(md)
 	m.modals.SetSize(m.chatAreaWidth(), m.popupAreaHeight())
-	return m.modals.Push(md)
+	return cmd
 }
 
 // confirm asks a yes/no question, title with detail under it; yes runs

@@ -1,10 +1,10 @@
 grid 30 10
 |  ◨   Bob <bob@example.test>  |
-|…                             |
-|…                             |
-|…                             |
-|…                             |
-|…                             |
+|Bob                           |
+|▀▀▀▀▀▀  Address: bob@example.…|
+|▀▀▀▀▀▀  Presence: ● online   …|
+|▀▀▀▀▀▀  Subscription: both wa…|
+|enter copy · esc close        |
 |──────────────────────────────|
 | › m             📎    Send   |
 |                              |
@@ -17,16 +17,32 @@ styles
 3 fg=p6 attrs=bold
 4 fg=p1 attrs=bold
 5 fg=#121280 bg=#123c80
-6 fg=#126980 bg=#129380
-7 fg=#12be80 bg=#12ea80
-8 fg=p8
+6 fg=#3c1280 bg=#5a5570
+7 fg=#691280 bg=#d3af3e
+8 fg=#931280 bg=#e4b53b
+9 fg=#be1280 bg=#d16567
+10 fg=#ea1280 bg=#ea3c80
+11 attrs=reverse
+12 fg=#126980 bg=#129380
+13 fg=#c5bd3e bg=#cccc3b
+14 fg=#fadc28 bg=#fadc28
+15 fg=#f6d22e bg=#f8d92b
+16 fg=#ea6980 bg=#ea9380
+17 fg=p10
+18 fg=#12be80 bg=#12ea80
+19 fg=#6ec967 bg=#3cea80
+20 fg=#eedb2e bg=#69ea80
+21 fg=#f6db2b bg=#93ea80
+22 fg=#dace5a bg=#beea80
+23 fg=#eabe80 bg=#eaea80
+24 fg=p8
 runs
 0 0+1:1 1+3:2 4+1:1 6+22:3
-1 0+1:4
-2 0+1:5
-3 0+1:6
-4 0+1:7
-5 0+1:3
-6 0+30:8
-7 1+3:8 21+1:1 22+6:2 28+1:1
-9 1+26:8
+1 0+3:4
+2 0+1:5 1+1:6 2+1:7 3+1:8 4+1:9 5+1:10 8+22:11
+3 0+1:12 1+1:13 2+2:14 4+1:15 5+1:16 18+1:17
+4 0+1:18 1+1:19 2+1:20 3+1:21 4+1:22 5+1:23
+5 0+5:3 6+7:24 13+3:3 17+5:24
+6 0+30:24
+7 1+3:24 21+1:1 22+6:2 28+1:1
+9 1+26:24
