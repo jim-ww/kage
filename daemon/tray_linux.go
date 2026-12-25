@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"sync"
 	"syscall"
+	"time"
 
 	"fyne.io/systray"
 	"github.com/jim-ww/kage/config"
@@ -219,16 +220,34 @@ func (t *trayState) showLocked() {
 // bus). Rather than trust that possibly-stale inherited env, always point
 // at the current user's session bus socket directly, which systemd/dbus
 // place at this fixed path independent of any particular login session.
+//
+// It returns at once: the title and body come from other people, and
+// notify-send may be slow, so it runs in the background with a timeout.
 func Notify(title, body string) {
+	go notify(title, body)
+}
+
+// notifyTimeout bounds one notify-send run.
+const notifyTimeout = 5 * time.Second
+
+func notify(title, body string) {
 	busAddr := sessionBusAddress()
 	log.Printf("kage background service: notify-send invoked (title=%q bodyLen=%d bus=%s)", title, len(body), busAddr)
-	cmd := exec.Command("notify-send", "-a", "kage", title, body)
+	ctx, cancel := context.WithTimeout(context.Background(), notifyTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "notify-send", notifyArgs(title, body)...)
 	cmd.Env = append(os.Environ(), "DBUS_SESSION_BUS_ADDRESS="+busAddr)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		log.Printf("kage background service: notify-send failed: %v: %s", err, bytes.TrimSpace(stderr.Bytes()))
 	}
+}
+
+// notifyArgs is notify-send's arguments: title and body after "--", so
+// neither is read as an option.
+func notifyArgs(title, body string) []string {
+	return []string{"-a", "kage", "--", title, body}
 }
 
 func sessionBusAddress() string {

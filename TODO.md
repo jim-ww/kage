@@ -2,6 +2,7 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 ## TODO
 - option to slide down left panel up to length of avatars (as minimum)
 - bug: hover on chat list item thinks user is hovering, even if cursor isnt on winow screen at all
+- add global 'no emoji' config option, if not exists
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - XEP-0479 (Compliance Suites 2023), goal Advanced Client everywhere. Self-assessed against kage.doap:
