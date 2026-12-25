@@ -326,7 +326,11 @@ func (m Model) accountBarTrouble() string {
 	return ""
 }
 
-// chatListHeight is the rows the chat list has, under the account bar.
+// chatListHeight is the rows the chat list has, between the account bar
+// and the New chat row.
 func (m Model) chatListHeight() int {
-	return max(0, m.height-m.accountBarHeight())
+	return max(0, m.height-m.accountBarHeight()-newChatRowHeight)
 }
+
+// newChatRowHeight is the New chat row's, at the foot of the chat list.
+const newChatRowHeight = 1

@@ -1,14 +1,14 @@
 grid 30 10
 |  ◨   Bob <bob@example.te…  ⚙ |
-|alice@example.test · Settin…  |
-|Account   Privacy   App       |
-|  … alice@example.test · swit…|
+|Settings                      |
+|alice@example.test   App      |
 |  Status              online ›|
+|  Avatar                     ›|
 |^D scroll · esc close         |
 |──────────────────────────────|
 | › m             📎    Send   |
 |                              |
-| k up · j down · l open · r   |
+| k up · j down · l open · n   |
 wide
 7 17 2
 styles
@@ -21,10 +21,10 @@ styles
 7 fg=p8
 runs
 0 0+1:1 1+3:2 4+1:1 6+20:3 27+3:4
-1 0+28:5
-2 0+7:6 10+7:4 20+3:4
+1 0+8:5
+2 0+18:6 21+3:4
 3 0+30:1
-4 22+8:4
+4 29+1:4
 5 0+2:3 3+9:7 12+3:3 16+5:7
 6 0+30:7
 7 1+3:7 21+1:1 22+6:2 28+1:1

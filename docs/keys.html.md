@@ -37,6 +37,7 @@ Keys are written as kage sees them: `a`, `ctrl+a`, `alt+a`, `enter`, `esc`, `tab
 | `l` `right` | open the selected chat | `chat_open` |
 | `enter` | select; in a chat, send the message being written | `select_send` |
 | `m` | the selected chat's menu | `chat_menu` |
+| `n` | start a chat: add a contact, join or create a group chat | `new_chat` |
 | `r` | rename the selected chat | `rename_chat` |
 | `p` | pin or unpin the selected chat | `pin_chat` |
 | `h` | hide the selected chat | `hide_chat` |

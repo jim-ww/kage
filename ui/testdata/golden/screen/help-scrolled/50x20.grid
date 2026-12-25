@@ -1,19 +1,19 @@
 grid 50 20
 |  ◨            Bob <bob@example.test>           ⚙ |
 |╭─ Help ─────────────────────────────────────────╮|
+|│ p           pin                                │|
 |│ m           menu                               │|
 |│ h           hide chat                          │|
 |│ /           filter                             │|
 |│ ^Shift+\    hide chats                         │|
 |│                                                │|
-|│ Chat tab                                       │|
+|│ Chat                                           │|
 |│ enter       send                               │|
 |│ ^R          reply                              │|
 |│ ^E          edit                               │|
 |│ ^Shift+D    delete                             │|
 |│ ^Shift+T    retry                              │|
 |│ ^T          react                              │|
-|│ ^/          search                             │|
 |╰─ pgup page up · pgdown page down · esc close ──╯|
 |──────────────────────────────────────────────────|
 | › message...                        📎    Send   |
@@ -38,8 +38,8 @@ runs
 4 0+2:5 48+2:5
 5 0+2:5 48+2:5
 6 0+2:5 48+2:5
-7 0+2:5 2+8:3 48+2:5
-8 0+2:5 48+2:5
+7 0+2:5 48+2:5
+8 0+2:5 2+4:3 48+2:5
 9 0+2:5 48+2:5
 10 0+2:5 48+2:5
 11 0+2:5 48+2:5

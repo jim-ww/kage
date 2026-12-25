@@ -16,9 +16,9 @@ grid 50 20
 |                                                 │|
 |                                                 │|
 |                                                 │|
-|                                                 │|
+| + New chat                                      │|
 |                                                  |
-| k up · j down · l open · r rename · p pin · m    |
+| k up · j down · l open · n new chat · r rename · |
 wide
 2 1 2
 6 29 2
@@ -50,5 +50,5 @@ runs
 14 49+1:4
 15 49+1:4
 16 49+1:4
-17 49+1:4
-19 1+45:8
+17 1+10:5 49+1:4
+19 1+48:8

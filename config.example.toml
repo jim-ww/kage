@@ -295,6 +295,7 @@ password_cmd = "pass show xmpp/user"
 # chat_open = ["l", "right"] # open the selected chat
 # select_send = ["enter"] # select; in a chat, send the message being written
 # chat_menu = ["m"] # the selected chat's menu
+# new_chat = ["n"] # start a chat: add a contact, join or create a group chat
 # rename_chat = ["r"] # rename the selected chat
 # pin_chat = ["p"] # pin or unpin the selected chat
 # hide_chat = ["h"] # hide the selected chat

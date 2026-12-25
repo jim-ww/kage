@@ -74,8 +74,8 @@ var traceScenarios = []traceScenario{
 		tkey("m"), tkey("l"), tkey("n"),
 	}},
 	{name: "actions/settings", world: defaultWorld, steps: []traceStep{
-		tkey("ctrl+a"), tkey("down"), tkey("enter"), tkey("down down"), tkey("enter"),
-		tkey("tab"), tkey("tab"), tkey("esc"),
+		tkey("ctrl+a"), tkey("enter"), tkey("down down"), tkey("enter"),
+		tkey("tab"), tkey("esc"),
 		tkey("tab"), tkey("u"), tkey("down"), tkey("space"), tkey("enter"), tkey("n"), tkey("esc"),
 		tkey("c"), tkey("esc"),
 	}},

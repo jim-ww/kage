@@ -73,7 +73,7 @@ func TestChangeStoragePasswordOpenValidateSubmit(t *testing.T) {
 	m.accounts = []Account{{Name: "me"}}
 	m.currentAccount = 0
 
-	m = pickSetting(t, m, settingsTabPrivacy, "Storage password")
+	m = pickSetting(t, m, settingsTabApp, "Storage password")
 	if formOf(m, storagePasswordModalID) == nil {
 		t.Fatal("the settings' storage-password row did not open the popup")
 	}
@@ -208,7 +208,7 @@ func TestRotateStorageKeyFromTheSettings(t *testing.T) {
 	m.accounts = []Account{{Name: "me"}}
 	m.currentAccount = 0
 
-	m = pickSetting(t, m, settingsTabPrivacy, "Rotate storage key")
+	m = pickSetting(t, m, settingsTabApp, "Rotate storage key")
 	if modalTitle(m) != "Rotate the storage key?" {
 		t.Fatalf("modal %q, want the rotation confirmed first", modalTitle(m))
 	}

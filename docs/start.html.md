@@ -34,7 +34,7 @@ The screen has the list of chats on the left and the open chat on the right, wit
 
 In a chat, `↑` with nothing typed selects the last message; keep moving to pick another, and act on it with a letter: reply, edit, react, copy, open what it links to.
 
-Settings are behind the gear next to your account's name ([`ctrl+a`](https://jim-ww.github.io/kage/keys.html.md#account_menu)), in tabs: *Account* (status, avatar, profile, contacts, group chats, password, removing it), *Privacy* (OMEMO devices, the storage password) and *App*. Each row shows what's set now; pick it to change it.
+Settings are behind the gear next to your account's name ([`ctrl+a`](https://jim-ww.github.io/kage/keys.html.md#account_menu)), in two tabs: one named after the account (status, avatar, profile, contacts, its devices, password, removing it), and *App*, for what's kage's (adding accounts, the storage password, audio devices). Each row shows what's set now; one ending in › opens what changes it, others take effect at once or ask first.
 
 A chat has settings too, behind the gear at the right of its name: its name, notifications, pin, encryption and devices, blocking. Clicking the name itself shows who it is.
 
@@ -44,11 +44,11 @@ The mouse works too: click to select or open, right-click for a thing's menu, sc
 
 ## Start a chat
 
-Add someone from your account's settings, under *Contacts*: give their address (like `friend@example.org`) and they'll be asked to accept you. Their chat appears in the list; open it and write.
+Add someone from *+ New chat*, at the foot of the chat list ([`n`](https://jim-ww.github.io/kage/keys.html.md#new_chat)), then *Add a contact*: give their address (like `friend@example.org`) and they'll be asked to accept you. Their chat appears in the list; open it and write.
 
 When someone asks to see whether you're online, their chat says so; answer from its menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list) or its settings: *Let them see your status*, which also asks for theirs, or *Don't let them see your status*. Someone you added yourself is let in without asking.
 
-A chat's *Info*, in its menu, shows what the contact says about themselves in their profile: name, email, links. Yours is under *Name, email and other details* in your account's settings; anyone can read it.
+A chat's *Info*, in its menu, shows what the contact says about themselves in their profile: name, email, links. Yours is under *Profile* in your account's settings; anyone can read it.
 
 To join a group chat, see [Group chats](https://jim-ww.github.io/kage/groups.html.md).
 

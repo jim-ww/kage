@@ -36,6 +36,14 @@ func settingsItem(tab int, label string) func(d *driver) {
 	}
 }
 
+// newChatItem picks key in the New chat menu, from the chat list.
+func newChatItem(key string) func(d *driver) {
+	return func(d *driver) {
+		d.key("n")
+		d.key(key)
+	}
+}
+
 func callState(state string, change ...func(*CallStateMsg)) CallStateMsg {
 	c := CallStateMsg{Peer: "bob@example.test", SID: "sid1", State: state, Quality: "good"}
 	for _, f := range change {
@@ -134,20 +142,20 @@ var overlayScenarios = []goldenScenario{
 	}},
 
 	// ── Forms
-	{name: "form/storage-password", world: defaultWorld, steps: settingsItem(settingsTabPrivacy, "Storage password")},
+	{name: "form/storage-password", world: defaultWorld, steps: settingsItem(settingsTabApp, "Storage password")},
 	{name: "form/storage-password-mismatch", world: defaultWorld, steps: func(d *driver) {
-		settingsItem(settingsTabPrivacy, "Storage password")(d)
+		settingsItem(settingsTabApp, "Storage password")(d)
 		d.typ("one")
 		d.key("tab")
 		d.typ("two")
 		d.key("enter")
 	}},
 	{name: "form/account-password", world: defaultWorld, steps: settingsItem(settingsTabAccount, "Change password")},
-	{name: "form/profile", world: defaultWorld, steps: settingsItem(settingsTabAccount, "Name, email and other details")},
-	{name: "form/join-room", world: defaultWorld, steps: settingsItem(settingsTabAccount, "Join a group chat")},
-	{name: "form/create-room", world: defaultWorld, steps: settingsItem(settingsTabAccount, "Create a group chat")},
+	{name: "form/profile", world: defaultWorld, steps: settingsItem(settingsTabAccount, "Profile")},
+	{name: "form/join-room", world: defaultWorld, steps: newChatItem("j")},
+	{name: "form/create-room", world: defaultWorld, steps: newChatItem("c")},
 	{name: "form/create-room-scrolled", world: defaultWorld, steps: func(d *driver) {
-		settingsItem(settingsTabAccount, "Create a group chat")(d)
+		newChatItem("c")(d)
 		d.keys("tab tab tab tab tab tab")
 	}},
 	{name: "form/room-settings", world: roomWorld, steps: func(d *driver) {

@@ -36,9 +36,9 @@ grid 120 40
 |                             │                                                                                          |
 |                             │                                                                                          |
 |                             │──────────────────────────────────────────────────────────────────────────────────────────|
-|                             │ › message...                                                                📎    Send   |
+| + New chat                  │ › message...                                                                📎    Send   |
 |                                                                                                                        |
-| k up · j down · l open · r rename · p pin · m menu · h hide chat · / filter · ^Shift+\ hide chats · tab switch focus · |
+| k up · j down · l open · n new chat · r rename · p pin · m menu · h hide chat · / filter · ^Shift+\ hide chats · tab   |
 wide
 2 1 2
 19 45 2
@@ -116,5 +116,5 @@ runs
 34 29+1:4
 35 29+1:4
 36 29+1:4 30+90:8
-37 29+1:4 31+12:8 43+63:7 111+1:5 112+6:3 118+1:5
-39 1+118:8
+37 1+10:7 29+1:4 31+12:8 43+63:7 111+1:5 112+6:3 118+1:5
+39 1+116:8

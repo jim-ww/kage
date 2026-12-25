@@ -356,9 +356,10 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		}
 		slog.Debug("runTUI: callState done", "elapsed", time.Since(callStart))
 		p.Send(ui.AccountsSnapshotMsg{
-			Accounts:     uiAccounts,
-			StartAccount: startAccountIdx,
-			CallState:    initialCallState,
+			Accounts:       uiAccounts,
+			StartAccount:   startAccountIdx,
+			DefaultAccount: cfg.DefaultAccountIndex(),
+			CallState:      initialCallState,
 		})
 		if versionNotice != "" {
 			p.Send(ui.NoticeMsg{Text: versionNotice})

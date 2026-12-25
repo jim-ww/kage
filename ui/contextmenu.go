@@ -407,3 +407,24 @@ func chatMenuTitle(chats []Chat, idx int) string {
 // contextMenuDefaultTitle is what a menu is headed when there's nothing
 // more specific to name.
 const contextMenuDefaultTitle = "Actions"
+
+// openNewChatMenu offers the ways to start a chat on the current account:
+// adding a contact, joining a group chat, creating one.
+func (m *Model) openNewChatMenu() Cmd {
+	if _, ok := m.settingsAccount(); !ok {
+		return m.openAddAccount()
+	}
+	m.openContextMenu("New chat", []contextMenuItem{
+		{label: "Add a contact", key: 'a', run: func(m *Model) Cmd {
+			// Into the contact manager, where the contact shows once added.
+			cmd := m.openContactManager()
+			if m.contactsOpen() == nil {
+				return cmd
+			}
+			return Batch(cmd, m.openAddContact(""))
+		}},
+		{label: "Join a group chat", key: 'j', run: func(m *Model) Cmd { return m.openJoinRoom("", "") }},
+		{label: "Create a group chat", key: 'c', run: (*Model).openCreateRoom},
+	})
+	return nil
+}

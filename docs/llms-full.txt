@@ -128,7 +128,7 @@ The screen has the list of chats on the left and the open chat on the right, wit
 
 In a chat, `↑` with nothing typed selects the last message; keep moving to pick another, and act on it with a letter: reply, edit, react, copy, open what it links to.
 
-Settings are behind the gear next to your account's name ([`ctrl+a`](https://jim-ww.github.io/kage/keys.html.md#account_menu)), in tabs: *Account* (status, avatar, profile, contacts, group chats, password, removing it), *Privacy* (OMEMO devices, the storage password) and *App*. Each row shows what's set now; pick it to change it.
+Settings are behind the gear next to your account's name ([`ctrl+a`](https://jim-ww.github.io/kage/keys.html.md#account_menu)), in two tabs: one named after the account (status, avatar, profile, contacts, its devices, password, removing it), and *App*, for what's kage's (adding accounts, the storage password, audio devices). Each row shows what's set now; one ending in › opens what changes it, others take effect at once or ask first.
 
 A chat has settings too, behind the gear at the right of its name: its name, notifications, pin, encryption and devices, blocking. Clicking the name itself shows who it is.
 
@@ -138,11 +138,11 @@ The mouse works too: click to select or open, right-click for a thing's menu, sc
 
 ## Start a chat
 
-Add someone from your account's settings, under *Contacts*: give their address (like `friend@example.org`) and they'll be asked to accept you. Their chat appears in the list; open it and write.
+Add someone from *+ New chat*, at the foot of the chat list ([`n`](https://jim-ww.github.io/kage/keys.html.md#new_chat)), then *Add a contact*: give their address (like `friend@example.org`) and they'll be asked to accept you. Their chat appears in the list; open it and write.
 
 When someone asks to see whether you're online, their chat says so; answer from its menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list) or its settings: *Let them see your status*, which also asks for theirs, or *Don't let them see your status*. Someone you added yourself is let in without asking.
 
-A chat's *Info*, in its menu, shows what the contact says about themselves in their profile: name, email, links. Yours is under *Name, email and other details* in your account's settings; anyone can read it.
+A chat's *Info*, in its menu, shows what the contact says about themselves in their profile: name, email, links. Yours is under *Profile* in your account's settings; anyone can read it.
 
 To join a group chat, see [Group chats](https://jim-ww.github.io/kage/groups.html.md).
 
@@ -253,7 +253,7 @@ The default, and what most XMPP clients use (Conversations, Monal, Gajim, Dino, 
 
 OMEMO comes in two versions that don't understand each other: `omemo-v1`, which nearly every client speaks, and `omemo-v2`, newer and less common. Use v1 unless both of you have v2.
 
-Your account's settings, under *Privacy*, *Devices this account publishes*, lists the devices published for your account and removes old ones that no longer exist.
+Your account's settings, under *This account's devices*, list the devices published for your account and removes old ones that no longer exist.
 
 ## Trusting devices
 
@@ -276,7 +276,7 @@ Each device is in one of four states:
 
 The same goes for your own other devices, which get a copy of what you send too.
 
-To see and change a contact's devices, open *Their OMEMO devices* in their chat's settings (the gear at the top of the chat, or [`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list, then `s`); in a group chat, it's in a participant's menu. Your own are under *Trust your other devices* in your account's settings, under *Privacy*. Highlight a device to see its fingerprint, then press `v` to verify it, `t` to trust, `b` to block or `u` to undecide it, or pick it for a menu of the same.
+To see and change a contact's devices, open *Their OMEMO devices* in their chat's settings (the gear at the top of the chat, or [`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list, then `s`); in a group chat, it's in a participant's menu. Your own are under *Verify your other devices* in your account's settings. Highlight a device to see its fingerprint, then press `v` to verify it, `t` to trust, `b` to block or `u` to undecide it, or pick it for a menu of the same.
 
 When a device waiting for approval is left out of a message, kage says so. If no device of the contact is trusted, the message isn't sent at all.
 
@@ -302,7 +302,7 @@ Messages go as they are, readable by both servers. Some contacts' clients have n
 
 ## Your own copy
 
-History is kept on your computer to show it without asking the server. It can be encrypted there too, under a password from [`storage.password_cmd`](https://jim-ww.github.io/kage/config.html.md#storage.password_cmd), [`storage.password`](https://jim-ww.github.io/kage/config.html.md#storage.password) or your keyring; change it in the settings, under *Privacy*, *Storage password*. The new one goes to your keyring, or to [`storage.password`](https://jim-ww.github.io/kage/config.html.md#storage.password) without one, and a [`storage.password_cmd`](https://jim-ww.github.io/kage/config.html.md#storage.password_cmd) is removed, as it would still print the old one; a config.toml written by home-manager can't be changed this way. Without a password, history is stored as is. With one, what messages say is encrypted, links to the files they carry and quotes of the messages they answer included, and so are this device's OMEMO keys and sessions, with which anyone holding a copy of the database could pose as this device. Not encrypted: who you talk to and when, reactions, the names of files sent directly, and files once downloaded.
+History is kept on your computer to show it without asking the server. It can be encrypted there too, under a password from [`storage.password_cmd`](https://jim-ww.github.io/kage/config.html.md#storage.password_cmd), [`storage.password`](https://jim-ww.github.io/kage/config.html.md#storage.password) or your keyring; change it in the settings, under *App*, *Storage password*. The new one goes to your keyring, or to [`storage.password`](https://jim-ww.github.io/kage/config.html.md#storage.password) without one, and a [`storage.password_cmd`](https://jim-ww.github.io/kage/config.html.md#storage.password_cmd) is removed, as it would still print the old one; a config.toml written by home-manager can't be changed this way. Without a password, history is stored as is. With one, what messages say is encrypted, links to the files they carry and quotes of the messages they answer included, and so are this device's OMEMO keys and sessions, with which anyone holding a copy of the database could pose as this device. Not encrypted: who you talk to and when, reactions, the names of files sent directly, and files once downloaded.
 
 # Group chats
 
@@ -312,7 +312,7 @@ Group chats, or rooms, live on a server's conference service and have an address
 
 ## Join or create one
 
-From your account's settings: *Join a group chat* takes a room's address (or an `xmpp:` link) and the name to show in it; *Create a group chat* creates one on your server. Rooms you're in are saved as bookmarks on your server, so your other clients join them too, and kage rejoins them whenever it connects.
+From *+ New chat*, at the foot of the chat list ([`n`](https://jim-ww.github.io/kage/keys.html.md#new_chat)): *Join a group chat* takes a room's address (or an `xmpp:` link) and the name to show in it; *Create a group chat* creates one on your server. Rooms you're in are saved as bookmarks on your server, so your other clients join them too, and kage rejoins them whenever it connects.
 
 An invitation asks whether to join. Answering no to one sent through the room tells whoever sent it that you declined; `esc` leaves it unanswered.
 
@@ -406,6 +406,7 @@ Keys are written as kage sees them: `a`, `ctrl+a`, `alt+a`, `enter`, `esc`, `tab
 | `l` `right` | open the selected chat | `chat_open` |
 | `enter` | select; in a chat, send the message being written | `select_send` |
 | `m` | the selected chat's menu | `chat_menu` |
+| `n` | start a chat: add a contact, join or create a group chat | `new_chat` |
 | `r` | rename the selected chat | `rename_chat` |
 | `p` | pin or unpin the selected chat | `pin_chat` |
 | `h` | hide the selected chat | `hide_chat` |

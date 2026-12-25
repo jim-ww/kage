@@ -859,6 +859,8 @@ type AccountsSnapshotMsg struct {
 	// StartAccount is the account to display, from config (default account,
 	// or the one holding the last-opened chat).
 	StartAccount int
+	// DefaultAccount is the account selected on startup, from config.
+	DefaultAccount int
 
 	// CallState is the daemon's current call state, if any was in progress
 	// when this client attached.

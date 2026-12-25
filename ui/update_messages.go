@@ -1228,6 +1228,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 			return m, m.showNotification("loading accounts: " + msg.Err), true
 		}
 		cmd := m.installAccounts(msg.Accounts, msg.StartAccount)
+		m.defaultAccount = msg.DefaultAccount
 		var callCmd Cmd
 		if msg.CallState != nil {
 			m, callCmd = m.handleCallStateMsg(*msg.CallState)

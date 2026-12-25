@@ -105,10 +105,14 @@ func (m *Model) actionMakeDefaultAccount(index int) Cmd {
 	if index < 0 || index >= len(m.accounts) {
 		return nil
 	}
+	if index == m.defaultAccount {
+		return m.showNotification(m.accounts[index].DisplayName() + " already opens first")
+	}
 	if err := m.daemon.SaveState(DefaultAccount(m.accounts[index].Name)); err != nil {
 		return m.showNotification(fmt.Sprintf("setting default account: %v", err))
 	}
-	return m.showNotification("Default account set")
+	m.defaultAccount = index
+	return m.showNotification(m.accounts[index].DisplayName() + " opens first from now on")
 }
 
 // encryptionModeOrDefault returns mode, or m.defaultEncryptionMode

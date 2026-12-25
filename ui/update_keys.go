@@ -123,6 +123,11 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 			return m, nil, true
 		}
 
+	case matchesKey(msg, m.keys.NewChat):
+		if m.selectedView == viewChats {
+			return m, m.openNewChatMenu(), true
+		}
+
 	case matchesKey(msg, m.keys.PinChat):
 		if m.selectedView == viewChats {
 			return m, m.actionTogglePinChat(), true

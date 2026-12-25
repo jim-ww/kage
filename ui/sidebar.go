@@ -73,10 +73,7 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 
 	nameX := 1
 	if acct, ok := m.settingsAccount(); ok {
-		glyph := presenceGlyph(acct.Status)
-		if acct.Connecting {
-			glyph = presenceGlyph(PresenceOffline)
-		}
+		glyph := accountGlyph(acct)
 		base := row
 		if m.isHovered(zoneAccountBarStatus) {
 			base = base.With(draw.Bold)
@@ -106,6 +103,9 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 		m.lastFrame.blits.Blit(bodyRegion, scanned)
 	} else {
 		draw.Blit(bodyRegion, scanned)
+	}
+	if m.selectedView != viewAccounts {
+		m.drawNewChatRow(content.Sub(draw.Rect{Y: h - newChatRowHeight, W: scw, H: newChatRowHeight}))
 	}
 	if m.selectedView != viewAccounts && len(m.chats.Items()) > 0 {
 		m.drawChatListAvatars(bodyRegion)
@@ -194,4 +194,29 @@ func (m Model) drawAccountBarName(r draw.Region, row draw.Style, open bool) {
 		return
 	}
 	r.Print(x, 0, caret, row)
+}
+
+// drawNewChatRow draws the chat list's foot: how a chat is started, as the
+// account switcher ends with how an account is added.
+func (m Model) drawNewChatRow(r draw.Region) {
+	if _, ok := m.settingsAccount(); !ok {
+		return
+	}
+	st := fg(m.styles.colors.textMuted)
+	if m.isHovered(zoneNewChatRow) {
+		st = fg(m.styles.colors.accentCyan)
+	}
+	w, _ := r.Size()
+	r.Fill(draw.Style{})
+	r.Print(1, 0, ansi.Truncate("+ New chat", max(1, w-2), "…"), st)
+	m.setZone(zoneNewChatRow, r, draw.Rect{W: w, H: 1})
+}
+
+// accountGlyph is an account's presence as shown: offline while it isn't
+// connected, whatever status it's set to.
+func accountGlyph(a Account) string {
+	if a.Connecting || a.ConnectError != "" {
+		return presenceGlyph(PresenceOffline)
+	}
+	return presenceGlyph(a.Status)
 }

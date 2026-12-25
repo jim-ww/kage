@@ -13,11 +13,11 @@ import (
 )
 
 // The settings screen: everything that is set up rather than done in a
-// chat - the current account's settings, its encryption, and kage's own -
-// in tabs, each a list of groups of rows showing what's set now. Picking a
-// row opens what changes it on top of the screen, which shows again, up to
-// date, once that closes. Reached by the account bar's gear button and the
-// AccountMenu key.
+// chat, in two tabs by whose it is - the current account's, and kage's own
+// - each a list of groups of rows showing what's set now. Picking a row
+// opens what changes it on top of the screen, which shows again, up to
+// date, once that closes; a row that only flips a setting flips it. Reached
+// by the account bar's gear button and the AccountMenu key.
 
 // settingsModalID finds the open settings screen, to keep it up to date.
 const settingsModalID = "settings"
@@ -25,21 +25,28 @@ const settingsModalID = "settings"
 // The settings screen's tabs, in order.
 const (
 	settingsTabAccount = iota
-	settingsTabPrivacy
 	settingsTabApp
 )
 
-var settingsTabTitles = []string{"Account", "Privacy", "App"}
+var settingsTabTitles = []string{"Account", "App"}
 
 // settingsRow is one row of a settings page: what it's about, what's set
-// now ("" for nothing to show), and what picking it does. A row with no
-// run is a note, passed over by the cursor.
+// now ("" for nothing to show), and what picking it does. A row that opens
+// something (a menu, a screen, a prompt) ends in "›"; one that takes
+// effect at once, or asks first, doesn't. A row with no run is a note,
+// passed over by the cursor.
 type settingsRow struct {
 	label, value string
-	// danger marks a row whose action can't be undone.
+	// now marks a row that takes effect when picked: a setting flipped, or
+	// a yes/no question asked first.
+	now bool
+	// danger marks a row whose action can't be undone; it asks first.
 	danger bool
 	run    func(m *Model) Cmd
 }
+
+// opens reports whether picking the row opens something, which "›" says.
+func (r settingsRow) opens() bool { return r.run != nil && !r.now && !r.danger }
 
 // settingsSection is a titled group of rows.
 type settingsSection struct {
@@ -205,14 +212,13 @@ func (p *settingsPage) View() string {
 // width, so the cursor's bar and the row's click target span it.
 func (p *settingsPage) renderRow(l settingsLine, width int, label, value, note, cursor, hover sty.Style) string {
 	row := l.row
-	arrow := ""
-	if row.run != nil {
-		arrow = " ›"
-	}
 	const indent = "  "
-	right := row.value + arrow
-	if row.value != "" && arrow == "" {
-		right = row.value
+	right := row.value
+	switch {
+	case row.opens() && right != "":
+		right += " ›"
+	case row.opens():
+		right = "›"
 	}
 	room := max(1, width-len(indent)-sty.Width(right)-2)
 	text := truncateText(row.label, room)
@@ -348,11 +354,11 @@ func (m *Model) refreshSettings() {
 
 func (m *Model) fillSettings(md *modal.Modal[*Model], body *settingsBody) {
 	md.Title = "Settings"
+	body.Tabs.Tabs[settingsTabAccount].Title = settingsTabTitles[settingsTabAccount]
 	if acct, ok := m.settingsAccount(); ok {
-		md.Title = acct.NameWithJID() + " · Settings"
+		body.Tabs.Tabs[settingsTabAccount].Title = acct.DisplayName()
 	}
 	body.pages[settingsTabAccount].setSections(m.accountSettings())
-	body.pages[settingsTabPrivacy].setSections(m.privacySettings())
 	body.pages[settingsTabApp].setSections(m.appSettings())
 }
 
@@ -365,71 +371,51 @@ func (m *Model) settingsAccount() (Account, bool) {
 	return m.accounts[m.currentAccount], true
 }
 
-// noAccountSettings is an account tab's content without an account.
+// noAccountSettings is the Account tab's content without an account.
 func noAccountSettings() []settingsSection {
 	return []settingsSection{{rows: []settingsRow{
-		{label: "No account yet", run: (*Model).openAddAccount},
+		{label: "Add an account", run: (*Model).openAddAccount},
 	}}}
 }
 
-// accountSettings is the Account tab: the current account, who it is to
-// others, its contacts and groups, signing in, and removing it.
+// accountSettings is the account's tab, titled with its name - the one
+// place the screen says which account it's about: the account, its
+// encryption, signing in, and removing it.
 func (m *Model) accountSettings() []settingsSection {
 	acct, ok := m.settingsAccount()
 	if !ok {
 		return noAccountSettings()
 	}
 	idx := m.currentAccount
-	switcher := "switch"
-	if len(m.activeAccounts()) < 2 {
-		switcher = "add another"
+	first := "no"
+	if idx == m.defaultAccount {
+		first = "yes"
 	}
 	return []settingsSection{
 		{rows: []settingsRow{
-			{label: "Account", value: acct.NameWithJID() + " · " + switcher, run: (*Model).openAccountPicker},
 			{label: "Status", value: acct.StatusText(), run: func(m *Model) Cmd { return m.actionOpenAccountStatusMenu(idx) }},
-		}},
-		{title: "Profile", rows: []settingsRow{
 			{label: "Avatar", run: (*Model).openAvatarMenu},
-			{label: "Name, email and other details", run: func(m *Model) Cmd { return m.openProfile(idx) }},
-		}},
-		{title: "Contacts and groups", rows: []settingsRow{
+			{label: "Profile", run: func(m *Model) Cmd { return m.openProfile(idx) }},
 			{label: "Contacts", run: (*Model).openContactManager},
-			{label: "Join a group chat", run: func(m *Model) Cmd { return m.openJoinRoom("", "") }},
-			{label: "Create a group chat", run: (*Model).openCreateRoom},
+			{label: "Open first at start", value: first, now: true, run: func(m *Model) Cmd { return m.actionMakeDefaultAccount(idx) }},
+		}},
+		{title: "Encryption", rows: []settingsRow{
+			{label: "This account's devices", run: (*Model).openDeviceList},
+			{label: "Verify your other devices", run: func(m *Model) Cmd {
+				return m.openDeviceTrust(idx, m.accounts[idx].Name, "Your devices")
+			}},
 		}},
 		{title: "Sign-in", rows: []settingsRow{
 			{label: "Change password", run: func(m *Model) Cmd { return m.openAccountPassword(idx) }},
-			{label: "Open this account at start", run: func(m *Model) Cmd { return m.actionMakeDefaultAccount(idx) }},
 		}},
 		{title: "Danger zone", rows: []settingsRow{
-			{label: "Remove account from kage", value: "history kept", danger: true, run: func(m *Model) Cmd { return m.actionRemoveAccount(idx) }},
-			{label: "Delete account from server", value: "can't be undone", danger: true, run: func(m *Model) Cmd { return m.actionDeleteAccount(idx) }},
+			{label: "Remove from kage, keeping history", danger: true, run: func(m *Model) Cmd { return m.actionRemoveAccount(idx) }},
+			{label: "Delete account from server", danger: true, run: func(m *Model) Cmd { return m.actionDeleteAccount(idx) }},
 		}},
 	}
 }
 
-// privacySettings is the Privacy tab: the current account's OMEMO devices,
-// and how kage keeps what it stores.
-func (m *Model) privacySettings() []settingsSection {
-	var sections []settingsSection
-	if _, ok := m.settingsAccount(); ok {
-		idx := m.currentAccount
-		sections = append(sections, settingsSection{title: "End-to-end encryption", rows: []settingsRow{
-			{label: "Devices this account publishes", run: (*Model).openDeviceList},
-			{label: "Trust your other devices", run: func(m *Model) Cmd {
-				return m.openDeviceTrust(idx, m.accounts[idx].Name, "Your devices")
-			}},
-			{label: "New chats encrypt with", value: m.encryptionModeOrDefault("") + " (config.toml)"},
-		}})
-	}
-	return append(sections, settingsSection{title: "Local storage · every account", rows: []settingsRow{
-		{label: "Storage password", run: (*Model).openChangePasswordPopup},
-		{label: "Rotate storage key", run: (*Model).confirmRotateStorageKey},
-	}})
-}
-
-// appSettings is the App tab: what's kage's, not an account's.
+// appSettings is the App tab: what's kage's, for every account.
 func (m *Model) appSettings() []settingsSection {
 	calls := []settingsRow{{label: "Microphone and speaker", run: (*Model).requestAudioDevices}}
 	if m.call != nil {
@@ -438,6 +424,10 @@ func (m *Model) appSettings() []settingsSection {
 	return []settingsSection{
 		{title: "Accounts", rows: []settingsRow{
 			{label: "Add an account", run: (*Model).openAddAccount},
+		}},
+		{title: "Local storage", rows: []settingsRow{
+			{label: "Storage password", run: (*Model).openChangePasswordPopup},
+			{label: "Rotate storage key", now: true, run: (*Model).confirmRotateStorageKey},
 		}},
 		{title: "Calls", rows: calls},
 		{title: "Help", rows: []settingsRow{
@@ -455,27 +445,6 @@ func (m Model) activeAccounts() []int {
 		}
 	}
 	return out
-}
-
-// openAccountPicker picks the current account from a menu, each with its
-// status and unread messages, or adds one.
-func (m *Model) openAccountPicker() Cmd {
-	var items []contextMenuItem
-	for _, i := range m.activeAccounts() {
-		label := m.accounts[i].NameWithJID()
-		if i == m.currentAccount {
-			label = "✓ " + label
-		} else {
-			label = "  " + label
-		}
-		if n := m.accountUnread(i); n > 0 {
-			label += " (" + strconv.Itoa(n) + ")"
-		}
-		items = append(items, contextMenuItem{label: label, run: func(m *Model) Cmd { return m.switchAccount(i) }})
-	}
-	items = append(items, contextMenuItem{label: "+ Add account", key: 'a', run: (*Model).openAddAccount})
-	m.openContextMenu("Accounts", items)
-	return nil
 }
 
 // accountUnread is how many messages arrived in account idx's chats that

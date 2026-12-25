@@ -25,6 +25,7 @@ const (
 	zoneAccountBarTrouble  = "account-bar-trouble"
 	zoneSettingsButton     = "settings-button"
 	zoneAddAccountRow      = "add-account-row"
+	zoneNewChatRow         = "new-chat-row"
 	zoneChatSettingsButton = "chat-settings-button"
 	zoneChatStatusBar      = "chat-status-bar"
 	zoneSendButton         = "send-button"
@@ -423,6 +424,9 @@ func (m Model) zoneUnderMouse(mouse event.MouseMsg) string {
 	if m.zone.Get(zoneAddAccountRow).InBounds(mouse) {
 		return zoneAddAccountRow
 	}
+	if m.zone.Get(zoneNewChatRow).InBounds(mouse) {
+		return zoneNewChatRow
+	}
 	for i := range m.chats.Items() {
 		if zoneRowContains(m.zone.Get(zoneChatItem(i)), mouse, m.sidebarWidth()) {
 			return zoneChatItem(i)
@@ -610,6 +614,9 @@ func (m Model) handleLeftClick(msg event.MouseClick) (Updated, Cmd) {
 	}
 	if m.zone.Get(zoneAddAccountRow).InBounds(msg) {
 		return m, m.pickAccount(len(m.accounts))
+	}
+	if m.zone.Get(zoneNewChatRow).InBounds(msg) {
+		return m, m.openNewChatMenu()
 	}
 	if m.zone.Get(zoneAccountBarTrouble).InBounds(msg) {
 		return m, m.actionOpenAccountStatusMenu(m.currentAccount)

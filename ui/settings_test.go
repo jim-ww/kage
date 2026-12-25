@@ -12,8 +12,6 @@ func settingsRowIndex(m *Model, tab int, label string) int {
 	switch tab {
 	case settingsTabAccount:
 		sections = m.accountSettings()
-	case settingsTabPrivacy:
-		sections = m.privacySettings()
 	case settingsTabApp:
 		sections = m.appSettings()
 	}
@@ -94,9 +92,8 @@ func TestSettingsOpenFromAnyViewAndTheGear(t *testing.T) {
 func TestSettingsListEveryAccountAction(t *testing.T) {
 	m := settingsModel(t)
 	want := map[int][]string{
-		settingsTabAccount: {"Account", "Status", "Avatar", "Name, email and other details", "Contacts", "Join a group chat", "Create a group chat", "Change password", "Open this account at start", "Remove account from kage", "Delete account from server"},
-		settingsTabPrivacy: {"Devices this account publishes", "Trust your other devices", "Storage password", "Rotate storage key"},
-		settingsTabApp:     {"Add an account", "Microphone and speaker", "Key bindings"},
+		settingsTabAccount: {"Status", "Avatar", "Profile", "Contacts", "Open first at start", "This account's devices", "Verify your other devices", "Change password", "Remove from kage, keeping history", "Delete account from server"},
+		settingsTabApp:     {"Add an account", "Storage password", "Rotate storage key", "Microphone and speaker", "Key bindings"},
 	}
 	for tab, labels := range want {
 		for _, label := range labels {
@@ -126,20 +123,64 @@ func TestSettingsStayUnderWhatTheyOpen(t *testing.T) {
 	}
 }
 
-// Another account picked from the screen's account row is the current
-// one, and the screen is about it.
-func TestSettingsSwitchAccount(t *testing.T) {
-	m := pickSetting(t, settingsModel(t), settingsTabAccount, "Account")
-	if menuTitle(m) != "Accounts" {
-		t.Fatalf("top modal %q, want the account picker", modalTitle(m))
+// The screen is about the account in use, named once, at the top of its
+// Account tab: switching account shows the other one's.
+func TestSettingsFollowTheAccount(t *testing.T) {
+	m := settingsModel(t)
+	m = press(t, m, evKey("ctrl+a"))
+	if got := modalTitle(m); got != "Settings" {
+		t.Errorf("title %q, want Settings", got)
 	}
-	m = press(t, m, evKey("down"))
-	m = press(t, m, evKey("enter"))
-	if m.currentAccount != 1 {
-		t.Fatalf("current account %d, want 1", m.currentAccount)
+	if view := plainText(m.modals.View()); !strings.Contains(view, "me@example.org") {
+		t.Errorf("the Account tab doesn't name the account:\n%s", view)
 	}
-	if got := modalTitle(m); got != "Work · work@corp.example · Settings" {
-		t.Errorf("title %q, want the picked account's", got)
+	m.switchAccount(1)
+	m = updated(t, m, noticeClearMsg{})
+	if view := plainText(m.modals.View()); !strings.Contains(view, "Work") || strings.Contains(view, "me@example.org") {
+		t.Errorf("the Account tab didn't follow the switch:\n%s", view)
+	}
+}
+
+// "›" ends a row that opens something, and only such a row.
+func TestSettingsArrowsMeanOpens(t *testing.T) {
+	m := settingsModel(t)
+	m = press(t, m, evKey("ctrl+a"))
+	for _, line := range strings.Split(plainText(m.modals.View()), "\n") {
+		arrow := strings.Contains(line, "›")
+		for label, opens := range map[string]bool{"Avatar": true, "Open first at start": false, "Delete account from server": false} {
+			if strings.Contains(line, label) && arrow != opens {
+				t.Errorf("%q: arrow %v, want %v", line, arrow, opens)
+			}
+		}
+	}
+}
+
+// Whether the account opens first at start shows, and setting it says so.
+func TestSettingsOpenFirstAtStart(t *testing.T) {
+	m := settingsModel(t)
+	m.defaultAccount = 1
+	m = pickSetting(t, m, settingsTabAccount, "Open first at start")
+	if m.defaultAccount != 0 {
+		t.Fatalf("default account %d, want 0", m.defaultAccount)
+	}
+	if view := plainText(m.modals.View()); !strings.Contains(view, "yes") {
+		t.Errorf("the row doesn't show it's set:\n%s", view)
+	}
+}
+
+// The chat list ends with how a chat is started; n does the same.
+func TestNewChat(t *testing.T) {
+	m := settingsModel(t)
+	m.selectedView = viewChats
+	next, _ := clickZone(t, m, zoneNewChatRow)
+	if menuTitle(next) != "New chat" {
+		t.Fatalf("the New chat row opened %q", modalTitle(next))
+	}
+	if labels := menuLabels(menuOf(next)); labels != "Add a contact, Join a group chat, Create a group chat" {
+		t.Errorf("menu %q", labels)
+	}
+	if next = press(t, m, evText("n")); menuTitle(next) != "New chat" {
+		t.Errorf("n opened %q", modalTitle(next))
 	}
 }
 
@@ -260,7 +301,7 @@ func TestAccountBarTroubleRow(t *testing.T) {
 	}
 	m.accounts[0].ConnectError = "connection refused"
 	m = updated(t, m, noticeClearMsg{})
-	if m.accountBarHeight() != 2 || m.chats.Height() != m.height-2 {
+	if m.accountBarHeight() != 2 || m.chats.Height() != m.height-2-newChatRowHeight {
 		t.Fatalf("offline: bar %d, list %d of %d", m.accountBarHeight(), m.chats.Height(), m.height)
 	}
 	if lines := strings.Split(plainText(m.View()), "\n"); !strings.Contains(lines[1], "offline: connection") {

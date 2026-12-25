@@ -45,6 +45,7 @@ type KeyMap struct {
 	PinChat             key.Binding // p — pin/unpin the selected chat to the top of the chat list
 	HideChat            key.Binding // h — hide the selected chat from the chat list
 	ChatMenu            key.Binding // m — open the selected chat's menu (chat list)
+	NewChat             key.Binding // n — start a chat: add a contact, join or create a group chat (chat list)
 	ToggleSidebar       key.Binding // Ctrl+\ — show/hide the chat list sidebar
 	DeviceList          key.Binding // u (accounts panel) — view/purge the current account's published OMEMO device list
 	ContactManager      key.Binding // c — add/remove roster contacts for the current account (accounts panel)
@@ -155,6 +156,7 @@ var DefaultKeyMap = KeyMap{
 	PinChat:        NewBinding([]string{"p"}, "pin chat"),
 	HideChat:       NewBinding([]string{"h"}, "hide chat"),
 	ChatMenu:       NewBinding([]string{"m"}, "chat menu"),
+	NewChat:        NewBinding([]string{"n"}, "new chat"),
 	ToggleSidebar:  NewBinding([]string{"ctrl+shift+\\"}, "toggle chat list"),
 	DeviceList:     NewBinding([]string{"u"}, "omemo devices"),
 	AvatarMenu:     NewBinding([]string{"v"}, "avatar"),
@@ -218,6 +220,7 @@ var Keybinds = []Keybind{
 	{"chat_open", "Chat list", "open the selected chat", func(k *KeyMap) *key.Binding { return &k.ChatOpen }},
 	{"select_send", "Chat list", "select; in a chat, send the message being written", func(k *KeyMap) *key.Binding { return &k.SelectSend }},
 	{"chat_menu", "Chat list", "the selected chat's menu", func(k *KeyMap) *key.Binding { return &k.ChatMenu }},
+	{"new_chat", "Chat list", "start a chat: add a contact, join or create a group chat", func(k *KeyMap) *key.Binding { return &k.NewChat }},
 	{"rename_chat", "Chat list", "rename the selected chat", func(k *KeyMap) *key.Binding { return &k.RenameChat }},
 	{"pin_chat", "Chat list", "pin or unpin the selected chat", func(k *KeyMap) *key.Binding { return &k.PinChat }},
 	{"hide_chat", "Chat list", "hide the selected chat", func(k *KeyMap) *key.Binding { return &k.HideChat }},
@@ -321,6 +324,7 @@ func (k *KeyMap) viewEntries(view selectedView, hasPendingAttachments bool) []he
 			{k.ListKeys.CursorUp, "up"},
 			{k.ListKeys.CursorDown, "down"},
 			{k.ChatOpen, "open"},
+			{k.NewChat, "new chat"},
 			{k.RenameChat, "rename"},
 			{k.PinChat, "pin"},
 			{k.ChatMenu, "menu"},
@@ -411,11 +415,11 @@ type helpSection struct {
 // that work everywhere.
 func (k *KeyMap) helpSections() []helpSection {
 	return []helpSection{
-		{"Accounts tab", k.viewEntries(viewAccounts, false)},
-		{"Chats tab", k.viewEntries(viewChats, false)},
+		{"Account switcher", k.viewEntries(viewAccounts, false)},
+		{"Chat list", k.viewEntries(viewChats, false)},
 		// hasPendingAttachments: true so the popup documents every binding
 		// that view can use, not just the ones live for the current draft.
-		{"Chat tab", k.viewEntries(viewChat, true)},
-		{"Global", k.globalEntries()},
+		{"Chat", k.viewEntries(viewChat, true)},
+		{"Everywhere", k.globalEntries()},
 	}
 }

@@ -181,8 +181,10 @@ var baseScenarios = []goldenScenario{
 	{name: "accounts/second-account", world: with(defaultWorld, func(w *goldenWorld) { w.startAcct = 1 })},
 	{name: "accounts/settings", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a") }},
 	{name: "accounts/settings-cursor-moved", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a"); d.key("down"); d.key("down") }},
-	{name: "accounts/settings-privacy", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a"); d.key("tab") }},
-	{name: "accounts/settings-app", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a"); d.key("tab"); d.key("tab") }},
+	{name: "accounts/settings-app", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a"); d.key("tab") }},
+	{name: "accounts/offline", world: with(defaultWorld, func(w *goldenWorld) { w.accounts[0].ConnectError = "connection refused" })},
+	{name: "chatlist/new-chat-menu", world: defaultWorld, steps: func(d *driver) { d.clickZone(zoneNewChatRow) }},
+	{name: "chatlist/new-chat-hover", world: defaultWorld, steps: func(d *driver) { d.hoverZone(zoneNewChatRow) }},
 	{name: "accounts/status-menu", world: defaultWorld, steps: func(d *driver) { d.clickZone(zoneAccountBarStatus) }},
 	{name: "accounts/account-row-menu", world: defaultWorld, steps: func(d *driver) {
 		d.key("tab")

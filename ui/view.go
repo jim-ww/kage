@@ -686,11 +686,7 @@ func (m Model) renderAccountsList(width int) string {
 			count := "(" + strconv.Itoa(n) + ") "
 			line2 = unread.Render(count) + desc.Render(ansi.Truncate(status, max(1, textWidth-cells.BlockWidth(count)), "…"))
 		}
-		glyph := presenceGlyph(account.Status)
-		if account.Connecting {
-			glyph = presenceGlyph(PresenceOffline)
-		}
-		row := e + glyph + " " + nameStyle.Render(name) + "\n" + e + "  " + line2
+		row := e + accountGlyph(account) + " " + nameStyle.Render(name) + "\n" + e + "  " + line2
 		rows = append(rows, m.zone.Mark(zoneAccountRow(i), padLinesToWidth(row, width)))
 	}
 	addStyle := desc

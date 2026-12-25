@@ -98,6 +98,8 @@ type Model struct {
 
 	accounts       []Account
 	currentAccount int
+	// defaultAccount is the account selected on startup.
+	defaultAccount int
 	// accountCursor is the account highlighted in the account switcher,
 	// len(accounts) for its Add account row.
 	accountCursor int

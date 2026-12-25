@@ -72,7 +72,7 @@ func TestSearchChatOpensOnAllCtrlSlashVariants(t *testing.T) {
 // "manage contacts" while the accounts tab is focused.
 func TestHelpPopupSectionsAreLabeledByTab(t *testing.T) {
 	sections := DefaultKeyMap.helpSections()
-	wantTitles := []string{"Accounts tab", "Chats tab", "Chat tab", "Global"}
+	wantTitles := []string{"Account switcher", "Chat list", "Chat", "Everywhere"}
 	if len(sections) != len(wantTitles) {
 		t.Fatalf("helpSections() returned %d sections, want %d", len(sections), len(wantTitles))
 	}

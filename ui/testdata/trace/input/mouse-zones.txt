@@ -26,7 +26,7 @@
 > click settings-button
   view=chats account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
-  modal="alice@example.test · Settings"
+  modal="Settings"
   scroll=2 sidebar=25 hidden=false input=1
 > key esc
   view=chats account=0 chat=bob@example.test list=1 msg=9/10
