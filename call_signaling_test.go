@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/pion/webrtc/v4"
 
 	"github.com/jim-ww/kage/call"
 	"github.com/jim-ww/kage/config"
@@ -152,6 +155,13 @@ func TestJingleVerdict(t *testing.T) {
 			}
 		})
 	}
+	t.Run("second initiate", func(t *testing.T) {
+		sess, c := newSetupTimeoutCall(t, callNegotiating)
+		c.incoming, c.sid, c.remoteJID, c.session = true, "sid1", bob, true
+		if got := sess.jingleVerdict(bob, xmpp.JingleIQ{Action: xmpp.JingleActionSessionInitiate, SID: "sid1"}); got != xmpp.JingleOutOfOrder {
+			t.Errorf("verdict = %v, want out of order", got)
+		}
+	})
 	sess := &accountSession{}
 	if got := sess.jingleVerdict("bob@example.test/phone", xmpp.JingleIQ{Action: xmpp.JingleActionTransportInfo, SID: "s"}); got != xmpp.JingleUnknownSession {
 		t.Errorf("verdict with no call = %v, want unknown session", got)
@@ -514,7 +524,7 @@ func TestWithGathered(t *testing.T) {
 	c.pendingLocal = []xmpp.ICECandidate{cand}
 	given := &xmpp.ICEUDPTransport{Ufrag: "u", Pwd: "p"}
 	contents := []xmpp.JingleContent{{Name: "0", Transport: given}, {Name: "1", Transport: &xmpp.ICEUDPTransport{}}}
-	c.withGathered(contents)
+	c.withGathered(pc, contents)
 	if got := contents[0].Transport.Candidates; len(got) != 1 || got[0] != cand {
 		t.Errorf("bundle-tag candidates %+v", got)
 	}
@@ -564,5 +574,27 @@ func TestReplacingCallStaysMuted(t *testing.T) {
 		if c.muted != muted {
 			t.Errorf("muted = %v after a call muted = %v", c.muted, muted)
 		}
+	}
+}
+
+// TestEndedCallTakesNothing: what a call's setup brings once the call has
+// ended is closed, and the call stays ended.
+func TestEndedCallTakesNothing(t *testing.T) {
+	_, c := newSetupTimeoutCall(t, callNegotiating)
+	c.end(context.Background(), "ended", "hung up")
+	pc, err := call.NewPeerConnection(nil)
+	if err != nil {
+		t.Skip("no peer connection here:", err)
+	}
+	defer pc.Close()
+	if err := c.takePeer(pc); !errors.Is(err, errCallEnded) {
+		t.Errorf("takePeer = %v, want errCallEnded", err)
+	}
+	if _, err := pc.CreateOffer(); err == nil {
+		t.Error("the peer connection is still open")
+	}
+	c.onConnectionState(context.Background(), webrtc.PeerConnectionStateConnected)
+	if s := c.currentState(); s != callEnded || c.pc != nil || c.mediaStarted {
+		t.Errorf("state %s, pc %v, media started %v after the call ended", s, c.pc, c.mediaStarted)
 	}
 }

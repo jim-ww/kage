@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"runtime/debug"
@@ -1079,9 +1080,15 @@ func (s *accountSession) handleJingle(ctx context.Context, srv *ipc.Server, acco
 
 	switch ev.Jingle.Action {
 	case xmpp.JingleActionSessionInitiate:
+		// Several may have passed jingleVerdict before the first got here.
 		c.mu.Lock()
+		again := c.session
 		c.session = true
 		c.mu.Unlock()
+		if again {
+			slog.Warn("ignoring a second session-initiate", "sid", c.sid)
+			return
+		}
 		if cond := unsupportedSession(ev.Jingle); cond != "" {
 			c.fail(ctx, cond, "peer offered no audio or video call ("+cond+")")
 			return
@@ -1251,7 +1258,7 @@ func (s *accountSession) jingleVerdict(from string, jingle xmpp.JingleIQ) xmpp.J
 	defer c.mu.Unlock()
 	switch jingle.Action {
 	case xmpp.JingleActionSessionInitiate:
-		if !c.incoming || c.state != callNegotiating || c.pc != nil {
+		if !c.incoming || c.state != callNegotiating || c.session {
 			return xmpp.JingleOutOfOrder
 		}
 	case xmpp.JingleActionSessionAccept:
@@ -1352,17 +1359,20 @@ func terminateReason(r *xmpp.JingleReason) string {
 
 // --- media/SDP negotiation ----------------------------------------------
 
+// errCallEnded is a call hung up while it was being set up.
+var errCallEnded = errors.New("the call has ended")
+
 // setupPeer creates the peer connection with every callback registered
 // before any description is applied: OnTrack set later misses the remote
 // audio track.
-func (c *callSession) setupPeer(ctx context.Context) error {
+func (c *callSession) setupPeer(ctx context.Context) (*call.PeerConnection, error) {
 	pc, err := call.NewPeerConnection(c.iceServers(ctx))
 	if err != nil {
-		return err
+		return nil, err
 	}
-	c.mu.Lock()
-	c.pc = pc
-	c.mu.Unlock()
+	if err := c.takePeer(pc); err != nil {
+		return nil, err
+	}
 
 	pc.OnTrack(func(track *webrtc.TrackRemote) {
 		if track.Kind() == webrtc.RTPCodecTypeVideo {
@@ -1382,13 +1392,30 @@ func (c *callSession) setupPeer(ctx context.Context) error {
 		}
 		c.sendCandidate(ctx, jingleCandidateFromICE(cand))
 	})
+	return pc, nil
+}
+
+// takePeer makes pc the call's, for end to close; or closes it, if the call
+// ended while ICE servers were asked for and end has nothing left to do.
+func (c *callSession) takePeer(pc *call.PeerConnection) error {
+	c.mu.Lock()
+	ended := c.state == callEnded
+	if !ended {
+		c.pc = pc
+	}
+	c.mu.Unlock()
+	if ended {
+		pc.Close()
+		return errCallEnded
+	}
 	return nil
 }
 
 // initiateSession is the outgoing path once the callee has proceeded: build
 // the offer and send it as a session-initiate.
 func (c *callSession) initiateSession(ctx context.Context) error {
-	if err := c.setupPeer(ctx); err != nil {
+	pc, err := c.setupPeer(ctx)
+	if err != nil {
 		return err
 	}
 
@@ -1399,7 +1426,7 @@ func (c *callSession) initiateSession(ctx context.Context) error {
 	// content-add: Conversations answers a content-add with an ICE restart
 	// that never completes, losing the video.
 	if autoVideo {
-		if err := c.pc.AddVideoTrack(); err != nil {
+		if err := pc.AddVideoTrack(); err != nil {
 			return fmt.Errorf("adding video track: %w", err)
 		}
 		c.mu.Lock()
@@ -1409,7 +1436,7 @@ func (c *callSession) initiateSession(ctx context.Context) error {
 		c.mu.Unlock()
 	}
 
-	offer, err := c.pc.CreateOffer()
+	offer, err := pc.CreateOffer()
 	if err != nil {
 		return err
 	}
@@ -1427,7 +1454,7 @@ func (c *callSession) initiateSession(ctx context.Context) error {
 	remote := c.remoteJID
 	c.mu.Unlock()
 	group := bundleGroup(contentNames(contents))
-	c.withGathered(contents)
+	c.withGathered(pc, contents)
 	if err := c.client.SendSessionInitiate(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
 		return err
 	}
@@ -1443,14 +1470,15 @@ func (c *callSession) initiateSession(ctx context.Context) error {
 // acceptSession is the incoming path: apply the caller's offer, answer it,
 // and send that answer back as a session-accept.
 func (c *callSession) acceptSession(ctx context.Context, jingle xmpp.JingleIQ) error {
-	if err := c.setupPeer(ctx); err != nil {
+	pc, err := c.setupPeer(ctx)
+	if err != nil {
 		return err
 	}
 	offer, err := sdpFromJingle(jingle.Contents, jingle.Group, webrtc.SDPTypeOffer, c.incoming)
 	if err != nil {
 		return err
 	}
-	if err := c.pc.SetRemoteDescription(offer); err != nil {
+	if err := pc.SetRemoteDescription(offer); err != nil {
 		return err
 	}
 	c.markRemoteSet()
@@ -1459,7 +1487,7 @@ func (c *callSession) acceptSession(ctx context.Context, jingle xmpp.JingleIQ) e
 	// gets our video on that same content: they reject a content-add of
 	// our own once the call has video. Capture starts once we share.
 	if in, ok := firstContentOfKind(jingle.Contents, "video"); ok && canRespondSend(in.Senders) {
-		if err := c.pc.AttachVideoTrack(); err != nil {
+		if err := pc.AttachVideoTrack(); err != nil {
 			slog.Debug("answering without our video", "sid", c.sid, "err", err)
 		} else {
 			c.mu.Lock()
@@ -1468,7 +1496,7 @@ func (c *callSession) acceptSession(ctx context.Context, jingle xmpp.JingleIQ) e
 		}
 	}
 
-	answer, err := c.pc.CreateAnswer()
+	answer, err := pc.CreateAnswer()
 	if err != nil {
 		return err
 	}
@@ -1496,16 +1524,18 @@ func (c *callSession) acceptSession(ctx context.Context, jingle xmpp.JingleIQ) e
 	c.mu.Unlock()
 
 	c.mu.Lock()
-	c.state = callNegotiating
-	remote := c.remoteJID
+	ended, remote := c.state == callEnded, c.remoteJID
 	c.mu.Unlock()
+	if ended {
+		return errCallEnded
+	}
 
 	// A group is only answered to one offered (RFC 9143).
 	var group *xmpp.JingleGroup
 	if jingle.Group != nil {
 		group = bundleGroup(contentNames(contents))
 	}
-	c.withGathered(contents)
+	c.withGathered(pc, contents)
 	if err := c.client.SendSessionAccept(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
 		return err
 	}
@@ -1592,12 +1622,12 @@ var gatherWait = 500 * time.Millisecond
 // gatherWait for gathering to finish, in contents' bundle-tag transport
 // (XEP-0176 §5.2, §5.4): fewer round trips than trickling each. The rest
 // trickle once the stanza is sent.
-func (c *callSession) withGathered(contents []xmpp.JingleContent) {
+func (c *callSession) withGathered(pc *call.PeerConnection, contents []xmpp.JingleContent) {
 	if len(contents) == 0 || contents[0].Transport == nil {
 		return
 	}
 	select {
-	case <-c.pc.GatheringDone():
+	case <-pc.GatheringDone():
 	case <-time.After(gatherWait):
 	case <-c.done:
 	}
@@ -1762,6 +1792,9 @@ func (c *callSession) markRemoteSet() {
 	c.pendingRemote = nil
 	pc, mid := c.pc, c.contentName
 	c.mu.Unlock()
+	if pc == nil {
+		return
+	}
 
 	for _, cand := range pending {
 		if err := pc.AddICECandidate(iceCandidateInit(cand, mid)); err != nil {
@@ -1775,6 +1808,10 @@ func (c *callSession) onConnectionState(ctx context.Context, state webrtc.PeerCo
 	switch state {
 	case webrtc.PeerConnectionStateConnected:
 		c.mu.Lock()
+		if c.state == callEnded {
+			c.mu.Unlock()
+			return
+		}
 		already := c.mediaStarted
 		c.mediaStarted = true
 		if !already {
@@ -2079,6 +2116,11 @@ func (c *callSession) startMedia() error {
 	}
 
 	c.mu.Lock()
+	if c.state == callEnded {
+		c.mu.Unlock()
+		spk.Close()
+		return errCallEnded
+	}
 	c.enc, c.playout, c.spk = enc, playout, spk
 	c.mu.Unlock()
 
