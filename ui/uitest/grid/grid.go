@@ -65,15 +65,6 @@ type Grid struct {
 	Cells []Cell
 }
 
-// New returns a blank w×h grid.
-func New(w, h int) Grid {
-	g := Grid{W: w, H: h, Cells: make([]Cell, w*h)}
-	for i := range g.Cells {
-		g.Cells[i] = Cell{Text: " ", Width: 1}
-	}
-	return g
-}
-
 // At returns the cell at x, y.
 func (g Grid) At(x, y int) Cell { return g.Cells[y*g.W+x] }
 

@@ -5,22 +5,6 @@ import (
 	"time"
 )
 
-// collectMsgs runs cmd, flattening batches, and returns every message.
-func collectMsgs(cmd Cmd) []Msg {
-	if cmd == nil || isTimerCmd(cmd) {
-		return nil
-	}
-	msg := cmd()
-	if batch, ok := msg.(BatchMsg); ok {
-		var out []Msg
-		for _, c := range batch {
-			out = append(out, collectMsgs(c)...)
-		}
-		return out
-	}
-	return []Msg{msg}
-}
-
 // TestSendWhileInOlderWindowLoadsTail: a message sent while an older window
 // is shown loads the latest window, where the sent message belongs, instead
 // of leaving it appended to the bottom of stale history.

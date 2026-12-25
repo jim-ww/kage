@@ -21,9 +21,6 @@ type (
 // Batch is runtime.Batch.
 func Batch(cmds ...Cmd) Cmd { return runtime.Batch(cmds...) }
 
-// Sequence is runtime.Sequence.
-func Sequence(cmds ...Cmd) Cmd { return runtime.Sequence(cmds...) }
-
 // Tick is runtime.Tick.
 func Tick(d time.Duration, fn func(time.Time) Msg) Cmd { return runtime.Tick(d, fn) }
 

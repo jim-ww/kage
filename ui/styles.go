@@ -26,42 +26,38 @@ const (
 )
 
 type uiStyles struct {
-	colors                uiColors
-	messageTime           sty.Style
-	messageReply          sty.Style
-	messageDeleted        sty.Style
-	messageFlash          sty.Style
-	messageSelectedPrefix sty.Style
-	messageHoverPrefix    sty.Style
-	messageNickMe         sty.Style
-	messageNickThem       sty.Style
-	messageMention        sty.Style
-	messageBar            sty.Style
-	messageMuted          sty.Style
-	sidebarStatus         sty.Style
-	sidebarPanel          sty.Style
-	sidebarList           sty.Style
-	sidebar               sty.Style
-	inputInner            sty.Style
-	inputBox              sty.Style
-	viewportBody          sty.Style
-	plainText             sty.Style
-	notice                sty.Style
-	viewportArea          sty.Style
-	scrollbarThumb        sty.Style
-	root                  sty.Style
-	popup                 sty.Style
-	popupDanger           sty.Style
-	footer                sty.Style
-	accountNormal         sty.Style
-	accountSelected       sty.Style
-	accountHover          sty.Style
-	sendButton            sty.Style
-	attachButton          sty.Style
-	dimButton             sty.Style
-	contextMenuItem       sty.Style
-	contextMenuItemHover  sty.Style
-	callBar               sty.Style
+	colors               uiColors
+	messageTime          sty.Style
+	messageReply         sty.Style
+	messageDeleted       sty.Style
+	messageFlash         sty.Style
+	messageNickMe        sty.Style
+	messageNickThem      sty.Style
+	messageMention       sty.Style
+	messageBar           sty.Style
+	messageMuted         sty.Style
+	sidebarStatus        sty.Style
+	sidebarPanel         sty.Style
+	sidebarList          sty.Style
+	sidebar              sty.Style
+	inputInner           sty.Style
+	inputBox             sty.Style
+	viewportBody         sty.Style
+	plainText            sty.Style
+	notice               sty.Style
+	viewportArea         sty.Style
+	scrollbarThumb       sty.Style
+	root                 sty.Style
+	popup                sty.Style
+	popupDanger          sty.Style
+	footer               sty.Style
+	accountNormal        sty.Style
+	accountHover         sty.Style
+	sendButton           sty.Style
+	attachButton         sty.Style
+	dimButton            sty.Style
+	contextMenuItem      sty.Style
+	contextMenuItemHover sty.Style
 }
 
 func newUIStyles(theme Theme) *uiStyles {
@@ -81,10 +77,6 @@ func newUIStyles(theme Theme) *uiStyles {
 			Background(colors.noticeBg).
 			Foreground(colors.noticeFg).
 			Bold(true),
-		messageSelectedPrefix: sty.NewStyle().
-			Foreground(colors.borderA),
-		messageHoverPrefix: sty.NewStyle().
-			Foreground(colors.textMuted),
 		messageNickMe: sty.NewStyle().
 			Foreground(colors.nickMe),
 		messageNickThem: sty.NewStyle().
@@ -141,20 +133,8 @@ func newUIStyles(theme Theme) *uiStyles {
 		footer: sty.NewStyle().
 			Foreground(colors.time).
 			Padding(0, 1),
-		// callBar mirrors footer's plain look — it sits in the same kind of
-		// fixed layout row, just with an accent background so an in-progress
-		// call reads as a persistent status, not another hint line.
-		callBar: onAccent(colors.accentCyan).
-			Padding(0, 1).
-			Bold(true),
 		accountNormal: sty.NewStyle().
 			Foreground(colors.themFg).
-			PaddingLeft(1),
-		accountSelected: sty.NewStyle().
-			Border(sty.NormalBorder(), false, false, false, true).
-			BorderForeground(colors.borderA).
-			Foreground(colors.themFg).
-			Bold(true).
 			PaddingLeft(1),
 		accountHover: sty.NewStyle().
 			Foreground(colors.themFg).
@@ -356,77 +336,6 @@ func (s *uiStyles) viewportFramePresized(content string) string {
 
 func (s *uiStyles) rootView(content string) string {
 	return newFgBlock(s.root).Render(content)
-}
-
-func (s *uiStyles) footerBar(width int, content string) string {
-	return s.footer.Width(width).Render(content)
-}
-
-func (s *uiStyles) callBarLine(width int, content string) string {
-	return s.callBar.Width(width).Render(content)
-}
-
-// callBarText renders plain call bar text on its background, for text
-// between buttons: after a button's reset it would have none.
-func (s *uiStyles) callBarText(text string) string {
-	return onAccent(s.colors.accentCyan).
-		Bold(true).
-		Render(text)
-}
-
-// renderCallBarButton renders one of the call bar's [key] label buttons —
-// same small hover-reversed pattern as renderStoragePasswordButton, just
-// against callBar's background instead of the account bar's.
-func (s *uiStyles) renderCallBarButton(label string, hovered bool) string {
-	st := onAccent(s.colors.accentCyan).
-		Bold(true)
-	if hovered {
-		st = st.Reverse(false)
-	}
-	return st.Render(label)
-}
-
-func (s *uiStyles) renderAccountRow(name string, selected, hovered bool) string {
-	style := s.accountNormal
-	if selected {
-		style = s.accountSelected
-	}
-	if hovered {
-		// Chained onto whichever base style already applies (including the
-		// current account's), so hovering it still shows some feedback
-		// instead of looking unresponsive just because it's already active.
-		style = style.Underline(true)
-	}
-	return style.Render(name)
-}
-
-func (s *uiStyles) renderMessagePrefix(selected, hovered bool) string {
-	switch {
-	case selected:
-		return s.messageSelectedPrefix.Render("> ")
-	case hovered:
-		return s.messageHoverPrefix.Render("> ")
-	default:
-		return "  "
-	}
-}
-
-// renderMessageHeader renders the direction glyph, sender and time, colored
-// by sender; bold when selected, underlined when hovered.
-func (s *uiStyles) renderMessageHeader(name, timeLabel string, isMe, selected, hovered bool) string {
-	timeStyle := s.messageNickThem
-	glyph := "«"
-	if isMe {
-		timeStyle = s.messageNickMe
-		glyph = "»"
-	}
-	switch {
-	case selected:
-		timeStyle = timeStyle.Bold(true)
-	case hovered:
-		timeStyle = timeStyle.Underline(true)
-	}
-	return timeStyle.Render(glyph+" "+name+"["+timeLabel+"]") + " "
 }
 
 func (s *uiStyles) renderEditHint(preview string) string {

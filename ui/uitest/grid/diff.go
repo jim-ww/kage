@@ -9,10 +9,6 @@ import (
 // Rect is a cell rectangle: columns X..X+W-1, rows Y..Y+H-1.
 type Rect struct{ X, Y, W, H int }
 
-func (r Rect) contains(x, y int) bool {
-	return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H
-}
-
 // Mask is cells Diff ignores: only for cells that can't be held fixed
 // (a running call timer, a blinking cursor), never to get a diff green.
 type Mask struct {

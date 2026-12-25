@@ -245,8 +245,6 @@ func writeUint8(sb *strings.Builder, v uint8) {
 // the lower.
 const upperHalfBlock = "\u2580"
 
-func rgbHex(c color.RGBA) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }
-
 // LoadAvatarDir loads every PNG/JPEG/GIF in dir as the avatar of the JID it's
 // named for, returning how many; "default" is the fallback for the rest. A
 // missing dir is fine.

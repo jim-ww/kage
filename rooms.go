@@ -161,12 +161,6 @@ func (s *accountSession) isRoomPrivate(addr string) bool {
 	return ok && st.privates[nick]
 }
 
-// isGroup reports whether addr's chat is a room's or a private one in a
-// room: plaintext, no calls, no roster.
-func (s *accountSession) isGroup(addr string) bool {
-	return s.isRoom(addr) || s.isRoomPrivate(addr)
-}
-
 // room is a copy of addr's state, without its waiters.
 func (s *accountSession) room(addr string) (roomState, bool) {
 	s.rooms.mu.Lock()
