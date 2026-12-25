@@ -235,3 +235,26 @@ func TestMAMErrorReply(t *testing.T) {
 		t.Fatalf("feature-not-implemented reply: %v", err)
 	}
 }
+
+// TestRoomArchiveOnlyHasItsRoom: a room's archive can't bring messages of
+// another room.
+func TestRoomArchiveOnlyHasItsRoom(t *testing.T) {
+	room := jid.MustParse("trap@muc.evil.example")
+	for from, want := range map[string]int{
+		"trap@muc.evil.example/bob":     1,
+		"trap@muc.evil.example":         1,
+		"work@muc.corp.example/boss":    0,
+		"trap@muc.evil.example.org/bob": 0,
+	} {
+		c := &Client{}
+		ch := make(chan ArchivedMessage, 1)
+		c.mamWaiters = map[string]mamWaiter{"q1": {ch: ch, archive: room.String()}}
+		r := &mamResultElem{QueryID: "q1", ID: "a1"}
+		r.Forwarded.Message.From = jid.MustParse(from)
+		r.Forwarded.Message.Body = "hi"
+		c.dispatchArchiveResult(r, room)
+		if len(ch) != want {
+			t.Errorf("message from %s: %d delivered, want %d", from, len(ch), want)
+		}
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"mellium.im/xmlstream"
@@ -114,6 +115,12 @@ func (c *Client) dispatchArchiveResult(r *mamResultElem, from jid.JID) {
 	ch := w.ch
 
 	msg := r.Forwarded.Message
+	if w.archive != "" && msg.From.Bare().String() != w.archive {
+		// A room's archive has what was said in the room: anything else
+		// would be put in another chat.
+		slog.Warn("dropping a message of another chat from a room's archive", "room", w.archive, "from", msg.From.String())
+		return
+	}
 	// A chat state alone falls to the default case below and is dropped; one
 	// riding along a body (Conversations sends <active/> with every message)
 	// must not drop the message.
