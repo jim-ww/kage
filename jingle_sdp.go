@@ -280,6 +280,9 @@ func sdpFromJingle(contents []xmpp.JingleContent, group *xmpp.JingleGroup, typ w
 	if len(described) == 0 {
 		return webrtc.SessionDescription{}, fmt.Errorf("jingle %s has no content with a description and transport", typ)
 	}
+	if err := oneFingerprint(contents); err != nil {
+		return webrtc.SessionDescription{}, fmt.Errorf("jingle %s: %w", typ, err)
+	}
 
 	var mids []string
 	var mediaDescs []*sdp.MediaDescription
@@ -420,12 +423,35 @@ func sdpFromJingle(contents []xmpp.JingleContent, group *xmpp.JingleGroup, typ w
 		),
 		MediaDescriptions: mediaDescs,
 	}
+	if err := checkSDPLines(desc); err != nil {
+		return webrtc.SessionDescription{}, fmt.Errorf("jingle %s: %w", typ, err)
+	}
 
 	raw, err := desc.Marshal()
 	if err != nil {
 		return webrtc.SessionDescription{}, fmt.Errorf("marshaling sdp from jingle %s: %w", typ, err)
 	}
 	return webrtc.SessionDescription{Type: typ, SDP: string(raw)}, nil
+}
+
+// checkSDPLines refuses a description with a line break in what the peer
+// wrote (an XML attribute can hold one, escaped): Marshal writes it as it is,
+// so the rest would be an SDP line of its own, say another a=fingerprint.
+func checkSDPLines(desc sdp.SessionDescription) error {
+	broken := func(s string) bool { return strings.ContainsAny(s, "\r\n\x00") }
+	attrs := slices.Clone(desc.Attributes)
+	for _, m := range desc.MediaDescriptions {
+		if broken(m.MediaName.Media) {
+			return fmt.Errorf("line break in media %q", m.MediaName.Media)
+		}
+		attrs = append(attrs, m.Attributes...)
+	}
+	for _, a := range attrs {
+		if broken(a.Key) || broken(a.Value) {
+			return fmt.Errorf("line break in %q", a.Key+":"+a.Value)
+		}
+	}
+	return nil
 }
 
 // fidRepair finds the SSRC an FID group names as primary's repair stream.

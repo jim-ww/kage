@@ -728,3 +728,42 @@ func TestSourceParameterWithoutValue(t *testing.T) {
 		t.Errorf("rebuilt sdp:\n%s", rebuilt.SDP)
 	}
 }
+
+// TestSDPFromJingleOneFingerprint: a peer's description is refused if its
+// contents name different DTLS fingerprints, or a line break would smuggle
+// one in, so the fingerprint shown and pinned is the one connected to.
+func TestSDPFromJingleOneFingerprint(t *testing.T) {
+	content := func(name, fp string) xmpp.JingleContent {
+		return xmpp.JingleContent{
+			Creator: "initiator", Name: name,
+			Description: &xmpp.RTPDescription{Media: "audio", PayloadTypes: []xmpp.RTPPayloadType{{ID: 111, Name: "opus", ClockRate: 48000, Channels: 2}}},
+			Transport:   &xmpp.ICEUDPTransport{Ufrag: "u", Pwd: "p", Fingerprint: &xmpp.DTLSFingerprint{Hash: "sha-256", Setup: "actpass", Value: fp}},
+		}
+	}
+	bare := func(name, fp string) xmpp.JingleContent {
+		c := content(name, fp)
+		c.Description = nil
+		return c
+	}
+	renamedPT := content("0", "AA:BB")
+	renamedPT.Description.PayloadTypes[0].Name = "opus\r\na=fingerprint:sha-256 CC:DD"
+	for _, tc := range []struct {
+		name     string
+		contents []xmpp.JingleContent
+		group    *xmpp.JingleGroup
+		ok       bool
+	}{
+		{"one", []xmpp.JingleContent{content("0", "AA:BB")}, nil, true},
+		{"same, written differently", []xmpp.JingleContent{content("0", "AA:BB"), content("1", " aa:bb\n")}, nil, true},
+		{"different", []xmpp.JingleContent{content("0", "AA:BB"), content("1", "CC:DD")}, nil, false},
+		{"different, on one with no media", []xmpp.JingleContent{bare("x", "CC:DD"), content("0", "AA:BB")}, nil, false},
+		{"in the group's semantics", []xmpp.JingleContent{content("0", "AA:BB")},
+			&xmpp.JingleGroup{Semantics: "BUNDLE 0\na=fingerprint:sha-256 CC:DD\na=x", Contents: []xmpp.JingleGroupContent{{Name: "0"}}}, false},
+		{"in a codec's name", []xmpp.JingleContent{renamedPT}, nil, false},
+		{"in a content's name", []xmpp.JingleContent{content("0\na=fingerprint:sha-256 CC:DD", "AA:BB")}, nil, false},
+	} {
+		if _, err := sdpFromJingle(tc.contents, tc.group, webrtc.SDPTypeOffer, true); (err == nil) != tc.ok {
+			t.Errorf("%s: err = %v, want ok = %v", tc.name, err, tc.ok)
+		}
+	}
+}

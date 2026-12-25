@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"strings"
 
@@ -15,14 +16,33 @@ import (
 // DTLS-SRTP fingerprint, so two renderings of the same certificate hash
 // compare equal regardless of which side produced them.
 func normalizeFingerprint(fp string) string {
-	return strings.ToUpper(strings.ReplaceAll(fp, ":", ""))
+	return strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(fp), ":", ""))
+}
+
+// oneFingerprint refuses contents whose DTLS-SRTP fingerprints (XEP-0320)
+// aren't all the same. A call is one DTLS connection, checked against one of
+// them: were another there, the SAS and the pin could be about a key that
+// isn't the one connected to.
+func oneFingerprint(contents []xmpp.JingleContent) error {
+	var first *xmpp.DTLSFingerprint
+	for _, c := range contents {
+		if c.Transport == nil || c.Transport.Fingerprint == nil {
+			continue
+		}
+		fp := c.Transport.Fingerprint
+		if first == nil {
+			first = fp
+			continue
+		}
+		if !strings.EqualFold(fp.Hash, first.Hash) || normalizeFingerprint(fp.Value) != normalizeFingerprint(first.Value) {
+			return errors.New("contents with different DTLS fingerprints")
+		}
+	}
+	return nil
 }
 
 // firstFingerprint returns the DTLS-SRTP fingerprint (XEP-0320) carried by
-// the first content that has one. In practice every content in one Jingle
-// session shares the same value - pion negotiates a single DTLS certificate
-// for the whole PeerConnection regardless of how many m-lines it bundles -
-// so the first is as good as any.
+// the first content that has one: every content's, see oneFingerprint.
 func firstFingerprint(contents []xmpp.JingleContent) string {
 	for _, c := range contents {
 		if c.Transport != nil && c.Transport.Fingerprint != nil && c.Transport.Fingerprint.Value != "" {
