@@ -86,9 +86,9 @@ func TestHelpPopupSectionsAreLabeledByTab(t *testing.T) {
 	}
 }
 
-// TestFooterHints: the footer is one row; however narrow, the settings
-// and help keys stay at its right end, and a key that's a letter of its
-// label is shown in it, not before it.
+// TestFooterHints: the footer is one row; however narrow, the help key
+// stays at its right end, and a key that's a letter of its label is shown
+// in it, not before it.
 func TestFooterHints(t *testing.T) {
 	for _, width := range []int{40, 80, 120} {
 		m := settingsModel(t)
@@ -97,8 +97,8 @@ func TestFooterHints(t *testing.T) {
 		m.updateSizes()
 		lines := strings.Split(plainText(m.View()), "\n")
 		footer := lines[len(lines)-1]
-		if !strings.HasSuffix(strings.TrimRight(footer, " "), "^A settings  ^H help") {
-			t.Errorf("width %d: footer %q doesn't end with the settings and help keys", width, footer)
+		if !strings.HasSuffix(strings.TrimRight(footer, " "), "^H help") {
+			t.Errorf("width %d: footer %q doesn't end with the help key", width, footer)
 		}
 		if width >= 80 && (!strings.Contains(footer, "rename") || strings.Contains(footer, "r rename")) {
 			t.Errorf("width %d: footer %q should show rename with its r in it", width, footer)

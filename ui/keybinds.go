@@ -380,14 +380,22 @@ func (k *KeyMap) viewEntries(view selectedView, hasPendingAttachments bool) []he
 
 // footerEntries are the footer's hints for view: what works there, then
 // the keys that work everywhere, pinned ones apart - the footer's right
-// end, never cut off: how to reach the settings, and help.
-func (k *KeyMap) footerEntries(view selectedView, hasPendingAttachments bool) (entries, pinned []helpEntry) {
-	entries = k.viewEntries(view, hasPendingAttachments)
+// end, never cut off: help, and, while the sidebar that offers them is
+// hidden, the settings. New chat is offered there alone.
+func (k *KeyMap) footerEntries(view selectedView, hasPendingAttachments, sidebarShown bool) (entries, pinned []helpEntry) {
+	for _, e := range k.viewEntries(view, hasPendingAttachments) {
+		if e.binding.Help() != k.NewChat.Help() {
+			entries = append(entries, e)
+		}
+	}
 	if entries == nil {
 		return nil, nil
 	}
 	entries = append(entries, helpEntry{k.Switch, "switch focus"}, helpEntry{k.Quit, "quit"})
-	return entries, []helpEntry{{k.AccountMenu, "settings"}, {k.Help, "help"}}
+	if !sidebarShown {
+		pinned = append(pinned, helpEntry{k.AccountMenu, "settings"})
+	}
+	return entries, append(pinned, helpEntry{k.Help, "help"})
 }
 
 // hintText is one hint as the hint rows show it (see modal.KeyLabel), with
@@ -425,7 +433,7 @@ func renderHints(entries []helpEntry, keySt, labelSt sty.Style, width int) (stri
 
 // helpHint is the footer's hints for view, unstyled, all of them.
 func (k *KeyMap) helpHint(view selectedView, hasPendingAttachments bool) string {
-	entries, pinned := k.footerEntries(view, hasPendingAttachments)
+	entries, pinned := k.footerEntries(view, hasPendingAttachments, false)
 	plain := sty.NewStyle()
 	left, _ := renderHints(entries, plain, plain, -1)
 	right, _ := renderHints(pinned, plain, plain, -1)

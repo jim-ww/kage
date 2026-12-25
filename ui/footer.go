@@ -14,7 +14,7 @@ func (m Model) drawFooter(r draw.Region) {
 	colors := m.styles.colors
 	keySt := sty.NewStyle().Foreground(colors.accentCyan).Bold(true)
 	labelSt := sty.NewStyle().Foreground(colors.time)
-	entries, pinned := m.keys.footerEntries(m.selectedView, len(m.pendingAttachments) > 0)
+	entries, pinned := m.keys.footerEntries(m.selectedView, len(m.pendingAttachments) > 0, m.sidebarWidth() > 0)
 	inner := max(0, w-2)
 	right, rw := renderHints(pinned, keySt, labelSt, inner)
 	left, _ := renderHints(entries, keySt, labelSt, max(0, inner-rw-len(hintSep)*2))

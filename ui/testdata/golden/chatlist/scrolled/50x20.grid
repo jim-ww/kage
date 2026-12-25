@@ -8,17 +8,17 @@ grid 50 20
 | ◔ Contact Oa                                    │|
 | message number                                  │|
 |│⊘ Contact Na                                    │|
-|│message number xxxxxx                           │|
+|│message number xxxxxx                          ┃│|
 | ○ Contact Ma                                   ┃│|
 | message number xxxxx                           ┃│|
-| ● Contact La                                   ┃│|
+| ● Contact La                                    │|
 | message number xxxx                             │|
 | ● Contact Ka                                    │|
 | message number xxx                              │|
-|                                                 │|
-| + New chat                        ⚙ Settings ^A │|
+| + New chat                                    n │|
+| ⚙ Settings                                   ^A │|
 |                                                  |
-| k up  j down  l open        ^A settings  ^H help |
+| k up  j down  l open  rename  pin        ^H help |
 wide
 styles
 1 fg=p10
@@ -41,13 +41,13 @@ runs
 6 1+1:6 49+1:3
 7 1+15:4 49+1:3
 8 0+1:3 1+1:7 49+1:3
-9 0+1:3 1+21:4 49+1:3
+9 0+1:3 1+21:4 48+1:4 49+1:3
 10 1+1:8 48+1:4 49+1:3
 11 1+20:4 48+1:4 49+1:3
-12 1+1:9 48+1:4 49+1:3
+12 1+1:9 49+1:3
 13 1+19:4 49+1:3
 14 1+1:1 49+1:3
 15 1+18:4 49+1:3
-16 49+1:3
-17 1+2:4 3+1:10 4+7:4 35+10:4 46+2:10 49+1:3
-19 1+1:10 3+2:8 7+1:10 9+4:8 15+1:10 17+4:8 29+2:10 32+8:8 42+2:10 45+4:8
+16 1+10:4 47+1:10 49+1:3
+17 1+10:4 46+2:10 49+1:3
+19 1+1:10 3+2:8 7+1:10 9+4:8 15+1:10 17+4:8 23+1:10 24+5:8 31+1:10 32+2:8 42+2:10 45+4:8

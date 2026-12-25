@@ -630,8 +630,7 @@ func (m *Model) openHelp() Cmd {
 
 // renderAccountsList is the account switcher, shown in the chat list's
 // place: two rows per account like a chat's - its name, then its unread
-// messages and status - then rows to add one and for the settings. The
-// highlighted row has the
+// messages and status - and a row to add one. The highlighted row has the
 // chat list's bar; the account in use is bold.
 func (m Model) renderAccountsList(width int) string {
 	colors := m.styles.colors
@@ -674,26 +673,12 @@ func (m Model) renderAccountsList(width int) string {
 		row := e + accountGlyph(account) + " " + nameStyle.Render(name) + "\n" + e + "  " + line2
 		rows = append(rows, m.zone.Mark(zoneAccountRow(i), padLinesToWidth(row, width)))
 	}
-	// The rows past the accounts: adding one, and the settings, with its
-	// key at the row's end as a menu shows it.
-	extra := func(i int, zoneID, label, key string) string {
-		st := desc
-		if m.accountCursor == i || m.isHovered(zoneID) {
-			st = hover
-		}
-		keyW := cells.BlockWidth(key)
-		text := ansi.Truncate(label, max(1, width-2-keyW), "…")
-		gap := max(1, width-1-cells.BlockWidth(text)-keyW)
-		row := edge(m.accountCursor == i) + st.Render(text) + strings.Repeat(" ", gap) + unread.Render(key)
-		return m.zone.Mark(zoneID, padLinesToWidth(row, width))
+	addStyle := desc
+	if m.accountCursor >= len(m.accounts) || m.isHovered(zoneAddAccountRow) {
+		addStyle = hover
 	}
-	gear := "⚙ "
-	if !m.icons {
-		gear = ""
-	}
-	rows = append(rows, "",
-		extra(len(m.accounts), zoneAddAccountRow, "+ Add account", ""),
-		extra(len(m.accounts)+1, zoneSwitcherSettingsRow, gear+"Settings", caretKey(shortestKey(m.keys.AccountMenu))))
+	add := edge(m.accountCursor >= len(m.accounts)) + addStyle.Render(ansi.Truncate("+ Add account", max(1, width-1), "…"))
+	rows = append(rows, "", m.zone.Mark(zoneAddAccountRow, padLinesToWidth(add, width)))
 	return strings.Join(rows, "\n")
 }
 

@@ -5,10 +5,10 @@ grid 30 10
 | ◐ work · alice@work.example │|
 |   away                      │|
 |                             │|
-| + Add account               │|
-| ⚙ Settings                ^A│|
+|                             │|
+| ⚙ Settings               ^A │|
 |                              |
-| k up    ^A settings  ^H help |
+| k up  j down         ^H help |
 wide
 styles
 1 fg=p1 attrs=reverse
@@ -28,6 +28,6 @@ runs
 3 1+1:8 29+1:4
 4 3+4:7 29+1:4
 5 29+1:4
-6 1+13:7 29+1:4
-7 1+10:7 27+2:9 29+1:4
-9 1+1:9 3+2:10 9+2:9 12+8:10 22+2:9 25+4:10
+6 29+1:4
+7 1+10:7 26+2:9 29+1:4
+9 1+1:9 3+2:10 7+1:9 9+4:10 22+2:9 25+4:10

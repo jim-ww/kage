@@ -3,12 +3,9 @@ package ui
 import (
 	"image/color"
 	"strconv"
-	"strings"
 
 	"github.com/jim-ww/kage/ui/ansi"
 	"github.com/jim-ww/kage/ui/draw"
-	"github.com/jim-ww/kage/ui/modal"
-	"github.com/jim-ww/kage/ui/sty"
 	"github.com/jim-ww/kage/ui/zone"
 )
 
@@ -94,9 +91,7 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 	} else {
 		draw.Blit(bodyRegion, scanned)
 	}
-	if m.selectedView != viewAccounts { // the switcher has its own
-		m.drawActionRow(content.Sub(draw.Rect{Y: h - actionRowHeight, W: scw, H: actionRowHeight}))
-	}
+	m.drawActionRows(content.Sub(draw.Rect{Y: h - actionRowsHeight, W: scw, H: actionRowsHeight}))
 	if m.selectedView != viewAccounts && len(m.chats.Items()) > 0 {
 		m.drawChatListAvatars(bodyRegion)
 	}
@@ -175,65 +170,36 @@ func (m Model) drawAccountBarName(r draw.Region, row draw.Style, open bool) {
 	r.Print(x, 0, caret, row)
 }
 
-// drawActionRow draws the sidebar's foot: + New chat, then the settings
-// button at the other end, each with its key - the name of the button and
-// its key as wide as the sidebar allows: "⚙ Settings ^A", "⚙ ^A", "⚙".
-func (m Model) drawActionRow(r draw.Region) {
+// drawActionRows draws the sidebar's foot, under the chat list: + New chat
+// and ⚙ Settings, one row each, label left and key right as a menu shows
+// them - the one place each is offered. New chat's row is blank in the
+// account switcher, which ends with Add account.
+func (m Model) drawActionRows(r draw.Region) {
 	colors := m.styles.colors
 	w, _ := r.Size()
 	r.Fill(draw.Style{})
-	inner := max(0, w-2)
-	row := r.Sub(draw.Rect{X: 1, W: inner, H: 1})
-	keySt := sty.NewStyle().Foreground(colors.accentCyan).Bold(true)
-	labelSt := sty.NewStyle().Foreground(colors.textMuted)
-	hover := func(id string) sty.Style {
-		if m.isHovered(id) {
-			return sty.NewStyle().Foreground(colors.accentCyan)
+	keySt := fg(colors.accentCyan).With(draw.Bold)
+	row := func(y int, zoneID, label, key string) {
+		st := fg(colors.textMuted)
+		if m.isHovered(zoneID) {
+			st = fg(colors.accentCyan)
 		}
-		return labelSt
+		inner := max(0, w-2)
+		keyW := draw.Width(key)
+		text := ansi.Truncate(label, max(1, inner-keyW-1), "…")
+		line := r.Sub(draw.Rect{X: 1, Y: y, W: inner, H: 1})
+		line.Print(0, 0, text, st)
+		line.Print(max(0, inner-keyW), 0, key, keySt)
+		m.setZone(zoneID, r, draw.Rect{Y: y, W: w, H: 1})
 	}
-
-	left, lw := "", 0
-	if _, ok := m.settingsAccount(); ok {
-		text, plain := modal.KeyLabel(caretKey(shortestKey(m.keys.NewChat)), "New chat", keySt, hover(zoneNewChatRow))
-		left, lw = hover(zoneNewChatRow).Render("+ ")+text, 2+draw.Width(plain)
-	}
-
 	gear := "⚙ "
 	if !m.icons {
 		gear = ""
 	}
-	key := caretKey(shortestKey(m.keys.AccountMenu))
-	gearSt := hover(zoneSettingsButton)
-	var right string
-	rw := 0
-	for _, try := range []struct{ label, key string }{{gear + "Settings", key}, {gear, key}, {gear, ""}, {"Settings", ""}} {
-		if try.label == "" {
-			continue
-		}
-		label := strings.TrimSpace(try.label)
-		text := gearSt.Render(label)
-		width := draw.Width(label)
-		if try.key != "" {
-			text += " " + keySt.Render(try.key)
-			width += 1 + draw.Width(try.key)
-		}
-		if left == "" || lw+2+width <= inner {
-			right, rw = text, width
-			break
-		}
+	if _, ok := m.settingsAccount(); ok && m.selectedView != viewAccounts {
+		row(0, zoneNewChatRow, "+ New chat", caretKey(shortestKey(m.keys.NewChat)))
 	}
-	if right == "" { // not even the gear fits beside New chat
-		left, lw = "", 0
-		right, rw = gearSt.Render(strings.TrimSpace(gear+"Settings")), draw.Width(strings.TrimSpace(gear+"Settings"))
-	}
-	if left != "" {
-		row.PrintANSI(0, 0, left, draw.Style{})
-		m.setZone(zoneNewChatRow, r, draw.Rect{X: 1, W: lw, H: 1})
-	}
-	x := max(0, inner-rw)
-	row.PrintANSI(x, 0, right, draw.Style{})
-	m.setZone(zoneSettingsButton, r, draw.Rect{X: 1 + x, W: min(rw, inner), H: 1})
+	row(1, zoneSettingsButton, gear+"Settings", caretKey(shortestKey(m.keys.AccountMenu)))
 }
 
 // accountGlyph is an account's presence as shown: offline while it isn't

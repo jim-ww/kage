@@ -237,31 +237,39 @@ func TestAccountSwitcher(t *testing.T) {
 	}
 }
 
-// The settings button sits at the foot of the sidebar with its key, named
-// as wide as the sidebar allows; the switcher ends with it too.
-func TestSettingsButtonShowsItsKey(t *testing.T) {
+// Settings is offered in one place: a row at the foot of the sidebar,
+// named, with its key, under New chat's - also in the account switcher.
+// The footer names its key only while the sidebar is hidden.
+func TestSettingsRowShowsItsKey(t *testing.T) {
 	m := settingsModel(t)
 	m.icons = true
 	m.selectedView = viewChats
-	foot := func() string {
-		lines := strings.Split(plainText(m.View()), "\n")
-		return lines[len(lines)-3] // above the footer and its margin
+	lines := func() []string { return strings.Split(plainText(m.View()), "\n") }
+	foot := func(back int) string { l := lines(); return l[len(l)-3-back] } // above the footer and its margin
+	if got := foot(1); !strings.Contains(got, "+ New chat") || !strings.HasSuffix(strings.TrimRight(got[:strings.Index(got, "│")], " "), "n") {
+		t.Errorf("new chat row %q, want its n at the end", got)
 	}
-	if got := foot(); !strings.Contains(got, "New chat") || !strings.Contains(got, "⚙") || !strings.Contains(got, "^A") {
-		t.Errorf("default width: foot %q, want New chat and the gear with ^A", got)
+	if got := foot(0); !strings.Contains(got, "⚙ Settings") || !strings.Contains(got, "^A") {
+		t.Errorf("settings row %q, want the gear named, with ^A", got)
 	}
-	m.sidebarWidthOverride = 40
-	m.updateSizes()
-	if got := foot(); !strings.Contains(got, "⚙ Settings ^A") {
-		t.Errorf("wide: foot %q, want the gear named", got)
+	if footer := lines()[len(lines())-1]; strings.Contains(footer, "settings") || strings.Contains(footer, "new chat") {
+		t.Errorf("footer %q repeats what the sidebar offers", footer)
 	}
 	m.setSelectedView(viewAccounts)
-	if list := plainText(m.renderAccountsList(40)); !strings.Contains(list, "Settings") || !strings.Contains(list, "^A") {
-		t.Errorf("switcher lacks the settings row:\n%s", list)
+	if got := foot(0); !strings.Contains(got, "⚙ Settings") {
+		t.Errorf("switcher: settings row %q", got)
 	}
-	next, _ := clickZone(t, m, zoneSwitcherSettingsRow)
-	if settingsOf(next) == nil || next.selectedView != viewChats {
-		t.Errorf("the switcher's settings row opened %q in view %v", modalTitle(next), next.selectedView)
+	m.setSelectedView(viewChat)
+	m.sidebarHidden = true
+	m.updateSizes()
+	if footer := lines()[len(lines())-1]; !strings.Contains(footer, "^A settings") {
+		t.Errorf("sidebar hidden: footer %q should name the settings' key", footer)
+	}
+	m.sidebarHidden = false
+	m.setSelectedView(viewChats)
+	next, _ := clickZone(t, m, zoneSettingsButton)
+	if settingsOf(next) == nil {
+		t.Errorf("the settings row opened %q", modalTitle(next))
 	}
 }
 
@@ -291,10 +299,6 @@ func TestAccountSwitcherIsADropdown(t *testing.T) {
 	if m.accountCursor != len(m.accounts) {
 		t.Errorf("cursor %d past the last account, want the add row", m.accountCursor)
 	}
-	m = press(t, m, evKey("down"))
-	if m = press(t, m, evKey("enter")); settingsOf(m) == nil {
-		t.Errorf("enter on the last row opened %q, want the settings", modalTitle(m))
-	}
 }
 
 // The account bar is one row, and a second says what's wrong while the
@@ -306,7 +310,7 @@ func TestAccountBarTroubleRow(t *testing.T) {
 	}
 	m.accounts[0].ConnectError = "connection refused"
 	m = updated(t, m, noticeClearMsg{})
-	if m.accountBarHeight() != 2 || m.chats.Height() != m.height-2-actionRowHeight {
+	if m.accountBarHeight() != 2 || m.chats.Height() != m.height-2-actionRowsHeight {
 		t.Fatalf("offline: bar %d, list %d of %d", m.accountBarHeight(), m.chats.Height(), m.height)
 	}
 	if lines := strings.Split(plainText(m.View()), "\n"); !strings.Contains(lines[1], "offline: connection") {

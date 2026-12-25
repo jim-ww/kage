@@ -7,8 +7,8 @@ grid 30 10
 | ○ carol@slow.example        │|
 |   connecting…               │|
 | ○ dan@down.example          │|
-|   offline: connection refus…│|
-| ⊘ sync@example.test         │|
+|                             │|
+| ⚙ Settings               ^A │|
 wide
 styles
 1 fg=p1 attrs=reverse
@@ -20,7 +20,7 @@ styles
 7 fg=p7
 8 fg=p136
 9 fg=p8
-10 fg=p9
+10 fg=p6 attrs=bold
 runs
 0 0+1:1 1+1:2 2+1:1 3+18:3 21+8:1 29+1:4
 1 0+1:4 1+1:5 3+18:6 29+1:4
@@ -30,5 +30,5 @@ runs
 5 1+1:9 29+1:4
 6 3+11:7 29+1:4
 7 1+1:9 29+1:4
-8 3+26:7 29+1:4
-9 1+1:10 29+1:4
+8 29+1:4
+9 1+10:7 26+2:10 29+1:4
