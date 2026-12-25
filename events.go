@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jim-ww/kage/crypto/gpg"
 	"github.com/jim-ww/kage/daemon"
@@ -437,7 +438,13 @@ func notifyPreview(body string, attachments []string, unstyled bool) string {
 	if len(body) <= max {
 		return body
 	}
-	return body[:max] + "…"
+	// Cut on a rune boundary: a split character is invalid UTF-8, and
+	// notify-send refuses the whole notification.
+	cut := max
+	for cut > 0 && !utf8.RuneStart(body[cut]) {
+		cut--
+	}
+	return body[:cut] + "…"
 }
 
 // stripReplyQuote removes the leading "> " quote block from the body of a

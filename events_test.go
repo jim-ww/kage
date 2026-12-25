@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/storage"
@@ -13,6 +14,19 @@ import (
 	"github.com/jim-ww/kage/xmpp"
 	omemolib "github.com/jim-ww/omemo-go"
 )
+
+// TestNotifyPreviewCutsOnRune: a long non-ASCII body is cut between
+// characters, never inside one (notify-send refuses invalid UTF-8).
+func TestNotifyPreviewCutsOnRune(t *testing.T) {
+	body := "a" + strings.Repeat("я", 100) // byte 120 falls inside a letter
+	got := notifyPreview(body, nil, false)
+	if !utf8.ValidString(got) {
+		t.Fatalf("notifyPreview cut a character: %q", got)
+	}
+	if want := "a" + strings.Repeat("я", 59) + "…"; got != want {
+		t.Fatalf("notifyPreview = %q, want %q", got, want)
+	}
+}
 
 // TestStripReplyQuote checks a leading quote block is dropped only from a
 // reply, where it's the quote of what it replies to; anyone else's is their
