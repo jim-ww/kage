@@ -1,42 +1,42 @@
 grid 120 40
-| alice@example.test     ▾  ⚙ │  ◧                            Contact Na <cna@example.test>                            ⚙ |
-|                    online ● │        ─── Thu 12 Mar ───                                                                |
-|                             │    Bob hey, are you around?                                                              |
-| ◐ Contact Bb                │        09:30                                                                             |
-| message number xxxxxx       │  alice yes! what's up                                                                    |
-| ◔ Contact Ab                │        09:31  ✓✓                                                                         |
-| message number xxxxx        │        ─── Fri 13 Mar ───                                                                |
-| ⊘ Contact Za                │    Bob look at this *bold* and _italic_ and ~strike~ and `code`                          |
-| message number xxxx         │        18:02                                                                             |
-| ○ Contact Ya                │    Bob func main() {                                                                     |
-| message number xxx          │            fmt.Println("hi")                                                             |
-| ● Contact Xa                │        }                                                                                 |
-| message number xx           │        18:03                                                                             |
-| ● Contact Wa                │        ─── Sat 14 Mar ───                                                                |
-| message number x           ┃│  alice ↑ Bob │ look at this bold and italic and strike…                                  |
-| ◐ Contact Va               ┃│        nice, replying                                                                    |
-| message number             ┃│        08:00  ✎ ✓                                                                        |
-| ◔ Contact Ua               ┃│    Bob │ quoted line                                                                     |
-| message number xxxxxx      ┃│        answer below https://example.org/page                                             |
-| ⊘ Contact Ta               ┃│        08:05  👍 2 🎉                                                                    |
-| message number xxxxx       ┃│    Bob *deleted*                                                                         |
-| ○ Contact Sa               ┃│        08:06                                                                             |
-| message number xxxx        ┃│    Bob 日本語のテキスト and emoji 🇺🇦 👩‍💻 ｶﾀｶﾅ                                             |
-| ● Contact Ra               ┃│        12:40                                                                             |
-| message number xxx         ┃│  alice pending one                                                                       |
-| ● Contact Qa               ┃│        15:01  …                                                                          |
-| message number xx           │▌ alice failed one                                                                        |
-| ◐ Contact Pa                │▌       15:02  ✗                                                                          |
-| message number x            │                                                                                          |
-| ◔ Contact Oa                │                                                                                          |
-| message number              │                                                                                          |
+| ● alice@example.test    ▾ ⚙ │  ◧                            Contact Na <cna@example.test>                            ⚙ |
+|                             │        ─── Thu 12 Mar ───                                                                |
+| ◔ Contact Ab                │    Bob hey, are you around?                                                              |
+| message number xxxxx        │        09:30                                                                             |
+| ⊘ Contact Za                │  alice yes! what's up                                                                    |
+| message number xxxx         │        09:31  ✓✓                                                                         |
+| ○ Contact Ya                │        ─── Fri 13 Mar ───                                                                |
+| message number xxx          │    Bob look at this *bold* and _italic_ and ~strike~ and `code`                          |
+| ● Contact Xa                │        18:02                                                                             |
+| message number xx           │    Bob func main() {                                                                     |
+| ● Contact Wa                │            fmt.Println("hi")                                                             |
+| message number x            │        }                                                                                 |
+| ◐ Contact Va                │        18:03                                                                             |
+| message number             ┃│        ─── Sat 14 Mar ───                                                                |
+| ◔ Contact Ua               ┃│  alice ↑ Bob │ look at this bold and italic and strike…                                  |
+| message number xxxxxx      ┃│        nice, replying                                                                    |
+| ⊘ Contact Ta               ┃│        08:00  ✎ ✓                                                                        |
+| message number xxxxx       ┃│    Bob │ quoted line                                                                     |
+| ○ Contact Sa               ┃│        answer below https://example.org/page                                             |
+| message number xxxx        ┃│        08:05  👍 2 🎉                                                                    |
+| ● Contact Ra               ┃│    Bob *deleted*                                                                         |
+| message number xxx         ┃│        08:06                                                                             |
+| ● Contact Qa               ┃│    Bob 日本語のテキスト and emoji 🇺🇦 👩‍💻 ｶﾀｶﾅ                                             |
+| message number xx          ┃│        12:40                                                                             |
+| ◐ Contact Pa               ┃│  alice pending one                                                                       |
+| message number x           ┃│        15:01  …                                                                          |
+| ◔ Contact Oa                │▌ alice failed one                                                                        |
+| message number              │▌       15:02  ✗                                                                          |
 |│⊘ Contact Na                │                                                                                          |
 |│message number xxxxxx       │                                                                                          |
 | ○ Contact Ma                │                                                                                          |
 | message number xxxxx        │                                                                                          |
 | ● Contact La                │                                                                                          |
-| message number xxxx         │──────────────────────────────────────────────────────────────────────────────────────────|
-|                             │ › message...                                                                📎    Send   |
+| message number xxxx         │                                                                                          |
+| ● Contact Ka                │                                                                                          |
+| message number xxx          │                                                                                          |
+| ◐ Contact Ja                │──────────────────────────────────────────────────────────────────────────────────────────|
+| message number xx           │ › message...                                                                📎    Send   |
 |                                                                                                                        |
 | k up · j down · l open · r rename · p pin · m menu · h hide chat · / filter · ^Shift+\ hide chats · tab switch focus · |
 wide
@@ -54,70 +54,68 @@ wide
 22 68 2
 37 107 2
 styles
-1 attrs=bold
-2 fg=p1
-3 fg=p6 attrs=reverse
-4 fg=p6 attrs=bold,reverse
-5 fg=p6 attrs=bold
-6 fg=p7
-7 fg=p7 attrs=bold
-8 fg=p10 attrs=bold
-9 fg=p8
+1 fg=p10
+2 attrs=bold
+3 fg=p1
+4 fg=p6 attrs=reverse
+5 fg=p6 attrs=bold,reverse
+6 fg=p6 attrs=bold
+7 fg=p7
+8 fg=p8
+9 fg=p208
 10 fg=p5
-11 fg=p136
+11 fg=p9
 12 fg=p6
-13 fg=p208
-14 fg=p9
-15 fg=p1 attrs=bold
-16 attrs=italic
-17 attrs=strike
-18 fg=#f8f8f2
-19 fg=#66d9ef
-20 fg=#a6e22e
-21 fg=#e6db74
-22 fg=p14
-23 fg=p10
-24 attrs=faint
-25 fg=p12 underline=single
-26 fg=p7 attrs=faint,italic
-27 fg=p9 attrs=bold
+13 fg=p1 attrs=bold
+14 attrs=italic
+15 attrs=strike
+16 fg=#f8f8f2
+17 fg=p14
+18 fg=#66d9ef
+19 fg=#a6e22e
+20 fg=#e6db74
+21 fg=p136
+22 attrs=faint
+23 fg=p12 underline=single
+24 fg=p7 attrs=faint,italic
+25 fg=p9 attrs=bold
 runs
-0 1+18:1 29+1:2 30+1:3 31+3:4 34+1:3 61+29:5 117+3:6
-1 20+7:7 27+1:8 29+1:2 38+18:9
-2 29+1:2 34+3:10
-3 1+1:11 29+1:2 38+5:9
-4 1+21:6 29+1:2 32+5:12
-5 1+1:13 29+1:2 38+5:9 45+2:9
-6 1+20:6 29+1:2 38+18:9
-7 1+1:14 29+1:2 34+3:10 51+6:15 62+8:16 75+8:17 89+4:18
-8 1+19:6 29+1:2 38+5:9
-9 1+1:9 29+1:2 34+3:10 38+4:19 42+1:18 43+4:20 47+4:18
-10 1+18:6 29+1:2 38+4:18 42+3:20 45+1:18 46+7:20 53+1:18 54+4:21 58+1:18
-11 1+1:22 29+1:2 38+1:18
-12 1+17:6 29+1:2 38+5:9
-13 1+1:23 29+1:2 38+18:9
-14 1+16:6 28+1:6 29+1:2 32+5:12 40+3:10 44+1:9 46+40:9
-15 1+1:11 28+1:6 29+1:2
-16 1+15:6 28+1:6 29+1:2 38+5:9 45+1:9 47+1:9
-17 1+1:13 28+1:6 29+1:2 34+3:10 38+1:24
-18 1+21:6 28+1:6 29+1:2 51+24:25
-19 1+1:14 28+1:6 29+1:2 38+5:9 45+1:1 47+2:1
-20 1+20:6 28+1:6 29+1:2 34+3:10 38+9:26
-21 1+1:9 28+1:6 29+1:2 38+5:9
-22 1+19:6 28+1:6 29+1:2 34+3:10
-23 1+1:22 28+1:6 29+1:2 38+5:9
-24 1+18:6 28+1:6 29+1:2 32+5:12
-25 1+1:23 28+1:6 29+1:2 38+5:9 45+1:9
-26 1+17:6 29+2:2 32+5:12
-27 1+1:11 29+2:2 38+5:9 45+1:9
-28 1+16:6 29+1:2
-29 1+1:13 29+1:2
-30 1+15:6 29+1:2
-31 0+1:2 1+1:27 29+1:2
-32 0+1:2 1+21:6 29+1:2
-33 1+1:9 29+1:2
-34 1+20:6 29+1:2
-35 1+1:22 29+1:2
-36 1+19:6 29+1:2 30+90:9
-37 29+1:2 31+12:9 43+63:6 111+1:3 112+6:4 118+1:3
-39 1+118:9
+0 1+1:1 3+18:2 29+1:3 30+1:4 31+3:5 34+1:4 61+29:6 117+3:7
+1 29+1:3 38+18:8
+2 1+1:9 29+1:3 34+3:10
+3 1+20:7 29+1:3 38+5:8
+4 1+1:11 29+1:3 32+5:12
+5 1+19:7 29+1:3 38+5:8 45+2:8
+6 1+1:8 29+1:3 38+18:8
+7 1+18:7 29+1:3 34+3:10 51+6:13 62+8:14 75+8:15 89+4:16
+8 1+1:17 29+1:3 38+5:8
+9 1+17:7 29+1:3 34+3:10 38+4:18 42+1:16 43+4:19 47+4:16
+10 1+1:1 29+1:3 38+4:16 42+3:19 45+1:16 46+7:19 53+1:16 54+4:20 58+1:16
+11 1+16:7 29+1:3 38+1:16
+12 1+1:21 29+1:3 38+5:8
+13 1+15:7 28+1:7 29+1:3 38+18:8
+14 1+1:9 28+1:7 29+1:3 32+5:12 40+3:10 44+1:8 46+40:8
+15 1+21:7 28+1:7 29+1:3
+16 1+1:11 28+1:7 29+1:3 38+5:8 45+1:8 47+1:8
+17 1+20:7 28+1:7 29+1:3 34+3:10 38+1:22
+18 1+1:8 28+1:7 29+1:3 51+24:23
+19 1+19:7 28+1:7 29+1:3 38+5:8 45+1:2 47+2:2
+20 1+1:17 28+1:7 29+1:3 34+3:10 38+9:24
+21 1+18:7 28+1:7 29+1:3 38+5:8
+22 1+1:1 28+1:7 29+1:3 34+3:10
+23 1+17:7 28+1:7 29+1:3 38+5:8
+24 1+1:21 28+1:7 29+1:3 32+5:12
+25 1+16:7 28+1:7 29+1:3 38+5:8 45+1:8
+26 1+1:9 29+2:3 32+5:12
+27 1+15:7 29+2:3 38+5:8 45+1:8
+28 0+1:3 1+1:25 29+1:3
+29 0+1:3 1+21:7 29+1:3
+30 1+1:8 29+1:3
+31 1+20:7 29+1:3
+32 1+1:17 29+1:3
+33 1+19:7 29+1:3
+34 1+1:1 29+1:3
+35 1+18:7 29+1:3
+36 1+1:21 29+1:3 30+90:8
+37 1+17:7 29+1:3 31+12:8 43+63:7 111+1:4 112+6:5 118+1:4
+39 1+118:8

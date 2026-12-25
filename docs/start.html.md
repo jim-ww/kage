@@ -16,7 +16,7 @@ password_cmd = "pass show xmpp/you"
 
 kage gets each password from the first of these that's set: [`accounts.password_cmd`](https://jim-ww.github.io/kage/config.html.md#accounts.password_cmd), a command printing it (for a password manager); [`accounts.password`](https://jim-ww.github.io/kage/config.html.md#accounts.password), written in the file; or your system's keyring, under the service `kage` and the account's JID. To change it, pick *Change password* in the account's settings: it's changed on the server, then where kage found it. One from [`accounts.password_cmd`](https://jim-ww.github.io/kage/config.html.md#accounts.password_cmd) is replaced by the keyring, or by [`accounts.password`](https://jim-ww.github.io/kage/config.html.md#accounts.password) without one, as the command would still print the old one. *Delete account from server*, in the same place, deletes the account on its server for good, then removes it from kage; history kept on your computer stays.
 
-Your account's name, top left, opens the account switcher: every account with its status and unread messages, and *Add account* at the end. When another account has unread messages, their number shows beside the name.
+Your account's name, top left, opens the account switcher: every account with its status and unread messages, and *Add account* at the end. Move to one and press [`enter`](https://jim-ww.github.io/kage/keys.html.md#select_send), or click it; [`esc`](https://jim-ww.github.io/kage/keys.html.md#back) closes the switcher. When other accounts have unread messages, their number shows on the switcher's arrow. The dot before the name is your status: click it to change it. While an account isn't connected, a line under its name says why.
 
 ## Find your way around
 

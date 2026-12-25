@@ -98,6 +98,9 @@ type Model struct {
 
 	accounts       []Account
 	currentAccount int
+	// accountCursor is the account highlighted in the account switcher,
+	// len(accounts) for its Add account row.
+	accountCursor int
 	// chats, input and filePicker are pointers: Model is passed by value
 	// everywhere, and these are several KB each.
 	chats *rowlist.Model

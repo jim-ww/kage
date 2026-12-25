@@ -113,8 +113,8 @@ func (m Model) drawFrameModals(g *draw.Grid) *draw.Grid {
 	}
 	// Laid out as the old box did, which wraps a line too long and grows
 	// past its height rather than cut anything.
-	sidebarInner := m.sidebarBox(scw, max(0, m.height-sidebarStatusHeight), sidebarList)
-	sidebarRows := sidebarStatusHeight + strings.Count(sidebarInner, "\n") + 1
+	sidebarInner := m.sidebarBox(scw, max(0, m.height-m.accountBarHeight()), sidebarList)
+	sidebarRows := m.accountBarHeight() + strings.Count(sidebarInner, "\n") + 1
 	sidebar := ""
 	if sw > 0 {
 		sidebar = strings.TrimSuffix(strings.Repeat(strings.Repeat(" ", sw)+"\n", sidebarRows), "\n")
@@ -646,34 +646,37 @@ func (m *Model) openHelp() Cmd {
 
 // renderAccountsList is the account switcher, shown in the chat list's
 // place: two rows per account like a chat's - its name, then its unread
-// messages and status - the current one marked, and a row to add one.
+// messages and status - and a row to add one. The highlighted row has the
+// chat list's bar; the account in use is bold.
 func (m Model) renderAccountsList(width int) string {
 	colors := m.styles.colors
-	bar := sty.NewStyle().Foreground(colors.borderA)
+	barStyle := sty.NewStyle().Foreground(colors.borderA)
 	title := sty.NewStyle().Foreground(colors.themFg)
 	desc := sty.NewStyle().Foreground(colors.textMuted)
 	unread := sty.NewStyle().Foreground(colors.accentCyan).Bold(true)
 	hover := sty.NewStyle().Foreground(colors.accentCyan)
 	textWidth := max(1, width-3) // the bar or a space, the glyph, a space
+	edge := func(highlighted bool) string {
+		if highlighted {
+			return barStyle.Render("│")
+		}
+		return " "
+	}
 
 	var rows []string
 	for i, account := range m.accounts {
 		if account.Removed {
 			continue
 		}
-		selected, hovered := i == m.currentAccount, m.isHovered(zoneAccountRow(i))
-		edge := " "
-		if selected {
-			edge = bar.Render("│")
+		e := edge(i == m.accountCursor)
+		nameStyle := title
+		if i == m.currentAccount {
+			nameStyle = nameStyle.Bold(true)
+		}
+		if m.isHovered(zoneAccountRow(i)) {
+			nameStyle = hover.Bold(i == m.currentAccount)
 		}
 		name := ansi.Truncate(account.NameWithJID(), textWidth, "…")
-		nameStyle := title
-		switch {
-		case hovered:
-			nameStyle = hover
-		case selected:
-			nameStyle = title.Bold(true)
-		}
 		status := account.StatusText()
 		if account.ConnectError != "" {
 			status += ": " + account.ConnectError
@@ -683,15 +686,19 @@ func (m Model) renderAccountsList(width int) string {
 			count := "(" + strconv.Itoa(n) + ") "
 			line2 = unread.Render(count) + desc.Render(ansi.Truncate(status, max(1, textWidth-cells.BlockWidth(count)), "…"))
 		}
-		row := edge + presenceGlyph(account.Status) + " " + nameStyle.Render(name) + "\n" + edge + "  " + line2
+		glyph := presenceGlyph(account.Status)
+		if account.Connecting {
+			glyph = presenceGlyph(PresenceOffline)
+		}
+		row := e + glyph + " " + nameStyle.Render(name) + "\n" + e + "  " + line2
 		rows = append(rows, m.zone.Mark(zoneAccountRow(i), padLinesToWidth(row, width)))
 	}
-	add := " + Add account"
 	addStyle := desc
-	if m.isHovered(zoneAddAccountRow) {
+	if m.accountCursor >= len(m.accounts) || m.isHovered(zoneAddAccountRow) {
 		addStyle = hover
 	}
-	rows = append(rows, "", m.zone.Mark(zoneAddAccountRow, padLinesToWidth(addStyle.Render(ansi.Truncate(add, width, "…")), width)))
+	add := edge(m.accountCursor >= len(m.accounts)) + addStyle.Render(ansi.Truncate("+ Add account", max(1, width-1), "…"))
+	rows = append(rows, "", m.zone.Mark(zoneAddAccountRow, padLinesToWidth(add, width)))
 	return strings.Join(rows, "\n")
 }
 

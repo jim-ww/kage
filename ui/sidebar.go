@@ -29,7 +29,7 @@ func (m Model) setZone(id string, r draw.Region, rect draw.Rect) {
 
 func fg(c color.Color) draw.Style { return draw.Style{Fg: draw.FromColor(c)} }
 
-// drawSidebar draws the sidebar into r: the account bar's two rows, body
+// drawSidebar draws the sidebar into r: the account bar, body
 // (the chat or accounts list, a string until it's drawn natively) below,
 // and the border on the right.
 func (m Model) drawSidebar(r draw.Region, body string) {
@@ -47,49 +47,60 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 	m.setZone(zonePaneSidebar, r, draw.Rect{W: sw, H: h})
 	content := r.Sub(draw.Rect{W: scw, H: h})
 
-	// The account bar's name row: the account's name, which opens the
-	// account switcher, then the settings button.
+	// The account bar: the account's presence, which sets its status; its
+	// name, which opens the account switcher; the settings button. A
+	// second row says what's wrong while the account isn't connected.
 	open := m.selectedView == viewAccounts
-	hovered := m.isHovered(zoneAccountBarName)
 	row := draw.Style{Fg: draw.FromColor(colors.statusFg), Bg: draw.FromColor(colors.panelEdge)}
-	switch {
-	case open:
+	if open {
 		row = draw.Style{Fg: draw.FromColor(colors.borderA), Attrs: draw.Reverse}
-	case hovered:
-		row.Fg = draw.FromColor(colors.accentCyan)
 	}
+	bar := content.Sub(draw.Rect{W: scw, H: 1})
+	bar.Fill(padStyle(row))
+
 	btnLabel := " ⚙ "
 	if !m.icons {
 		btnLabel = " [s] "
 	}
 	btnWidth := draw.Width(btnLabel)
-	nameWidth := max(1, scw-btnWidth)
-	nameRow := content.Sub(draw.Rect{W: nameWidth, H: 1})
-	nameRow.Fill(padStyle(row))
-	m.drawAccountBarName(nameRow.Sub(draw.Rect{X: 1, W: max(0, nameWidth-2), H: 1}), row, open)
-	m.setZone(zoneAccountBarName, content, draw.Rect{W: nameWidth, H: 1})
 	btn := row
 	if m.isHovered(zoneSettingsButton) {
 		btn.Fg = draw.FromColor(colors.accentCyan)
 		btn = btn.With(draw.Bold)
 	}
-	btnRegion := content.Sub(draw.Rect{X: nameWidth, W: btnWidth, H: 1})
-	btnRegion.Print(0, 0, btnLabel, btn)
-	m.setZone(zoneSettingsButton, content, draw.Rect{X: nameWidth, W: btnWidth, H: 1})
+	bar.Print(max(0, scw-btnWidth), 0, btnLabel, btn)
+	m.setZone(zoneSettingsButton, content, draw.Rect{X: max(0, scw-btnWidth), W: btnWidth, H: 1})
 
-	// The status row: the account's status, right-aligned.
-	status := m.accountBarStatus(scw)
-	statusFg := colors.textMuted
-	if m.isHovered(zoneAccountBarStatus) {
-		statusFg = colors.accentCyan
+	nameX := 1
+	if acct, ok := m.settingsAccount(); ok {
+		glyph := presenceGlyph(acct.Status)
+		if acct.Connecting {
+			glyph = presenceGlyph(PresenceOffline)
+		}
+		base := row
+		if m.isHovered(zoneAccountBarStatus) {
+			base = base.With(draw.Bold)
+		}
+		bar.PrintANSI(1, 0, glyph, base)
+		m.setZone(zoneAccountBarStatus, content, draw.Rect{W: 2, H: 1})
+		nameX = 3
 	}
-	statusRow := content.Sub(draw.Rect{Y: 1, W: scw, H: 1})
-	textWidth := min(draw.Width(status), max(0, scw-2))
-	statusRow.Sub(draw.Rect{X: max(1, scw-1-textWidth), W: textWidth, H: 1}).PrintANSI(0, 0, status, fg(statusFg).With(draw.Bold))
-	m.setZone(zoneAccountBarStatus, content, draw.Rect{Y: 1, W: scw, H: 1})
+	nameWidth := max(0, scw-btnWidth-nameX)
+	m.drawAccountBarName(bar.Sub(draw.Rect{X: nameX, W: nameWidth, H: 1}), row, open)
+	m.setZone(zoneAccountBarName, content, draw.Rect{X: nameX - 1, W: nameWidth + 1, H: 1})
+
+	if trouble := m.accountBarTrouble(); trouble != "" {
+		st := fg(colors.textMuted)
+		if m.isHovered(zoneAccountBarTrouble) {
+			st = fg(colors.accentCyan)
+		}
+		content.Sub(draw.Rect{X: 1, Y: 1, W: max(0, scw-2), H: 1}).Print(0, 0, ansi.Truncate(trouble, max(1, scw-2), "…"), st)
+		m.setZone(zoneAccountBarTrouble, content, draw.Rect{Y: 1, W: scw, H: 1})
+	}
 
 	// The body, from its string, its zones found where it lands.
-	bodyRegion := content.Sub(draw.Rect{Y: sidebarStatusHeight, W: scw, H: max(0, h-sidebarStatusHeight)})
+	barHeight := m.accountBarHeight()
+	bodyRegion := content.Sub(draw.Rect{Y: barHeight, W: scw, H: max(0, h-barHeight)})
 	at := bodyRegion.Bounds()
 	if scanned := m.zone.ScanAt(body, at.X, at.Y); m.lastFrame != nil {
 		m.lastFrame.blits.Blit(bodyRegion, scanned)
@@ -143,8 +154,8 @@ func (m Model) drawChatStatus(r draw.Region) {
 }
 
 // drawAccountBarName draws the account's name into r, then, right-aligned,
-// how many unread messages the other accounts have and the switcher's
-// caret: every part of it opens the switcher.
+// the switcher's caret, with the other accounts' unread messages counted
+// on it: what waits behind the switcher.
 func (m Model) drawAccountBarName(r draw.Region, row draw.Style, open bool) {
 	w, _ := r.Size()
 	if w <= 0 {
@@ -158,35 +169,29 @@ func (m Model) drawAccountBarName(r draw.Region, row draw.Style, open bool) {
 	if open {
 		caret = "▴"
 	}
-	tail := draw.Width(caret)
-	badge := ""
+	count := ""
 	if n := m.otherAccountsUnread(); n > 0 {
-		badge = "(" + strconv.Itoa(n) + ")"
-		tail += draw.Width(badge) + 1
+		count = strconv.Itoa(n)
 	}
+	tail := draw.Width(count) + draw.Width(caret)
 	name := "accounts"
 	if acct, ok := m.settingsAccount(); ok {
 		name = acct.DisplayName()
 	}
+	nameSt := row.With(draw.Bold)
+	if m.isHovered(zoneAccountBarName) && !open {
+		nameSt.Fg = draw.FromColor(m.styles.colors.accentCyan)
+	}
 	name = ansi.Truncate(name, max(1, w-tail-1), "…")
-	r.Print(0, 0, name, row.With(draw.Bold))
+	r.Print(0, 0, name, nameSt)
 	x := max(draw.Width(name)+1, w-tail)
-	if badge != "" {
+	if count != "" {
 		st := row.With(draw.Bold)
 		if !open {
-			st.Fg = draw.FromColor(m.styles.colors.accentCyan)
+			st = draw.Style{Fg: draw.FromColor(m.styles.colors.accentCyan), Attrs: draw.Reverse | draw.Bold}
 		}
-		x += r.Print(x, 0, badge, st) + 1
+		x += r.Print(x, 0, count+caret, st)
+		return
 	}
 	r.Print(x, 0, caret, row)
-}
-
-// accountBarStatus is the account bar's status row: the current account's
-// status and presence.
-func (m Model) accountBarStatus(width int) string {
-	acct, ok := m.settingsAccount()
-	if !ok {
-		return ""
-	}
-	return ansi.Truncate(acct.StatusText()+" "+presenceGlyph(acct.Status), max(1, width-2), "…")
 }

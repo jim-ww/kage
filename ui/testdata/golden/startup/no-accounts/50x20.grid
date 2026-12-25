@@ -18,7 +18,7 @@ grid 50 20
 |──────────────────────────────────────────────────|
 | › message...                        📎    Send   |
 |                                                  |
-| up prev account · down next account · enter show |
+| k up · j down · enter switch · a add account ·   |
 wide
 17 37 2
 styles
@@ -41,4 +41,4 @@ runs
 11 0+3:3 3+5:8 9+6:7 15+3:8 19+13:7 32+3:8 36+5:7 41+9:3
 16 0+50:7
 17 1+12:7 13+23:5 41+1:1 42+6:2 48+1:1
-19 1+48:7
+19 1+46:7

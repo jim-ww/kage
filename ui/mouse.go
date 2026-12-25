@@ -22,6 +22,7 @@ const (
 	zoneInputTextarea      = "input-textarea"
 	zoneAccountBarName     = "account-bar-name"
 	zoneAccountBarStatus   = "account-bar-status"
+	zoneAccountBarTrouble  = "account-bar-trouble"
 	zoneSettingsButton     = "settings-button"
 	zoneAddAccountRow      = "add-account-row"
 	zoneChatSettingsButton = "chat-settings-button"
@@ -406,6 +407,9 @@ func (m Model) zoneUnderMouse(mouse event.MouseMsg) string {
 	if m.zone.Get(zoneAccountBarStatus).InBounds(mouse) {
 		return zoneAccountBarStatus
 	}
+	if m.zone.Get(zoneAccountBarTrouble).InBounds(mouse) {
+		return zoneAccountBarTrouble
+	}
 	for i := range m.pendingAttachments {
 		if m.zone.Get(zoneAttachmentRemove(i)).InBounds(mouse) {
 			return zoneAttachmentRemove(i)
@@ -599,14 +603,16 @@ func (m Model) handleLeftClick(msg event.MouseClick) (Updated, Cmd) {
 	// Picking an account in the switcher shows its chats, as enter does.
 	for i := range m.accounts {
 		if m.zone.Get(zoneAccountRow(i)).InBounds(msg) {
-			m.setSelectedView(viewChats)
 			m.lastClickedMsgIdx = -1
 			m.lastClickTime = time.Time{}
-			return m, m.switchAccount(i)
+			return m, m.pickAccount(i)
 		}
 	}
 	if m.zone.Get(zoneAddAccountRow).InBounds(msg) {
-		return m, m.openAddAccount()
+		return m, m.pickAccount(len(m.accounts))
+	}
+	if m.zone.Get(zoneAccountBarTrouble).InBounds(msg) {
+		return m, m.actionOpenAccountStatusMenu(m.currentAccount)
 	}
 
 	for i := range m.chats.Items() {
@@ -767,9 +773,9 @@ func (m Model) handleRightClick(msg event.MouseClick) (Updated, Cmd) {
 	for i := range m.accounts {
 		if m.zone.Get(zoneAccountRow(i)).InBounds(msg) {
 			m.setSelectedView(viewAccounts)
-			cmd := m.switchAccount(i)
+			m.accountCursor = i
 			m.openContextMenu(m.accounts[i].NameWithJID(), m.accountRowContextMenuItems(i))
-			return m, cmd
+			return m, nil
 		}
 	}
 

@@ -2,8 +2,8 @@ grid 30 10
 |  ◨   Bob <bob@example.te…  ⚙ |
 |Help                          |
 |Accounts tab                  |
-|up          prev account      |
-|down        next account      |
+|k           up                |
+|j           down              |
 |pgup page up · esc close      |
 |──────────────────────────────|
 | › message...    📎    Send   |

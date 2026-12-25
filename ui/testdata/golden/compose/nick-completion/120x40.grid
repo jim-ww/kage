@@ -1,17 +1,17 @@
 grid 120 40
-| alice@example.test     ▾  ⚙ │  ◧         dev <dev@conference.example.test> · 4 in the room · kage development        ⚙ |
-|                    online ● │        ─── Sat 14 Mar ───                                                                |
-|                             │   dave merged the tcell branch                                                           |
-|│📌 # dev                    │        09:58                                                                             |
-|│dave: merged                │    eve @alice can you review #42?                                                        |
-| ● Bob                       │        09:59                                                                             |
-| failed one                  │  alice alice: on it                                                                      |
-| ◐ Carol Longname-Hyphenate… │        10:00  ✓                                                                          |
-| (3) see you tomorrow then   │▌   eve * eve waves                                                                       |
-| ○ erin@example.test         │▌       10:01                                                                             |
-| asks to see your status     │                                                                                          |
+| ● alice@example.test    ▾ ⚙ │  ◧         dev <dev@conference.example.test> · 4 in the room · kage development        ⚙ |
+|                             │        ─── Sat 14 Mar ───                                                                |
+|│📌 # dev                    │   dave merged the tcell branch                                                           |
+|│dave: merged                │        09:58                                                                             |
+| ● Bob                       │    eve @alice can you review #42?                                                        |
+| failed one                  │        09:59                                                                             |
+| ◐ Carol Longname-Hyphenate… │  alice alice: on it                                                                      |
+| (3) see you tomorrow then   │        10:00  ✓                                                                          |
+| ○ erin@example.test         │▌   eve * eve waves                                                                       |
+| asks to see your status     │▌       10:01                                                                             |
 | ⊘ Frank ⊘                   │                                                                                          |
 | ok                          │                                                                                          |
+|                             │                                                                                          |
 |                             │                                                                                          |
 |                             │                                                                                          |
 |                             │                                                                                          |
@@ -40,62 +40,61 @@ grid 120 40
 |                                                                                                                        |
 | enter send · ^R reply · ^E edit · ^Shift+D delete · ^Shift+T retry · ^T react · ^/ search · ^Y yank · ^I info · ^X     |
 wide
-3 1 2
+2 1 2
 37 107 2
 styles
-1 attrs=bold
-2 fg=p8
-3 fg=p6 attrs=reverse
-4 fg=p6 attrs=bold,reverse
-5 fg=p6 attrs=bold
-6 fg=p7
-7 fg=p7 attrs=bold
-8 fg=p10 attrs=bold
-9 fg=p5
-10 fg=p1
+1 fg=p10
+2 attrs=bold
+3 fg=p8
+4 fg=p6 attrs=reverse
+5 fg=p6 attrs=bold,reverse
+6 fg=p6 attrs=bold
+7 fg=p7
+8 fg=p1
+9 fg=p10 attrs=bold
+10 fg=p5
 11 fg=p5 attrs=reverse
-12 fg=p10
+12 fg=p136
 13 fg=p6
-14 fg=p136
-15 attrs=italic
-16 fg=p9
+14 attrs=italic
+15 fg=p9
 runs
-0 1+18:1 29+1:2 30+1:3 31+3:4 34+1:3 42+68:5 117+3:6
-1 20+7:7 27+1:8 29+1:2 38+18:2
-2 29+1:2 33+4:9
-3 0+1:10 1+1:1 3+1:1 4+1:8 29+1:2 38+5:2
-4 0+1:10 1+12:6 29+1:2 34+3:11
-5 1+1:12 29+1:2 38+5:2
-6 1+10:6 29+1:2 32+5:13
-7 1+1:14 29+1:2 38+5:2 45+1:2
-8 1+25:6 29+1:2 30+1:10 34+3:9 38+11:15
-9 1+1:2 29+1:2 30+1:10 38+5:2
-10 1+23:6 29+1:2
-11 1+1:16 29+1:2
-12 1+2:6 29+1:2
-13 29+1:2
-14 29+1:2
-15 29+1:2
-16 29+1:2
-17 29+1:2
-18 29+1:2
-19 29+1:2
-20 29+1:2
-21 29+1:2
-22 29+1:2
-23 29+1:2
-24 29+1:2
-25 29+1:2
-26 29+1:2
-27 29+1:2
-28 29+1:2
-29 29+1:2
-30 29+1:2
-31 29+1:2
-32 29+1:2
-33 29+1:2
-34 29+1:2
-35 29+1:2
-36 29+1:2 30+90:13
-37 29+1:2 31+2:13 39+1:3 111+1:3 112+6:4 118+1:3
-39 1+114:2
+0 1+1:1 3+18:2 29+1:3 30+1:4 31+3:5 34+1:4 42+68:6 117+3:7
+1 29+1:3 38+18:3
+2 0+1:8 1+1:2 3+1:2 4+1:9 29+1:3 33+4:10
+3 0+1:8 1+12:7 29+1:3 38+5:3
+4 1+1:1 29+1:3 34+3:11
+5 1+10:7 29+1:3 38+5:3
+6 1+1:12 29+1:3 32+5:13
+7 1+25:7 29+1:3 38+5:3 45+1:3
+8 1+1:3 29+1:3 30+1:8 34+3:10 38+11:14
+9 1+23:7 29+1:3 30+1:8 38+5:3
+10 1+1:15 29+1:3
+11 1+2:7 29+1:3
+12 29+1:3
+13 29+1:3
+14 29+1:3
+15 29+1:3
+16 29+1:3
+17 29+1:3
+18 29+1:3
+19 29+1:3
+20 29+1:3
+21 29+1:3
+22 29+1:3
+23 29+1:3
+24 29+1:3
+25 29+1:3
+26 29+1:3
+27 29+1:3
+28 29+1:3
+29 29+1:3
+30 29+1:3
+31 29+1:3
+32 29+1:3
+33 29+1:3
+34 29+1:3
+35 29+1:3
+36 29+1:3 30+90:13
+37 29+1:3 31+2:13 39+1:4 111+1:4 112+6:5 118+1:4
+39 1+114:3

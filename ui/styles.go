@@ -12,8 +12,7 @@ import (
 )
 
 const (
-	sidebarStatusHeight = 2
-	chatStatusHeight    = 1
+	chatStatusHeight = 1
 	// callBarHeight is the persistent call bar's row count — only reserved
 	// in updateSizes while callBarActive() (see layout.go), so idle layout
 	// is unaffected.

@@ -274,10 +274,20 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 		retCmd = Batch(retCmd, rm.focusReport.report(rm.daemon, newAccountJID, newChatAddress, newFocused))
 	}()
 
-	// The settings screen shows what's set now, whatever changed it.
+	// The settings screen shows what's set now, whatever changed it, and
+	// the chat list fits under the account bar, which grows a row while
+	// the account isn't connected.
 	defer func() {
-		if rm, ok := retModel.(Model); ok && rm.modals.Open() {
+		rm, ok := retModel.(Model)
+		if !ok {
+			return
+		}
+		if rm.modals.Open() {
 			rm.refreshSettings()
+			retModel = rm
+		}
+		if rm.width > 0 && rm.chats != nil && rm.input != nil && rm.chats.Height() != rm.chatListHeight() {
+			rm.updateSizes()
 			retModel = rm
 		}
 	}()

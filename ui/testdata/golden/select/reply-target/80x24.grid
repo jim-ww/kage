@@ -1,17 +1,17 @@
 grid 80 24
-| alice@examp… ▾  ⚙ │  ◧                 Bob <bob@example.test>                ⚙ |
-|          online ● │  alice yes! what's up                                      |
-|                   │        09:31  ✓✓                                           |
-| 📌 # dev          │        ─── Fri 13 Mar ───                                  |
-| dave: merged      │    Bob look at this *bold* and _italic_ and ~strike~ and   |
-|│● Bob             │        `code`                                              |
-|│failed one        │        18:02                                               |
-| ◐ Carol Longname… │▌   Bob func main() {                                       |
-| (3) see you tomo… │▌           fmt.Println("hi")                               |
-| ○ erin@example.t… │▌       }                                                   |
-| asks to see your… │▌       18:03                                               |
-| ⊘ Frank ⊘         │        ─── Sat 14 Mar ───                                  |
-| ok                │  alice ↑ Bob │ look at this bold and italic and strike…    |
+| ● alice@exam… ▾ ⚙ │  ◧                 Bob <bob@example.test>                ⚙ |
+|                   │  alice yes! what's up                                      |
+| 📌 # dev          │        09:31  ✓✓                                           |
+| dave: merged      │        ─── Fri 13 Mar ───                                  |
+|│● Bob             │    Bob look at this *bold* and _italic_ and ~strike~ and   |
+|│failed one        │        `code`                                              |
+| ◐ Carol Longname… │        18:02                                               |
+| (3) see you tomo… │▌   Bob func main() {                                       |
+| ○ erin@example.t… │▌           fmt.Println("hi")                               |
+| asks to see your… │▌       }                                                   |
+| ⊘ Frank ⊘         │▌       18:03                                               |
+| ok                │        ─── Sat 14 Mar ───                                  |
+|                   │  alice ↑ Bob │ look at this bold and italic and strike…    |
 |                   │        nice, replying                                      |
 |                   │        08:00  ✎ ✓                                          |
 |                   │    Bob │ quoted line                                       |
@@ -24,56 +24,55 @@ grid 80 24
 |                                                                                |
 | enter send · ^R reply · ^E edit · ^Shift+D delete · ^Shift+T retry · ^T react  |
 wide
-3 1 2
+2 1 2
 17 35 2
 17 40 2
 21 67 2
 styles
-1 attrs=bold
-2 fg=p8
-3 fg=p6 attrs=reverse
-4 fg=p6 attrs=bold,reverse
-5 fg=p6 attrs=bold
-6 fg=p7
-7 fg=p7 attrs=bold
-8 fg=p10 attrs=bold
-9 fg=p6
-10 fg=p10
+1 fg=p10
+2 attrs=bold
+3 fg=p8
+4 fg=p6 attrs=reverse
+5 fg=p6 attrs=bold,reverse
+6 fg=p6 attrs=bold
+7 fg=p7
+8 fg=p6
+9 fg=p1
+10 fg=p10 attrs=bold
 11 fg=p5
 12 fg=p1 attrs=bold
 13 attrs=italic
 14 attrs=strike
-15 fg=p1
-16 fg=#f8f8f2
-17 fg=p136
-18 fg=#66d9ef
-19 fg=#a6e22e
-20 fg=#e6db74
-21 fg=p9
-22 attrs=faint
-23 fg=p12 underline=single
-24 fg=p7 attrs=faint,italic
+15 fg=#f8f8f2
+16 fg=p136
+17 fg=#66d9ef
+18 fg=#a6e22e
+19 fg=#e6db74
+20 fg=p9
+21 attrs=faint
+22 fg=p12 underline=single
+23 fg=p7 attrs=faint,italic
 runs
-0 1+12:1 19+1:2 20+1:3 21+3:4 24+1:3 40+22:5 77+3:6
-1 10+7:7 17+1:8 19+1:2 22+5:9
-2 19+1:2 28+5:2 35+2:2
-3 4+1:10 19+1:2 28+18:2
-4 1+12:6 19+1:2 24+3:11 41+6:12 52+8:13 65+8:14
-5 0+1:15 1+1:8 19+1:2 29+4:16
-6 0+1:15 1+10:6 19+1:2 28+5:2
-7 1+1:17 19+1:2 20+1:15 24+3:11 28+4:18 32+1:16 33+4:19 37+4:16
-8 1+17:6 19+1:2 20+1:15 28+4:16 32+3:19 35+1:16 36+7:19 43+1:16 44+4:20 48+1:16
-9 1+1:2 19+1:2 20+1:15 28+1:16
-10 1+17:6 19+1:2 20+1:15 28+5:2
-11 1+1:21 19+1:2 28+18:2
-12 1+2:6 19+1:2 22+5:9 30+3:11 34+1:2 36+40:2
-13 19+1:2
-14 19+1:2 28+5:2 35+1:2 37+1:2
-15 19+1:2 24+3:11 28+1:22
-16 19+1:2 41+24:23
-17 19+1:2 28+5:2 35+1:1 37+2:1
-18 19+1:2 24+3:11 28+9:24
-19 19+1:2 28+5:2
-20 19+1:2 20+60:9
-21 19+1:2 21+2:9 23+1:3 24+9:2 71+1:3 72+6:4 78+1:3
-23 1+77:2
+0 1+1:1 3+11:2 19+1:3 20+1:4 21+3:5 24+1:4 40+22:6 77+3:7
+1 19+1:3 22+5:8
+2 4+1:1 19+1:3 28+5:3 35+2:3
+3 1+12:7 19+1:3 28+18:3
+4 0+1:9 1+1:10 19+1:3 24+3:11 41+6:12 52+8:13 65+8:14
+5 0+1:9 1+10:7 19+1:3 29+4:15
+6 1+1:16 19+1:3 28+5:3
+7 1+17:7 19+1:3 20+1:9 24+3:11 28+4:17 32+1:15 33+4:18 37+4:15
+8 1+1:3 19+1:3 20+1:9 28+4:15 32+3:18 35+1:15 36+7:18 43+1:15 44+4:19 48+1:15
+9 1+17:7 19+1:3 20+1:9 28+1:15
+10 1+1:20 19+1:3 20+1:9 28+5:3
+11 1+2:7 19+1:3 28+18:3
+12 19+1:3 22+5:8 30+3:11 34+1:3 36+40:3
+13 19+1:3
+14 19+1:3 28+5:3 35+1:3 37+1:3
+15 19+1:3 24+3:11 28+1:21
+16 19+1:3 41+24:22
+17 19+1:3 28+5:3 35+1:2 37+2:2
+18 19+1:3 24+3:11 28+9:23
+19 19+1:3 28+5:3
+20 19+1:3 20+60:8
+21 19+1:3 21+2:8 23+1:4 24+9:3 71+1:4 72+6:5 78+1:4
+23 1+77:3

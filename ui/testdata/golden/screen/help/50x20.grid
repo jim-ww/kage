@@ -2,18 +2,18 @@ grid 50 20
 |  ◨            Bob <bob@example.test>           ⚙ |
 |╭─ Help ─────────────────────────────────────────╮|
 |│ Accounts tab                                   │|
-|│ up          prev account                       │|
-|│ down        next account                       │|
-|│ enter       show chats                         │|
+|│ k           up                                 │|
+|│ j           down                               │|
+|│ enter       switch                             │|
 |│ a           add account                        │|
-|│ u           omemo devices                      │|
-|│ c           contacts                           │|
-|│ v           avatar                             │|
+|│ esc         close                              │|
 |│                                                │|
 |│ Chats tab                                      │|
 |│ k           up                                 │|
 |│ j           down                               │|
 |│ l           open                               │|
+|│ r           rename                             │|
+|│ p           pin                                │|
 |╰─ pgup page up · pgdown page down · esc close ──╯|
 |──────────────────────────────────────────────────|
 | › message...                        📎    Send   |
@@ -40,9 +40,9 @@ runs
 6 0+2:5 48+2:5
 7 0+2:5 48+2:5
 8 0+2:5 48+2:5
-9 0+2:5 48+2:5
+9 0+2:5 2+9:3 48+2:5
 10 0+2:5 48+2:5
-11 0+2:5 2+9:3 48+2:5
+11 0+2:5 48+2:5
 12 0+2:5 48+2:5
 13 0+2:5 48+2:5
 14 0+2:5 48+2:5

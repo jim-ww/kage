@@ -1,17 +1,17 @@
 grid 80 24
-| alice@examp… ▾  ⚙ │  ◧   dev <dev@conference.example.test> · 4 in the room…  ⚙ |
-|          online ● │                                                            |
+| ● alice@exam… ▾ ⚙ │  ◧   dev <dev@conference.example.test> · 4 in the room…  ⚙ |
 |                   │                                                            |
 |│📌 # dev          │                                                            |
 |│dave: merged      │                                                            |
 | ● Bob             │                                                            |
-| failed one        │╭─ dev · Settings ─────────────────────────────────────────╮|
-| ◐ Carol Longname… ││ Members only, with addresses visible to anyone, makes it │|
-| (3) see you tomo… ││ a private room: its messages are encrypted.              │|
-| ○ erin@example.t… ││                                                          │|
-| asks to see your… ││ Name: dev                                                │|
-| ⊘ Frank ⊘         ││ Description: kage development                            │|
-| ok                ││ [x] Kept when everyone leaves                            │|
+| failed one        │                                                            |
+| ◐ Carol Longname… │╭─ dev · Settings ─────────────────────────────────────────╮|
+| (3) see you tomo… ││ Members only, with addresses visible to anyone, makes it │|
+| ○ erin@example.t… ││ a private room: its messages are encrypted.              │|
+| asks to see your… ││                                                          │|
+| ⊘ Frank ⊘         ││ Name: dev                                                │|
+| ok                ││ Description: kage development                            │|
+|                   ││ [x] Kept when everyone leaves                            │|
 |                   ││ Addresses visible to: Moderators                         │|
 |                   │╰─ enter save · tab next field · esc close ────────────────╯|
 |                   │                                                            |
@@ -24,44 +24,43 @@ grid 80 24
 |                                                                                |
 | k up · j down · l open · r rename · p pin · m menu · h hide chat · / filter ·  |
 wide
-3 1 2
+2 1 2
 21 67 2
 styles
-1 attrs=bold
-2 fg=p1
-3 fg=p6 attrs=reverse
-4 fg=p6 attrs=bold,reverse
-5 fg=p6 attrs=bold
-6 fg=p7
-7 fg=p7 attrs=bold
+1 fg=p10
+2 attrs=bold
+3 fg=p1
+4 fg=p6 attrs=reverse
+5 fg=p6 attrs=bold,reverse
+6 fg=p6 attrs=bold
+7 fg=p7
 8 fg=p10 attrs=bold
-9 fg=p10
+9 fg=p136
 10 fg=p1 attrs=bold
-11 fg=p136
-12 fg=p8
+11 fg=p8
+12 fg=p9
 13 fg=p6
-14 fg=p9
 runs
-0 1+12:1 19+1:2 20+1:3 21+3:4 24+1:3 26+50:5 77+3:6
-1 10+7:7 17+1:8 19+1:2
-2 19+1:2
-3 0+1:2 1+1:1 3+1:1 4+1:8 19+1:2
-4 0+1:2 1+12:6 19+1:2
-5 1+1:9 19+1:2
-6 1+10:6 19+4:2 23+14:10 37+43:2
-7 1+1:11 19+3:2 22+56:6 78+2:2
-8 1+17:6 19+3:2 22+56:6 78+2:2
-9 1+1:12 19+3:2 78+2:2
-10 1+17:6 19+3:2 22+6:13 31+1:3 78+2:2
-11 1+1:14 19+3:2 22+13:12 35+43:6 78+2:2
-12 1+2:6 19+3:2 78+2:2
-13 19+3:2 78+2:2
-14 19+4:2 23+5:5 29+7:12 36+3:5 40+13:12 53+3:5 57+5:12 62+18:2
-15 19+1:2
-16 19+1:2
-17 19+1:2 46+32:13
-18 19+1:2 46+1:13 48+28:1 77+1:13
-19 19+1:2 46+32:13
-20 19+1:2 20+60:12
-21 19+1:2 21+12:12 33+33:6 71+1:3 72+6:4 78+1:3
-23 1+77:12
+0 1+1:1 3+11:2 19+1:3 20+1:4 21+3:5 24+1:4 26+50:6 77+3:7
+1 19+1:3
+2 0+1:3 1+1:2 3+1:2 4+1:8 19+1:3
+3 0+1:3 1+12:7 19+1:3
+4 1+1:1 19+1:3
+5 1+10:7 19+1:3
+6 1+1:9 19+4:3 23+14:10 37+43:3
+7 1+17:7 19+3:3 22+56:7 78+2:3
+8 1+1:11 19+3:3 22+56:7 78+2:3
+9 1+17:7 19+3:3 78+2:3
+10 1+1:12 19+3:3 22+6:13 31+1:4 78+2:3
+11 1+2:7 19+3:3 22+13:11 35+43:7 78+2:3
+12 19+3:3 78+2:3
+13 19+3:3 78+2:3
+14 19+4:3 23+5:6 29+7:11 36+3:6 40+13:11 53+3:6 57+5:11 62+18:3
+15 19+1:3
+16 19+1:3
+17 19+1:3 46+32:13
+18 19+1:3 46+1:13 48+28:2 77+1:13
+19 19+1:3 46+32:13
+20 19+1:3 20+60:11
+21 19+1:3 21+12:11 33+33:7 71+1:4 72+6:5 78+1:4
+23 1+77:11

@@ -7,6 +7,10 @@ import (
 // setSelectedView switches the focused view; always through here, as the
 // layout depends on it and the compose box's focus must follow it.
 func (m *Model) setSelectedView(v selectedView) {
+	if v == viewAccounts && m.selectedView != viewAccounts {
+		// The switcher opens on the account in use.
+		m.accountCursor = m.currentAccount
+	}
 	m.selectedView = v
 	if v == viewChat {
 		m.input.Focus()
@@ -61,7 +65,7 @@ func (m *Model) updateSizes() {
 	m.input.SetWidth(m.inputFieldWidth())
 	ih := m.inputAreaHeight()
 
-	m.chats.SetHeight(max(0, m.height-sidebarStatusHeight))
+	m.chats.SetHeight(m.chatListHeight())
 	m.chats.SetWidth(max(0, m.sidebarContentWidth()-m.scrollbarWidth()))
 
 	// Kept at the bottom if it was: a row taken by the reply hint or a
@@ -293,4 +297,36 @@ func (m Model) inputAreaHeight() int {
 		h++ // staged-attachments row
 	}
 	return h
+}
+
+// accountBarHeight is the account bar's rows: its one, and one more saying
+// what's wrong while the account isn't simply connected.
+func (m Model) accountBarHeight() int {
+	if m.accountBarTrouble() != "" {
+		return 2
+	}
+	return 1
+}
+
+// accountBarTrouble is what the account bar's second row says: why the
+// current account isn't simply connected, "" when it is.
+func (m Model) accountBarTrouble() string {
+	acct, ok := m.settingsAccount()
+	if !ok {
+		return ""
+	}
+	switch {
+	case acct.Connecting:
+		return "connecting…"
+	case acct.ConnectError != "":
+		return "offline: " + acct.ConnectError
+	case acct.SyncingHistory:
+		return "syncing history…"
+	}
+	return ""
+}
+
+// chatListHeight is the rows the chat list has, under the account bar.
+func (m Model) chatListHeight() int {
+	return max(0, m.height-m.accountBarHeight())
 }

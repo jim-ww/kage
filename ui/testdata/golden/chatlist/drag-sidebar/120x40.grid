@@ -1,17 +1,17 @@
 grid 120 40
-| alice@example.test          ▾  ⚙ │  ◧                             Bob <bob@example.test>                             ⚙ |
-|                         online ● │        ─── Thu 12 Mar ───                                                           |
-|                                  │    Bob hey, are you around?                                                         |
-| 📌 # dev                         │        09:30                                                                        |
-| dave: merged                     │  alice yes! what's up                                                               |
-|│● Bob                            │        09:31  ✓✓                                                                    |
-|│failed one                       │        ─── Fri 13 Mar ───                                                           |
-| ◐ Carol Longname-Hyphenated 🔕   │    Bob look at this *bold* and _italic_ and ~strike~ and `code`                     |
-| (3) see you tomorrow then        │        18:02                                                                        |
-| ○ erin@example.test              │    Bob func main() {                                                                |
-| asks to see your status          │            fmt.Println("hi")                                                        |
-| ⊘ Frank ⊘                        │        }                                                                            |
-| ok                               │        18:03                                                                        |
+| ● alice@example.test         ▾ ⚙ │  ◧                             Bob <bob@example.test>                             ⚙ |
+|                                  │        ─── Thu 12 Mar ───                                                           |
+| 📌 # dev                         │    Bob hey, are you around?                                                         |
+| dave: merged                     │        09:30                                                                        |
+|│● Bob                            │  alice yes! what's up                                                               |
+|│failed one                       │        09:31  ✓✓                                                                    |
+| ◐ Carol Longname-Hyphenated 🔕   │        ─── Fri 13 Mar ───                                                           |
+| (3) see you tomorrow then        │    Bob look at this *bold* and _italic_ and ~strike~ and `code`                     |
+| ○ erin@example.test              │        18:02                                                                        |
+| asks to see your status          │    Bob func main() {                                                                |
+| ⊘ Frank ⊘                        │            fmt.Println("hi")                                                        |
+| ok                               │        }                                                                            |
+|                                  │        18:03                                                                        |
 |                                  │        ─── Sat 14 Mar ───                                                           |
 |                                  │  alice ↑ Bob │ look at this bold and italic and strike…                             |
 |                                  │        nice, replying                                                               |
@@ -40,8 +40,8 @@ grid 120 40
 |                                                                                                                        |
 | enter send · ^R reply · ^E edit · ^Shift+D delete · ^Shift+T retry · ^T react · ^/ search · ^Y yank · ^I info · ^X     |
 wide
-3 1 2
-7 29 2
+2 1 2
+6 29 2
 19 50 2
 19 55 2
 22 43 2
@@ -56,67 +56,66 @@ wide
 22 73 2
 37 107 2
 styles
-1 attrs=bold
-2 fg=p8
-3 fg=p6 attrs=reverse
-4 fg=p6 attrs=bold,reverse
-5 fg=p6 attrs=bold
-6 fg=p7
-7 fg=p7 attrs=bold
-8 fg=p10 attrs=bold
-9 fg=p5
-10 fg=p10
+1 fg=p10
+2 attrs=bold
+3 fg=p8
+4 fg=p6 attrs=reverse
+5 fg=p6 attrs=bold,reverse
+6 fg=p6 attrs=bold
+7 fg=p7
+8 fg=p5
+9 fg=p1
+10 fg=p10 attrs=bold
 11 fg=p6
-12 fg=p1
-13 fg=p136
-14 fg=p1 attrs=bold
-15 attrs=italic
-16 attrs=strike
-17 fg=#f8f8f2
-18 fg=#66d9ef
-19 fg=#a6e22e
+12 fg=p136
+13 fg=p1 attrs=bold
+14 attrs=italic
+15 attrs=strike
+16 fg=#f8f8f2
+17 fg=#66d9ef
+18 fg=#a6e22e
+19 fg=p9
 20 fg=#e6db74
-21 fg=p9
-22 attrs=faint
-23 fg=p12 underline=single
-24 fg=p7 attrs=faint,italic
+21 attrs=faint
+22 fg=p12 underline=single
+23 fg=p7 attrs=faint,italic
 runs
-0 1+18:1 34+1:2 35+1:3 36+3:4 39+1:3 67+22:5 117+3:6
-1 25+7:7 32+1:8 34+1:2 43+18:2
-2 34+1:2 39+3:9
-3 4+1:10 34+1:2 43+5:2
-4 1+12:6 34+1:2 37+5:11
-5 0+1:12 1+1:8 34+1:2 43+5:2 50+2:2
-6 0+1:12 1+10:6 34+1:2 43+18:2
-7 1+1:13 34+1:2 39+3:9 56+6:14 67+8:15 80+8:16 94+4:17
-8 1+25:6 34+1:2 43+5:2
-9 1+1:2 34+1:2 39+3:9 43+4:18 47+1:17 48+4:19 52+4:17
-10 1+23:6 34+1:2 43+4:17 47+3:19 50+1:17 51+7:19 58+1:17 59+4:20 63+1:17
-11 1+1:21 34+1:2 43+1:17
-12 1+2:6 34+1:2 43+5:2
-13 34+1:2 43+18:2
-14 34+1:2 37+5:11 45+3:9 49+1:2 51+40:2
-15 34+1:2
-16 34+1:2 43+5:2 50+1:2 52+1:2
-17 34+1:2 39+3:9 43+1:22
-18 34+1:2 56+24:23
-19 34+1:2 43+5:2 50+1:1 52+2:1
-20 34+1:2 39+3:9 43+9:24
-21 34+1:2 43+5:2
-22 34+1:2 39+3:9
-23 34+1:2 43+5:2
-24 34+1:2 37+5:11
-25 34+1:2 43+5:2 50+1:2
-26 34+1:2 35+1:12 37+5:11
-27 34+1:2 35+1:12 43+5:2 50+1:2
-28 34+1:2
-29 34+1:2
-30 34+1:2
-31 34+1:2
-32 34+1:2
-33 34+1:2
-34 34+1:2
-35 34+1:2
-36 34+1:2 35+85:11
-37 34+1:2 36+2:11 38+1:3 39+9:2 111+1:3 112+6:4 118+1:3
-39 1+114:2
+0 1+1:1 3+18:2 34+1:3 35+1:4 36+3:5 39+1:4 67+22:6 117+3:7
+1 34+1:3 43+18:3
+2 4+1:1 34+1:3 39+3:8
+3 1+12:7 34+1:3 43+5:3
+4 0+1:9 1+1:10 34+1:3 37+5:11
+5 0+1:9 1+10:7 34+1:3 43+5:3 50+2:3
+6 1+1:12 34+1:3 43+18:3
+7 1+25:7 34+1:3 39+3:8 56+6:13 67+8:14 80+8:15 94+4:16
+8 1+1:3 34+1:3 43+5:3
+9 1+23:7 34+1:3 39+3:8 43+4:17 47+1:16 48+4:18 52+4:16
+10 1+1:19 34+1:3 43+4:16 47+3:18 50+1:16 51+7:18 58+1:16 59+4:20 63+1:16
+11 1+2:7 34+1:3 43+1:16
+12 34+1:3 43+5:3
+13 34+1:3 43+18:3
+14 34+1:3 37+5:11 45+3:8 49+1:3 51+40:3
+15 34+1:3
+16 34+1:3 43+5:3 50+1:3 52+1:3
+17 34+1:3 39+3:8 43+1:21
+18 34+1:3 56+24:22
+19 34+1:3 43+5:3 50+1:2 52+2:2
+20 34+1:3 39+3:8 43+9:23
+21 34+1:3 43+5:3
+22 34+1:3 39+3:8
+23 34+1:3 43+5:3
+24 34+1:3 37+5:11
+25 34+1:3 43+5:3 50+1:3
+26 34+1:3 35+1:9 37+5:11
+27 34+1:3 35+1:9 43+5:3 50+1:3
+28 34+1:3
+29 34+1:3
+30 34+1:3
+31 34+1:3
+32 34+1:3
+33 34+1:3
+34 34+1:3
+35 34+1:3
+36 34+1:3 35+85:11
+37 34+1:3 36+2:11 38+1:4 39+9:3 111+1:4 112+6:5 118+1:4
+39 1+114:3

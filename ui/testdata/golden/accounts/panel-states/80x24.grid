@@ -1,18 +1,18 @@
 grid 80 24
-| alice@examp… ▴  ⚙ │  ◧                 Bob <bob@example.test>                ⚙ |
-|          online ● │    Bob func main() {                                       |
-|│● alice@example.t…│            fmt.Println("hi")                               |
-|│  online          │        }                                                   |
-| ◐ work · alice@wo…│        18:03                                               |
-|   away            │        ─── Sat 14 Mar ───                                  |
-| ○ carol@slow.exam…│  alice ↑ Bob │ look at this bold and italic and strike…    |
-|   connecting…     │        nice, replying                                      |
-| ○ dan@down.example│        08:00  ✎ ✓                                          |
-|   offline: connec…│    Bob │ quoted line                                       |
-| ⊘ sync@example.te…│        answer below https://example.org/page               |
-|   syncing history…│        08:05  👍 2 🎉                                      |
-|                   │    Bob *deleted*                                           |
-| + Add account     │        08:06                                               |
+| ● alice@exam… ▴ ⚙ │  ◧                 Bob <bob@example.test>                ⚙ |
+|│● alice@example.t…│    Bob func main() {                                       |
+|│  online          │            fmt.Println("hi")                               |
+| ◐ work · alice@wo…│        }                                                   |
+|   away            │        18:03                                               |
+| ○ carol@slow.exam…│        ─── Sat 14 Mar ───                                  |
+|   connecting…     │  alice ↑ Bob │ look at this bold and italic and strike…    |
+| ○ dan@down.example│        nice, replying                                      |
+|   offline: connec…│        08:00  ✎ ✓                                          |
+| ⊘ sync@example.te…│    Bob │ quoted line                                       |
+|   syncing history…│        answer below https://example.org/page               |
+|                   │        08:05  👍 2 🎉                                      |
+| + Add account     │    Bob *deleted*                                           |
+|                   │        08:06                                               |
 |                   │    Bob 日本語のテキスト and emoji 🇺🇦 👩‍💻 ｶﾀｶﾅ               |
 |                   │        12:40                                               |
 |                   │  alice pending one                                         |
@@ -22,7 +22,7 @@ grid 80 24
 |                   │────────────────────────────────────────────────────────────|
 |                   │ › message...                                  📎    Send   |
 |                                                                                |
-| up prev account · down next account · enter show chats · a add account · u     |
+| k up · j down · enter switch · a add account · esc close · tab switch focus ·  |
 wide
 11 35 2
 11 40 2
@@ -39,49 +39,48 @@ wide
 21 67 2
 styles
 1 fg=p1 attrs=reverse
-2 fg=p1 attrs=bold,reverse
-3 fg=p1
-4 fg=p6 attrs=reverse
-5 fg=p6 attrs=bold,reverse
-6 fg=p6 attrs=bold
-7 fg=p7
-8 fg=p7 attrs=bold
-9 fg=p10 attrs=bold
-10 fg=p5
-11 fg=#66d9ef
-12 fg=#f8f8f2
-13 fg=#a6e22e
-14 fg=p10
-15 attrs=bold
-16 fg=#e6db74
-17 fg=p136
-18 fg=p8
-19 fg=p6
+2 fg=p10 attrs=reverse
+3 fg=p1 attrs=bold,reverse
+4 fg=p1
+5 fg=p6 attrs=reverse
+6 fg=p6 attrs=bold,reverse
+7 fg=p6 attrs=bold
+8 fg=p7
+9 fg=p10
+10 attrs=bold
+11 fg=p5
+12 fg=#66d9ef
+13 fg=#f8f8f2
+14 fg=#a6e22e
+15 fg=#e6db74
+16 fg=p136
+17 fg=p8
+18 fg=p6
+19 fg=p9
 20 attrs=faint
-21 fg=p9
-22 fg=p12 underline=single
-23 fg=p7 attrs=faint,italic
+21 fg=p12 underline=single
+22 fg=p7 attrs=faint,italic
 runs
-0 0+1:1 1+12:2 13+6:1 19+1:3 20+1:4 21+3:5 24+1:4 40+22:6 77+3:7
-1 10+7:8 17+1:9 19+1:3 24+3:10 28+4:11 32+1:12 33+4:13 37+4:12
-2 0+1:3 1+1:14 3+16:15 19+1:3 28+4:12 32+3:13 35+1:12 36+7:13 43+1:12 44+4:16 48+1:12
-3 0+1:3 3+6:7 19+1:3 28+1:12
-4 1+1:17 19+1:3 28+5:18
-5 3+4:7 19+1:3 28+18:18
-6 1+1:18 19+1:3 22+5:19 30+3:10 34+1:18 36+40:18
-7 3+11:7 19+1:3
-8 1+1:18 19+1:3 28+5:18 35+1:18 37+1:18
-9 3+16:7 19+1:3 24+3:10 28+1:20
-10 1+1:21 19+1:3 41+24:22
-11 3+16:7 19+1:3 28+5:18 35+1:15 37+2:15
-12 19+1:3 24+3:10 28+9:23
-13 0+14:7 19+1:3 28+5:18
-14 19+1:3 24+3:10
-15 19+1:3 28+5:18
-16 19+1:3 22+5:19
-17 19+1:3 28+5:18 35+1:18
-18 19+2:3 22+5:19
-19 19+2:3 28+5:18 35+1:18
-20 19+1:3 20+60:18
-21 19+1:3 21+12:18 33+33:7 71+1:4 72+6:5 78+1:4
-23 1+74:18
+0 0+1:1 1+1:2 2+1:1 3+11:3 14+5:1 19+1:4 20+1:5 21+3:6 24+1:5 40+22:7 77+3:8
+1 0+1:4 1+1:9 3+16:10 19+1:4 24+3:11 28+4:12 32+1:13 33+4:14 37+4:13
+2 0+1:4 3+6:8 19+1:4 28+4:13 32+3:14 35+1:13 36+7:14 43+1:13 44+4:15 48+1:13
+3 1+1:16 19+1:4 28+1:13
+4 3+4:8 19+1:4 28+5:17
+5 1+1:17 19+1:4 28+18:17
+6 3+11:8 19+1:4 22+5:18 30+3:11 34+1:17 36+40:17
+7 1+1:17 19+1:4
+8 3+16:8 19+1:4 28+5:17 35+1:17 37+1:17
+9 1+1:19 19+1:4 24+3:11 28+1:20
+10 3+16:8 19+1:4 41+24:21
+11 19+1:4 28+5:17 35+1:10 37+2:10
+12 1+13:8 19+1:4 24+3:11 28+9:22
+13 19+1:4 28+5:17
+14 19+1:4 24+3:11
+15 19+1:4 28+5:17
+16 19+1:4 22+5:18
+17 19+1:4 28+5:17 35+1:17
+18 19+2:4 22+5:18
+19 19+2:4 28+5:17 35+1:17
+20 19+1:4 20+60:17
+21 19+1:4 21+12:17 33+33:8 71+1:5 72+6:6 78+1:5
+23 1+77:17

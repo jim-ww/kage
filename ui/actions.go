@@ -406,3 +406,31 @@ func (b *chatInfoBody) PreferredWidth() int {
 	}
 	return w
 }
+
+// moveAccountCursor moves the account switcher's highlight by delta,
+// passing over removed accounts, onto its Add account row at the end.
+func (m *Model) moveAccountCursor(delta int) {
+	rows := append(m.activeAccounts(), len(m.accounts))
+	at := 0
+	for i, r := range rows {
+		if r == m.accountCursor {
+			at = i
+		}
+	}
+	m.accountCursor = rows[max(0, min(len(rows)-1, at+delta))]
+}
+
+// pickAccount picks row i of the account switcher: switches to that
+// account and shows its chats, or, for the row past the accounts, adds
+// one.
+func (m *Model) pickAccount(i int) Cmd {
+	if i >= len(m.accounts) {
+		return m.openAddAccount()
+	}
+	if i < 0 || m.accounts[i].Removed {
+		return nil
+	}
+	cmd := m.switchAccount(i)
+	m.setSelectedView(viewChats)
+	return cmd
+}

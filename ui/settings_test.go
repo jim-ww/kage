@@ -169,7 +169,7 @@ func TestOtherAccountsUnread(t *testing.T) {
 		t.Errorf("otherAccountsUnread = %d, want 3", got)
 	}
 	first := strings.Split(plainText(m.View()), "\n")[0]
-	if !strings.Contains(first, "(3)") {
+	if !strings.Contains(first, "3▾") {
 		t.Errorf("account bar %q doesn't show the other account's 3", first)
 	}
 	if list := plainText(m.renderAccountsList(40)); !strings.Contains(list, "(2) online") || !strings.Contains(list, "(3) offline") {
@@ -220,5 +220,50 @@ func TestAccountBarHoverDoesNotMoveTheGear(t *testing.T) {
 	m.selectedView = viewAccounts
 	if got := gearColumn(""); got != plain {
 		t.Errorf("with the switcher open the gear is at column %d, want %d", got, plain)
+	}
+}
+
+// Moving through the switcher only highlights: the account changes on
+// enter, and esc leaves the one in use.
+func TestAccountSwitcherIsADropdown(t *testing.T) {
+	m := settingsModel(t)
+	m = press(t, m, evKey("ctrl+a"))
+	m.modals.Close()
+	m.setSelectedView(viewAccounts)
+	m = press(t, m, evKey("down"))
+	if m.currentAccount != 0 || m.accountCursor != 1 {
+		t.Fatalf("down: account %d, cursor %d; want 0 and 1", m.currentAccount, m.accountCursor)
+	}
+	if esc := press(t, m, evKey("esc")); esc.currentAccount != 0 || esc.selectedView != viewChats {
+		t.Errorf("esc: account %d, view %v; want 0 and the chats", esc.currentAccount, esc.selectedView)
+	}
+	m = press(t, m, evKey("enter"))
+	if m.currentAccount != 1 || m.selectedView != viewChats {
+		t.Errorf("enter: account %d, view %v; want 1 and the chats", m.currentAccount, m.selectedView)
+	}
+	m.setSelectedView(viewAccounts)
+	if m.accountCursor != 1 {
+		t.Errorf("the switcher opened on %d, want the account in use", m.accountCursor)
+	}
+	m = press(t, m, evKey("down"))
+	if m.accountCursor != len(m.accounts) {
+		t.Errorf("cursor %d past the last account, want the add row", m.accountCursor)
+	}
+}
+
+// The account bar is one row, and a second says what's wrong while the
+// account isn't connected; the chat list makes room for it.
+func TestAccountBarTroubleRow(t *testing.T) {
+	m := settingsModel(t)
+	if m.accountBarHeight() != 1 {
+		t.Fatalf("connected: bar height %d, want 1", m.accountBarHeight())
+	}
+	m.accounts[0].ConnectError = "connection refused"
+	m = updated(t, m, noticeClearMsg{})
+	if m.accountBarHeight() != 2 || m.chats.Height() != m.height-2 {
+		t.Fatalf("offline: bar %d, list %d of %d", m.accountBarHeight(), m.chats.Height(), m.height)
+	}
+	if lines := strings.Split(plainText(m.View()), "\n"); !strings.Contains(lines[1], "offline: connection") {
+		t.Errorf("second row %q doesn't say why", lines[1])
 	}
 }

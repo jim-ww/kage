@@ -11,9 +11,9 @@
   compose="" line=0 col=0
   scroll=2 sidebar=25 hidden=false input=1
 > key down
-  view=accounts account=1 chat=- list=0 msg=0/0
+  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
-  scroll=0 sidebar=25 hidden=false input=1
+  scroll=2 sidebar=25 hidden=false input=1
 > key enter
   view=chats account=1 chat=- list=0 msg=0/0
   compose="" line=0 col=0

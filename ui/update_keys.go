@@ -74,8 +74,7 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 	case matchesKey(msg, m.keys.SelectSend):
 		switch m.selectedView {
 		case viewAccounts:
-			m.setSelectedView(viewChats)
-			return m, nil, true
+			return m, m.pickAccount(m.accountCursor), true
 		case viewChats:
 			model, cmd := m.openCurrentChat()
 			return model.(Model), cmd, true
@@ -256,13 +255,21 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 	// Update's normal routing reaches m.input.Update. ctrl+k/ctrl+j (MsgUp/
 	// MsgDown's other bound keys) always navigate messages regardless, since
 	// they're not keys the textarea itself binds to anything.
+	// The account switcher moves as the chat list does.
+	case m.selectedView == viewAccounts && matchesKey(msg, m.keys.ListKeys.CursorUp):
+		m.moveAccountCursor(-1)
+		return m, nil, true
+	case m.selectedView == viewAccounts && matchesKey(msg, m.keys.ListKeys.CursorDown):
+		m.moveAccountCursor(1)
+		return m, nil, true
+
 	case matchesKey(msg, m.keys.MsgUp):
 		if msg.String() == "up" && m.composeMultiline() {
 			break
 		}
-		if m.selectedView == viewAccounts && m.currentAccount > 0 {
-			cmds = append(cmds, m.switchAccount(m.currentAccount-1))
-			return m, Batch(cmds...), true
+		if m.selectedView == viewAccounts {
+			m.moveAccountCursor(-1)
+			return m, nil, true
 		}
 		if m.selectedView == viewChat && m.selectedMsg > 0 {
 			old := m.selectedMsg
@@ -280,9 +287,9 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 		if msg.String() == "down" && m.composeMultiline() {
 			break
 		}
-		if m.selectedView == viewAccounts && m.currentAccount < len(m.accounts)-1 {
-			cmds = append(cmds, m.switchAccount(m.currentAccount+1))
-			return m, Batch(cmds...), true
+		if m.selectedView == viewAccounts {
+			m.moveAccountCursor(1)
+			return m, nil, true
 		}
 		if m.selectedView == viewChat {
 			chatIdx := m.currentChatIndex()

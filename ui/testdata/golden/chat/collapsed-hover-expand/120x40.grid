@@ -1,17 +1,17 @@
 grid 120 40
-| alice@example.test     ▾  ⚙ │  ◧                                Bob <bob@example.test>                               ⚙ |
-|                    online ● │      ─── Sat 14 Mar ───                                                                  |
-|                             │▌ Bob This paragraph goes on and on so the message is long enough to collapse. This       |
-| 📌 # dev                    │▌     paragraph goes on and on so the message is long enough to collapse. This paragraph  |
-| dave: merged                │▌     goes on and on so the message is long enough to collapse. This paragraph goes on    |
-|│● Bob                       │▌     and on so the message is long enough to collapse. This paragraph goes on and on so  |
-|│failed one                  │▌     the message is long enough to collapse. This paragraph goes on and on so the        |
-| ◐ Carol Longname-Hyphenate… │▌     message is long enough to collapse.                                                 |
-| (3) see you tomorrow then   │▌                                                                                         |
-| ○ erin@example.test         │▌     line                                                                                |
+| ● alice@example.test    ▾ ⚙ │  ◧                                Bob <bob@example.test>                               ⚙ |
+|                             │      ─── Sat 14 Mar ───                                                                  |
+| 📌 # dev                    │▌ Bob This paragraph goes on and on so the message is long enough to collapse. This       |
+| dave: merged                │▌     paragraph goes on and on so the message is long enough to collapse. This paragraph  |
+|│● Bob                       │▌     goes on and on so the message is long enough to collapse. This paragraph goes on    |
+|│failed one                  │▌     and on so the message is long enough to collapse. This paragraph goes on and on so  |
+| ◐ Carol Longname-Hyphenate… │▌     the message is long enough to collapse. This paragraph goes on and on so the        |
+| (3) see you tomorrow then   │▌     message is long enough to collapse.                                                 |
+| ○ erin@example.test         │▌                                                                                         |
 | asks to see your status     │▌     line                                                                                |
 | ⊘ Frank ⊘                   │▌     line                                                                                |
 | ok                          │▌     line                                                                                |
+|                             │▌     line                                                                                |
 |                             │▌     line                                                                                |
 |                             │▌     line                                                                                |
 |                             │▌     line                                                                                |
@@ -40,61 +40,60 @@ grid 120 40
 |                                                                                                                        |
 | enter send · ^R reply · ^E edit · ^Shift+D delete · ^Shift+T retry · ^T react · ^/ search · ^Y yank · ^I info · ^X     |
 wide
-3 1 2
+2 1 2
 37 107 2
 styles
-1 attrs=bold
-2 fg=p8
-3 fg=p6 attrs=reverse
-4 fg=p6 attrs=bold,reverse
-5 fg=p6 attrs=bold
-6 fg=p7
-7 fg=p7 attrs=bold
-8 fg=p10 attrs=bold
-9 fg=p1
-10 fg=p5
-11 fg=p10
-12 fg=p136
-13 fg=p9
-14 fg=p7 attrs=reverse
-15 fg=p6
+1 fg=p10
+2 attrs=bold
+3 fg=p8
+4 fg=p6 attrs=reverse
+5 fg=p6 attrs=bold,reverse
+6 fg=p6 attrs=bold
+7 fg=p7
+8 fg=p1
+9 fg=p5
+10 fg=p10 attrs=bold
+11 fg=p136
+12 fg=p9
+13 fg=p7 attrs=reverse
+14 fg=p6
 runs
-0 1+18:1 29+1:2 30+1:3 31+3:4 34+1:3 65+22:5 117+3:6
-1 20+7:7 27+1:8 29+1:2 36+18:2
-2 29+1:2 30+1:9 32+3:10
-3 4+1:11 29+1:2 30+1:9
-4 1+12:6 29+1:2 30+1:9
-5 0+1:9 1+1:8 29+1:2 30+1:9
-6 0+1:9 1+10:6 29+1:2 30+1:9
-7 1+1:12 29+1:2 30+1:9
-8 1+25:6 29+1:2 30+1:9
-9 1+1:2 29+1:2 30+1:9
-10 1+23:6 29+1:2 30+1:9
-11 1+1:13 29+1:2 30+1:9
-12 1+2:6 29+1:2 30+1:9
-13 29+1:2 30+1:9
-14 29+1:2 30+1:9
-15 29+1:2 30+1:9
-16 29+1:2 30+1:9
-17 29+1:2 30+1:9 36+16:14
-18 29+1:2 30+1:9 36+5:2 43+1:6 45+1:6
-19 29+1:2 32+3:10
-20 29+1:2 36+5:2
-21 29+1:2
-22 29+1:2
-23 29+1:2
-24 29+1:2
-25 29+1:2
-26 29+1:2
-27 29+1:2
-28 29+1:2
-29 29+1:2
-30 29+1:2
-31 29+1:2
-32 29+1:2
-33 29+1:2
-34 29+1:2
-35 29+1:2
-36 29+1:2 30+90:15
-37 29+1:2 31+2:15 33+1:3 34+9:2 111+1:3 112+6:4 118+1:3
-39 1+114:2
+0 1+1:1 3+18:2 29+1:3 30+1:4 31+3:5 34+1:4 65+22:6 117+3:7
+1 29+1:3 36+18:3
+2 4+1:1 29+1:3 30+1:8 32+3:9
+3 1+12:7 29+1:3 30+1:8
+4 0+1:8 1+1:10 29+1:3 30+1:8
+5 0+1:8 1+10:7 29+1:3 30+1:8
+6 1+1:11 29+1:3 30+1:8
+7 1+25:7 29+1:3 30+1:8
+8 1+1:3 29+1:3 30+1:8
+9 1+23:7 29+1:3 30+1:8
+10 1+1:12 29+1:3 30+1:8
+11 1+2:7 29+1:3 30+1:8
+12 29+1:3 30+1:8
+13 29+1:3 30+1:8
+14 29+1:3 30+1:8
+15 29+1:3 30+1:8
+16 29+1:3 30+1:8
+17 29+1:3 30+1:8 36+16:13
+18 29+1:3 30+1:8 36+5:3 43+1:7 45+1:7
+19 29+1:3 32+3:9
+20 29+1:3 36+5:3
+21 29+1:3
+22 29+1:3
+23 29+1:3
+24 29+1:3
+25 29+1:3
+26 29+1:3
+27 29+1:3
+28 29+1:3
+29 29+1:3
+30 29+1:3
+31 29+1:3
+32 29+1:3
+33 29+1:3
+34 29+1:3
+35 29+1:3
+36 29+1:3 30+90:14
+37 29+1:3 31+2:14 33+1:4 34+9:3 111+1:4 112+6:5 118+1:4
+39 1+114:3

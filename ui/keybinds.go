@@ -310,13 +310,11 @@ func (k *KeyMap) viewEntries(view selectedView, hasPendingAttachments bool) []he
 	switch view {
 	case viewAccounts:
 		return []helpEntry{
-			{k.MsgUp, "prev account"},
-			{k.MsgDown, "next account"},
-			{k.SelectSend, "show chats"},
+			{k.ListKeys.CursorUp, "up"},
+			{k.ListKeys.CursorDown, "down"},
+			{k.SelectSend, "switch"},
 			{k.AddAccount, "add account"},
-			{k.DeviceList, "omemo devices"},
-			{k.ContactManager, "contacts"},
-			{k.AvatarMenu, "avatar"},
+			{k.Back, "close"},
 		}
 	case viewChats:
 		return []helpEntry{

@@ -1,17 +1,17 @@
 grid 80 24
-| alice@examp… ▾  ⚙ │  ◧                 Bob <bob@example.test>                ⚙ |
-|          online ● │▌ Bob This paragraph goes on and on so the message is long ┃|
-|                   │▌     enough to collapse. This paragraph goes on and on so ┃|
-| 📌 # dev          │▌     the message is long enough to collapse. This         ┃|
-| dave: merged      │▌     paragraph goes on and on so the message is long      ┃|
-|│● Bob             │▌     enough to collapse. This paragraph goes on and on so ┃|
-|│failed one        │▌     the message is long enough to collapse. This         ┃|
-| ◐ Carol Longname… │▌     paragraph goes on and on so the message is long      ┃|
-| (3) see you tomo… │▌     enough to collapse. This paragraph goes on and on so ┃|
-| ○ erin@example.t… │▌     the message is long enough to collapse.              ┃|
-| asks to see your… │▌                                                          ┃|
-| ⊘ Frank ⊘         │▌     line                                                 ┃|
+| ● alice@exam… ▾ ⚙ │  ◧                 Bob <bob@example.test>                ⚙ |
+|                   │▌ Bob This paragraph goes on and on so the message is long ┃|
+| 📌 # dev          │▌     enough to collapse. This paragraph goes on and on so ┃|
+| dave: merged      │▌     the message is long enough to collapse. This         ┃|
+|│● Bob             │▌     paragraph goes on and on so the message is long      ┃|
+|│failed one        │▌     enough to collapse. This paragraph goes on and on so ┃|
+| ◐ Carol Longname… │▌     the message is long enough to collapse. This         ┃|
+| (3) see you tomo… │▌     paragraph goes on and on so the message is long      ┃|
+| ○ erin@example.t… │▌     enough to collapse. This paragraph goes on and on so ┃|
+| asks to see your… │▌     the message is long enough to collapse.              ┃|
+| ⊘ Frank ⊘         │▌                                                          ┃|
 | ok                │▌     line                                                 ┃|
+|                   │▌     line                                                 ┃|
 |                   │▌     line                                                 ┃|
 |                   │▌     line                                                 ┃|
 |                   │▌     line                                                 ┃|
@@ -24,45 +24,44 @@ grid 80 24
 |                                                                                |
 | enter send · ^R reply · ^E edit · ^Shift+D delete · ^Shift+T retry · ^T react  |
 wide
-3 1 2
+2 1 2
 21 67 2
 styles
-1 attrs=bold
-2 fg=p8
-3 fg=p6 attrs=reverse
-4 fg=p6 attrs=bold,reverse
-5 fg=p6 attrs=bold
-6 fg=p7
-7 fg=p7 attrs=bold
-8 fg=p10 attrs=bold
-9 fg=p1
-10 fg=p5
-11 fg=p10
-12 fg=p136
-13 fg=p9
-14 fg=p7 attrs=reverse
-15 fg=p6
+1 fg=p10
+2 attrs=bold
+3 fg=p8
+4 fg=p6 attrs=reverse
+5 fg=p6 attrs=bold,reverse
+6 fg=p6 attrs=bold
+7 fg=p7
+8 fg=p1
+9 fg=p5
+10 fg=p10 attrs=bold
+11 fg=p136
+12 fg=p9
+13 fg=p7 attrs=reverse
+14 fg=p6
 runs
-0 1+12:1 19+1:2 20+1:3 21+3:4 24+1:3 40+22:5 77+3:6
-1 10+7:7 17+1:8 19+1:2 20+1:9 22+3:10 79+1:6
-2 19+1:2 20+1:9 79+1:6
-3 4+1:11 19+1:2 20+1:9 79+1:6
-4 1+12:6 19+1:2 20+1:9 79+1:6
-5 0+1:9 1+1:8 19+1:2 20+1:9 79+1:6
-6 0+1:9 1+10:6 19+1:2 20+1:9 79+1:6
-7 1+1:12 19+1:2 20+1:9 79+1:6
-8 1+17:6 19+1:2 20+1:9 79+1:6
-9 1+1:2 19+1:2 20+1:9 79+1:6
-10 1+17:6 19+1:2 20+1:9 79+1:6
-11 1+1:13 19+1:2 20+1:9 79+1:6
-12 1+2:6 19+1:2 20+1:9 79+1:6
-13 19+1:2 20+1:9 79+1:6
-14 19+1:2 20+1:9 79+1:6
-15 19+1:2 20+1:9 79+1:6
-16 19+1:2 20+1:9 26+16:14 79+1:6
-17 19+1:2 20+1:9 26+5:2 33+1:6 35+1:6 79+1:6
-18 19+1:2 22+3:10 79+1:6
-19 19+1:2 26+5:2 79+1:6
-20 19+1:2 20+60:15
-21 19+1:2 21+2:15 23+1:3 24+9:2 71+1:3 72+6:4 78+1:3
-23 1+77:2
+0 1+1:1 3+11:2 19+1:3 20+1:4 21+3:5 24+1:4 40+22:6 77+3:7
+1 19+1:3 20+1:8 22+3:9 79+1:7
+2 4+1:1 19+1:3 20+1:8 79+1:7
+3 1+12:7 19+1:3 20+1:8 79+1:7
+4 0+1:8 1+1:10 19+1:3 20+1:8 79+1:7
+5 0+1:8 1+10:7 19+1:3 20+1:8 79+1:7
+6 1+1:11 19+1:3 20+1:8 79+1:7
+7 1+17:7 19+1:3 20+1:8 79+1:7
+8 1+1:3 19+1:3 20+1:8 79+1:7
+9 1+17:7 19+1:3 20+1:8 79+1:7
+10 1+1:12 19+1:3 20+1:8 79+1:7
+11 1+2:7 19+1:3 20+1:8 79+1:7
+12 19+1:3 20+1:8 79+1:7
+13 19+1:3 20+1:8 79+1:7
+14 19+1:3 20+1:8 79+1:7
+15 19+1:3 20+1:8 79+1:7
+16 19+1:3 20+1:8 26+16:13 79+1:7
+17 19+1:3 20+1:8 26+5:3 33+1:7 35+1:7 79+1:7
+18 19+1:3 22+3:9 79+1:7
+19 19+1:3 26+5:3 79+1:7
+20 19+1:3 20+60:14
+21 19+1:3 21+2:14 23+1:4 24+9:3 71+1:4 72+6:5 78+1:4
+23 1+77:3
