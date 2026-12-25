@@ -552,3 +552,17 @@ func TestContentAddOfExistingContentRefused(t *testing.T) {
 		t.Errorf("content-add of a new content: %v", got)
 	}
 }
+
+// TestReplacingCallStaysMuted: a call answered in place of another, without
+// asking the user, doesn't turn on the mic they muted.
+func TestReplacingCallStaysMuted(t *testing.T) {
+	for _, muted := range []bool{true, false} {
+		_, old := newSetupTimeoutCall(t, callConnected)
+		old.muted = muted
+		_, c := newSetupTimeoutCall(t, callRingingLocal)
+		c.inherit(old)
+		if c.muted != muted {
+			t.Errorf("muted = %v after a call muted = %v", c.muted, muted)
+		}
+	}
+}

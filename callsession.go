@@ -956,11 +956,23 @@ func (s *accountSession) replaceCall(ctx context.Context, srv *ipc.Server, accou
 	if c == nil {
 		return true
 	}
+	c.inherit(cur)
 	c.watchSetup()
 	if err := s.answerCall(ctx); err != nil {
 		slog.Warn("answering the call that replaced ours", "sid", ev.SID, "err", err)
 	}
 	return true
+}
+
+// inherit takes over what the user set on old, the call c replaces: it's
+// answered without them, so a muted mic stays muted.
+func (c *callSession) inherit(old *callSession) {
+	old.mu.Lock()
+	muted := old.muted
+	old.mu.Unlock()
+	c.mu.Lock()
+	c.muted = muted
+	c.mu.Unlock()
 }
 
 // handlePropose surfaces an incoming call to the TUI. It never auto-answers:
