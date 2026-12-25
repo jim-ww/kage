@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -408,9 +407,6 @@ type RoomInfo struct {
 	MaxReactions     int
 	AllowedReactions []string
 }
-
-// IsZero reports whether i says nothing of its room.
-func (i RoomInfo) IsZero() bool { return reflect.DeepEqual(i, RoomInfo{}) }
 
 // Private reports whether OMEMO can be used in the room.
 func (i RoomInfo) Private() bool { return i.MembersOnly && i.NonAnonymous }

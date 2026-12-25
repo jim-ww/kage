@@ -1274,6 +1274,11 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 	e2eEncrypted := false
 	e2eeMethod := ""
 	mode := resolveEncryptionMode(ctx, s, to)
+	if room {
+		if err := s.checkRoomEncryption(ctx, to, mode); err != nil {
+			return "", err
+		}
+	}
 	switch mode {
 	case "omemo-v1", "omemo-v2":
 		protocol, mgr := resolveOmemoManagerForMode(ctx, s, mode, to)
@@ -1499,7 +1504,13 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 // "to" would be, returning the URL to send.
 func (a *adapter) uploadFile(ctx context.Context, s *accountSession, client *xmpp.Client, to, path string, onProgress func(sent, total int64)) (string, error) {
 	encryptFile := false
-	switch mode := resolveEncryptionMode(ctx, s, to); mode {
+	mode := resolveEncryptionMode(ctx, s, to)
+	if s.isRoom(to) {
+		if err := s.checkRoomEncryption(ctx, to, mode); err != nil {
+			return "", err
+		}
+	}
+	switch mode {
 	case "omemo-v1", "omemo-v2":
 		_, mgr := resolveOmemoManagerForMode(ctx, s, mode, to)
 		encryptFile = mgr != nil

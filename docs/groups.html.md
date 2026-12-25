@@ -18,4 +18,4 @@ Type `@` and the start of a name to mention someone; `tab` completes it.
 
 ## Encryption
 
-A room can only be encrypted with OMEMO when everyone in it can see who everyone else is: a private room, open to its members only. kage asks each room what kind it is and encrypts when it can; in a public room, messages go unencrypted, as in any client.
+A room can only be encrypted with OMEMO when everyone in it can see who everyone else is: a private room, open to its members only. kage asks each room what kind it is and encrypts when it can; in a public room, messages go unencrypted, as in any client. Once a room has been private, only you can turn its encryption off: should it stop being private, kage holds your messages to it back until you choose *none* as its encryption, in its menu.

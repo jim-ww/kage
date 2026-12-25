@@ -319,6 +319,42 @@ func TestRoomEncryption(t *testing.T) {
 	}
 }
 
+// TestRoomEncryptionNotTurnedOffByRoom: once a room was private, neither it
+// saying otherwise nor not knowing sends anything unencrypted; the user
+// choosing none does.
+func TestRoomEncryptionNotTurnedOffByRoom(t *testing.T) {
+	ctx := context.Background()
+	s := roomSession(t)
+	check := func(when, wantMode string, wantSend bool) {
+		t.Helper()
+		mode := resolveEncryptionMode(ctx, s, testRoom)
+		if mode != wantMode {
+			t.Errorf("%s: mode = %q, want %q", when, mode, wantMode)
+		}
+		if err := s.checkRoomEncryption(ctx, testRoom, mode); (err == nil) != wantSend {
+			t.Errorf("%s: err = %v, want sending = %v", when, err, wantSend)
+		}
+	}
+	check("nothing known", "none", false)
+	s.setRoomInfo(ctx, testRoom, xmpp.RoomInfo{})
+	check("an open room", "none", true)
+	s.setRoomInfo(ctx, testRoom, xmpp.RoomInfo{MembersOnly: true, NonAnonymous: true})
+	check("private", "omemo-v1", true)
+	s.setRoomInfo(ctx, testRoom, xmpp.RoomInfo{MembersOnly: true})
+	check("private no more", "omemo-v1", false)
+
+	// After a restart, before the room has answered.
+	s.updateRoom(testRoom, func(st *roomState) { st.info, st.infoKnown, st.infoCurrent = xmpp.RoomInfo{}, false, false })
+	check("restarted", "omemo-v1", false)
+
+	if err := s.db.SetChatEncryptionMode(ctx, storage.SetChatEncryptionModeParams{AccountJid: s.account.JID, RosterJid: testRoom, Mode: "none"}); err != nil {
+		t.Fatal(err)
+	}
+	check("turned off", "none", true)
+	s.setRoomInfo(ctx, testRoom, xmpp.RoomInfo{MembersOnly: true, NonAnonymous: true})
+	check("turned off, private again", "none", true)
+}
+
 // TestRoomRecipients checks a room's message is encrypted for its members
 // and everyone in it, once each, and not for us.
 func TestRoomRecipients(t *testing.T) {

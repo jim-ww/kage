@@ -144,7 +144,7 @@ func (m *Model) actionOpenEncryptionMenu() Cmd {
 	switch {
 	case chat.PrivateRoom != "":
 		return m.showNotification("private messages in a room go through it, unencrypted")
-	case chat.Room && !chat.Private:
+	case chat.Room && !chat.Private && chat.EncryptionMode == "none":
 		return m.showNotification("only a private room (members-only, showing members' addresses) can be encrypted")
 	case chat.Room:
 		// What groups use everywhere.

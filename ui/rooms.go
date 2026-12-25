@@ -298,6 +298,8 @@ func roomInfoLines(chat Chat) []modal.Line {
 	switch {
 	case chat.Private && chat.EncryptionMode == "none":
 		encryption = "none (turned off)"
+	case !chat.Private && chat.EncryptionMode != "none" && chat.EncryptionMode != "":
+		encryption = "OMEMO, but the room isn't private any more: nothing is sent until you choose none"
 	case chat.Private:
 		encryption = "OMEMO, for every member"
 	}

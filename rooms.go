@@ -43,6 +43,10 @@ type roomState struct {
 	// we left: whoever has it now may not be who had it before.
 	left map[string]time.Time
 
+	// infoKnown is set once the room has said what it is (info), infoCurrent
+	// if it did when last asked.
+	infoKnown, infoCurrent bool
+
 	// privates are the nicks we have a private chat with (XEP-0045 §7.5).
 	privates map[string]bool
 
@@ -423,10 +427,13 @@ func (s *accountSession) sendJoin(ctx context.Context, srv *ipc.Server, accountI
 		return
 	}
 	if err != nil {
-		// A room our join is about to create has nothing to say yet.
+		// A room our join is about to create has nothing to say yet. Of one
+		// known before, what it said then stands until it's asked again.
 		slog.Debug("asking room what it is", "jid", s.account.JID, "room", addr, "err", err)
+		s.updateRoom(addr, func(st *roomState) { st.infoCurrent = false })
+	} else {
+		s.setRoomInfo(ctx, addr, info)
 	}
-	s.updateRoom(addr, func(st *roomState) { st.info = info })
 	st, ok := s.room(addr)
 	if !ok {
 		return
@@ -608,7 +615,7 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 			if !st.joined {
 				st.joined, st.joinErr = true, ""
 				waiters, st.waiters = st.waiters, nil
-				unknown = st.info.IsZero()
+				unknown = !st.infoCurrent
 				catchUp = st.info.MAM
 				private = st.info.Private()
 			}
@@ -720,6 +727,19 @@ func formValues(form []xmpp.FormField, values map[string]string) map[string]stri
 	return out
 }
 
+// setRoomInfo takes what room says it is. One found private has encryption
+// as its chat's setting from then on, unless the user chose otherwise: the
+// room (or a lookup failing) can't turn it off, only the user.
+func (s *accountSession) setRoomInfo(ctx context.Context, room string, info xmpp.RoomInfo) {
+	s.updateRoom(room, func(st *roomState) { st.info, st.infoCurrent, st.infoKnown = info, true, true })
+	if !info.Private() || s.roomEncryptionSetting(ctx, room) != "" {
+		return
+	}
+	if err := s.db.SetChatEncryptionMode(ctx, storage.SetChatEncryptionModeParams{AccountJid: s.account.JID, RosterJid: room, Mode: "omemo-v1"}); err != nil {
+		slog.Warn("storing a private room's encryption", "jid", s.account.JID, "room", room, "err", err)
+	}
+}
+
 // refreshRoomInfo asks room what it is again.
 func (s *accountSession) refreshRoomInfo(ctx context.Context, client *xmpp.Client, room string) {
 	ctx, cancel := context.WithTimeout(ctx, roomInfoTimeout)
@@ -729,9 +749,8 @@ func (s *accountSession) refreshRoomInfo(ctx context.Context, client *xmpp.Clien
 		slog.Warn("asking room what it is", "room", room, "err", err)
 		return
 	}
-	var joined bool
-	s.updateRoom(room, func(st *roomState) { st.info, joined = info, st.joined })
-	if joined && info.Private() {
+	s.setRoomInfo(ctx, room, info)
+	if st, _ := s.room(room); st.joined && info.Private() {
 		s.refreshRoomMembers(ctx, client, room)
 	}
 }
@@ -769,19 +788,43 @@ func (s *accountSession) roomRecipients(room string) []string {
 	return slices.Sorted(maps.Keys(set))
 }
 
-// roomEncryptionMode is room's outgoing encryption: legacy OMEMO, what
-// group chats use everywhere, by default in a private room (members-only,
-// showing real JIDs), and only there; else none.
-func (s *accountSession) roomEncryptionMode(ctx context.Context, room string) string {
-	st, _ := s.room(room)
-	if !st.info.Private() {
-		return "none"
-	}
+// roomEncryptionSetting is the encryption stored for room's chat, "" for
+// none: the user never chose any, nor was the room ever private.
+func (s *accountSession) roomEncryptionSetting(ctx context.Context, room string) string {
 	mode, err := s.db.GetChatEncryptionMode(ctx, storage.GetChatEncryptionModeParams{AccountJid: s.account.JID, RosterJid: room})
-	if err == nil && mode == "none" {
+	if err != nil {
+		return ""
+	}
+	return mode
+}
+
+// roomEncryptionMode is room's outgoing encryption: legacy OMEMO, what
+// group chats use everywhere, by default in a room that is private
+// (members-only, showing real JIDs), or once was; else none.
+func (s *accountSession) roomEncryptionMode(ctx context.Context, room string) string {
+	switch s.roomEncryptionSetting(ctx, room) {
+	case "none":
 		return "none"
+	case "":
+		if st, _ := s.room(room); !st.info.Private() {
+			return "none"
+		}
 	}
 	return "omemo-v1"
+}
+
+// checkRoomEncryption refuses what would be sent to room with encryption
+// mode if it can't be as the user expects: encrypted, in a room that isn't
+// private (any more), or unencrypted, in one that hasn't said what it is.
+func (s *accountSession) checkRoomEncryption(ctx context.Context, room, mode string) error {
+	st, _ := s.room(room)
+	switch {
+	case mode != "none" && st.infoKnown && !st.info.Private():
+		return errors.New("this room was private and isn't any more, so it can't be encrypted: choose none as its encryption to send anyway")
+	case !st.infoKnown && (mode != "none" || s.roomEncryptionSetting(ctx, room) == ""):
+		return errors.New("the room hasn't said yet whether it's private: not sent, try again in a moment")
+	}
+	return nil
 }
 
 // decryptRoomMessage decrypts an encrypted message in room, from the
