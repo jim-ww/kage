@@ -2,11 +2,20 @@ package main
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jim-ww/kage/config"
 )
+
+// TestWallNowHasNoMonotonicReading: keepAlive's gaps are measured in wall
+// clock time, or a sleep (which stops the monotonic clock) isn't seen.
+func TestWallNowHasNoMonotonicReading(t *testing.T) {
+	if s := wallNow().String(); strings.Contains(s, " m=") {
+		t.Errorf("wallNow() = %s, has a monotonic reading", s)
+	}
+}
 
 // TestKeepAliveStopsWithContext pins the two properties keepAlive has to hold
 // as a long-lived per-account goroutine: it exits when its account's context

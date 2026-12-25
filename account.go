@@ -1180,14 +1180,15 @@ const (
 	keepAliveSilence = 20 * time.Second
 )
 
-// keepAlive pings s's server on a timer, killing the connection when a ping
-// goes unanswered so superviseAccount reconnects. A half-open TCP connection
-// (NAT timeout, sleep) never errors on read, and writes still succeed
-// locally, so an idle account wouldn't notice otherwise.
-//
-// A tick arriving long after the last one means the process was suspended:
-// messages sent meanwhile are only in the archive, so that forces a
-// reconnect and resync too, even if the connection still works.
+// wallNow is the current time without its monotonic clock reading, so
+// durations between such times are wall clock time. The monotonic clock
+// stops while the machine sleeps (Linux CLOCK_MONOTONIC), which would hide
+// a sleep from keepAlive; a wall clock step counts as one too, costing only
+// a reconnect.
+func wallNow() time.Time {
+	return time.Now().Round(0)
+}
+
 // keepAliveWait is how long to wait before the next keepalive: interval,
 // or half the idle time the server says it allows (XEP-0478) if that's
 // shorter, so it never takes us for idle.
@@ -1201,6 +1202,15 @@ func keepAliveWait(client *xmpp.Client, interval time.Duration) time.Duration {
 	return interval
 }
 
+// keepAlive pings s's server on a timer, killing the connection when a ping
+// goes unanswered so superviseAccount reconnects. A half-open TCP connection
+// (NAT timeout, sleep) never errors on read, and writes still succeed
+// locally, so an idle account wouldn't notice otherwise.
+//
+// A tick arriving long after the last one means the machine slept or the
+// process was suspended: messages sent meanwhile are only in the archive,
+// so that forces a reconnect and resync too, even if the connection still
+// works.
 func keepAlive(ctx context.Context, s *accountSession, interval time.Duration) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -1212,7 +1222,7 @@ func keepAlive(ctx context.Context, s *accountSession, interval time.Duration) {
 
 	timer := time.NewTimer(interval)
 	defer timer.Stop()
-	lastTick := time.Now()
+	lastTick := wallNow()
 	for {
 		select {
 		case <-ctx.Done():
@@ -1220,8 +1230,9 @@ func keepAlive(ctx context.Context, s *accountSession, interval time.Duration) {
 		case <-timer.C:
 		}
 
-		gap := time.Since(lastTick)
-		lastTick = time.Now()
+		now := wallNow()
+		gap := now.Sub(lastTick)
+		lastTick = now
 
 		client, err := s.liveClient()
 		timer.Reset(keepAliveWait(client, interval))
