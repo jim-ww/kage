@@ -729,10 +729,10 @@ func TestSourceParameterWithoutValue(t *testing.T) {
 	}
 }
 
-// TestSDPFromJingleOneFingerprint: a peer's description is refused if its
-// contents name different DTLS fingerprints, or a line break would smuggle
-// one in, so the fingerprint shown and pinned is the one connected to.
-func TestSDPFromJingleOneFingerprint(t *testing.T) {
+// TestConnectedFingerprint: the fingerprint shown and pinned is the one the
+// connection is checked against, whichever others a peer's contents name, and
+// a line break can't smuggle one in.
+func TestConnectedFingerprint(t *testing.T) {
 	content := func(name, fp string) xmpp.JingleContent {
 		return xmpp.JingleContent{
 			Creator: "initiator", Name: name,
@@ -751,19 +751,22 @@ func TestSDPFromJingleOneFingerprint(t *testing.T) {
 		name     string
 		contents []xmpp.JingleContent
 		group    *xmpp.JingleGroup
-		ok       bool
+		want     string // "" if refused
 	}{
-		{"one", []xmpp.JingleContent{content("0", "AA:BB")}, nil, true},
-		{"same, written differently", []xmpp.JingleContent{content("0", "AA:BB"), content("1", " aa:bb\n")}, nil, true},
-		{"different", []xmpp.JingleContent{content("0", "AA:BB"), content("1", "CC:DD")}, nil, false},
-		{"different, on one with no media", []xmpp.JingleContent{bare("x", "CC:DD"), content("0", "AA:BB")}, nil, false},
+		{"one", []xmpp.JingleContent{content("0", "\n  AA:BB\n")}, nil, "AA:BB"},
+		{"same, written differently", []xmpp.JingleContent{content("0", "AA:BB"), content("1", " aa:bb\n")}, nil, "AA:BB"},
+		{"different", []xmpp.JingleContent{content("0", "AA:BB"), content("1", "CC:DD")}, nil, "AA:BB"},
+		{"different, the second the group's first", []xmpp.JingleContent{content("0", "AA:BB"), content("1", "CC:DD")}, bundleGroup([]string{"1", "0"}), "CC:DD"},
+		{"different, no bundle", []xmpp.JingleContent{content("0", "AA:BB"), content("1", "CC:DD")}, &xmpp.JingleGroup{Semantics: "LS", Contents: []xmpp.JingleGroupContent{{Name: "1"}}}, "AA:BB"},
+		{"different, on one with no media", []xmpp.JingleContent{bare("x", "CC:DD"), content("0", "AA:BB")}, nil, "AA:BB"},
 		{"in the group's semantics", []xmpp.JingleContent{content("0", "AA:BB")},
-			&xmpp.JingleGroup{Semantics: "BUNDLE 0\na=fingerprint:sha-256 CC:DD\na=x", Contents: []xmpp.JingleGroupContent{{Name: "0"}}}, false},
-		{"in a codec's name", []xmpp.JingleContent{renamedPT}, nil, false},
-		{"in a content's name", []xmpp.JingleContent{content("0\na=fingerprint:sha-256 CC:DD", "AA:BB")}, nil, false},
+			&xmpp.JingleGroup{Semantics: "BUNDLE 0\na=fingerprint:sha-256 CC:DD\na=x", Contents: []xmpp.JingleGroupContent{{Name: "0"}}}, ""},
+		{"in a codec's name", []xmpp.JingleContent{renamedPT}, nil, ""},
+		{"in a content's name", []xmpp.JingleContent{content("0\na=fingerprint:sha-256 CC:DD", "AA:BB")}, nil, ""},
 	} {
-		if _, err := sdpFromJingle(tc.contents, tc.group, webrtc.SDPTypeOffer, true); (err == nil) != tc.ok {
-			t.Errorf("%s: err = %v, want ok = %v", tc.name, err, tc.ok)
+		desc, err := sdpFromJingle(tc.contents, tc.group, webrtc.SDPTypeOffer, true)
+		if got := connectedFingerprint(desc); got != tc.want || (err == nil) != (tc.want != "") {
+			t.Errorf("%s: fingerprint = %q, err = %v, want %q", tc.name, got, err, tc.want)
 		}
 	}
 }

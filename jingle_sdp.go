@@ -280,9 +280,6 @@ func sdpFromJingle(contents []xmpp.JingleContent, group *xmpp.JingleGroup, typ w
 	if len(described) == 0 {
 		return webrtc.SessionDescription{}, fmt.Errorf("jingle %s has no content with a description and transport", typ)
 	}
-	if err := oneFingerprint(contents); err != nil {
-		return webrtc.SessionDescription{}, fmt.Errorf("jingle %s: %w", typ, err)
-	}
 
 	var mids []string
 	var mediaDescs []*sdp.MediaDescription

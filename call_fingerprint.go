@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"errors"
 	"log/slog"
 	"strings"
+
+	"github.com/pion/sdp/v3"
+	"github.com/pion/webrtc/v4"
 
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/xmpp"
@@ -19,30 +21,34 @@ func normalizeFingerprint(fp string) string {
 	return strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(fp), ":", ""))
 }
 
-// oneFingerprint refuses contents whose DTLS-SRTP fingerprints (XEP-0320)
-// aren't all the same. A call is one DTLS connection, checked against one of
-// them: were another there, the SAS and the pin could be about a key that
-// isn't the one connected to.
-func oneFingerprint(contents []xmpp.JingleContent) error {
-	var first *xmpp.DTLSFingerprint
-	for _, c := range contents {
-		if c.Transport == nil || c.Transport.Fingerprint == nil {
+// connectedFingerprint is the DTLS-SRTP fingerprint the connection to a peer
+// who sent desc is checked against, picked as pion does: the contents may each
+// name their own, of which the BUNDLE group's first counts (RFC 9143 §7), or
+// with no group, the first. The SAS and the pin have to be about this one.
+func connectedFingerprint(desc webrtc.SessionDescription) string {
+	var parsed sdp.SessionDescription
+	if err := parsed.Unmarshal([]byte(desc.SDP)); err != nil {
+		return ""
+	}
+	group, _ := parsed.Attribute(sdp.AttrKeyGroup)
+	tag, bundled := "", false
+	if ids := strings.Split(group, " "); strings.Contains(group, "BUNDLE") && len(ids) > 1 {
+		tag, bundled = ids[1], true
+	}
+	for _, m := range parsed.MediaDescriptions {
+		if mid, _ := m.Attribute("mid"); bundled && mid != tag {
 			continue
 		}
-		fp := c.Transport.Fingerprint
-		if first == nil {
-			first = fp
-			continue
-		}
-		if !strings.EqualFold(fp.Hash, first.Hash) || normalizeFingerprint(fp.Value) != normalizeFingerprint(first.Value) {
-			return errors.New("contents with different DTLS fingerprints")
+		if fp, ok := m.Attribute("fingerprint"); ok {
+			_, value, _ := strings.Cut(fp, " ")
+			return value
 		}
 	}
-	return nil
+	return ""
 }
 
 // firstFingerprint returns the DTLS-SRTP fingerprint (XEP-0320) carried by
-// the first content that has one: every content's, see oneFingerprint.
+// the first content that has one: for ours, which all have the same.
 func firstFingerprint(contents []xmpp.JingleContent) string {
 	for _, c := range contents {
 		if c.Transport != nil && c.Transport.Fingerprint != nil && c.Transport.Fingerprint.Value != "" {

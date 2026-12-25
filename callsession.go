@@ -1524,7 +1524,7 @@ func (c *callSession) acceptSession(ctx context.Context, jingle xmpp.JingleIQ) e
 		}
 	}
 	contents = answerOffered(contents, jingle.Contents)
-	c.checkFingerprints(firstFingerprint(contents), firstFingerprint(jingle.Contents))
+	c.checkFingerprints(firstFingerprint(contents), connectedFingerprint(offer))
 	c.broadcastState(c.currentState(), "")
 
 	c.mu.Lock()
@@ -1596,7 +1596,7 @@ func (c *callSession) applyAnswer(ctx context.Context, jingle xmpp.JingleIQ) err
 	if answered {
 		c.stopRing()
 	}
-	c.checkFingerprints(localFP, firstFingerprint(jingle.Contents))
+	c.checkFingerprints(localFP, connectedFingerprint(answer))
 	c.broadcastState(c.currentState(), "")
 
 	// A video call's video was in the offer (see initiateSession): once the
