@@ -604,8 +604,12 @@ func (c *Client) handleStanza(t xmlstream.TokenReadEncoder, start *xml.StartElem
 // roomInvite is msg as an invitation to a room, mediated by the room or
 // direct (XEP-0249).
 func (c *Client) roomInvite(msg messageBody) (RoomInviteEvent, bool) {
-	if msg.MUCUser != nil && msg.MUCUser.Invite != nil {
-		ev := RoomInviteEvent{Room: msg.From.Bare().String(), Reason: msg.MUCUser.Invite.Reason, Password: msg.MUCUser.Password, Mediated: true}
+	if msg.Type == stanza.GroupChatMessage {
+		return RoomInviteEvent{}, false // an invitation is to someone, not to a room
+	}
+	// The room itself sends a mediated one, not someone in it.
+	if msg.MUCUser != nil && msg.MUCUser.Invite != nil && msg.From.Resourcepart() == "" {
+		ev := RoomInviteEvent{Room: msg.From.Bare().String(), Sender: msg.From.String(), Reason: msg.MUCUser.Invite.Reason, Password: msg.MUCUser.Password, Mediated: true}
 		if from, err := jid.Parse(msg.MUCUser.Invite.From); err == nil {
 			ev.From = from.Bare().String()
 		}
@@ -619,6 +623,7 @@ func (c *Client) roomInvite(msg messageBody) (RoomInviteEvent, bool) {
 		return RoomInviteEvent{
 			Room:     room.Bare().String(),
 			From:     msg.From.Bare().String(),
+			Sender:   msg.From.String(),
 			Reason:   msg.DirectInvite.Reason,
 			Password: msg.DirectInvite.Password,
 		}, true

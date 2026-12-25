@@ -91,29 +91,40 @@ type roomSet struct {
 	mu     sync.Mutex
 	rooms  map[string]*roomState
 	timers map[string]*time.Timer
-	// invited is when each room we're not in last invited us to it.
-	invited map[string]time.Time
+	// invited is when each invitation to a room we're not in was last shown.
+	invited map[roomInvite]time.Time
 }
 
 // roomInviteRepeat is how long a second invitation to a room goes
 // unshown: a mediated and a direct one often both arrive (XEP-0249 §5).
 const roomInviteRepeat = 10 * time.Minute
 
-// newInvite reports whether an invitation to room arriving at now is worth
-// showing: not to a room we're in, nor one shown not long ago.
-func (s *accountSession) newInvite(room string, now time.Time) bool {
+// roomInviteLimit is how many invitations not from a contact are shown per
+// roomInviteRepeat: who sends them chooses the rooms and names in them.
+const roomInviteLimit = 5
+
+// roomInvite tells one invitation from another.
+type roomInvite struct{ room, from string }
+
+// newInvite reports whether the invitation ev arriving at now is worth
+// showing: not to a room we're in, nor one shown not long ago, nor one of
+// too many from strangers.
+func (s *accountSession) newInvite(ev xmpp.RoomInviteEvent, now time.Time) bool {
+	known := s.inRoster(bareJID(ev.Sender))
 	s.rooms.mu.Lock()
 	defer s.rooms.mu.Unlock()
-	if _, ok := s.rooms.rooms[room]; ok {
+	if _, ok := s.rooms.rooms[ev.Room]; ok {
 		return false
 	}
-	if last, ok := s.rooms.invited[room]; ok && now.Sub(last) < roomInviteRepeat {
+	maps.DeleteFunc(s.rooms.invited, func(_ roomInvite, at time.Time) bool { return now.Sub(at) >= roomInviteRepeat })
+	key := roomInvite{ev.Room, ev.From}
+	if _, ok := s.rooms.invited[key]; ok || !known && len(s.rooms.invited) >= roomInviteLimit {
 		return false
 	}
 	if s.rooms.invited == nil {
-		s.rooms.invited = map[string]time.Time{}
+		s.rooms.invited = map[roomInvite]time.Time{}
 	}
-	s.rooms.invited[room] = now
+	s.rooms.invited[key] = now
 	return true
 }
 

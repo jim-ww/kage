@@ -130,7 +130,10 @@ func TestRoomInvites(t *testing.T) {
 		</message>`,
 	} {
 		_, events := serveMessage(t, payload)
-		want := RoomInviteEvent{Room: "room@muc.example.test", From: "bob@example.test", Reason: "join us", Password: "pw", Mediated: name == "mediated"}
+		want := RoomInviteEvent{Room: "room@muc.example.test", From: "bob@example.test", Sender: "bob@example.test/pc", Reason: "join us", Password: "pw"}
+		if name == "mediated" {
+			want.Sender, want.Mediated = "room@muc.example.test", true
+		}
 		if len(events) != 1 || events[0] != want {
 			t.Errorf("%s: events = %+v, want %+v", name, events, want)
 		}

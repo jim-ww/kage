@@ -1477,7 +1477,11 @@ func dispatchEvent(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 	case xmpp.RoomSubjectEvent:
 		s.handleRoomSubject(ctx, srv, accountIdx, ev)
 	case xmpp.RoomInviteEvent:
-		if s.newInvite(ev.Room, time.Now()) {
+		if s.isRoom(bareJID(ev.Sender)) && !ev.Mediated {
+			// From someone in a room, not from the room.
+			ev.From = ev.Sender
+		}
+		if s.newInvite(ev, time.Now()) {
 			broadcast(srv, ui.RoomInviteMsg{AccountIdx: accountIdx, Room: ev.Room, From: ev.From, Reason: ev.Reason, Password: ev.Password, Mediated: ev.Mediated})
 		}
 	case xmpp.VoiceRequestEvent:

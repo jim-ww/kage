@@ -177,6 +177,9 @@ func (s *accountSession) blockedLocally(ev xmpp.Event) bool {
 	case xmpp.JingleEvent:
 		from = ev.From
 	case xmpp.RoomInviteEvent:
+		if localBlocks.has(s.account.JID, bareJID(ev.Sender)) {
+			return true
+		}
 		from = ev.From
 	case xmpp.RoomInviteDeclinedEvent:
 		from = ev.From

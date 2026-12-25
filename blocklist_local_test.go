@@ -24,6 +24,7 @@ func TestBlockedLocallyDropsContactEvents(t *testing.T) {
 		{"subscription request", xmpp.SubscriptionRequestEvent{From: "spam@example.test"}, true},
 		{"call", xmpp.JingleMessageEvent{From: "spam@example.test/phone"}, true},
 		{"room invite", xmpp.RoomInviteEvent{From: "spam@example.test"}, true},
+		{"room invite in another's name", xmpp.RoomInviteEvent{From: "friend@example.test", Sender: "spam@example.test", Mediated: true}, true},
 		{"our carbon to them", xmpp.MessageEvent{From: "me@example.test/laptop", To: "spam@example.test", Outgoing: true}, false},
 		{"room message", xmpp.MessageEvent{From: "spam@example.test/nick", Groupchat: true}, false},
 		{"someone else", xmpp.MessageEvent{From: "friend@example.test/phone", Body: "hi"}, false},

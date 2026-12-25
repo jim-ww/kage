@@ -827,25 +827,35 @@ func TestNickChangeLocked(t *testing.T) {
 	}
 }
 
-// TestNewInvite checks an invitation is shown once per room, and not for
-// a room we're in (XEP-0249 §5).
+// TestNewInvite checks an invitation is shown once, not for a room we're
+// in (XEP-0249 §5), and only so many from strangers.
 func TestNewInvite(t *testing.T) {
 	s := &accountSession{}
+	s.mutateRoster(func(entries map[string]rosterEntry) { entries["friend@example.com"] = rosterEntry{} })
 	s.rooms.rooms = map[string]*roomState{"in@muc.example.com": {}}
 	now := time.Now()
-	for _, tc := range []struct {
-		room string
-		at   time.Time
-		want bool
-	}{
-		{"in@muc.example.com", now, false},
-		{"new@muc.example.com", now, true},
-		{"new@muc.example.com", now.Add(time.Second), false},
-		{"new@muc.example.com", now.Add(roomInviteRepeat + time.Second), true},
-	} {
-		if got := s.newInvite(tc.room, tc.at); got != tc.want {
-			t.Errorf("newInvite(%s, +%v) = %v, want %v", tc.room, tc.at.Sub(now), got, tc.want)
+	invite := func(room, from string) xmpp.RoomInviteEvent {
+		return xmpp.RoomInviteEvent{Room: room, From: from, Sender: from + "/phone"}
+	}
+	check := func(ev xmpp.RoomInviteEvent, at time.Time, want bool) {
+		t.Helper()
+		if got := s.newInvite(ev, at); got != want {
+			t.Errorf("newInvite(%s from %s, +%v) = %v, want %v", ev.Room, ev.From, at.Sub(now), got, want)
 		}
+	}
+	check(invite("in@muc.example.com", "a@example.com"), now, false)
+	check(invite("new@muc.example.com", "a@example.com"), now, true)
+	check(invite("new@muc.example.com", "a@example.com"), now.Add(time.Second), false)
+	check(invite("new@muc.example.com", "b@example.com"), now.Add(time.Second), true)
+	for i := range roomInviteLimit - 2 {
+		check(invite(fmt.Sprintf("spam%d@muc.example.com", i), "a@example.com"), now.Add(time.Second), true)
+	}
+	check(invite("onemore@muc.example.com", "a@example.com"), now.Add(time.Second), false)
+	check(invite("onemore@muc.example.com", "friend@example.com"), now.Add(time.Second), true)
+	later := now.Add(roomInviteRepeat + time.Second)
+	check(invite("new@muc.example.com", "a@example.com"), later, true)
+	if len(s.rooms.invited) != 1 {
+		t.Errorf("%d invitations remembered, want the last", len(s.rooms.invited))
 	}
 }
 

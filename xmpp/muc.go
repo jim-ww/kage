@@ -142,8 +142,11 @@ func (PresenceErrorEvent) isEvent() {}
 // RoomInviteEvent is an invitation to a room, mediated by it (XEP-0045
 // §7.8.2) or direct (XEP-0249).
 type RoomInviteEvent struct {
-	Room     string
-	From     string // the bare JID of who invited us
+	Room string
+	From string // the bare JID of who invited us
+	// Sender is the full JID the invitation came from: the room's for a
+	// mediated one, whose From is only what the room says.
+	Sender   string
 	Reason   string
 	Password string
 	// Mediated is an invitation sent through the room, which can be

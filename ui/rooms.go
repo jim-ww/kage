@@ -739,6 +739,9 @@ func (m Model) handleRoomMsg(msg Msg) (Model, Cmd, bool) {
 		if msg.AccountIdx != m.currentAccount {
 			detail = msg.From + " invites " + m.accounts[msg.AccountIdx].Name + " to " + msg.Room
 		}
+		if msg.Mediated && msg.From != "" {
+			detail += ", the room says"
+		}
 		if msg.Reason != "" {
 			detail += ": " + msg.Reason
 		}
