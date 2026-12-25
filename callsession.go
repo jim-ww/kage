@@ -240,6 +240,9 @@ type callSession struct {
 	fingerprintSAS     string
 	fingerprintChanged bool
 
+	// videoOffered is set if our session-initiate offered video.
+	videoOffered bool
+
 	// autoStartVideo makes onConnectionState start our video once the call
 	// connects - a call started as a video call.
 	autoStartVideo          bool
@@ -1430,7 +1433,7 @@ func (c *callSession) initiateSession(ctx context.Context) error {
 			return fmt.Errorf("adding video track: %w", err)
 		}
 		c.mu.Lock()
-		c.videoUseCamera = autoCamera
+		c.videoUseCamera, c.videoOffered = autoCamera, true
 		// Consumed, or onConnectionState would add a second video m-line.
 		c.autoStartVideo = false
 		c.mu.Unlock()
@@ -1558,11 +1561,16 @@ func (c *callSession) applyAnswer(ctx context.Context, jingle xmpp.JingleIQ) err
 	if err != nil {
 		return err
 	}
+	_, video := firstContentOfKind(jingle.Contents, "video")
 	c.mu.Lock()
-	pc := c.pc
+	pc, videoOffered := c.pc, c.videoOffered
 	c.mu.Unlock()
 	if pc == nil {
 		return fmt.Errorf("session-accept before any offer was sent")
+	}
+	if video && !videoOffered {
+		// Taken, it would start our screen capture unasked.
+		return fmt.Errorf("session-accept has video, which wasn't offered")
 	}
 	if err := pc.SetRemoteDescription(answer); err != nil {
 		return err
@@ -1587,7 +1595,7 @@ func (c *callSession) applyAnswer(ctx context.Context, jingle xmpp.JingleIQ) err
 
 	// A video call's video was in the offer (see initiateSession): once the
 	// answer accepts it, capture starts, as applyContentAccept does.
-	if _, ok := firstContentOfKind(jingle.Contents, "video"); ok {
+	if video {
 		c.mu.Lock()
 		c.videoNegotiated = true
 		c.mu.Unlock()

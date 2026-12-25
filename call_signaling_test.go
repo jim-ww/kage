@@ -643,3 +643,38 @@ func TestCaptureDoesntOutliveShare(t *testing.T) {
 		})
 	}
 }
+
+// TestAnswerWithUnofferedVideo: an audio call answered with video is
+// refused, and starts no capture.
+func TestAnswerWithUnofferedVideo(t *testing.T) {
+	pc, err := call.NewPeerConnection(nil)
+	if err != nil {
+		t.Skip("no peer connection here:", err)
+	}
+	defer pc.Close()
+	old := newVideoSource
+	t.Cleanup(func() { newVideoSource = old })
+	newVideoSource = func(bool, call.VideoQuality, call.VideoCodec) (call.VideoSource, error) {
+		t.Error("capture started")
+		return nil, errors.New("no")
+	}
+	offer, err := pc.CreateOffer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	contents, err := jingleContentsFromSDP(offer, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	video := contents[0]
+	video.Name = "video"
+	video.Description = &xmpp.RTPDescription{Media: "video", PayloadTypes: []xmpp.RTPPayloadType{{ID: 96, Name: "VP8", ClockRate: 90000}}}
+	_, c := newSetupTimeoutCall(t, callNegotiating)
+	c.incoming, c.pc = false, pc
+	if err := c.applyAnswer(context.Background(), xmpp.JingleIQ{Contents: append(contents, video)}); err == nil {
+		t.Error("answer taken")
+	}
+	if c.videoNegotiated {
+		t.Error("video negotiated")
+	}
+}
