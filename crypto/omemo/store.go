@@ -363,7 +363,7 @@ func (s *Store) Trust(ctx context.Context, identityKey []byte) (omemolib.TrustSt
 }
 
 // HasVerified reports whether any of peerJID's devices, in either protocol,
-// has a key the user verified.
+// has a key the user verified, or had one until another replaced it.
 func (s *Store) HasVerified(ctx context.Context, peerJID string) (bool, error) {
 	return s.db.HasVerifiedOmemoIdentity(ctx, storage.HasVerifiedOmemoIdentityParams{
 		AccountJid: s.accountJID,
@@ -454,8 +454,20 @@ func (s *Store) RemoteIdentityKey(ctx context.Context, dev omemolib.Device) ([]b
 	return key, true, nil
 }
 
-// PutRemoteIdentityKey stores the identity key for dev.
+// PutRemoteIdentityKey stores the identity key for dev. Replacing one the
+// user verified leaves dev's owner a peer with a verified device (see
+// HasVerified): whoever replaced it - the server can - would otherwise get
+// the new key trusted as a contact's nobody ever verified.
 func (s *Store) PutRemoteIdentityKey(ctx context.Context, dev omemolib.Device, key []byte) error {
+	if err := s.db.NoteOmemoVerifiedReplaced(ctx, storage.NoteOmemoVerifiedReplacedParams{
+		AccountJid:  s.accountJID,
+		Protocol:    s.protocol,
+		PeerJid:     dev.JID,
+		DeviceID:    int64(dev.ID),
+		IdentityKey: key,
+	}); err != nil {
+		return err
+	}
 	return s.db.PutOmemoRemoteIdentity(ctx, storage.PutOmemoRemoteIdentityParams{
 		AccountJid:  s.accountJID,
 		Protocol:    s.protocol,

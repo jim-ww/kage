@@ -52,6 +52,24 @@ func TestOmemoTrustResolver(t *testing.T) {
 	check(config.TrustBlind, true)
 	check(config.TrustBTBV, false)
 	check(config.TrustManual, false)
+
+	// Another key under the verified device's ID doesn't undo that.
+	if err := store.PutRemoteIdentityKey(ctx, omemolib.Device{JID: "bob@example.com", ID: 1}, []byte("swapped key")); err != nil {
+		t.Fatal(err)
+	}
+	check(config.TrustBlind, true)
+	check(config.TrustBTBV, false)
+	check(config.TrustManual, false)
+
+	// Replacing a key nobody verified changes nothing for its peer.
+	carol := omemolib.Device{JID: "carol@example.com", ID: 1}
+	for _, key := range []string{"carol's key", "carol's new key"} {
+		if err := store.PutRemoteIdentityKey(ctx, carol, []byte(key)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	newDevice = omemolib.Device{JID: "carol@example.com", ID: 2}
+	check(config.TrustBTBV, true)
 }
 
 // TestSetDeviceTrust checks the trust lands on the key the user was shown,

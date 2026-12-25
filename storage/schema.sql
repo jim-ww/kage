@@ -433,6 +433,16 @@ CREATE TABLE IF NOT EXISTS omemoRemoteIdentity (
 	PRIMARY KEY (accountJID, protocol, peerJID, deviceID)
 );
 
+-- Peers one of whose devices came to have another identity key than the one
+-- the user verified: their devices still wait for approval ("btbv"), though
+-- none has a verified key any more.
+CREATE TABLE IF NOT EXISTS omemoVerifiedReplaced (
+	accountJID TEXT NOT NULL,
+	peerJID    TEXT NOT NULL,
+
+	PRIMARY KEY (accountJID, peerJID)
+);
+
 -- Cached per-peer OMEMO protocol version negotiation result (auto-detection
 -- fallback for legacy stored chat modes): which protocol ("v1" | "v2") to
 -- use for a given (account, peer), and when it was last (re-)probed via disco#info/PEP

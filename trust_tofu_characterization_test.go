@@ -13,23 +13,13 @@ import (
 	omemolib "github.com/jim-ww/omemo-go"
 )
 
-// TestTrustIsSilentlyAcceptedOnIdentityKeyChange is a characterization test,
-// not a bug-fix regression test: kage's OMEMO trust policy is TOFU with
-// every device auto-trusted forever (crypto_helpers.go's
-// omemolib.WithTrustResolver always returns nil - see setupOmemoProtocol),
-// and there is no UI path that ever calls TrustUntrusted (ui/omemo_devices.go
-// has no trust-state mutation at all). This pins down exactly what that
-// means in practice: if the identity key behind an already-trusted device ID
-// changes - e.g. the account was compromised and an attacker republishes a
-// forged bundle under the same device ID kage already trusts - kage
-// re-establishes a session with the new key and keeps encrypting to it with
-// zero warning, log line, or user-visible signal.
-//
-// This exists so that if trust verification (fingerprint comparison, a
-// "device changed" warning, etc.) is ever added, there's a test that must
-// be deliberately changed rather than one that silently starts failing -
-// today's answer is "yes, silently accepted", and that needs to stay a
-// conscious decision.
+// TestTrustIsSilentlyAcceptedOnIdentityKeyChange pins down what the default
+// trust policy ("btbv") means for a contact none of whose devices the user
+// verified: when the identity key behind a device ID changes - say someone
+// with the account's password republishes a bundle under it - kage builds a
+// session with the new key and encrypts to it without a word. Once a device
+// is verified, a changed key waits for approval instead: see
+// TestOmemoTrustResolver.
 func TestTrustIsSilentlyAcceptedOnIdentityKeyChange(t *testing.T) {
 	aliceAcc := newAccount(t)
 	bobAcc := newAccount(t)
