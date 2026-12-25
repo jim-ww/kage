@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/jim-ww/kage/ipc"
+	"github.com/jim-ww/kage/textsafe"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/version"
 )
@@ -56,11 +57,18 @@ func (d *daemonServer) serve(client ipc.ClientID, c any) (any, error) {
 	return h(d, client, c)
 }
 
-// do makes request c over the TUI's connection to the daemon.
+// do makes request c over the TUI's connection to the daemon. Its reply's
+// text, and its error's, is cleaned of control characters (see textsafe):
+// much of it is other people's.
 func do[R any](conn *ipc.Conn, c request[R]) (R, error) {
 	reply, err := conn.Call(c)
 	r, _ := reply.(R)
-	return r, err
+	if err != nil {
+		if msg := err.Error(); textsafe.Clean(msg) != msg {
+			err = errors.New(textsafe.Clean(msg))
+		}
+	}
+	return textsafe.Strings(r), err
 }
 
 // events are the messages the daemon broadcasts to every attached TUI.

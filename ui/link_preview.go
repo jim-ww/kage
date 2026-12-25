@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/publichttp"
+	"github.com/jim-ww/kage/textsafe"
 	"github.com/jim-ww/kage/ui/ansi"
 	"golang.org/x/net/html"
 )
@@ -176,7 +177,8 @@ func fetchLinkPreview(link string) (linkPagePreview, error) {
 		return linkPagePreview{}, fmt.Errorf("no preview for %s", mediaType)
 	}
 	meta := parsePageMeta(data)
-	p := linkPagePreview{site: meta.site, title: meta.title, description: meta.description}
+	// A page's text may hold control characters, as entities too ("&#27;").
+	p := linkPagePreview{site: textsafe.Clean(meta.site), title: textsafe.Clean(meta.title), description: textsafe.Clean(meta.description)}
 	if p.site == "" {
 		p.site = strings.TrimPrefix(base.Hostname(), "www.")
 	}

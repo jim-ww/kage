@@ -164,4 +164,20 @@ func TestDaemonIPCRoundTrip(t *testing.T) {
 	if failed.Err == nil || failed.Err.Error() != "no route" {
 		t.Errorf("AccountConnectErrorMsg.Err = %v, want no route", failed.Err)
 	}
+
+	// Their text arrives without the control characters other people's
+	// may hold, errors' too.
+	broadcast(srv, ui.IncomingMessageMsg{AccountIdx: 1, From: "you@example.com", Message: ui.Message{
+		Author: "you\x1b[1m", Content: "hi \x1b]8;;https://evil.example\x07click\x1b]8;;\x07\nbye",
+	}})
+	broadcast(srv, ui.AccountConnectErrorMsg{Index: 1, Err: wireError("bad \x1b[2J")})
+	var incoming ui.IncomingMessageMsg
+	awaitEvent(t, events, &incoming, 2*time.Second)
+	if m := incoming.Message; m.Author != "you[1m" || m.Content != "hi ]8;;https://evil.exampleclick]8;;\nbye" {
+		t.Errorf("IncomingMessageMsg = %q / %q", m.Author, m.Content)
+	}
+	awaitEvent(t, events, &failed, 2*time.Second)
+	if failed.Err == nil || failed.Err.Error() != "bad [2J" {
+		t.Errorf("AccountConnectErrorMsg.Err = %q", failed.Err)
+	}
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/jim-ww/kage/config"
 	kageomemo "github.com/jim-ww/kage/crypto/omemo"
 	"github.com/jim-ww/kage/storage"
+	"github.com/jim-ww/kage/textsafe"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 	omemolib "github.com/jim-ww/omemo-go"
@@ -638,10 +639,12 @@ func omemoPayload(protocol omemolib.Protocol, content xmpp.EnvelopeContent, from
 // omemoContent is what a decrypted OMEMO payload carries, an empty body
 // for none: OMEMO 2's is an SCE envelope, which has to agree with check
 // (XEP-0384 §5.5.1), legacy OMEMO's the body itself, which leaves the
-// reply and correction it is to the stanza.
+// reply and correction it is to the stanza. That body never went through
+// an XML parser, so it's held to what a <body> can hold: XML's characters
+// (no ESC and other controls, nor invalid UTF-8).
 func omemoContent(protocol omemolib.Protocol, payload []byte, check xmpp.EnvelopeCheck) (xmpp.EnvelopeContent, error) {
 	if protocol == omemolib.ProtocolV1 {
-		return xmpp.EnvelopeContent{Body: string(payload)}, nil
+		return xmpp.EnvelopeContent{Body: textsafe.XMLChars(string(payload))}, nil
 	}
 	return xmpp.OpenEnvelope(payload, check)
 }

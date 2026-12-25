@@ -16,6 +16,7 @@ import (
 	"github.com/jim-ww/kage/ui/runtime"
 
 	"github.com/dustin/go-humanize"
+	"github.com/jim-ww/kage/textsafe"
 	"github.com/jim-ww/kage/ui/ansi"
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
@@ -97,9 +98,11 @@ type entry struct {
 
 func newEntry(dir string, d os.DirEntry) entry {
 	e := statEntry(dir, d)
-	e.nameDisplay = e.name
+	// A file name can hold control characters (one saved from a message,
+	// say); only its shown form drops them.
+	e.nameDisplay = textsafe.Clean(e.name)
 	if e.isSymlink {
-		e.nameDisplay += " → " + e.symlinkPath
+		e.nameDisplay += " → " + textsafe.Clean(e.symlinkPath)
 	}
 	e.nameWidth = sty.Width(e.nameDisplay)
 	return e

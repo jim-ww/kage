@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/crypto/aesgcm"
+	"github.com/jim-ww/kage/textsafe"
 )
 
 var urlPattern = regexp.MustCompile(`https?://\S+|aesgcm://\S+|(?i:xmpp):\S+`)
@@ -100,6 +101,8 @@ func AttachmentDisplayName(target string) string {
 
 // attachmentDisplayName returns a human-readable, percent-decoded filename
 // for an attachment URL, e.g. "aesgcm://host/photo%20booth.jpg" -> "photo booth.jpg".
+// What decodes to control characters ("%1B") is dropped: the URL is
+// someone else's.
 func attachmentDisplayName(target string) string {
 	downloadURL := attachmentDownloadURL(target)
 	if downloadURL == "" {
@@ -109,7 +112,7 @@ func attachmentDisplayName(target string) string {
 	if decoded, err := url.PathUnescape(base); err == nil {
 		base = decoded
 	}
-	return base
+	return textsafe.Clean(base)
 }
 
 // emojiFileIcons maps file extensions to emoji icons. Only used when the

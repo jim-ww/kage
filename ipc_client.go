@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/ipc"
+	"github.com/jim-ww/kage/textsafe"
 	"github.com/jim-ww/kage/ui"
 )
 
@@ -517,9 +518,11 @@ func (c *ipcClient) ListAudioDevices() ui.Msg {
 
 // handleEvent is passed to ipc.Dial as the onEvent callback: it runs on the
 // Conn's own read loop, so it must never block - it only enqueues onto
-// events, which dispatchLoop drains on its own goroutine.
+// events, which dispatchLoop drains on its own goroutine. Its text is
+// cleaned of control characters first (see textsafe): much of it is other
+// people's.
 func (c *ipcClient) handleEvent(ev any) {
-	c.events.push(ev)
+	c.events.push(textsafe.Strings(ev))
 }
 
 // dispatch forwards one event to the program. Runs only on dispatchLoop's

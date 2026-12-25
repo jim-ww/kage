@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/jim-ww/kage/textsafe"
 )
 
 // xmppURI is an xmpp: link (RFC 5122, XEP-0147) cut into its address,
@@ -41,7 +43,10 @@ func parseAddress(s string) xmppURI {
 		query = query[:frag]
 	}
 	u := xmppURI{addr: path, params: map[string]string{}}
-	if a, err := url.PathUnescape(path); err == nil {
+	// An address can't hold control characters (RFC 7622): one that
+	// decodes to any stays encoded, so it's refused as an address rather
+	// than turned into another.
+	if a, err := url.PathUnescape(path); err == nil && textsafe.Clean(a) == a {
 		u.addr = a
 	}
 	parts := strings.Split(query, ";")
@@ -52,7 +57,7 @@ func parseAddress(s string) xmppURI {
 		if uv, err := url.PathUnescape(v); err == nil {
 			v = uv
 		}
-		u.params[k] = v
+		u.params[k] = textsafe.Clean(v)
 	}
 	return u
 }

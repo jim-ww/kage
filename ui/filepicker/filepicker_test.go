@@ -94,3 +94,22 @@ func TestPainterMatchesRender(t *testing.T) {
 		t.Error("color/bold style fell back to Render")
 	}
 }
+
+// TestEntryNameShownWithoutControls: a file name holding control
+// characters (one saved from a message, say) is shown without them, and
+// still opened by its real name.
+func TestEntryNameShownWithoutControls(t *testing.T) {
+	dir := t.TempDir()
+	name := "a\x1b[31mred.txt"
+	if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil || len(ents) != 1 {
+		t.Fatalf("ReadDir = %v, %v", ents, err)
+	}
+	e := newEntry(dir, ents[0])
+	if e.nameDisplay != "a[31mred.txt" || e.name != name {
+		t.Fatalf("entry name %q shown as %q", e.name, e.nameDisplay)
+	}
+}
