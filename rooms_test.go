@@ -925,3 +925,21 @@ func TestRoomModeration(t *testing.T) {
 		})
 	}
 }
+
+// TestRoomCallMessagesIgnored: an occupant's call message rings nobody, nor
+// is it logged as a call missed from the room.
+func TestRoomCallMessagesIgnored(t *testing.T) {
+	ctx := context.Background()
+	srv, _ := attachedClient(t)
+	s := roomSession(t)
+	s.handleJingleMessage(ctx, srv, 0, xmpp.JingleMessageEvent{
+		From: testRoom + "/bob", SID: "s1", Action: xmpp.JMIPropose, Media: "audio",
+		Delayed: true, SentAt: time.Now().Add(-ringTimeout - time.Minute),
+	})
+	if s.currentCall() != nil {
+		t.Error("ringing for a room")
+	}
+	if hist := roomHistory(t, s); len(hist) != 0 {
+		t.Errorf("logged in the room: %+v", hist)
+	}
+}

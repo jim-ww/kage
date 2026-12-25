@@ -751,6 +751,10 @@ func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, star
 
 // jmiEvent maps the one set JMI element on msg (if any) to an event.
 func (m messageBody) jmiEvent() (JingleMessageEvent, bool) {
+	if m.Type == stanza.GroupChatMessage {
+		// Calls are between two: one said to a room would ring everyone in it.
+		return JingleMessageEvent{}, false
+	}
 	ev := JingleMessageEvent{From: m.From.String()}
 	switch {
 	case m.JMIPropose != nil:

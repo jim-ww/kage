@@ -753,6 +753,12 @@ func (s *accountSession) sendDTMF(digits string) error {
 // handleJingleMessage drives the XEP-0353 half of the flow: the ring-before-
 // session exchange that happens over <message/> rather than IQs.
 func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.JingleMessageEvent) {
+	if s.isRoom(bareJID(ev.From)) {
+		// Someone in a room: there are no calls with those, and peers are told
+		// apart by bare JID, which is the room's for all of them.
+		slog.Debug("ignoring a call message from a room", "jid", s.account.JID, "from", ev.From, "action", ev.Action)
+		return
+	}
 	if ev.Action == xmpp.JMIPropose {
 		s.handlePropose(ctx, srv, accountIdx, ev)
 		return
