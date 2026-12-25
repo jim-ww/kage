@@ -1,12 +1,12 @@
 grid 80 24
-| ● alice@exam… ▴ ⚙ │  ◧                  Bob <bob@example.test>                 |
+| ● alice@exampl… ▴ │  ◧                  Bob <bob@example.test>                 |
 |│● alice@example.t…│    Bob func main() {                                       |
 |│  online          │            fmt.Println("hi")                               |
 | ◐ work · alice@wo…│        }                                                   |
 |   away            │        18:03                                               |
 |                   │        ─── Sat 14 Mar ───                                  |
 | + Add account     │  alice ↑ Bob │ look at this bold and italic and strike…    |
-|                   │        nice, replying                                      |
+| ⚙ Settings      ^A│        nice, replying                                      |
 |                   │        08:00  ✎ ✓                                          |
 |                   │    Bob │ quoted line                                       |
 |                   │        answer below https://example.org/page               |
@@ -60,14 +60,14 @@ styles
 20 fg=p12 underline=single
 21 fg=p7 attrs=faint,italic
 runs
-0 0+1:1 1+1:2 2+1:1 3+11:3 14+5:1 19+1:4 20+1:5 21+3:6 24+1:5 41+22:7
+0 0+1:1 1+1:2 2+1:1 3+13:3 16+3:1 19+1:4 20+1:5 21+3:6 24+1:5 41+22:7
 1 0+1:4 1+1:8 3+16:9 19+1:4 24+3:10 28+4:11 32+1:12 33+4:13 37+4:12
 2 0+1:4 3+6:14 19+1:4 28+4:12 32+3:13 35+1:12 36+7:13 43+1:12 44+4:15 48+1:12
 3 1+1:16 19+1:4 28+1:12
 4 3+4:14 19+1:4 28+5:17
 5 19+1:4 28+18:17
 6 1+13:14 19+1:4 22+5:18 30+3:10 34+1:17 36+40:17
-7 19+1:4
+7 1+10:14 17+2:7 19+1:4
 8 19+1:4 28+5:17 35+1:17 37+1:17
 9 19+1:4 24+3:10 28+1:19
 10 19+1:4 41+24:20

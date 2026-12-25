@@ -1,12 +1,12 @@
 grid 120 40
-| ● alice@example.test    ▴ ⚙ │  ◧                                 Bob <bob@example.test>                                |
+| ● alice@example.test      ▴ │  ◧                                 Bob <bob@example.test>                                |
 |│● alice@example.test        │                                                                                          |
 |│  online                    │                                                                                          |
 | ◐ work · alice@work.example │                                                                                          |
 |   away                      │                                                                                          |
 |                             │                                                                                          |
 | + Add account               │                                                                                          |
-|                             │                                                                                          |
+| ⚙ Settings                ^A│                                                                                          |
 |                             │                                                                                          |
 |                             │                                                                                          |
 |                             │                                                                                          |
@@ -64,7 +64,7 @@ runs
 4 3+4:10 29+1:4
 5 29+1:4
 6 1+13:10 29+1:4
-7 29+1:4
+7 1+10:10 27+2:7 29+1:4
 8 29+1:4
 9 29+1:4
 10 29+1:4

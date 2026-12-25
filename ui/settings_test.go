@@ -237,30 +237,31 @@ func TestAccountSwitcher(t *testing.T) {
 	}
 }
 
-// Hovering the account bar or its gear must not move the gear: a control
-// that slides away as you reach for it is unusable.
-func TestAccountBarHoverDoesNotMoveTheGear(t *testing.T) {
+// The settings button sits at the foot of the sidebar with its key, named
+// as wide as the sidebar allows; the switcher ends with it too.
+func TestSettingsButtonShowsItsKey(t *testing.T) {
 	m := settingsModel(t)
-	gearColumn := func(hoverZone string) int {
-		t.Helper()
-		m.hover.id = hoverZone
-		first := strings.Split(plainText(m.View()), "\n")[0]
-		at := strings.Index(first, "[s]") // icons are off
-		if at < 0 {
-			t.Fatalf("no settings button on the account bar: %q", first)
-		}
-		return textWidth(first[:at])
+	m.icons = true
+	m.selectedView = viewChats
+	foot := func() string {
+		lines := strings.Split(plainText(m.View()), "\n")
+		return lines[len(lines)-3] // above the footer and its margin
 	}
-	plain := gearColumn("")
-	for _, zone := range []string{zoneAccountBarName, zoneSettingsButton} {
-		if got := gearColumn(zone); got != plain {
-			t.Errorf("hovering %s puts the gear at column %d, unhovered at %d", zone, got, plain)
-		}
+	if got := foot(); !strings.Contains(got, "New chat") || !strings.Contains(got, "⚙") || !strings.Contains(got, "^A") {
+		t.Errorf("default width: foot %q, want New chat and the gear with ^A", got)
 	}
-	m.hover.id = ""
-	m.selectedView = viewAccounts
-	if got := gearColumn(""); got != plain {
-		t.Errorf("with the switcher open the gear is at column %d, want %d", got, plain)
+	m.sidebarWidthOverride = 40
+	m.updateSizes()
+	if got := foot(); !strings.Contains(got, "⚙ Settings ^A") {
+		t.Errorf("wide: foot %q, want the gear named", got)
+	}
+	m.setSelectedView(viewAccounts)
+	if list := plainText(m.renderAccountsList(40)); !strings.Contains(list, "Settings") || !strings.Contains(list, "^A") {
+		t.Errorf("switcher lacks the settings row:\n%s", list)
+	}
+	next, _ := clickZone(t, m, zoneSwitcherSettingsRow)
+	if settingsOf(next) == nil || next.selectedView != viewChats {
+		t.Errorf("the switcher's settings row opened %q in view %v", modalTitle(next), next.selectedView)
 	}
 }
 
@@ -290,6 +291,10 @@ func TestAccountSwitcherIsADropdown(t *testing.T) {
 	if m.accountCursor != len(m.accounts) {
 		t.Errorf("cursor %d past the last account, want the add row", m.accountCursor)
 	}
+	m = press(t, m, evKey("down"))
+	if m = press(t, m, evKey("enter")); settingsOf(m) == nil {
+		t.Errorf("enter on the last row opened %q, want the settings", modalTitle(m))
+	}
 }
 
 // The account bar is one row, and a second says what's wrong while the
@@ -301,7 +306,7 @@ func TestAccountBarTroubleRow(t *testing.T) {
 	}
 	m.accounts[0].ConnectError = "connection refused"
 	m = updated(t, m, noticeClearMsg{})
-	if m.accountBarHeight() != 2 || m.chats.Height() != m.height-2-newChatRowHeight {
+	if m.accountBarHeight() != 2 || m.chats.Height() != m.height-2-actionRowHeight {
 		t.Fatalf("offline: bar %d, list %d of %d", m.accountBarHeight(), m.chats.Height(), m.height)
 	}
 	if lines := strings.Split(plainText(m.View()), "\n"); !strings.Contains(lines[1], "offline: connection") {

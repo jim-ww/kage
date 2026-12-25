@@ -1,12 +1,12 @@
 grid 30 10
-| ● alice@example.test    ▴ ⚙ │|
+| ● alice@example.test      ▴ │|
 |│● alice@example.test        │|
 |│  online                    │|
 | ◐ work · alice@work.example │|
 |   away                      │|
 |                             │|
 | + Add account               │|
-|                             │|
+| ⚙ Settings                ^A│|
 |                              |
 | k up    ^A settings  ^H help |
 wide
@@ -29,5 +29,5 @@ runs
 4 3+4:7 29+1:4
 5 29+1:4
 6 1+13:7 29+1:4
-7 29+1:4
+7 1+10:7 27+2:9 29+1:4
 9 1+1:9 3+2:10 9+2:9 12+8:10 22+2:9 25+4:10

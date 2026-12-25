@@ -34,7 +34,7 @@ The screen has the list of chats on the left and the open chat on the right, wit
 
 In a chat, `↑` with nothing typed selects the last message; keep moving to pick another, and act on it with a letter: reply, edit, react, copy, open what it links to.
 
-Settings are behind the gear next to your account's name ([`ctrl+a`](https://jim-ww.github.io/kage/keys.html.md#account_menu)), in two tabs: one named after the account (status, avatar, profile, contacts, its devices, password, removing it), and *App*, for what's kage's (adding accounts, the storage password, audio devices). Each row shows what's set now; one ending in › opens what changes it, others take effect at once or ask first.
+Settings are behind *⚙ Settings* at the foot of the chat list, beside *+ New chat*, or [`ctrl+a`](https://jim-ww.github.io/kage/keys.html.md#account_menu) from anywhere; the account switcher ends with them too. They're in two tabs: *Account*, for the account in use (status, avatar, profile, contacts, its devices, password, removing it), and *App*, for what's kage's (adding accounts, the storage password, audio devices). Each row shows what's set now; one ending in › opens what changes it, others take effect at once or ask first.
 
 Clicking a chat's name at the top of the chat opens its page: who they are, their profile, and the chat's settings (name, notifications, pin, encryption and their devices, blocking).
 

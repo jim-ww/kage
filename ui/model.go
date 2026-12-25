@@ -101,7 +101,7 @@ type Model struct {
 	// defaultAccount is the account selected on startup.
 	defaultAccount int
 	// accountCursor is the account highlighted in the account switcher,
-	// len(accounts) for its Add account row.
+	// len(accounts) for its Add account row, one more for Settings.
 	accountCursor int
 	// chats, input and filePicker are pointers: Model is passed by value
 	// everywhere, and these are several KB each.

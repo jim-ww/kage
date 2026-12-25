@@ -44,7 +44,7 @@ func chatPageOf(m Model) *chatPageBody {
 }
 
 // The chat's name at the top of the chat and the chat menu's Info and
-// settings both open the page; the chat bar has no gear of its own.
+// settings both open the page; the top row has no gear.
 func TestChatPageOpens(t *testing.T) {
 	m := chatPageModel(t)
 	next, _ := clickZone(t, m, zoneChatStatusBar)
@@ -58,8 +58,8 @@ func TestChatPageOpens(t *testing.T) {
 		t.Errorf("the chat menu's i opened %q, want Bob's page", modalTitle(next))
 	}
 	m.icons = true
-	if first := strings.Split(plainText(m.View()), "\n")[0]; strings.Count(first, "⚙") != 1 {
-		t.Errorf("top row %q: want the settings gear alone", first)
+	if first := strings.Split(plainText(m.View()), "\n")[0]; strings.Contains(first, "⚙") {
+		t.Errorf("top row %q: want no gear, the settings' is at the sidebar's foot", first)
 	}
 }
 

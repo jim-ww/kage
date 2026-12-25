@@ -1,12 +1,12 @@
 grid 120 40
-| ● alice@example.test    ▴ ⚙ │  ◧                                 Bob <bob@example.test>                                |
+| ● alice@example.test      ▴ │  ◧                                 Bob <bob@example.test>                                |
 |│● alice@example.test        │        ─── Thu 12 Mar ───                                                                |
 |│  online                    │    Bob hey, are you around?                                                              |
 | ◐ work · alice@work.example │        09:30                                                                             |
 |   away                      │  alice yes! what's up                                                                    |
 |                             │        09:31  ✓✓                                                                         |
 | + Add account               │        ─── Fri 13 Mar ───                                                                |
-|                             │    Bob look at this *bold* and _italic_ and ~strike~ and `code`                          |
+| ⚙ Settings                ^A│    Bob look at this *bold* and _italic_ and ~strike~ and `code`                          |
 |                             │        18:02                                                                             |
 |                             │    Bob func main() {                                                                     |
 |                             │            fmt.Println("hi")                                                             |
@@ -86,7 +86,7 @@ runs
 4 3+4:11 29+1:4 32+5:14
 5 29+1:4 38+5:10 45+2:10
 6 1+13:11 29+1:4 38+18:10
-7 29+1:4 34+3:12 51+6:15 62+8:16 75+8:17 89+4:18
+7 1+10:11 27+2:7 29+1:4 34+3:12 51+6:15 62+8:16 75+8:17 89+4:18
 8 29+1:4 38+5:10
 9 29+1:4 34+3:12 38+4:19 42+1:18 43+4:20 47+4:18
 10 29+1:4 38+4:18 42+3:20 45+1:18 46+7:20 53+1:18 54+4:21 58+1:18

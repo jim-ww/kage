@@ -347,10 +347,10 @@ func (m Model) accountBarTrouble() string {
 }
 
 // chatListHeight is the rows the chat list has, between the account bar
-// and the New chat row.
+// and the action row.
 func (m Model) chatListHeight() int {
-	return max(0, m.height-m.accountBarHeight()-newChatRowHeight)
+	return max(0, m.height-m.accountBarHeight()-actionRowHeight)
 }
 
-// newChatRowHeight is the New chat row's, at the foot of the chat list.
-const newChatRowHeight = 1
+// actionRowHeight is the sidebar's foot's: New chat and the settings.
+const actionRowHeight = 1

@@ -1,22 +1,22 @@
 grid 120 40
-| ● alice@example.test    ▾ ⚙ │ ‹ Settings    alice@example.test   App                                                   |
-|                             │   Status                                                online ›                         |
-| 📌 # dev                    │   Avatar                                                       ›                         |
-| dave: merged                │   Profile                                                      ›                         |
-|│● Bob                       │   Contacts                                                     ›                         |
-|│failed one                  │   Open first at start                                        yes                         |
-| ◐ Carol Longname-Hyphenate… │                                                                                          |
-| (3) see you tomorrow then   │ Encryption                                                                               |
-| ○ erin@example.test         │   This account's devices                                       ›                         |
-| asks to see your status     │   Verify your other devices                                    ›                         |
-| ⊘ Frank ⊘                   │                                                                                          |
-| ok                          │ Sign-in                                                                                  |
-|                             │   Change passw╭─ alice@example.test · Profile ───────────────────────────╮               |
-|                             │               │ Anyone can read this.                                    │               |
-|                             │ Danger zone   │                                                          │               |
-|                             │   Remove from │ Name: Bob Builder                                        │               |
-|                             │   Delete accou│ Nickname: bob                                            │               |
-|                             │               │ Email: bob@example.org                                   │               |
+| ● alice@example.test      ▾ │ ‹ Settings    Account   App                                                              |
+|                             │ alice@example.test                                                                       |
+| 📌 # dev                    │   Status                                                online ›                         |
+| dave: merged                │   Avatar                                                       ›                         |
+|│● Bob                       │   Profile                                                      ›                         |
+|│failed one                  │   Contacts                                                     ›                         |
+| ◐ Carol Longname-Hyphenate… │   Open first at start                                        yes                         |
+| (3) see you tomorrow then   │                                                                                          |
+| ○ erin@example.test         │ Encryption                                                                               |
+| asks to see your status     │   This account's devices                                       ›                         |
+| ⊘ Frank ⊘                   │   Verify your other devices                                    ›                         |
+| ok                          │                                                                                          |
+|                             │ Sign-in       ╭─ alice@example.test · Profile ───────────────────────────╮               |
+|                             │   Change passw│ Anyone can read this.                                    │               |
+|                             │               │                                                          │               |
+|                             │ Danger zone   │ Name: Bob Builder                                        │               |
+|                             │   Remove from │ Nickname: bob                                            │               |
+|                             │   Delete accou│ Email: bob@example.org                                   │               |
 |                             │               │ Phone:                                                   │               |
 |                             │               │ Link: https://bob.example.org                            │               |
 |                             │               │ Title:                                                   │               |
@@ -36,7 +36,7 @@ grid 120 40
 |                             │                                                                                          |
 |                             │ enter open  tab app  esc close                                                           |
 |                             │──────────────────────────────────────────────────────────────────────────────────────────|
-| + New chat                  │ › message...                                                                📎    Send   |
+| + New chat    ⚙ Settings ^A │ › message...                                                                📎    Send   |
 |                                                                                                                        |
 | k up  j down  l open  new chat  rename  pin  menu  hide chat  / filter  ^Shift+\ hide chats       ^A settings  ^H help |
 wide
@@ -51,31 +51,31 @@ styles
 6 fg=p6 attrs=bold,reverse
 7 fg=p8 attrs=reverse
 8 fg=p7
-9 fg=p6 attrs=reverse
-10 fg=p10 attrs=bold
+9 fg=p10 attrs=bold
+10 fg=p6 attrs=reverse
 11 fg=p136
 12 fg=p8
 13 fg=p9
 14 fg=p6
 runs
-0 1+1:1 3+18:2 29+1:3 31+1:4 33+8:5 44+20:6 65+5:7
-1 29+1:3 87+8:8
-2 4+1:1 29+1:3 94+1:8
-3 1+12:8 29+1:3 31+64:9
-4 0+1:3 1+1:10 29+1:3 94+1:8
-5 0+1:3 1+10:8 29+1:3 92+3:8
-6 1+1:11 29+1:3
-7 1+25:8 29+1:3 31+10:4
-8 1+1:12 29+1:3 94+1:8
+0 1+1:1 3+18:2 29+1:3 31+1:4 33+8:5 44+9:6 54+5:7
+1 29+1:3 31+18:4
+2 4+1:1 29+1:3 87+8:8
+3 1+12:8 29+1:3 94+1:8
+4 0+1:3 1+1:9 29+1:3 31+64:10
+5 0+1:3 1+10:8 29+1:3 94+1:8
+6 1+1:11 29+1:3 92+3:8
+7 1+25:8 29+1:3
+8 1+1:12 29+1:3 31+10:4
 9 1+23:8 29+1:3 94+1:8
-10 1+1:13 29+1:3
-11 1+2:8 29+1:3 31+7:4
-12 29+1:3 45+3:3 48+28:5 76+29:3
+10 1+1:13 29+1:3 94+1:8
+11 1+2:8 29+1:3
+12 29+1:3 31+7:4 45+3:3 48+28:5 76+29:3
 13 29+1:3 45+2:3 47+56:8 103+2:3
-14 29+1:3 31+11:4 45+2:3 103+2:3
-15 29+1:3 33+12:5 45+2:3 47+6:14 64+1:9 103+2:3
+14 29+1:3 45+2:3 103+2:3
+15 29+1:3 31+11:4 45+2:3 47+6:14 64+1:10 103+2:3
 16 29+1:3 33+12:5 45+2:3 47+10:12 57+46:8 103+2:3
-17 29+1:3 45+2:3 47+7:12 54+49:8 103+2:3
+17 29+1:3 33+12:5 45+2:3 47+7:12 54+49:8 103+2:3
 18 29+1:3 45+2:3 47+7:12 54+49:8 103+2:3
 19 29+1:3 45+2:3 47+6:12 53+50:8 103+2:3
 20 29+1:3 45+2:3 47+7:12 54+49:8 103+2:3
@@ -95,5 +95,5 @@ runs
 34 29+1:3
 35 29+1:3 31+5:4 37+4:12 43+3:4 47+3:12 52+3:4 56+5:12
 36 29+1:3 30+90:12
-37 1+10:8 29+1:3 31+12:12 43+63:8 111+1:9 112+6:6 118+1:9
+37 1+2:8 3+1:4 4+7:8 15+10:8 26+2:4 29+1:3 31+12:12 43+63:8 111+1:10 112+6:6 118+1:10
 39 1+1:4 3+2:12 7+1:4 9+4:12 15+1:4 17+4:12 23+1:4 24+7:12 33+1:4 34+5:12 41+1:4 42+2:12 46+1:4 47+3:12 52+1:4 53+8:12 63+1:4 65+6:12 73+8:4 82+10:12 99+2:4 102+8:12 112+2:4 115+4:12

@@ -1,5 +1,5 @@
 grid 50 20
-| ● alice@example.test                        ▾ ⚙ │|
+| ● alice@example.test                          ▾ │|
 |                                                 │|
 | 📌 # dev                                        │|
 | dave: merged                                    │|
@@ -16,7 +16,7 @@ grid 50 20
 |                                                 │|
 |                                                 │|
 |                                                 │|
-| + New chat                                      │|
+| + New chat                        ⚙ Settings ^A │|
 |                                                  |
 | k up  j down  l open        ^A settings  ^H help |
 wide
@@ -49,5 +49,5 @@ runs
 14 49+1:3
 15 49+1:3
 16 49+1:3
-17 1+10:4 49+1:3
+17 1+2:4 3+1:8 4+7:4 35+10:4 46+2:8 49+1:3
 19 1+1:8 3+2:6 7+1:8 9+4:6 15+1:8 17+4:6 29+2:8 32+8:6 42+2:8 45+4:6

@@ -15,32 +15,33 @@ import (
 // Zone IDs of the clickable regions marked in View(), checked most specific
 // first: a chat row before the sidebar pane around it.
 const (
-	zonePaneSidebar       = "pane-sidebar"
-	zonePaneViewport      = "pane-viewport"
-	zoneChatListScrollbar = "chat-list-scrollbar"
-	zonePaneInput         = "pane-input"
-	zoneInputTextarea     = "input-textarea"
-	zoneAccountBarName    = "account-bar-name"
-	zoneAccountBarStatus  = "account-bar-status"
-	zoneAccountBarTrouble = "account-bar-trouble"
-	zoneSettingsButton    = "settings-button"
-	zoneAddAccountRow     = "add-account-row"
-	zoneNewChatRow        = "new-chat-row"
-	zoneChatStatusBar     = "chat-status-bar"
-	zoneSendButton        = "send-button"
-	zoneAttachButton      = "attach-button"
-	zoneReplyHintCancel   = "reply-hint-cancel"
-	zoneToggleSidebar     = "toggle-sidebar-button"
-	zoneCallAnswer        = "call-answer-button"
-	zoneCallReject        = "call-reject-button"
-	zoneCallMute          = "call-mute-button"
-	zoneCallHangup        = "call-hangup-button"
-	zoneCallMenu          = "call-menu-button"
-	zoneCallStopScreen    = "call-stop-screen-button"
-	zoneCallStopCamera    = "call-stop-camera-button"
-	zoneCallDesktopAudio  = "call-desktop-audio-button"
-	zoneJumpToBottom      = "jump-to-bottom-button"
-	zoneOpenPickerPopup   = "open-picker-popup"
+	zonePaneSidebar         = "pane-sidebar"
+	zonePaneViewport        = "pane-viewport"
+	zoneChatListScrollbar   = "chat-list-scrollbar"
+	zonePaneInput           = "pane-input"
+	zoneInputTextarea       = "input-textarea"
+	zoneAccountBarName      = "account-bar-name"
+	zoneAccountBarStatus    = "account-bar-status"
+	zoneAccountBarTrouble   = "account-bar-trouble"
+	zoneSettingsButton      = "settings-button"
+	zoneAddAccountRow       = "add-account-row"
+	zoneSwitcherSettingsRow = "switcher-settings-row"
+	zoneNewChatRow          = "new-chat-row"
+	zoneChatStatusBar       = "chat-status-bar"
+	zoneSendButton          = "send-button"
+	zoneAttachButton        = "attach-button"
+	zoneReplyHintCancel     = "reply-hint-cancel"
+	zoneToggleSidebar       = "toggle-sidebar-button"
+	zoneCallAnswer          = "call-answer-button"
+	zoneCallReject          = "call-reject-button"
+	zoneCallMute            = "call-mute-button"
+	zoneCallHangup          = "call-hangup-button"
+	zoneCallMenu            = "call-menu-button"
+	zoneCallStopScreen      = "call-stop-screen-button"
+	zoneCallStopCamera      = "call-stop-camera-button"
+	zoneCallDesktopAudio    = "call-desktop-audio-button"
+	zoneJumpToBottom        = "jump-to-bottom-button"
+	zoneOpenPickerPopup     = "open-picker-popup"
 )
 
 // inputWheelScrollLines is how many lines a single wheel notch moves the
@@ -423,6 +424,9 @@ func (m Model) zoneUnderMouse(mouse event.MouseMsg) string {
 	if m.zone.Get(zoneAddAccountRow).InBounds(mouse) {
 		return zoneAddAccountRow
 	}
+	if m.zone.Get(zoneSwitcherSettingsRow).InBounds(mouse) {
+		return zoneSwitcherSettingsRow
+	}
 	if m.zone.Get(zoneNewChatRow).InBounds(mouse) {
 		return zoneNewChatRow
 	}
@@ -610,6 +614,9 @@ func (m Model) handleLeftClick(msg event.MouseClick) (Updated, Cmd) {
 	}
 	if m.zone.Get(zoneAddAccountRow).InBounds(msg) {
 		return m, m.pickAccount(len(m.accounts))
+	}
+	if m.zone.Get(zoneSwitcherSettingsRow).InBounds(msg) {
+		return m, m.pickAccount(len(m.accounts) + 1)
 	}
 	if m.zone.Get(zoneNewChatRow).InBounds(msg) {
 		return m, m.openNewChatMenu()

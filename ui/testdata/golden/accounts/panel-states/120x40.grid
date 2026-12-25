@@ -1,5 +1,5 @@
 grid 120 40
-| ● alice@example.test    ▴ ⚙ │  ◧                                 Bob <bob@example.test>                                |
+| ● alice@example.test      ▴ │  ◧                                 Bob <bob@example.test>                                |
 |│● alice@example.test        │        ─── Thu 12 Mar ───                                                                |
 |│  online                    │    Bob hey, are you around?                                                              |
 | ◐ work · alice@work.example │        09:30                                                                             |
@@ -12,7 +12,7 @@ grid 120 40
 |   syncing history…          │            fmt.Println("hi")                                                             |
 |                             │        }                                                                                 |
 | + Add account               │        18:03                                                                             |
-|                             │        ─── Sat 14 Mar ───                                                                |
+| ⚙ Settings                ^A│        ─── Sat 14 Mar ───                                                                |
 |                             │  alice ↑ Bob │ look at this bold and italic and strike…                                  |
 |                             │        nice, replying                                                                    |
 |                             │        08:00  ✎ ✓                                                                        |
@@ -93,7 +93,7 @@ runs
 10 3+16:11 29+1:4 38+4:18 42+3:21 45+1:18 46+7:21 53+1:18 54+4:22 58+1:18
 11 29+1:4 38+1:18
 12 1+13:11 29+1:4 38+5:10
-13 29+1:4 38+18:10
+13 1+10:11 27+2:7 29+1:4 38+18:10
 14 29+1:4 32+5:14 40+3:12 44+1:10 46+40:10
 15 29+1:4
 16 29+1:4 38+5:10 45+1:10 47+1:10

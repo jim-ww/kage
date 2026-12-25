@@ -357,10 +357,6 @@ func (m *Model) refreshSettings() {
 
 func (m *Model) fillSettings(md *modal.Modal[*Model], body *settingsBody) {
 	md.Title = "Settings"
-	body.Tabs.Tabs[settingsTabAccount].Title = settingsTabTitles[settingsTabAccount]
-	if acct, ok := m.settingsAccount(); ok {
-		body.Tabs.Tabs[settingsTabAccount].Title = acct.DisplayName()
-	}
 	body.pages[settingsTabAccount].setSections(m.accountSettings())
 	body.pages[settingsTabApp].setSections(m.appSettings())
 }
@@ -381,8 +377,8 @@ func noAccountSettings() []settingsSection {
 	}}}
 }
 
-// accountSettings is the account's tab, titled with its name - the one
-// place the screen says which account it's about: the account, its
+// accountSettings is the Account tab, headed by the account's name - the
+// one place the screen says which account it's about: the account, its
 // encryption, signing in, and removing it.
 func (m *Model) accountSettings() []settingsSection {
 	acct, ok := m.settingsAccount()
@@ -395,7 +391,7 @@ func (m *Model) accountSettings() []settingsSection {
 		first = "yes"
 	}
 	return []settingsSection{
-		{rows: []settingsRow{
+		{title: acct.NameWithJID(), rows: []settingsRow{
 			{label: "Status", value: acct.StatusText(), run: func(m *Model) Cmd { return m.actionOpenAccountStatusMenu(idx) }},
 			{label: "Avatar", run: (*Model).openAvatarMenu},
 			{label: "Profile", run: func(m *Model) Cmd { return m.openProfile(idx) }},

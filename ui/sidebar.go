@@ -3,9 +3,12 @@ package ui
 import (
 	"image/color"
 	"strconv"
+	"strings"
 
 	"github.com/jim-ww/kage/ui/ansi"
 	"github.com/jim-ww/kage/ui/draw"
+	"github.com/jim-ww/kage/ui/modal"
+	"github.com/jim-ww/kage/ui/sty"
 	"github.com/jim-ww/kage/ui/zone"
 )
 
@@ -47,9 +50,9 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 	m.setZone(zonePaneSidebar, r, draw.Rect{W: sw, H: h})
 	content := r.Sub(draw.Rect{W: scw, H: h})
 
-	// The account bar: the account's presence, which sets its status; its
-	// name, which opens the account switcher; the settings button. A
-	// second row says what's wrong while the account isn't connected.
+	// The account bar: the account's presence, which sets its status, and
+	// its name, which opens the account switcher. A second row says what's
+	// wrong while the account isn't connected.
 	open := m.selectedView == viewAccounts
 	row := draw.Style{Fg: draw.FromColor(colors.statusFg), Bg: draw.FromColor(colors.panelEdge)}
 	if open {
@@ -57,19 +60,6 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 	}
 	bar := content.Sub(draw.Rect{W: scw, H: 1})
 	bar.Fill(padStyle(row))
-
-	btnLabel := " ⚙ "
-	if !m.icons {
-		btnLabel = " [s] "
-	}
-	btnWidth := draw.Width(btnLabel)
-	btn := row
-	if m.isHovered(zoneSettingsButton) {
-		btn.Fg = draw.FromColor(colors.accentCyan)
-		btn = btn.With(draw.Bold)
-	}
-	bar.Print(max(0, scw-btnWidth), 0, btnLabel, btn)
-	m.setZone(zoneSettingsButton, content, draw.Rect{X: max(0, scw-btnWidth), W: btnWidth, H: 1})
 
 	nameX := 1
 	if acct, ok := m.settingsAccount(); ok {
@@ -82,7 +72,7 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 		m.setZone(zoneAccountBarStatus, content, draw.Rect{W: 2, H: 1})
 		nameX = 3
 	}
-	nameWidth := max(0, scw-btnWidth-nameX)
+	nameWidth := max(0, scw-1-nameX)
 	m.drawAccountBarName(bar.Sub(draw.Rect{X: nameX, W: nameWidth, H: 1}), row, open)
 	m.setZone(zoneAccountBarName, content, draw.Rect{X: nameX - 1, W: nameWidth + 1, H: 1})
 
@@ -104,8 +94,8 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 	} else {
 		draw.Blit(bodyRegion, scanned)
 	}
-	if m.selectedView != viewAccounts {
-		m.drawNewChatRow(content.Sub(draw.Rect{Y: h - newChatRowHeight, W: scw, H: newChatRowHeight}))
+	if m.selectedView != viewAccounts { // the switcher has its own
+		m.drawActionRow(content.Sub(draw.Rect{Y: h - actionRowHeight, W: scw, H: actionRowHeight}))
 	}
 	if m.selectedView != viewAccounts && len(m.chats.Items()) > 0 {
 		m.drawChatListAvatars(bodyRegion)
@@ -185,20 +175,65 @@ func (m Model) drawAccountBarName(r draw.Region, row draw.Style, open bool) {
 	r.Print(x, 0, caret, row)
 }
 
-// drawNewChatRow draws the chat list's foot: how a chat is started, as the
-// account switcher ends with how an account is added.
-func (m Model) drawNewChatRow(r draw.Region) {
-	if _, ok := m.settingsAccount(); !ok {
-		return
-	}
-	st := fg(m.styles.colors.textMuted)
-	if m.isHovered(zoneNewChatRow) {
-		st = fg(m.styles.colors.accentCyan)
-	}
+// drawActionRow draws the sidebar's foot: + New chat, then the settings
+// button at the other end, each with its key - the name of the button and
+// its key as wide as the sidebar allows: "⚙ Settings ^A", "⚙ ^A", "⚙".
+func (m Model) drawActionRow(r draw.Region) {
+	colors := m.styles.colors
 	w, _ := r.Size()
 	r.Fill(draw.Style{})
-	r.Print(1, 0, ansi.Truncate("+ New chat", max(1, w-2), "…"), st)
-	m.setZone(zoneNewChatRow, r, draw.Rect{W: w, H: 1})
+	inner := max(0, w-2)
+	row := r.Sub(draw.Rect{X: 1, W: inner, H: 1})
+	keySt := sty.NewStyle().Foreground(colors.accentCyan).Bold(true)
+	labelSt := sty.NewStyle().Foreground(colors.textMuted)
+	hover := func(id string) sty.Style {
+		if m.isHovered(id) {
+			return sty.NewStyle().Foreground(colors.accentCyan)
+		}
+		return labelSt
+	}
+
+	left, lw := "", 0
+	if _, ok := m.settingsAccount(); ok {
+		text, plain := modal.KeyLabel(caretKey(shortestKey(m.keys.NewChat)), "New chat", keySt, hover(zoneNewChatRow))
+		left, lw = hover(zoneNewChatRow).Render("+ ")+text, 2+draw.Width(plain)
+	}
+
+	gear := "⚙ "
+	if !m.icons {
+		gear = ""
+	}
+	key := caretKey(shortestKey(m.keys.AccountMenu))
+	gearSt := hover(zoneSettingsButton)
+	var right string
+	rw := 0
+	for _, try := range []struct{ label, key string }{{gear + "Settings", key}, {gear, key}, {gear, ""}, {"Settings", ""}} {
+		if try.label == "" {
+			continue
+		}
+		label := strings.TrimSpace(try.label)
+		text := gearSt.Render(label)
+		width := draw.Width(label)
+		if try.key != "" {
+			text += " " + keySt.Render(try.key)
+			width += 1 + draw.Width(try.key)
+		}
+		if left == "" || lw+2+width <= inner {
+			right, rw = text, width
+			break
+		}
+	}
+	if right == "" { // not even the gear fits beside New chat
+		left, lw = "", 0
+		right, rw = gearSt.Render(strings.TrimSpace(gear+"Settings")), draw.Width(strings.TrimSpace(gear+"Settings"))
+	}
+	if left != "" {
+		row.PrintANSI(0, 0, left, draw.Style{})
+		m.setZone(zoneNewChatRow, r, draw.Rect{X: 1, W: lw, H: 1})
+	}
+	x := max(0, inner-rw)
+	row.PrintANSI(x, 0, right, draw.Style{})
+	m.setZone(zoneSettingsButton, r, draw.Rect{X: 1 + x, W: min(rw, inner), H: 1})
 }
 
 // accountGlyph is an account's presence as shown: offline while it isn't

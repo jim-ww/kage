@@ -1,5 +1,5 @@
 grid 120 40
-| ● alice@example.test    ▾ ⚙ │  ◧                                 Bob <bob@example.test>                                |
+| ● alice@example.test      ▾ │  ◧                                 Bob <bob@example.test>                                |
 |                             │        ─── Thu 12 Mar ───                                                                |
 | 📌 # dev                    │    Bob hey, are you around?                                                              |
 | dave: merged                │        2026-03-12 09:30                                                                  |
@@ -36,7 +36,7 @@ grid 120 40
 |                             │                                                                                          |
 |                             │                                                                                          |
 |                             │──────────────────────────────────────────────────────────────────────────────────────────|
-| + New chat                  │ › message...                                                                📎    Send   |
+| + New chat    ⚙ Settings ^A │ › message...                                                                📎    Send   |
 |                                                                                                                        |
 | enter send  ^R reply  ^E edit  ^Shift+D delete  ^Shift+T retry  ^T react  ^/ search  ^Y yank      ^A settings  ^H help |
 wide
@@ -116,5 +116,5 @@ runs
 34 29+1:3
 35 29+1:3
 36 29+1:3 30+90:11
-37 1+10:8 29+1:3 31+2:11 33+1:4 34+9:3 111+1:4 112+6:5 118+1:4
+37 1+2:8 3+1:6 4+7:8 15+10:8 26+2:6 29+1:3 31+2:11 33+1:4 34+9:3 111+1:4 112+6:5 118+1:4
 39 1+5:6 7+4:3 13+2:6 16+5:3 23+2:6 26+4:3 32+8:6 41+6:3 49+8:6 58+5:3 65+2:6 68+5:3 75+2:6 78+6:3 86+2:6 89+4:3 99+2:6 102+8:3 112+2:6 115+4:3
