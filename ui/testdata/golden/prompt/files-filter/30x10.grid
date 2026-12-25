@@ -1,5 +1,5 @@
 grid 30 10
-|  ◨   Bob <bob@example.te…  ⚙ |
+|  ◨   Bob <bob@example.test>  |
 |Search                        |
 |Search text   Go to date   Fi…|
 |/ filter by name, or enter for|
@@ -15,18 +15,17 @@ styles
 1 fg=p6 attrs=reverse
 2 fg=p6 attrs=bold,reverse
 3 fg=p6 attrs=bold
-4 fg=p7
-5 fg=p1 attrs=bold
-6 attrs=faint
-7 attrs=bold underline=single
-8 fg=p6
-9 fg=p8
+4 fg=p1 attrs=bold
+5 attrs=faint
+6 attrs=bold underline=single
+7 fg=p6
+8 fg=p8
 runs
-0 0+1:1 1+3:2 4+1:1 6+20:3 27+3:4
-1 0+6:5
-2 0+11:6 14+10:6 27+3:7
-3 0+2:8 2+1:1 3+27:9
-5 0+2:3 3+9:9 12+3:3 16+5:9
-6 0+30:8
-7 1+2:8 3+1:1 4+9:9 21+1:1 22+6:2 28+1:1
-9 1+26:9
+0 0+1:1 1+3:2 4+1:1 6+22:3
+1 0+6:4
+2 0+11:5 14+10:5 27+3:6
+3 0+2:7 2+1:1 3+27:8
+5 0+2:3 3+9:8 12+3:3 16+5:8
+6 0+30:7
+7 1+2:7 3+1:1 4+9:8 21+1:1 22+6:2 28+1:1
+9 1+26:8

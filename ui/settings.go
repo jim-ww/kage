@@ -54,6 +54,9 @@ type settingsSection struct {
 	rows  []settingsRow
 }
 
+// settingsMaxWidth is the widest a settings page's rows get.
+const settingsMaxWidth = 64
+
 // settingsPick is what a settings page acts with when a row is picked.
 type settingsPick struct{ run func(m *Model) Cmd }
 
@@ -188,6 +191,8 @@ func (p *settingsPage) View() string {
 	if width <= 0 {
 		width = p.PreferredWidth()
 	}
+	// Values stay within reach of their labels on a wide screen.
+	width = min(width, settingsMaxWidth)
 	titleStyle := sty.NewStyle().Foreground(colors.accentCyan).Bold(true)
 	labelStyle := sty.NewStyle().Foreground(colors.themFg)
 	valueStyle := sty.NewStyle().Foreground(colors.textMuted)
@@ -342,7 +347,7 @@ func (m *Model) openSettings(tab int) Cmd {
 // refreshSettings brings the settings screen, if open, up to date with
 // what it shows - an account's status changed, another account picked.
 func (m *Model) refreshSettings() {
-	m.refreshChatSettings()
+	m.refreshChatPage()
 	md := m.modals.Find(settingsModalID)
 	if md == nil {
 		return

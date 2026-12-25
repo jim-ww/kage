@@ -1,19 +1,19 @@
 grid 120 40
-| ● alice@example.test    ▾ ⚙ │  ◧                                Bob <bob@example.test>                               ⚙ |
+| ● alice@example.test    ▾ ⚙ │  ◧                                 Bob <bob@example.test>                                |
 |                             │╭─ Settings ─────────────────────────────────────────────────────────────────────────────╮|
 | 📌 # dev                    ││ alice@example.test   App                                                               │|
-| dave: merged                ││   Status                                                                      online › │|
-|│● Bob                       ││   Avatar                                                                             › │|
-|│failed one                  ││   Profile                                                                            › │|
-| ◐ Carol Longname-Hyphenate… ││   Contacts                                                                           › │|
-| (3) see you tomorrow then   ││   Open first at start                                                              yes │|
+| dave: merged                ││   Status                                                online ›                       │|
+|│● Bob                       ││   Avatar                                                       ›                       │|
+|│failed one                  ││   Profile                                                      ›                       │|
+| ◐ Carol Longname-Hyphenate… ││   Contacts                                                     ›                       │|
+| (3) see you tomorrow then   ││   Open first at start                                        yes                       │|
 | ○ erin@example.test         ││                                                                                        │|
 | asks to see your status     ││ Encryption                                                                             │|
-| ⊘ Frank ⊘                   ││   This account's devices                                                             › │|
-| ok                          ││   Verify your other devices                                                          › │|
+| ⊘ Frank ⊘                   ││   This account's devices                                       ›                       │|
+| ok                          ││   Verify your other devices                                    ›                       │|
 |                             ││                                                                                        │|
 |                             ││ Sign-in                                                                                │|
-|                             ││   Change password                                                                    › │|
+|                             ││   Change password                                              ›                       │|
 |                             ││                                                                                        │|
 |                             ││ Danger zone                                                                            │|
 |                             ││   Remove from kage, keeping history                                                    │|
@@ -49,33 +49,33 @@ styles
 4 fg=p6 attrs=reverse
 5 fg=p6 attrs=bold,reverse
 6 fg=p6 attrs=bold
-7 fg=p7
-8 fg=p1 attrs=bold
-9 fg=p6 attrs=bold underline=single
+7 fg=p1 attrs=bold
+8 fg=p6 attrs=bold underline=single
+9 fg=p7
 10 fg=p10 attrs=bold
 11 fg=p136
 12 fg=p8
 13 fg=p9
 runs
-0 1+1:1 3+18:2 29+1:3 30+1:4 31+3:5 34+1:4 65+22:6 117+3:7
-1 29+4:3 33+8:8 41+79:3
-2 4+1:1 29+3:3 32+18:9 53+3:7 118+2:3
-3 1+12:7 29+3:3 32+86:4 118+2:3
-4 0+1:3 1+1:10 29+3:3 117+1:7 118+2:3
-5 0+1:3 1+10:7 29+3:3 117+1:7 118+2:3
-6 1+1:11 29+3:3 117+1:7 118+2:3
-7 1+25:7 29+3:3 115+3:7 118+2:3
+0 1+1:1 3+18:2 29+1:3 30+1:4 31+3:5 34+1:4 66+22:6
+1 29+4:3 33+8:7 41+79:3
+2 4+1:1 29+3:3 32+18:8 53+3:9 118+2:3
+3 1+12:9 29+3:3 32+64:4 118+2:3
+4 0+1:3 1+1:10 29+3:3 95+1:9 118+2:3
+5 0+1:3 1+10:9 29+3:3 95+1:9 118+2:3
+6 1+1:11 29+3:3 95+1:9 118+2:3
+7 1+25:9 29+3:3 93+3:9 118+2:3
 8 1+1:12 29+3:3 118+2:3
-9 1+23:7 29+3:3 32+10:6 118+2:3
-10 1+1:13 29+3:3 117+1:7 118+2:3
-11 1+2:7 29+3:3 117+1:7 118+2:3
+9 1+23:9 29+3:3 32+10:6 118+2:3
+10 1+1:13 29+3:3 95+1:9 118+2:3
+11 1+2:9 29+3:3 95+1:9 118+2:3
 12 29+3:3 118+2:3
 13 29+3:3 32+7:6 118+2:3
-14 29+3:3 117+1:7 118+2:3
+14 29+3:3 95+1:9 118+2:3
 15 29+3:3 118+2:3
 16 29+3:3 32+11:6 118+2:3
-17 29+3:3 34+33:8 118+2:3
-18 29+3:3 34+26:8 118+2:3
+17 29+3:3 34+33:7 118+2:3
+18 29+3:3 34+26:7 118+2:3
 19 29+3:3 118+2:3
 20 29+3:3 118+2:3
 21 29+3:3 118+2:3
@@ -94,5 +94,5 @@ runs
 34 29+3:3 118+2:3
 35 29+4:3 33+5:6 39+7:12 46+3:6 50+6:12 56+3:6 60+5:12 65+55:3
 36 29+1:3 30+90:12
-37 1+10:7 29+1:3 31+12:12 43+63:7 111+1:4 112+6:5 118+1:4
+37 1+10:9 29+1:3 31+12:12 43+63:9 111+1:4 112+6:5 118+1:4
 39 1+116:12

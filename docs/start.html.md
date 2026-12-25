@@ -36,7 +36,7 @@ In a chat, `↑` with nothing typed selects the last message; keep moving to pic
 
 Settings are behind the gear next to your account's name ([`ctrl+a`](https://jim-ww.github.io/kage/keys.html.md#account_menu)), in two tabs: one named after the account (status, avatar, profile, contacts, its devices, password, removing it), and *App*, for what's kage's (adding accounts, the storage password, audio devices). Each row shows what's set now; one ending in › opens what changes it, others take effect at once or ask first.
 
-A chat has settings too, behind the gear at the right of its name: its name, notifications, pin, encryption and devices, blocking. Clicking the name itself shows who it is.
+Clicking a chat's name at the top of the chat opens its page: who they are, their profile, and the chat's settings (name, notifications, pin, encryption and their devices, blocking).
 
 Everything else is in menus. Each thing has one: a chat ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the list), a message, a call ([`ctrl+g`](https://jim-ww.github.io/kage/keys.html.md#call_menu)). Every item in a menu shows the letter that picks it.
 
@@ -48,7 +48,7 @@ Add someone from *+ New chat*, at the foot of the chat list ([`n`](https://jim-w
 
 When someone asks to see whether you're online, their chat says so; answer from its menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list) or its settings: *Let them see your status*, which also asks for theirs, or *Don't let them see your status*. Someone you added yourself is let in without asking.
 
-A chat's *Info*, in its menu, shows what the contact says about themselves in their profile: name, email, links. Yours is under *Profile* in your account's settings; anyone can read it.
+A chat's page shows what the contact says about themselves in their profile: name, email, links; pick one to copy it. Yours is under *Profile* in your account's settings; anyone can read it.
 
 To join a group chat, see [Group chats](https://jim-ww.github.io/kage/groups.html.md).
 

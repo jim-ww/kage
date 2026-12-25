@@ -22,7 +22,7 @@ func TestResyncChatSetting(t *testing.T) {
 	m.chats.SetItems(chatItems(m.accounts[0].Chats))
 	m.chats.Select(0)
 
-	run := chatSettingsRow(t, &m, "Re-sync history")
+	run := chatSettingsRow(t, &m, "Re-sync history from the server")
 	batch, ok := run(&m)().(BatchMsg)
 	if !ok || len(batch) != 2 {
 		t.Fatalf("action returned %T, want the notice and the daemon call", batch)

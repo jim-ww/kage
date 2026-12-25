@@ -190,7 +190,10 @@ func (m Model) shownAvatars() []string {
 func (m Model) overlayAvatars() []string {
 	var shown []string
 	if md := m.modals.Find(chatInfoModalID); md != nil {
-		if b, ok := md.Body.(*chatInfoBody); ok {
+		switch b := md.Body.(type) {
+		case *chatInfoBody:
+			shown = append(shown, b.address)
+		case *chatPageBody:
 			shown = append(shown, b.address)
 		}
 	}

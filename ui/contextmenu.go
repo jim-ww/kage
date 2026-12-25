@@ -188,7 +188,7 @@ func (m *Model) messageContextMenuItems(idx int) []contextMenuItem {
 
 // chatItemContextMenuItems builds the menu for the chat at idx (already
 // selected by the caller), opened by right-click or the ChatMenu key: what's
-// done to a chat at a glance, the rest on its settings screen. No "Open":
+// done to a chat at a glance, the rest on its page. No "Open":
 // opening is what a plain click or enter on the row already does, so the
 // entry only ever restated the gesture that got you here.
 func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
@@ -227,8 +227,7 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 		{label: "Rename", key: 'r', run: (*Model).actionRenameChat},
 		{label: pin, key: 'p', run: (*Model).actionTogglePinChat},
 		{label: mute, key: 'm', run: (*Model).actionToggleMuteChat},
-		{label: "Settings", key: 's', run: (*Model).actionChatSettings},
-		{label: "Info", key: 'i', run: (*Model).actionChatInfo},
+		{label: "Info and settings", key: 'i', run: (*Model).actionChatInfo},
 		{label: "Hide chat", key: 'h', run: (*Model).actionHideChat},
 		{label: block, key: 'b', run: (*Model).actionToggleBlockChat},
 	}...)

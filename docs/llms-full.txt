@@ -130,7 +130,7 @@ In a chat, `↑` with nothing typed selects the last message; keep moving to pic
 
 Settings are behind the gear next to your account's name ([`ctrl+a`](https://jim-ww.github.io/kage/keys.html.md#account_menu)), in two tabs: one named after the account (status, avatar, profile, contacts, its devices, password, removing it), and *App*, for what's kage's (adding accounts, the storage password, audio devices). Each row shows what's set now; one ending in › opens what changes it, others take effect at once or ask first.
 
-A chat has settings too, behind the gear at the right of its name: its name, notifications, pin, encryption and devices, blocking. Clicking the name itself shows who it is.
+Clicking a chat's name at the top of the chat opens its page: who they are, their profile, and the chat's settings (name, notifications, pin, encryption and their devices, blocking).
 
 Everything else is in menus. Each thing has one: a chat ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the list), a message, a call ([`ctrl+g`](https://jim-ww.github.io/kage/keys.html.md#call_menu)). Every item in a menu shows the letter that picks it.
 
@@ -142,7 +142,7 @@ Add someone from *+ New chat*, at the foot of the chat list ([`n`](https://jim-w
 
 When someone asks to see whether you're online, their chat says so; answer from its menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list) or its settings: *Let them see your status*, which also asks for theirs, or *Don't let them see your status*. Someone you added yourself is let in without asking.
 
-A chat's *Info*, in its menu, shows what the contact says about themselves in their profile: name, email, links. Yours is under *Profile* in your account's settings; anyone can read it.
+A chat's page shows what the contact says about themselves in their profile: name, email, links; pick one to copy it. Yours is under *Profile* in your account's settings; anyone can read it.
 
 To join a group chat, see [Group chats](https://jim-ww.github.io/kage/groups.html.md).
 
@@ -221,7 +221,7 @@ In an encrypted chat, OMEMO or GPG alike, kage encrypts the file before uploadin
 
 In a chat without encryption, the file is uploaded as it is, and anyone who gets hold of the link can download it.
 
-A file can also go straight to a contact, without being uploaded: *Send a file directly* in the chat's settings, or the answer to kage asking when your server won't take a file. It goes to one of their devices online, and only once they accept it: straight to it where the two can connect, else through a relay (your server's TURN service), or as a last resort through both your servers. Nothing is stored on a server, and it's end-to-end encrypted, with a key sent over OMEMO to their devices you trust. When it can't be (none of their devices online takes files encrypted, or none is trusted), kage asks before sending it unencrypted, which the servers can read. A file sent to you this way shows in the chat, waiting: [`ctrl+o`](https://jim-ww.github.io/kage/keys.html.md#open) accepts it and saves it into your downloads directory, [`ctrl+shift+d`](https://jim-ww.github.io/kage/keys.html.md#delete) declines it, or cancels it while it comes. Its line says whether it's encrypted and, once it's going, how: *direct*, *relayed* or *in-band* (through the servers).
+A file can also go straight to a contact, without being uploaded: *Send a file directly* on the chat's page, or the answer to kage asking when your server won't take a file. It goes to one of their devices online, and only once they accept it: straight to it where the two can connect, else through a relay (your server's TURN service), or as a last resort through both your servers. Nothing is stored on a server, and it's end-to-end encrypted, with a key sent over OMEMO to their devices you trust. When it can't be (none of their devices online takes files encrypted, or none is trusted), kage asks before sending it unencrypted, which the servers can read. A file sent to you this way shows in the chat, waiting: [`ctrl+o`](https://jim-ww.github.io/kage/keys.html.md#open) accepts it and saves it into your downloads directory, [`ctrl+shift+d`](https://jim-ww.github.io/kage/keys.html.md#delete) declines it, or cancels it while it comes. Its line says whether it's encrypted and, once it's going, how: *direct*, *relayed* or *in-band* (through the servers).
 
 Pictures and videos people send are downloaded as they arrive and previewed in the chat; [`ctrl+o`](https://jim-ww.github.io/kage/keys.html.md#open) opens a message's attachments and links, and [`ctrl+s`](https://jim-ww.github.io/kage/keys.html.md#save) saves them. [[media]](https://jim-ww.github.io/kage/config.html.md#media) sets how large a file kage downloads by itself, or turns that off.
 
@@ -245,7 +245,7 @@ To really erase a deleted message from your computer, delete it again: its menu 
 
 Who can read your messages, and how to choose.
 
-Messages are end-to-end encrypted: your server and theirs pass them on but can't read them. Each chat has its own setting, picked in its settings (the gear at the top of the chat) under *Messages are sent with*; new chats start with [`encryption.default_mode`](https://jim-ww.github.io/kage/config.html.md#encryption.default_mode).
+Messages are end-to-end encrypted: your server and theirs pass them on but can't read them. Each chat has its own setting, picked on its page (click the chat's name at the top of the chat) under *Sent with*; new chats start with [`encryption.default_mode`](https://jim-ww.github.io/kage/config.html.md#encryption.default_mode).
 
 ## OMEMO
 
@@ -276,7 +276,7 @@ Each device is in one of four states:
 
 The same goes for your own other devices, which get a copy of what you send too.
 
-To see and change a contact's devices, open *Their OMEMO devices* in their chat's settings (the gear at the top of the chat, or [`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list, then `s`); in a group chat, it's in a participant's menu. Your own are under *Verify your other devices* in your account's settings. Highlight a device to see its fingerprint, then press `v` to verify it, `t` to trust, `b` to block or `u` to undecide it, or pick it for a menu of the same.
+To see and change a contact's devices, open *Verify their devices* on their chat's page (click the chat's name at the top of the chat, or [`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list, then `i`); in a group chat, it's in a participant's menu. Your own are under *Verify your other devices* in your account's settings. Highlight a device to see its fingerprint, then press `v` to verify it, `t` to trust, `b` to block or `u` to undecide it, or pick it for a menu of the same.
 
 When a device waiting for approval is left out of a message, kage says so. If no device of the contact is trusted, the message isn't sent at all.
 
@@ -292,7 +292,7 @@ Instead of OMEMO, a chat can use GPG: OpenPGP for XMPP (XEP-0373, XEP-0374), wit
 
 Every message is signed with your key, and encrypted to every key your contact announces and to yours, so your other clients and your server's archive can be read too. Your contact's keys get messages by the same [`encryption.trust`](https://jim-ww.github.io/kage/config.html.md#encryption.trust) policy as OMEMO devices; [`accounts.gpg_peers`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_peers) pins one key instead. A message is shown only if it's signed by a key its sender announces, with a User ID of their address.
 
-To see and change your contact's keys, open *Their OpenPGP keys* in their chat's settings: `v` verifies the highlighted key once you've compared its fingerprint with your contact's, `t` trusts it, `b` blocks it, so it gets no messages and what it signs isn't shown, and `u` leaves it to the trust policy.
+To see and change your contact's keys, open *Verify their OpenPGP keys* on their chat's page: `v` verifies the highlighted key once you've compared its fingerprint with your contact's, `t` trusts it, `b` blocks it, so it gets no messages and what it signs isn't shown, and `u` leaves it to the trust policy.
 
 GPG has no forward secrecy: whoever gets hold of a key later can read everything sent to it. Few clients support it; it suits contacts who already use it. [`encryption.gpg_disabled`](https://jim-ww.github.io/kage/config.html.md#encryption.gpg_disabled) turns it off.
 

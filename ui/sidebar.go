@@ -113,7 +113,7 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 }
 
 // drawChatStatus draws the chat column's top row: the chat list toggle,
-// the chat's name and status, centred, and its settings button.
+// then the chat's name and status, centred, which open its page.
 func (m Model) drawChatStatus(r draw.Region) {
 	w, _ := r.Size()
 	accent := draw.FromColor(m.styles.colors.accentCyan)
@@ -128,29 +128,18 @@ func (m Model) drawChatStatus(r draw.Region) {
 	btn.Print(1, 0, icon, draw.Style{Fg: accent, Attrs: draw.Reverse | draw.Bold})
 	m.setZone(zoneToggleSidebar, r, draw.Rect{W: btnWidth, H: 1})
 
-	// The chat's settings button, at the other end.
-	gearWidth := 0
-	if _, ok := m.currentChat(); ok {
-		gear := " ⚙ "
-		if !m.icons {
-			gear = " [s] "
-		}
-		gearWidth = draw.Width(gear)
-		st := draw.Style{Fg: draw.FromColor(m.styles.colors.textMuted)}
-		if m.isHovered(zoneChatSettingsButton) {
-			st = draw.Style{Fg: accent, Attrs: draw.Bold}
-		}
-		r.Print(w-gearWidth, 0, gear, st)
-		m.setZone(zoneChatSettingsButton, r, draw.Rect{X: w - gearWidth, W: gearWidth, H: 1})
-	}
-
-	statusWidth := max(0, w-btnWidth-gearWidth)
+	statusWidth := max(0, w-btnWidth)
 	label := m.renderChatStatusBar(statusWidth)
 	inner := max(0, statusWidth-2)
 	lw := min(draw.Width(label), inner)
 	status := r.Sub(draw.Rect{X: btnWidth, W: statusWidth, H: 1})
-	status.Sub(draw.Rect{X: 1 + (inner-lw)/2, W: lw, H: 1}).PrintANSI(0, 0, label, draw.Style{Attrs: draw.Bold})
-	m.setZone(zoneChatStatusBar, r, draw.Rect{X: btnWidth, W: statusWidth, H: 1})
+	base := draw.Style{Attrs: draw.Bold}
+	if m.isHovered(zoneChatStatusBar) {
+		// It opens the chat's page.
+		base.Underline = draw.UnderlineSingle
+	}
+	status.Sub(draw.Rect{X: 1 + (inner-lw)/2, W: lw, H: 1}).PrintANSI(0, 0, label, base)
+	m.setZone(zoneChatStatusBar, r, draw.Rect{X: btnWidth + 1 + (inner-lw)/2, W: lw, H: 1})
 }
 
 // drawAccountBarName draws the account's name into r, then, right-aligned,

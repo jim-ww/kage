@@ -201,7 +201,7 @@ func TestUploadRefusedOffersDirect(t *testing.T) {
 // for a file sent directly.
 func TestChatSettingsSendFilesDirectly(t *testing.T) {
 	m := newTestModelWithMessages(nil, &directDaemon{})
-	run := chatSettingsRow(t, &m, "Send a file directly")
+	run := chatSettingsRow(t, &m, "Send a file directly, device to device")
 	run(&m)
 	if modalTitle(m) != "Send a file directly" {
 		t.Errorf("modal %q", modalTitle(m))

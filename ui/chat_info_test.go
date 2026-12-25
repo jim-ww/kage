@@ -9,47 +9,6 @@ import (
 	"github.com/jim-ww/kage/ui/modal"
 )
 
-// TestChatInfoFromStatusBarAndMenu: clicking the chat's name in the status
-// bar opens its contact info, as does the chat menu's Info item.
-func TestChatInfoFromStatusBarAndMenu(t *testing.T) {
-	m := newTestModelWithManyMessages(3)
-	chat := Chat{
-		Name: "Bob", Address: "bob@example.test", Presence: PresenceAway, Subscription: "to",
-		Resources: []ResourcePresence{{Resource: "phone1", Presence: PresenceAway, Name: "Conversations"}},
-	}
-	m.accounts[0].Chats = []Chat{chat}
-	m.chats.SetItems(chatItems(m.accounts[0].Chats))
-	m.chats.Select(0)
-	m.width, m.termHeight = 100, 30
-	m.updateSizes()
-
-	m, _ = clickZone(t, m, zoneChatStatusBar)
-	if !m.modals.Open() {
-		t.Fatal("clicking the status bar opened nothing")
-	}
-	view := screenText(m)
-	for _, want := range []string{"Address: bob@example.test", "Conversations (phone1)", "you see them, they don't see you"} {
-		if !strings.Contains(view, want) {
-			t.Errorf("contact info lacks %q:\n%s", want, view)
-		}
-	}
-
-	m.modals.Close()
-	var info *contextMenuItem
-	for _, it := range m.chatItemContextMenuItems(0) {
-		if it.label == "Info" {
-			info = &it
-		}
-	}
-	if info == nil || info.key != 'i' {
-		t.Fatalf("chat menu's Info item = %+v, want one on i", info)
-	}
-	info.run(&m)
-	if modalTitle(m) != "Bob" {
-		t.Fatalf("chat menu Info opened %q, want Bob's info", modalTitle(m))
-	}
-}
-
 // TestChatInfoShowsAvatar: a contact with an avatar has it drawn left of
 // the info lines, one without has the lines alone.
 func TestChatInfoShowsAvatar(t *testing.T) {
@@ -70,16 +29,16 @@ func TestChatInfoShowsAvatar(t *testing.T) {
 	view := screenText(m)
 	var row string
 	for _, l := range strings.Split(view, "\n") {
-		if strings.Contains(l, "Address: bob@example.test") {
+		if row == "" && strings.Contains(l, "▀") {
 			row = l
 		}
 	}
-	if !strings.Contains(row, "▀") || strings.Index(row, "▀") > strings.Index(row, "Address:") {
+	if !strings.Contains(row, "▀") || strings.Index(row, "▀") > strings.Index(row, "bob@example.test") {
 		t.Fatalf("avatar not drawn left of the info lines; address row %q", row)
 	}
 }
 
-// TestChatInfoShowsVCard: a contact's info screen asks for their vCard and
+// TestChatInfoShowsVCard: a contact's chat page asks for their vCard and
 // shows what it says once it arrives; one for another chat changes nothing.
 func TestChatInfoShowsVCard(t *testing.T) {
 	m := newTestModelWithManyMessages(1)
@@ -96,8 +55,8 @@ func TestChatInfoShowsVCard(t *testing.T) {
 	card := VCard{Nickname: "bobby", Emails: []string{"bob@mail.test"}, Description: "line one\nline two"}
 	m.applyVCard(VCardMsg{AccountIdx: 0, JID: "carol@example.test", Card: VCard{Nickname: "carol"}})
 	m.applyVCard(VCardMsg{AccountIdx: 0, JID: chat.Address, Card: card})
-	view := screenText(m)
-	for _, want := range []string{"Address: bob@example.test", "Nickname: bobby", "Email: bob@mail.test", "  line two"} {
+	view := plainText(chatPageOf(m).View())
+	for _, want := range []string{"bob@example.test", "Nickname", "bobby", "Email", "bob@mail.test", "line two"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("contact info lacks %q:\n%s", want, view)
 		}

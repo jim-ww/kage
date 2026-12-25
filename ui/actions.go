@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/atotto/clipboard"
-
 	"github.com/jim-ww/kage/ui/modal"
 )
 
@@ -159,9 +157,9 @@ func (m *Model) actionOpenEncryptionMenu() Cmd {
 		if mode == "gpg" && !m.useGPG {
 			continue
 		}
-		label := mode
+		label := encryptionModeLabel(mode)
 		if mode == current {
-			label = "✓ " + mode
+			label = "✓ " + label
 		}
 		menuItems = append(menuItems, contextMenuItem{
 			label: label,
@@ -187,7 +185,7 @@ func (m *Model) actionSetChatEncryption(mode string) Cmd {
 	chat.EncryptionMode = mode
 	m.accounts[m.currentAccount].Chats[idx] = chat
 	cmd := m.chats.SetItem(idx, chat)
-	return Batch(cmd, m.showNotification("Encryption: "+mode))
+	return Batch(cmd, m.showNotification("Encryption: "+encryptionModeLabel(mode)))
 }
 
 func (m *Model) showNotification(text string) Cmd {
@@ -213,19 +211,18 @@ func (m *Model) cancelPending() {
 	m.updateSizes()
 }
 
-// actionChatInfo shows what's known about the current chat's contact; its
-// address line, and a room's link, copy themselves.
+// actionChatInfo opens a contact's chat page, or what's known about a group
+// chat (or a private chat in one); its link copies itself.
 func (m *Model) actionChatInfo() Cmd {
 	chat, ok := m.currentChat()
 	if !ok {
 		return m.showNotification("no chat selected")
 	}
-	lines := m.chatInfoLines(chat)
-	contact := !chat.Room && chat.PrivateRoom == ""
-	switch {
-	case chat.Room:
-		lines = roomInfoLines(chat)
-	case chat.PrivateRoom != "":
+	if !chat.Room && chat.PrivateRoom == "" {
+		return m.openChatPage(chat)
+	}
+	lines := roomInfoLines(chat)
+	if chat.PrivateRoom != "" {
 		lines = m.privateInfoLines(chat)
 	}
 	text := modal.NewText(lines...)
@@ -234,32 +231,22 @@ func (m *Model) actionChatInfo() Cmd {
 	if title == "" {
 		title = chat.Address
 	}
-	body := &chatInfoBody{Text: text, address: chat.Address, accountIdx: m.currentAccount, base: lines, contact: contact}
-	open := m.openModal(&modal.Modal[*Model]{
+	body := &chatInfoBody{Text: text, address: chat.Address, accountIdx: m.currentAccount, base: lines}
+	return m.openModal(&modal.Modal[*Model]{
 		ID:    chatInfoModalID,
 		Title: title,
 		Body:  body,
-		OnAct: func(m *Model, v any) Cmd {
-			if _, ok := v.(chatInfoSettings); ok {
-				return m.actionChatSettings()
-			}
-			if err := clipboard.WriteAll(v.(string)); err != nil {
-				return m.showNotification("copy failed")
-			}
-			return m.showNotification("copied " + v.(string))
-		},
+		OnAct: func(m *Model, v any) Cmd { return m.copyText(v.(string)) },
 	})
-	if !contact {
-		return open
-	}
-	daemon, accountIdx, address := m.daemon, m.currentAccount, chat.Address
-	return Batch(open, func() Msg { return daemon.ContactVCard(accountIdx, address) })
 }
 
 const chatInfoModalID = "chat-info"
 
 // applyVCard adds a contact's vCard to their info screen, if it's open.
 func (m *Model) applyVCard(msg VCardMsg) {
+	if m.applyChatPageVCard(msg) {
+		return
+	}
 	md := m.modals.Find(chatInfoModalID)
 	if md == nil {
 		return
@@ -275,55 +262,15 @@ func (m *Model) applyVCard(msg VCardMsg) {
 	body.SetLines(append(slices.Clone(body.base), vcardLines(msg.Card)...)...)
 }
 
-// chatInfoLines is the contact info screen's content for chat.
-func (m Model) chatInfoLines(chat Chat) []modal.Line {
-	// The screen's title is the chat's name.
-	lines := []modal.Line{{Text: "Address: " + chat.Address, Value: chat.Address}}
-	lines = append(lines, modal.Line{Text: "Presence: " + presenceGlyph(chat.Presence) + " " + presenceLabel(chat.Presence)})
-	for _, r := range chat.Resources {
-		name := r.Name
-		if name == "" {
-			name = resourceDisplayName(r.Resource)
-		}
-		lines = append(lines, modal.Line{Text: fmt.Sprintf("  %s %s (%s)", deviceGlyph(r.Presence), name, r.Resource)})
-	}
-	subscription := subscriptionLabel(chat)
-	if chat.Subscription == "both" && !chat.SubscriptionPending {
-		subscription = "both ways"
-	}
-	if subscription == "" {
-		subscription = "unknown (not in roster)"
-	}
-	lines = append(lines, modal.Line{Text: "Subscription: " + subscription})
-	mode := m.encryptionModeOrDefault(chat.EncryptionMode)
-	if chat.EncryptionMode == "" {
-		mode += " (default)"
-	}
-	lines = append(lines, modal.Line{Text: "Encryption: " + mode})
-	notifications := "on"
-	if chat.Muted {
-		notifications = "muted"
-	}
-	lines = append(lines, modal.Line{Text: "Notifications: " + notifications})
-	if chat.Pinned {
-		lines = append(lines, modal.Line{Text: "Pinned: yes"})
-	}
-	if !chat.LastActivity.IsZero() {
-		lines = append(lines, modal.Line{Text: "Last message: " + chat.LastActivity.Local().Format("2006-01-02 15:04")})
-	}
-	return lines
-}
-
-// chatInfoBody is the contact info screen: the contact's avatar, when there
-// is one, left of the info lines.
+// chatInfoBody is info lines with the avatar of the chat they're about,
+// when there is one, left of them: a group chat's info screen, the top of
+// a contact's chat page.
 type chatInfoBody struct {
 	*modal.Text
 	address    string
 	accountIdx int
-	// contact is set for a contact's chat, which has a settings screen.
-	contact bool
-	base    []modal.Line // lines before the vCard's
-	height  int          // rows the screen has for it, 0 until sized
+	base       []modal.Line // lines before the vCard's
+	height     int          // rows the screen has for it, 0 until sized
 
 	// picture is the avatar rendered at rows, for avatar generation gen.
 	picture string

@@ -11,15 +11,16 @@
   compose="" line=0 col=0
   modal="Bob"
   scroll=2 sidebar=25 hidden=false input=1
-> key s
+> key i
+  call ContactVCard(0, "bob@example.test")
   view=chats account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
-  modal="Bob · Settings"
+  modal="Bob"
   scroll=2 sidebar=25 hidden=false input=1
 > key down down down
   view=chats account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
-  modal="Bob · Settings"
+  modal="Bob"
   scroll=2 sidebar=25 hidden=false input=1
 > key enter
   view=chats account=0 chat=bob@example.test list=1 msg=9/10
@@ -35,19 +36,19 @@
   call SetChatEncryption(0, "bob@example.test", "omemo-v2")
   view=chats account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
-  modal="Bob · Settings"
-  notice="Encryption: omemo-v2"
+  modal="Bob"
+  notice="Encryption: OMEMO 2"
   scroll=2 sidebar=25 hidden=false input=1
 > key esc
   view=chats account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
-  notice="Encryption: omemo-v2"
+  notice="Encryption: OMEMO 2"
   scroll=2 sidebar=25 hidden=false input=1
 > key m
   view=chats account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
   modal="Bob"
-  notice="Encryption: omemo-v2"
+  notice="Encryption: OMEMO 2"
   scroll=2 sidebar=25 hidden=false input=1
 > key m
   call SetChatFlag("alice@example.test", "bob@example.test", "muted", true)

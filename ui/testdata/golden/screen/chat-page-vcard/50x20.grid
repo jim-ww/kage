@@ -1,0 +1,54 @@
+grid 50 20
+|  ◨             Bob <bob@example.test>            |
+|╭─ Bob ──────────────────────────────────────────╮|
+|│ bob@example.test                               │|
+|│ ● online                                       │|
+|│ you see each other's status                    │|
+|│ last message 2026-03-14 15:02                  │|
+|│                                                │|
+|│ Chat                                           │|
+|│   Name                                   Bob › │|
+|│   Notifications                             on │|
+|│   Pinned to the top                         no │|
+|│                                                │|
+|│ Encryption                                     │|
+|│   Sent with                  OMEMO (default) › │|
+|│   Verify their devices                       › │|
+|╰─ enter open · ^D scroll · esc close ───────────╯|
+|──────────────────────────────────────────────────|
+| › message...                        📎    Send   |
+|                                                  |
+| enter send · ^R reply · ^E edit · ^Shift+D       |
+wide
+17 37 2
+styles
+1 fg=p6 attrs=reverse
+2 fg=p6 attrs=bold,reverse
+3 fg=p6 attrs=bold
+4 fg=p1
+5 fg=p1 attrs=bold
+6 attrs=bold
+7 fg=p10
+8 fg=p7
+9 fg=p8
+10 fg=p6
+runs
+0 0+1:1 1+3:2 4+1:1 16+22:3
+1 0+3:4 3+3:5 6+44:4
+2 0+2:4 2+16:6 48+2:4
+3 0+2:4 2+1:7 48+2:4
+4 0+2:4 48+2:4
+5 0+2:4 48+2:4
+6 0+2:4 48+2:4
+7 0+2:4 2+4:3 48+2:4
+8 0+2:4 2+46:1 48+2:4
+9 0+2:4 46+2:8 48+2:4
+10 0+2:4 46+2:8 48+2:4
+11 0+2:4 48+2:4
+12 0+2:4 2+10:3 48+2:4
+13 0+2:4 31+17:8 48+2:4
+14 0+2:4 47+1:8 48+2:4
+15 0+3:4 3+5:3 9+7:9 16+2:3 19+9:9 28+3:3 32+5:9 37+13:4
+16 0+50:10
+17 1+2:10 3+1:1 4+9:9 41+1:1 42+6:2 48+1:1
+19 1+42:9

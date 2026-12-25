@@ -2,7 +2,7 @@
 
 Who can read your messages, and how to choose.
 
-Messages are end-to-end encrypted: your server and theirs pass them on but can't read them. Each chat has its own setting, picked in its settings (the gear at the top of the chat) under *Messages are sent with*; new chats start with [`encryption.default_mode`](https://jim-ww.github.io/kage/config.html.md#encryption.default_mode).
+Messages are end-to-end encrypted: your server and theirs pass them on but can't read them. Each chat has its own setting, picked on its page (click the chat's name at the top of the chat) under *Sent with*; new chats start with [`encryption.default_mode`](https://jim-ww.github.io/kage/config.html.md#encryption.default_mode).
 
 ## OMEMO
 
@@ -33,7 +33,7 @@ Each device is in one of four states:
 
 The same goes for your own other devices, which get a copy of what you send too.
 
-To see and change a contact's devices, open *Their OMEMO devices* in their chat's settings (the gear at the top of the chat, or [`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list, then `s`); in a group chat, it's in a participant's menu. Your own are under *Verify your other devices* in your account's settings. Highlight a device to see its fingerprint, then press `v` to verify it, `t` to trust, `b` to block or `u` to undecide it, or pick it for a menu of the same.
+To see and change a contact's devices, open *Verify their devices* on their chat's page (click the chat's name at the top of the chat, or [`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list, then `i`); in a group chat, it's in a participant's menu. Your own are under *Verify your other devices* in your account's settings. Highlight a device to see its fingerprint, then press `v` to verify it, `t` to trust, `b` to block or `u` to undecide it, or pick it for a menu of the same.
 
 When a device waiting for approval is left out of a message, kage says so. If no device of the contact is trusted, the message isn't sent at all.
 
@@ -49,7 +49,7 @@ Instead of OMEMO, a chat can use GPG: OpenPGP for XMPP (XEP-0373, XEP-0374), wit
 
 Every message is signed with your key, and encrypted to every key your contact announces and to yours, so your other clients and your server's archive can be read too. Your contact's keys get messages by the same [`encryption.trust`](https://jim-ww.github.io/kage/config.html.md#encryption.trust) policy as OMEMO devices; [`accounts.gpg_peers`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_peers) pins one key instead. A message is shown only if it's signed by a key its sender announces, with a User ID of their address.
 
-To see and change your contact's keys, open *Their OpenPGP keys* in their chat's settings: `v` verifies the highlighted key once you've compared its fingerprint with your contact's, `t` trusts it, `b` blocks it, so it gets no messages and what it signs isn't shown, and `u` leaves it to the trust policy.
+To see and change your contact's keys, open *Verify their OpenPGP keys* on their chat's page: `v` verifies the highlighted key once you've compared its fingerprint with your contact's, `t` trusts it, `b` blocks it, so it gets no messages and what it signs isn't shown, and `u` leaves it to the trust policy.
 
 GPG has no forward secrecy: whoever gets hold of a key later can read everything sent to it. Few clients support it; it suits contacts who already use it. [`encryption.gpg_disabled`](https://jim-ww.github.io/kage/config.html.md#encryption.gpg_disabled) turns it off.
 

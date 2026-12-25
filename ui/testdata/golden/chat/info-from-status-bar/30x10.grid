@@ -1,10 +1,10 @@
 grid 30 10
-|  ◨   Bob <bob@example.te…  ⚙ |
+|  ◨   Bob <bob@example.test>  |
 |Bob                           |
-|Address: bob@example.test     |
-|Presence: ● online            |
-|Subscription: both ways       |
-|enter copy · esc close        |
+|                              |
+|Chat                          |
+|  Name                   Bob ›|
+|^D scroll · esc close         |
 |──────────────────────────────|
 | › message...    📎    Send   |
 |                              |
@@ -15,18 +15,15 @@ styles
 1 fg=p6 attrs=reverse
 2 fg=p6 attrs=bold,reverse
 3 fg=p6 attrs=bold
-4 fg=p7
-5 fg=p1 attrs=bold
-6 attrs=reverse
-7 fg=p10
-8 fg=p8
-9 fg=p6
+4 fg=p1 attrs=bold
+5 fg=p8
+6 fg=p6
 runs
-0 0+1:1 1+3:2 4+1:1 6+20:3 27+3:4
-1 0+3:5
-2 0+25:6
-3 10+1:7
-5 0+5:3 6+7:8 13+3:3 17+5:8
-6 0+30:9
-7 1+2:9 3+1:1 4+9:8 21+1:1 22+6:2 28+1:1
-9 1+26:8
+0 0+1:1 1+3:2 4+1:1 6+22:3
+1 0+3:4
+3 0+4:3
+4 0+30:1
+5 0+2:3 3+9:5 12+3:3 16+5:5
+6 0+30:6
+7 1+2:6 3+1:1 4+9:5 21+1:1 22+6:2 28+1:1
+9 1+26:5

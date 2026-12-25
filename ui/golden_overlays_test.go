@@ -69,12 +69,15 @@ func connected(d *driver) {
 var overlayScenarios = []goldenScenario{
 	// ── Menus
 	{name: "menu/chat", world: defaultWorld, steps: inBobMenu},
-	{name: "screen/chat-settings", world: chatWorld, steps: func(d *driver) { d.clickZone(zoneChatSettingsButton) }},
-	{name: "screen/chat-settings-subscription", world: defaultWorld, steps: func(d *driver) {
+	{name: "screen/chat-page-vcard", world: chatWorld, steps: func(d *driver) {
+		d.clickZone(zoneChatStatusBar)
+		d.send(VCardMsg{AccountIdx: 0, JID: "bob@example.test", Card: VCard{FullName: "Bob Builder", Emails: []string{"bob@mail.test"}}})
+	}},
+	{name: "screen/chat-page-subscription", world: defaultWorld, steps: func(d *driver) {
 		d.key("down")
 		d.key("down")
 		d.key("m")
-		d.key("s")
+		d.key("i")
 	}},
 	{name: "menu/chat-hover-item", world: defaultWorld, steps: func(d *driver) {
 		inBobMenu(d)
@@ -176,7 +179,7 @@ var overlayScenarios = []goldenScenario{
 	{name: "screen/help", world: chatWorld, steps: func(d *driver) { d.key("ctrl+h") }},
 	{name: "screen/help-scrolled", world: chatWorld, steps: func(d *driver) { d.keys("ctrl+h pgdown") }},
 	{name: "screen/message-info", world: chatWorld, steps: func(d *driver) { d.keys("up up up up up ctrl+i") }},
-	{name: "screen/chat-info", world: defaultWorld, steps: func(d *driver) { d.keys("m i") }},
+	{name: "screen/chat-page", world: defaultWorld, steps: func(d *driver) { d.keys("m i") }},
 	{name: "screen/room-info", world: roomWorld, steps: func(d *driver) {
 		inRoomMenu(d)
 		d.key("i")

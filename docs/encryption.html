@@ -51,7 +51,7 @@
 <article>
 <h1>Encryption</h1>
 <p class="lead">Who can read your messages, and how to choose.</p>
-<p>Messages are end-to-end encrypted: your server and theirs pass them on but can't read them. Each chat has its own setting, picked in its settings (the gear at the top of the chat) under <em>Messages are sent with</em>; new chats start with <a href="config.html#encryption.default_mode"><code>encryption.default_mode</code></a>.</p>
+<p>Messages are end-to-end encrypted: your server and theirs pass them on but can't read them. Each chat has its own setting, picked on its page (click the chat's name at the top of the chat) under <em>Sent with</em>; new chats start with <a href="config.html#encryption.default_mode"><code>encryption.default_mode</code></a>.</p>
 
 <h2 id="omemo">OMEMO</h2>
 <p>The default, and what most XMPP clients use (Conversations, Monal, Gajim, Dino, ...). Every device you use kage or another client on has its own key, and messages are encrypted for each of your contact's devices and each of your own, so they can be read wherever you're signed in.</p>
@@ -75,7 +75,7 @@
 <li><code>manual</code>: every new device waits for you.</li>
 </ul>
 <p>The same goes for your own other devices, which get a copy of what you send too.</p>
-<p>To see and change a contact's devices, open <em>Their OMEMO devices</em> in their chat's settings (the gear at the top of the chat, or <a class="key" href="keys.html#chat_menu"><kbd>m</kbd></a> in the chat list, then <kbd>s</kbd>); in a group chat, it's in a participant's menu. Your own are under <em>Verify your other devices</em> in your account's settings. Highlight a device to see its fingerprint, then press <kbd>v</kbd> to verify it, <kbd>t</kbd> to trust, <kbd>b</kbd> to block or <kbd>u</kbd> to undecide it, or pick it for a menu of the same.</p>
+<p>To see and change a contact's devices, open <em>Verify their devices</em> on their chat's page (click the chat's name at the top of the chat, or <a class="key" href="keys.html#chat_menu"><kbd>m</kbd></a> in the chat list, then <kbd>i</kbd>); in a group chat, it's in a participant's menu. Your own are under <em>Verify your other devices</em> in your account's settings. Highlight a device to see its fingerprint, then press <kbd>v</kbd> to verify it, <kbd>t</kbd> to trust, <kbd>b</kbd> to block or <kbd>u</kbd> to undecide it, or pick it for a menu of the same.</p>
 <p>When a device waiting for approval is left out of a message, kage says so. If no device of the contact is trusted, the message isn't sent at all.</p>
 <p>Messages from any of a contact's devices are always shown: trust only decides who can read what you send.</p>
 <p>A contact on OMEMO 2 can ask to get unencrypted messages instead; kage shows it in the chat, and holds back encrypted messages to them until you choose the chat's encryption again, in its settings: <em>none</em> to do as they ask, or an OMEMO one to go on encrypting.</p>
@@ -84,7 +84,7 @@
 <h2 id="gpg">GPG</h2>
 <p>Instead of OMEMO, a chat can use GPG: OpenPGP for XMPP (XEP-0373, XEP-0374), with your usual GPG keys. kage runs your system's <code>gpg</code>, so it uses your keyring and gpg-agent. Set your own key with <a href="config.html#accounts.gpg_key_id"><code>accounts.gpg_key_id</code></a>. Contacts' clients only accept it with a User ID of your address, which you add with <code>gpg --quick-add-uid KEY xmpp:you@example.org</code>. When the agent needs your passphrase, kage asks for it in the window.</p>
 <p>Every message is signed with your key, and encrypted to every key your contact announces and to yours, so your other clients and your server's archive can be read too. Your contact's keys get messages by the same <a href="config.html#encryption.trust"><code>encryption.trust</code></a> policy as OMEMO devices; <a href="config.html#accounts.gpg_peers"><code>accounts.gpg_peers</code></a> pins one key instead. A message is shown only if it's signed by a key its sender announces, with a User ID of their address.</p>
-<p>To see and change your contact's keys, open <em>Their OpenPGP keys</em> in their chat's settings: <kbd>v</kbd> verifies the highlighted key once you've compared its fingerprint with your contact's, <kbd>t</kbd> trusts it, <kbd>b</kbd> blocks it, so it gets no messages and what it signs isn't shown, and <kbd>u</kbd> leaves it to the trust policy.</p>
+<p>To see and change your contact's keys, open <em>Verify their OpenPGP keys</em> on their chat's page: <kbd>v</kbd> verifies the highlighted key once you've compared its fingerprint with your contact's, <kbd>t</kbd> trusts it, <kbd>b</kbd> blocks it, so it gets no messages and what it signs isn't shown, and <kbd>u</kbd> leaves it to the trust policy.</p>
 <p>GPG has no forward secrecy: whoever gets hold of a key later can read everything sent to it. Few clients support it; it suits contacts who already use it. <a href="config.html#encryption.gpg_disabled"><code>encryption.gpg_disabled</code></a> turns it off.</p>
 
 <h2 id="none">None</h2>
