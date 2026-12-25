@@ -86,8 +86,12 @@ func (c *Conn) readLoop() {
 	}
 }
 
+// shutdown ends the connection: the socket too, so a Call made after the
+// read loop gave up (a frame it couldn't decode) fails rather than sends
+// and waits for a reply nothing reads.
 func (c *Conn) shutdown() {
 	c.closeOnce.Do(func() {
+		c.nc.Close()
 		close(c.closed)
 		c.pendingMu.Lock()
 		for id, ch := range c.pending {
@@ -105,6 +109,14 @@ func (c *Conn) Call(call any) (any, error) {
 	id := c.nextID.Add(1)
 	ch := make(chan frame, 1)
 	c.pendingMu.Lock()
+	select {
+	case <-c.closed:
+		// shutdown already closed every pending reply; this one would wait
+		// forever.
+		c.pendingMu.Unlock()
+		return nil, ErrClosed
+	default:
+	}
 	c.pending[id] = ch
 	c.pendingMu.Unlock()
 
