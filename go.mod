@@ -29,9 +29,9 @@ require (
 	github.com/srwiley/oksvg v0.0.0-20261130192221-7226c6c68bde
 	github.com/srwiley/rasterx v0.0.0-20261128054241-78f2104be592
 	github.com/zalando/go-keyring v0.2.8
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.49.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.48.0
 	mellium.im/sasl v0.3.2
