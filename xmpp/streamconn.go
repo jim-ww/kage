@@ -22,18 +22,42 @@ type streamConn struct {
 }
 
 // traffic is the bytes a connection read and wrote, TLS records included.
-type traffic struct{ read, written atomic.Int64 }
+type traffic struct {
+	read, written atomic.Int64
+	// queued is how much of what was written the peer hasn't acknowledged
+	// yet (the socket's send queue); nil where the system doesn't say.
+	queued func() (int, bool)
+}
 
-// moved is a count that changes whenever anything is read or written.
+// moved is a count that changes whenever anything is read, or the peer
+// acknowledges anything written. A write alone isn't progress: on a dead
+// connection writes still succeed, into the send queue.
 func (t *traffic) moved() int64 {
 	if t == nil {
 		return 0
 	}
-	return t.read.Load() + t.written.Load()
+	n := t.read.Load()
+	if t.queued != nil {
+		if q, ok := t.queued(); ok {
+			n += t.written.Load() - int64(q)
+		}
+	}
+	return n
+}
+
+// allAcked reports whether the peer acknowledged everything written: the
+// connection is alive under the stream. known is false where the system
+// doesn't say.
+func (t *traffic) allAcked() (acked, known bool) {
+	if t == nil || t.queued == nil {
+		return false, false
+	}
+	q, ok := t.queued()
+	return ok && q == 0, ok
 }
 
 func newStreamConn(c net.Conn) streamConn {
-	return streamConn{Conn: c, traffic: &traffic{}}
+	return streamConn{Conn: c, traffic: &traffic{queued: sendQueue(c)}}
 }
 
 func (c streamConn) Read(p []byte) (int, error) {

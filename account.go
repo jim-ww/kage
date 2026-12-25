@@ -1253,12 +1253,27 @@ func keepAlive(ctx context.Context, s *accountSession, interval time.Duration) {
 		if client.Closed() || ctx.Err() != nil {
 			return // shutting down, not a dead connection
 		}
-		if !errors.Is(err, xmpp.ErrSilent) {
-			continue // the stream ended by itself; superviseAccount reconnects
-		}
-		slog.Warn("keepalive: connection silent; forcing reconnect", "jid", s.account.JID, "silence", keepAliveSilence)
-		client.Kill()
+		// Otherwise the stream ended by itself; superviseAccount reconnects.
+		endDeadStream(s.account.JID, client, err)
 	}
+}
+
+// endDeadStream ends client's stream if err, from CheckAlive, says it's
+// gone, so superviseAccount reconnects, and reports whether it did: a dead
+// connection is just closed, a broken stream is closed with a stream error
+// first (RFC 6120 §4.6.1, §4.6.2).
+func endDeadStream(jid string, client *xmpp.Client, err error) bool {
+	switch {
+	case errors.Is(err, xmpp.ErrBrokenStream):
+		slog.Warn("stream broken: the server acknowledges but doesn't answer; reconnecting", "jid", jid, "silence", keepAliveSilence)
+		client.EndBroken()
+	case errors.Is(err, xmpp.ErrSilent):
+		slog.Warn("connection silent; reconnecting", "jid", jid, "silence", keepAliveSilence)
+		client.Kill()
+	default:
+		return false
+	}
+	return true
 }
 
 // reconnectWithBackoff retries connecting with exponential backoff (capped

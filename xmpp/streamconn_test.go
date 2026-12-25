@@ -213,3 +213,44 @@ func TestStreamConnCountsTraffic(t *testing.T) {
 		t.Errorf("read %d, written %d; want 3, 5", r, w)
 	}
 }
+
+// TestTrafficMovedCountsOnlyAcknowledgedWrites: a write moves the count only
+// once the peer acknowledges it, and reads always do; without a send queue
+// to read, only reads.
+func TestTrafficMovedCountsOnlyAcknowledgedWrites(t *testing.T) {
+	queued := 0
+	tr := &traffic{queued: func() (int, bool) { return queued, true }}
+
+	before := tr.moved()
+	tr.written.Add(100)
+	queued = 100
+	if tr.moved() != before {
+		t.Error("an unacknowledged write moved the count")
+	}
+	if acked, known := tr.allAcked(); acked || !known {
+		t.Errorf("allAcked() = %v, %v with 100 queued; want false, true", acked, known)
+	}
+	queued = 40
+	if tr.moved() == before {
+		t.Error("an acknowledged write didn't move the count")
+	}
+	queued = 0
+	if acked, _ := tr.allAcked(); !acked {
+		t.Error("allAcked() false with nothing queued")
+	}
+
+	before = tr.moved()
+	tr.read.Add(1)
+	if tr.moved() == before {
+		t.Error("a read didn't move the count")
+	}
+
+	blind := &traffic{}
+	blind.written.Add(100)
+	if blind.moved() != 0 {
+		t.Error("a write moved the count with no send queue to read")
+	}
+	if _, known := blind.allAcked(); known {
+		t.Error("allAcked() known with no send queue to read")
+	}
+}
