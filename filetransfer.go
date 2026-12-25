@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jim-ww/kage/crypto/aesgcm"
@@ -453,7 +454,7 @@ func (t *fileTransfer) accept() error {
 		return fail(err)
 	}
 	file := t.offer.FileTransfer.File
-	sink := &receiveSink{f: f, size: file.Size, hash: xmpp.NewHashCheck(append(slices.Clone(file.Hashes), file.HashUsed...))}
+	sink := newReceiveSink(f, file.Size, xmpp.NewHashCheck(append(slices.Clone(file.Hashes), file.HashUsed...)))
 	sink.progress = t.progress("receiving "+t.name(), file.Size)
 	var w io.Writer = sink
 	var opener io.WriteCloser
@@ -548,12 +549,19 @@ func (t *fileTransfer) receive(ctx context.Context) {
 	done, replaced, sink, opener := t.done, t.replaced, t.sink, t.opener
 	t.mu.Unlock()
 
+	idle := time.NewTicker(receiveIdle / 4)
+	defer idle.Stop()
 	var err error
 wait:
 	for {
 		select {
 		case err = <-done:
 			break wait
+		case now := <-idle.C:
+			if sink.idleFor(now) >= receiveIdle {
+				err = fmt.Errorf("nothing arrived for %s", receiveIdle)
+				break wait
+			}
 		case <-replaced:
 			// In-band now: its end, not the data channel's.
 			t.mu.Lock()
@@ -686,6 +694,15 @@ func (t *fileTransfer) destPath() string {
 
 func (t *fileTransfer) partPath() string { return t.destPath() + ".part" }
 
+var (
+	// unsizedReceiveMax caps a file offered without its size.
+	unsizedReceiveMax int64 = 4 << 30
+	// receiveIdle is how long a file being received may go without a
+	// byte arriving before it's given up: longer than a data channel may
+	// take to open and be replaced by an in-band bytestream.
+	receiveIdle = 3 * time.Minute
+)
+
 // receiveSink is where a file's bytestream is written: the file, its hash
 // and the count, refusing more than was offered.
 type receiveSink struct {
@@ -694,12 +711,28 @@ type receiveSink struct {
 	n        int64
 	hash     *xmpp.HashCheck
 	progress func(int64)
+	last     atomic.Int64 // when a byte last arrived (or the sink was made), Unix nanoseconds
+}
+
+func newReceiveSink(f *os.File, size int64, hash *xmpp.HashCheck) *receiveSink {
+	s := &receiveSink{f: f, size: size, hash: hash}
+	s.last.Store(time.Now().UnixNano())
+	return s
+}
+
+// idleFor is how long nothing has arrived.
+func (s *receiveSink) idleFor(now time.Time) time.Duration {
+	return now.Sub(time.Unix(0, s.last.Load()))
 }
 
 func (s *receiveSink) Write(p []byte) (int, error) {
 	if s.size > 0 && s.n+int64(len(p)) > s.size {
 		return 0, errors.New("more than the file offered")
 	}
+	if s.size <= 0 && s.n+int64(len(p)) > unsizedReceiveMax {
+		return 0, errors.New("over the 4 GiB limit for a file offered without its size")
+	}
+	s.last.Store(time.Now().UnixNano())
 	n, err := s.f.Write(p)
 	if s.hash != nil {
 		s.hash.Write(p[:n])
