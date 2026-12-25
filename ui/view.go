@@ -160,7 +160,10 @@ func (m Model) drawFrameModals(g *draw.Grid) *draw.Grid {
 		m.drawSidebar(screen.Sub(draw.Rect{W: sw, H: sidebarRows}), sidebarInner)
 	}
 	if cw := m.chatAreaWidth(); cw > 0 {
-		m.drawChatStatus(screen.Sub(draw.Rect{X: sw, W: cw, H: 1}))
+		top, _ := m.modalArea()
+		if top > 0 {
+			m.drawChatStatus(screen.Sub(draw.Rect{X: sw, W: cw, H: 1}))
+		}
 		if m.modals.Open() {
 			// At the left edge, unstyled text starts in the root's colour,
 			// as every line of the frame string did; past the sidebar,
@@ -175,7 +178,7 @@ func (m Model) drawFrameModals(g *draw.Grid) *draw.Grid {
 					f.spots = append(f.spots, imageSpot{x: x, y: y, id: id, area: frame})
 				}
 			}
-			m.modals.Draw(screen.Sub(draw.Rect{X: sw, Y: chatStatusHeight, W: cw, H: rows}), base)
+			m.modals.Draw(screen.Sub(draw.Rect{X: sw, Y: top, W: cw, H: rows}), base)
 			m.modals.Mark = nil
 		} else {
 			rows := strings.Count(m.viewportFrame(), "\n") + 1
@@ -342,6 +345,10 @@ func (m Model) renderChatArea(colors uiColors) string {
 		viewportArea = strings.TrimSuffix(strings.Repeat(line+"\n", rows), "\n")
 	}
 
+	if top, _ := m.modalArea(); top == 0 {
+		// A screen takes the status row.
+		return joinVertical(viewportArea, inputBox)
+	}
 	// The status row, drawn later (drawChatStatus).
 	return joinVertical(strings.Repeat(" ", m.chatAreaWidth()), viewportArea, inputBox)
 }

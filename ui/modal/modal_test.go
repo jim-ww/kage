@@ -317,12 +317,36 @@ func TestColumnsUseTheWidth(t *testing.T) {
 	}
 }
 
+// A Fill modal is a screen: all the space, no border, "‹" and its title
+// on top, the body a column in.
 func TestFillTakesTheSpace(t *testing.T) {
 	s, _ := newStack(80, 20)
 	s.Push(&Modal[*host]{Title: "Help", Body: TextLines("short"), Fill: true})
 	lines := strings.Split(ansi.Strip(s.View()), "\n")
-	if len(lines) != 20 || ansi.StringWidth(strings.TrimRight(lines[0], " ")) != 80 {
+	if len(lines) != 20 || ansi.StringWidth(lines[0]) != 80 {
 		t.Fatalf("a Fill modal is %d rows, first %q - want all 20 rows, 80 wide", len(lines), lines[0])
+	}
+	if !strings.HasPrefix(lines[0], " ‹ Help") || lines[1] != " short"+strings.Repeat(" ", 74) {
+		t.Fatalf("want a top row and the body a column in, no border:\n%s", strings.Join(lines, "\n"))
+	}
+	if strings.ContainsAny(strings.Join(lines, ""), "╭│╰") {
+		t.Fatal("a screen has a border")
+	}
+}
+
+// A screen's "‹" closes it, as esc does; its tabs share its top row.
+func TestScreenBackAndTabs(t *testing.T) {
+	s, zm := newStack(80, 20)
+	h := &host{}
+	tabs := NewTabs(Tab{Title: "One", Body: TextLines("first")}, Tab{Title: "Two", Body: TextLines("second")})
+	s.Push(&Modal[*host]{Title: "Settings", Body: tabs, Fill: true, OnCancel: func(h *host) runtime.Cmd { h.canceled++; return nil }})
+	lines := strings.Split(ansi.Strip(zm.Scan(s.View())), "\n")
+	if !strings.Contains(lines[0], "Settings") || !strings.Contains(lines[0], "One") || !strings.Contains(lines[1], "first") {
+		t.Fatalf("want the tabs on the top row, the body under it:\n%s", strings.Join(lines, "\n"))
+	}
+	s.Update(h, click(zm.Get(s.backID())))
+	if h.canceled != 1 || s.Open() {
+		t.Fatalf("‹: canceled %d, open %v", h.canceled, s.Open())
 	}
 }
 

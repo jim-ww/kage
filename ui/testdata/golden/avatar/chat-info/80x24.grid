@@ -1,24 +1,24 @@
 grid 80 24
-| ● alice@exam… ▾ ⚙ │  ◧                  Bob <bob@example.test>                 |
-|                   │╭─ Bob ────────────────────────────────────────────────────╮|
-| 📌 # dev          ││ ▀▀▀▀▀▀▀▀  bob@example.test                               │|
-| dave: merged      ││ ▀▀▀▀▀▀▀▀  ● online                                       │|
-|│● Bob             ││ ▀▀▀▀▀▀▀▀  you see each other's status                    │|
-|│failed one        ││ ▀▀▀▀▀▀▀▀  last message 2026-03-14 15:02                  │|
-| ◐ Carol Longname… ││                                                          │|
-| (3) see you tomo… ││ Chat                                                     │|
-| ○ erin@example.t… ││   Name                                             Bob › │|
-| asks to see your… ││   Notifications                                       on │|
-| ⊘ Frank ⊘         ││   Pinned to the top                                   no │|
-| ok                ││                                                          │|
-|                   ││ Encryption                                               │|
-|                   ││   Sent with                            OMEMO (default) › │|
-|                   ││   Verify their devices                                 › │|
-|                   ││   Verify their OpenPGP keys                            › │|
-|                   ││                                                          │|
-|                   ││ Their profile                                            │|
-|                   ││   Name                                       Bob Builder │|
-|                   │╰─ enter open · c copy address · ^D scroll · esc close ────╯|
+| ● alice@exam… ▾ ⚙ │ ‹ Bob                                                      |
+|                   │ ▀▀▀▀▀▀▀▀  bob@example.test                                 |
+| 📌 # dev          │ ▀▀▀▀▀▀▀▀  ● online                                         |
+| dave: merged      │ ▀▀▀▀▀▀▀▀  you see each other's status                      |
+|│● Bob             │ ▀▀▀▀▀▀▀▀  last message 2026-03-14 15:02                    |
+|│failed one        │                                                            |
+| ◐ Carol Longname… │ Chat                                                       |
+| (3) see you tomo… │   Name                                               Bob › |
+| ○ erin@example.t… │   Notifications                                         on |
+| asks to see your… │   Pinned to the top                                     no |
+| ⊘ Frank ⊘         │                                                            |
+| ok                │ Encryption                                                 |
+|                   │   Sent with                              OMEMO (default) › |
+|                   │   Verify their devices                                   › |
+|                   │   Verify their OpenPGP keys                              › |
+|                   │                                                            |
+|                   │ Their profile                                              |
+|                   │   Name                                         Bob Builder |
+|                   │   Nickname                                             bob |
+|                   │ enter open · c copy address · ^D scroll · esc close        |
 |                   │────────────────────────────────────────────────────────────|
 | + New chat        │ › message...                                  📎    Send   |
 |                                                                                |
@@ -30,65 +30,65 @@ styles
 1 fg=p10
 2 attrs=bold
 3 fg=p1
-4 fg=p6 attrs=reverse
-5 fg=p6 attrs=bold,reverse
-6 fg=p6 attrs=bold
-7 fg=p1 attrs=bold
-8 fg=#0e0e80 bg=#0e2e80
-9 fg=#2e0e80 bg=#2e2e80
-10 fg=#4e0e80 bg=#5d3d77
-11 fg=#6f0e80 bg=#af7b56
-12 fg=#8f0e80 bg=#c37e55
-13 fg=#af0e80 bg=#bb4473
-14 fg=#d00e80 bg=#d02e80
-15 fg=#f00e80 bg=#f02e80
-16 fg=p7
-17 fg=#0e4e80 bg=#0e6f80
-18 fg=#3f5a77 bg=#89a156
-19 fg=#e8cd30 bg=#fadc28
-20 fg=#fadc28 bg=#fadc28
-21 fg=#f7d42c bg=#fadc28
-22 fg=#d96570 bg=#ecaf4b
-23 fg=#f04e80 bg=#f06f80
-24 fg=p10 attrs=bold
-25 fg=#0e8f80 bg=#0eaf80
-26 fg=#8cb455 bg=#49b773
-27 fg=#fadc28 bg=#f1da2c
-28 fg=#fadc28 bg=#f9db29
-29 fg=#edbe4a bg=#dcbb6b
-30 fg=#f08f80 bg=#f0af80
-31 fg=#0ed080 bg=#0ef080
-32 fg=#2ed080 bg=#2ef080
-33 fg=#6ad370 bg=#4ef080
-34 fg=#c1da4b bg=#6ff080
-35 fg=#d0db4a bg=#8ff080
-36 fg=#c2d56b bg=#aff080
-37 fg=#d0d080 bg=#d0f080
-38 fg=#f0d080 bg=#f0f080
-39 fg=p136
-40 fg=p8
-41 fg=p9
+4 fg=p6 attrs=bold
+5 fg=p1 attrs=bold
+6 fg=#0e0e80 bg=#0e2e80
+7 fg=#2e0e80 bg=#2e2e80
+8 fg=#4e0e80 bg=#5d3d77
+9 fg=#6f0e80 bg=#af7b56
+10 fg=#8f0e80 bg=#c37e55
+11 fg=#af0e80 bg=#bb4473
+12 fg=#d00e80 bg=#d02e80
+13 fg=#f00e80 bg=#f02e80
+14 fg=#0e4e80 bg=#0e6f80
+15 fg=#3f5a77 bg=#89a156
+16 fg=#e8cd30 bg=#fadc28
+17 fg=#fadc28 bg=#fadc28
+18 fg=#f7d42c bg=#fadc28
+19 fg=#d96570 bg=#ecaf4b
+20 fg=#f04e80 bg=#f06f80
+21 fg=p7
+22 fg=#0e8f80 bg=#0eaf80
+23 fg=#8cb455 bg=#49b773
+24 fg=#fadc28 bg=#f1da2c
+25 fg=#fadc28 bg=#f9db29
+26 fg=#edbe4a bg=#dcbb6b
+27 fg=#f08f80 bg=#f0af80
+28 fg=p10 attrs=bold
+29 fg=#0ed080 bg=#0ef080
+30 fg=#2ed080 bg=#2ef080
+31 fg=#6ad370 bg=#4ef080
+32 fg=#c1da4b bg=#6ff080
+33 fg=#d0db4a bg=#8ff080
+34 fg=#c2d56b bg=#aff080
+35 fg=#d0d080 bg=#d0f080
+36 fg=#f0d080 bg=#f0f080
+37 fg=p136
+38 fg=p6 attrs=reverse
+39 fg=p8
+40 fg=p9
+41 fg=p6 attrs=bold,reverse
 runs
-0 1+1:1 3+11:2 19+1:3 20+1:4 21+3:5 24+1:4 41+22:6
-1 19+4:3 23+3:7 26+54:3
-2 4+1:1 19+3:3 22+1:8 23+1:9 24+1:10 25+1:11 26+1:12 27+1:13 28+1:14 29+1:15 32+16:2 78+2:3
-3 1+12:16 19+3:3 22+1:17 23+1:18 24+1:19 25+2:20 27+1:21 28+1:22 29+1:23 32+1:1 78+2:3
-4 0+1:3 1+1:24 19+3:3 22+1:25 23+1:26 24+1:27 25+2:20 27+1:28 28+1:29 29+1:30 78+2:3
-5 0+1:3 1+10:16 19+3:3 22+1:31 23+1:32 24+1:33 25+1:34 26+1:35 27+1:36 28+1:37 29+1:38 78+2:3
-6 1+1:39 19+3:3 78+2:3
-7 1+17:16 19+3:3 22+4:6 78+2:3
-8 1+1:40 19+3:3 22+56:4 78+2:3
-9 1+17:16 19+3:3 76+2:16 78+2:3
-10 1+1:41 19+3:3 76+2:16 78+2:3
-11 1+2:16 19+3:3 78+2:3
-12 19+3:3 22+10:6 78+2:3
-13 19+3:3 61+17:16 78+2:3
-14 19+3:3 77+1:16 78+2:3
-15 19+3:3 77+1:16 78+2:3
-16 19+3:3 78+2:3
-17 19+3:3 22+13:6 78+2:3
-18 19+3:3 24+4:16 67+11:16 78+2:3
-19 19+4:3 23+5:6 29+7:40 36+1:6 38+15:40 53+2:6 56+9:40 65+3:6 69+5:40 74+6:3
-20 19+1:3 20+60:40
-21 1+10:16 19+1:3 21+12:40 33+33:16 71+1:4 72+6:5 78+1:4
-23 1+77:40
+0 1+1:1 3+11:2 19+1:3 21+1:4 23+3:5
+1 19+1:3 21+1:6 22+1:7 23+1:8 24+1:9 25+1:10 26+1:11 27+1:12 28+1:13 31+16:2
+2 4+1:1 19+1:3 21+1:14 22+1:15 23+1:16 24+2:17 26+1:18 27+1:19 28+1:20 31+1:1
+3 1+12:21 19+1:3 21+1:22 22+1:23 23+1:24 24+2:17 26+1:25 27+1:26 28+1:27
+4 0+1:3 1+1:28 19+1:3 21+1:29 22+1:30 23+1:31 24+1:32 25+1:33 26+1:34 27+1:35 28+1:36
+5 0+1:3 1+10:21 19+1:3
+6 1+1:37 19+1:3 21+4:4
+7 1+17:21 19+1:3 21+58:38
+8 1+1:39 19+1:3 77+2:21
+9 1+17:21 19+1:3 77+2:21
+10 1+1:40 19+1:3
+11 1+2:21 19+1:3 21+10:4
+12 19+1:3 62+17:21
+13 19+1:3 78+1:21
+14 19+1:3 78+1:21
+15 19+1:3
+16 19+1:3 21+13:4
+17 19+1:3 23+4:21 68+11:21
+18 19+1:3 23+8:21 76+3:21
+19 19+1:3 21+5:4 27+7:39 34+1:4 36+15:39 51+2:4 54+9:39 63+3:4 67+5:39
+20 19+1:3 20+60:39
+21 1+10:21 19+1:3 21+12:39 33+33:21 71+1:38 72+6:41 78+1:38
+23 1+77:39

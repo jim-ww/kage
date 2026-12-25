@@ -26,7 +26,8 @@ func newModalStack(zm *zone.Manager, colors uiColors) modal.Stack[*Model] {
 // modal does.
 func (m *Model) openModal(md *modal.Modal[*Model]) Cmd {
 	cmd := m.modals.Push(md)
-	m.modals.SetSize(m.chatAreaWidth(), m.popupAreaHeight())
+	_, h := m.modalArea()
+	m.modals.SetSize(m.chatAreaWidth(), h)
 	return cmd
 }
 

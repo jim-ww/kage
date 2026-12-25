@@ -1,22 +1,21 @@
 grid 120 40
-| ● alice@example.test    ▾ ⚙ │  ◧                                 Bob <bob@example.test>                                |
-|                             │                                                                                          |
-| 📌 # dev                    │                                                                                          |
-| dave: merged                │                                                                                          |
-|│● Bob                       │                                                                                          |
-|│failed one                  │                                                                                          |
+| ● alice@example.test    ▾ ⚙ │ ‹ Settings   alice@example.test   App                                                    |
+|                             │   Status                                                online ›                         |
+| 📌 # dev                    │   Avatar                                                       ›                         |
+| dave: merged                │   Profile                                                      ›                         |
+|│● Bob                       │   Contacts                                                     ›                         |
+|│failed one                  │   Open first at start                                        yes                         |
 | ◐ Carol Longname-Hyphenate… │                                                                                          |
-| (3) see you tomorrow then   │                                                                                          |
-| ○ erin@example.test         │                                                                                          |
-| asks to see your status     │                                                                                          |
+| (3) see you tomorrow then   │ Encryption                                                                               |
+| ○ erin@example.test         │   This account's devices                                       ›                         |
+| asks to see your status     │   Verify your other devices                                    ›                         |
 | ⊘ Frank ⊘                   │                                                                                          |
-| ok                          │                                                                                          |
+| ok                          │ Sign-in                                                                                  |
+|                             │   Change password                                              ›                         |
 |                             │                                                                                          |
-|                             │                                                                                          |
-|                             │                                                                                          |
-|                             │               ╭─ alice@example.test · Password ──────────────────────────╮               |
-|                             │               │ Changes it on the server and where kage keeps it. Other  │               |
-|                             │               │ devices of the account will need it to log in.           │               |
+|                             │ Danger zone   ╭─ alice@example.test · Password ──────────────────────────╮               |
+|                             │   Remove from │ Changes it on the server and where kage keeps it. Other  │               |
+|                             │   Delete accou│ devices of the account will need it to log in.           │               |
 |                             │               │                                                          │               |
 |                             │               │ New password:                                            │               |
 |                             │               │ Confirm:                                                 │               |
@@ -35,6 +34,7 @@ grid 120 40
 |                             │                                                                                          |
 |                             │                                                                                          |
 |                             │                                                                                          |
+|                             │ enter open · tab app · esc close                                                         |
 |                             │──────────────────────────────────────────────────────────────────────────────────────────|
 | + New chat                  │ › message...                                                                📎    Send   |
 |                                                                                                                        |
@@ -46,39 +46,40 @@ styles
 1 fg=p10
 2 attrs=bold
 3 fg=p1
-4 fg=p6 attrs=reverse
-5 fg=p6 attrs=bold,reverse
-6 fg=p6 attrs=bold
+4 fg=p6 attrs=bold
+5 fg=p1 attrs=bold
+6 fg=p6 attrs=bold underline=single
 7 fg=p7
 8 fg=p10 attrs=bold
 9 fg=p136
 10 fg=p8
 11 fg=p9
-12 fg=p1 attrs=bold
+12 fg=p6 attrs=reverse
 13 fg=p6
+14 fg=p6 attrs=bold,reverse
 runs
-0 1+1:1 3+18:2 29+1:3 30+1:4 31+3:5 34+1:4 66+22:6
-1 29+1:3
-2 4+1:1 29+1:3
-3 1+12:7 29+1:3
-4 0+1:3 1+1:8 29+1:3
-5 0+1:3 1+10:7 29+1:3
+0 1+1:1 3+18:2 29+1:3 31+1:4 33+8:5 44+18:6 65+3:7
+1 29+1:3 87+8:7
+2 4+1:1 29+1:3 94+1:7
+3 1+12:7 29+1:3 94+1:7
+4 0+1:3 1+1:8 29+1:3 94+1:7
+5 0+1:3 1+10:7 29+1:3 92+3:7
 6 1+1:9 29+1:3
-7 1+25:7 29+1:3
-8 1+1:10 29+1:3
-9 1+23:7 29+1:3
+7 1+25:7 29+1:3 31+10:4
+8 1+1:10 29+1:3 94+1:7
+9 1+23:7 29+1:3 94+1:7
 10 1+1:11 29+1:3
-11 1+2:7 29+1:3
-12 29+1:3
+11 1+2:7 29+1:3 31+7:4
+12 29+1:3 31+64:12
 13 29+1:3
-14 29+1:3
-15 29+1:3 45+3:3 48+29:12 77+28:3
-16 29+1:3 45+2:3 47+56:7 103+2:3
-17 29+1:3 45+2:3 47+56:7 103+2:3
-18 29+1:3 45+2:3 103+2:3
-19 29+1:3 45+2:3 47+14:13 61+1:4 103+2:3
-20 29+1:3 45+2:3 47+14:10 61+42:7 103+2:3
-21 29+1:3 45+3:3 48+5:6 54+9:10 63+3:6 67+13:10 80+3:6 84+5:10 89+16:3
+14 29+1:3 31+11:4 45+3:3 48+29:5 77+28:3
+15 29+1:3 33+12:5 45+2:3 47+56:7 103+2:3
+16 29+1:3 33+12:5 45+2:3 47+56:7 103+2:3
+17 29+1:3 45+2:3 103+2:3
+18 29+1:3 45+2:3 47+14:13 61+1:12 103+2:3
+19 29+1:3 45+2:3 47+14:10 61+42:7 103+2:3
+20 29+1:3 45+3:3 48+5:4 54+9:10 63+3:4 67+13:10 80+3:4 84+5:10 89+16:3
+21 29+1:3
 22 29+1:3
 23 29+1:3
 24 29+1:3
@@ -92,7 +93,7 @@ runs
 32 29+1:3
 33 29+1:3
 34 29+1:3
-35 29+1:3
+35 29+1:3 31+5:4 37+7:10 44+3:4 48+6:10 54+3:4 58+5:10
 36 29+1:3 30+90:10
-37 1+10:7 29+1:3 31+12:10 43+63:7 111+1:4 112+6:5 118+1:4
+37 1+10:7 29+1:3 31+12:10 43+63:7 111+1:12 112+6:14 118+1:12
 39 1+116:10

@@ -1,20 +1,20 @@
 grid 50 20
-|  ◨             Bob <bob@example.test>            |
-|╭─ Bob ──────────────────────────────────────────╮|
-|│ ▀▀▀▀▀▀▀▀  bob@example.test                     │|
-|│ ▀▀▀▀▀▀▀▀  ● online                             │|
-|│ ▀▀▀▀▀▀▀▀  you see each other's status          │|
-|│ ▀▀▀▀▀▀▀▀  last message 2026-03-14 15:02        │|
-|│                                                │|
-|│ Chat                                           │|
-|│   Name                                   Bob › │|
-|│   Notifications                             on │|
-|│   Pinned to the top                         no │|
-|│                                                │|
-|│ Encryption                                     │|
-|│   Sent with                  OMEMO (default) › │|
-|│   Verify their devices                       › │|
-|╰─ enter open · ^D scroll · esc close ───────────╯|
+| ‹ Bob                                            |
+| ▀▀▀▀▀▀▀▀  bob@example.test                       |
+| ▀▀▀▀▀▀▀▀  ● online                               |
+| ▀▀▀▀▀▀▀▀  you see each other's status            |
+| ▀▀▀▀▀▀▀▀  last message 2026-03-14 15:02          |
+|                                                  |
+| Chat                                             |
+|   Name                                     Bob › |
+|   Notifications                               on |
+|   Pinned to the top                           no |
+|                                                  |
+| Encryption                                       |
+|   Sent with                    OMEMO (default) › |
+|   Verify their devices                         › |
+|   Verify their OpenPGP keys                    › |
+| enter open · ^D scroll · esc close               |
 |──────────────────────────────────────────────────|
 | › m                                 📎    Send   |
 |                                                  |
@@ -22,61 +22,58 @@ grid 50 20
 wide
 17 37 2
 styles
-1 fg=p6 attrs=reverse
-2 fg=p6 attrs=bold,reverse
-3 fg=p6 attrs=bold
-4 fg=p1
-5 fg=p1 attrs=bold
-6 fg=#0e0e80 bg=#0e2e80
-7 fg=#2e0e80 bg=#2e2e80
-8 fg=#4e0e80 bg=#5d3d77
-9 fg=#6f0e80 bg=#af7b56
-10 fg=#8f0e80 bg=#c37e55
-11 fg=#af0e80 bg=#bb4473
-12 fg=#d00e80 bg=#d02e80
-13 fg=#f00e80 bg=#f02e80
-14 attrs=bold
-15 fg=#0e4e80 bg=#0e6f80
-16 fg=#3f5a77 bg=#89a156
-17 fg=#e8cd30 bg=#fadc28
-18 fg=#fadc28 bg=#fadc28
-19 fg=#f7d42c bg=#fadc28
-20 fg=#d96570 bg=#ecaf4b
-21 fg=#f04e80 bg=#f06f80
-22 fg=p10
-23 fg=#0e8f80 bg=#0eaf80
-24 fg=#8cb455 bg=#49b773
-25 fg=#fadc28 bg=#f1da2c
-26 fg=#fadc28 bg=#f9db29
-27 fg=#edbe4a bg=#dcbb6b
-28 fg=#f08f80 bg=#f0af80
-29 fg=#0ed080 bg=#0ef080
-30 fg=#2ed080 bg=#2ef080
-31 fg=#6ad370 bg=#4ef080
-32 fg=#c1da4b bg=#6ff080
-33 fg=#d0db4a bg=#8ff080
-34 fg=#c2d56b bg=#aff080
-35 fg=#d0d080 bg=#d0f080
-36 fg=#f0d080 bg=#f0f080
-37 fg=p7
-38 fg=p8
+1 fg=p6 attrs=bold
+2 fg=p1 attrs=bold
+3 fg=#0e0e80 bg=#0e2e80
+4 fg=#2e0e80 bg=#2e2e80
+5 fg=#4e0e80 bg=#5d3d77
+6 fg=#6f0e80 bg=#af7b56
+7 fg=#8f0e80 bg=#c37e55
+8 fg=#af0e80 bg=#bb4473
+9 fg=#d00e80 bg=#d02e80
+10 fg=#f00e80 bg=#f02e80
+11 attrs=bold
+12 fg=#0e4e80 bg=#0e6f80
+13 fg=#3f5a77 bg=#89a156
+14 fg=#e8cd30 bg=#fadc28
+15 fg=#fadc28 bg=#fadc28
+16 fg=#f7d42c bg=#fadc28
+17 fg=#d96570 bg=#ecaf4b
+18 fg=#f04e80 bg=#f06f80
+19 fg=p10
+20 fg=#0e8f80 bg=#0eaf80
+21 fg=#8cb455 bg=#49b773
+22 fg=#fadc28 bg=#f1da2c
+23 fg=#fadc28 bg=#f9db29
+24 fg=#edbe4a bg=#dcbb6b
+25 fg=#f08f80 bg=#f0af80
+26 fg=#0ed080 bg=#0ef080
+27 fg=#2ed080 bg=#2ef080
+28 fg=#6ad370 bg=#4ef080
+29 fg=#c1da4b bg=#6ff080
+30 fg=#d0db4a bg=#8ff080
+31 fg=#c2d56b bg=#aff080
+32 fg=#d0d080 bg=#d0f080
+33 fg=#f0d080 bg=#f0f080
+34 fg=p6 attrs=reverse
+35 fg=p7
+36 fg=p8
+37 fg=p6 attrs=bold,reverse
 runs
-0 0+1:1 1+3:2 4+1:1 16+22:3
-1 0+3:4 3+3:5 6+44:4
-2 0+2:4 2+1:6 3+1:7 4+1:8 5+1:9 6+1:10 7+1:11 8+1:12 9+1:13 12+16:14 48+2:4
-3 0+2:4 2+1:15 3+1:16 4+1:17 5+2:18 7+1:19 8+1:20 9+1:21 12+1:22 48+2:4
-4 0+2:4 2+1:23 3+1:24 4+1:25 5+2:18 7+1:26 8+1:27 9+1:28 48+2:4
-5 0+2:4 2+1:29 3+1:30 4+1:31 5+1:32 6+1:33 7+1:34 8+1:35 9+1:36 48+2:4
-6 0+2:4 48+2:4
-7 0+2:4 2+4:3 48+2:4
-8 0+2:4 2+46:1 48+2:4
-9 0+2:4 46+2:37 48+2:4
-10 0+2:4 46+2:37 48+2:4
-11 0+2:4 48+2:4
-12 0+2:4 2+10:3 48+2:4
-13 0+2:4 31+17:37 48+2:4
-14 0+2:4 47+1:37 48+2:4
-15 0+3:4 3+5:3 9+7:38 16+2:3 19+9:38 28+3:3 32+5:38 37+13:4
-16 0+50:38
-17 1+3:38 41+1:1 42+6:2 48+1:1
-19 1+48:38
+0 1+1:1 3+3:2
+1 1+1:3 2+1:4 3+1:5 4+1:6 5+1:7 6+1:8 7+1:9 8+1:10 11+16:11
+2 1+1:12 2+1:13 3+1:14 4+2:15 6+1:16 7+1:17 8+1:18 11+1:19
+3 1+1:20 2+1:21 3+1:22 4+2:15 6+1:23 7+1:24 8+1:25
+4 1+1:26 2+1:27 3+1:28 4+1:29 5+1:30 6+1:31 7+1:32 8+1:33
+6 1+4:1
+7 1+48:34
+8 47+2:35
+9 47+2:35
+11 1+10:1
+12 32+17:35
+13 48+1:35
+14 48+1:35
+15 1+5:1 7+7:36 14+2:1 17+9:36 26+3:1 30+5:36
+16 0+50:36
+17 1+3:36 41+1:34 42+6:37 48+1:34
+19 1+48:36

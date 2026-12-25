@@ -284,6 +284,7 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 		}
 		if rm.modals.Open() {
 			rm.refreshSettings()
+			rm.sizeModals()
 			retModel = rm
 		}
 		if rm.width > 0 && rm.chats != nil && rm.input != nil && rm.chats.Height() != rm.chatListHeight() {

@@ -77,7 +77,27 @@ func (m *Model) updateSizes() {
 	if atBottom {
 		m.viewport.GotoBottom()
 	}
-	m.modals.SetSize(m.chatAreaWidth(), m.popupAreaHeight())
+	_, h := m.modalArea()
+	m.modals.SetSize(m.chatAreaWidth(), h)
+}
+
+// modalArea is where in the chat area modals show: from row top, height
+// rows. A dialog leaves the chat's top row; a screen takes it for its own
+// "‹ Title" row, as what it's about replaces the chat.
+func (m Model) modalArea() (top, height int) {
+	if m.modals.Screen() {
+		return 0, m.popupAreaHeight() + chatStatusHeight
+	}
+	return chatStatusHeight, m.popupAreaHeight()
+}
+
+// sizeModals fits the modals to their area where it changed, as it does
+// when a screen opens or closes.
+func (m *Model) sizeModals() {
+	_, h := m.modalArea()
+	if w0, h0 := m.modals.Size(); w0 != m.chatAreaWidth() || h0 != h {
+		m.modals.SetSize(m.chatAreaWidth(), h)
+	}
 }
 
 // buttonGap is the blank column separating the attach and send buttons —

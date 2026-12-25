@@ -1,20 +1,20 @@
 grid 50 20
-|  ◨   erin@example.test · asks to see your statu… |
-|╭─ erin@example.test ────────────────────────────╮|
-|│ erin@example.test                              │|
-|│ ○ offline                                      │|
-|│ last message 2026-03-13 10:00                  │|
-|│                                                │|
-|│ They ask to see your status                    │|
-|│   Let them see your status                     │|
-|│   Don't let them see your status               │|
-|│                                                │|
-|│ Chat                                           │|
-|│   Name                     erin@example.test › │|
-|│   Notifications                             on │|
-|│   Pinned to the top                         no │|
-|│                                                │|
-|╰─ enter open · ^D scroll · esc close ───────────╯|
+| ‹ erin@example.test                              |
+| erin@example.test                                |
+| ○ offline                                        |
+| last message 2026-03-13 10:00                    |
+|                                                  |
+| They ask to see your status                      |
+|   Let them see your status                       |
+|   Don't let them see your status                 |
+|                                                  |
+| Chat                                             |
+|   Name                       erin@example.test › |
+|   Notifications                               on |
+|   Pinned to the top                           no |
+|                                                  |
+| Encryption                                       |
+| enter open · ^D scroll · esc close               |
 |──────────────────────────────────────────────────|
 | › m                                 📎    Send   |
 |                                                  |
@@ -22,31 +22,25 @@ grid 50 20
 wide
 17 37 2
 styles
-1 fg=p6 attrs=reverse
-2 fg=p6 attrs=bold,reverse
-3 fg=p6 attrs=bold
-4 fg=p1
-5 fg=p1 attrs=bold
-6 attrs=bold
-7 fg=p8
-8 fg=p7
+1 fg=p6 attrs=bold
+2 fg=p1 attrs=bold
+3 attrs=bold
+4 fg=p8
+5 fg=p6 attrs=reverse
+6 fg=p7
+7 fg=p6 attrs=bold,reverse
 runs
-0 0+1:1 1+3:2 4+1:1 6+43:3
-1 0+3:4 3+17:5 20+30:4
-2 0+2:4 2+17:6 48+2:4
-3 0+2:4 2+1:7 48+2:4
-4 0+2:4 48+2:4
-5 0+2:4 48+2:4
-6 0+2:4 2+27:3 48+2:4
-7 0+2:4 2+46:1 48+2:4
-8 0+2:4 48+2:4
-9 0+2:4 48+2:4
-10 0+2:4 2+4:3 48+2:4
-11 0+2:4 29+19:8 48+2:4
-12 0+2:4 46+2:8 48+2:4
-13 0+2:4 46+2:8 48+2:4
-14 0+2:4 48+2:4
-15 0+3:4 3+5:3 9+7:7 16+2:3 19+9:7 28+3:3 32+5:7 37+13:4
-16 0+50:7
-17 1+3:7 41+1:1 42+6:2 48+1:1
-19 1+48:7
+0 1+1:1 3+17:2
+1 1+17:3
+2 1+1:4
+5 1+27:1
+6 1+48:5
+9 1+4:1
+10 30+19:6
+11 47+2:6
+12 47+2:6
+14 1+10:1
+15 1+5:1 7+7:4 14+2:1 17+9:4 26+3:1 30+5:4
+16 0+50:4
+17 1+3:4 41+1:5 42+6:7 48+1:5
+19 1+48:4

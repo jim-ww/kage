@@ -39,11 +39,40 @@ func drawerOf(body Component) Drawer {
 // Draw draws the top modal into r, the space modals are shown in, centred
 // in it as View lays it out. Its body is laid out from View's lines, each
 // starting in base: what unstyled text at the start of a line has.
+//
+// A dialog opened from a screen shows over it: the screen is drawn first.
 func (s *Stack[H]) Draw(r draw.Region, base draw.Style) {
-	top := s.Top()
-	if top == nil {
+	if s.Top() == nil {
 		return
 	}
+	if i := s.screenBelow(); i >= 0 {
+		saved, hover := s.modals, s.hoverHint
+		s.modals, s.hoverHint = saved[:i+1], -1
+		s.sizeTop()
+		s.drawTop(r, base)
+		// The dialog keeps its size: it's decided when it's shown.
+		s.modals, s.hoverHint = saved, hover
+	}
+	s.drawTop(r, base)
+}
+
+// screenBelow is the index of the topmost screen under the top modal, -1
+// for none or when the top is one.
+func (s *Stack[H]) screenBelow() int {
+	if s.screen() {
+		return -1
+	}
+	for i := len(s.modals) - 2; i >= 0; i-- {
+		if s.modals[i].Fill {
+			return i
+		}
+	}
+	return -1
+}
+
+// drawTop draws the top modal.
+func (s *Stack[H]) drawTop(r draw.Region, base draw.Style) {
+	top := s.Top()
 	st := s.styles()
 	width := top.width
 	cols, _ := s.chrome()
@@ -72,7 +101,7 @@ func (s *Stack[H]) Draw(r draw.Region, base draw.Style) {
 	if top.Fill {
 		bodyRows = max(rows, s.bodyHeight())
 	}
-	title := st.Title.Render(truncate(top.Title, max(1, inner-2)))
+	title := s.titleRow(top, inner)
 	hintList, kept := s.hints(top)
 	hintWidth := inner
 	if s.bordered() {
@@ -125,9 +154,10 @@ func (s *Stack[H]) Draw(r draw.Region, base draw.Style) {
 		edge(height-1, "╰", hints, "╯")
 		return
 	}
-	line(0, 0, padTo(title, inner))
-	s.drawBody(frame.Sub(draw.Rect{Y: 1, W: inner, H: bodyRows}), top, drawer, body, line, 0)
-	line(0, height-1, padTo(hints, inner))
+	x := s.margin()
+	line(x, 0, padTo(title, inner))
+	s.drawBody(frame.Sub(draw.Rect{X: x, Y: 1, W: inner, H: bodyRows}), top, drawer, body, line, x)
+	line(x, height-1, padTo(hints, inner))
 }
 
 // drawBody draws the body into r: natively, or its lines padded to r's

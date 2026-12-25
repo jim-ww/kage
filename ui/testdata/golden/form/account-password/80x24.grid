@@ -1,24 +1,24 @@
 grid 80 24
-| ● alice@exam… ▾ ⚙ │  ◧                  Bob <bob@example.test>                 |
-|                   │                                                            |
-| 📌 # dev          │                                                            |
-| dave: merged      │                                                            |
-|│● Bob             │                                                            |
-|│failed one        │                                                            |
-| ◐ Carol Longname… │                                                            |
-| (3) see you tomo… │╭─ alice@example.test · Password ──────────────────────────╮|
-| ○ erin@example.t… ││ Changes it on the server and where kage keeps it. Other  │|
-| asks to see your… ││ devices of the account will need it to log in.           │|
-| ⊘ Frank ⊘         ││                                                          │|
-| ok                ││ New password:                                            │|
-|                   ││ Confirm:                                                 │|
+| ● alice@exam… ▾ ⚙ │ ‹ Settings   alice@example.test   App                      |
+|                   │   Status                                          online › |
+| 📌 # dev          │   Avatar                                                 › |
+| dave: merged      │   Profile                                                › |
+|│● Bob             │   Contacts                                               › |
+|│failed one        │   Open first at start                                  yes |
+| ◐ Carol Longname… │╭─ alice@example.test · Password ──────────────────────────╮|
+| (3) see you tomo… ││ Changes it on the server and where kage keeps it. Other  │|
+| ○ erin@example.t… ││ devices of the account will need it to log in.           │|
+| asks to see your… ││                                                          │|
+| ⊘ Frank ⊘         ││ New password:                                            │|
+| ok                ││ Confirm:                                                 │|
 |                   │╰─ enter change · tab next field · esc close ──────────────╯|
 |                   │                                                            |
+|                   │ Danger zone                                                |
+|                   │   Remove from kage, keeping history                        |
+|                   │   Delete account from server                               |
 |                   │                                                            |
 |                   │                                                            |
-|                   │                                                            |
-|                   │                                                            |
-|                   │                                                            |
+|                   │ enter open · tab app · esc close                           |
 |                   │────────────────────────────────────────────────────────────|
 | + New chat        │ › message...                                  📎    Send   |
 |                                                                                |
@@ -30,37 +30,38 @@ styles
 1 fg=p10
 2 attrs=bold
 3 fg=p1
-4 fg=p6 attrs=reverse
-5 fg=p6 attrs=bold,reverse
-6 fg=p6 attrs=bold
+4 fg=p6 attrs=bold
+5 fg=p1 attrs=bold
+6 fg=p6 attrs=bold underline=single
 7 fg=p7
 8 fg=p10 attrs=bold
 9 fg=p136
-10 fg=p1 attrs=bold
-11 fg=p8
-12 fg=p9
-13 fg=p6
+10 fg=p8
+11 fg=p9
+12 fg=p6
+13 fg=p6 attrs=reverse
+14 fg=p6 attrs=bold,reverse
 runs
-0 1+1:1 3+11:2 19+1:3 20+1:4 21+3:5 24+1:4 41+22:6
-1 19+1:3
-2 4+1:1 19+1:3
-3 1+12:7 19+1:3
-4 0+1:3 1+1:8 19+1:3
-5 0+1:3 1+10:7 19+1:3
-6 1+1:9 19+1:3
-7 1+17:7 19+4:3 23+29:10 52+28:3
-8 1+1:11 19+3:3 22+56:7 78+2:3
-9 1+17:7 19+3:3 22+56:7 78+2:3
-10 1+1:12 19+3:3 78+2:3
-11 1+2:7 19+3:3 22+14:13 36+1:4 78+2:3
-12 19+3:3 22+14:11 36+42:7 78+2:3
-13 19+4:3 23+5:6 29+9:11 38+3:6 42+13:11 55+3:6 59+5:11 64+16:3
-14 19+1:3
-15 19+1:3
-16 19+1:3
+0 1+1:1 3+11:2 19+1:3 21+1:4 23+8:5 34+18:6 55+3:7
+1 19+1:3 71+8:7
+2 4+1:1 19+1:3 78+1:7
+3 1+12:7 19+1:3 78+1:7
+4 0+1:3 1+1:8 19+1:3 78+1:7
+5 0+1:3 1+10:7 19+1:3 76+3:7
+6 1+1:9 19+4:3 23+29:5 52+28:3
+7 1+17:7 19+3:3 22+56:7 78+2:3
+8 1+1:10 19+3:3 22+56:7 78+2:3
+9 1+17:7 19+3:3 78+2:3
+10 1+1:11 19+3:3 22+14:12 36+1:13 78+2:3
+11 1+2:7 19+3:3 22+14:10 36+42:7 78+2:3
+12 19+4:3 23+5:4 29+9:10 38+3:4 42+13:10 55+3:4 59+5:10 64+16:3
+13 19+1:3
+14 19+1:3 21+11:4
+15 19+1:3 23+33:5
+16 19+1:3 23+26:5
 17 19+1:3
 18 19+1:3
-19 19+1:3
-20 19+1:3 20+60:11
-21 1+10:7 19+1:3 21+12:11 33+33:7 71+1:4 72+6:5 78+1:4
-23 1+77:11
+19 19+1:3 21+5:4 27+7:10 34+3:4 38+6:10 44+3:4 48+5:10
+20 19+1:3 20+60:10
+21 1+10:7 19+1:3 21+12:10 33+33:7 71+1:13 72+6:14 78+1:13
+23 1+77:10

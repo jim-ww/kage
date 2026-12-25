@@ -35,6 +35,9 @@ type TabResult struct {
 type Tabs struct {
 	Tabs   []Tab
 	Styles TabStyles
+	// Inline leaves the title row out of what it shows, for whoever shows
+	// it to put TitleRow elsewhere: a screen's title row.
+	Inline bool
 
 	active int
 	hover  int
@@ -63,6 +66,11 @@ func NewTabs(tabs ...Tab) *Tabs {
 		hover: -1,
 	}
 }
+
+// tabbed is a body that is, or embeds, a Tabs.
+type tabbed interface{ asTabs() *Tabs }
+
+func (t *Tabs) asTabs() *Tabs { return t }
 
 // Active is the index of the tab showing.
 func (t *Tabs) Active() int { return t.active }
@@ -124,6 +132,18 @@ func (t *Tabs) Update(msg runtime.Msg) (runtime.Cmd, Outcome) {
 }
 
 func (t *Tabs) View() string {
+	body := t.Tabs[t.active].Body.View()
+	if pad := t.tallest() - (strings.Count(body, "\n") + 1); pad > 0 {
+		body += strings.Repeat("\n", pad)
+	}
+	if t.Inline {
+		return body
+	}
+	return t.TitleRow() + "\n" + body
+}
+
+// TitleRow is the tabs' titles, each marked for clicks.
+func (t *Tabs) TitleRow() string {
 	titles := make([]string, len(t.Tabs))
 	for i, tab := range t.Tabs {
 		style := t.Styles.Inactive
@@ -138,11 +158,7 @@ func (t *Tabs) View() string {
 			titles[i] = t.zone.Mark(t.titleID(i), titles[i])
 		}
 	}
-	body := t.Tabs[t.active].Body.View()
-	if pad := t.tallest() - (strings.Count(body, "\n") + 1); pad > 0 {
-		body += strings.Repeat("\n", pad)
-	}
-	return strings.Join(titles, "   ") + "\n" + body
+	return strings.Join(titles, "   ")
 }
 
 // tallest is the height of the tallest tab's body.
@@ -156,11 +172,22 @@ func (t *Tabs) tallest() int {
 
 func (t *Tabs) SetSize(width, height int) {
 	t.width, t.height = width, height
+	if !t.Inline {
+		height--
+	}
 	for _, tab := range t.Tabs {
 		if s, ok := tab.Body.(Sizer); ok {
-			s.SetSize(width, max(1, height-1))
+			s.SetSize(width, max(1, height))
 		}
 	}
+}
+
+// titleRows is the rows the title row takes in what it shows.
+func (t *Tabs) titleRows() int {
+	if t.Inline {
+		return 0
+	}
+	return 1
 }
 
 func (t *Tabs) PreferredWidth() int {
@@ -202,7 +229,7 @@ func (t *Tabs) Blur() {
 func (t *Tabs) CursorLine() int {
 	if c, ok := t.Tabs[t.active].Body.(Cursorer); ok {
 		if line := c.CursorLine(); line >= 0 {
-			return 1 + line
+			return t.titleRows() + line
 		}
 	}
 	return -1
@@ -223,13 +250,16 @@ func (t *Tabs) Hints() []Hint {
 type tabsDrawer struct{ *Tabs }
 
 func (t tabsDrawer) Rows() int {
-	return 1 + max(t.tallest(), bodyRows(t.Tabs.Tabs[t.active].Body))
+	return t.titleRows() + max(t.tallest(), bodyRows(t.Tabs.Tabs[t.active].Body))
 }
 
 func (t tabsDrawer) Draw(r draw.Region, first int) {
 	w, h := r.Size()
 	at := r.Bounds()
 	row := -first
+	if t.Inline {
+		row-- // as if the title row were above, out of sight
+	}
 	if row == 0 {
 		x := 0
 		// ellipsis is the style at column w-1, where a row too wide for r
