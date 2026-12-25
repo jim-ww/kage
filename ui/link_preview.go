@@ -8,15 +8,14 @@ import (
 	"image"
 	"io"
 	"mime"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
+	"github.com/jim-ww/kage/publichttp"
 	"github.com/jim-ww/kage/ui/ansi"
 	"golang.org/x/net/html"
 )
@@ -28,7 +27,7 @@ import (
 // Off by default (DisplayOptions.LinkPreviews): fetching a link tells
 // whoever runs it, at this IP, that the message was read - and the link
 // is the sender's choice, so neither are any addresses on this machine
-// or its network reachable through it (see publicOnlyDial).
+// or its network reachable through it (see publichttp).
 
 var linkPreviewsOn atomic.Bool
 
@@ -106,52 +105,7 @@ const (
 	linkFetchTimeout  = 10 * time.Second
 )
 
-// allowLoopbackLinks lets tests reach an httptest server; see
-// publicOnlyDial.
-var allowLoopbackLinks bool
-
-// publicOnlyDial refuses every address that isn't a public unicast one,
-// checked on the address actually dialed - after DNS, and for every
-// redirect - so a link can't make kage request anything on this machine
-// or its network.
-func publicOnlyDial(_, address string, _ syscall.RawConn) error {
-	host, _, err := net.SplitHostPort(address)
-	if err != nil {
-		return err
-	}
-	ip := net.ParseIP(host)
-	if ip == nil {
-		return fmt.Errorf("link preview: unresolved address %s", address)
-	}
-	if ip.IsLoopback() && allowLoopbackLinks {
-		return nil
-	}
-	if !ip.IsGlobalUnicast() || ip.IsPrivate() {
-		return fmt.Errorf("link preview: %s is not a public address", ip)
-	}
-	return nil
-}
-
-var linkPreviewClient = &http.Client{
-	Timeout: linkFetchTimeout,
-	Transport: &http.Transport{
-		// No proxy: it would be the one dialed, not the link's host.
-		Proxy:               nil,
-		DialContext:         (&net.Dialer{Timeout: linkFetchTimeout, Control: publicOnlyDial}).DialContext,
-		TLSHandshakeTimeout: linkFetchTimeout,
-		MaxIdleConns:        4,
-		IdleConnTimeout:     30 * time.Second,
-	},
-	CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 5 {
-			return errors.New("too many redirects")
-		}
-		if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
-			return fmt.Errorf("redirect to %s", req.URL.Scheme)
-		}
-		return nil
-	},
-}
+var linkPreviewClient = publichttp.NewClient(linkFetchTimeout)
 
 func fetchLinkPreviewCmd(link string) Cmd {
 	return func() Msg {

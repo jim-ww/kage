@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/jim-ww/kage/publichttp"
 )
 
 // pngServer serves one PNG at any path, counting requests.
@@ -86,6 +88,20 @@ func TestDownloadToCacheSizeCap(t *testing.T) {
 	}
 	if isAttachmentDownloaded(url, "bob@example.test") {
 		t.Fatal("file over the cap left in the cache")
+	}
+}
+
+// TestDownloadToCacheRefusesLocal: an attachment's URL can't make kage
+// fetch from this machine or its network.
+func TestDownloadToCacheRefusesLocal(t *testing.T) {
+	withMediaCache(t)
+	srv, hits := pngServer(t, 8, 8)
+	prev := mediaFetchClient
+	mediaFetchClient = publichttp.NewClient(mediaFetchTimeout)
+	publichttp.AllowLoopback(false)
+	t.Cleanup(func() { mediaFetchClient = prev; publichttp.AllowLoopback(true) })
+	if err := DownloadToCache(srv.URL+"/cat.png", "bob@example.test", 1<<20); err == nil || hits.Load() != 0 {
+		t.Fatalf("loopback fetched: err=%v hits=%d", err, hits.Load())
 	}
 }
 

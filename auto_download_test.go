@@ -14,6 +14,7 @@ import (
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/ipc"
+	"github.com/jim-ww/kage/publichttp"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
@@ -37,7 +38,13 @@ func withAutoDownload(t *testing.T, on bool) {
 	ui.AttachmentsDir = t.TempDir()
 	autoDownloadEnabled.Store(on)
 	autoDownloadMaxBytes.Store(1 << 20)
-	t.Cleanup(func() { ui.AttachmentsDir = old; autoDownloadEnabled.Store(false); autoDownloadAll.Store(false) })
+	publichttp.AllowLoopback(true)
+	t.Cleanup(func() {
+		ui.AttachmentsDir = old
+		autoDownloadEnabled.Store(false)
+		autoDownloadAll.Store(false)
+		publichttp.AllowLoopback(false)
+	})
 }
 
 // waitAutoDownloads waits for every auto-download in flight to finish.

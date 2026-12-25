@@ -132,19 +132,3 @@ func TestLinkPreviewFailureNotRetried(t *testing.T) {
 		t.Fatalf("hits=%d lines %d→%d", hits.Load(), before, len(m.viewportLines))
 	}
 }
-
-// TestPublicOnlyDial: a link can't reach this machine or its network.
-func TestPublicOnlyDial(t *testing.T) {
-	allowLoopbackLinks = false
-	t.Cleanup(func() { allowLoopbackLinks = true })
-	for _, addr := range []string{"127.0.0.1:80", "[::1]:443", "10.1.2.3:80", "192.168.1.1:80", "172.16.0.5:80", "169.254.169.254:80", "[fe80::1]:80", "[fd00::1]:80", "0.0.0.0:80"} {
-		if publicOnlyDial("tcp", addr, nil) == nil {
-			t.Errorf("%s allowed", addr)
-		}
-	}
-	for _, addr := range []string{"1.1.1.1:443", "[2606:4700::1111]:443"} {
-		if err := publicOnlyDial("tcp", addr, nil); err != nil {
-			t.Errorf("%s refused: %v", addr, err)
-		}
-	}
-}

@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"os"
 	"testing"
+
+	"github.com/jim-ww/kage/publichttp"
 )
 
 // TestMain keeps every test's attachment cache in a temporary dir, and
@@ -33,9 +35,8 @@ func TestMain(m *testing.M) {
 		return dial(ctx, network, addr)
 	}
 	mediaFetchClient = &http.Client{Transport: transport}
-	// Link previews refuse loopback outside tests; publicOnlyDial's own
-	// test turns this back off.
-	allowLoopbackLinks = true
+	// Link previews refuse loopback outside tests.
+	publichttp.AllowLoopback(true)
 	// Pasting and copying pictures never touch the user's real clipboard.
 	readClipboardImageFn = func() ([]byte, error) { return nil, errNoImage }
 	readClipboardText = func() (string, error) { return "", nil }

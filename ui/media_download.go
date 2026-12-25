@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/crypto/aesgcm"
+	"github.com/jim-ww/kage/publichttp"
 )
 
 // Fetching attachments for their previews. A render never does: the daemon
@@ -26,9 +27,13 @@ func IsPreviewable(target string) bool {
 	return previewKind(attachmentDisplayName(target)) != mediaNone
 }
 
-// mediaFetchClient is what DownloadToCache fetches with; tests keep it off
-// the network.
-var mediaFetchClient = http.DefaultClient
+// mediaFetchTimeout bounds one attachment download.
+const mediaFetchTimeout = 2 * time.Minute
+
+// mediaFetchClient is what DownloadToCache fetches with: public addresses
+// only, since an attachment's URL comes from someone else and is fetched
+// without asking. Tests keep it off the network.
+var mediaFetchClient = publichttp.NewClient(mediaFetchTimeout)
 
 // DownloadToCache fetches target into the attachment cache for jid's chat,
 // refusing one over maxBytes - by its Content-Length when the server sends
@@ -43,7 +48,7 @@ func DownloadToCache(target, jid string, maxBytes int64) error {
 	if _, err := os.Stat(dest); err == nil {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), mediaFetchTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, attachmentDownloadURL(target), nil)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/publichttp"
 	"github.com/jim-ww/kage/xmpp"
 )
 
@@ -25,8 +26,8 @@ func TestFetchHTTPAvatar(t *testing.T) {
 	if _, err := fetchHTTPAvatar(ctx, srv.URL+"/a.png"); err == nil || !strings.Contains(err.Error(), "not a public address") {
 		t.Errorf("loopback fetched: %v", err)
 	}
-	allowLoopbackAvatars = true
-	t.Cleanup(func() { allowLoopbackAvatars = false })
+	publichttp.AllowLoopback(true)
+	t.Cleanup(func() { publichttp.AllowLoopback(false) })
 	if data, err := fetchHTTPAvatar(ctx, srv.URL+"/a.png"); err != nil || string(data) != "png" {
 		t.Errorf("fetch = %q, %v", data, err)
 	}
