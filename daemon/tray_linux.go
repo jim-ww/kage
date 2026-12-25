@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -245,10 +246,16 @@ func notify(title, body string) {
 }
 
 // notifyArgs is notify-send's arguments: title and body after "--", so
-// neither is read as an option.
+// neither is read as an option, and the body's markup escaped: servers
+// with the "body-markup" capability (most) read it as markup (Desktop
+// Notifications Specification, "Markup"), where someone else's "<a>" or
+// "<img>" would act, and a stray "&" break it. The title is plain text.
 func notifyArgs(title, body string) []string {
-	return []string{"-a", "kage", "--", title, body}
+	return []string{"-a", "kage", "--", title, markupEscaper.Replace(body)}
 }
+
+// markupEscaper escapes what the notification body markup gives meaning.
+var markupEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 func sessionBusAddress() string {
 	return "unix:path=/run/user/" + strconv.Itoa(os.Getuid()) + "/bus"
