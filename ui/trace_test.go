@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jim-ww/kage/ui/uitest/grid"
@@ -18,9 +19,11 @@ import (
 // the tcell rewrite (see TCELL_PLAN.md) and compared ever since; written
 // only with KAGE_GOLDEN_FROM_OLD=1.
 
-// recordingDaemon logs every call, then hands it to d.
+// recordingDaemon logs every call, then hands it to d. Calls may come from
+// several goroutines: a timer driver.wait gave up on still fires later.
 type recordingDaemon struct {
 	d     Daemon
+	mu    sync.Mutex
 	calls []string
 }
 
@@ -29,7 +32,18 @@ func (r *recordingDaemon) record(name string, args ...any) {
 	for i, a := range args {
 		parts[i] = traceArg(a)
 	}
+	r.mu.Lock()
 	r.calls = append(r.calls, name+"("+strings.Join(parts, ", ")+")")
+	r.mu.Unlock()
+}
+
+// take returns the calls recorded so far and forgets them.
+func (r *recordingDaemon) take() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	calls := r.calls
+	r.calls = nil
+	return calls
 }
 
 func traceArg(a any) string {
@@ -179,10 +193,9 @@ func runTrace(t *testing.T, sc traceScenario) string {
 	var sb strings.Builder
 	flush := func(label string) {
 		fmt.Fprintf(&sb, "> %s\n", label)
-		for _, c := range rec.calls {
+		for _, c := range rec.take() {
 			fmt.Fprintf(&sb, "  call %s\n", c)
 		}
-		rec.calls = nil
 		sb.WriteString(traceState(d.m))
 	}
 	flush("start")

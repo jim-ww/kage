@@ -16,6 +16,19 @@ const gifURL = "https://upload.example.test/abc/dance.gif"
 
 // redBlue is a 2-frame GIF, red then blue, 0.1 s each.
 func redBlue(t testing.TB) *gif.GIF {
+	return redBlueFor(t, 10, 10)
+}
+
+// redThenBlue is red for 0.3 s, then blue for 10: the frame on screen
+// follows the wall clock, so a test finds the first frame however slowly
+// it starts, and the second however late the tick is delivered.
+func redThenBlue(t testing.TB) *gif.GIF {
+	return redBlueFor(t, 30, 1000)
+}
+
+// redBlueFor is a 2-frame GIF, red then blue, each shown for its delay in
+// hundredths of a second.
+func redBlueFor(t testing.TB, red, blue int) *gif.GIF {
 	t.Helper()
 	frame := func(c color.Color) *image.Paletted {
 		p := image.NewPaletted(image.Rect(0, 0, 40, 40), color.Palette{c})
@@ -23,7 +36,7 @@ func redBlue(t testing.TB) *gif.GIF {
 	}
 	return &gif.GIF{
 		Image: []*image.Paletted{frame(color.RGBA{255, 0, 0, 255}), frame(color.RGBA{0, 0, 255, 255})},
-		Delay: []int{10, 10},
+		Delay: []int{red, blue},
 	}
 }
 
@@ -45,7 +58,7 @@ func downloadedGIF(t testing.TB, target, jid string, g *gif.GIF) {
 
 // gifWorld is a chat whose last message, selected, is Bob's GIF, and an
 // earlier one of text; drawn in pixels when sixel.
-func startGIF(t *testing.T, sixel bool) *driver {
+func startGIF(t *testing.T, sixel bool, g func(testing.TB) *gif.GIF) *driver {
 	t.Helper()
 	t.Cleanup(func() {
 		setSixelPreviews(false, 0, 0)
@@ -58,7 +71,7 @@ func startGIF(t *testing.T, sixel bool) *driver {
 		Message{ID: "t1", StoreID: 1, Author: "Bob", SentAt: ts(14, 9, 0), Content: "look"},
 		Message{ID: "g1", StoreID: 2, Author: "Bob", SentAt: ts(14, 9, 1), Content: gifURL, Attachments: []string{gifURL}},
 	), func(w *goldenWorld) {
-		w.before = func(t testing.TB) { downloadedGIF(t, gifURL, "bob@example.test", redBlue(t)) }
+		w.before = func(t testing.TB) { downloadedGIF(t, gifURL, "bob@example.test", g(t)) }
 		w.display.SixelPreviews = sixel
 		w.display.SixelCellWidth, w.display.SixelCellHeight = 10, 20
 		w.display.AvatarsDisabled = true
@@ -74,7 +87,7 @@ func startGIF(t *testing.T, sixel bool) *driver {
 // frames, each a picture of its own in pixels; another message selected,
 // it's back to its first frame.
 func TestGIFPlaysWhenSelected(t *testing.T) {
-	d := startGIF(t, true)
+	d := startGIF(t, true, redThenBlue)
 	img, ok := imageKeyed(frameImagesOf(d), "gif:")
 	if !ok {
 		t.Fatalf("selected GIF not playing: %+v", frameImagesOf(d))
@@ -82,7 +95,7 @@ func TestGIFPlaysWhenSelected(t *testing.T) {
 	if !strings.HasSuffix(img.Key, "@f0") {
 		t.Errorf("first frame drawn as %q", img.Key)
 	}
-	d.wait(150 * time.Millisecond)
+	d.wait(time.Second) // the tick's due in 0.3 s; slack for a loaded machine
 	next, ok := imageKeyed(frameImagesOf(d), "gif:")
 	if !ok || !strings.HasSuffix(next.Key, "@f1") {
 		t.Fatalf("second frame not shown: %+v", frameImagesOf(d))
@@ -104,7 +117,7 @@ func TestGIFPlaysWhenSelected(t *testing.T) {
 // TestGIFPlaysInHalfBlocks: without pixels, the half-blocks go through
 // the frames.
 func TestGIFPlaysInHalfBlocks(t *testing.T) {
-	d := startGIF(t, false)
+	d := startGIF(t, false, redThenBlue)
 	if gifFrameShown() != 0 {
 		t.Fatalf("selected GIF not playing (frame %d)", gifFrameShown())
 	}
@@ -112,7 +125,7 @@ func TestGIFPlaysInHalfBlocks(t *testing.T) {
 	if !strings.Contains(first, "255;0;0") {
 		t.Fatal("first frame isn't the red one")
 	}
-	d.wait(150 * time.Millisecond)
+	d.wait(time.Second)
 	if got := d.m.View(); !strings.Contains(got, "0;0;255") {
 		t.Error("second frame not drawn")
 	}
@@ -120,7 +133,7 @@ func TestGIFPlaysInHalfBlocks(t *testing.T) {
 
 // TestGIFPausedUnfocused: nothing plays while the terminal hasn't focus.
 func TestGIFPausedUnfocused(t *testing.T) {
-	d := startGIF(t, false)
+	d := startGIF(t, false, redBlue)
 	d.do(func(m *Model) Cmd { m.focused = false; return nil })
 	d.wait(150 * time.Millisecond)
 	if f := gifFrameShown(); f != 0 {
@@ -131,7 +144,7 @@ func TestGIFPausedUnfocused(t *testing.T) {
 // TestGIFLoops: a playing GIF keeps going round, past its last frame,
 // its picture in pixels following.
 func TestGIFLoops(t *testing.T) {
-	d := startGIF(t, true)
+	d := startGIF(t, true, redBlue)
 	drawn := map[string]int{}
 	for range 8 {
 		d.wait(130 * time.Millisecond)
