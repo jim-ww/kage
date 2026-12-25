@@ -50,6 +50,10 @@ type roomState struct {
 	// privates are the nicks we have a private chat with (XEP-0045 §7.5).
 	privates map[string]bool
 
+	// since is when kage began following the room this run, enteredAt when
+	// we last entered it: what was before, we didn't see.
+	since, enteredAt time.Time
+
 	// members are the room's owners, admins and members by bare JID, and
 	// realJIDs every nick's bare JID seen this session, its occupant gone
 	// or not: who an encrypted message is for, and from.
@@ -129,14 +133,30 @@ func (st roomState) trustsOccupantID(id string) bool {
 	return st.info.OccupantID && id != ""
 }
 
-// ownInRoom reports whether a stanza in st's room from nick with
-// occupantID is from us: by occupant-id where the room stamps them (it
-// outlives nick changes), else by nick.
-func (st roomState) ownInRoom(nick, occupantID string) bool {
-	if st.trustsOccupantID(occupantID) && st.occupantID != "" {
-		return occupantID == st.occupantID
+// ownInRoom reports whether the stanza ev in st's room, archived or not, is
+// from account, us: by occupant-id where the room stamps them (it outlives
+// nick changes), else by the real JID the room gives, else by nick. sure is
+// unset for one told by nick alone from before we were in: anyone could have
+// had it then.
+func (st roomState) ownInRoom(account string, ev xmpp.MessageEvent, archived bool) (own, sure bool) {
+	if st.trustsOccupantID(ev.OccupantID) && st.occupantID != "" {
+		return ev.OccupantID == st.occupantID, true
 	}
-	return nick != "" && nick == st.nick
+	if ev.RealJID != "" {
+		return bareJID(ev.RealJID) == bareJID(account), true
+	}
+	nick := resourcePart(ev.From)
+	before := archived || !ev.SentAt.IsZero() && ev.SentAt.Before(st.enteredAt)
+	return nick != "" && nick == st.nick, !before
+}
+
+// everyoneLeft forgets who's in the room, us not being there to see any
+// more: whoever has a nick later may not be who had it.
+func (st *roomState) everyoneLeft(now time.Time) {
+	for nick := range st.occupants {
+		st.left[nick] = now
+	}
+	clear(st.occupants)
 }
 
 // isRoom reports whether addr is one of the account's rooms.
@@ -221,7 +241,7 @@ func (s *accountSession) putRoom(addr, name, nick, password string, bookmarked b
 	}
 	st, ok := s.rooms.rooms[addr]
 	if !ok {
-		st = &roomState{occupants: map[string]ui.Occupant{}, left: map[string]time.Time{}, privates: map[string]bool{}, members: map[string]bool{}, realJIDs: map[string]string{}}
+		st = &roomState{since: s.now(), occupants: map[string]ui.Occupant{}, left: map[string]time.Time{}, privates: map[string]bool{}, members: map[string]bool{}, realJIDs: map[string]string{}}
 		s.rooms.rooms[addr] = st
 	}
 	st.name, st.nick, st.password, st.bookmarked = cmp.Or(name, st.name), nick, password, bookmarked
@@ -421,7 +441,7 @@ func (s *accountSession) sendJoin(ctx context.Context, srv *ipc.Server, accountI
 		slog.Warn("not joining a room that no longer exists", "jid", s.account.JID, "room", addr)
 		s.updateRoom(addr, func(st *roomState) {
 			st.joined, st.joinErr = false, errRoomGone.Error()
-			clear(st.occupants)
+			st.everyoneLeft(s.now())
 		})
 		s.broadcastRoomState(srv, accountIdx, addr)
 		return
@@ -446,7 +466,7 @@ func (s *accountSession) sendJoin(ctx context.Context, srv *ipc.Server, accountI
 	}
 	s.updateRoom(addr, func(st *roomState) {
 		st.joined, st.joinErr = false, ""
-		clear(st.occupants)
+		st.everyoneLeft(s.now())
 	})
 	slog.Debug("joining room", "jid", s.account.JID, "room", addr, "nick", st.nick, "since", since)
 	// A room with an archive is read from it once in (see syncRoomArchive),
@@ -468,7 +488,7 @@ func (s *accountSession) roomsOffline(srv *ipc.Server, accountIdx int) {
 		var waiters []chan error
 		s.updateRoom(addr, func(st *roomState) {
 			st.joined, st.joinErr = false, ""
-			clear(st.occupants)
+			st.everyoneLeft(s.now())
 			waiters, st.waiters = st.waiters, nil
 		})
 		for _, w := range waiters {
@@ -597,6 +617,9 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 			}
 		}
 		if ev.Available {
+			if ev.RealJID == "" {
+				delete(st.realJIDs, ev.Nick) // whoever had the nick before
+			}
 			st.occupants[ev.Nick] = ui.Occupant{
 				Nick: ev.Nick, JID: ev.RealJID, Affiliation: ev.Affiliation, Role: ev.Role,
 				Presence: presenceFromShow(ev.Show),
@@ -613,7 +636,7 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 			created = ev.Has(xmpp.MUCStatusCreated)
 			creation, st.creation = st.creation, nil
 			if !st.joined {
-				st.joined, st.joinErr = true, ""
+				st.joined, st.joinErr, st.enteredAt = true, "", s.now()
 				waiters, st.waiters = st.waiters, nil
 				unknown = !st.infoCurrent
 				catchUp = st.info.MAM
@@ -636,10 +659,7 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 		if ev.Has(xmpp.MUCStatusError) && !ev.Destroyed && s.now().Sub(st.rejoinedAt) > roomSelfPingInterval {
 			st.rejoinedAt, rejoin = s.now(), true
 		}
-		for nick := range st.occupants {
-			st.left[nick] = s.now()
-		}
-		clear(st.occupants)
+		st.everyoneLeft(s.now())
 		failure = errors.New(cmp.Or(st.joinErr, "left the room"))
 		waiters, st.waiters = st.waiters, nil
 	})
@@ -1102,12 +1122,15 @@ func (s *accountSession) roomTargetID(ctx context.Context, room, ref string) str
 	return id.String
 }
 
-// nickHeldSince reports whether nick has been the same occupant's since
-// sent (unix seconds), as far as we saw: not if it left after (XEP-0308
-// §7).
-func (st *roomState) nickHeldSince(nick string, sent int64) bool {
-	left, ok := st.left[nick]
-	return !ok || sent > left.Unix()
+// nickHeldSince reports whether nick was the same occupant's at at as when
+// they sent something (sent, unix seconds), as far as we saw: not if it left
+// in between (XEP-0308 §7), nor if we began following the room in between.
+// Of two times both before that, there's no telling: they're taken as one's.
+func (st *roomState) nickHeldSince(nick string, sent int64, at time.Time) bool {
+	if left, ok := st.left[nick]; ok {
+		return sent > left.Unix()
+	}
+	return sent >= st.since.Unix() || !at.IsZero() && at.Before(st.since)
 }
 
 // roomSentBy reports whether the stored message id in room was sent by
@@ -1132,12 +1155,12 @@ func (s *accountSession) roomSentBy(ctx context.Context, room, id string, ev xmp
 	if retraction && !st.info.NonAnonymous {
 		return false
 	}
-	return row.Fromattr.String == ev.From && st.nickHeldSince(resourcePart(ev.From), row.Delay)
+	return row.Fromattr.String == ev.From && st.nickHeldSince(resourcePart(ev.From), row.Delay, ev.SentAt)
 }
 
 // privateSentBy reports whether the stored message id in our private chat
-// with occupant peer was sent by whoever has its nick now.
-func (s *accountSession) privateSentBy(ctx context.Context, peer, id string) bool {
+// with occupant peer was sent by whoever had its nick at at.
+func (s *accountSession) privateSentBy(ctx context.Context, peer, id string, at time.Time) bool {
 	row, err := s.db.GetMessageSenderByIDAttr(ctx, storage.GetMessageSenderByIDAttrParams{
 		AccountJid: s.account.JID, RosterJid: nullString(peer), IDAttr: nullString(id),
 	})
@@ -1145,7 +1168,7 @@ func (s *accountSession) privateSentBy(ctx context.Context, peer, id string) boo
 		return false
 	}
 	st, _ := s.room(bareJID(peer))
-	return !row.Sent && st.nickHeldSince(resourcePart(peer), row.Delay)
+	return !row.Sent && st.nickHeldSince(resourcePart(peer), row.Delay, at)
 }
 
 // roomMessageForUs reports whether msg in room is for us, as nick there:
@@ -1215,7 +1238,8 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		ev.RoomStanzaID = ""
 	}
 	nick := resourcePart(ev.From)
-	own := ev.Groupchat && st.ownInRoom(nick, ev.OccupantID)
+	own, sure := st.ownInRoom(s.account.JID, ev, archived)
+	own = own && ev.Groupchat
 	// A reaction set belongs to a person, not to a nick they may change or
 	// hand on (XEP-0444 §4.1). A nick's real JID seen in presence is its
 	// present holder's, an archived message's maybe not.
@@ -1259,7 +1283,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	}
 	if ev.RetractID != "" {
 		target := s.roomTargetID(ctx, room, s.correctedBy(ctx, room, ev.RetractID))
-		if !s.roomSentBy(ctx, room, target, ev, own, true) {
+		if own && !sure || !s.roomSentBy(ctx, room, target, ev, own, true) {
 			slog.Warn("dropping a room retraction not from the message's sender", "room", room, "from", ev.From)
 			return nil, true
 		}
@@ -1347,7 +1371,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		ev.ReplaceID = "" // see handleIncomingMessage
 	}
 	if ev.ReplaceID != "" {
-		if !s.roomSentBy(ctx, room, ev.ReplaceID, ev, own, false) {
+		if own && !sure || !s.roomSentBy(ctx, room, ev.ReplaceID, ev, own, false) {
 			slog.Warn("dropping a room correction not from the message's sender", "room", room, "from", ev.From)
 			return nil, true
 		}
@@ -1771,7 +1795,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 	}
 	if ev.RetractID != "" {
 		ev.RetractID = s.correctedBy(ctx, peer, ev.RetractID)
-		if !ev.Outgoing && !s.privateSentBy(ctx, peer, ev.RetractID) {
+		if !ev.Outgoing && !s.privateSentBy(ctx, peer, ev.RetractID, ev.SentAt) {
 			slog.Warn("dropping a private retraction not from the message's sender", "from", peer)
 			return true
 		}
@@ -1800,7 +1824,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 	ev.OOBURLs = messageAttachments(ev.OOBURLs, body)
 
 	if ev.ReplaceID != "" {
-		if !ev.Outgoing && !s.privateSentBy(ctx, peer, ev.ReplaceID) {
+		if !ev.Outgoing && !s.privateSentBy(ctx, peer, ev.ReplaceID, ev.SentAt) {
 			slog.Warn("dropping a private correction not from the message's sender", "from", peer)
 			return true
 		}

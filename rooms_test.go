@@ -979,3 +979,74 @@ func TestRoomCallMessagesIgnored(t *testing.T) {
 		t.Errorf("logged in the room: %+v", hist)
 	}
 }
+
+// TestRoomNickTakenIsNotUs: in a room without occupant-ids, someone with our
+// nick while we were away can't correct or retract our messages, nor passes
+// for us where the room says who they are.
+func TestRoomNickTakenIsNotUs(t *testing.T) {
+	ctx := context.Background()
+	srv, _ := attachedClient(t)
+	s := roomSession(t)
+	s.updateRoom(testRoom, func(st *roomState) { st.info.NonAnonymous = true })
+	handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "a", From: testRoom + "/me", Body: "mine", Groupchat: true, SentAt: time.Now()})
+
+	forged := xmpp.MessageEvent{From: testRoom + "/me", Groupchat: true, SentAt: time.Now()}
+	correction, retraction, message := forged, forged, forged
+	correction.ID, correction.Body, correction.ReplaceID = "c", "forged", "a"
+	retraction.ID, retraction.RetractID = "r", "a"
+	message.ID, message.Body, message.RealJID = "m", "as you", "mallory@example.com"
+	for _, ev := range []xmpp.MessageEvent{correction, retraction} {
+		roomMessage(ctx, srv, 0, s, ev, true)
+	}
+	roomMessage(ctx, srv, 0, s, message, true)
+
+	hist := roomHistory(t, s)
+	if len(hist) != 2 || hist[0].Content != "mine" || hist[0].Retracted {
+		t.Fatalf("history = %+v, want our message untouched", hist)
+	}
+	if hist[1].IsMe {
+		t.Error("mallory's message is ours")
+	}
+
+	// Live, the nick is ours: a correction from another client of ours.
+	correction.ID, correction.Body = "c2", "corrected"
+	handleIncomingMessage(ctx, srv, 0, s, correction)
+	if hist := roomHistory(t, s); hist[0].Content != "corrected" {
+		t.Errorf("our own correction not applied: %+v", hist[0])
+	}
+}
+
+// TestRoomNickAfterDisconnect: whoever has bob's nick once we're back can't
+// correct what bob said before we were disconnected, or before kage started.
+func TestRoomNickAfterDisconnect(t *testing.T) {
+	ctx := context.Background()
+	srv, _ := attachedClient(t)
+	for name, away := range map[string]func(s *accountSession){
+		"disconnected": func(s *accountSession) { s.roomsOffline(srv, 0) },
+		"restarted": func(s *accountSession) {
+			s.updateRoom(testRoom, func(st *roomState) {
+				st.since = time.Now()
+				clear(st.occupants)
+			})
+		},
+		"there all along": func(*accountSession) {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := roomSession(t)
+			bob := xmpp.RoomPresenceEvent{Room: testRoom, Nick: "bob", Affiliation: "none", Available: true}
+			s.handleRoomPresence(ctx, srv, 0, bob)
+			s.updateRoom(testRoom, func(st *roomState) { st.since = time.Now().Add(-time.Hour) })
+			handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "a", From: testRoom + "/bob", Body: "hi", Groupchat: true, SentAt: time.Now().Add(-time.Minute)})
+			away(s)
+			s.handleRoomPresence(ctx, srv, 0, bob)
+			handleIncomingMessage(ctx, srv, 0, s, xmpp.MessageEvent{ID: "c", From: testRoom + "/bob", Body: "changed", ReplaceID: "a", Groupchat: true, SentAt: time.Now()})
+			want := "hi"
+			if name == "there all along" {
+				want = "changed"
+			}
+			if hist := roomHistory(t, s); hist[0].Content != want {
+				t.Errorf("message = %q, want %q", hist[0].Content, want)
+			}
+		})
+	}
+}

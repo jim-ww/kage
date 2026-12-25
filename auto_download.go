@@ -55,7 +55,7 @@ func mayFetchFromRoom(s *accountSession, ev xmpp.MessageEvent, archived bool) bo
 		return false
 	}
 	nick := resourcePart(ev.From)
-	if ev.Groupchat && st.ownInRoom(nick, ev.OccupantID) {
+	if own, sure := st.ownInRoom(s.account.JID, ev, archived); own && sure && ev.Groupchat {
 		return true
 	}
 	sender := ev.RealJID
