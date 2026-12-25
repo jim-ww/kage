@@ -297,38 +297,28 @@ func (m *Model) accountRowContextMenuItems(idx int) []contextMenuItem {
 	}
 	return []contextMenuItem{
 		{label: "Status", key: 's', run: func(m *Model) Cmd { return m.actionOpenAccountStatusMenu(idx) }},
-		{label: "Settings", key: 'o', run: func(m *Model) Cmd {
-			m.switchAccount(idx)
-			return m.openSettings(settingsTabAccount)
-		}},
+		{label: "Settings", key: 'o', run: func(m *Model) Cmd { return m.openSettingsFor(idx, settingsTabAccount) }},
 		{label: "Open at start", key: 'd', run: func(m *Model) Cmd { return m.actionMakeDefaultAccount(idx) }},
-		{label: "Remove account", key: 'r', run: func(m *Model) Cmd {
-			m.switchAccount(idx)
-			return m.actionRemoveAccount(idx)
-		}},
+		{label: "Remove account", key: 'r', run: func(m *Model) Cmd { return m.actionRemoveAccount(idx) }},
 	}
 }
 
-// actionRemoveAccount opens the remove-account confirmation for the account
-// at idx (already selected/switched to by the caller — see
-// accountRowContextMenuItems). Confirming disconnects it and drops it from
-// config.toml (see Daemon) without touching local storage.
+// actionRemoveAccount asks, then removes the account at idx: it's
+// disconnected and dropped from config.toml (see Daemon) without touching
+// local storage.
 func (m *Model) actionRemoveAccount(idx int) Cmd {
-	if idx < 0 || idx >= len(m.accounts) {
+	if idx < 0 || idx >= len(m.accounts) || m.accounts[idx].Removed {
 		return m.showNotification("account removal unavailable")
-	}
-	if idx != m.currentAccount {
-		return nil
 	}
 	return m.confirm("Remove account?",
 		m.accounts[idx].DisplayName()+" — disconnects and drops it from config; local history is kept",
-		(*Model).removeCurrentAccount)
+		func(m *Model) Cmd { return m.removeAccount(idx) })
 }
 
 // actionDeleteAccount asks, then has the daemon delete the account at idx
 // from its server and remove it here (see Daemon.DeleteAccount).
 func (m *Model) actionDeleteAccount(idx int) Cmd {
-	if idx < 0 || idx >= len(m.accounts) || idx != m.currentAccount {
+	if idx < 0 || idx >= len(m.accounts) || m.accounts[idx].Removed {
 		return nil
 	}
 	return m.confirm("Delete account from server?",
@@ -339,15 +329,12 @@ func (m *Model) actionDeleteAccount(idx int) Cmd {
 		})
 }
 
-// removeCurrentAccount runs as a Cmd since it purges the account's
-// published OMEMO device list over the network before disconnecting (see
+// removeAccount runs as a Cmd since it purges the account's published
+// OMEMO device list over the network before disconnecting (see
 // Daemon.RemoveAccount).
-func (m *Model) removeCurrentAccount() Cmd {
-	if m.currentAccount < 0 || m.currentAccount >= len(m.accounts) {
-		return nil
-	}
-	accountIdx := m.currentAccount
-	return func() Msg { return m.daemon.RemoveAccount(accountIdx) }
+func (m *Model) removeAccount(idx int) Cmd {
+	daemon := m.daemon
+	return func() Msg { return daemon.RemoveAccount(idx) }
 }
 
 // accountStatuses lists every selectable account status, in the order

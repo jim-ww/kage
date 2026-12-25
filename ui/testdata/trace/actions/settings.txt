@@ -14,6 +14,26 @@
 > key enter
   view=chats account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
+  modal="Account"
+  scroll=2 sidebar=25 hidden=false input=1
+> key down
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Account"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Settings"
+  scroll=2 sidebar=25 hidden=false input=1
+> key down
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
+  modal="Settings"
+  scroll=2 sidebar=25 hidden=false input=1
+> key enter
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
+  compose="" line=0 col=0
   modal="Status"
   scroll=2 sidebar=25 hidden=false input=1
 > key down down
@@ -22,7 +42,7 @@
   modal="Status"
   scroll=2 sidebar=25 hidden=false input=1
 > key enter
-  call SetAccountStatus(0, 3)
+  call SetAccountStatus(1, 3)
   view=chats account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
   modal="Settings"

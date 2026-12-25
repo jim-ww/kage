@@ -77,8 +77,10 @@ func (b *contactsBody) Hints() []modal.Hint {
 }
 
 // openContactManager opens the contact manager for the current account.
-func (m *Model) openContactManager() Cmd {
-	accountIdx := m.currentAccount
+func (m *Model) openContactManager() Cmd { return m.openContactManagerFor(m.currentAccount) }
+
+// openContactManagerFor is openContactManager for account accountIdx.
+func (m *Model) openContactManagerFor(accountIdx int) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}

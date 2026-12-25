@@ -194,6 +194,12 @@ const (
 
 // openFilePicker opens the file picker, for purpose.
 func (m *Model) openFilePicker(purpose pickPurpose) Cmd {
+	return m.openFilePickerFor(purpose, m.currentAccount)
+}
+
+// openFilePickerFor is openFilePicker for account accountIdx: whose avatar
+// it picks.
+func (m *Model) openFilePickerFor(purpose pickPurpose, accountIdx int) Cmd {
 	title := "Attach file"
 	switch purpose {
 	case pickAvatar:
@@ -211,7 +217,7 @@ func (m *Model) openFilePicker(purpose pickPurpose) Cmd {
 			case filePicked:
 				switch purpose {
 				case pickAvatar:
-					return m.startAvatarPreview(m.currentAccount, string(v))
+					return m.startAvatarPreview(accountIdx, string(v))
 				case pickDirect:
 					m.modals.Remove(filePickerModalID)
 					return m.confirmSendFileDirect([]string{string(v)}, "", nil)

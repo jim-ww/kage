@@ -1,23 +1,23 @@
 grid 120 40
 | ● alice@example.test      ▾ │ ‹ Settings    Account   App                                                              |
-|                             │ alice@example.test                                                                       |
-| 📌 # dev                    │   Status                                                online ›                         |
-| dave: merged                │   Avatar                                                       ›                         |
-|│● Bob                       │   Profile                                                      ›                         |
-|│failed one                  │   Contacts                                                     ›                         |
-| ◐ Carol Longname-Hyphenate… │   Open first at start                                        yes                         |
-| (3) see you tomorrow then   │                                                                                          |
-| ○ erin@example.test         │ Encryption                                                                               |
-| asks to see your status     │   This account's devices                                       ›                         |
-| ⊘ Frank ⊘                   │   Verify your other devices                                    ›                         |
-| ok                          │                                                                                          |
+|                             │   Account                                   alice@example.test ▾                         |
+| 📌 # dev                    │                                                                                          |
+| dave: merged                │   Status                                                online ›                         |
+|│● Bob                       │   Avatar                                                       ›                         |
+|│failed one                  │   Profile                                                      ›                         |
+| ◐ Carol Longname-Hyphenate… │   Contacts                                                     ›                         |
+| (3) see you tomorrow then   │   Open first at start                                        yes                         |
+| ○ erin@example.test         │                                                                                          |
+| asks to see your status     │ Encryption                                                                               |
+| ⊘ Frank ⊘                   │   This account's devices                                       ›                         |
+| ok                          │   Verify your other devices                                    ›                         |
+|                             │                                                                                          |
 |                             │ Sign-in                                                                                  |
-|                             │   Change password                                              ›                         |
-|                             │               ╭─ alice@example.test · Password ──────────────────────────╮               |
-|                             │ Danger zone   │ Changes it on the server and where kage keeps it. Other  │               |
-|                             │   Remove from │ devices of the account will need it to log in.           │               |
-|                             │   Delete accou│                                                          │               |
-|                             │               │ New password:                                            │               |
+|                             │   Change passw╭─ alice@example.test · Password ──────────────────────────╮               |
+|                             │               │ Changes it on the server and where kage keeps it. Other  │               |
+|                             │ Danger zone   │ devices of the account will need it to log in.           │               |
+|                             │   Remove from │                                                          │               |
+|                             │   Delete accou│ New password:                                            │               |
 |                             │               │ Confirm:                                                 │               |
 |                             │               ╰─ enter change  tab next field  esc close ────────────────╯               |
 |                             │                                                                                          |
@@ -59,24 +59,24 @@ styles
 14 fg=p6
 runs
 0 1+1:1 3+18:2 29+1:3 31+1:4 33+8:5 44+9:6 54+5:7
-1 29+1:3 31+18:4
-2 4+1:1 29+1:3 87+8:8
-3 1+12:8 29+1:3 94+1:8
+1 29+1:3 75+20:8
+2 4+1:1 29+1:3
+3 1+12:8 29+1:3 87+8:8
 4 0+1:3 1+1:9 29+1:3 94+1:8
 5 0+1:3 1+10:8 29+1:3 94+1:8
-6 1+1:10 29+1:3 92+3:8
-7 1+25:8 29+1:3
-8 1+1:11 29+1:3 31+10:4
-9 1+23:8 29+1:3 94+1:8
+6 1+1:10 29+1:3 94+1:8
+7 1+25:8 29+1:3 92+3:8
+8 1+1:11 29+1:3
+9 1+23:8 29+1:3 31+10:4
 10 1+1:12 29+1:3 94+1:8
-11 1+2:8 29+1:3
-12 29+1:3 31+7:4
-13 29+1:3 31+64:13
-14 29+1:3 45+3:3 48+29:5 77+28:3
-15 29+1:3 31+11:4 45+2:3 47+56:8 103+2:3
-16 29+1:3 33+12:5 45+2:3 47+56:8 103+2:3
+11 1+2:8 29+1:3 94+1:8
+12 29+1:3
+13 29+1:3 31+7:4
+14 29+1:3 31+14:13 45+3:3 48+29:5 77+28:3
+15 29+1:3 45+2:3 47+56:8 103+2:3
+16 29+1:3 31+11:4 45+2:3 47+56:8 103+2:3
 17 29+1:3 33+12:5 45+2:3 103+2:3
-18 29+1:3 45+2:3 47+14:14 61+1:13 103+2:3
+18 29+1:3 33+12:5 45+2:3 47+14:14 61+1:13 103+2:3
 19 29+1:3 45+2:3 47+14:11 61+42:8 103+2:3
 20 29+1:3 45+3:3 48+5:4 54+6:11 62+3:4 66+10:11 78+3:4 82+5:11 87+18:3
 21 29+1:3

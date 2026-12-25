@@ -304,20 +304,30 @@ func (p *settingsPage) Hints() []modal.Hint {
 type settingsBody struct {
 	*modal.Tabs
 	pages []*settingsPage
+	// accountIdx is the account the Account tab is about: the one in use
+	// when the screen opened, until another is picked there - which
+	// leaves the chats alone.
+	accountIdx int
 }
 
-// openSettings opens the settings screen on tab, or brings it to tab if
-// it's open already.
-func (m *Model) openSettings(tab int) Cmd {
+// openSettings opens the settings screen on tab, about the account in
+// use, or brings it to tab if it's open already.
+func (m *Model) openSettings(tab int) Cmd { return m.openSettingsFor(m.currentAccount, tab) }
+
+// openSettingsFor opens the settings screen on tab, its Account tab about
+// account idx.
+func (m *Model) openSettingsFor(idx, tab int) Cmd {
 	if md := m.modals.Find(settingsModalID); md != nil {
 		if body, ok := md.Body.(*settingsBody); ok && m.modals.Top() == md {
+			body.accountIdx = idx
+			m.fillSettings(md, body)
 			return body.Select(tab)
 		}
 	}
-	if _, ok := m.settingsAccount(); !ok {
+	if _, ok := m.accountAt(idx); !ok {
 		tab = settingsTabApp
 	}
-	body := &settingsBody{}
+	body := &settingsBody{accountIdx: idx}
 	tabs := make([]modal.Tab, len(settingsTabTitles))
 	for i, title := range settingsTabTitles {
 		page := newSettingsPage(m.styles)
@@ -357,17 +367,28 @@ func (m *Model) refreshSettings() {
 
 func (m *Model) fillSettings(md *modal.Modal[*Model], body *settingsBody) {
 	md.Title = "Settings"
-	body.pages[settingsTabAccount].setSections(m.accountSettings())
+	if _, ok := m.accountAt(body.accountIdx); !ok {
+		// Removed: the account in use, else any left.
+		body.accountIdx = m.currentAccount
+		if _, ok := m.accountAt(body.accountIdx); !ok {
+			if active := m.activeAccounts(); len(active) > 0 {
+				body.accountIdx = active[0]
+			}
+		}
+	}
+	body.pages[settingsTabAccount].setSections(m.accountSettings(body.accountIdx))
 	body.pages[settingsTabApp].setSections(m.appSettings())
 }
 
-// settingsAccount is the account the settings screen's account tabs are
-// about: the current one.
-func (m *Model) settingsAccount() (Account, bool) {
-	if m.currentAccount < 0 || m.currentAccount >= len(m.accounts) || m.accounts[m.currentAccount].Removed {
+// settingsAccount is the account in use, false for none.
+func (m *Model) settingsAccount() (Account, bool) { return m.accountAt(m.currentAccount) }
+
+// accountAt is account idx, false for none or one removed.
+func (m Model) accountAt(idx int) (Account, bool) {
+	if idx < 0 || idx >= len(m.accounts) || m.accounts[idx].Removed {
 		return Account{}, false
 	}
-	return m.accounts[m.currentAccount], true
+	return m.accounts[idx], true
 }
 
 // noAccountSettings is the Account tab's content without an account.
@@ -377,29 +398,33 @@ func noAccountSettings() []settingsSection {
 	}}}
 }
 
-// accountSettings is the Account tab, headed by the account's name - the
-// one place the screen says which account it's about: the account, its
+// accountSettings is the Account tab for account idx, headed by which
+// account it is - with several, a row picking another: the account, its
 // encryption, signing in, and removing it.
-func (m *Model) accountSettings() []settingsSection {
-	acct, ok := m.settingsAccount()
+func (m *Model) accountSettings(idx int) []settingsSection {
+	acct, ok := m.accountAt(idx)
 	if !ok {
 		return noAccountSettings()
 	}
-	idx := m.currentAccount
 	first := "no"
 	if idx == m.defaultAccount {
 		first = "yes"
 	}
+	head := settingsSection{title: acct.NameWithJID()}
+	if len(m.activeAccounts()) > 1 {
+		head = settingsSection{rows: []settingsRow{{label: "Account", value: acct.NameWithJID() + " ▾", now: true, run: (*Model).openSettingsAccountPicker}}}
+	}
 	return []settingsSection{
-		{title: acct.NameWithJID(), rows: []settingsRow{
+		head,
+		{rows: []settingsRow{
 			{label: "Status", value: acct.StatusText(), run: func(m *Model) Cmd { return m.actionOpenAccountStatusMenu(idx) }},
-			{label: "Avatar", run: (*Model).openAvatarMenu},
+			{label: "Avatar", run: func(m *Model) Cmd { return m.openAvatarMenuFor(idx) }},
 			{label: "Profile", run: func(m *Model) Cmd { return m.openProfile(idx) }},
-			{label: "Contacts", run: (*Model).openContactManager},
+			{label: "Contacts", run: func(m *Model) Cmd { return m.openContactManagerFor(idx) }},
 			{label: "Open first at start", value: first, now: true, run: func(m *Model) Cmd { return m.actionMakeDefaultAccount(idx) }},
 		}},
 		{title: "Encryption", rows: []settingsRow{
-			{label: "This account's devices", run: (*Model).openDeviceList},
+			{label: "This account's devices", run: func(m *Model) Cmd { return m.openDeviceListFor(idx) }},
 			{label: "Verify your other devices", run: func(m *Model) Cmd {
 				return m.openDeviceTrust(idx, m.accounts[idx].Name, "Your devices")
 			}},
@@ -444,6 +469,36 @@ func (m Model) activeAccounts() []int {
 		}
 	}
 	return out
+}
+
+// openSettingsAccountPicker picks which account the settings screen's
+// Account tab is about, each with its status and unread messages, or adds
+// one. The chats stay on the account in use.
+func (m *Model) openSettingsAccountPicker() Cmd {
+	md := m.modals.Find(settingsModalID)
+	if md == nil {
+		return nil
+	}
+	body := md.Body.(*settingsBody)
+	var items []contextMenuItem
+	for _, i := range m.activeAccounts() {
+		label := "  " + m.accounts[i].NameWithJID()
+		if i == body.accountIdx {
+			label = "✓ " + m.accounts[i].NameWithJID()
+		}
+		label += " · " + m.accounts[i].StatusText()
+		if n := m.accountUnread(i); n > 0 {
+			label += " (" + strconv.Itoa(n) + ")"
+		}
+		items = append(items, contextMenuItem{label: label, run: func(m *Model) Cmd {
+			body.accountIdx = i
+			m.fillSettings(md, body)
+			return nil
+		}})
+	}
+	items = append(items, contextMenuItem{label: "+ Add account", key: 'a', run: (*Model).openAddAccount})
+	m.openContextMenu("Account", items)
+	return nil
 }
 
 // accountUnread is how many messages arrived in account idx's chats that

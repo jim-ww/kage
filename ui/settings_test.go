@@ -11,7 +11,7 @@ func settingsRowIndex(m *Model, tab int, label string) int {
 	var sections []settingsSection
 	switch tab {
 	case settingsTabAccount:
-		sections = m.accountSettings()
+		sections = m.accountSettings(m.currentAccount)
 	case settingsTabApp:
 		sections = m.appSettings()
 	}
@@ -123,21 +123,55 @@ func TestSettingsStayUnderWhatTheyOpen(t *testing.T) {
 	}
 }
 
-// The screen is about the account in use, named once, at the top of its
-// Account tab: switching account shows the other one's.
-func TestSettingsFollowTheAccount(t *testing.T) {
+// The Account tab opens on the account in use and picks another itself,
+// leaving the chats on the one in use; each setting then acts on it.
+func TestSettingsPickTheirAccount(t *testing.T) {
 	m := settingsModel(t)
+	m = pickSetting(t, m, settingsTabAccount, "Account")
+	if menuTitle(m) != "Account" {
+		t.Fatalf("the Account row opened %q, want the account picker", modalTitle(m))
+	}
+	if labels := menuLabels(menuOf(m)); !strings.Contains(labels, "✓ me@example.org") || !strings.Contains(labels, "Work · work@corp.example") || !strings.Contains(labels, "+ Add account") {
+		t.Errorf("picker %q", labels)
+	}
+	m = press(t, m, evKey("down"))
+	m = press(t, m, evKey("enter"))
+	if m.currentAccount != 0 {
+		t.Errorf("picking in the settings switched the chats to account %d", m.currentAccount)
+	}
+	if got := settingsOf(m).accountIdx; got != 1 {
+		t.Fatalf("settings about account %d, want 1", got)
+	}
+	if view := plainText(m.modals.View()); !strings.Contains(view, "Work · work@corp.example ▾") {
+		t.Errorf("the tab doesn't show the picked account:\n%s", view)
+	}
+	run := func(label string) func(*Model) Cmd {
+		for _, sec := range m.accountSettings(1) {
+			for _, r := range sec.rows {
+				if r.label == label {
+					return r.run
+				}
+			}
+		}
+		t.Fatalf("no %q", label)
+		return nil
+	}
+	run("Contacts")(&m)
+	if body := m.contactsOpen(); body == nil || body.accountIdx != 1 {
+		t.Errorf("Contacts opened for %+v, want account 1", body)
+	}
+}
+
+// With one account there's nothing to pick: it's named as a heading.
+func TestSettingsOneAccount(t *testing.T) {
+	m := settingsModel(t)
+	m.accounts = m.accounts[:1]
+	if settingsRowIndex(&m, settingsTabAccount, "Account") >= 0 {
+		t.Error("an account picker with one account")
+	}
 	m = press(t, m, evKey("ctrl+a"))
-	if got := modalTitle(m); got != "Settings" {
-		t.Errorf("title %q, want Settings", got)
-	}
 	if view := plainText(m.modals.View()); !strings.Contains(view, "me@example.org") {
-		t.Errorf("the Account tab doesn't name the account:\n%s", view)
-	}
-	m.switchAccount(1)
-	m = updated(t, m, noticeClearMsg{})
-	if view := plainText(m.modals.View()); !strings.Contains(view, "Work") || strings.Contains(view, "me@example.org") {
-		t.Errorf("the Account tab didn't follow the switch:\n%s", view)
+		t.Errorf("the account isn't named:\n%s", view)
 	}
 }
 

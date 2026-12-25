@@ -13,8 +13,10 @@ import "image"
 //
 // Reached from the account menu, since an avatar belongs to the account
 // rather than to a chat.
-func (m *Model) openAvatarMenu() Cmd {
-	accountIdx := m.currentAccount
+func (m *Model) openAvatarMenu() Cmd { return m.openAvatarMenuFor(m.currentAccount) }
+
+// openAvatarMenuFor is openAvatarMenu for account accountIdx.
+func (m *Model) openAvatarMenuFor(accountIdx int) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return m.showNotification("no account selected")
 	}
@@ -22,7 +24,7 @@ func (m *Model) openAvatarMenu() Cmd {
 		{label: "Set from file…", run: func(m *Model) Cmd {
 			// The file picker already used for attachments, rather than
 			// a second one.
-			return m.openFilePicker(pickAvatar)
+			return m.openFilePickerFor(pickAvatar, accountIdx)
 		}},
 		{label: "Remove avatar", run: func(m *Model) Cmd {
 			return m.removeOwnAvatarCmd(accountIdx)

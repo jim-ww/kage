@@ -229,8 +229,10 @@ func (b *deviceListBody) relist() {
 
 // openDeviceList opens the device list for the current account and kicks
 // off a fetch of its published OMEMO device lists.
-func (m *Model) openDeviceList() Cmd {
-	accountIdx := m.currentAccount
+func (m *Model) openDeviceList() Cmd { return m.openDeviceListFor(m.currentAccount) }
+
+// openDeviceListFor is openDeviceList for account accountIdx.
+func (m *Model) openDeviceListFor(accountIdx int) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
