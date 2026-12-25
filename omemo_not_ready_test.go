@@ -157,3 +157,34 @@ func TestWaitOmemoReadyGivesUpOnlyOnce(t *testing.T) {
 		t.Fatalf("subsequent waits took %v; the give-up latch is not holding", elapsed)
 	}
 }
+
+// TestUnreadableCorrectionKeepsMessage: a correction that can't be
+// decrypted doesn't take the place of the message it corrects.
+func TestUnreadableCorrectionKeepsMessage(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name, chat, from string
+		room             bool
+	}{
+		{"chat", "bob@example.com", "bob@example.com/phone", false},
+		{"room", testRoom, testRoom + "/bob", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newNotReadySession(t)
+			if tc.room {
+				s = roomSession(t)
+			}
+			srv, _ := attachedClient(t)
+			ev := xmpp.MessageEvent{ID: "m1", From: tc.from, Body: "readable", Groupchat: tc.room, SentAt: time.Now().Add(-time.Minute)}
+			handleIncomingMessage(ctx, srv, 0, s, ev)
+			ev.ID, ev.Body, ev.ReplaceID, ev.EncryptedV1, ev.SentAt = "m2", "", "m1", encryptedV1Stanza(), time.Now()
+			handleIncomingMessage(ctx, srv, 0, s, ev)
+			handleIncomingMessage(ctx, srv, 0, s, ev)
+
+			msgs, _, _ := loadHistoryWindow(ctx, s, tc.chat, "bob", nil, 50)
+			if len(msgs) != 2 || msgs[0].Content != "readable" || !strings.Contains(msgs[1].Content, "could not be decrypted") {
+				t.Fatalf("history = %+v, want the message as it was, then the unreadable correction", msgs)
+			}
+		})
+	}
+}

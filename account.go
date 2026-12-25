@@ -2120,6 +2120,9 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 	sent := bareJID(am.From) == ownBare
 	quotedAuthor, quotedPreview := resolveReplyQuote(ctx, s, peerJID, name, am.ReplyToID)
 
+	if decryptFailed {
+		am.ReplaceID = "" // see handleIncomingMessage
+	}
 	if am.ReplaceID != "" {
 		n, err := correctMessageBody(ctx, s.keys, s.db, storage.UpdateMessageBodyByIDParams{
 			AccountJid:   s.account.JID,

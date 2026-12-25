@@ -1273,8 +1273,13 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	}
 
 	// Before any decrypt: a message's key is used up the first time, and the
-	// archive brings again what came live.
-	if ev.ID != "" && ev.ReplaceID == "" {
+	// archive brings again what came live, maybe at the same time: from here
+	// to the insert, see accountSession.omemoMu.
+	if ev.Encrypted != nil || ev.EncryptedV1 != nil {
+		s.omemoMu.Lock()
+		defer s.omemoMu.Unlock()
+	}
+	if ev.ID != "" {
 		if exists, err := s.db.MessageExistsByIDAttr(ctx, storage.MessageExistsByIDAttrParams{
 			AccountJid: s.account.JID, RosterJid: nullString(room), IDAttr: nullString(ev.ID),
 		}); err == nil && exists {
@@ -1321,8 +1326,6 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		body, ev.OOBURLs, decryptFailed = unreadableBody(ev.Unreadable), nil, true
 	}
 	if ev.Encrypted != nil || ev.EncryptedV1 != nil {
-		s.omemoMu.Lock()
-		defer s.omemoMu.Unlock()
 		content, failed, keyTransport := s.decryptRoomMessage(ctx, room, st, ev, own)
 		if keyTransport {
 			return nil, true
@@ -1340,6 +1343,9 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	body = stripMediaThumbnail(body)
 	ev.OOBURLs = messageAttachments(ev.OOBURLs, body)
 
+	if decryptFailed {
+		ev.ReplaceID = "" // see handleIncomingMessage
+	}
 	if ev.ReplaceID != "" {
 		if !s.roomSentBy(ctx, room, ev.ReplaceID, ev, own, false) {
 			slog.Warn("dropping a room correction not from the message's sender", "room", room, "from", ev.From)

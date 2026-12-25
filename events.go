@@ -252,6 +252,11 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 
 	from := peer // chats are keyed by bare JID (roster entries); From with a resource never matches
 
+	if decryptFailed {
+		// A correction that can't be read is shown beside what it corrects,
+		// not in place of it.
+		msgEv.ReplaceID = ""
+	}
 	if msgEv.ReplaceID != "" {
 		n, err := correctMessageBody(ctx, s.keys, s.db, storage.UpdateMessageBodyByIDParams{
 			AccountJid:   s.account.JID,
