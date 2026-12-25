@@ -81,15 +81,11 @@ func SignalReload() error {
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(lockPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
+	if _, err := os.Stat(lockPath); os.IsNotExist(err) {
+		return nil
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
-	if err != nil || pid <= 0 {
+	pid, ok := runningPID()
+	if !ok {
 		return nil
 	}
 	if err := syscall.Kill(pid, syscall.SIGHUP); err != nil {
@@ -185,6 +181,27 @@ func EnsureRunning(cfgPath string, debug bool, debugXML bool) error {
 	return fmt.Errorf("kage background service did not come up on %s within 5s", sockPath)
 }
 
+// runningPID is the PID of the background service holding the lock right
+// now. The lock file keeps the PID after the service exits, when another
+// process may come to have it, so it's trusted only while the lock is held.
+func runningPID() (int, bool) {
+	lockPath, err := config.File("daemon.lock")
+	if err != nil {
+		return 0, false
+	}
+	f, ok, err := acquireLock(lockPath)
+	if err != nil {
+		return 0, false
+	}
+	if ok {
+		// Nobody holds it: no service runs.
+		syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+		f.Close()
+		return 0, false
+	}
+	return stalePID()
+}
+
 // stalePID reads the PID the (possibly stale) lock file's holder recorded
 // when it started, for EnsureRunning's error message.
 func stalePID() (int, bool) {
@@ -204,15 +221,14 @@ func stalePID() (int, bool) {
 }
 
 // Status reports whether a kage background service is currently reachable
-// on the ipc socket, and its PID if the lock file names one (which may be
-// stale if the process died without releasing its flock).
+// on the ipc socket, and its PID while it holds the lock.
 func Status() (running bool, pid int) {
 	sockPath, err := config.File("kage.sock")
 	if err != nil {
 		return false, 0
 	}
 	running = probeSocket(sockPath)
-	pid, _ = stalePID()
+	pid, _ = runningPID()
 	return running, pid
 }
 
@@ -222,7 +238,7 @@ func Status() (running bool, pid int) {
 // from the tray menu. Returns ok=false (no error) if no daemon appears to
 // be running.
 func Stop() (ok bool, err error) {
-	pid, has := stalePID()
+	pid, has := runningPID()
 	if !has {
 		return false, nil
 	}
