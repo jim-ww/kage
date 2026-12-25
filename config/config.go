@@ -169,7 +169,9 @@ type MediaConfig struct {
 	// offline, never older history): "off"; "contacts", your own and your
 	// contacts', in a group chat too where it shows who a nick is; or
 	// "all", strangers' too. Downloading a link tells its server, which
-	// whoever sent it may run, your address and that you're online. Any
+	// whoever sent it may run, your address and that you're online. Only
+	// public addresses are downloaded from, and your own server's, so a
+	// link can't reach anything else on your machine or network. Any
 	// attachment can still be downloaded from its message's menu.
 	AutoDownload AutoDownload `toml:"auto_download,omitempty"`
 	// Deprecated: AutoDownloadDisabled is auto_download = "off", read so

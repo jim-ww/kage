@@ -1,14 +1,18 @@
 // Package publichttp is the HTTP client for fetching what other people
 // point kage at without asking the user (avatars, link previews,
-// attachments): it only reaches public addresses, so such a URL can't make
-// kage request anything on this machine or its network.
+// attachments): it only reaches public addresses, and hosts it's told to
+// trust, so such a URL can't make kage request anything else on this
+// machine or its network.
 package publichttp
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -42,14 +46,28 @@ func Control(_, address string, _ syscall.RawConn) error {
 }
 
 // NewClient is a client reaching public addresses only, with timeout
-// bounding each request, redirects and body included.
-func NewClient(timeout time.Duration) *http.Client {
+// bounding each request, redirects and body included. The trusted hosts
+// (names as in a URL, any port) are dialed wherever they are: the user's
+// own server may well be on their network.
+func NewClient(timeout time.Duration, trusted ...string) *http.Client {
+	public := &net.Dialer{Timeout: timeout, Control: Control}
+	anywhere := &net.Dialer{Timeout: timeout}
+	dial := public.DialContext
+	if len(trusted) > 0 {
+		dial = func(ctx context.Context, network, address string) (net.Conn, error) {
+			host, _, err := net.SplitHostPort(address)
+			if err == nil && slices.ContainsFunc(trusted, func(h string) bool { return strings.EqualFold(h, host) }) {
+				return anywhere.DialContext(ctx, network, address)
+			}
+			return public.DialContext(ctx, network, address)
+		}
+	}
 	return &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
 			// No proxy: it would be the one dialed, not the URL's host.
 			Proxy:               nil,
-			DialContext:         (&net.Dialer{Timeout: timeout, Control: Control}).DialContext,
+			DialContext:         dial,
 			TLSHandshakeTimeout: timeout,
 			MaxIdleConns:        4,
 			IdleConnTimeout:     30 * time.Second,

@@ -39,3 +39,20 @@ func TestClientRefusesLoopback(t *testing.T) {
 	}
 	resp.Body.Close()
 }
+
+// TestClientTrustedHost: a trusted host is reached on a private address;
+// another name for the same address isn't.
+func TestClientTrustedHost(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer srv.Close()
+	port := srv.URL[strings.LastIndex(srv.URL, ":")+1:]
+	c := NewClient(5*time.Second, "LOCALHOST")
+	resp, err := c.Get("http://localhost:" + port)
+	if err != nil {
+		t.Fatalf("trusted host refused: %v", err)
+	}
+	resp.Body.Close()
+	if _, err := c.Get("http://127.0.0.1:" + port); err == nil {
+		t.Fatal("untrusted name for a private address fetched")
+	}
+}

@@ -1786,7 +1786,7 @@ func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int,
 				// Messages that arrived while offline count as unread, and
 				// are fetched as live ones are.
 				countUnread(ctx, srv, s, peerJID, newMsgs)
-				autoDownloadAttachments(srv, accountIdx, peerJID, fromContacts(s, peerJID, newMsgs))
+				autoDownloadAttachments(srv, accountIdx, s, peerJID, fromContacts(s, peerJID, newMsgs))
 			}
 		}
 		// Resume from where the server says the page ended, not from the last

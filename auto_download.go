@@ -3,6 +3,7 @@ package main
 import (
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -64,17 +65,38 @@ func mayFetchFromRoom(s *accountSession, ev xmpp.MessageEvent, archived bool) bo
 	return sender != "" && s.isContact(bareJID(sender))
 }
 
+// trustedHTTPHosts is the hosts of s's own server, fetched from unasked
+// even on a private address (a self-hosted server on the user's network):
+// the account's domain, and where its upload service serves files from.
+func (s *accountSession) trustedHTTPHosts() []string {
+	if s == nil {
+		return nil
+	}
+	bare := bareJID(s.account.JID)
+	hosts := []string{bare[strings.IndexByte(bare, '@')+1:]}
+	if c := s.client.Load(); c != nil {
+		for _, h := range c.UploadHosts() {
+			if !slices.Contains(hosts, h) {
+				hosts = append(hosts, h)
+			}
+		}
+	}
+	return hosts
+}
+
 // autoDownloadAttachments fetches the image and video attachments of
 // messages that just arrived in the chat peer - live, or caught up after
 // being offline, never older history - into the attachment cache, so every
 // TUI can draw their previews; each one cached is broadcast as
 // ui.AttachmentCachedMsg. Runs in the background: the caller is the
-// message path.
-func autoDownloadAttachments(srv *ipc.Server, accountIdx int, peer string, msgs []ui.Message) {
+// message path. Only public addresses are fetched from, and s's own
+// server (see trustedHTTPHosts).
+func autoDownloadAttachments(srv *ipc.Server, accountIdx int, s *accountSession, peer string, msgs []ui.Message) {
 	if !autoDownloadEnabled.Load() {
 		return
 	}
 	maxBytes := autoDownloadMaxBytes.Load()
+	trusted := s.trustedHTTPHosts()
 	for _, msg := range msgs {
 		if msg.DecryptFailed || msg.Retracted {
 			continue
@@ -90,7 +112,7 @@ func autoDownloadAttachments(srv *ipc.Server, accountIdx int, peer string, msgs 
 				defer autoDownloading.Delete(target)
 				autoDownloadSlots <- struct{}{}
 				defer func() { <-autoDownloadSlots }()
-				if err := ui.DownloadToCache(target, peer, maxBytes); err != nil {
+				if err := ui.AutoDownloadToCache(target, peer, maxBytes, trusted); err != nil {
 					slog.Info("auto-download skipped", "peer", peer, "file", ui.AttachmentDisplayName(target), "err", err)
 					return
 				}

@@ -91,17 +91,21 @@ func TestDownloadToCacheSizeCap(t *testing.T) {
 	}
 }
 
-// TestDownloadToCacheRefusesLocal: an attachment's URL can't make kage
-// fetch from this machine or its network.
-func TestDownloadToCacheRefusesLocal(t *testing.T) {
+// TestAutoDownloadRefusesLocal: an attachment's URL can't make kage fetch
+// unasked from this machine or its network, but for a trusted host (the
+// account's own server).
+func TestAutoDownloadRefusesLocal(t *testing.T) {
 	withMediaCache(t)
 	srv, hits := pngServer(t, 8, 8)
-	prev := mediaFetchClient
-	mediaFetchClient = publichttp.NewClient(mediaFetchTimeout)
+	prev := autoFetchClient
+	autoFetchClient = func(trusted []string) *http.Client { return publichttp.NewClient(mediaFetchTimeout, trusted...) }
 	publichttp.AllowLoopback(false)
-	t.Cleanup(func() { mediaFetchClient = prev; publichttp.AllowLoopback(true) })
-	if err := DownloadToCache(srv.URL+"/cat.png", "bob@example.test", 1<<20); err == nil || hits.Load() != 0 {
+	t.Cleanup(func() { autoFetchClient = prev; publichttp.AllowLoopback(true) })
+	if err := AutoDownloadToCache(srv.URL+"/cat.png", "bob@example.test", 1<<20, nil); err == nil || hits.Load() != 0 {
 		t.Fatalf("loopback fetched: err=%v hits=%d", err, hits.Load())
+	}
+	if err := AutoDownloadToCache(srv.URL+"/cat.png", "bob@example.test", 1<<20, []string{"127.0.0.1"}); err != nil || hits.Load() != 1 {
+		t.Fatalf("trusted host refused: err=%v hits=%d", err, hits.Load())
 	}
 }
 

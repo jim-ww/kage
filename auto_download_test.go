@@ -137,7 +137,7 @@ func TestAutoDownloadAttachments(t *testing.T) {
 		withAutoDownload(t, true)
 		srv, hits := autoDownloadSite(t)
 		img, doc := srv.URL+"/cat.png", srv.URL+"/report.pdf"
-		autoDownloadAttachments(nil, 0, peer, []ui.Message{{Attachments: []string{img, doc}}})
+		autoDownloadAttachments(nil, 0, nil, peer, []ui.Message{{Attachments: []string{img, doc}}})
 		waitAutoDownloads(t)
 		if _, err := os.Stat(ui.AttachmentLocalPath(img, peer)); err != nil {
 			t.Fatalf("image not cached: %v", err)
@@ -149,7 +149,7 @@ func TestAutoDownloadAttachments(t *testing.T) {
 	t.Run("off", func(t *testing.T) {
 		withAutoDownload(t, false)
 		srv, hits := autoDownloadSite(t)
-		autoDownloadAttachments(nil, 0, peer, []ui.Message{{Attachments: []string{srv.URL + "/cat.png"}}})
+		autoDownloadAttachments(nil, 0, nil, peer, []ui.Message{{Attachments: []string{srv.URL + "/cat.png"}}})
 		waitAutoDownloads(t)
 		if hits.Load() != 0 {
 			t.Fatal("fetched with auto-download disabled")
@@ -158,7 +158,7 @@ func TestAutoDownloadAttachments(t *testing.T) {
 	t.Run("undecrypted", func(t *testing.T) {
 		withAutoDownload(t, true)
 		srv, hits := autoDownloadSite(t)
-		autoDownloadAttachments(nil, 0, peer, []ui.Message{{DecryptFailed: true, Attachments: []string{srv.URL + "/cat.png"}}})
+		autoDownloadAttachments(nil, 0, nil, peer, []ui.Message{{DecryptFailed: true, Attachments: []string{srv.URL + "/cat.png"}}})
 		waitAutoDownloads(t)
 		if hits.Load() != 0 {
 			t.Fatal("fetched for a message that didn't decrypt")
@@ -225,7 +225,7 @@ func TestAutoDownloadInARoomOnlyFromContacts(t *testing.T) {
 			case tc.archived:
 				ev.Groupchat = true
 				if mayFetchFromRoom(s, ev, true) {
-					autoDownloadAttachments(srv, 0, testRoom, []ui.Message{{Attachments: ev.OOBURLs}})
+					autoDownloadAttachments(srv, 0, nil, testRoom, []ui.Message{{Attachments: ev.OOBURLs}})
 				}
 			default:
 				ev.Groupchat = true
@@ -236,5 +236,17 @@ func TestAutoDownloadInARoomOnlyFromContacts(t *testing.T) {
 				t.Fatalf("fetched = %v, want %v", got, tc.wantFetch)
 			}
 		})
+	}
+}
+
+// TestTrustedHTTPHosts: the account's own domain is trusted for unasked
+// fetches; with no session, nothing is.
+func TestTrustedHTTPHosts(t *testing.T) {
+	s := &accountSession{account: config.Account{JID: "me@example.lan/kage"}}
+	if got := s.trustedHTTPHosts(); len(got) != 1 || got[0] != "example.lan" {
+		t.Fatalf("trustedHTTPHosts() = %q", got)
+	}
+	if got := (*accountSession)(nil).trustedHTTPHosts(); got != nil {
+		t.Fatalf("nil session trusts %q", got)
 	}
 }

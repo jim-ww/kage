@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -108,7 +109,27 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
 		return "", fmt.Errorf("upload failed: HTTP %d", resp.StatusCode)
 	}
+	c.mu.Lock()
+	if h := slot.GetURL.Hostname(); !slices.Contains(c.uploadGetHosts, h) {
+		c.uploadGetHosts = append(c.uploadGetHosts, h)
+	}
+	c.mu.Unlock()
 	return slot.GetURL.String(), nil
+}
+
+// UploadHosts is the hosts the account's own server serves uploads from,
+// as far as known: its upload service's domain, and the host of every
+// download URL an upload of ours got.
+func (c *Client) UploadHosts() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	hosts := slices.Clone(c.uploadGetHosts)
+	if c.uploadSvcSet && c.uploadSvcErr == nil {
+		if d := c.uploadSvc.Domainpart(); d != "" && !slices.Contains(hosts, d) {
+			hosts = append(hosts, d)
+		}
+	}
+	return hosts
 }
 
 // checkSlot refuses a slot without both URLs, or either not HTTPS
@@ -198,9 +219,11 @@ func (c *Client) PrefetchUploadService(ctx context.Context) {
 func (c *Client) inheritUploadService(prev *Client) {
 	prev.mu.Lock()
 	svc, maxSize, err, set := prev.uploadSvc, prev.uploadMax, prev.uploadSvcErr, prev.uploadSvcSet
+	hosts := slices.Clone(prev.uploadGetHosts)
 	prev.mu.Unlock()
 	c.mu.Lock()
 	c.uploadSvc, c.uploadMax, c.uploadSvcErr, c.uploadSvcSet = svc, maxSize, err, set
+	c.uploadGetHosts = hosts
 	c.mu.Unlock()
 }
 

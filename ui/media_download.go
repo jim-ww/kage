@@ -30,10 +30,23 @@ func IsPreviewable(target string) bool {
 // mediaFetchTimeout bounds one attachment download.
 const mediaFetchTimeout = 2 * time.Minute
 
-// mediaFetchClient is what DownloadToCache fetches with: public addresses
-// only, since an attachment's URL comes from someone else and is fetched
-// without asking. Tests keep it off the network.
-var mediaFetchClient = publichttp.NewClient(mediaFetchTimeout)
+// autoFetchClient is what an attachment is auto-downloaded with: public
+// addresses and the trusted hosts (the account's own server) only, since
+// its URL comes from someone else and is fetched without asking. Tests
+// keep it off the network.
+var autoFetchClient = func(trusted []string) *http.Client {
+	return publichttp.NewClient(mediaFetchTimeout, trusted...)
+}
+
+// askedFetchClient is what an attachment the user asked to preview is
+// fetched with: anywhere, like opening or saving it.
+var askedFetchClient = http.DefaultClient
+
+// AutoDownloadToCache is DownloadToCache for an attachment fetched without
+// asking: from a public address, or one of the trusted hosts.
+func AutoDownloadToCache(target, jid string, maxBytes int64, trusted []string) error {
+	return downloadToCache(autoFetchClient(trusted), target, jid, maxBytes)
+}
 
 // DownloadToCache fetches target into the attachment cache for jid's chat,
 // refusing one over maxBytes - by its Content-Length when the server sends
@@ -41,6 +54,10 @@ var mediaFetchClient = publichttp.NewClient(mediaFetchTimeout)
 // and renamed, so a preview never decodes half a file. A file already
 // cached is left alone.
 func DownloadToCache(target, jid string, maxBytes int64) error {
+	return downloadToCache(askedFetchClient, target, jid, maxBytes)
+}
+
+func downloadToCache(client *http.Client, target, jid string, maxBytes int64) error {
 	dest, err := attachmentCachePath(target, jid)
 	if err != nil {
 		return err
@@ -54,7 +71,7 @@ func DownloadToCache(target, jid string, maxBytes int64) error {
 	if err != nil {
 		return err
 	}
-	resp, err := mediaFetchClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}

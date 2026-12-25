@@ -66,6 +66,7 @@ type Client struct {
 	uploadMax             int64        // the upload service's max-file-size, 0 if it gives none
 	uploadSvcSet          bool         // true once uploadSvc has been resolved (even if disco found none — see uploadSvcErr)
 	uploadSvcErr          error        // cached failure, so a server with no upload service doesn't get re-walked on every send
+	uploadGetHosts        []string     // hosts of the download URLs our uploads got
 	invisibleSupported    bool         // cached result of InvisibleSupported's disco#info check
 	invisibleSupportedSet bool         // true once invisibleSupported has been resolved by a successful disco round trip
 	invisible             bool         // the stream is invisible (XEP-0186), until it's made visible

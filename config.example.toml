@@ -170,7 +170,9 @@ password_cmd = "pass show xmpp/user"
 # "off"; "contacts", your own and your contacts', in a group chat too where
 # it shows who a nick is; or "all", strangers' too. Downloading a link tells
 # its server, which whoever sent it may run, your address and that you're
-# online. Any attachment can still be downloaded from its message's menu.
+# online. Only public addresses are downloaded from, and your own server's,
+# so a link can't reach anything else on your machine or network. Any
+# attachment can still be downloaded from its message's menu.
 # auto_download = "contacts"
 
 # Whose avatars kage fetches when they're only hosted on a web server rather

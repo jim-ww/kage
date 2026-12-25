@@ -257,7 +257,7 @@ Keeps a previewed attachment's name line above its picture. Off by default: the 
 
 string · default `"contacts"`
 
-Whose image and video attachments kage downloads as messages arrive (including those caught up on after being offline, never older history): "off"; "contacts", your own and your contacts', in a group chat too where it shows who a nick is; or "all", strangers' too. Downloading a link tells its server, which whoever sent it may run, your address and that you're online. Any attachment can still be downloaded from its message's menu.
+Whose image and video attachments kage downloads as messages arrive (including those caught up on after being offline, never older history): "off"; "contacts", your own and your contacts', in a group chat too where it shows who a nick is; or "all", strangers' too. Downloading a link tells its server, which whoever sent it may run, your address and that you're online. Only public addresses are downloaded from, and your own server's, so a link can't reach anything else on your machine or network. Any attachment can still be downloaded from its message's menu.
 
 ### `http_avatars`
 
