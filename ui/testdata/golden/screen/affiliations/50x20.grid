@@ -4,13 +4,13 @@ grid 50 20
 |                                                  |
 |                                                  |
 |                                                  |
-|         ╭─ dev · Members ─────────────╮          |
-|         │ + Add someone             a │          |
-|         │ alice@example.test · owne…  │          |
-|         │ dave@example.test · admin…  │          |
-|         │ eve@example.test · member   │          |
-|         │ mallory@example.test · ba…  │          |
-|         ╰─ enter options · esc close ─╯          |
+|          ╭─ dev · Members ────────────╮          |
+|          │ + Add someone            a │          |
+|          │ alice@example.test · own…  │          |
+|          │ dave@example.test · admi…  │          |
+|          │ eve@example.test · member  │          |
+|          │ mallory@example.test · b…  │          |
+|          ╰─ enter options  esc close ─╯          |
 |                                                  |
 |                            ╭──────────────────╮  |
 |                            │ asking the room… │  |
@@ -18,7 +18,7 @@ grid 50 20
 |──────────────────────────────────────────────────|
 | › m                                 📎    Send   |
 |                                                  |
-| k up · j down · l open · n new chat · r rename · |
+| k up  j down  l open        ^A settings  ^H help |
 wide
 17 37 2
 styles
@@ -32,16 +32,16 @@ styles
 8 attrs=bold
 runs
 0 0+1:1 1+3:2 4+1:1 6+43:3
-5 9+3:4 12+13:5 25+15:4
-6 9+2:4 11+27:1 38+2:4
-7 9+2:4 38+2:4
-8 9+2:4 38+2:4
-9 9+2:4 38+2:4
-10 9+2:4 38+2:4
-11 9+3:4 12+5:3 18+10:6 28+3:3 32+5:6 37+3:4
+5 10+3:4 13+13:5 26+14:4
+6 10+2:4 12+26:1 38+2:4
+7 10+2:4 38+2:4
+8 10+2:4 38+2:4
+9 10+2:4 38+2:4
+10 10+2:4 38+2:4
+11 10+3:4 13+5:3 19+7:6 28+3:3 32+5:6 37+3:4
 13 28+20:7
 14 28+1:7 30+16:8 47+1:7
 15 28+20:7
 16 0+50:6
 17 1+3:6 41+1:1 42+6:2 48+1:1
-19 1+48:6
+19 1+1:3 3+2:6 7+1:3 9+4:6 15+1:3 17+4:6 29+2:3 32+8:6 42+2:3 45+4:6

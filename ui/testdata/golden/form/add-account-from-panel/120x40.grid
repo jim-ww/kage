@@ -20,7 +20,7 @@ grid 120 40
 |                             │               │ JID:      user@server                                    │               |
 |                             │               │ Password: (leave blank to use password_cmd/keyring)      │               |
 |                             │               │ GPG key:  (optional) own gpg key fingerprint             │               |
-|                             │               ╰─ enter add · tab next field · esc close ─────────────────╯               |
+|                             │               ╰─ enter add  tab next field  esc close ───────────────────╯               |
 |                             │                                                                                          |
 |                             │                                                                                          |
 |                             │                                                                                          |
@@ -38,7 +38,7 @@ grid 120 40
 |                             │──────────────────────────────────────────────────────────────────────────────────────────|
 |                             │ › message...                                                                📎    Send   |
 |                                                                                                                        |
-| k up · j down · enter switch · a add account · esc close · tab switch focus · ^A settings · ^H help · q quit           |
+| k up  j down  enter switch  add account  esc close  tab switch focus  quit                        ^A settings  ^H help |
 wide
 37 107 2
 styles
@@ -78,7 +78,7 @@ runs
 18 29+1:4 45+2:4 47+10:13 57+1:5 58+45:14 103+2:4
 19 29+1:4 45+2:4 47+56:14 103+2:4
 20 29+1:4 45+2:4 47+56:14 103+2:4
-21 29+1:4 45+3:4 48+5:7 54+6:14 60+3:7 64+13:14 77+3:7 81+5:14 86+19:4
+21 29+1:4 45+3:4 48+5:7 54+3:14 59+3:7 63+10:14 75+3:7 79+5:14 84+21:4
 22 29+1:4
 23 29+1:4
 24 29+1:4
@@ -95,4 +95,4 @@ runs
 35 29+1:4
 36 29+1:4 30+90:14
 37 29+1:4 31+12:14 43+63:10 111+1:5 112+6:6 118+1:5
-39 1+108:14
+39 1+1:7 3+2:14 7+1:7 9+4:14 15+5:7 21+6:14 29+1:7 30+10:14 42+3:7 46+5:14 53+3:7 57+12:14 71+1:7 72+3:14 99+2:7 102+8:14 112+2:7 115+4:14

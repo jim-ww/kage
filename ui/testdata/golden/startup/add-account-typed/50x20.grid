@@ -10,7 +10,7 @@ grid 50 20
 |│ JID:      alice@example.test                   │|
 |│ Password: *******                              │|
 |│ GPG key:  (optional) own gpg key fingerprint   │|
-|╰─ enter add · tab next field · esc close ───────╯|
+|╰─ enter add  tab next field  esc close ─────────╯|
 |                                                  |
 |                                                  |
 |                                                  |
@@ -18,7 +18,7 @@ grid 50 20
 |──────────────────────────────────────────────────|
 | › message...                        📎    Send   |
 |                                                  |
-| k up · j down · enter switch · a add account ·   |
+| k up  j down                ^A settings  ^H help |
 wide
 17 37 2
 styles
@@ -38,7 +38,7 @@ runs
 8 0+2:3 2+10:6 12+36:5 48+2:3
 9 0+2:3 2+10:7 19+1:1 48+2:3
 10 0+2:3 2+46:6 48+2:3
-11 0+3:3 3+5:8 9+6:6 15+3:8 19+13:6 32+3:8 36+5:6 41+9:3
+11 0+3:3 3+5:8 9+3:6 14+3:8 18+10:6 30+3:8 34+5:6 39+11:3
 16 0+50:6
 17 1+12:6 13+23:5 41+1:1 42+6:2 48+1:1
-19 1+46:6
+19 1+1:8 3+2:6 7+1:8 9+4:6 29+2:8 32+8:6 42+2:8 45+4:6

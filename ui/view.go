@@ -126,7 +126,7 @@ func (m Model) drawFrameModals(g *draw.Grid) *draw.Grid {
 	}
 
 	mainRow := joinHorizontal(sidebar, chatArea)
-	footerLines := footerWrapLines(m.keys.helpHint(m.selectedView, len(m.pendingAttachments) > 0), max(1, m.width-2), footerMaxLines)
+	footerLines := []string{""} // one row, drawn below
 	rootRows := []string{mainRow}
 	if m.callBarActive() {
 		// A real, fixed layout row (not the toast overlay below) — only
@@ -187,7 +187,7 @@ func (m Model) drawFrameModals(g *draw.Grid) *draw.Grid {
 	}
 	frameRows := strings.Count(rendered, "\n") + 1
 	footerY := frameRows - len(footerLines)
-	m.drawFooter(screen.Sub(draw.Rect{Y: footerY, W: m.width, H: len(footerLines)}), footerLines)
+	m.drawFooter(screen.Sub(draw.Rect{Y: footerY, W: m.width, H: len(footerLines)}))
 	if m.callBarActive() {
 		m.drawCallBar(screen.Sub(draw.Rect{Y: footerY - footerMarginTop - callBarHeight, W: m.width, H: callBarHeight}))
 	}
@@ -542,29 +542,6 @@ func (m Model) renderDeviceHoverPopup() (popup string, x, y int, ok bool) {
 		y = max(0, m.height-popupHeight)
 	}
 	return popup, x, y, true
-}
-
-// wrapFooterHint wraps a helpHint to width in at most maxLines rows, ending
-// with "…" if cut.
-func wrapFooterHint(hint string, width, maxLines int) string {
-	lines := footerWrapLines(hint, width, maxLines)
-	return strings.Join(lines, "\n")
-}
-
-// footerLineCount is how many rows wrapFooterHint takes.
-func footerLineCount(hint string, width, maxLines int) int {
-	return len(footerWrapLines(hint, width, maxLines))
-}
-
-func footerWrapLines(hint string, width, maxLines int) []string {
-	wrapped := sty.Wrap(hint, width, "")
-	lines := strings.Split(wrapped, "\n")
-	if len(lines) <= maxLines {
-		return lines
-	}
-	lines = lines[:maxLines]
-	lines[maxLines-1] = ansi.Truncate(lines[maxLines-1], width, "…")
-	return lines
 }
 
 // encryptionLabel describes a message's wire-level encryption state for the

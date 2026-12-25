@@ -8,7 +8,7 @@ grid 30 10
 | (3) see you tomorrow then   │|
 | + New chat                  │|
 |                              |
-| k up · j down · l open · n   |
+| k up    ^A settings  ^H help |
 wide
 styles
 1 fg=p10
@@ -16,7 +16,8 @@ styles
 3 fg=p1
 4 attrs=bold underline=single
 5 fg=p7
-6 fg=p8
+6 fg=p6 attrs=bold
+7 fg=p8
 runs
 0 1+1:1 3+18:2 29+1:3
 1 29+1:3
@@ -26,4 +27,4 @@ runs
 5 29+1:3
 6 1+25:5 29+1:3
 7 1+10:5 29+1:3
-9 1+26:6
+9 1+1:6 3+2:7 9+2:6 12+8:7 22+2:6 25+4:7

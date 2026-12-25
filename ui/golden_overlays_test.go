@@ -129,7 +129,7 @@ var overlayScenarios = []goldenScenario{
 	}},
 	{name: "prompt/confirm-hover-yes", world: chatWorld, steps: func(d *driver) {
 		d.keys("up up up ctrl+shift+d")
-		d.hoverText("y yes")
+		d.hoverText("yes  no")
 	}},
 	{name: "prompt/change-nick", world: roomWorld, steps: func(d *driver) {
 		inRoomMenu(d)

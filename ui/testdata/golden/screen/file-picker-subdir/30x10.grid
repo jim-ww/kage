@@ -4,11 +4,11 @@ grid 30 10
 |‹ ›  …ge-golden-home/Documents|
 |> letter.odt             2.0kB|
 |                              |
-|enter open/pick · esc close   |
+|enter open/pick  esc close    |
 |──────────────────────────────|
 | › message...    📎    Send   |
 |                              |
-| enter send · ^R reply · ^E   |
+|         ^A settings  ^H help |
 wide
 7 17 2
 styles
@@ -24,7 +24,7 @@ runs
 1 0+11:4
 2 0+1:5 2+1:6
 3 0+1:7 1+29:3
-5 0+5:3 6+12:6 18+3:3 22+5:6
+5 0+5:3 6+9:6 17+3:3 21+5:6
 6 0+30:7
 7 1+2:7 3+1:1 4+9:6 21+1:1 22+6:2 28+1:1
-9 1+26:6
+9 9+2:3 12+8:6 22+2:3 25+4:6

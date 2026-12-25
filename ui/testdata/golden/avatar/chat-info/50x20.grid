@@ -14,11 +14,11 @@ grid 50 20
 |   Sent with                    OMEMO (default) › |
 |   Verify their devices                         › |
 |   Verify their OpenPGP keys                    › |
-| enter open · ^D scroll · esc close               |
+| enter open  copy address  ^D scroll  esc close   |
 |──────────────────────────────────────────────────|
 | › m                                 📎    Send   |
 |                                                  |
-| k up · j down · l open · n new chat · r rename · |
+| k up  j down  l open        ^A settings  ^H help |
 wide
 17 37 2
 styles
@@ -73,7 +73,7 @@ runs
 12 32+17:35
 13 48+1:35
 14 48+1:35
-15 1+5:1 7+7:36 14+2:1 17+9:36 26+3:1 30+5:36
+15 1+5:1 7+4:36 13+1:1 14+11:36 27+2:1 30+6:36 38+3:1 42+5:36
 16 0+50:36
 17 1+3:36 41+1:34 42+6:37 48+1:34
-19 1+48:36
+19 1+1:1 3+2:36 7+1:1 9+4:36 15+1:1 17+4:36 29+2:1 32+8:36 42+2:1 45+4:36

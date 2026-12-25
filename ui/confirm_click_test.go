@@ -46,7 +46,7 @@ func TestConfirmClickable(t *testing.T) {
 	m.selectedMsg = 0
 	m.currentMessages()[0].Retracted = true
 	m.actionDeleteMessage()
-	if view := screenText(m); !strings.Contains(view, "y yes") || !strings.Contains(view, "n no") {
+	if view := screenText(m); !strings.Contains(view, "yes  no") {
 		t.Fatal("confirmation has no yes/no buttons")
 	}
 

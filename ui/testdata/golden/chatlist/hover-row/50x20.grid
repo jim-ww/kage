@@ -18,7 +18,7 @@ grid 50 20
 |                                                 │|
 | + New chat                                      │|
 |                                                  |
-| k up · j down · l open · n new chat · r rename · |
+| k up  j down  l open        ^A settings  ^H help |
 wide
 2 1 2
 6 29 2
@@ -31,6 +31,7 @@ styles
 6 fg=p8
 7 fg=p136 attrs=bold
 8 fg=p9
+9 fg=p6 attrs=bold
 runs
 0 1+1:1 3+18:2 49+1:3
 1 49+1:3
@@ -50,4 +51,4 @@ runs
 15 49+1:3
 16 49+1:3
 17 1+10:4 49+1:3
-19 1+48:6
+19 1+1:9 3+2:6 7+1:9 9+4:6 15+1:9 17+4:6 29+2:9 32+8:6 42+2:9 45+4:6

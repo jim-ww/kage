@@ -4,15 +4,15 @@ grid 80 24
 | 📌 # dev          │                                                            |
 | dave: merged      │                                                            |
 |│● Bob             │                                                            |
-|│failed one        │               ╭─ Call with Bob ────────────╮               |
-| ◐ Carol Longname… │               │ Mute                     m │               |
-| (3) see you tomo… │               │ Start camera             c │               |
-| ○ erin@example.t… │               │ Share screen             s │               |
-| asks to see your… │               │ Video quality (medium)   q │               |
-| ⊘ Frank ⊘         │               │ Keypad tones             k │               |
-| ok                │               │ Audio devices            d │               |
-|                   │               │ Hang up                  h │               |
-|                   │               ╰─ enter select · esc close ─╯               |
+|│failed one        │               ╭─ Call with Bob ───────────╮                |
+| ◐ Carol Longname… │               │ Mute                    m │                |
+| (3) see you tomo… │               │ Start camera            c │                |
+| ○ erin@example.t… │               │ Share screen            s │                |
+| asks to see your… │               │ Video quality (medium)  q │                |
+| ⊘ Frank ⊘         │               │ Keypad tones            k │                |
+| ok                │               │ Audio devices           d │                |
+|                   │               │ Hang up                 h │                |
+|                   │               ╰─ enter select  esc close ─╯                |
 |                   │                                                            |
 |                   │                                                            |
 |                   │                                                            |
@@ -22,7 +22,7 @@ grid 80 24
 | + New chat        │ › message...                                  📎    Send   |
 | 📞 Bob · 01:23                           [^G m 🎤 on] [^G h hang up] [^G menu] |
 |                                                                                |
-| enter send · ^R reply · ^E edit · ^Shift+D delete · ^Shift+T retry · ^T react  |
+| enter send  ^R reply  ^E edit  ^Shift+D delete            ^A settings  ^H help |
 wide
 2 1 2
 20 67 2
@@ -48,15 +48,15 @@ runs
 2 4+1:1 19+1:3
 3 1+12:7 19+1:3
 4 0+1:8 1+1:9 19+1:3
-5 0+1:8 1+10:7 19+1:3 35+3:8 38+13:10 51+14:8
-6 1+1:11 19+1:3 35+2:8 37+26:4 63+2:8
-7 1+17:7 19+1:3 35+2:8 62+1:3 63+2:8
-8 1+1:3 19+1:3 35+2:8 62+1:3 63+2:8
-9 1+17:7 19+1:3 35+2:8 62+1:3 63+2:8
-10 1+1:12 19+1:3 35+2:8 62+1:3 63+2:8
-11 1+2:7 19+1:3 35+2:8 62+1:3 63+2:8
-12 19+1:3 35+2:8 62+1:3 63+2:8
-13 19+1:3 35+3:8 38+5:6 44+9:3 53+3:6 57+5:3 62+3:8
+5 0+1:8 1+10:7 19+1:3 35+3:8 38+13:10 51+13:8
+6 1+1:11 19+1:3 35+2:8 37+25:4 62+2:8
+7 1+17:7 19+1:3 35+2:8 61+1:3 62+2:8
+8 1+1:3 19+1:3 35+2:8 61+1:3 62+2:8
+9 1+17:7 19+1:3 35+2:8 61+1:3 62+2:8
+10 1+1:12 19+1:3 35+2:8 61+1:3 62+2:8
+11 1+2:7 19+1:3 35+2:8 61+1:3 62+2:8
+12 19+1:3 35+2:8 61+1:3 62+2:8
+13 19+1:3 35+3:8 38+5:6 44+6:3 52+3:6 56+5:3 61+3:8
 14 19+1:3
 15 19+1:3
 16 19+1:3
@@ -65,4 +65,4 @@ runs
 19 19+1:3 20+60:13
 20 1+10:7 19+1:3 21+2:13 23+1:4 24+9:3 71+1:4 72+6:5 78+1:4
 21 0+1:4 1+1:5 3+46:5 50+29:5 79+1:4
-23 1+77:3
+23 1+5:6 7+4:3 13+2:6 16+5:3 23+2:6 26+4:3 32+8:6 41+6:3 59+2:6 62+8:3 72+2:6 75+4:3

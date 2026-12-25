@@ -21,6 +21,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/jim-ww/kage/ui/draw"
 	"github.com/jim-ww/kage/ui/event"
@@ -623,8 +624,7 @@ func (s *Stack[H]) hintRow(hints []Hint, kept int, width int) string {
 	render := func(i int) string {
 		h := hints[i]
 		key := keyName(h.Key)
-		text := st.HintKey.Render(key) + " " + st.HintLabel.Render(h.Label)
-		plain := key + " " + h.Label
+		text, plain := KeyLabel(key, h.Label, st.HintKey, st.HintLabel)
 		if short {
 			text, plain = st.HintKey.Render(key), key
 		}
@@ -636,7 +636,7 @@ func (s *Stack[H]) hintRow(hints []Hint, kept int, width int) string {
 		}
 		return text
 	}
-	sep := st.HintLabel.Render(" · ")
+	sep := "  "
 	first := len(hints) - kept
 	var tail []string
 	used := 0
@@ -740,3 +740,41 @@ func padTo(line string, width int) string {
 
 // truncate cuts line to width columns, with an ellipsis.
 func truncate(line string, width int) string { return ansi.Truncate(line, width, "…") }
+
+// KeyLabel is a key hint as the hint rows show it, label first: a key
+// that is a letter of its label is that letter in keyStyle, where it is
+// (rename with its r); any other key comes first ("^A settings"). plain is
+// the same without styles.
+func KeyLabel(key, label string, keyStyle, labelStyle sty.Style) (text, plain string) {
+	if at := letterIn(key, label); at >= 0 {
+		size := len(string([]rune(label[at:])[0]))
+		return labelStyle.Render(label[:at]) + keyStyle.Render(label[at:at+size]) + labelStyle.Render(label[at+size:]), label
+	}
+	return keyStyle.Render(key) + " " + labelStyle.Render(label), key + " " + label
+}
+
+// letterIn is where key, a single lower-case letter, is in label - a
+// word's first letter before any other, in either case - or -1.
+func letterIn(key, label string) int {
+	r := []rune(key)
+	// Not a capital: it's pressed with shift, which a letter of a word
+	// doesn't say.
+	if len(r) != 1 || !unicode.IsLetter(r[0]) || unicode.IsUpper(r[0]) {
+		return -1
+	}
+	want := unicode.ToLower(r[0])
+	first := -1
+	prevLetter := false
+	for i, c := range label {
+		if unicode.ToLower(c) == want {
+			if !prevLetter {
+				return i
+			}
+			if first < 0 {
+				first = i
+			}
+		}
+		prevLetter = unicode.IsLetter(c)
+	}
+	return first
+}

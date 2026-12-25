@@ -69,7 +69,7 @@ func TestChatPageShowsWhatsSet(t *testing.T) {
 	m := chatPageModel(t)
 	m.actionChatInfo()
 	view := plainText(m.modals.View())
-	for _, want := range []string{"bob@example.test", "Notifications", "on", "Pinned to the top", "OMEMO (default)", "Block contact", "c copy address"} {
+	for _, want := range []string{"bob@example.test", "Notifications", "on", "Pinned to the top", "OMEMO (default)", "Block contact", "copy address"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("page lacks %q:\n%s", want, view)
 		}

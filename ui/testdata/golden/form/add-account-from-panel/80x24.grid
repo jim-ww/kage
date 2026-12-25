@@ -12,7 +12,7 @@ grid 80 24
 |                   ││ JID:      user@server                                    │|
 |                   ││ Password: (leave blank to use password_cmd/keyring)      │|
 |                   ││ GPG key:  (optional) own gpg key fingerprint             │|
-|                   │╰─ enter add · tab next field · esc close ─────────────────╯|
+|                   │╰─ enter add  tab next field  esc close ───────────────────╯|
 |                   │                                                            |
 |                   │                                                            |
 |                   │                                                            |
@@ -22,7 +22,7 @@ grid 80 24
 |                   │────────────────────────────────────────────────────────────|
 |                   │ › message...                                  📎    Send   |
 |                                                                                |
-| k up · j down · enter switch · a add account · esc close · tab switch focus ·  |
+| k up  j down  enter switch  add account  esc close        ^A settings  ^H help |
 wide
 21 67 2
 styles
@@ -54,7 +54,7 @@ runs
 10 19+3:4 22+10:13 32+1:5 33+45:14 78+2:4
 11 19+3:4 22+56:14 78+2:4
 12 19+3:4 22+56:14 78+2:4
-13 19+4:4 23+5:7 29+6:14 35+3:7 39+13:14 52+3:7 56+5:14 61+19:4
+13 19+4:4 23+5:7 29+3:14 34+3:7 38+10:14 50+3:7 54+5:14 59+21:4
 14 19+1:4
 15 19+1:4
 16 19+1:4
@@ -63,4 +63,4 @@ runs
 19 19+1:4
 20 19+1:4 20+60:14
 21 19+1:4 21+12:14 33+33:10 71+1:5 72+6:6 78+1:5
-23 1+77:14
+23 1+1:7 3+2:14 7+1:7 9+4:14 15+5:7 21+6:14 29+1:7 30+10:14 42+3:7 46+5:14 59+2:7 62+8:14 72+2:7 75+4:14

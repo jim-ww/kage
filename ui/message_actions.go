@@ -596,13 +596,15 @@ func (m *Model) actionSearchChat() Cmd {
 	}
 	date := modal.NewDate(m.newSearchDatePicker(days))
 	date.SubmitLabel = "go"
+	tabs := modal.NewTabs(
+		modal.Tab{Title: "Search text", Body: m.newInput("", "search messages", "/ ", "search")},
+		modal.Tab{Title: "Go to date", Body: date},
+		modal.Tab{Title: "Files", Body: m.newInput("", "filter by name, or enter for all", "/ ", "list")},
+	)
+	tabs.Styles = tabStyles(m.styles.colors)
 	return m.openModal(&modal.Modal[*Model]{
 		Title: "Search",
-		Body: modal.NewTabs(
-			modal.Tab{Title: "Search text", Body: m.newInput("", "search messages", "/ ", "search")},
-			modal.Tab{Title: "Go to date", Body: date},
-			modal.Tab{Title: "Files", Body: m.newInput("", "filter by name, or enter for all", "/ ", "list")},
-		),
+		Body:  tabs,
 		OnSubmit: func(m *Model, v any) Cmd {
 			r := v.(modal.TabResult)
 			if day, ok := r.Value.(time.Time); ok {

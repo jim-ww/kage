@@ -35,7 +35,7 @@ func (m *Model) enterChatPane() Cmd {
 }
 
 func (m *Model) updateSizes() {
-	fl := footerLineCount(m.keys.helpHint(m.selectedView, len(m.pendingAttachments) > 0), max(1, m.width-2), footerMaxLines)
+	fl := footerMaxLines
 	callBar := 0
 	if m.callBarActive() {
 		callBar = callBarHeight

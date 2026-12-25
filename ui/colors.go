@@ -108,6 +108,9 @@ type uiColors struct {
 	rowHoverBg  color.Color
 	buttonBg    color.Color
 	dimButtonBg color.Color
+	// tinted is set when the background is known, so the colours blended
+	// from it (buttonBg, panelEdge, ...) are real ones.
+	tinted bool
 }
 
 func newUIColors(theme Theme) uiColors {
@@ -157,6 +160,7 @@ func newUIColors(theme Theme) uiColors {
 		// color, else the background a step off (see tint) - never a
 		// palette color behind palette-colored text.
 		buttonBg: sty.Color(tint(theme, 1)),
+		tinted:   tint(theme, 1) != "",
 	}
 }
 

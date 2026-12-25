@@ -8,7 +8,7 @@ grid 30 10
 | + Add account               │|
 |                             │|
 |                              |
-| k up · j down · enter switch |
+| k up    ^A settings  ^H help |
 wide
 styles
 1 fg=p1 attrs=reverse
@@ -19,7 +19,8 @@ styles
 6 attrs=bold
 7 fg=p7
 8 fg=p136
-9 fg=p8
+9 fg=p6 attrs=bold
+10 fg=p8
 runs
 0 0+1:1 1+1:2 2+1:1 3+18:3 21+8:1 29+1:4
 1 0+1:4 1+1:5 3+18:6 29+1:4
@@ -29,4 +30,4 @@ runs
 5 29+1:4
 6 1+13:7 29+1:4
 7 29+1:4
-9 1+28:9
+9 1+1:9 3+2:10 9+2:9 12+8:10 22+2:9 25+4:10

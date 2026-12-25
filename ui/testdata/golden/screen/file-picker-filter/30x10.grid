@@ -4,11 +4,11 @@ grid 30 10
 |‹ ›  /tmp/kage-golden-home    |
 |> Documents                60B|
 |  notes.txt               120B|
-|enter open/pick · esc close   |
+|enter open/pick  esc close    |
 |──────────────────────────────|
 | › message...    📎    Send   |
 |                              |
-| enter send · ^R reply · ^E   |
+|         ^A settings  ^H help |
 wide
 7 17 2
 styles
@@ -24,7 +24,7 @@ runs
 2 0+1:5 2+1:5
 3 0+1:6 1+29:3
 4 0+1:6 23+7:5
-5 0+5:3 6+12:5 18+3:3 22+5:5
+5 0+5:3 6+9:5 17+3:3 21+5:5
 6 0+30:6
 7 1+2:6 3+1:1 4+9:5 21+1:1 22+6:2 28+1:1
-9 1+26:5
+9 9+2:3 12+8:5 22+2:3 25+4:5

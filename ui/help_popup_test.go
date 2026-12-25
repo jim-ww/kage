@@ -86,18 +86,22 @@ func TestHelpPopupSectionsAreLabeledByTab(t *testing.T) {
 	}
 }
 
-// TestFooterHintIsAlwaysOneLine guards the always-one-line footer hint: even
-// viewChat's dozen-odd bindings must never wrap to a second row — anything
-// that doesn't fit is truncated with an ellipsis instead (see ctrl+? for the
-// full list).
-func TestFooterHintIsAlwaysOneLine(t *testing.T) {
-	for _, view := range []selectedView{viewAccounts, viewChats, viewChat} {
-		hint := DefaultKeyMap.helpHint(view, true)
-		for _, width := range []int{20, 40, 80, 120} {
-			lines := footerWrapLines(hint, width, footerMaxLines)
-			if len(lines) != 1 {
-				t.Fatalf("view %v width %d: footerWrapLines returned %d lines, want 1: %q", view, width, len(lines), lines)
-			}
+// TestFooterHints: the footer is one row; however narrow, the settings
+// and help keys stay at its right end, and a key that's a letter of its
+// label is shown in it, not before it.
+func TestFooterHints(t *testing.T) {
+	for _, width := range []int{40, 80, 120} {
+		m := settingsModel(t)
+		m.selectedView = viewChats
+		m.width, m.termHeight = width, 30
+		m.updateSizes()
+		lines := strings.Split(plainText(m.View()), "\n")
+		footer := lines[len(lines)-1]
+		if !strings.HasSuffix(strings.TrimRight(footer, " "), "^A settings  ^H help") {
+			t.Errorf("width %d: footer %q doesn't end with the settings and help keys", width, footer)
+		}
+		if width >= 80 && (!strings.Contains(footer, "rename") || strings.Contains(footer, "r rename")) {
+			t.Errorf("width %d: footer %q should show rename with its r in it", width, footer)
 		}
 	}
 	if !strings.Contains(DefaultKeyMap.helpHint(viewChat, false), "help") {

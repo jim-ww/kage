@@ -59,9 +59,9 @@ func NewTabs(tabs ...Tab) *Tabs {
 	return &Tabs{
 		Tabs: tabs,
 		Styles: TabStyles{
-			Active:   sty.NewStyle().Bold(true).Underline(true),
+			Active:   sty.NewStyle().Bold(true).Reverse(true),
 			Inactive: sty.NewStyle().Faint(true),
-			Hover:    sty.NewStyle().Reverse(true),
+			Hover:    sty.NewStyle().Underline(true),
 		},
 		hover: -1,
 	}
@@ -153,13 +153,20 @@ func (t *Tabs) TitleRow() string {
 		case i == t.hover:
 			style = t.Styles.Hover
 		}
-		titles[i] = style.Render(tab.Title)
+		titles[i] = style.Render(tabLabel(tab.Title))
 		if t.zone != nil {
 			titles[i] = t.zone.Mark(t.titleID(i), titles[i])
 		}
 	}
-	return strings.Join(titles, "   ")
+	return strings.Join(titles, tabGap)
 }
+
+// tabLabel is a tab's title as shown: padded, so its style's background
+// makes it a tab.
+func tabLabel(title string) string { return " " + title + " " }
+
+// tabGap separates tabs.
+const tabGap = " "
 
 // tallest is the height of the tallest tab's body.
 func (t *Tabs) tallest() int {
@@ -267,11 +274,11 @@ func (t tabsDrawer) Draw(r draw.Region, first int) {
 		var ellipsis draw.Style
 		for i, tab := range t.Tabs.Tabs {
 			if i > 0 {
-				if x <= w-1 && w-1 < x+3 {
+				if x <= w-1 && w-1 < x+len(tabGap) {
 					ellipsis = draw.Style{}
 				}
-				r.Print(x, 0, "   ", draw.Style{})
-				x += 3
+				r.Print(x, 0, tabGap, draw.Style{})
+				x += len(tabGap)
 			}
 			style := t.Styles.Inactive
 			switch {
@@ -280,8 +287,8 @@ func (t tabsDrawer) Draw(r draw.Region, first int) {
 			case i == t.hover:
 				style = t.Styles.Hover
 			}
-			r.PrintSty(x, 0, tab.Title, style)
-			tw := draw.Width(tab.Title)
+			r.PrintSty(x, 0, tabLabel(tab.Title), style)
+			tw := draw.Width(tabLabel(tab.Title))
 			if x <= w-1 && w-1 < x+tw {
 				ellipsis = draw.FromSty(style)
 			}

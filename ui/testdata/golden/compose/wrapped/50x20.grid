@@ -18,7 +18,7 @@ grid 50 20
 |   words go on wrapping words go on               |
 |                                                  |
 |                                                  |
-| enter send · ^R reply · ^E edit · ^Shift+D       |
+| enter send  ^R reply        ^A settings  ^H help |
 wide
 2 15 2
 2 20 2
@@ -64,4 +64,4 @@ runs
 15 1+2:10
 16 1+2:10
 17 1+2:10 3+1:1
-19 1+42:5
+19 1+5:3 7+4:5 13+2:3 16+5:5 29+2:3 32+8:5 42+2:3 45+4:5

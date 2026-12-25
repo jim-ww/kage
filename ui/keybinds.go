@@ -3,6 +3,10 @@ package ui
 import (
 	"strings"
 
+	"github.com/jim-ww/kage/ui/draw"
+	"github.com/jim-ww/kage/ui/modal"
+	"github.com/jim-ww/kage/ui/sty"
+
 	"github.com/jim-ww/kage/ui/key"
 	"github.com/jim-ww/kage/ui/keyname"
 	"github.com/jim-ww/kage/ui/rowlist"
@@ -374,32 +378,58 @@ func (k *KeyMap) viewEntries(view selectedView, hasPendingAttachments bool) []he
 	}
 }
 
-// helpHint returns a view-specific key hint for the app-wide footer, one
-// "key desc" entry per binding joined by " · ". Key labels are pulled from
-// the (possibly user-remapped) bindings; the descriptions are tailored to
-// what each key does in that particular view.
-func (k *KeyMap) helpHint(view selectedView, hasPendingAttachments bool) string {
-	entries := k.viewEntries(view, hasPendingAttachments)
+// footerEntries are the footer's hints for view: what works there, then
+// the keys that work everywhere, pinned ones apart - the footer's right
+// end, never cut off: how to reach the settings, and help.
+func (k *KeyMap) footerEntries(view selectedView, hasPendingAttachments bool) (entries, pinned []helpEntry) {
+	entries = k.viewEntries(view, hasPendingAttachments)
 	if entries == nil {
-		return ""
+		return nil, nil
 	}
-	entries = append(entries, k.globalEntries()...)
+	entries = append(entries, helpEntry{k.Switch, "switch focus"}, helpEntry{k.Quit, "quit"})
+	return entries, []helpEntry{{k.AccountMenu, "settings"}, {k.Help, "help"}}
+}
 
-	// Within an entry, join key and desc (and desc's own words) with a
-	// non-breaking space instead of a regular one — wrapFooterHint word-wraps
-	// this whole string, and a regular space would let it break an entry
-	// across lines (e.g. "ctrl+k" on one line, "prev msg" on the next). Only
-	// the " · " between entries is meant to be a wrap point.
-	parts := make([]string, len(entries))
-	for i, e := range entries {
-		key := shortestKey(e.binding)
-		if key == "" {
-			parts[i] = e.desc
-			continue
-		}
-		parts[i] = strings.Join(strings.Fields(caretKey(key)+" "+e.desc), " ")
+// hintText is one hint as the hint rows show it (see modal.KeyLabel), with
+// its key's shortest binding; text is styled, plain isn't.
+func hintText(e helpEntry, keySt, labelSt sty.Style) (text, plain string) {
+	key := shortestKey(e.binding)
+	if key == "" {
+		return labelSt.Render(e.desc), e.desc
 	}
-	return strings.Join(parts, " · ")
+	return modal.KeyLabel(caretKey(key), e.desc, keySt, labelSt)
+}
+
+// hintSep separates hints on a hint row.
+const hintSep = "  "
+
+// renderHints is entries on one row, as many as fit in width (all for
+// width < 0), and that row's width.
+func renderHints(entries []helpEntry, keySt, labelSt sty.Style, width int) (string, int) {
+	var parts []string
+	used := 0
+	for _, e := range entries {
+		text, plain := hintText(e, keySt, labelSt)
+		w := draw.Width(plain)
+		if len(parts) > 0 {
+			w += len(hintSep)
+		}
+		if width >= 0 && used+w > width {
+			break
+		}
+		parts = append(parts, text)
+		used += w
+	}
+	return strings.Join(parts, hintSep), used
+}
+
+// helpHint is the footer's hints for view, unstyled, all of them.
+func (k *KeyMap) helpHint(view selectedView, hasPendingAttachments bool) string {
+	entries, pinned := k.footerEntries(view, hasPendingAttachments)
+	plain := sty.NewStyle()
+	left, _ := renderHints(entries, plain, plain, -1)
+	right, _ := renderHints(pinned, plain, plain, -1)
+	return left + hintSep + right
 }
 
 // helpSection is one titled group of bindings in the full-keybindings help

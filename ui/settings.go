@@ -325,9 +325,7 @@ func (m *Model) openSettings(tab int) Cmd {
 		tabs[i] = modal.Tab{Title: title, Body: page}
 	}
 	body.Tabs = modal.NewTabs(tabs...)
-	body.Tabs.Styles.Active = sty.NewStyle().Foreground(m.styles.colors.accentCyan).Bold(true).Underline(true)
-	body.Tabs.Styles.Inactive = sty.NewStyle().Foreground(m.styles.colors.textMuted)
-	body.Tabs.Styles.Hover = sty.NewStyle().Foreground(m.styles.colors.accentCyan)
+	body.Tabs.Styles = tabStyles(m.styles.colors)
 	md := &modal.Modal[*Model]{
 		ID:   settingsModalID,
 		Fill: true,
@@ -477,4 +475,23 @@ func (m Model) otherAccountsUnread() int {
 		}
 	}
 	return n
+}
+
+// tabStyles are tabs in the theme's colours: the showing one a solid
+// accent block, the others on a button's.
+func tabStyles(colors uiColors) modal.TabStyles {
+	if !colors.tinted {
+		// No background to blend a button's from: the border's colour,
+		// reversed, is a block too.
+		return modal.TabStyles{
+			Active:   onAccent(colors.accentCyan).Bold(true),
+			Inactive: sty.NewStyle().Foreground(colors.borderD).Reverse(true),
+			Hover:    onAccent(colors.accentCyan),
+		}
+	}
+	return modal.TabStyles{
+		Active:   onAccent(colors.accentCyan).Bold(true),
+		Inactive: sty.NewStyle().Foreground(colors.themFg).Background(colors.buttonBg),
+		Hover:    sty.NewStyle().Foreground(colors.accentCyan).Background(colors.buttonBg),
+	}
 }

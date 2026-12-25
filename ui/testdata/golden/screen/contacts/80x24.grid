@@ -6,13 +6,13 @@ grid 80 24
 |   away            │                                                            |
 |                   │                                                            |
 | + Add account     │                                                            |
-|                   │          ╭─ Contacts ──────────────────────────╮           |
-|                   │          │ dev <dev@conference.example.test>   │           |
-|                   │          │ Bob <bob@example.test>              │           |
-|                   │          │ Carol Longname-Hyphenated <carol@…  │           |
-|                   │          │ erin@example.test (asks to see yo…  │           |
-|                   │          │ Frank <frank@example.test>          │           |
-|                   │          ╰─ enter options · a add · esc close ─╯           |
+|                   │            ╭─ Contacts ──────────────────────╮             |
+|                   │            │ dev <dev@conference.example.t…  │             |
+|                   │            │ Bob <bob@example.test>          │             |
+|                   │            │ Carol Longname-Hyphenated <ca…  │             |
+|                   │            │ erin@example.test (asks to se…  │             |
+|                   │            │ Frank <frank@example.test>      │             |
+|                   │            ╰─ enter options  add  esc close ─╯             |
 |                   │                                                            |
 |                   │                                                            |
 |                   │                                                            |
@@ -22,7 +22,7 @@ grid 80 24
 |                   │────────────────────────────────────────────────────────────|
 |                   │ › message...                                  📎    Send   |
 |                                                                                |
-| k up · j down · enter switch · a add account · esc close · tab switch focus ·  |
+| k up  j down  enter switch  add account  esc close        ^A settings  ^H help |
 wide
 21 67 2
 styles
@@ -47,13 +47,13 @@ runs
 4 3+4:10 19+1:4
 5 19+1:4
 6 1+13:10 19+1:4
-7 19+1:4 30+3:4 33+8:12 41+28:4
-8 19+1:4 30+2:4 32+35:5 67+2:4
-9 19+1:4 30+2:4 67+2:4
-10 19+1:4 30+2:4 67+2:4
-11 19+1:4 30+2:4 67+2:4
-12 19+1:4 30+2:4 67+2:4
-13 19+1:4 30+3:4 33+5:7 39+10:13 49+1:7 51+6:13 57+3:7 61+5:13 66+3:4
+7 19+1:4 32+3:4 35+8:12 43+24:4
+8 19+1:4 32+2:4 34+31:5 65+2:4
+9 19+1:4 32+2:4 65+2:4
+10 19+1:4 32+2:4 65+2:4
+11 19+1:4 32+2:4 65+2:4
+12 19+1:4 32+2:4 65+2:4
+13 19+1:4 32+3:4 35+5:7 41+7:13 50+1:7 51+2:13 55+3:7 59+5:13 64+3:4
 14 19+1:4
 15 19+1:4
 16 19+1:4
@@ -62,4 +62,4 @@ runs
 19 19+1:4
 20 19+1:4 20+60:13
 21 19+1:4 21+12:13 33+33:10 71+1:5 72+6:6 78+1:5
-23 1+77:13
+23 1+1:7 3+2:13 7+1:7 9+4:13 15+5:7 21+6:13 29+1:7 30+10:13 42+3:7 46+5:13 59+2:7 62+8:13 72+2:7 75+4:13
