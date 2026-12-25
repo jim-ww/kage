@@ -87,6 +87,27 @@ func TestExportImportRoundTrip(t *testing.T) {
 	}
 }
 
+// TestImportMismatchLeavesKeyringAlone: a key announced under another
+// fingerprint is refused before it's imported.
+func TestImportMismatchLeavesKeyringAlone(t *testing.T) {
+	srcHome := t.TempDir()
+	withGNUPGHOME(t, srcHome)
+	fpr := genTestKey(t, srcHome)
+	e := Encrypter{}
+	data, err := e.Export(fpr)
+	if err != nil {
+		t.Fatalf("export: %v", err)
+	}
+
+	withGNUPGHOME(t, t.TempDir())
+	if err := e.Import(data, "0000000000000000000000000000000000000A"); err == nil {
+		t.Fatal("mismatched key imported")
+	}
+	if out, err := exec.Command("gpg", "--batch", "--list-keys", fpr).CombinedOutput(); err == nil {
+		t.Fatalf("mismatched key landed in the keyring:\n%s", out)
+	}
+}
+
 func TestDefaultSecretKeyID(t *testing.T) {
 	withGNUPGHOME(t, t.TempDir())
 

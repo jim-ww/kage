@@ -248,7 +248,17 @@ func (e Encrypter) Export(fingerprint string) ([]byte, error) {
 // gpg will happily import whatever key is in the data regardless of what
 // node it came from, so without it a key published under the wrong
 // fingerprint would silently get used instead of detected as a mismatch.
+// The data is read without touching the keyring first, and imported only
+// if it's exactly that one key: a mismatch never lands in the keyring.
 func (e Encrypter) Import(data []byte, expectedFingerprint string) error {
+	shown, err := e.run(data, "--batch", "--with-colons", "--show-keys")
+	if err != nil {
+		return fmt.Errorf("gpg import: reading key: %w", err)
+	}
+	primaries := primaryFingerprints(shown)
+	if len(primaries) != 1 || !strings.EqualFold(primaries[0], expectedFingerprint) {
+		return fmt.Errorf("gpg import: key data holds %v, not %s alone", primaries, expectedFingerprint)
+	}
 	if _, err := e.run(data, "--batch", "--yes", "--import"); err != nil {
 		return fmt.Errorf("gpg import: %w", err)
 	}
@@ -262,6 +272,24 @@ func (e Encrypter) Import(data []byte, expectedFingerprint string) error {
 		}
 	}
 	return fmt.Errorf("gpg import: imported key's fingerprint doesn't match expected %s", expectedFingerprint)
+}
+
+// primaryFingerprints is the primary keys' fingerprints in gpg's
+// --with-colons key listing: an fpr record right after a pub one (one
+// after a sub is a subkey's).
+func primaryFingerprints(listing []byte) []string {
+	var fprs []string
+	prev := ""
+	for _, line := range strings.Split(string(listing), "\n") {
+		fields := strings.Split(line, ":")
+		if fields[0] == "fpr" && prev == "pub" && len(fields) > 9 {
+			fprs = append(fprs, fields[9])
+		}
+		if fields[0] != "" {
+			prev = fields[0]
+		}
+	}
+	return fprs
 }
 
 // listKeyFingerprints returns the fingerprint(s) of public keys matching
