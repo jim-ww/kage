@@ -7,7 +7,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"iter"
 	"log/slog"
+	"maps"
 	"runtime/debug"
 	"slices"
 	"sort"
@@ -1672,15 +1674,54 @@ func syncArchiveWith(ctx context.Context, srv *ipc.Server, accountIdx int, s *ac
 	// brings what arrived while offline.
 	countsUnread := len(lastCursor) > 0
 	slog.Debug("syncArchive: contacts to check", "jid", s.account.JID, "contacts", len(*entries))
-	for peerJID := range *entries {
+
+	// Several contacts at once: each costs at least a round trip even with
+	// nothing new. What they store still goes one item at a time (see
+	// processMAMItem).
+	return forEachConcurrently(ctx, maps.Keys(*entries), archiveSyncWorkers, func(ctx context.Context, peerJID string) error {
 		start := time.Now()
 		_, err := syncArchiveForContact(ctx, srv, accountIdx, s, client, peerJID, lastCursor[peerJID], false, countsUnread)
 		slog.Debug("syncArchiveForContact done", "jid", s.account.JID, "peer", peerJID, "elapsed", time.Since(start), "err", err)
-		if err != nil {
-			return err
+		return err
+	})
+}
+
+// archiveSyncWorkers is how many contacts' archives syncArchive fetches at
+// once.
+const archiveSyncWorkers = 4
+
+// forEachConcurrently runs fn for every item, n at a time. The first error
+// cancels the ctx the others get, stops handing out items, and is returned
+// once those running are done.
+func forEachConcurrently[T any](ctx context.Context, items iter.Seq[T], n int, fn func(context.Context, T) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	work := make(chan T)
+	var (
+		wg       sync.WaitGroup
+		errOnce  sync.Once
+		firstErr error
+	)
+	for range n {
+		wg.Go(func() {
+			for item := range work {
+				if err := fn(ctx, item); err != nil {
+					errOnce.Do(func() { firstErr = err; cancel() })
+				}
+			}
+		})
+	}
+feed:
+	for item := range items {
+		select {
+		case work <- item:
+		case <-ctx.Done():
+			break feed
 		}
 	}
-	return nil
+	close(work)
+	wg.Wait()
+	return firstErr
 }
 
 // mamCursor is how far a contact's archive has been backfilled: the archive
