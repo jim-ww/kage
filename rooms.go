@@ -92,7 +92,7 @@ type roomSet struct {
 	rooms  map[string]*roomState
 	timers map[string]*time.Timer
 	// invited is when each invitation to a room we're not in was last shown.
-	invited map[roomInvite]time.Time
+	invited map[string]time.Time
 }
 
 // roomInviteRepeat is how long a second invitation to a room goes
@@ -102,9 +102,6 @@ const roomInviteRepeat = 10 * time.Minute
 // roomInviteLimit is how many invitations not from a contact are shown per
 // roomInviteRepeat: who sends them chooses the rooms and names in them.
 const roomInviteLimit = 5
-
-// roomInvite tells one invitation from another.
-type roomInvite struct{ room, from string }
 
 // newInvite reports whether the invitation ev arriving at now is worth
 // showing: not to a room we're in, nor one shown not long ago, nor one of
@@ -116,15 +113,14 @@ func (s *accountSession) newInvite(ev xmpp.RoomInviteEvent, now time.Time) bool 
 	if _, ok := s.rooms.rooms[ev.Room]; ok {
 		return false
 	}
-	maps.DeleteFunc(s.rooms.invited, func(_ roomInvite, at time.Time) bool { return now.Sub(at) >= roomInviteRepeat })
-	key := roomInvite{ev.Room, ev.From}
-	if _, ok := s.rooms.invited[key]; ok || !known && len(s.rooms.invited) >= roomInviteLimit {
+	maps.DeleteFunc(s.rooms.invited, func(_ string, at time.Time) bool { return now.Sub(at) >= roomInviteRepeat })
+	if _, ok := s.rooms.invited[ev.Room]; ok || !known && len(s.rooms.invited) >= roomInviteLimit {
 		return false
 	}
 	if s.rooms.invited == nil {
-		s.rooms.invited = map[roomInvite]time.Time{}
+		s.rooms.invited = map[string]time.Time{}
 	}
-	s.rooms.invited[key] = now
+	s.rooms.invited[ev.Room] = now
 	return true
 }
 

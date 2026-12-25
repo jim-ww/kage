@@ -846,8 +846,8 @@ func TestNewInvite(t *testing.T) {
 	check(invite("in@muc.example.com", "a@example.com"), now, false)
 	check(invite("new@muc.example.com", "a@example.com"), now, true)
 	check(invite("new@muc.example.com", "a@example.com"), now.Add(time.Second), false)
-	check(invite("new@muc.example.com", "b@example.com"), now.Add(time.Second), true)
-	for i := range roomInviteLimit - 2 {
+	check(invite("new@muc.example.com", "b@example.com"), now.Add(time.Second), false)
+	for i := range roomInviteLimit - 1 {
 		check(invite(fmt.Sprintf("spam%d@muc.example.com", i), "a@example.com"), now.Add(time.Second), true)
 	}
 	check(invite("onemore@muc.example.com", "a@example.com"), now.Add(time.Second), false)
