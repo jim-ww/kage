@@ -296,77 +296,24 @@ func (m *Model) actionResubscribeContact(address string) Cmd {
 }
 
 // accountRowContextMenuItems builds the right-click menu for the account at
-// idx (already selected/switched to by the caller).
+// idx (already selected/switched to by the caller): what's done to an
+// account at a glance, and its settings screen for the rest.
 func (m *Model) accountRowContextMenuItems(idx int) []contextMenuItem {
 	if idx < 0 || idx >= len(m.accounts) || m.accounts[idx].Removed {
 		return nil
 	}
-	items := []contextMenuItem{
-		{label: "Status", run: func(m *Model) Cmd { return m.actionOpenAccountStatusMenu(idx) }},
-		{label: "Avatar", run: func(m *Model) Cmd {
+	return []contextMenuItem{
+		{label: "Status", key: 's', run: func(m *Model) Cmd { return m.actionOpenAccountStatusMenu(idx) }},
+		{label: "Settings", key: 'o', run: func(m *Model) Cmd {
 			m.switchAccount(idx)
-			return m.openAvatarMenu()
+			return m.openSettings(settingsTabAccount)
 		}},
-		{label: "Profile", run: func(m *Model) Cmd {
+		{label: "Open at start", key: 'd', run: func(m *Model) Cmd { return m.actionMakeDefaultAccount(idx) }},
+		{label: "Remove account", key: 'r', run: func(m *Model) Cmd {
 			m.switchAccount(idx)
-			return m.openProfile(idx)
-		}},
-		{label: "Contacts", run: func(m *Model) Cmd {
-			m.switchAccount(idx)
-			return m.openContactManager()
-		}},
-		{label: "Join group chat", run: func(m *Model) Cmd {
-			m.switchAccount(idx)
-			return m.openJoinRoom("", "")
-		}},
-		{label: "New group chat", run: func(m *Model) Cmd {
-			m.switchAccount(idx)
-			return m.openCreateRoom()
-		}},
-		{label: "OMEMO devices", run: func(m *Model) Cmd {
-			m.switchAccount(idx)
-			return m.openDeviceList()
-		}},
-		{label: "Trust own devices", run: func(m *Model) Cmd {
-			m.switchAccount(idx)
-			return m.openDeviceTrust(idx, m.accounts[idx].Name, "Your devices")
+			return m.actionRemoveAccount(idx)
 		}},
 	}
-	items = append(items,
-		contextMenuItem{label: "Account password", run: func(m *Model) Cmd {
-			m.switchAccount(idx)
-			return m.openAccountPassword(idx)
-		}},
-		contextMenuItem{label: "Storage password", run: func(m *Model) Cmd {
-			m.switchAccount(idx)
-			return m.openChangePasswordPopup()
-		}},
-		contextMenuItem{label: "Rotate storage key", run: func(m *Model) Cmd {
-			return m.confirmRotateStorageKey()
-		}},
-	)
-	return append(items,
-		contextMenuItem{label: "Make default", run: func(m *Model) Cmd { return m.actionMakeDefaultAccount(idx) }},
-		contextMenuItem{label: "Remove account", run: func(m *Model) Cmd { return m.actionRemoveAccount(idx) }},
-		contextMenuItem{label: "Delete account from server", run: func(m *Model) Cmd { return m.actionDeleteAccount(idx) }},
-	)
-}
-
-// openAccountMenu opens the account actions menu for the current account —
-// the one place every account-scoped action lives. Reached by the account
-// bar's menu button, by right-clicking an account row, and by the
-// AccountMenu keybinding, rather than only from inside the accounts panel.
-func (m *Model) openAccountMenu() Cmd {
-	idx := m.currentAccount
-	if idx < 0 || idx >= len(m.accounts) {
-		return m.showNotification("no account selected")
-	}
-	items := m.accountRowContextMenuItems(idx)
-	if len(items) == 0 {
-		return m.showNotification("no actions for this account")
-	}
-	m.openContextMenu(m.accounts[idx].NameWithJID(), items)
-	return nil
 }
 
 // actionRemoveAccount opens the remove-account confirmation for the account

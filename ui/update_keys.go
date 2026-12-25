@@ -42,7 +42,12 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 			m.cancelPending()
 			return m, nil, true
 		}
-		if m.selectedView != viewAccounts && m.selectedView != viewChats {
+		if m.selectedView == viewAccounts {
+			// The switcher closes as it opened, back to the chats.
+			m.setSelectedView(viewChats)
+			return m, nil, true
+		}
+		if m.selectedView != viewChats {
 			m.notifyTypingStopped()
 			m.cancelPending()
 			m.setSelectedView(viewChats)
@@ -89,10 +94,8 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 		}
 
 	case matchesKey(msg, m.keys.AccountMenu):
-		// Deliberately not gated to the accounts panel: the point of this
-		// menu is that the account's actions are reachable without having
-		// found that panel first.
-		return m, m.openAccountMenu(), true
+		// Not gated to a view: settings are reachable from anywhere.
+		return m, m.openSettings(settingsTabAccount), true
 
 	case matchesKey(msg, m.keys.ContactManager):
 		if m.selectedView == viewAccounts {

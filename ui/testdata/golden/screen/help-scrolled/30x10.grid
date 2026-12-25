@@ -1,8 +1,8 @@
 grid 30 10
 |  ◨   Bob <bob@example.test>  |
 |Help                          |
-|enter       select            |
-|a           add               |
+|enter       show chats        |
+|a           add account       |
 |u           omemo devices     |
 |pgup page up · esc close      |
 |──────────────────────────────|

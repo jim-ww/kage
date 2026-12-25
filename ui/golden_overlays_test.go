@@ -17,21 +17,22 @@ func inRoomMenu(d *driver) {
 	d.key("m")
 }
 
-// accountMenuItem picks label in the account menu, by keyboard: at small
-// sizes the item may be scrolled out of sight.
-func accountMenuItem(label string) func(d *driver) {
+// settingsItem picks label on the settings screen's tab, by keyboard: at
+// small sizes the row may be scrolled out of sight.
+func settingsItem(tab int, label string) func(d *driver) {
 	return func(d *driver) {
 		d.key("ctrl+a")
-		for i, item := range d.m.accountRowContextMenuItems(d.m.currentAccount) {
-			if item.label == label {
-				for range i {
-					d.key("down")
-				}
-				d.key("enter")
-				return
-			}
+		for range tab {
+			d.key("tab")
 		}
-		d.t.Fatalf("no %q in the account menu", label)
+		i := settingsRowIndex(&d.m, tab, label)
+		if i < 0 {
+			d.t.Fatalf("no %q on settings tab %d", label, tab)
+		}
+		for range i {
+			d.key("down")
+		}
+		d.key("enter")
 	}
 }
 
@@ -126,20 +127,20 @@ var overlayScenarios = []goldenScenario{
 	}},
 
 	// ── Forms
-	{name: "form/storage-password", world: defaultWorld, steps: accountMenuItem("Storage password")},
+	{name: "form/storage-password", world: defaultWorld, steps: settingsItem(settingsTabPrivacy, "Storage password")},
 	{name: "form/storage-password-mismatch", world: defaultWorld, steps: func(d *driver) {
-		accountMenuItem("Storage password")(d)
+		settingsItem(settingsTabPrivacy, "Storage password")(d)
 		d.typ("one")
 		d.key("tab")
 		d.typ("two")
 		d.key("enter")
 	}},
-	{name: "form/account-password", world: defaultWorld, steps: accountMenuItem("Account password")},
-	{name: "form/profile", world: defaultWorld, steps: accountMenuItem("Profile")},
-	{name: "form/join-room", world: defaultWorld, steps: accountMenuItem("Join group chat")},
-	{name: "form/create-room", world: defaultWorld, steps: accountMenuItem("New group chat")},
+	{name: "form/account-password", world: defaultWorld, steps: settingsItem(settingsTabAccount, "Change password")},
+	{name: "form/profile", world: defaultWorld, steps: settingsItem(settingsTabAccount, "Name, email and other details")},
+	{name: "form/join-room", world: defaultWorld, steps: settingsItem(settingsTabAccount, "Join a group chat")},
+	{name: "form/create-room", world: defaultWorld, steps: settingsItem(settingsTabAccount, "Create a group chat")},
 	{name: "form/create-room-scrolled", world: defaultWorld, steps: func(d *driver) {
-		accountMenuItem("New group chat")(d)
+		settingsItem(settingsTabAccount, "Create a group chat")(d)
 		d.keys("tab tab tab tab tab tab")
 	}},
 	{name: "form/room-settings", world: roomWorld, steps: func(d *driver) {

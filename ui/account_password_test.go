@@ -16,7 +16,7 @@ func (f *fakePasswordChanger) ChangeAccountPassword(_ int, password string) erro
 	return f.err
 }
 
-// TestAccountPassword checks the form from the account menu refuses an
+// TestAccountPassword checks the form from the settings refuses an
 // empty or mismatched password, sends a matching one, keeps the error of a
 // refused change and closes on success.
 func TestAccountPassword(t *testing.T) {
@@ -24,18 +24,7 @@ func TestAccountPassword(t *testing.T) {
 	m := newTestModelWithSender(changer, &fakeAccountAdder{})
 	m.accounts = []Account{{Name: "me@example.org"}}
 	m.currentAccount = 0
-	m.openAccountMenu()
-	idx := -1
-	for i, item := range menuOf(m).items {
-		if item.label == "Account password" {
-			idx = i
-		}
-	}
-	if idx < 0 {
-		t.Fatal("the account menu has no account password item")
-	}
-	menuOf(m).SetCursor(idx)
-	m = press(t, m, evKey("enter"))
+	m = pickSetting(t, m, settingsTabAccount, "Change password")
 	if formOf(m, accountPasswordModalID) == nil {
 		t.Fatal("the form didn't open")
 	}
@@ -86,25 +75,14 @@ func (f *fakeAccountDeleter) DeleteAccount(idx int) Msg {
 	return AccountRemovedMsg{Index: idx}
 }
 
-// TestDeleteAccount checks the account menu's item asks first, then has
+// TestDeleteAccount checks the settings' row asks first, then has
 // the daemon delete the account.
 func TestDeleteAccount(t *testing.T) {
 	deleter := &fakeAccountDeleter{}
 	m := newTestModelWithSender(deleter, &fakeAccountAdder{})
 	m.accounts = []Account{{Name: "me@example.org"}}
 	m.currentAccount = 0
-	m.openAccountMenu()
-	idx := -1
-	for i, item := range menuOf(m).items {
-		if item.label == "Delete account from server" {
-			idx = i
-		}
-	}
-	if idx < 0 {
-		t.Fatal("the account menu has no delete item")
-	}
-	menuOf(m).SetCursor(idx)
-	m = press(t, m, evKey("enter"))
+	m = pickSetting(t, m, settingsTabAccount, "Delete account from server")
 	if modalTitle(m) != "Delete account from server?" || len(deleter.deleted) != 0 {
 		t.Fatalf("before confirming: modal %q, deleted %v", modalTitle(m), deleter.deleted)
 	}

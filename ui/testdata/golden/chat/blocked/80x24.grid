@@ -1,5 +1,5 @@
 grid 80 24
-| alice@example…  ⋯ │  ◧           Frank <frank@example.test> · blocked          |
+| alice@examp… ▾  ⚙ │  ◧           Frank <frank@example.test> · blocked          |
 |          online ● │                                                            |
 |                   │                                                            |
 | 📌 # dev          │                                                            |
@@ -41,7 +41,7 @@ styles
 12 fg=p9 attrs=bold
 13 fg=p6
 runs
-0 1+14:1 19+1:2 20+1:3 21+3:4 24+1:3 34+36:5
+0 1+12:1 19+1:2 20+1:3 21+3:4 24+1:3 34+36:5
 1 10+7:6 17+1:7 19+1:2
 2 19+1:2
 3 4+1:8 19+1:2

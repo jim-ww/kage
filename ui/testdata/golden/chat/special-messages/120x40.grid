@@ -1,5 +1,5 @@
 grid 120 40
-| alice@example.test        ⋯ │  ◧                                 Bob <bob@example.test>                                |
+| alice@example.test     ▾  ⚙ │  ◧                                 Bob <bob@example.test>                                |
 |                    online ● │        ─── Fri 13 Mar ───                                                                |
 |                             │  📞 Incoming call · 12:34 [09:00]                                                        |
 | 📌 # dev                    │  📞 Missed call [09:30]                                                                  |

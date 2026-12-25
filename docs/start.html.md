@@ -14,9 +14,9 @@ jid = "you@example.com"
 password_cmd = "pass show xmpp/you"
 ```
 
-kage gets each password from the first of these that's set: [`accounts.password_cmd`](https://jim-ww.github.io/kage/config.html.md#accounts.password_cmd), a command printing it (for a password manager); [`accounts.password`](https://jim-ww.github.io/kage/config.html.md#accounts.password), written in the file; or your system's keyring, under the service `kage` and the account's JID. To change it, pick *Account password* in the account's menu: it's changed on the server, then where kage found it. One from [`accounts.password_cmd`](https://jim-ww.github.io/kage/config.html.md#accounts.password_cmd) is replaced by the keyring, or by [`accounts.password`](https://jim-ww.github.io/kage/config.html.md#accounts.password) without one, as the command would still print the old one. *Delete account from server*, in the same menu, deletes the account on its server for good, then removes it from kage; history kept on your computer stays.
+kage gets each password from the first of these that's set: [`accounts.password_cmd`](https://jim-ww.github.io/kage/config.html.md#accounts.password_cmd), a command printing it (for a password manager); [`accounts.password`](https://jim-ww.github.io/kage/config.html.md#accounts.password), written in the file; or your system's keyring, under the service `kage` and the account's JID. To change it, pick *Change password* in the account's settings: it's changed on the server, then where kage found it. One from [`accounts.password_cmd`](https://jim-ww.github.io/kage/config.html.md#accounts.password_cmd) is replaced by the keyring, or by [`accounts.password`](https://jim-ww.github.io/kage/config.html.md#accounts.password) without one, as the command would still print the old one. *Delete account from server*, in the same place, deletes the account on its server for good, then removes it from kage; history kept on your computer stays.
 
-More accounts are added from the accounts pane ([`a`](https://jim-ww.github.io/kage/keys.html.md#add_account)).
+Your account's name, top left, opens the account switcher: every account with its status and unread messages, and *Add account* at the end. When another account has unread messages, their number shows beside the name.
 
 ## Find your way around
 
@@ -34,17 +34,19 @@ The screen has the list of chats on the left and the open chat on the right, wit
 
 In a chat, `↑` with nothing typed selects the last message; keep moving to pick another, and act on it with a letter: reply, edit, react, copy, open what it links to.
 
-Everything else is in menus. Each thing has one: your account ([`ctrl+a`](https://jim-ww.github.io/kage/keys.html.md#account_menu)), a chat ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the list), a message, a call ([`ctrl+g`](https://jim-ww.github.io/kage/keys.html.md#call_menu)). Every item in a menu shows the letter that picks it.
+Settings are behind the gear next to your account's name ([`ctrl+a`](https://jim-ww.github.io/kage/keys.html.md#account_menu)), in tabs: *Account* (status, avatar, profile, contacts, group chats, password, removing it), *Privacy* (OMEMO devices, the storage password) and *App*. Each row shows what's set now; pick it to change it.
+
+Everything else is in menus. Each thing has one: a chat ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the list), a message, a call ([`ctrl+g`](https://jim-ww.github.io/kage/keys.html.md#call_menu)). Every item in a menu shows the letter that picks it.
 
 The mouse works too: click to select or open, right-click for a thing's menu, scroll to move through history. Hints at the bottom of the screen show the keys for what you're looking at. See [Keys](https://jim-ww.github.io/kage/keys.html.md) for the full list, and how to change them.
 
 ## Start a chat
 
-Add someone from your account's menu, under *Contacts*: give their address (like `friend@example.org`) and they'll be asked to accept you. Their chat appears in the list; open it and write.
+Add someone from your account's settings, under *Contacts*: give their address (like `friend@example.org`) and they'll be asked to accept you. Their chat appears in the list; open it and write.
 
 When someone asks to see whether you're online, their chat says so; answer from its menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list): *Let them see your status*, which also asks for theirs, or *Don't let them see your status*. Someone you added yourself is let in without asking.
 
-A chat's *Info*, in its menu, shows what the contact says about themselves in their profile: name, email, links. Yours is under *Profile* in your account's menu; anyone can read it.
+A chat's *Info*, in its menu, shows what the contact says about themselves in their profile: name, email, links. Yours is under *Name, email and other details* in your account's settings; anyone can read it.
 
 To join a group chat, see [Group chats](https://jim-ww.github.io/kage/groups.html.md).
 

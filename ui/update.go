@@ -274,6 +274,13 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 		retCmd = Batch(retCmd, rm.focusReport.report(rm.daemon, newAccountJID, newChatAddress, newFocused))
 	}()
 
+	// The settings screen shows what's set now, whatever changed it.
+	defer func() {
+		if rm, ok := retModel.(Model); ok {
+			rm.refreshSettings()
+		}
+	}()
+
 	// Renders during this Update queue the media previews they found
 	// missing; see lookupMediaThumb.
 	defer func() { retCmd = Batch(retCmd, takeMediaThumbRequests()) }()

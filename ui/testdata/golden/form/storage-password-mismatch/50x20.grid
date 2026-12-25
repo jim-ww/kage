@@ -1,20 +1,20 @@
 grid 50 20
 |  ◨             Bob <bob@example.test>            |
-|…                                                 |
-|y                                                 |
-|p                                                 |
-|t                                                 |
-|i                                                 |
-|o                                                 |
-|n                                                 |
-|o                                                 |
-|f                                                 |
-|f                                                 |
-|.                                                 |
 |                                                  |
-|…                                                 |
-|…                                                 |
-|…                                                 |
+|                                                  |
+|╭─ Change storage password ──────────────────────╮|
+|│ Write this down. If you lose it, your local    │|
+|│ message history is unrecoverable.              │|
+|│ Leave both fields blank to turn local storage  │|
+|│ encryption off.                                │|
+|│                                                │|
+|│ New password:     ***                          │|
+|│ Confirm password: ***                          │|
+|│                                                │|
+|│ passwords don't match                          │|
+|╰─ enter change · tab next field · esc close ────╯|
+|                                                  |
+|                                                  |
 |──────────────────────────────────────────────────|
 | › m                                 📎    Send   |
 |                                                  |
@@ -25,26 +25,24 @@ styles
 1 fg=p6 attrs=reverse
 2 fg=p6 attrs=bold,reverse
 3 fg=p6 attrs=bold
-4 fg=p1 attrs=bold
-5 fg=p7
-6 fg=p8
-7 fg=p6
+4 fg=p1
+5 fg=p1 attrs=bold
+6 fg=p7
+7 fg=p8
+8 fg=p6
 runs
 0 0+1:1 1+3:2 4+1:1 16+22:3
-1 0+1:4
-2 0+1:5
-3 0+1:5
-4 0+1:5
-5 0+1:5
-6 0+1:5
-7 0+1:5
-8 0+1:5
-9 0+1:5
-10 0+1:5
-11 0+1:5
-13 0+1:6
-14 0+1:7
-15 0+1:3
-16 0+50:6
-17 1+3:6 41+1:1 42+6:2 48+1:1
-19 1+45:6
+3 0+3:4 3+23:5 26+24:4
+4 0+2:4 2+43:5 48+2:4
+5 0+2:4 2+33:5 48+2:4
+6 0+2:4 2+46:6 48+2:4
+7 0+2:4 2+46:6 48+2:4
+8 0+2:4 48+2:4
+9 0+2:4 2+18:7 20+28:6 48+2:4
+10 0+2:4 2+18:8 23+1:1 48+2:4
+11 0+2:4 48+2:4
+12 0+2:4 2+21:5 48+2:4
+13 0+3:4 3+5:3 9+9:7 18+3:3 22+13:7 35+3:3 39+5:7 44+6:4
+16 0+50:7
+17 1+3:7 41+1:1 42+6:2 48+1:1
+19 1+45:7

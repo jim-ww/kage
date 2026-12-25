@@ -26,7 +26,7 @@ Keys are written as kage sees them: `a`, `ctrl+a`, `alt+a`, `enter`, `esc`, `tab
 | `esc` | go back: close a screen, menu or prompt, or leave the chat | `back` |
 | `tab` | move focus to the next pane | `switch` |
 | `ctrl+h` | show every key binding | `help` |
-| `ctrl+a` | the current account's menu | `account_menu` |
+| `ctrl+a` | settings: the current account's, privacy and kage's own | `account_menu` |
 | `ctrl+\` | focus the chat list | `focus_chats` |
 | `ctrl+shift+\` | show or hide the chat list | `toggle_sidebar` |
 

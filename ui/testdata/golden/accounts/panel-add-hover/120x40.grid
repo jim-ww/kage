@@ -1,0 +1,121 @@
+grid 120 40
+| alice@example.test     ▴  ⚙ │  ◧                                 Bob <bob@example.test>                                |
+|                    online ● │        ─── Thu 12 Mar ───                                                                |
+|│● alice@example.test        │    Bob hey, are you around?                                                              |
+|│  online                    │        09:30                                                                             |
+| ◐ work · alice@work.example │  alice yes! what's up                                                                    |
+|   away                      │        09:31  ✓✓                                                                         |
+|                             │        ─── Fri 13 Mar ───                                                                |
+| + Add account               │    Bob look at this *bold* and _italic_ and ~strike~ and `code`                          |
+|                             │        18:02                                                                             |
+|                             │    Bob func main() {                                                                     |
+|                             │            fmt.Println("hi")                                                             |
+|                             │        }                                                                                 |
+|                             │        18:03                                                                             |
+|                             │        ─── Sat 14 Mar ───                                                                |
+|                             │  alice ↑ Bob │ look at this bold and italic and strike…                                  |
+|                             │        nice, replying                                                                    |
+|                             │        08:00  ✎ ✓                                                                        |
+|                             │    Bob │ quoted line                                                                     |
+|                             │        answer below https://example.org/page                                             |
+|                             │        08:05  👍 2 🎉                                                                    |
+|                             │    Bob *deleted*                                                                         |
+|                             │        08:06                                                                             |
+|                             │    Bob 日本語のテキスト and emoji 🇺🇦 👩‍💻 ｶﾀｶﾅ                                             |
+|                             │        12:40                                                                             |
+|                             │  alice pending one                                                                       |
+|                             │        15:01  …                                                                          |
+|                             │▌ alice failed one                                                                        |
+|                             │▌       15:02  ✗                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │                                                                                          |
+|                             │──────────────────────────────────────────────────────────────────────────────────────────|
+|                             │ › message...                                                                📎    Send   |
+|                                                                                                                        |
+| up prev account · down next account · enter show chats · a add account · u omemo devices · c contacts · v avatar · tab |
+wide
+19 45 2
+19 50 2
+22 38 2
+22 40 2
+22 42 2
+22 44 2
+22 46 2
+22 48 2
+22 50 2
+22 52 2
+22 65 2
+22 68 2
+37 107 2
+styles
+1 fg=p1 attrs=reverse
+2 fg=p1 attrs=bold,reverse
+3 fg=p1
+4 fg=p6 attrs=reverse
+5 fg=p6 attrs=bold,reverse
+6 fg=p6 attrs=bold
+7 fg=p7 attrs=bold
+8 fg=p10 attrs=bold
+9 fg=p8
+10 fg=p10
+11 attrs=bold
+12 fg=p5
+13 fg=p7
+14 fg=p136
+15 fg=p6
+16 fg=p1 attrs=bold
+17 attrs=italic
+18 attrs=strike
+19 fg=#f8f8f2
+20 fg=#66d9ef
+21 fg=#a6e22e
+22 fg=#e6db74
+23 attrs=faint
+24 fg=p12 underline=single
+25 fg=p7 attrs=faint,italic
+runs
+0 0+1:1 1+18:2 19+10:1 29+1:3 30+1:4 31+3:5 34+1:4 66+22:6
+1 20+7:7 27+1:8 29+1:3 38+18:9
+2 0+1:3 1+1:10 3+18:11 29+1:3 34+3:12
+3 0+1:3 3+6:13 29+1:3 38+5:9
+4 1+1:14 29+1:3 32+5:15
+5 3+4:13 29+1:3 38+5:9 45+2:9
+6 29+1:3 38+18:9
+7 0+14:15 29+1:3 34+3:12 51+6:16 62+8:17 75+8:18 89+4:19
+8 29+1:3 38+5:9
+9 29+1:3 34+3:12 38+4:20 42+1:19 43+4:21 47+4:19
+10 29+1:3 38+4:19 42+3:21 45+1:19 46+7:21 53+1:19 54+4:22 58+1:19
+11 29+1:3 38+1:19
+12 29+1:3 38+5:9
+13 29+1:3 38+18:9
+14 29+1:3 32+5:15 40+3:12 44+1:9 46+40:9
+15 29+1:3
+16 29+1:3 38+5:9 45+1:9 47+1:9
+17 29+1:3 34+3:12 38+1:23
+18 29+1:3 51+24:24
+19 29+1:3 38+5:9 45+1:11 47+2:11
+20 29+1:3 34+3:12 38+9:25
+21 29+1:3 38+5:9
+22 29+1:3 34+3:12
+23 29+1:3 38+5:9
+24 29+1:3 32+5:15
+25 29+1:3 38+5:9 45+1:9
+26 29+2:3 32+5:15
+27 29+2:3 38+5:9 45+1:9
+28 29+1:3
+29 29+1:3
+30 29+1:3
+31 29+1:3
+32 29+1:3
+33 29+1:3
+34 29+1:3
+35 29+1:3
+36 29+1:3 30+90:9
+37 29+1:3 31+12:9 43+63:13 111+1:4 112+6:5 118+1:4
+39 1+118:9

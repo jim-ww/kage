@@ -197,6 +197,17 @@ func (t *Tabs) Blur() {
 	}
 }
 
+// CursorLine is the active tab's body's cursor line, under the title row;
+// -1, none, for a body without a cursor.
+func (t *Tabs) CursorLine() int {
+	if c, ok := t.Tabs[t.active].Body.(Cursorer); ok {
+		if line := c.CursorLine(); line >= 0 {
+			return 1 + line
+		}
+	}
+	return -1
+}
+
 func (t *Tabs) Hints() []Hint {
 	var hints []Hint
 	if h, ok := t.Tabs[t.active].Body.(Hinter); ok {

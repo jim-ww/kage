@@ -1,5 +1,5 @@
 grid 120 40
-| alice@example.test        ⋯ │  ◧           eve <dev@conference.example.test/eve> · private · eve left the room         |
+| alice@example.test     ▾  ⚙ │  ◧           eve <dev@conference.example.test/eve> · private · eve left the room         |
 |                    online ● │      ─── Sat 14 Mar ───                                                                  |
 |                             │▌ eve psst                                                                                |
 | 📌 # dev                    │▌     16:00                                                                               |

@@ -1,0 +1,99 @@
+grid 120 40
+| alice@example.test     ▾  ⚙ │  ◧                                 Bob <bob@example.test>                                |
+|                    online ● │╭─ alice@example.test · Settings ────────────────────────────────────────────────────────╮|
+|                             ││ Account   Privacy   App                                                                │|
+| 📌 # dev                    ││   Account                                                alice@example.test · switch › │|
+| dave: merged                ││   Status                                                                      online › │|
+|│● Bob                       ││                                                                                        │|
+|│failed one                  ││ Profile                                                                                │|
+| ◐ Carol Longname-Hyphenate… ││   Avatar                                                                             › │|
+| (3) see you tomorrow then   ││   Name, email and other details                                                      › │|
+| ○ erin@example.test         ││                                                                                        │|
+| asks to see your status     ││ Contacts and groups                                                                    │|
+| ⊘ Frank ⊘                   ││   Contacts                                                                           › │|
+| ok                          ││   Join a group chat                                                                  › │|
+|                             ││   Create a group chat                                                                › │|
+|                             ││                                                                                        │|
+|                             ││ Sign-in                                                                                │|
+|                             ││   Change password                                                                    › │|
+|                             ││   Open this account at start                                                         › │|
+|                             ││                                                                                        │|
+|                             ││ Danger zone                                                                            │|
+|                             ││   Remove account from kage                                              history kept › │|
+|                             ││   Delete account from server                                         can't be undone › │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             ││                                                                                        │|
+|                             │╰─ enter open · tab privacy · esc close ─────────────────────────────────────────────────╯|
+|                             │──────────────────────────────────────────────────────────────────────────────────────────|
+|                             │ › message...                                                                📎    Send   |
+|                                                                                                                        |
+| k up · j down · l open · r rename · p pin · m menu · h hide chat · / filter · ^Shift+\ hide chats · tab switch focus · |
+wide
+3 1 2
+37 107 2
+styles
+1 attrs=bold
+2 fg=p1
+3 fg=p6 attrs=reverse
+4 fg=p6 attrs=bold,reverse
+5 fg=p6 attrs=bold
+6 fg=p7 attrs=bold
+7 fg=p10 attrs=bold
+8 fg=p1 attrs=bold
+9 fg=p6 attrs=bold underline=single
+10 fg=p7
+11 fg=p10
+12 fg=p136
+13 fg=p8
+14 fg=p9
+runs
+0 1+18:1 29+1:2 30+1:3 31+3:4 34+1:3 66+22:5
+1 20+7:6 27+1:7 29+4:2 33+29:8 62+58:2
+2 29+3:2 32+7:9 42+7:10 52+3:10 118+2:2
+3 4+1:11 29+3:2 89+29:10 118+2:2
+4 1+12:10 29+3:2 110+8:10 118+2:2
+5 0+1:2 1+1:7 29+3:2 118+2:2
+6 0+1:2 1+10:10 29+3:2 32+7:5 118+2:2
+7 1+1:12 29+3:2 32+86:3 118+2:2
+8 1+25:10 29+3:2 116+2:10 118+2:2
+9 1+1:13 29+3:2 118+2:2
+10 1+23:10 29+3:2 32+19:5 118+2:2
+11 1+1:14 29+3:2 116+2:10 118+2:2
+12 1+2:10 29+3:2 116+2:10 118+2:2
+13 29+3:2 116+2:10 118+2:2
+14 29+3:2 118+2:2
+15 29+3:2 32+7:5 118+2:2
+16 29+3:2 116+2:10 118+2:2
+17 29+3:2 116+2:10 118+2:2
+18 29+3:2 118+2:2
+19 29+3:2 32+11:5 118+2:2
+20 29+3:2 34+24:8 104+14:10 118+2:2
+21 29+3:2 34+26:8 101+17:10 118+2:2
+22 29+3:2 118+2:2
+23 29+3:2 118+2:2
+24 29+3:2 118+2:2
+25 29+3:2 118+2:2
+26 29+3:2 118+2:2
+27 29+3:2 118+2:2
+28 29+3:2 118+2:2
+29 29+3:2 118+2:2
+30 29+3:2 118+2:2
+31 29+3:2 118+2:2
+32 29+3:2 118+2:2
+33 29+3:2 118+2:2
+34 29+3:2 118+2:2
+35 29+4:2 33+5:5 39+7:13 46+3:5 50+10:13 60+3:5 64+5:13 69+51:2
+36 29+1:2 30+90:13
+37 29+1:2 31+12:13 43+63:10 111+1:3 112+6:4 118+1:3
+39 1+118:13

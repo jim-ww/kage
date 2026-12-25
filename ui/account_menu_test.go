@@ -1,10 +1,15 @@
 package ui
 
 import (
-	"fmt"
-	"strings"
+		"strings"
 	"testing"
 )
+
+// openAccountMenu opens the current account's row menu, as right-clicking
+// its row in the switcher does.
+func (m *Model) openAccountMenu() {
+	m.openContextMenu(m.accounts[m.currentAccount].NameWithJID(), m.accountRowContextMenuItems(m.currentAccount))
+}
 
 func accountMenuModel(t *testing.T) Model {
 	t.Helper()
@@ -12,54 +17,6 @@ func accountMenuModel(t *testing.T) Model {
 	m.accounts = []Account{{Name: "me"}}
 	m.currentAccount = 0
 	return m
-}
-
-// The menu exists so the account's actions don't require finding the
-// accounts panel first — so it has to open from anywhere.
-func TestAccountMenuOpensFromAnyView(t *testing.T) {
-	for _, view := range []selectedView{viewChat, viewChats, viewAccounts} {
-		m := accountMenuModel(t)
-		m.selectedView = view
-
-		next := updated(t, m, evKey("ctrl+a"))
-		if menuOf(next) == nil {
-			t.Errorf("view %v: account menu did not open", view)
-			continue
-		}
-		labels := menuLabels(menuOf(next))
-		for _, want := range []string{"Avatar", "Contacts", "OMEMO devices"} {
-			if !strings.Contains(labels, want) {
-				t.Errorf("view %v: menu %q is missing %q", view, labels, want)
-			}
-		}
-	}
-}
-
-// Every account-scoped action belongs in this one menu — that's the whole
-// reason it exists.
-func TestAccountMenuListsEveryAccountAction(t *testing.T) {
-	m := accountMenuModel(t)
-	if cmd := m.openAccountMenu(); cmd != nil {
-		t.Fatalf("openAccountMenu returned a notification command: %v", cmd())
-	}
-	labels := menuLabels(menuOf(m))
-	for _, want := range []string{"Status", "Avatar", "Contacts", "OMEMO devices", "Make default", "Remove account"} {
-		if !strings.Contains(labels, want) {
-			t.Errorf("menu %q is missing %q", labels, want)
-		}
-	}
-}
-
-func TestAccountMenuWithNoAccount(t *testing.T) {
-	m := newTestModelWithSender(&fakeAvatarPublisher{}, nil)
-	m.accounts = nil
-	m.currentAccount = -1
-	if cmd := m.openAccountMenu(); cmd == nil {
-		t.Error("openAccountMenu with no account gave no feedback")
-	}
-	if menuOf(m) != nil {
-		t.Error("account menu opened with no account")
-	}
 }
 
 // The menu used to be mouse-only, which is fine for actions that all have
@@ -95,29 +52,29 @@ func TestContextMenuKeyboardNavigation(t *testing.T) {
 	}
 }
 
-// Enter on "Avatar" must land in the avatar menu — and the context menu
+// Enter on "Status" must land in the status menu — and the context menu
 // must not close that popup back down on its way out.
 func TestContextMenuEnterRunsTheItem(t *testing.T) {
 	m := accountMenuModel(t)
 	m.openAccountMenu()
 	idx := -1
 	for i, item := range menuOf(m).items {
-		if item.label == "Avatar" {
+		if item.label == "Status" {
 			idx = i
 			break
 		}
 	}
 	if idx < 0 {
-		t.Fatal("no Avatar item")
+		t.Fatal("no Status item")
 	}
 	menuOf(m).SetCursor(idx)
 
 	next := updated(t, m, evKey("enter"))
 	if menuOf(next) == nil {
-		t.Fatal("enter on Avatar closed the menus instead of opening the avatar one")
+		t.Fatal("enter on Status closed the menus instead of opening the status one")
 	}
-	if menuTitle(next) != "Avatar" {
-		t.Errorf("menu title = %q, want the avatar menu to have replaced the account one", menuTitle(next))
+	if menuTitle(next) != "Status" {
+		t.Errorf("menu title = %q, want the status menu to have replaced the account one", menuTitle(next))
 	}
 }
 
@@ -163,46 +120,6 @@ func menuLabels(menu *contextMenuBody) string {
 		labels = append(labels, item.label)
 	}
 	return strings.Join(labels, ", ")
-}
-
-// Hovering the account bar swaps in a wider name (it gains the
-// panel-toggle arrow), which must not move the menu button beside it —
-// a control that slides away as you reach for it is unusable. Measured
-// through View, since the bug was in how the two were laid out against
-// each other there.
-func TestAccountBarHoverDoesNotMoveTheMenuButton(t *testing.T) {
-	m := accountMenuModel(t)
-	m.width, m.height, m.termHeight = 100, 24, 24
-	m.updateSizes()
-
-	buttonColumn := func(hoverZone string) int {
-		t.Helper()
-		m.hover.id = hoverZone
-		first := strings.Split(plainText(fmt.Sprint(m.View())), "\n")[0]
-		// The button is the only "..." on the account bar (icons are off
-		// in a DisplayOptions{} model, so it renders as dots).
-		at := strings.Index(first, "...")
-		if at < 0 {
-			t.Fatalf("no account-menu button on the account bar: %q", first)
-		}
-		// Columns, not bytes: the panel-toggle arrow this is guarding
-		// against is a multi-byte, single-column rune, so a byte offset
-		// would report a shift that isn't there.
-		return textWidth(first[:at])
-	}
-
-	plain := buttonColumn("")
-	for _, zone := range []string{zoneAccountBarName, zoneAccountMenuButton} {
-		if got := buttonColumn(zone); got != plain {
-			t.Errorf("hovering %s puts the menu button at column %d, unhovered it is at %d", zone, got, plain)
-		}
-	}
-
-	m.hover.id = ""
-	m.selectedView = viewAccounts // the bar shows the open-panel arrow too
-	if got := buttonColumn(""); got != plain {
-		t.Errorf("with the accounts panel open the menu button is at column %d, want %d", got, plain)
-	}
 }
 
 // A menu opened from a keybinding or a toolbar button — rather than by

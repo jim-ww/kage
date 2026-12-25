@@ -1,0 +1,224 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+)
+
+// settingsRowIndex is label's index among the rows tab's page can pick,
+// or -1.
+func settingsRowIndex(m *Model, tab int, label string) int {
+	var sections []settingsSection
+	switch tab {
+	case settingsTabAccount:
+		sections = m.accountSettings()
+	case settingsTabPrivacy:
+		sections = m.privacySettings()
+	case settingsTabApp:
+		sections = m.appSettings()
+	}
+	i := 0
+	for _, s := range sections {
+		for _, r := range s.rows {
+			if r.run == nil {
+				continue
+			}
+			if r.label == label {
+				return i
+			}
+			i++
+		}
+	}
+	return -1
+}
+
+// settingsOf is the open settings screen, or nil.
+func settingsOf(m Model) *settingsBody {
+	if md := m.modals.Find(settingsModalID); md != nil {
+		return md.Body.(*settingsBody)
+	}
+	return nil
+}
+
+// pickSetting opens the settings screen, goes to tab and picks label, all
+// by keyboard.
+func pickSetting(t *testing.T, m Model, tab int, label string) Model {
+	t.Helper()
+	m = press(t, m, evKey("ctrl+a"))
+	for range tab {
+		m = press(t, m, evKey("tab"))
+	}
+	i := settingsRowIndex(&m, tab, label)
+	if i < 0 {
+		t.Fatalf("no %q on settings tab %d", label, tab)
+	}
+	for range i {
+		m = press(t, m, evKey("down"))
+	}
+	return press(t, m, evKey("enter"))
+}
+
+func settingsModel(t *testing.T) Model {
+	t.Helper()
+	m := newTestModelWithSender(&fakeAvatarPublisher{}, nil)
+	m.accounts = []Account{{Name: "me@example.org", Status: PresenceOnline}, {Name: "work@corp.example", Alias: "Work"}}
+	m.currentAccount = 0
+	m.width, m.height, m.termHeight = 120, 40, 40
+	m.updateSizes()
+	return m
+}
+
+// The settings are reachable from anywhere, by key and by the account
+// bar's gear.
+func TestSettingsOpenFromAnyViewAndTheGear(t *testing.T) {
+	for _, view := range []selectedView{viewChat, viewChats, viewAccounts} {
+		m := settingsModel(t)
+		m.selectedView = view
+		if next := press(t, m, evKey("ctrl+a")); settingsOf(next) == nil {
+			t.Errorf("view %v: ctrl+a didn't open the settings", view)
+		}
+	}
+	m := settingsModel(t)
+	m.icons = true
+	next, _ := clickZone(t, m, zoneSettingsButton)
+	if settingsOf(next) == nil {
+		t.Fatal("the gear didn't open the settings")
+	}
+	if !strings.Contains(plainText(next.View()), "⚙") {
+		t.Error("no gear on the account bar")
+	}
+}
+
+// Every account action the old account menu had is on the screen, in its
+// tab.
+func TestSettingsListEveryAccountAction(t *testing.T) {
+	m := settingsModel(t)
+	want := map[int][]string{
+		settingsTabAccount: {"Account", "Status", "Avatar", "Name, email and other details", "Contacts", "Join a group chat", "Create a group chat", "Change password", "Open this account at start", "Remove account from kage", "Delete account from server"},
+		settingsTabPrivacy: {"Devices this account publishes", "Trust your other devices", "Storage password", "Rotate storage key"},
+		settingsTabApp:     {"Add an account", "Microphone and speaker", "Key bindings"},
+	}
+	for tab, labels := range want {
+		for _, label := range labels {
+			if settingsRowIndex(&m, tab, label) < 0 {
+				t.Errorf("tab %d has no %q", tab, label)
+			}
+		}
+	}
+}
+
+// What a row opens goes on top of the screen, which is back, up to date,
+// once that closes.
+func TestSettingsStayUnderWhatTheyOpen(t *testing.T) {
+	m := pickSetting(t, settingsModel(t), settingsTabAccount, "Status")
+	if menuTitle(m) != "Status" {
+		t.Fatalf("top modal %q, want the status menu", modalTitle(m))
+	}
+	m = press(t, m, evKey("esc"))
+	if settingsOf(m) == nil || m.modals.Top().ID != settingsModalID {
+		t.Fatalf("esc from the status menu left %q, want the settings", modalTitle(m))
+	}
+
+	m.accounts[0].Status = PresenceAway
+	m = updated(t, m, noticeClearMsg{})
+	if !strings.Contains(plainText(m.modals.View()), "away") {
+		t.Errorf("the screen doesn't show the new status:\n%s", plainText(m.modals.View()))
+	}
+}
+
+// Another account picked from the screen's account row is the current
+// one, and the screen is about it.
+func TestSettingsSwitchAccount(t *testing.T) {
+	m := pickSetting(t, settingsModel(t), settingsTabAccount, "Account")
+	if menuTitle(m) != "Accounts" {
+		t.Fatalf("top modal %q, want the account picker", modalTitle(m))
+	}
+	m = press(t, m, evKey("down"))
+	m = press(t, m, evKey("enter"))
+	if m.currentAccount != 1 {
+		t.Fatalf("current account %d, want 1", m.currentAccount)
+	}
+	if got := modalTitle(m); got != "Work · work@corp.example · Settings" {
+		t.Errorf("title %q, want the picked account's", got)
+	}
+}
+
+// Without an account there's nothing for the account tabs: the screen
+// opens on the app's, where one is added.
+func TestSettingsWithoutAccount(t *testing.T) {
+	m := newTestModelWithSender(&fakeAvatarPublisher{}, nil)
+	m.accounts = nil
+	m.currentAccount = 0
+	m = press(t, m, evKey("ctrl+a"))
+	body := settingsOf(m)
+	if body == nil {
+		t.Fatal("no settings without an account")
+	}
+	if body.Active() != settingsTabApp {
+		t.Errorf("opened on tab %d, want the app's", body.Active())
+	}
+}
+
+// The account bar counts the unread messages of the other accounts, muted
+// chats aside, and the switcher each account's.
+func TestOtherAccountsUnread(t *testing.T) {
+	m := settingsModel(t)
+	m.accounts[0].Chats = []Chat{{Name: "a", Address: "a@x", Unread: 2}}
+	m.accounts[1].Chats = []Chat{{Name: "b", Address: "b@x", Unread: 3}, {Name: "c", Address: "c@x", Unread: 5, Muted: true}}
+	if got := m.otherAccountsUnread(); got != 3 {
+		t.Errorf("otherAccountsUnread = %d, want 3", got)
+	}
+	first := strings.Split(plainText(m.View()), "\n")[0]
+	if !strings.Contains(first, "(3)") {
+		t.Errorf("account bar %q doesn't show the other account's 3", first)
+	}
+	if list := plainText(m.renderAccountsList(40)); !strings.Contains(list, "(2) online") || !strings.Contains(list, "(3) offline") {
+		t.Errorf("switcher doesn't count each account's:\n%s", list)
+	}
+}
+
+// The switcher works as a dropdown: picking an account, by click, shows
+// its chats; esc closes it; its last row adds an account.
+func TestAccountSwitcher(t *testing.T) {
+	m := settingsModel(t)
+	m.selectedView = viewAccounts
+	next, _ := clickZone(t, m, zoneAccountRow(1))
+	if next.currentAccount != 1 || next.selectedView != viewChats {
+		t.Errorf("click: account %d, view %v; want 1 and the chats", next.currentAccount, next.selectedView)
+	}
+	m.selectedView = viewAccounts
+	if next := press(t, m, evKey("esc")); next.selectedView != viewChats {
+		t.Errorf("esc left view %v, want the chats", next.selectedView)
+	}
+	next, _ = clickZone(t, m, zoneAddAccountRow)
+	if modalTitle(next) == "" {
+		t.Error("the add account row opened nothing")
+	}
+}
+
+// Hovering the account bar or its gear must not move the gear: a control
+// that slides away as you reach for it is unusable.
+func TestAccountBarHoverDoesNotMoveTheGear(t *testing.T) {
+	m := settingsModel(t)
+	gearColumn := func(hoverZone string) int {
+		t.Helper()
+		m.hover.id = hoverZone
+		first := strings.Split(plainText(m.View()), "\n")[0]
+		at := strings.Index(first, "[s]") // icons are off
+		if at < 0 {
+			t.Fatalf("no settings button on the account bar: %q", first)
+		}
+		return textWidth(first[:at])
+	}
+	plain := gearColumn("")
+	for _, zone := range []string{zoneAccountBarName, zoneSettingsButton} {
+		if got := gearColumn(zone); got != plain {
+			t.Errorf("hovering %s puts the gear at column %d, unhovered at %d", zone, got, plain)
+		}
+	}
+	m.hover.id = ""
+	m.selectedView = viewAccounts
+	if got := gearColumn(""); got != plain {
+		t.Errorf("with the switcher open the gear is at column %d, want %d", got, plain)
+	}
+}

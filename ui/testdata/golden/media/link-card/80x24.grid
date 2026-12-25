@@ -1,5 +1,5 @@
 grid 80 24
-| alice@example…  ⋯ │  ◧                  Bob <bob@example.test>                 |
+| alice@examp… ▾  ⚙ │  ◧                  Bob <bob@example.test>                 |
 |          online ● │      ─── Sat 14 Mar ───                                    |
 |                   │  Bob read this https://news.example.org/story              |
 | 📌 # dev          │      ▎ Example News · Something happened today             |
@@ -311,7 +311,7 @@ styles
 282 fg=#fcee80 bg=#fcfb80
 283 fg=p6
 runs
-0 1+14:1 19+1:2 20+1:3 21+3:4 24+1:3 41+22:5
+0 1+12:1 19+1:2 20+1:3 21+3:4 24+1:3 41+22:5
 1 10+7:6 17+1:7 19+1:2 26+18:2
 2 19+1:2 22+3:8 36+30:9
 3 4+1:10 19+1:2 26+1:11 28+39:1

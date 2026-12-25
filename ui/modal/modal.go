@@ -62,7 +62,7 @@ type (
 	// wide as the body's View.
 	Widther interface{ PreferredWidth() int }
 	// Cursorer says which line of its View has the cursor, kept in view
-	// when the body scrolls.
+	// when the body scrolls; -1 for none.
 	Cursorer interface{ CursorLine() int }
 	// Busier is busy with something it started that can't be walked away
 	// from: while it is, esc and a click outside don't close its modal.
@@ -382,7 +382,7 @@ func (s *Stack[H]) key(h H, top *Modal[H], msg keyname.Key) runtime.Cmd {
 
 func (s *Stack[H]) body(h H, top *Modal[H], msg runtime.Msg) runtime.Cmd {
 	cmd, outcome := top.Body.Update(msg)
-	if c, ok := top.Body.(Cursorer); ok && s.overflows(top) {
+	if c, ok := top.Body.(Cursorer); ok && s.overflows(top) && c.CursorLine() >= 0 {
 		line, height := c.CursorLine(), s.bodyHeight()
 		switch {
 		case line < top.scroll:

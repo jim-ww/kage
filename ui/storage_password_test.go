@@ -63,7 +63,7 @@ func (f *fakeChangerSender) PurgeMessage(int, string, string) error  { return ni
 func (f *fakeChangerSender) DeleteQueued(int, string) error          { return nil }
 
 // TestChangeStoragePasswordOpenValidateSubmit exercises the popup end to
-// end: the account menu opens it (it has no keybinding of its own —
+// end: the settings screen opens it (it has no keybinding of its own —
 // Ctrl+Shift+P was redundant with the menu and gated to the accounts panel
 // anyway), empty/mismatched passwords are rejected without calling the
 // changer, and a valid new+confirm pair submits exactly once.
@@ -73,29 +73,14 @@ func TestChangeStoragePasswordOpenValidateSubmit(t *testing.T) {
 	m.accounts = []Account{{Name: "me"}}
 	m.currentAccount = 0
 
-	if cmd := m.openAccountMenu(); cmd != nil {
-		t.Fatalf("openAccountMenu returned a notification: %v", cmd())
-	}
-	idx := -1
-	for i, item := range menuOf(m).items {
-		if item.label == "Storage password" {
-			idx = i
-			break
-		}
-	}
-	if idx < 0 {
-		t.Fatal("the account menu does not offer storage-password rotation")
-	}
-	menuOf(m).SetCursor(idx)
-	next, _ := m.Update(evKey("enter"))
-	m = next.(Model)
+	m = pickSetting(t, m, settingsTabPrivacy, "Storage password")
 	if formOf(m, storagePasswordModalID) == nil {
-		t.Fatal("the account menu's storage-password entry did not open the popup")
+		t.Fatal("the settings' storage-password row did not open the popup")
 	}
 
 	// Submitting with nothing typed opens a confirmation popup instead of
 	// calling the changer right away.
-	next, _ = m.Update(evKey("enter"))
+	next, _ := m.Update(evKey("enter"))
 	m = next.(Model)
 	if modalTitle(m) != "Disable local storage encryption?" {
 		t.Fatal("expected a confirmation popup for an empty password")
@@ -217,25 +202,13 @@ func (f *fakeKeyRotator) RotateStorageKey() Msg {
 	return StorageKeyRotatedMsg{Total: 42}
 }
 
-func TestRotateStorageKeyFromTheAccountMenu(t *testing.T) {
+func TestRotateStorageKeyFromTheSettings(t *testing.T) {
 	rotator := &fakeKeyRotator{}
 	m := newTestModelWithSender(rotator, &fakeAccountAdder{})
 	m.accounts = []Account{{Name: "me"}}
 	m.currentAccount = 0
 
-	m.openAccountMenu()
-	idx := -1
-	for i, item := range menuOf(m).items {
-		if item.label == "Rotate storage key" {
-			idx = i
-		}
-	}
-	if idx < 0 {
-		t.Fatal("the account menu does not offer rotating the storage key")
-	}
-	menuOf(m).SetCursor(idx)
-	next, _ := m.Update(evKey("enter"))
-	m = next.(Model)
+	m = pickSetting(t, m, settingsTabPrivacy, "Rotate storage key")
 	if modalTitle(m) != "Rotate the storage key?" {
 		t.Fatalf("modal %q, want the rotation confirmed first", modalTitle(m))
 	}

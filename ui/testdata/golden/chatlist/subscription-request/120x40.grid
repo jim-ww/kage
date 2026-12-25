@@ -1,5 +1,5 @@
 grid 120 40
-| alice@example.test        ⋯ │  ◧                          Frank <frank@example.test> · blocked                         |
+| alice@example.test     ▾  ⚙ │  ◧                          Frank <frank@example.test> · blocked                         |
 |                    online ● │        ─── Thu 12 Mar ───                                                                |
 |                             │    Bob hey, are you around?                                                              |
 | 📌 # dev                    │        09:30                                                                             |

@@ -7,8 +7,8 @@
 <pre><code>[[accounts]]
 jid = "you@example.com"
 password_cmd = "pass show xmpp/you"</code></pre>
-<p>kage gets each password from the first of these that's set: {{opt "accounts.password_cmd"}}, a command printing it (for a password manager); {{opt "accounts.password"}}, written in the file; or your system's keyring, under the service <code>kage</code> and the account's JID. To change it, pick <em>Account password</em> in the account's menu: it's changed on the server, then where kage found it. One from {{opt "accounts.password_cmd"}} is replaced by the keyring, or by {{opt "accounts.password"}} without one, as the command would still print the old one. <em>Delete account from server</em>, in the same menu, deletes the account on its server for good, then removes it from kage; history kept on your computer stays.</p>
-<p>More accounts are added from the accounts pane ({{key "add_account"}}).</p>
+<p>kage gets each password from the first of these that's set: {{opt "accounts.password_cmd"}}, a command printing it (for a password manager); {{opt "accounts.password"}}, written in the file; or your system's keyring, under the service <code>kage</code> and the account's JID. To change it, pick <em>Change password</em> in the account's settings: it's changed on the server, then where kage found it. One from {{opt "accounts.password_cmd"}} is replaced by the keyring, or by {{opt "accounts.password"}} without one, as the command would still print the old one. <em>Delete account from server</em>, in the same place, deletes the account on its server for good, then removes it from kage; history kept on your computer stays.</p>
+<p>Your account's name, top left, opens the account switcher: every account with its status and unread messages, and <em>Add account</em> at the end. When another account has unread messages, their number shows beside the name.</p>
 
 <h2>Find your way around</h2>
 <p>The screen has the list of chats on the left and the open chat on the right, with your accounts on top. A handful of keys do most things:</p>
@@ -24,13 +24,14 @@ password_cmd = "pass show xmpp/you"</code></pre>
 <p><strong>Vim users:</strong> the keys will feel familiar. In lists, <kbd>j</kbd>/<kbd>k</kbd> move, <kbd>g</kbd>/<kbd>G</kbd> jump to the top and bottom, {{key "chat_open"}} opens a chat and <kbd>/</kbd> filters. In a chat, {{key "message_down"}}/{{key "message_up"}} move between messages and {{key "half_page_down"}}/{{key "half_page_up"}} by half a page. These are only keys, not a modal editor: no motions or counts.</p>
 </div>
 <p>In a chat, <kbd>↑</kbd> with nothing typed selects the last message; keep moving to pick another, and act on it with a letter: reply, edit, react, copy, open what it links to.</p>
-<p>Everything else is in menus. Each thing has one: your account ({{key "account_menu"}}), a chat ({{key "chat_menu"}} in the list), a message, a call ({{key "call_menu"}}). Every item in a menu shows the letter that picks it.</p>
+<p>Settings are behind the gear next to your account's name ({{key "account_menu"}}), in tabs: <em>Account</em> (status, avatar, profile, contacts, group chats, password, removing it), <em>Privacy</em> (OMEMO devices, the storage password) and <em>App</em>. Each row shows what's set now; pick it to change it.</p>
+<p>Everything else is in menus. Each thing has one: a chat ({{key "chat_menu"}} in the list), a message, a call ({{key "call_menu"}}). Every item in a menu shows the letter that picks it.</p>
 <p>The mouse works too: click to select or open, right-click for a thing's menu, scroll to move through history. Hints at the bottom of the screen show the keys for what you're looking at. See <a href="keys.html">Keys</a> for the full list, and how to change them.</p>
 
 <h2>Start a chat</h2>
-<p>Add someone from your account's menu, under <em>Contacts</em>: give their address (like <code>friend@example.org</code>) and they'll be asked to accept you. Their chat appears in the list; open it and write.</p>
+<p>Add someone from your account's settings, under <em>Contacts</em>: give their address (like <code>friend@example.org</code>) and they'll be asked to accept you. Their chat appears in the list; open it and write.</p>
 <p>When someone asks to see whether you're online, their chat says so; answer from its menu ({{key "chat_menu"}} in the chat list): <em>Let them see your status</em>, which also asks for theirs, or <em>Don't let them see your status</em>. Someone you added yourself is let in without asking.</p>
-<p>A chat's <em>Info</em>, in its menu, shows what the contact says about themselves in their profile: name, email, links. Yours is under <em>Profile</em> in your account's menu; anyone can read it.</p>
+<p>A chat's <em>Info</em>, in its menu, shows what the contact says about themselves in their profile: name, email, links. Yours is under <em>Name, email and other details</em> in your account's settings; anyone can read it.</p>
 <p>To join a group chat, see <a href="groups.html">Group chats</a>.</p>
 
 <h2>Close it</h2>

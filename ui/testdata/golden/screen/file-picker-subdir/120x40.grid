@@ -1,5 +1,5 @@
 grid 120 40
-| alice@example.test        ⋯ │  ◧                                 Bob <bob@example.test>                                |
+| alice@example.test     ▾  ⚙ │  ◧                                 Bob <bob@example.test>                                |
 |                    online ● │               ╭─ Attach file ────────────────────────────────────────────╮               |
 |                             │               │ ‹ ›  /tmp/kage-golden-home/Documents                     │               |
 | 📌 # dev                    │               │ > letter.odt                       2.0kB     1 month ago │               |

@@ -4,8 +4,8 @@ grid 50 20
 |│ Accounts tab                                   │|
 |│ up          prev account                       │|
 |│ down        next account                       │|
-|│ enter       select                             │|
-|│ a           add                                │|
+|│ enter       show chats                         │|
+|│ a           add account                        │|
 |│ u           omemo devices                      │|
 |│ c           contacts                           │|
 |│ v           avatar                             │|

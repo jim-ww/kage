@@ -1,11 +1,11 @@
 grid 120 40
-| alice@example.test        ⋯ │  ◧                                 Bob <bob@example.test>                                |
+| alice@example.test     ▾  ⚙ │  ◧                                 Bob <bob@example.test>                                |
 |                    online ● │            ╭─ Help ────────────────────────────────────────────────────────╮             |
 |                             │            │ Accounts tab                    Chat tab                      │             |
 | 📌 # dev                    │            │ up          prev account        enter       send              │             |
 | dave: merged                │            │ down        next account        ^R          reply             │             |
-|│● Bob                       │            │ enter       select              ^E          edit              │             |
-|│failed one                  │            │ a           add                 ^Shift+D    delete            │             |
+|│● Bob                       │            │ enter       show chats          ^E          edit              │             |
+|│failed one                  │            │ a           add account         ^Shift+D    delete            │             |
 | ◐ Carol Longname-Hyphenate… │            │ u           omemo devices       ^Shift+T    retry             │             |
 | (3) see you tomorrow then   │            │ c           contacts            ^T          react             │             |
 | ○ erin@example.test         │            │ v           avatar              ^/          search            │             |
@@ -31,7 +31,7 @@ grid 120 40
 |                             │            │                                                               │             |
 |                             │            │                                 Global                        │             |
 |                             │            │                                 tab         switch focus      │             |
-|                             │            │                                 ^A          account menu      │             |
+|                             │            │                                 ^A          settings          │             |
 |                             │            │                                 ^H          help              │             |
 |                             │            │                                 q           quit              │             |
 |                             │            ╰─ esc close ───────────────────────────────────────────────────╯             |

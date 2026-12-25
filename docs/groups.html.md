@@ -6,7 +6,7 @@ Group chats, or rooms, live on a server's conference service and have an address
 
 ## Join or create one
 
-From your account's menu: *Join group chat* takes a room's address (or an `xmpp:` link) and the name to show in it; *New group chat* creates one on your server. Rooms you're in are saved as bookmarks on your server, so your other clients join them too, and kage rejoins them whenever it connects.
+From your account's settings: *Join a group chat* takes a room's address (or an `xmpp:` link) and the name to show in it; *Create a group chat* creates one on your server. Rooms you're in are saved as bookmarks on your server, so your other clients join them too, and kage rejoins them whenever it connects.
 
 An invitation asks whether to join. Answering no to one sent through the room tells whoever sent it that you declined; `esc` leaves it unanswered.
 

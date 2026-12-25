@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -643,49 +644,54 @@ func (m *Model) openHelp() Cmd {
 	return m.openModal(&modal.Modal[*Model]{Title: "Help", Body: body, MaxWidth: 1 << 16})
 }
 
-// renderAccountBar builds the account bar's name and status rows. The name
-// row is narrower, sharing its row with the account menu button.
-func (m Model) renderAccountBar(nameWidth, statusWidth int, hovered, open bool) (name, status string) {
-	if len(m.accounts) == 0 {
-		return ansi.Truncate("no accounts", max(1, nameWidth-2), "…"), ""
-	}
-	name, status = "accounts", ""
-	if m.currentAccount >= 0 && m.currentAccount < len(m.accounts) {
-		account := m.accounts[m.currentAccount]
-		name = account.DisplayName()
-		status = account.StatusText() + " " + presenceGlyph(account.Status)
-	}
-	w := max(1, nameWidth-2)
-	if hovered || open {
-		arrow := "[▼]"
-		if open {
-			arrow = "[▲]"
-		}
-		arrowW := cells.BlockWidth(arrow)
-		name = ansi.Truncate(name, max(1, w-arrowW-1), "…")
-		pad := max(1, w-cells.BlockWidth(name)-arrowW)
-		name += strings.Repeat(" ", pad) + arrow
-	} else {
-		name = ansi.Truncate(name, w, "…")
-	}
-	return name, ansi.Truncate(status, max(1, statusWidth-2), "…")
-}
-
-// renderAccountsList renders one row per account, current one highlighted,
-// for display in the sidebar while viewAccounts is focused.
+// renderAccountsList is the account switcher, shown in the chat list's
+// place: two rows per account like a chat's - its name, then its unread
+// messages and status - the current one marked, and a row to add one.
 func (m Model) renderAccountsList(width int) string {
-	if len(m.accounts) == 0 {
-		return m.styles.accountNormal.Render("no accounts configured")
-	}
-	rows := make([]string, len(m.accounts))
+	colors := m.styles.colors
+	bar := sty.NewStyle().Foreground(colors.borderA)
+	title := sty.NewStyle().Foreground(colors.themFg)
+	desc := sty.NewStyle().Foreground(colors.textMuted)
+	unread := sty.NewStyle().Foreground(colors.accentCyan).Bold(true)
+	hover := sty.NewStyle().Foreground(colors.accentCyan)
+	textWidth := max(1, width-3) // the bar or a space, the glyph, a space
+
+	var rows []string
 	for i, account := range m.accounts {
-		label := fmt.Sprintf("%s (%s)", account.NameWithJID(), account.StatusText())
-		// The glyph is prepended after styling: a styled string nested in
-		// another style breaks on some terminals.
-		name := ansi.Truncate(label, max(1, width-5), "…") // -5 for border + padding + glyph + space
-		row := m.styles.renderAccountRow(name, i == m.currentAccount, m.isHovered(zoneAccountRow(i)))
-		rows[i] = m.zone.Mark(zoneAccountRow(i), presenceGlyph(account.Status)+" "+row)
+		if account.Removed {
+			continue
+		}
+		selected, hovered := i == m.currentAccount, m.isHovered(zoneAccountRow(i))
+		edge := " "
+		if selected {
+			edge = bar.Render("│")
+		}
+		name := ansi.Truncate(account.NameWithJID(), textWidth, "…")
+		nameStyle := title
+		switch {
+		case hovered:
+			nameStyle = hover
+		case selected:
+			nameStyle = title.Bold(true)
+		}
+		status := account.StatusText()
+		if account.ConnectError != "" {
+			status += ": " + account.ConnectError
+		}
+		line2 := desc.Render(ansi.Truncate(status, textWidth, "…"))
+		if n := m.accountUnread(i); n > 0 {
+			count := "(" + strconv.Itoa(n) + ") "
+			line2 = unread.Render(count) + desc.Render(ansi.Truncate(status, max(1, textWidth-cells.BlockWidth(count)), "…"))
+		}
+		row := edge + presenceGlyph(account.Status) + " " + nameStyle.Render(name) + "\n" + edge + "  " + line2
+		rows = append(rows, m.zone.Mark(zoneAccountRow(i), padLinesToWidth(row, width)))
 	}
+	add := " + Add account"
+	addStyle := desc
+	if m.isHovered(zoneAddAccountRow) {
+		addStyle = hover
+	}
+	rows = append(rows, "", m.zone.Mark(zoneAddAccountRow, padLinesToWidth(addStyle.Render(ansi.Truncate(add, width, "…")), width)))
 	return strings.Join(rows, "\n")
 }
 

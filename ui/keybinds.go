@@ -53,7 +53,7 @@ type KeyMap struct {
 	UndoDraft           key.Binding // Ctrl+Z — undo the last change to the compose box
 	RedoDraft           key.Binding // Ctrl+Shift+Z — redo a change undone by UndoDraft
 	AvatarMenu          key.Binding // v (accounts panel) — set or remove this account's published avatar
-	AccountMenu         key.Binding // Ctrl+A — the account's actions (avatar, contacts, OMEMO devices, storage password, ...)
+	AccountMenu         key.Binding // Ctrl+A — the settings screen (the account, privacy, kage's own)
 	CallMenu            key.Binding // Ctrl+G — the call menu: place a call to the selected chat, or answer/mute/video/hang up the current one
 	ToggleComposeExpand key.Binding // Ctrl+` — grow the compose box to ~half the chat pane, or shrink it back
 	Help                key.Binding // Ctrl+H — open the full-keybindings help popup
@@ -160,7 +160,7 @@ var DefaultKeyMap = KeyMap{
 	AvatarMenu:     NewBinding([]string{"v"}, "avatar"),
 	// Ctrl+A for "account" - the mnemonic, and free here. Not
 	// Ctrl+Shift+<letter>: its shift only survives the Kitty protocol.
-	AccountMenu:      NewBinding([]string{"ctrl+a"}, "account menu"),
+	AccountMenu:      NewBinding([]string{"ctrl+a"}, "settings"),
 	ContactManager:   NewBinding([]string{"c"}, "manage contacts"),
 	RemoveAttachment: NewBinding([]string{"backspace"}, "remove attachment"),
 	ClearDraft:       NewBinding([]string{"ctrl+shift+e"}, "erase draft"),
@@ -212,7 +212,7 @@ var Keybinds = []Keybind{
 	{"back", "Everywhere", "go back: close a screen, menu or prompt, or leave the chat", func(k *KeyMap) *key.Binding { return &k.Back }},
 	{"switch", "Everywhere", "move focus to the next pane", func(k *KeyMap) *key.Binding { return &k.Switch }},
 	{"help", "Everywhere", "show every key binding", func(k *KeyMap) *key.Binding { return &k.Help }},
-	{"account_menu", "Everywhere", "the current account's menu", func(k *KeyMap) *key.Binding { return &k.AccountMenu }},
+	{"account_menu", "Everywhere", "settings: the current account's, privacy and kage's own", func(k *KeyMap) *key.Binding { return &k.AccountMenu }},
 	{"focus_chats", "Everywhere", "focus the chat list", func(k *KeyMap) *key.Binding { return &k.FocusChats }},
 	{"toggle_sidebar", "Everywhere", "show or hide the chat list", func(k *KeyMap) *key.Binding { return &k.ToggleSidebar }},
 	{"chat_open", "Chat list", "open the selected chat", func(k *KeyMap) *key.Binding { return &k.ChatOpen }},
@@ -296,7 +296,7 @@ func shortestKey(b key.Binding) string {
 func (k *KeyMap) globalEntries() []helpEntry {
 	return []helpEntry{
 		{k.Switch, "switch focus"},
-		{k.AccountMenu, "account menu"},
+		{k.AccountMenu, "settings"},
 		{k.Help, "help"},
 		{k.Quit, "quit"},
 	}
@@ -312,8 +312,8 @@ func (k *KeyMap) viewEntries(view selectedView, hasPendingAttachments bool) []he
 		return []helpEntry{
 			{k.MsgUp, "prev account"},
 			{k.MsgDown, "next account"},
-			{k.SelectSend, "select"},
-			{k.AddAccount, "add"},
+			{k.SelectSend, "show chats"},
+			{k.AddAccount, "add account"},
 			{k.DeviceList, "omemo devices"},
 			{k.ContactManager, "contacts"},
 			{k.AvatarMenu, "avatar"},

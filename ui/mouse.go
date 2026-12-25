@@ -15,30 +15,30 @@ import (
 // Zone IDs of the clickable regions marked in View(), checked most specific
 // first: a chat row before the sidebar pane around it.
 const (
-	zonePaneSidebar           = "pane-sidebar"
-	zonePaneViewport          = "pane-viewport"
-	zoneChatListScrollbar     = "chat-list-scrollbar"
-	zonePaneInput             = "pane-input"
-	zoneInputTextarea         = "input-textarea"
-	zoneAccountBarName        = "account-bar-name"
-	zoneAccountBarStatus      = "account-bar-status"
-	zoneAccountMenuButton     = "account-menu-button"
-	zoneStoragePasswordButton = "storage-password-button"
-	zoneChatStatusBar         = "chat-status-bar"
-	zoneSendButton            = "send-button"
-	zoneAttachButton          = "attach-button"
-	zoneReplyHintCancel       = "reply-hint-cancel"
-	zoneToggleSidebar         = "toggle-sidebar-button"
-	zoneCallAnswer            = "call-answer-button"
-	zoneCallReject            = "call-reject-button"
-	zoneCallMute              = "call-mute-button"
-	zoneCallHangup            = "call-hangup-button"
-	zoneCallMenu              = "call-menu-button"
-	zoneCallStopScreen        = "call-stop-screen-button"
-	zoneCallStopCamera        = "call-stop-camera-button"
-	zoneCallDesktopAudio      = "call-desktop-audio-button"
-	zoneJumpToBottom          = "jump-to-bottom-button"
-	zoneOpenPickerPopup       = "open-picker-popup"
+	zonePaneSidebar       = "pane-sidebar"
+	zonePaneViewport      = "pane-viewport"
+	zoneChatListScrollbar = "chat-list-scrollbar"
+	zonePaneInput         = "pane-input"
+	zoneInputTextarea     = "input-textarea"
+	zoneAccountBarName    = "account-bar-name"
+	zoneAccountBarStatus  = "account-bar-status"
+	zoneSettingsButton    = "settings-button"
+	zoneAddAccountRow     = "add-account-row"
+	zoneChatStatusBar     = "chat-status-bar"
+	zoneSendButton        = "send-button"
+	zoneAttachButton      = "attach-button"
+	zoneReplyHintCancel   = "reply-hint-cancel"
+	zoneToggleSidebar     = "toggle-sidebar-button"
+	zoneCallAnswer        = "call-answer-button"
+	zoneCallReject        = "call-reject-button"
+	zoneCallMute          = "call-mute-button"
+	zoneCallHangup        = "call-hangup-button"
+	zoneCallMenu          = "call-menu-button"
+	zoneCallStopScreen    = "call-stop-screen-button"
+	zoneCallStopCamera    = "call-stop-camera-button"
+	zoneCallDesktopAudio  = "call-desktop-audio-button"
+	zoneJumpToBottom      = "jump-to-bottom-button"
+	zoneOpenPickerPopup   = "open-picker-popup"
 )
 
 // inputWheelScrollLines is how many lines a single wheel notch moves the
@@ -393,11 +393,8 @@ func (m Model) zoneUnderMouse(mouse event.MouseMsg) string {
 	if m.zone.Get(zoneToggleSidebar).InBounds(mouse) {
 		return zoneToggleSidebar
 	}
-	if m.zone.Get(zoneStoragePasswordButton).InBounds(mouse) {
-		return zoneStoragePasswordButton
-	}
-	if m.zone.Get(zoneAccountMenuButton).InBounds(mouse) {
-		return zoneAccountMenuButton
+	if m.zone.Get(zoneSettingsButton).InBounds(mouse) {
+		return zoneSettingsButton
 	}
 	if m.zone.Get(zoneAccountBarName).InBounds(mouse) {
 		return zoneAccountBarName
@@ -414,6 +411,9 @@ func (m Model) zoneUnderMouse(mouse event.MouseMsg) string {
 		if m.zone.Get(zoneAccountRow(i)).InBounds(mouse) {
 			return zoneAccountRow(i)
 		}
+	}
+	if m.zone.Get(zoneAddAccountRow).InBounds(mouse) {
+		return zoneAddAccountRow
 	}
 	for i := range m.chats.Items() {
 		if zoneRowContains(m.zone.Get(zoneChatItem(i)), mouse, m.sidebarWidth()) {
@@ -563,16 +563,11 @@ func (m Model) handleLeftClick(msg event.MouseClick) (Updated, Cmd) {
 		}
 	}
 
-	if m.zone.Get(zoneStoragePasswordButton).InBounds(msg) {
+	if m.zone.Get(zoneSettingsButton).InBounds(msg) {
 		m.notifyTypingStopped()
 		m.lastClickedMsgIdx = -1
 		m.lastClickTime = time.Time{}
-		cmd := m.openChangePasswordPopup()
-		return m, cmd
-	}
-
-	if m.zone.Get(zoneAccountMenuButton).InBounds(msg) {
-		return m, m.openAccountMenu()
+		return m, m.openSettings(settingsTabAccount)
 	}
 	if m.zone.Get(zoneAccountBarStatus).InBounds(msg) {
 		m.notifyTypingStopped()
@@ -594,13 +589,17 @@ func (m Model) handleLeftClick(msg event.MouseClick) (Updated, Cmd) {
 		return m, nil
 	}
 
+	// Picking an account in the switcher shows its chats, as enter does.
 	for i := range m.accounts {
 		if m.zone.Get(zoneAccountRow(i)).InBounds(msg) {
-			m.setSelectedView(viewAccounts)
+			m.setSelectedView(viewChats)
 			m.lastClickedMsgIdx = -1
 			m.lastClickTime = time.Time{}
 			return m, m.switchAccount(i)
 		}
+	}
+	if m.zone.Get(zoneAddAccountRow).InBounds(msg) {
+		return m, m.openAddAccount()
 	}
 
 	for i := range m.chats.Items() {

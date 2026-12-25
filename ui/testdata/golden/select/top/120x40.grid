@@ -1,5 +1,5 @@
 grid 120 40
-| alice@example.test        ⋯ │  ◧                                 Bob <bob@example.test>                                |
+| alice@example.test     ▾  ⚙ │  ◧                                 Bob <bob@example.test>                                |
 |                    online ● │        ─── Thu 12 Mar ───                                                                |
 |                             │▌   Bob hey, are you around?                                                              |
 | 📌 # dev                    │▌       09:30                                                                             |

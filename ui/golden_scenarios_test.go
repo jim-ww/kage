@@ -161,12 +161,15 @@ var baseScenarios = []goldenScenario{
 
 	// ── Account bar and accounts list
 	{name: "accounts/bar-hover", world: defaultWorld, steps: func(d *driver) { d.hoverZone(zoneAccountBarName) }},
-	{name: "accounts/menu-button-hover", world: defaultWorld, steps: func(d *driver) { d.hoverZone(zoneAccountMenuButton) }},
+	{name: "accounts/settings-button-hover", world: defaultWorld, steps: func(d *driver) { d.hoverZone(zoneSettingsButton) }},
+	{name: "accounts/other-unread", world: with(defaultWorld, func(w *goldenWorld) {
+		w.accounts[1].Chats = []Chat{{Name: "Zed", Address: "zed@corp.example", Unread: 4, LastMessage: "ping"}, {Name: "Muted", Address: "m@corp.example", Unread: 9, Muted: true}}
+	})},
 	{name: "accounts/status-hover", world: defaultWorld, steps: func(d *driver) { d.hoverZone(zoneAccountBarStatus) }},
 	{name: "accounts/panel", world: defaultWorld, steps: func(d *driver) { d.key("tab") }},
-	{name: "accounts/panel-key-hover", world: defaultWorld, steps: func(d *driver) {
+	{name: "accounts/panel-add-hover", world: defaultWorld, steps: func(d *driver) {
 		d.key("tab")
-		d.hoverZone(zoneStoragePasswordButton)
+		d.hoverZone(zoneAddAccountRow)
 	}},
 	{name: "accounts/panel-states", world: with(defaultWorld, func(w *goldenWorld) {
 		w.accounts = append(w.accounts,
@@ -176,7 +179,10 @@ var baseScenarios = []goldenScenario{
 			Account{Name: "sync@example.test", SyncingHistory: true, Status: PresenceDND})
 	}), steps: func(d *driver) { d.key("tab") }},
 	{name: "accounts/second-account", world: with(defaultWorld, func(w *goldenWorld) { w.startAcct = 1 })},
-	{name: "accounts/account-menu", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a") }},
+	{name: "accounts/settings", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a") }},
+	{name: "accounts/settings-cursor-moved", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a"); d.key("down"); d.key("down") }},
+	{name: "accounts/settings-privacy", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a"); d.key("tab") }},
+	{name: "accounts/settings-app", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a"); d.key("tab"); d.key("tab") }},
 	{name: "accounts/status-menu", world: defaultWorld, steps: func(d *driver) { d.clickZone(zoneAccountBarStatus) }},
 	{name: "accounts/account-row-menu", world: defaultWorld, steps: func(d *driver) {
 		d.key("tab")

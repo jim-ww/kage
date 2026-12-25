@@ -1,5 +1,5 @@
 grid 120 40
-| alice@example.test        ⋯ │  ◧          dev <dev@conference.example.test> · 4 in the room · kage development         |
+| alice@example.test     ▾  ⚙ │  ◧          dev <dev@conference.example.test> · 4 in the room · kage development         |
 |                    online ● │        ─── Sat 14 Mar ───                                                                |
 |                             │   dave merged the tcell branch                                                           |
 |│📌 # dev                    │        09:58                                                                             |

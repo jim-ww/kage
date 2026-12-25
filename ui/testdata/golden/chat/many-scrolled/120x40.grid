@@ -1,5 +1,5 @@
 grid 120 40
-| alice@example.test        ⋯ │  ◧                                 Bob <bob@example.test>                                |
+| alice@example.test     ▾  ⚙ │  ◧                                 Bob <bob@example.test>                                |
 |                    online ● │▌       10:27  ✓                                                                          |
 |                             │    Bob numbered message ······                                                           |
 | 📌 # dev                    │        10:28                                                                             |

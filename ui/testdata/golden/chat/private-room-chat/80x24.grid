@@ -1,5 +1,5 @@
 grid 80 24
-| alice@example…  ⋯ │  ◧   eve <dev@conference.example.test/eve> · private · ev… |
+| alice@examp… ▾  ⚙ │  ◧   eve <dev@conference.example.test/eve> · private · ev… |
 |          online ● │      ─── Sat 14 Mar ───                                    |
 |                   │▌ eve psst                                                  |
 | 📌 # dev          │▌     16:00                                                 |
@@ -43,7 +43,7 @@ styles
 14 fg=p9
 15 fg=p6
 runs
-0 1+14:1 19+1:2 20+1:3 21+3:4 24+1:3 26+53:5
+0 1+12:1 19+1:2 20+1:3 21+3:4 24+1:3 26+53:5
 1 10+7:6 17+1:7 19+1:2 26+18:2
 2 19+1:2 20+1:8 22+3:9
 3 4+1:10 19+1:2 20+1:8 26+5:2

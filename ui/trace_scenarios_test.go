@@ -73,8 +73,9 @@ var traceScenarios = []traceScenario{
 		tkey("m"), tkey("o"), tkey("down"), tkey("enter"), tkey("esc"), tkey("esc"),
 		tkey("m"), tkey("l"), tkey("n"),
 	}},
-	{name: "actions/account-menu", world: defaultWorld, steps: []traceStep{
-		tkey("ctrl+a"), tkey("enter"), tkey("down down"), tkey("enter"),
+	{name: "actions/settings", world: defaultWorld, steps: []traceStep{
+		tkey("ctrl+a"), tkey("down"), tkey("enter"), tkey("down down"), tkey("enter"),
+		tkey("tab"), tkey("tab"), tkey("esc"),
 		tkey("tab"), tkey("u"), tkey("down"), tkey("space"), tkey("enter"), tkey("n"), tkey("esc"),
 		tkey("c"), tkey("esc"),
 	}},
@@ -143,7 +144,7 @@ var traceScenarios = []traceScenario{
 	}},
 	{name: "input/mouse-zones", world: chatWorld, steps: []traceStep{
 		tclick(zoneAccountBarName), tclick(zoneAccountBarName), tclick(zoneAccountBarStatus), tkey("esc"),
-		tclick(zoneAccountMenuButton), tkey("esc"), tclick(zoneChatStatusBar), tkey("esc"),
+		tclick(zoneSettingsButton), tkey("esc"), tclick(zoneChatStatusBar), tkey("esc"),
 		tclickText("answer below"), tdoubleClickText("answer below"),
 		tclick(zoneInputTextarea), tclick(zoneAttachButton), tkey("esc"), tclick(zoneChatItem(2)),
 	}},

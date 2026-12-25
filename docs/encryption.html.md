@@ -10,7 +10,7 @@ The default, and what most XMPP clients use (Conversations, Monal, Gajim, Dino, 
 
 OMEMO comes in two versions that don't understand each other: `omemo-v1`, which nearly every client speaks, and `omemo-v2`, newer and less common. Use v1 unless both of you have v2.
 
-Your account's menu, under *OMEMO devices*, lists the devices published for your account and removes old ones that no longer exist.
+Your account's settings, under *Privacy*, *Devices this account publishes*, lists the devices published for your account and removes old ones that no longer exist.
 
 ## Trusting devices
 
@@ -33,7 +33,7 @@ Each device is in one of four states:
 
 The same goes for your own other devices, which get a copy of what you send too.
 
-To see and change a contact's devices, open *OMEMO devices* in their chat's menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list, then `d`); in a group chat, it's in a participant's menu. Your own are under *Trust own devices* in your account's menu. Highlight a device to see its fingerprint, then press `v` to verify it, `t` to trust, `b` to block or `u` to undecide it, or pick it for a menu of the same.
+To see and change a contact's devices, open *OMEMO devices* in their chat's menu ([`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list, then `d`); in a group chat, it's in a participant's menu. Your own are under *Trust your other devices* in your account's settings, under *Privacy*. Highlight a device to see its fingerprint, then press `v` to verify it, `t` to trust, `b` to block or `u` to undecide it, or pick it for a menu of the same.
 
 When a device waiting for approval is left out of a message, kage says so. If no device of the contact is trusted, the message isn't sent at all.
 
@@ -59,4 +59,4 @@ Messages go as they are, readable by both servers. Some contacts' clients have n
 
 ## Your own copy
 
-History is kept on your computer to show it without asking the server. It can be encrypted there too, under a password from [`storage.password_cmd`](https://jim-ww.github.io/kage/config.html.md#storage.password_cmd), [`storage.password`](https://jim-ww.github.io/kage/config.html.md#storage.password) or your keyring; change it from your account's menu, under *Storage password*. The new one goes to your keyring, or to [`storage.password`](https://jim-ww.github.io/kage/config.html.md#storage.password) without one, and a [`storage.password_cmd`](https://jim-ww.github.io/kage/config.html.md#storage.password_cmd) is removed, as it would still print the old one; a config.toml written by home-manager can't be changed this way. Without a password, history is stored as is. With one, what messages say is encrypted, links to the files they carry and quotes of the messages they answer included, and so are this device's OMEMO keys and sessions, with which anyone holding a copy of the database could pose as this device. Not encrypted: who you talk to and when, reactions, the names of files sent directly, and files once downloaded.
+History is kept on your computer to show it without asking the server. It can be encrypted there too, under a password from [`storage.password_cmd`](https://jim-ww.github.io/kage/config.html.md#storage.password_cmd), [`storage.password`](https://jim-ww.github.io/kage/config.html.md#storage.password) or your keyring; change it in the settings, under *Privacy*, *Storage password*. The new one goes to your keyring, or to [`storage.password`](https://jim-ww.github.io/kage/config.html.md#storage.password) without one, and a [`storage.password_cmd`](https://jim-ww.github.io/kage/config.html.md#storage.password_cmd) is removed, as it would still print the old one; a config.toml written by home-manager can't be changed this way. Without a password, history is stored as is. With one, what messages say is encrypted, links to the files they carry and quotes of the messages they answer included, and so are this device's OMEMO keys and sessions, with which anyone holding a copy of the database could pose as this device. Not encrypted: who you talk to and when, reactions, the names of files sent directly, and files once downloaded.

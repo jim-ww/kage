@@ -25,7 +25,7 @@
 > key ctrl+a
   view=chat account=0 chat=bob@example.test list=1 msg=9/10
   compose="alpha beta gamma" line=0 col=10
-  modal="alice@example.test"
+  modal="alice@example.test · Settings"
   scroll=2 sidebar=25 hidden=false input=1
 > key esc
   view=chat account=0 chat=bob@example.test list=1 msg=9/10

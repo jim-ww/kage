@@ -27,11 +27,11 @@
   compose="" line=0 col=0
   scroll=2 sidebar=25 hidden=false input=1
 > key esc
-  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
   scroll=2 sidebar=25 hidden=false input=1
 > key esc
-  view=accounts account=0 chat=bob@example.test list=1 msg=9/10
+  view=chats account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
   scroll=2 sidebar=25 hidden=false input=1
 > key ctrl+\
