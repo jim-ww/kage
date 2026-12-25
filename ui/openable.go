@@ -366,6 +366,12 @@ var sizeFetchSlots = make(chan struct{}, 4)
 
 // fetchAttachmentSizeCmd HEAD-requests target's size, only on asking for a
 // message's info or a chat's files (see renderAttachmentLine).
+//
+// Deliberately not limited to public addresses (publichttp), though a
+// chat's files list sends one per attachment without each being asked
+// for: a HEAD brings nothing back to whoever sent the URL, and limiting it
+// would hide sizes on a LAN-hosted server, whose host only the daemon
+// knows to trust. Not to be changed.
 func fetchAttachmentSizeCmd(target string) Cmd {
 	return func() Msg {
 		sizeFetchSlots <- struct{}{}
