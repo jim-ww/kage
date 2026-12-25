@@ -2702,9 +2702,24 @@ func videoSourceLabel(useCamera bool) string {
 // defaultCameraDevice is the camera kage uses; there's no picking another.
 const defaultCameraDevice = "/dev/video0"
 
+// newVideoSource starts capturing the camera or the screen; replaced in
+// tests.
+var newVideoSource = func(useCamera bool, quality call.VideoQuality, codec call.VideoCodec) (call.VideoSource, error) {
+	if useCamera {
+		return call.NewCamera(defaultCameraDevice, quality, codec, currentVideoArgs())
+	}
+	return call.NewScreenShare(currentScreenRecorder(), quality, codec, currentVideoArgs())
+}
+
 // beginScreenShareCapture starts capturing the screen or camera onto the
 // negotiated video track.
 func (c *callSession) beginScreenShareCapture(pc *call.PeerConnection) {
+	c.captureVideo(pc, false)
+}
+
+// captureVideo is beginScreenShareCapture, or with resume the next capture
+// of a share going on, unless that has been stopped meanwhile.
+func (c *callSession) captureVideo(pc *call.PeerConnection, resume bool) {
 	c.mu.Lock()
 	useCamera := c.videoUseCamera
 	c.mu.Unlock()
@@ -2714,13 +2729,7 @@ func (c *callSession) beginScreenShareCapture(pc *call.PeerConnection) {
 	c.mu.Unlock()
 	// What the peer took: VP8 if it has no H.264.
 	codec := pc.VideoCodec()
-	var share call.VideoSource
-	var err error
-	if useCamera {
-		share, err = call.NewCamera(defaultCameraDevice, quality, codec, currentVideoArgs())
-	} else {
-		share, err = call.NewScreenShare(currentScreenRecorder(), quality, codec, currentVideoArgs())
-	}
+	share, err := newVideoSource(useCamera, quality, codec)
 	if err != nil {
 		slog.Warn("starting video capture", "sid", c.sid, "camera", useCamera, "err", err)
 		c.stopScreenShare()
@@ -2731,6 +2740,12 @@ func (c *callSession) beginScreenShareCapture(pc *call.PeerConnection) {
 	slog.Debug("screen share: capture started", "sid", c.sid, "camera", useCamera, "vp8", codec == call.VideoCodecVP8, "video_sender_ssrc", pc.VideoSenderSSRC())
 
 	c.mu.Lock()
+	if c.state == callEnded || resume && !c.sharing {
+		// Over while the capture started: nothing else would stop it.
+		c.mu.Unlock()
+		share.Stop()
+		return
+	}
 	c.videoSource = share
 	c.sharing = true
 	c.mu.Unlock()
@@ -2780,7 +2795,7 @@ func (c *callSession) switchVideoSource(pc *call.PeerConnection, useCamera bool)
 	if old != nil {
 		old.Stop()
 	}
-	c.beginScreenShareCapture(pc)
+	c.captureVideo(pc, true)
 }
 
 // reopenRemoteVideo brings back the peer's video window after it was closed

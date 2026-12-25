@@ -598,3 +598,48 @@ func TestEndedCallTakesNothing(t *testing.T) {
 		t.Errorf("state %s, pc %v, media started %v after the call ended", s, c.pc, c.mediaStarted)
 	}
 }
+
+type fakeVideoSource struct{ stopped chan struct{} }
+
+func (f *fakeVideoSource) Run(func([]byte, time.Duration) error) error { <-f.stopped; return nil }
+func (f *fakeVideoSource) Stop()                                       { close(f.stopped) }
+
+// TestCaptureDoesntOutliveShare: a capture that has started by the time the
+// call ended, or the share was stopped, is stopped.
+func TestCaptureDoesntOutliveShare(t *testing.T) {
+	pc, err := call.NewPeerConnection(nil)
+	if err != nil {
+		t.Skip("no peer connection here:", err)
+	}
+	defer pc.Close()
+	old := newVideoSource
+	t.Cleanup(func() { newVideoSource = old })
+
+	for _, tc := range []struct {
+		name  string
+		start func(c *callSession)
+		stop  func(c *callSession)
+	}{
+		{"call ended", func(c *callSession) { c.beginScreenShareCapture(pc) }, func(c *callSession) { c.end(context.Background(), "ended", "") }},
+		{"call ended on a switch", func(c *callSession) { c.sharing = true; c.switchVideoSource(pc, true) }, func(c *callSession) { c.end(context.Background(), "ended", "") }},
+		{"share stopped on a switch", func(c *callSession) { c.sharing = true; c.switchVideoSource(pc, true) }, (*callSession).stopScreenShare},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, c := newSetupTimeoutCall(t, callConnected)
+			src := &fakeVideoSource{stopped: make(chan struct{})}
+			newVideoSource = func(bool, call.VideoQuality, call.VideoCodec) (call.VideoSource, error) {
+				tc.stop(c)
+				return src, nil
+			}
+			tc.start(c)
+			select {
+			case <-src.stopped:
+			default:
+				t.Error("still capturing")
+			}
+			if c.sharing || c.videoSource != nil {
+				t.Error("still sharing")
+			}
+		})
+	}
+}
