@@ -1060,3 +1060,45 @@ func TestRoomNickAfterDisconnect(t *testing.T) {
 		})
 	}
 }
+
+// TestRemovedMemberForgotten: someone no longer on the room's complete
+// member list isn't encrypted for any more; one added while it was asked
+// for, or left out of a partial one, still is.
+func TestRemovedMemberForgotten(t *testing.T) {
+	before := map[string]bool{"bob@example.com": true, "carol@example.com": true}
+	st := &roomState{members: map[string]bool{"bob@example.com": true, "carol@example.com": true, "dave@example.com": true}}
+	st.setMembers(before, []string{"bob@example.com"}, false)
+	if !st.members["carol@example.com"] {
+		t.Error("forgotten, though the list isn't complete")
+	}
+	st.setMembers(before, []string{"bob@example.com"}, true)
+	if st.members["carol@example.com"] || !st.members["bob@example.com"] || !st.members["dave@example.com"] {
+		t.Errorf("members = %v", st.members)
+	}
+}
+
+// TestPrivateMessageWithoutMarker: a message from an occupant is theirs, not
+// the room's, though it doesn't say it's private; so is its bounce.
+func TestPrivateMessageWithoutMarker(t *testing.T) {
+	ctx := context.Background()
+	s := roomSession(t)
+	handleIncomingMessage(ctx, nil, 0, s, xmpp.MessageEvent{ID: "p1", From: testRoom + "/bob", Body: "psst"})
+	if h := roomHistory(t, s); len(h) != 0 {
+		t.Errorf("in the room's chat: %+v", h)
+	}
+	private := testRoom + "/bob"
+	if h := loadHistory(ctx, s, private, "bob"); len(h) != 1 || h[0].Content != "psst" {
+		t.Fatalf("private chat = %+v", h)
+	}
+	if _, err := s.db.InsertMessage(ctx, storage.InsertMessageParams{
+		AccountJid: s.account.JID, Sent: true, ToAttr: nullString(private), IDAttr: nullString("mine"),
+		StanzaType: "chat", RosterJid: nullString(private), Delay: 1, Body: nullString("hi"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s.handleBounce(ctx, nil, 0, xmpp.MessageBouncedEvent{ID: "mine", From: private, Reason: "gone"})
+	h := loadHistory(ctx, s, private, "bob")
+	if i := slices.IndexFunc(h, func(m ui.Message) bool { return m.ID == "mine" }); i < 0 || !h[i].Failed {
+		t.Errorf("bounced private message not marked: %+v", h)
+	}
+}

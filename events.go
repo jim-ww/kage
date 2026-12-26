@@ -27,6 +27,15 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		handleRoomMessage(ctx, srv, accountIdx, s, msgEv)
 		return
 	}
+	with := msgEv.From
+	if msgEv.Outgoing {
+		with = msgEv.To
+	}
+	if resourcePart(with) != "" && s.isRoom(bareJID(with)) {
+		// With an occupant, though it doesn't say so (XEP-0045 §7.5 only
+		// recommends it): not the room itself speaking.
+		msgEv.MUCPrivate = true
+	}
 	if msgEv.MUCPrivate {
 		// Not to be taken for the room's own chat: one through a room we're
 		// not in has nowhere to go.

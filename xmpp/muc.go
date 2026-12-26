@@ -561,10 +561,9 @@ const mucAdminNS = "http://jabber.org/protocol/muc#admin"
 
 // RoomMembers is the bare JIDs affiliated with room as owner, admin or
 // member (XEP-0045 §9.5): everyone a message in a private room is
-// encrypted for, online or not. A list the room won't show us is left out;
-// only all of them refused is an error.
-func (c *Client) RoomMembers(ctx context.Context, room string) ([]string, error) {
-	var members []string
+// encrypted for, online or not. A list the room won't show us is left out,
+// complete then being false; only all of them refused is an error.
+func (c *Client) RoomMembers(ctx context.Context, room string) (members []string, complete bool, err error) {
 	var lastErr error
 	got := 0
 	for _, affiliation := range []string{"owner", "admin", "member"} {
@@ -579,10 +578,10 @@ func (c *Client) RoomMembers(ctx context.Context, room string) ([]string, error)
 		}
 	}
 	if got == 0 {
-		return nil, fmt.Errorf("reading room members: %w", lastErr)
+		return nil, false, fmt.Errorf("reading room members: %w", lastErr)
 	}
 	slices.Sort(members)
-	return slices.Compact(members), nil
+	return slices.Compact(members), lastErr == nil, nil
 }
 
 // Affiliate is one entry of a room's affiliation list.

@@ -2327,6 +2327,9 @@ func (s *accountSession) handleBounce(ctx context.Context, srv *ipc.Server, acco
 		return
 	}
 	peer := bareJID(ev.From)
+	if s.isRoomPrivate(ev.From) {
+		peer = ev.From
+	}
 	n, err := s.db.MarkMessageBounced(ctx, storage.MarkMessageBouncedParams{
 		AccountJid: s.account.JID,
 		IDAttr:     nullString(ev.ID),

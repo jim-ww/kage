@@ -315,13 +315,20 @@ func TestRoomArchiveCatchUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(300 * time.Millisecond)
+	// Something newer comes in before the archive is read: what's before it
+	// is missed all the same.
+	bob.adapter.Store(bobA)
+	if _, err := bobA.send(ctx, 0, room, "five", ui.SendOptions{}); !errors.Is(err, ui.ErrQueued) {
+		t.Fatalf("sending while out of the room: %v, want it queued", err)
+	}
 	bob.sendJoin(ctx, bobA.srv, 0, client, room, false)
 	eventually(t, 5*time.Second, "bob catching up", func() bool {
 		hist := loadHistory(ctx, bob, room, room)
-		return len(hist) == 4 && hist[3].Content == "four"
+		return slices.ContainsFunc(hist, func(m ui.Message) bool { return m.Content == "four" }) &&
+			slices.ContainsFunc(hist, func(m ui.Message) bool { return m.Content == "five" })
 	})
 	time.Sleep(300 * time.Millisecond)
-	if hist := loadHistory(ctx, bob, room, room); len(hist) != 4 {
+	if hist := loadHistory(ctx, bob, room, room); len(hist) != 5 {
 		t.Errorf("history after catching up = %d messages", len(hist))
 	}
 }

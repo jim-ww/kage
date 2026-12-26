@@ -63,6 +63,12 @@ type roomState struct {
 	// waiters are JoinRoom calls waiting for the room's answer.
 	waiters []chan error
 
+	// archiveFrom is the stanza-id to read the room's archive on from, set
+	// before joining: what comes in once we're in is newer than what was
+	// missed. archiveOwed is set until it's been read.
+	archiveFrom string
+	archiveOwed bool
+
 	// pendingNick is the nick SetRoomNick asked the room for, nickWaiter
 	// waiting for its answer.
 	pendingNick string
@@ -472,9 +478,18 @@ func (s *accountSession) sendJoin(ctx context.Context, srv *ipc.Server, accountI
 	}); err == nil && latest > 0 {
 		since = time.Unix(latest, 0)
 	}
+	archiveFrom := ""
+	if ref, err := s.db.GetLatestRoomStanzaID(ctx, storage.GetLatestRoomStanzaIDParams{
+		AccountJid: s.account.JID, RosterJid: nullString(addr),
+	}); err == nil {
+		archiveFrom = ref.String
+	}
 	s.updateRoom(addr, func(st *roomState) {
 		st.joined, st.joinErr = false, ""
 		st.everyoneLeft(s.now())
+		if !st.archiveOwed {
+			st.archiveFrom, st.archiveOwed = archiveFrom, true
+		}
 	})
 	slog.Debug("joining room", "jid", s.account.JID, "room", addr, "nick", st.nick, "since", since)
 	// A room with an archive is read from it once in (see syncRoomArchive),
@@ -789,23 +804,34 @@ func (s *accountSession) refreshRoomInfo(ctx context.Context, client *xmpp.Clien
 	}
 }
 
+// setMembers has members be the room's. If that's complete, those of before,
+// what was known on asking, not among them were removed while we weren't
+// there to see it.
+func (st *roomState) setMembers(before map[string]bool, members []string, complete bool) {
+	if complete {
+		for m := range before {
+			delete(st.members, m)
+		}
+	}
+	for _, m := range members {
+		st.members[m] = true
+	}
+}
+
 // refreshRoomMembers reads who's affiliated with room, whom its encrypted
 // messages are for whether they're in it or not.
 func (s *accountSession) refreshRoomMembers(ctx context.Context, client *xmpp.Client, room string) {
 	ctx, cancel := context.WithTimeout(ctx, roomInfoTimeout)
 	defer cancel()
-	members, err := client.RoomMembers(ctx, room)
+	before, _ := s.room(room)
+	members, complete, err := client.RoomMembers(ctx, room)
 	if err != nil {
 		// The room may keep its member list to its admins: who's in it, and
 		// who was seen in it, is what's left.
 		slog.Debug("reading room members", "room", room, "err", err)
 		return
 	}
-	s.updateRoom(room, func(st *roomState) {
-		for _, m := range members {
-			st.members[m] = true
-		}
-	})
+	s.updateRoom(room, func(st *roomState) { st.setMembers(before.members, members, complete) })
 }
 
 // roomRecipients is whom a message encrypted for room is for: its members
@@ -869,6 +895,9 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 		return xmpp.EnvelopeContent{Body: "[message could not be decrypted: " + why + "]"}, true, false
 	}
 	sender := cmp.Or(ev.RealJID, st.realJIDs[resourcePart(ev.From)])
+	// Told by a nick alone from before we were in, it may have been someone
+	// else's then: worth trying, but a failure says nothing of them.
+	guessed := !own && ev.RealJID == "" && !ev.SentAt.IsZero() && ev.SentAt.Before(st.enteredAt)
 	if own {
 		sender = bareJID(s.account.JID)
 	}
@@ -903,7 +932,10 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 		return fail("not encrypted for this device")
 	case err != nil:
 		slog.Warn("decrypting room message", "room", room, "from", ev.From, "sender", sender, "err", err)
-		if errors.Is(err, omemolib.ErrUnknownSession) {
+		if guessed && enc.Payload != nil && !errors.Is(err, errDeviceBlocked) {
+			return fail("the room doesn't say who sent it")
+		}
+		if !guessed && errors.Is(err, omemolib.ErrUnknownSession) {
 			s.healLater(ctx, mgr, protocol, enc.Sender, sender)
 		}
 		if enc.Payload == nil {
@@ -2549,14 +2581,13 @@ const (
 )
 
 // syncRoomArchive reads what room's archive has that we don't, after the
-// newest stored message the room gave an id to.
+// newest message stored when we joined, or as far as an earlier try got.
 func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, room string) {
-	cursor := ""
-	if ref, err := s.db.GetLatestRoomStanzaID(ctx, storage.GetLatestRoomStanzaIDParams{
-		AccountJid: s.account.JID, RosterJid: nullString(room),
-	}); err == nil && ref.Valid {
-		cursor = ref.String
+	st, _ := s.room(room)
+	if !st.archiveOwed {
+		return
 	}
+	cursor := st.archiveFrom
 	for page := 0; page < roomArchiveMaxPages; page++ {
 		pageCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		max := uint64(roomArchivePage)
@@ -2596,9 +2627,11 @@ func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, a
 		}
 		// The latest page is all a first join reads; a later one reads on.
 		if cursor == "" || res.Complete || res.Last == "" || res.Last == cursor {
+			s.updateRoom(room, func(st *roomState) { st.archiveFrom, st.archiveOwed = "", false })
 			return
 		}
 		cursor = res.Last
+		s.updateRoom(room, func(st *roomState) { st.archiveFrom = cursor })
 	}
 }
 
