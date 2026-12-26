@@ -1,8 +1,10 @@
 package textsafe
 
 import (
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestClean(t *testing.T) {
@@ -72,4 +74,37 @@ func TestStrings(t *testing.T) {
 	if Strings[any](nil) != nil {
 		t.Fatal("nil changed")
 	}
+}
+
+func TestFileName(t *testing.T) {
+	for in, want := range map[string]string{
+		"photo\u202egpj.exe":  "photogpj.exe",
+		"a\u200bb\u2066c.txt": "abc.txt",
+		"two\nlines.txt":      "twolines.txt",
+		"👩\u200d💻.png":        "👩\u200d💻.png",
+		"отчёт (1).pdf":       "отчёт (1).pdf",
+	} {
+		if got := FileName(in); got != want {
+			t.Errorf("FileName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func FuzzClean(f *testing.F) {
+	f.Add("plain")
+	f.Add("\x1b]0;title\x07 \u009b31m \xff\u202e")
+	f.Fuzz(func(t *testing.T, s string) {
+		for name, clean := range map[string]func(string) string{"Clean": Clean, "FileName": FileName} {
+			got := clean(s)
+			if !isClean(got) {
+				t.Errorf("%s(%q) = %q, not clean", name, s, got)
+			}
+			if clean(got) != got {
+				t.Errorf("%s of %q changes again", name, got)
+			}
+		}
+		if got := XMLChars(s); !utf8.ValidString(got) || strings.ContainsAny(got, "\x00\x1b") {
+			t.Errorf("XMLChars(%q) = %q", s, got)
+		}
+	})
 }
