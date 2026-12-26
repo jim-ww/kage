@@ -711,16 +711,19 @@ func submitForm(formType string, values map[string]string) xml.TokenReader {
 // SetAffiliation makes who (a bare JID) owner, admin, member, outcast or
 // none in room (XEP-0045 §9, §10).
 func (c *Client) SetAffiliation(ctx context.Context, room, who, affiliation string) error {
+	return c.setMUCItem(ctx, room, xml.Attr{Name: xml.Name{Local: "affiliation"}, Value: affiliation}, xml.Attr{Name: xml.Name{Local: "jid"}, Value: who})
+}
+
+// setMUCItem asks room to change the occupant or user attrs name, to what
+// they say.
+func (c *Client) setMUCItem(ctx context.Context, room string, attrs ...xml.Attr) error {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
 	to, err := jid.Parse(room)
 	if err != nil {
 		return fmt.Errorf("parsing room %q: %w", room, err)
 	}
-	item := xmlstream.Wrap(nil, xml.StartElement{
-		Name: xml.Name{Local: "item"},
-		Attr: []xml.Attr{{Name: xml.Name{Local: "affiliation"}, Value: affiliation}, {Name: xml.Name{Local: "jid"}, Value: who}},
-	})
+	item := xmlstream.Wrap(nil, xml.StartElement{Name: xml.Name{Local: "item"}, Attr: attrs})
 	query := xmlstream.Wrap(item, xml.StartElement{Name: xml.Name{Space: mucAdminNS, Local: "query"}})
 	return c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.SetIQ, To: to.Bare()}, nil)
 }
@@ -761,18 +764,7 @@ func (c *Client) ConferenceService(ctx context.Context) (string, error) {
 // "visitor" and "participant" take and give voice, "moderator" makes them
 // one.
 func (c *Client) SetRole(ctx context.Context, room, nick, role string) error {
-	ctx, cancel := c.bound(ctx)
-	defer cancel()
-	to, err := jid.Parse(room)
-	if err != nil {
-		return fmt.Errorf("parsing room %q: %w", room, err)
-	}
-	item := xmlstream.Wrap(nil, xml.StartElement{
-		Name: xml.Name{Local: "item"},
-		Attr: []xml.Attr{{Name: xml.Name{Local: "nick"}, Value: nick}, {Name: xml.Name{Local: "role"}, Value: role}},
-	})
-	query := xmlstream.Wrap(item, xml.StartElement{Name: xml.Name{Space: mucAdminNS, Local: "query"}})
-	return c.session.UnmarshalIQElement(ctx, query, stanza.IQ{Type: stanza.SetIQ, To: to.Bare()}, nil)
+	return c.setMUCItem(ctx, room, xml.Attr{Name: xml.Name{Local: "nick"}, Value: nick}, xml.Attr{Name: xml.Name{Local: "role"}, Value: role})
 }
 
 // SetRoomSubject asks room to change its subject, "" clearing it

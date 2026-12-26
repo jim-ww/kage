@@ -260,6 +260,11 @@ func (s *accountSession) putRoom(addr, name, nick, password string, bookmarked b
 	st.name, st.nick, st.password, st.bookmarked = cmp.Or(name, st.name), nick, password, bookmarked
 }
 
+// bookmark is addr's room, st, as its bookmark.
+func (st *roomState) bookmark(addr string) xmpp.Bookmark {
+	return xmpp.Bookmark{Room: addr, Name: st.name, Nick: st.nick, Password: st.password, Autojoin: true}
+}
+
 // persistRoom stores addr's room as it is in memory.
 func (s *accountSession) persistRoom(ctx context.Context, addr string) {
 	st, ok := s.room(addr)
@@ -1113,9 +1118,7 @@ func (s *accountSession) tooOldToRetract(ctx context.Context, to, id string) (ti
 	if limit == 0 {
 		return 0, false
 	}
-	row, err := s.db.GetMessageSenderByIDAttr(ctx, storage.GetMessageSenderByIDAttrParams{
-		AccountJid: s.account.JID, RosterJid: nullString(to), IDAttr: nullString(id),
-	})
+	row, err := s.storedSender(ctx, to, id)
 	if err != nil {
 		return 0, false
 	}
@@ -1180,14 +1183,19 @@ func (st *roomState) nickHeldSince(nick string, sent int64, at time.Time) bool {
 	return sent >= st.since.Unix() || !at.IsZero() && at.Before(st.since)
 }
 
+// storedSender is who sent the stored message id in chat, and when.
+func (s *accountSession) storedSender(ctx context.Context, chat, id string) (storage.GetMessageSenderByIDAttrRow, error) {
+	return s.db.GetMessageSenderByIDAttr(ctx, storage.GetMessageSenderByIDAttrParams{
+		AccountJid: s.account.JID, RosterJid: nullString(chat), IDAttr: nullString(id),
+	})
+}
+
 // roomSentBy reports whether the stored message id in room was sent by
 // from, or by us when own: in a room anyone could otherwise correct or
 // retract anyone's. A retraction in a room that hides real JIDs must be
 // by the same occupant-id, a nick not being enough (XEP-0424 §6).
 func (s *accountSession) roomSentBy(ctx context.Context, room, id string, ev xmpp.MessageEvent, own, retraction bool) bool {
-	row, err := s.db.GetMessageSenderByIDAttr(ctx, storage.GetMessageSenderByIDAttrParams{
-		AccountJid: s.account.JID, RosterJid: nullString(room), IDAttr: nullString(id),
-	})
+	row, err := s.storedSender(ctx, room, id)
 	if err != nil {
 		return false
 	}
@@ -1208,9 +1216,7 @@ func (s *accountSession) roomSentBy(ctx context.Context, room, id string, ev xmp
 // privateSentBy reports whether the stored message id in our private chat
 // with occupant peer was sent by whoever had its nick at at.
 func (s *accountSession) privateSentBy(ctx context.Context, peer, id string, at time.Time) bool {
-	row, err := s.db.GetMessageSenderByIDAttr(ctx, storage.GetMessageSenderByIDAttrParams{
-		AccountJid: s.account.JID, RosterJid: nullString(peer), IDAttr: nullString(id),
-	})
+	row, err := s.storedSender(ctx, peer, id)
 	if err != nil {
 		return false
 	}
@@ -1230,9 +1236,7 @@ func (s *accountSession) repliesToOwn(ctx context.Context, room, id string) bool
 	if id == "" {
 		return false
 	}
-	row, err := s.db.GetMessageSenderByIDAttr(ctx, storage.GetMessageSenderByIDAttrParams{
-		AccountJid: s.account.JID, RosterJid: nullString(room), IDAttr: nullString(id),
-	})
+	row, err := s.storedSender(ctx, room, id)
 	return err == nil && row.Sent
 }
 
@@ -1240,9 +1244,7 @@ func (s *accountSession) repliesToOwn(ctx context.Context, room, id string) bool
 // name (XEP-0461 §3): an occupant JID in a room or a private chat in one,
 // else a bare JID; "" if unknown.
 func (s *accountSession) replyAuthor(ctx context.Context, chat, id string) string {
-	row, err := s.db.GetMessageSenderByIDAttr(ctx, storage.GetMessageSenderByIDAttrParams{
-		AccountJid: s.account.JID, RosterJid: nullString(chat), IDAttr: nullString(id),
-	})
+	row, err := s.storedSender(ctx, chat, id)
 	switch {
 	case err != nil:
 		return ""
@@ -1523,6 +1525,22 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	return nil, true
 }
 
+// joinedRoom is what a call acting on room, which we must be in, needs.
+func (a *adapter) joinedRoom(accountIdx int, room string) (*accountSession, *xmpp.Client, roomState, error) {
+	s, client, err := a.online(accountIdx)
+	if err != nil {
+		return nil, nil, roomState{}, err
+	}
+	st, ok := s.room(room)
+	switch {
+	case !ok:
+		return nil, nil, st, fmt.Errorf("not in %s", room)
+	case !st.joined:
+		return nil, nil, st, errors.New("not in the room yet")
+	}
+	return s, client, st, nil
+}
+
 // JoinRoom enters room as nick and bookmarks it, once the room let us in.
 // A room new to us that refuses is dropped again.
 func (a *adapter) JoinRoom(accountIdx int, room, nick, password string) error {
@@ -1596,7 +1614,7 @@ func (a *adapter) joinRoom(accountIdx int, room, name, nick, password string, cr
 		s.putRoom(room, st.info.Name, st.nick, password, prior.bookmarked)
 		st, _ = s.room(room)
 	}
-	if err := client.PublishBookmark(ctx, xmpp.Bookmark{Room: room, Name: st.name, Nick: st.nick, Password: password, Autojoin: true}); err != nil {
+	if err := client.PublishBookmark(ctx, st.bookmark(room)); err != nil {
 		slog.Warn("bookmarking room", "room", room, "err", err)
 	} else {
 		s.putRoom(room, st.name, st.nick, password, true)
@@ -1744,17 +1762,11 @@ func (a *adapter) LeaveRoom(accountIdx int, room string) error {
 // DestroyRoom destroys room, which we own (XEP-0045 §10.9), and drops it as
 // LeaveRoom does.
 func (a *adapter) DestroyRoom(accountIdx int, room string) error {
-	s, client, err := a.online(accountIdx)
+	s, client, st, err := a.joinedRoom(accountIdx, room)
 	if err != nil {
 		return err
 	}
-	st, ok := s.room(room)
-	switch {
-	case !ok:
-		return fmt.Errorf("not in %s", room)
-	case !st.joined:
-		return errors.New("not in the room yet")
-	case st.occupants[st.nick].Affiliation != "owner":
+	if st.occupants[st.nick].Affiliation != "owner" {
 		return errors.New("only its owners can destroy it")
 	}
 	ctx := context.Background()
@@ -2015,7 +2027,7 @@ const roomNickTimeout = 15 * time.Second
 // SetRoomNick changes our nick in room (XEP-0045 §7.6), and in its
 // bookmark once the room took it.
 func (a *adapter) SetRoomNick(accountIdx int, room, nick string) error {
-	s, client, err := a.online(accountIdx)
+	s, client, st, err := a.joinedRoom(accountIdx, room)
 	if err != nil {
 		return err
 	}
@@ -2023,13 +2035,7 @@ func (a *adapter) SetRoomNick(accountIdx int, room, nick string) error {
 	if err := xmpp.ValidRoomNick(room, nick); err != nil {
 		return err
 	}
-	st, ok := s.room(room)
-	switch {
-	case !ok:
-		return fmt.Errorf("not in %s", room)
-	case !st.joined:
-		return errors.New("not in the room yet")
-	case st.nick == nick:
+	if st.nick == nick {
 		return nil
 	}
 	answer := make(chan error, 1)
@@ -2056,7 +2062,7 @@ func (a *adapter) SetRoomNick(accountIdx int, room, nick string) error {
 	}
 	st, _ = s.room(room)
 	if st.bookmarked {
-		if err := client.PublishBookmark(ctx, xmpp.Bookmark{Room: room, Name: st.name, Nick: st.nick, Password: st.password, Autojoin: true}); err != nil {
+		if err := client.PublishBookmark(ctx, st.bookmark(room)); err != nil {
 			slog.Warn("updating room bookmark's nick", "room", room, "err", err)
 		}
 	}
@@ -2066,17 +2072,11 @@ func (a *adapter) SetRoomNick(accountIdx int, room, nick string) error {
 
 // SetRoomSubject changes room's subject, once the room took it.
 func (a *adapter) SetRoomSubject(accountIdx int, room, subject string) error {
-	s, client, err := a.online(accountIdx)
+	s, client, st, err := a.joinedRoom(accountIdx, room)
 	if err != nil {
 		return err
 	}
-	st, ok := s.room(room)
-	switch {
-	case !ok:
-		return fmt.Errorf("not in %s", room)
-	case !st.joined:
-		return errors.New("not in the room yet")
-	case st.subject == subject:
+	if st.subject == subject {
 		return nil
 	}
 	answer, id := make(chan error, 1), xmpp.NewID()
@@ -2101,18 +2101,12 @@ func (a *adapter) SetRoomSubject(accountIdx int, room, subject string) error {
 // invitation, which may do so itself when we aren't. Anyone whose devices
 // don't take a direct invitation gets one relayed too.
 func (a *adapter) InviteToRoom(accountIdx int, room, who string) error {
-	s, client, err := a.online(accountIdx)
+	s, client, st, err := a.joinedRoom(accountIdx, room)
 	if err != nil {
 		return err
 	}
 	who = bareJID(strings.TrimSpace(who))
-	st, ok := s.room(room)
-	switch {
-	case !ok:
-		return fmt.Errorf("not in %s", room)
-	case !st.joined:
-		return errors.New("not in the room yet")
-	case who == "" || !strings.Contains(who, "@"):
+	if who == "" || !strings.Contains(who, "@") {
 		return fmt.Errorf("%q isn't an address", who)
 	}
 	ctx := context.Background()
@@ -2199,17 +2193,11 @@ func roomRegistrationError(err error) error {
 // RequestVoice asks room's moderators to let us speak in it (XEP-0045
 // §7.13), where we're a visitor.
 func (a *adapter) RequestVoice(accountIdx int, room string) error {
-	s, client, err := a.online(accountIdx)
+	_, client, st, err := a.joinedRoom(accountIdx, room)
 	if err != nil {
 		return err
 	}
-	st, ok := s.room(room)
-	switch {
-	case !ok:
-		return fmt.Errorf("not in %s", room)
-	case !st.joined:
-		return errors.New("not in the room yet")
-	case st.occupants[st.nick].Role != "visitor":
+	if st.occupants[st.nick].Role != "visitor" {
 		return errors.New("you can already speak in it")
 	}
 	return client.RequestVoice(context.Background(), room)
@@ -2218,16 +2206,11 @@ func (a *adapter) RequestVoice(accountIdx int, room string) error {
 // ModerateMessage retracts someone's message id in room for everyone, as
 // one of its moderators (XEP-0425), by the stanza ID the room gave it.
 func (a *adapter) ModerateMessage(accountIdx int, room, id string) error {
-	s, client, err := a.online(accountIdx)
+	s, client, st, err := a.joinedRoom(accountIdx, room)
 	if err != nil {
 		return err
 	}
-	st, ok := s.room(room)
 	switch {
-	case !ok:
-		return fmt.Errorf("not in %s", room)
-	case !st.joined:
-		return errors.New("not in the room yet")
 	case !st.info.Moderation:
 		return errors.New("the room doesn't let its moderators remove messages")
 	case st.occupants[st.nick].Role != "moderator":
@@ -2247,12 +2230,12 @@ var affiliationRanks = []string{"owner", "admin", "member", "outcast"}
 // admins may (XEP-0045 §9.5, §9.8, §10.5, §10.8). A list the room won't
 // show us is left out; only all of them refused is an error.
 func (a *adapter) RoomAffiliations(accountIdx int, room string) ([]ui.RoomAffiliate, error) {
-	s, client, err := a.online(accountIdx)
+	_, client, st, err := a.joinedRoom(accountIdx, room)
 	if err != nil {
 		return nil, err
 	}
-	if err := ownsOrAdministers(s, room); err != nil {
-		return nil, err
+	if !administers(st) {
+		return nil, errNotAdmin
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), roomInfoTimeout)
 	defer cancel()
@@ -2280,12 +2263,12 @@ func (a *adapter) RoomAffiliations(accountIdx int, room string) ([]ui.RoomAffili
 // SetRoomAffiliation makes address an owner, admin, member or outcast of
 // room, or none of them (XEP-0045 §9, §10).
 func (a *adapter) SetRoomAffiliation(accountIdx int, room, address, affiliation string) error {
-	s, client, err := a.online(accountIdx)
+	s, client, st, err := a.joinedRoom(accountIdx, room)
 	if err != nil {
 		return err
 	}
-	if err := ownsOrAdministers(s, room); err != nil {
-		return err
+	if !administers(st) {
+		return errNotAdmin
 	}
 	if affiliation != "none" && !slices.Contains(affiliationRanks, affiliation) {
 		return fmt.Errorf("%q isn't an affiliation", affiliation)
@@ -2308,19 +2291,12 @@ func (a *adapter) SetRoomAffiliation(accountIdx int, room, address, affiliation 
 	return nil
 }
 
-// ownsOrAdministers says why we can't edit room's affiliation lists, nil
-// when we can.
-func ownsOrAdministers(s *accountSession, room string) error {
-	st, ok := s.room(room)
-	switch own := st.occupants[st.nick].Affiliation; {
-	case !ok:
-		return fmt.Errorf("not in %s", room)
-	case !st.joined:
-		return errors.New("not in the room yet")
-	case own != "owner" && own != "admin":
-		return errors.New("only its owners and admins can")
-	}
-	return nil
+var errNotAdmin = errors.New("only its owners and admins can")
+
+// administers reports whether we can edit st's affiliation lists.
+func administers(st roomState) bool {
+	own := st.occupants[st.nick].Affiliation
+	return own == "owner" || own == "admin"
 }
 
 // affiliationError says what a room's refusal of an affiliation list or a
@@ -2396,16 +2372,9 @@ func (s *accountSession) roomTyping(srv *ipc.Server, accountIdx int, ev xmpp.Cha
 // unmakes a moderator of nick in room. A ban is of their address, which
 // the room must have shown us.
 func (a *adapter) ModerateOccupant(accountIdx int, room, nick, action string) error {
-	s, client, err := a.online(accountIdx)
+	_, client, st, err := a.joinedRoom(accountIdx, room)
 	if err != nil {
 		return err
-	}
-	st, ok := s.room(room)
-	switch {
-	case !ok:
-		return fmt.Errorf("not in %s", room)
-	case !st.joined:
-		return errors.New("not in the room yet")
 	}
 	o, ok := st.occupants[nick]
 	if !ok {
@@ -2520,7 +2489,7 @@ func (a *adapter) SaveRoomSettings(accountIdx int, room string, values map[strin
 		s.persistRoom(ctx, room)
 		st, _ = s.room(room)
 		if st.bookmarked {
-			if err := client.PublishBookmark(ctx, xmpp.Bookmark{Room: room, Name: st.name, Nick: st.nick, Password: st.password, Autojoin: true}); err != nil {
+			if err := client.PublishBookmark(ctx, st.bookmark(room)); err != nil {
 				slog.Warn("updating room bookmark", "room", room, "err", err)
 			}
 		}
