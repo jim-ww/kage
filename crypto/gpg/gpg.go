@@ -334,6 +334,29 @@ func (e Encrypter) run(stdin []byte, args ...string) ([]byte, error) {
 	return stdout.Bytes(), nil
 }
 
+// maxDecrypted is the most a message may decrypt to: OpenPGP compresses, so
+// a small one can hold any amount.
+const maxDecrypted = 4 << 20
+
+var errTooLong = errors.New("message too long")
+
+// limitedBuffer keeps what's written until left runs out, then fails, which
+// ends the command writing to it.
+type limitedBuffer struct {
+	buf  bytes.Buffer // not embedded: io.Copy would use its ReadFrom
+	left int
+	full bool
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if len(p) > b.left {
+		b.full = true
+		return 0, errTooLong
+	}
+	b.left -= len(p)
+	return b.buf.Write(p)
+}
+
 // runStatus runs gpg with args like run, also returning its status lines
 // (--status-fd 2 among args), without their "[GNUPG:] " prefix. Its output
 // comes back even when gpg fails.
@@ -343,13 +366,16 @@ func (e Encrypter) runStatus(stdin []byte, args ...string) ([]byte, []string, er
 
 	cmd := exec.CommandContext(ctx, "gpg", args...)
 	cmd.Stdin = bytes.NewReader(stdin)
-	var stdout, stderr bytes.Buffer
+	stdout, stderr := limitedBuffer{left: maxDecrypted}, limitedBuffer{left: maxDecrypted}
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	err := cmd.Run()
+	if stdout.full || stderr.full {
+		return nil, nil, errTooLong
+	}
 
 	var status, messages []string
-	for _, line := range strings.Split(stderr.String(), "\n") {
+	for _, line := range strings.Split(stderr.buf.String(), "\n") {
 		if rest, ok := strings.CutPrefix(line, "[GNUPG:] "); ok {
 			if strings.TrimSpace(rest) != "" {
 				status = append(status, rest)
@@ -361,7 +387,7 @@ func (e Encrypter) runStatus(stdin []byte, args ...string) ([]byte, []string, er
 	if err != nil && len(messages) > 0 {
 		err = fmt.Errorf("%w: %s", err, strings.Join(messages, "\n"))
 	}
-	return stdout.Bytes(), status, err
+	return stdout.buf.Bytes(), status, err
 }
 
 // IsLocked reports whether err, from Decrypt, is gpg-agent failing to unlock

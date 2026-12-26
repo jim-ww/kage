@@ -201,6 +201,15 @@ func TestSignEncryptDecryptVerify(t *testing.T) {
 		t.Fatalf("alice's User IDs = %q, %v", uids, err)
 	}
 
+	// Compressed, a small message can hold any amount.
+	bomb, err := e.SignEncrypt(make([]byte, 4*maxDecrypted), bobFpr, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.DecryptVerify(bomb); !errors.Is(err, errTooLong) {
+		t.Fatalf("a %d byte message of %d bytes: %v, want errTooLong", len(bomb), 4*maxDecrypted, err)
+	}
+
 	// Encrypted, unsigned.
 	unsigned, err := e.run([]byte("hello"), "--batch", "--trust-model", "always", "--encrypt", "-r", bobFpr)
 	if err != nil {
