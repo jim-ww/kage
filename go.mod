@@ -12,7 +12,7 @@ require (
 	github.com/enescakir/emoji v1.0.0
 	github.com/gdamore/tcell/v3 v3.6.0
 	github.com/gen2brain/malgo v0.11.28
-	github.com/jim-ww/omemo-go v0.4.0
+	github.com/jim-ww/omemo-go v0.4.1
 	github.com/mattn/go-runewidth v0.0.31
 	github.com/mattn/go-sixel v0.0.14
 	github.com/pelletier/go-toml/v2 v2.4.3
@@ -48,7 +48,7 @@ require (
 	github.com/godbus/dbus/v5 v5.2.4 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
-	github.com/jim-ww/xochimilco v0.1.0 // indirect
+	github.com/jim-ww/xochimilco v0.1.1 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.2.0 // indirect
