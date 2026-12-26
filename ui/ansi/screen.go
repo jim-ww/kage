@@ -575,18 +575,13 @@ func (t *Tracker) Feed(seq string) {
 	}
 }
 
-// RenderFunc is Render for drawing straight onto a surface: it calls emit
+// RenderMarked is Render for drawing straight onto a surface: it calls emit
 // for each cell, in order, instead of filling a grid. A grapheme folded
 // into the cell before it (a combining mark on its own) re-emits that cell;
 // a wide grapheme cut by the right edge emits blanks in its style. It's
 // Render's result on a surface that writes cells as Render's grid does,
 // for text without carriage returns (overwriting what's drawn); with
-// them, use Render.
-func RenderFunc(str string, w, h int, emit func(x, y int, c Cell, pen int)) {
-	RenderMarked(str, w, h, emit, nil)
-}
-
-// RenderMarked is RenderFunc, also calling mark with where each image
+// them, use Render. It also calls mark, unless nil, with where each image
 // marker (ImageMarker) inside the area lands.
 func RenderMarked(str string, w, h int, emit func(x, y int, c Cell, pen int), mark func(x, y, id int)) {
 	if w <= 0 || h <= 0 {

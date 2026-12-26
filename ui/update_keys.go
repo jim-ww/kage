@@ -229,8 +229,7 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 	case isViewportPagingKey(msg):
 		if m.selectedView == viewChat {
 			oldOffset := m.viewport.YOffset()
-			var viewportCmd Cmd
-			viewportCmd = m.viewport.Update(msg)
+			viewportCmd := m.viewport.Update(msg)
 			cmds = append(cmds, viewportCmd)
 			// Keep the message selection in sync with whatever paging
 			// just scrolled into view, instead of leaving it pointing

@@ -17,7 +17,6 @@ import (
 // XEP-0420 (Stanza Content Encryption): what OMEMO 2 encrypts is an
 // <envelope/> holding the message's content and affixes that tie it to its
 // sender and recipient (XEP-0384 §5.5.1).
-const sceNS = "urn:xmpp:sce:1"
 
 const (
 	// rpadMin is the length content and padding are brought up to before

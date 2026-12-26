@@ -432,8 +432,7 @@ func (m *Model) callMenuItems() (string, []contextMenuItem) {
 	if ctrl == nil {
 		return "", nil
 	}
-	var devices []contextMenuItem
-	devices = []contextMenuItem{{label: "Audio devices", key: callKeyDevices, run: (*Model).requestAudioDevices}}
+	devices := []contextMenuItem{{label: "Audio devices", key: callKeyDevices, run: (*Model).requestAudioDevices}}
 	c := m.call
 	if c == nil || !m.callInProgress() {
 		chat, ok := m.currentChat()
