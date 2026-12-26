@@ -690,3 +690,22 @@ func TestCandidatesWaitForNewCredentials(t *testing.T) {
 		t.Errorf("waiting: %+v", c.pendingLocal)
 	}
 }
+
+func TestRemoteCandidatesCapped(t *testing.T) {
+	_, c := newSetupTimeoutCall(t, callNegotiating)
+	info := xmpp.JingleIQ{Contents: []xmpp.JingleContent{{Name: "0", Transport: &xmpp.ICEUDPTransport{Candidates: make([]xmpp.ICECandidate, 100)}}}}
+	c.addRemoteCandidates(context.Background(), info)
+	c.addRemoteCandidates(context.Background(), info)
+	if len(c.pendingRemote) != maxRemoteCandidates {
+		t.Errorf("%d candidates kept, want %d", len(c.pendingRemote), maxRemoteCandidates)
+	}
+}
+
+// TestBusyCallLoggedOnce: a propose that comes again while another call is
+// on is one missed call.
+func TestBusyCallLoggedOnce(t *testing.T) {
+	sess, _ := newSetupTimeoutCall(t, callConnected)
+	if !sess.firstWhileBusy("a") || sess.firstWhileBusy("a") || !sess.firstWhileBusy("b") {
+		t.Error("the same call missed twice, or another not at all")
+	}
+}

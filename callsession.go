@@ -171,7 +171,10 @@ type callSession struct {
 	// pendingRemote holds candidates that arrived by transport-info before we
 	// had applied the peer's description - AddICECandidate rejects those.
 	pendingRemote []xmpp.ICECandidate
-	remoteSet     bool
+	// remoteCandidates counts those of the peer's current credentials, see
+	// maxRemoteCandidates.
+	remoteCandidates int
+	remoteSet        bool
 
 	mediaStarted bool
 	// connectedAt is when the call first connected, for its duration.
@@ -785,7 +788,7 @@ func (s *accountSession) handleJingleMessage(ctx context.Context, srv *ipc.Serve
 	case xmpp.JMIRinging:
 		c.mu.Lock()
 		// See ringingFrom.
-		if !slices.Contains(c.ringingFrom, ev.From) {
+		if len(c.ringingFrom) < maxRingingDevices && !slices.Contains(c.ringingFrom, ev.From) {
 			c.ringingFrom = append(c.ringingFrom, ev.From)
 		}
 		c.mu.Unlock()
@@ -997,6 +1000,21 @@ func (c *callSession) inherit(old *callSession) {
 	c.mu.Unlock()
 }
 
+// firstWhileBusy is whether the call sid, missed as another is on, is new:
+// its propose may come again, as a carbon or from the archive.
+func (s *accountSession) firstWhileBusy(sid string) bool {
+	s.callMu.Lock()
+	defer s.callMu.Unlock()
+	if slices.Contains(s.missedSIDs, sid) {
+		return false
+	}
+	s.missedSIDs = append(s.missedSIDs, sid)
+	if len(s.missedSIDs) > 32 {
+		s.missedSIDs = s.missedSIDs[1:]
+	}
+	return true
+}
+
 // handlePropose surfaces an incoming call to the TUI. It never auto-answers:
 // it only sends <ringing/> (so the caller sees us alerting), to a caller
 // who sees our presence anyway, and waits for a CallAnswer/CallReject
@@ -1028,6 +1046,9 @@ func (s *accountSession) handlePropose(ctx context.Context, srv *ipc.Server, acc
 		}
 		if s.replaceCall(ctx, srv, accountIdx, client, cur, ev) {
 			return
+		}
+		if !s.firstWhileBusy(ev.SID) {
+			return // told already, as for the current call's
 		}
 		s.logCall(srv, accountIdx, from, true, "missed", 0, s.now())
 		if !s.seesOurPresence(from) {
@@ -1288,6 +1309,9 @@ func (s *accountSession) jingleVerdict(from string, jingle xmpp.JingleIQ) xmpp.J
 			return xmpp.JingleOutOfOrder
 		}
 	case xmpp.JingleActionContentAdd:
+		if len(c.remoteContents)+len(jingle.Contents) > maxCallContents {
+			return xmpp.JingleBadRequest
+		}
 		for _, ct := range jingle.Contents {
 			if c.hasContentLocked(ct.Name) {
 				return xmpp.JingleBadRequest
@@ -1640,6 +1664,18 @@ func (c *callSession) checkFingerprints(localFP, remoteFP string) {
 	}
 }
 
+const (
+	// maxRemoteCandidates is how many of the peer's candidates are taken
+	// for one set of its ICE credentials: each is something to probe.
+	maxRemoteCandidates = 128
+	// maxRingingDevices is how many of the callee's devices are remembered
+	// as ringing.
+	maxRingingDevices = 64
+	// maxCallContents is how many contents a call may have, each media kept
+	// open for the rest of it.
+	maxCallContents = 16
+)
+
 // gatherWait bounds how long a session-initiate or session-accept waits for
 // candidates to carry.
 var gatherWait = 500 * time.Millisecond
@@ -1745,6 +1781,12 @@ func (c *callSession) addRemoteCandidates(ctx context.Context, jingle xmpp.Jingl
 		}
 		for _, cand := range content.Transport.Candidates {
 			c.mu.Lock()
+			if c.remoteCandidates >= maxRemoteCandidates {
+				c.mu.Unlock()
+				slog.Debug("ignoring the peer's further ice candidates", "sid", c.sid)
+				return
+			}
+			c.remoteCandidates++
 			if !c.remoteSet || c.pc == nil {
 				c.pendingRemote = append(c.pendingRemote, cand)
 				c.mu.Unlock()
@@ -1798,7 +1840,7 @@ func (c *callSession) acceptRemoteRestart(ctx context.Context, jingle xmpp.Jingl
 		return fmt.Errorf("applying: %w", err)
 	}
 	c.mu.Lock()
-	c.remoteContents = merged
+	c.remoteContents, c.remoteCandidates = merged, 0
 	c.mu.Unlock()
 	c.holdLocalCandidates()
 	answer, err := pc.CreateAnswer()
@@ -2099,7 +2141,7 @@ func (c *callSession) acceptTransportReplace(ctx context.Context, jingle xmpp.Ji
 		return fmt.Errorf("applying: %w", err)
 	}
 	c.mu.Lock()
-	c.remoteContents = merged
+	c.remoteContents, c.remoteCandidates = merged, 0
 	c.mu.Unlock()
 	c.markRemoteSet()
 
@@ -2144,7 +2186,7 @@ func (c *callSession) applyTransportAccept(jingle xmpp.JingleIQ) {
 		return
 	}
 	c.mu.Lock()
-	c.remoteContents = merged
+	c.remoteContents, c.remoteCandidates = merged, 0
 	c.restarting = false
 	c.mu.Unlock()
 }
@@ -2535,6 +2577,7 @@ func (c *callSession) startVideoShare(useCamera bool) error {
 		c.mu.Lock()
 		c.pendingShare = false
 		c.mu.Unlock()
+		c.settlePendingOffer()
 		c.broadcastUpdate()
 		return fmt.Errorf("sending content-add: %w", err)
 	}
@@ -2550,6 +2593,10 @@ func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ)
 	cond := xmpp.ReasonFailedApplication
 	if slices.ContainsFunc(jingle.Contents, func(ct xmpp.JingleContent) bool { return ct.Description == nil }) {
 		cond, err = xmpp.ReasonUnsupportedApps, fmt.Errorf("not an RTP session")
+	} else if slices.ContainsFunc(jingle.Contents, func(ct xmpp.JingleContent) bool { return ct.Description.Media != "video" }) {
+		// The call has its audio. Before any of it is applied: what's
+		// rejected mustn't stay part of the session.
+		err = fmt.Errorf("not video")
 	} else {
 		err = c.acceptContentAdd(ctx, jingle)
 	}
@@ -2641,8 +2688,7 @@ func (c *callSession) acceptContentAdd(ctx context.Context, jingle xmpp.JingleIQ
 // back to stable, and sharing can be offered again.
 func (c *callSession) applyContentReject() {
 	c.mu.Lock()
-	pending, pc, useCamera, offered := c.pendingShare, c.pc, c.videoUseCamera, c.pendingShareContent
-	remoteContents := c.remoteContents
+	pending, useCamera := c.pendingShare, c.videoUseCamera
 	c.pendingShare = false
 	c.mu.Unlock()
 	if !pending {
@@ -2650,13 +2696,24 @@ func (c *callSession) applyContentReject() {
 		return
 	}
 	slog.Debug("screen share: peer rejected our content-add", "sid", c.sid)
-	if pc != nil {
-		if err := settleRejectedContent(pc, remoteContents, offered, c.incoming); err != nil {
-			slog.Warn("screen share: settling rejected content-add", "sid", c.sid, "err", err)
-		}
-	}
+	c.settlePendingOffer()
 	c.broadcastUpdate()
 	c.broadcastNotice(fmt.Sprintf("they declined your %s", videoSourceLabel(useCamera)))
+}
+
+// settlePendingOffer has pion done with the video content we offered and
+// nobody will accept any more, rejected or withdrawn: with an offer still
+// waiting, it takes none of the peer's.
+func (c *callSession) settlePendingOffer() {
+	c.mu.Lock()
+	pc, offered, remoteContents := c.pc, c.pendingShareContent, slices.Clone(c.remoteContents)
+	c.mu.Unlock()
+	if pc == nil {
+		return
+	}
+	if err := settleRejectedContent(pc, remoteContents, offered, c.incoming); err != nil {
+		slog.Warn("screen share: settling a content-add not accepted", "sid", c.sid, "err", err)
+	}
 }
 
 // settleRejectedContent answers our pending offer with the peer's
@@ -2898,6 +2955,7 @@ func (c *callSession) withdrawVideoShare(ctx context.Context) {
 	c.stopScreenShare()
 	if pending {
 		c.removeVideoContent(ctx)
+		c.settlePendingOffer()
 		return
 	}
 	c.sendVideoMute(ctx, true)
@@ -3005,6 +3063,7 @@ func (c *callSession) applyContentRemove(ctx context.Context, jingle xmpp.Jingle
 		}
 		c.mu.Lock()
 		ours := c.pc != nil && (c.sharing || c.pendingShare) && c.pc.VideoMid() == req.Name
+		unanswered := ours && c.pendingShare
 		if ours {
 			c.pendingShare = false
 		}
@@ -3023,6 +3082,9 @@ func (c *callSession) applyContentRemove(ctx context.Context, jingle xmpp.Jingle
 			// No sending on a removed content.
 			slog.Debug("screen share: peer removed our video content", "sid", c.sid, "content", req.Name)
 			c.stopScreenShare()
+			if unanswered {
+				c.settlePendingOffer()
+			}
 		}
 		if !found {
 			continue

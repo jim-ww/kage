@@ -407,6 +407,11 @@ func (p *PeerConnection) ConnectionState() webrtc.PeerConnectionState {
 	return p.pc.ConnectionState()
 }
 
+// SignalingState is where offers and answers are at.
+func (p *PeerConnection) SignalingState() webrtc.SignalingState {
+	return p.pc.SignalingState()
+}
+
 // OnICECandidate registers f to be called with each locally-gathered ICE
 // candidate as it becomes available (trickle ICE) - f gets a nil candidate
 // once gathering completes, per pion/webrtc's convention.

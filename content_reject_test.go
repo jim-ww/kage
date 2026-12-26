@@ -8,8 +8,9 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
-// TestSettleRejectedContent covers a video content-add the peer rejects:
-// our pending offer gets settled, so sharing can be offered again.
+// TestSettleRejectedContent covers a video content-add the peer rejects, or
+// we withdraw: our pending offer gets settled, so sharing can be offered
+// again and the peer's offers taken.
 func TestSettleRejectedContent(t *testing.T) {
 	caller, err := call.NewPeerConnection(nil, nil)
 	if err != nil {
@@ -74,8 +75,10 @@ func TestSettleRejectedContent(t *testing.T) {
 		t.Fatalf("no content for our video mid %q in %+v", caller.VideoMid(), addContents)
 	}
 
-	if err := settleRejectedContent(caller, answerContents, video, false); err != nil {
-		t.Fatalf("settleRejectedContent: %v", err)
+	c := &callSession{pc: caller, remoteContents: answerContents, pendingShareContent: video}
+	c.settlePendingOffer()
+	if state := caller.SignalingState(); state != webrtc.SignalingStateStable {
+		t.Errorf("an offer nobody accepts still waits: %s", state)
 	}
 	if _, err := caller.CreateOffer(); err != nil {
 		t.Errorf("offering again after the reject: %v", err)

@@ -48,6 +48,8 @@ type Playout struct {
 	overFor int     // frames in a row over softExcess that weren't shortened
 	credit  float64 // samples of speech accelerate may still cut
 	silent  bool    // the last frame played was silence
+
+	warnedAt time.Time // see warn
 }
 
 // NewPlayout returns a Playout with nothing received yet.
@@ -132,6 +134,15 @@ func fade(pcm []int16, in bool) {
 	}
 }
 
+// warn logs err at most every ten seconds: the peer can send 50 bad packets
+// a second.
+func (p *Playout) warn(msg string, err error) {
+	if now := time.Now(); now.Sub(p.warnedAt) > 10*time.Second {
+		p.warnedAt = now
+		slog.Warn(msg, "err", err)
+	}
+}
+
 func (p *Playout) decode(payload []byte, kind popKind) []int16 {
 	switch kind {
 	case popPacket:
@@ -141,12 +152,12 @@ func (p *Playout) decode(payload []byte, kind popKind) []int16 {
 			// be the reused decode buffer.
 			return append([]int16(nil), p.pcm[:n*Channels]...)
 		}
-		slog.Warn("decoding call audio", "err", err)
+		p.warn("decoding call audio", err)
 		fallthrough
 	case popLost:
 		frame := make([]int16, FrameSamples*Channels)
 		if err := p.dec.Conceal(frame); err != nil {
-			slog.Warn("concealing call audio", "err", err)
+			p.warn("concealing call audio", err)
 			clear(frame)
 		}
 		return frame

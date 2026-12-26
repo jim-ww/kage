@@ -133,7 +133,10 @@ type accountSession struct {
 
 	// callMu guards call, the account's one call in progress (callsession.go).
 	callMu sync.Mutex
-	call   *callSession
+	// missedSIDs are the last calls missed as another was on, see
+	// firstWhileBusy. Guarded by callMu.
+	missedSIDs []string
+	call       *callSession
 
 	// transfers are the files being sent or offered over Jingle, by
 	// session ID (filetransfer.go).
