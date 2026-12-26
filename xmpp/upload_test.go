@@ -3,10 +3,15 @@ package xmpp
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"mellium.im/xmpp/disco"
 	"mellium.im/xmpp/upload"
@@ -125,4 +130,43 @@ func TestUploadMaxSize(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestUploadStall: an upload slower than the timeout goes through as long as
+// it moves, and one whose service stops answering is given up.
+func TestUploadStall(t *testing.T) {
+	defer func(d time.Duration) { uploadStallTimeout = d }(uploadStallTimeout)
+	uploadStallTimeout = 200 * time.Millisecond
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		if r.URL.Path == "/stuck" {
+			<-release
+		}
+	}))
+	defer srv.Close()
+	defer close(release)
+	put := func(path string) error {
+		u, _ := url.Parse(srv.URL + path)
+		return putFile(t.Context(), upload.Slot{PutURL: u}, &slowReader{left: 8}, 8, "", nil)
+	}
+	if err := put("/slow"); err != nil {
+		t.Errorf("a slow upload: %v", err)
+	}
+	if err := put("/stuck"); !errors.Is(err, errUploadStalled) {
+		t.Errorf("a stuck upload: %v, want it given up", err)
+	}
+}
+
+// slowReader gives a byte every 50ms.
+type slowReader struct{ left int }
+
+func (r *slowReader) Read(b []byte) (int, error) {
+	if r.left == 0 {
+		return 0, io.EOF
+	}
+	r.left--
+	time.Sleep(50 * time.Millisecond)
+	b[0] = 'x'
+	return 1, nil
 }

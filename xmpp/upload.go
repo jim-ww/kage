@@ -61,6 +61,12 @@ func (c *Client) UploadFile(ctx context.Context, path string, onProgress func(se
 	return c.Upload(ctx, filepath.Base(path), f, info.Size(), onProgress)
 }
 
+// uploadStallTimeout is how long an upload may go without a byte taken, or
+// its last one answered: a long one that moves isn't cut off.
+var uploadStallTimeout = 2 * time.Minute
+
+var errUploadStalled = errors.New("the upload service stopped responding")
+
 // Upload uploads size bytes of body as a file called name, like UploadFile.
 // onProgress, if non-nil, is called with cumulative bytes sent as the PUT
 // streams (not for the earlier disco/slot negotiation, which is
@@ -93,21 +99,8 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 	if err := checkSlot(slot); err != nil {
 		return "", err
 	}
-	if onProgress != nil {
-		body = &progressReader{Reader: body, total: size, onProgress: onProgress}
-	}
-	req, err := putRequest(ctx, slot, body, size, contentType)
-	if err != nil {
+	if err := putFile(ctx, slot, body, size, contentType, onProgress); err != nil {
 		return "", err
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("uploading file: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
-		return "", fmt.Errorf("upload failed: HTTP %d", resp.StatusCode)
 	}
 	c.mu.Lock()
 	if h := slot.GetURL.Hostname(); !slices.Contains(c.uploadGetHosts, h) {
@@ -115,6 +108,38 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 	}
 	c.mu.Unlock()
 	return slot.GetURL.String(), nil
+}
+
+// putFile PUTs body to slot, giving up once nothing's moved for
+// uploadStallTimeout.
+func putFile(ctx context.Context, slot upload.Slot, body io.Reader, size int64, contentType string, onProgress func(sent, total int64)) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	stalled := time.AfterFunc(uploadStallTimeout, func() { cancel(errUploadStalled) })
+	defer stalled.Stop()
+	body = &progressReader{Reader: body, total: size, onProgress: func(sent, total int64) {
+		stalled.Reset(uploadStallTimeout)
+		if onProgress != nil {
+			onProgress(sent, total)
+		}
+	}}
+	req, err := putRequest(ctx, slot, body, size, contentType)
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		if context.Cause(ctx) == errUploadStalled {
+			err = errUploadStalled
+		}
+		return fmt.Errorf("uploading file: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
+		return fmt.Errorf("upload failed: HTTP %d", resp.StatusCode)
+	}
+	return nil
 }
 
 // UploadHosts is the hosts the account's own server serves uploads from,

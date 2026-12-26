@@ -1509,17 +1509,19 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 // uploadFile uploads path (XEP-0363), encrypted (XEP-0454) when a message to
 // "to" would be, returning the URL to send.
 func (a *adapter) uploadFile(ctx context.Context, s *accountSession, client *xmpp.Client, to, path string, onProgress func(sent, total int64)) (string, error) {
+	prepCtx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
 	encryptFile := false
-	mode := resolveEncryptionMode(ctx, s, to)
+	mode := resolveEncryptionMode(prepCtx, s, to)
 	if s.isRoom(to) {
-		if err := s.checkRoomEncryption(ctx, to, mode); err != nil {
+		if err := s.checkRoomEncryption(prepCtx, to, mode); err != nil {
 			return "", err
 		}
 	}
 	switch mode {
 	case "omemo-v1", "omemo-v2":
 		// Sending the URL would be refused: don't upload the file in the clear.
-		if protocol, mgr := resolveOmemoManagerForMode(ctx, s, mode, to); mgr == nil {
+		if protocol, mgr := resolveOmemoManagerForMode(prepCtx, s, mode, to); mgr == nil {
 			return "", fmt.Errorf("omemo(%s) isn't ready for this account; file not sent", protocol)
 		}
 		encryptFile = true
@@ -1528,7 +1530,7 @@ func (a *adapter) uploadFile(ctx context.Context, s *accountSession, client *xmp
 		if !a.useGPG {
 			return "", fmt.Errorf("gpg encryption is disabled (use_gpg is off); file not sent")
 		}
-		if _, err := a.openPGPRecipientsFor(ctx, -1, s, to); err != nil {
+		if _, err := a.openPGPRecipientsFor(prepCtx, -1, s, to); err != nil {
 			return "", err
 		}
 		encryptFile = true
@@ -1629,12 +1631,9 @@ func (a *adapter) SendFile(accountIdx int, to, path string, opts ui.SendOptions)
 	}
 	uploadCtx, doneUpload := a.beginUpload(path)
 	defer doneUpload()
-	ctx, cancel := context.WithTimeout(uploadCtx, 2*time.Minute)
-	defer cancel()
-
 	label := "uploading " + filepath.Base(path)
 	broadcast(a.srv, ui.FileTransferProgressMsg{ID: path, Label: label})
-	url, err := a.uploadFile(ctx, s, client, to, path, a.progressCallback(path, label))
+	url, err := a.uploadFile(uploadCtx, s, client, to, path, a.progressCallback(path, label))
 	broadcast(a.srv, ui.FileTransferDoneMsg{ID: path})
 	if err != nil {
 		if errors.Is(uploadCtx.Err(), context.Canceled) {
@@ -1644,6 +1643,8 @@ func (a *adapter) SendFile(accountIdx int, to, path string, opts ui.SendOptions)
 	}
 
 	opts.OOBURLs = []string{url}
+	ctx, cancel := requestContext()
+	defer cancel()
 	id, err := a.send(ctx, accountIdx, to, url, opts)
 	if err != nil {
 		return result, err
@@ -1661,12 +1662,9 @@ func (a *adapter) UploadFile(accountIdx int, to, path, text string, opts ui.Send
 	if err != nil {
 		return result, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-
 	client, err := s.liveClient()
 	if err != nil {
-		if qErr := s.enqueueOutboxFile(ctx, to, text, path, opts); qErr != nil {
+		if qErr := s.enqueueOutboxFile(context.Background(), to, text, path, opts); qErr != nil {
 			return result, fmt.Errorf("account offline and queuing failed: %w", qErr)
 		}
 		slog.Debug("account offline; attachment queued", "jid", s.account.JID, "to", to, "path", path)
@@ -1676,9 +1674,6 @@ func (a *adapter) UploadFile(accountIdx int, to, path, text string, opts ui.Send
 
 	uploadCtx, doneUpload := a.beginUpload(path)
 	defer doneUpload()
-	uploadCtx, cancelUpload := context.WithTimeout(uploadCtx, 2*time.Minute)
-	defer cancelUpload()
-
 	label := "uploading " + filepath.Base(path)
 	broadcast(a.srv, ui.FileTransferProgressMsg{ID: path, Label: label})
 	url, err := a.uploadFile(uploadCtx, s, client, to, path, a.progressCallback(path, label))
@@ -1689,6 +1684,8 @@ func (a *adapter) UploadFile(accountIdx int, to, path, text string, opts ui.Send
 		}
 		// It can still go to them directly (filetransfer.go).
 		if errors.Is(err, xmpp.ErrUploadUnavailable) && !s.isRoom(to) && !s.isRoomPrivate(to) {
+			ctx, cancel := requestContext()
+			defer cancel()
 			device, _, _ := s.fileTransferDevice(ctx, client, to)
 			result.DirectPossible = device != ""
 		}
