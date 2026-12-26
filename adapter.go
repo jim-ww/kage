@@ -1236,6 +1236,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		if _, err := replaceReactions(ctx, s, to, opts.ReactionTargetID, meReactorJID, opts.Reactions, time.Now()); err != nil {
 			slog.Warn("persisting our own reactions", "err", err)
 		}
+		s.noteSentChange(client, id, sentChange{to: to, opts: opts})
 		s.noteSentReaction(id, sentReaction{chat: to, target: opts.ReactionTargetID, prev: prev, sent: opts.Reactions})
 		// Every other attached TUI only learns of our own reaction from this
 		// (see the plain-send broadcast below for why).
@@ -1264,6 +1265,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		if err != nil {
 			return "", err
 		}
+		s.noteSentChange(client, id, sentChange{to: to, opts: opts})
 		if _, err := s.db.MarkMessageRetracted(ctx, storage.MarkMessageRetractedParams{
 			AccountJid: s.account.JID,
 			IDAttr:     nullString(opts.RetractID),
@@ -1428,6 +1430,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 	}
 
 	if opts.ReplaceID != "" {
+		s.noteSentChange(client, id, sentChange{to: to, body: body, opts: opts})
 		// Applied already, when the room, a carbon or the archive brings it
 		// back, and not decryptable by us, who sent it.
 		if err := s.db.InsertAppliedCorrection(ctx, storage.InsertAppliedCorrectionParams{

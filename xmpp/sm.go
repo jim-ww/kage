@@ -493,6 +493,10 @@ func (sm *streamMgmt) holds(id string) bool {
 	return slices.ContainsFunc(messagesIn(unacked), func(m SentMessage) bool { return m.ID == id })
 }
 
+// AwaitsAck reports whether message id, sent on this stream, still waits for
+// the server's acknowledgement.
+func (c *Client) AwaitsAck(id string) bool { return c.sm.holds(id) }
+
 // Resend sends m again as it was first sent.
 func (c *Client) Resend(m SentMessage) error {
 	w := c.session.TokenWriter()

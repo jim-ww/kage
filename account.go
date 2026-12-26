@@ -118,6 +118,11 @@ type accountSession struct {
 	sentReactionsMu sync.Mutex
 	sentReactions   map[string]sentReaction
 
+	// sentChanges are our edits, reactions and retractions by stanza id,
+	// until the server acknowledges them.
+	sentChangesMu sync.Mutex
+	sentChanges   map[string]sentChange
+
 	// rosterMu serializes roster's copy-modify-store cycles (see
 	// mutateRoster): presence, device names and avatars update it from
 	// separate goroutines, and overlapping cycles would drop updates.
@@ -285,7 +290,7 @@ const settleTimeout = 2 * time.Second
 // settle has what was sent on s's stream confirmed before it's closed on
 // purpose, marking failed whatever the server doesn't confirm in time:
 // otherwise it would show as neither reaching the server nor failed,
-// never to be retried.
+// never to be retried. A change to a message is queued for the next time.
 func (s *accountSession) settle(srv *ipc.Server) {
 	client := s.openClient()
 	if client == nil {
@@ -304,8 +309,14 @@ func (s *accountSession) settle(srv *ipc.Server) {
 	slog.Warn("closing with messages the server hasn't confirmed; marking them failed", "jid", s.account.JID, "count", len(left))
 	persistCtx, persistCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer persistCancel()
+	var failed []string
 	for _, m := range left {
+		if c, ok := s.sentChange(m.ID); ok {
+			s.requeueChange(persistCtx, m.ID, c, failed)
+			continue
+		}
 		s.markSendFailed(persistCtx, srv, s.accountIdx, s.sentTo(m), m.ID)
+		failed = append(failed, m.ID)
 	}
 }
 
@@ -314,6 +325,7 @@ func (s *accountSession) settle(srv *ipc.Server) {
 // stored, and are passed over.
 func (s *accountSession) markHandled(ctx context.Context, srv *ipc.Server, accountIdx int, msgs []xmpp.SentMessage) {
 	for _, m := range msgs {
+		s.dropSentChange(m.ID)
 		s.markServerAcked(ctx, srv, accountIdx, s.sentTo(m), m.ID)
 	}
 }
@@ -368,15 +380,24 @@ type unackedResender interface {
 
 // resendUnacked sends again, on a stream that didn't resume the broken one,
 // the messages of ours that stream's server never acknowledged (XEP-0198
-// §4). Those to a room, which isn't rejoined yet, are marked failed.
+// §4). Those to a room, which isn't rejoined yet, are marked failed, and
+// changes to a room's messages queued until it is.
 func (s *accountSession) resendUnacked(ctx context.Context, a *adapter, client unackedResender) {
+	var failed []string
 	for _, m := range client.Unacked() {
-		if m.Type == "groupchat" {
-			s.markSendFailed(ctx, a.srv, s.accountIdx, bareJID(m.To), m.ID)
+		inRoom := m.Type == "groupchat" || s.isRoomPrivate(m.To)
+		if c, ok := s.sentChange(m.ID); ok {
+			if inRoom {
+				s.requeueChange(ctx, m.ID, c, failed)
+			} else if err := client.Resend(m); err != nil {
+				slog.Warn("resending an unacknowledged change", "jid", s.account.JID, "to", c.to, "err", err)
+				s.requeueChange(ctx, m.ID, c, failed)
+			}
 			continue
 		}
-		if s.isRoomPrivate(m.To) {
-			s.markSendFailed(ctx, a.srv, s.accountIdx, m.To, m.ID)
+		if inRoom {
+			s.markSendFailed(ctx, a.srv, s.accountIdx, s.sentTo(m), m.ID)
+			failed = append(failed, m.ID)
 			continue
 		}
 		to := bareJID(m.To)
@@ -393,6 +414,7 @@ func (s *accountSession) resendUnacked(ctx context.Context, a *adapter, client u
 		if err := client.Resend(m); err != nil {
 			slog.Warn("resending an unacknowledged message", "jid", s.account.JID, "to", to, "err", err)
 			s.markSendFailed(ctx, a.srv, s.accountIdx, to, m.ID)
+			failed = append(failed, m.ID)
 			continue
 		}
 		slog.Debug("resent an unacknowledged message", "jid", s.account.JID, "to", to, "id", m.ID)

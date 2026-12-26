@@ -228,7 +228,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0198.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.6.3</xmpp:version>
-        <xmpp:note>A message shows as reaching the server when the server acknowledges handling it. A slow acknowledgement is waited for, not taken as a dead connection. Quitting asks the server to acknowledge what was sent and waits up to 2 seconds; messages still unacknowledged are shown as failed, to retry. When a stream can't be resumed, messages the server hadn't acknowledged are resent on the new one; those to a room, not rejoined yet, are shown as failed.</xmpp:note>
+        <xmpp:note>A message shows as reaching the server when the server acknowledges handling it. A slow acknowledgement is waited for, not taken as a dead connection. Quitting asks the server to acknowledge what was sent and waits up to 2 seconds; messages still unacknowledged are shown as failed, to retry. When a stream can't be resumed, messages the server hadn't acknowledged are resent on the new one; those to a room, not rejoined yet, are shown as failed. Edits, reactions and retractions still unacknowledged are sent again too, in a room once it's rejoined, and after quitting at the next start.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

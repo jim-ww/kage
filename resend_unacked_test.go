@@ -8,6 +8,7 @@ import (
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/storage"
+	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 )
 
@@ -96,6 +97,54 @@ func TestResendUnacked(t *testing.T) {
 	}
 	if failed("bob@localhost", "acked") {
 		t.Error("an acknowledged message was marked failed")
+	}
+}
+
+// TestResendUnackedChanges: an edit, reaction or retraction the server never
+// acknowledged is sent again as it was to a contact, and queued for a room,
+// unless a later one is queued already or the message it changes was lost
+// too; one acknowledged is forgotten.
+func TestResendUnackedChanges(t *testing.T) {
+	ctx := context.Background()
+	_, q, err := storage.Open(filepath.Join(t.TempDir(), "changes.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const bob, room = "bob@localhost", "room@muc.localhost"
+	s := &accountSession{account: config.Account{JID: "alice@localhost"}, db: q}
+	a := &adapter{sessions: []*accountSession{s}}
+	s.keepSentChange("edit", sentChange{to: bob, body: "new", opts: ui.SendOptions{ReplaceID: "m1"}})
+	s.keepSentChange("roomedit", sentChange{to: room, body: "new", opts: ui.SendOptions{ReplaceID: "m2"}})
+	s.keepSentChange("old", sentChange{to: room, opts: ui.SendOptions{ReactionTargetID: "m2", Reactions: []string{"👍"}}})
+	s.keepSentChange("oflost", sentChange{to: room, body: "new", opts: ui.SendOptions{ReplaceID: "inroom"}})
+	s.keepSentChange("handled", sentChange{to: bob, opts: ui.SendOptions{RetractID: "m1"}})
+	s.markHandled(ctx, nil, 0, []xmpp.SentMessage{{To: bob, ID: "handled", Type: "chat"}})
+	if err := s.enqueueOutbox(ctx, room, "", ui.SendOptions{ReactionTargetID: "m2", Reactions: []string{"🔥"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	client := &fakeResender{unacked: []xmpp.SentMessage{
+		{To: bob, ID: "edit", Type: "chat"},
+		{To: room, ID: "roomedit", Type: "groupchat"},
+		{To: room, ID: "old", Type: "groupchat"},
+		{To: room, ID: "inroom", Type: "groupchat"},
+		{To: room, ID: "oflost", Type: "groupchat"},
+		{To: bob, ID: "handled", Type: "chat"},
+	}}
+	s.resendUnacked(ctx, a, client)
+
+	if !slices.Equal(client.resent, []string{"edit"}) {
+		t.Errorf("resent %q, want [edit]", client.resent)
+	}
+	if _, ok := s.sentChange("edit"); !ok {
+		t.Error("the resent edit was forgotten before it was acknowledged")
+	}
+	queued, err := s.loadOutbox(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(queued) != 2 || !slices.Equal(queued[0].opts.Reactions, []string{"🔥"}) || queued[1].opts.ReplaceID != "m2" || queued[1].body != "new" {
+		t.Errorf("queued %+v, want the later reaction, then the room's edit", queued)
 	}
 }
 
