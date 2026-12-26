@@ -24,6 +24,10 @@ Pick the microphone and speakers from the call menu, under *Audio devices*; kage
 
 A call that reaches a phone line through a gateway sometimes needs digits pressed, for a voice menu or a PIN. *Keypad tones* in the call menu sends them: type `0`-`9`, `*`, `#` (or `A`-`D`) and press [`enter`](https://jim-ww.github.io/kage/keys.html.md#select_send).
 
+## Making sure nobody listens in
+
+Calls are encrypted between the two of you, but your servers pass on the keys, and one could put its own in their place. To rule that out, open the call menu during the call and read each other the *Code*: if yours are the same, nobody is in between. Between two kages the code stays the same from call to call, so comparing it once will do: kage warns if the key of a contact who kept theirs changes later, as it also does when they set up kage anew. Other clients use a new key for every call, and don't show this code.
+
 ## When a call doesn't connect
 
 Calls go directly between the two of you when they can: the two sides try every route they find. To find routes through home routers, kage asks a STUN server how you're seen from outside. Between two strict networks, such as some mobile or office ones, no direct route works, and the call goes through a relay, a TURN server.

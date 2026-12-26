@@ -1375,7 +1375,7 @@ var errCallEnded = errors.New("the call has ended")
 // before any description is applied: OnTrack set later misses the remote
 // audio track.
 func (c *callSession) setupPeer(ctx context.Context) (*call.PeerConnection, error) {
-	pc, err := call.NewPeerConnection(c.iceServers(ctx))
+	pc, err := call.NewPeerConnection(c.iceServers(ctx), c.sess.callCertificate(ctx))
 	if err != nil {
 		return nil, err
 	}

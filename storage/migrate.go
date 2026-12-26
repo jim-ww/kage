@@ -119,6 +119,7 @@ var addedColumns = []struct{ table, column, decl string }{
 	{"omemoSignedPreKey", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
 	{"omemoPreKey", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
 	{"omemoSession", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
+	{"callPeerFingerprints", "calls", "INTEGER NOT NULL DEFAULT 1"},
 }
 
 func addColumns(ctx context.Context, tx *sql.Tx) error {

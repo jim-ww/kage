@@ -168,16 +168,15 @@ CREATE TABLE IF NOT EXISTS openpgpKeys (
 	PRIMARY KEY (accountJID, jid, fingerprint)
 ) WITHOUT ROWID;
 
--- Trust-on-first-use cache of a call peer's DTLS-SRTP certificate
--- fingerprint (XEP-0320, see xmpp.DTLSFingerprint) - remembered per bare JID
--- after a call's fingerprint is first seen, so a later call from the same
--- contact carrying a *different* fingerprint (e.g. their signaling server
--- swapping it in transit) can be flagged instead of silently trusted. See
--- callFingerprintMismatch in callsession.go.
+-- The DTLS-SRTP certificate fingerprint (XEP-0320) a call peer was last seen
+-- with, and in how many calls in a row, so one that stayed the same and then
+-- changes (their server swapping it in transit, say) can be flagged. See
+-- checkAndPinCallFingerprint.
 CREATE TABLE IF NOT EXISTS callPeerFingerprints (
 	accountJID  TEXT NOT NULL,
 	jid         TEXT NOT NULL,
 	fingerprint TEXT NOT NULL,
+	calls       INTEGER NOT NULL DEFAULT 1,
 
 	PRIMARY KEY (accountJID, jid)
 ) WITHOUT ROWID;

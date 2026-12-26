@@ -619,7 +619,7 @@ func (q *Queries) DeleteStorageKeySlot(ctx context.Context, slot string) error {
 }
 
 const getCallPeerFingerprint = `-- name: GetCallPeerFingerprint :one
-SELECT fingerprint
+SELECT fingerprint, calls
 FROM callPeerFingerprints
 WHERE accountJID = ?1
 	AND jid = ?2
@@ -630,11 +630,16 @@ type GetCallPeerFingerprintParams struct {
 	Jid        string `db:"jid"`
 }
 
-func (q *Queries) GetCallPeerFingerprint(ctx context.Context, arg GetCallPeerFingerprintParams) (string, error) {
+type GetCallPeerFingerprintRow struct {
+	Fingerprint string `db:"fingerprint"`
+	Calls       int64  `db:"calls"`
+}
+
+func (q *Queries) GetCallPeerFingerprint(ctx context.Context, arg GetCallPeerFingerprintParams) (GetCallPeerFingerprintRow, error) {
 	row := q.db.QueryRowContext(ctx, getCallPeerFingerprint, arg.AccountJid, arg.Jid)
-	var fingerprint string
-	err := row.Scan(&fingerprint)
-	return fingerprint, err
+	var i GetCallPeerFingerprintRow
+	err := row.Scan(&i.Fingerprint, &i.Calls)
+	return i, err
 }
 
 const getCapsByJID = `-- name: GetCapsByJID :one
@@ -4918,7 +4923,8 @@ const upsertCallPeerFingerprint = `-- name: UpsertCallPeerFingerprint :exec
 INSERT INTO callPeerFingerprints (accountJID, jid, fingerprint)
 VALUES (?1, ?2, ?3)
 ON CONFLICT (accountJID, jid) DO UPDATE
-SET fingerprint = excluded.fingerprint
+SET calls = CASE WHEN fingerprint = excluded.fingerprint THEN calls + 1 ELSE 1 END,
+	fingerprint = excluded.fingerprint
 `
 
 type UpsertCallPeerFingerprintParams struct {

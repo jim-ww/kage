@@ -41,9 +41,13 @@ type PeerConnection struct {
 // NewPeerConnection creates a PeerConnection with an Opus track, gathering
 // candidates through iceServers (STUN/TURN); with none, only the host's own
 // addresses are offered. Video is added by AddVideoTrack right before it's
-// sent: an idle video m-line crashes pion's receiver.
-func NewPeerConnection(iceServers []webrtc.ICEServer) (*PeerConnection, error) {
+// sent: an idle video m-line crashes pion's receiver. It identifies itself
+// with cert, or with one of its own if nil.
+func NewPeerConnection(iceServers []webrtc.ICEServer, cert *webrtc.Certificate) (*PeerConnection, error) {
 	config := webrtc.Configuration{ICEServers: iceServers}
+	if cert != nil {
+		config.Certificates = []webrtc.Certificate{*cert}
+	}
 
 	// pion's goroutine peeking a renegotiated track's first packet for its
 	// codec races its interceptor setup and panics. This skips it, firing

@@ -252,10 +252,8 @@ func (m Model) callStatus() string {
 		return ""
 	}
 	if c.fingerprintChanged {
-		// Loud and early, so truncation never hides it - this is the
-		// automatic half of the MITM mitigation (TOFU), worth noticing even
-		// by someone who never checks the SAS.
-		parts = append(parts, "⚠ peer's call key changed since last time!")
+		// Loud and early, so truncation never hides it.
+		parts = append(parts, "⚠ their call key changed: compare codes")
 	}
 	if c.state == "connected" {
 		// Mic and what we're sending are the call bar's buttons, not text.
@@ -277,9 +275,6 @@ func (m Model) callStatus() string {
 			parts = append(parts, "poor connection")
 		}
 	}
-	if c.sas != "" {
-		parts = append(parts, "🔑 "+c.sas)
-	}
 	return strings.Join(parts, " · ")
 }
 
@@ -297,6 +292,7 @@ const (
 	callKeyVideo   = 'o'
 	callKeyQuality = 'q'
 	callKeyDevices = 'd'
+	callKeyCode    = 'e'
 	callKeyHangup  = 'h'
 	callKeyKeypad  = 'k'
 )
@@ -496,6 +492,11 @@ func (m *Model) callMenuItems() (string, []contextMenuItem) {
 	if c.remoteVideo && !c.viewerOpen {
 		items = append(items, contextMenuItem{label: "Show their video", key: callKeyVideo, run: func(m *Model) Cmd {
 			return m.callCmd(CallReopenVideo{})
+		}})
+	}
+	if c.sas != "" {
+		items = append(items, contextMenuItem{label: "Code: " + c.sas, key: callKeyCode, run: func(m *Model) Cmd {
+			return m.showNotification("read the code to each other: if yours are the same, nobody is listening in")
 		}})
 	}
 	items = append(items, devices...)

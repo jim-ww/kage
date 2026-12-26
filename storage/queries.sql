@@ -699,11 +699,12 @@ WHERE accountJID = sqlc.arg(account_jid)
 INSERT INTO callPeerFingerprints (accountJID, jid, fingerprint)
 VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(fingerprint))
 ON CONFLICT (accountJID, jid) DO UPDATE
-SET fingerprint = excluded.fingerprint;
+SET calls = CASE WHEN fingerprint = excluded.fingerprint THEN calls + 1 ELSE 1 END,
+	fingerprint = excluded.fingerprint;
 
 
 -- name: GetCallPeerFingerprint :one
-SELECT fingerprint
+SELECT fingerprint, calls
 FROM callPeerFingerprints
 WHERE accountJID = sqlc.arg(account_jid)
 	AND jid = sqlc.arg(jid);

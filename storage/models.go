@@ -21,6 +21,7 @@ type Callpeerfingerprint struct {
 	Accountjid  string `db:"accountjid"`
 	Jid         string `db:"jid"`
 	Fingerprint string `db:"fingerprint"`
+	Calls       int64  `db:"calls"`
 }
 
 type Chatdraft struct {

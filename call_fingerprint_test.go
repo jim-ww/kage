@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/jim-ww/kage/storage"
@@ -26,14 +27,12 @@ func TestComputeSASDifferentForDifferentFingerprints(t *testing.T) {
 	}
 }
 
-func TestComputeSASNoPanicAcrossFingerprints(t *testing.T) {
-	// computeSAS used to index sasAlphabet with val&0x1f, but the alphabet
-	// has 31 entries, not 32 - any fingerprint pair whose hash landed on the
-	// missing index panicked. Sweep enough fingerprints to hit that value.
-	for i := 0; i < 10000; i++ {
-		a := fmt.Sprintf("AA:BB:CC:%04d", i)
-		b := fmt.Sprintf("DD:EE:FF:%04d", i)
-		_ = computeSAS(a, b)
+func TestComputeSASFormat(t *testing.T) {
+	format := regexp.MustCompile("^([" + sasAlphabet + "]{4} ){3}[" + sasAlphabet + "]{4}$")
+	for i := range 20 {
+		if sas := computeSAS(fmt.Sprintf("AA:%04d", i), "BB"); !format.MatchString(sas) {
+			t.Errorf("code %q isn't 4 groups of 4", sas)
+		}
 	}
 }
 
@@ -43,33 +42,22 @@ func TestNormalizeFingerprint(t *testing.T) {
 	}
 }
 
-func TestCheckAndPinCallFingerprintTOFU(t *testing.T) {
+// TestCheckAndPinCallFingerprint checks a change is reported only for a peer
+// whose fingerprint had stayed the same, and once.
+func TestCheckAndPinCallFingerprint(t *testing.T) {
 	_, db, err := storage.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatalf("storage.Open: %v", err)
 	}
-	ctx := context.Background()
-	const account, peer = "me@example.com", "alice@example.com"
-
-	if changed := checkAndPinCallFingerprint(ctx, db, account, peer, "AA:BB:CC"); changed {
-		t.Fatal("first call with a contact must not report a mismatch")
-	}
-	if changed := checkAndPinCallFingerprint(ctx, db, account, peer, "AA:BB:CC"); changed {
-		t.Fatal("same fingerprint on a later call must not report a mismatch")
-	}
-	if changed := checkAndPinCallFingerprint(ctx, db, account, peer, "DD:EE:FF"); !changed {
-		t.Fatal("a fingerprint that differs from the pinned one must be reported as changed")
-	}
-	// The pin is updated to the new value, so it doesn't nag forever.
-	if changed := checkAndPinCallFingerprint(ctx, db, account, peer, "DD:EE:FF"); changed {
-		t.Fatal("the new fingerprint must be pinned, not just flagged once")
-	}
-
-	got, err := db.GetCallPeerFingerprint(ctx, storage.GetCallPeerFingerprintParams{AccountJid: account, Jid: peer})
-	if err != nil {
-		t.Fatalf("GetCallPeerFingerprint: %v", err)
-	}
-	if got != "DDEEFF" {
-		t.Fatalf("pinned fingerprint = %q, want %q", got, "DDEEFF")
+	for i, call := range []struct {
+		fp   string
+		want bool
+	}{
+		{"AA:01", false}, {"AA:02", false}, {"AA:03", false}, // a new one per call
+		{"BB:BB", false}, {"bb:bb", false}, {"CC:CC", true}, {"CC:CC", false}, {"CC:CC", false}, {"DD:DD", true},
+	} {
+		if got := checkAndPinCallFingerprint(context.Background(), db, "me@example.com", "alice@example.com", call.fp); got != call.want {
+			t.Errorf("call %d, with %s: changed = %v, want %v", i, call.fp, got, call.want)
+		}
 	}
 }

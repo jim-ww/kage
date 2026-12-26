@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"errors"
 	"log/slog"
+	"math/big"
 	"strings"
 
 	"github.com/pion/sdp/v3"
@@ -62,56 +64,57 @@ func firstFingerprint(contents []xmpp.JingleContent) string {
 // has to be read aloud or eyeballed once per call, not typed.
 const sasAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 
-// computeSAS derives a short authentication string (ZRTP-style) from both
-// sides' DTLS-SRTP fingerprints, for the two call participants to read aloud
-// and compare over a trusted channel (in person, a phone call, ...) - if a
-// server in the middle swapped either fingerprint (see the MITM this
-// mitigates), the two ends would compute different SAS values and the
-// mismatch is immediately obvious without needing to compare full
-// certificate hashes character by character.
+// sasLength and sasRounds make finding two keys that give both ends the same
+// code, which someone in the middle could do before the call, too much work:
+// the code has some 79 bits, and each try costs sasRounds hashes.
+const (
+	sasLength = 16
+	sasRounds = 1 << 16
+)
+
+// computeSAS derives a short authentication string from both sides' DTLS-SRTP
+// fingerprints, for the two call participants to read aloud and compare: if a
+// server in the middle swapped either fingerprint, the two ends compute
+// different ones.
 //
 // Sorting the two fingerprints before hashing makes the result independent
-// of which side is "local" vs "remote", so both participants land on the
-// same 4-character string from the same two certificates.
+// of which side is "local" vs "remote".
 func computeSAS(fpA, fpB string) string {
 	a, b := normalizeFingerprint(fpA), normalizeFingerprint(fpB)
 	if a > b {
 		a, b = b, a
 	}
 	sum := sha256.Sum256([]byte(a + "|" + b))
-	// Top 20 bits of the hash, 4 groups of 5 bits, each mapped through
-	// sasAlphabet - the same shape as a ZRTP SAS.
-	val := uint32(sum[0])<<16 | uint32(sum[1])<<8 | uint32(sum[2])
-	val >>= 4
-	n := uint32(len(sasAlphabet))
-	var out [4]byte
-	for i := 3; i >= 0; i-- {
-		out[i] = sasAlphabet[val%n]
-		val /= n
+	for range sasRounds {
+		sum = sha256.Sum256(sum[:])
 	}
-	return string(out[0:2]) + "-" + string(out[2:4])
+	val, n, digit := new(big.Int).SetBytes(sum[:]), big.NewInt(int64(len(sasAlphabet))), new(big.Int)
+	var out strings.Builder
+	for i := range sasLength {
+		if i > 0 && i%4 == 0 {
+			out.WriteByte(' ')
+		}
+		val.DivMod(val, n, digit)
+		out.WriteByte(sasAlphabet[digit.Int64()])
+	}
+	return out.String()
 }
 
-// checkAndPinCallFingerprint implements trust-on-first-use for a call peer's
-// DTLS-SRTP certificate: the first call with a contact pins their
-// fingerprint (see storage.callPeerFingerprints); every later call compares
-// against the pin and reports a mismatch instead of silently accepting
-// whatever arrived - the local half of the MITM mitigation described in
-// call_fingerprint.go's doc (the SAS above is the manual, every-call half).
-// A changed fingerprint isn't refused outright (a contact legitimately
-// reinstalling their client produces a new certificate too, and this isn't
-// meant to be a hard blocklist) - just flagged, and the pin is updated to
-// match so it doesn't keep nagging on every subsequent call.
+// checkAndPinCallFingerprint remembers the DTLS-SRTP certificate a call peer
+// was last seen with, and reports whether this one's is another though theirs
+// had stayed the same before (two calls or more). Most clients make a new one
+// for every call, which says nothing. A changed one isn't refused, as a
+// reinstalled client has a new one too, and is then what's remembered.
 func checkAndPinCallFingerprint(ctx context.Context, db *storage.Queries, accountJID, peerJID, remoteFP string) (changed bool) {
 	norm := normalizeFingerprint(remoteFP)
 	if norm == "" || db == nil {
 		return false
 	}
-	cached, err := db.GetCallPeerFingerprint(ctx, storage.GetCallPeerFingerprintParams{AccountJid: accountJID, Jid: peerJID})
+	pinned, err := db.GetCallPeerFingerprint(ctx, storage.GetCallPeerFingerprintParams{AccountJid: accountJID, Jid: peerJID})
 	switch {
 	case err == nil:
-		changed = cached != norm
-	case err == sql.ErrNoRows:
+		changed = pinned.Fingerprint != norm && pinned.Calls > 1
+	case errors.Is(err, sql.ErrNoRows):
 		// First call with this contact - nothing to compare against yet.
 	default:
 		slog.Warn("reading cached call peer fingerprint", "peer", peerJID, "err", err)

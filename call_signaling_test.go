@@ -514,7 +514,7 @@ func TestWithGathered(t *testing.T) {
 	old := gatherWait
 	gatherWait = 10 * time.Millisecond
 	t.Cleanup(func() { gatherWait = old })
-	pc, err := call.NewPeerConnection(nil)
+	pc, err := call.NewPeerConnection(nil, nil)
 	if err != nil {
 		t.Skip("no peer connection here:", err)
 	}
@@ -582,7 +582,7 @@ func TestReplacingCallStaysMuted(t *testing.T) {
 func TestEndedCallTakesNothing(t *testing.T) {
 	_, c := newSetupTimeoutCall(t, callNegotiating)
 	c.end(context.Background(), "ended", "hung up")
-	pc, err := call.NewPeerConnection(nil)
+	pc, err := call.NewPeerConnection(nil, nil)
 	if err != nil {
 		t.Skip("no peer connection here:", err)
 	}
@@ -607,7 +607,7 @@ func (f *fakeVideoSource) Stop()                                       { close(f
 // TestCaptureDoesntOutliveShare: a capture that has started by the time the
 // call ended, or the share was stopped, is stopped.
 func TestCaptureDoesntOutliveShare(t *testing.T) {
-	pc, err := call.NewPeerConnection(nil)
+	pc, err := call.NewPeerConnection(nil, nil)
 	if err != nil {
 		t.Skip("no peer connection here:", err)
 	}
@@ -647,7 +647,7 @@ func TestCaptureDoesntOutliveShare(t *testing.T) {
 // TestAnswerWithUnofferedVideo: an audio call answered with video is
 // refused, and starts no capture.
 func TestAnswerWithUnofferedVideo(t *testing.T) {
-	pc, err := call.NewPeerConnection(nil)
+	pc, err := call.NewPeerConnection(nil, nil)
 	if err != nil {
 		t.Skip("no peer connection here:", err)
 	}

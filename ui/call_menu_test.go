@@ -234,8 +234,8 @@ func TestCallMenuFollowsCallState(t *testing.T) {
 func TestCallBarIsOneRow(t *testing.T) {
 	states := []CallStateMsg{
 		{Peer: "bob@example.test", SID: "s1", State: "ringing-remote"},
-		{Peer: "bob@example.test", SID: "s1", State: "negotiating", SAS: "1234 5678", FingerprintChanged: true},
-		{Peer: "bob@example.test", SID: "s1", State: "connected", Muted: true, Video: "screen", RemoteVideo: true, Quality: "poor", SAS: "1234 5678", FingerprintChanged: true},
+		{Peer: "bob@example.test", SID: "s1", State: "negotiating", SAS: "2345 6789 ABCD EFGH", FingerprintChanged: true},
+		{Peer: "bob@example.test", SID: "s1", State: "connected", Muted: true, Video: "screen", RemoteVideo: true, Quality: "poor", SAS: "2345 6789 ABCD EFGH", FingerprintChanged: true},
 		{Peer: "bob@example.test", SID: "s1", State: "failed", Reason: strings.Repeat("very long reason ", 10)},
 	}
 	for _, st := range states {
@@ -376,4 +376,19 @@ func callBarText(m Model, w int) string {
 		}
 	}
 	return sb.String()
+}
+
+// TestCallMenuShowsCode checks the code to compare is in a connected call's
+// menu, once there is one.
+func TestCallMenuShowsCode(t *testing.T) {
+	m := callTestModel(&fakeCallController{})
+	for _, sas := range []string{"", "2345 6789 ABCD EFGH"} {
+		m, _ = m.handleCallStateMsg(CallStateMsg{Peer: "bob@example.test", SID: "s1", State: "connected", SAS: sas})
+		if menuOf(m) == nil {
+			m.openCallMenu()
+		}
+		if got := strings.Contains(strings.Join(callMenuLabels(m), "|"), "Code: "+sas); got != (sas != "") {
+			t.Errorf("code %q in the menu: %v", sas, got)
+		}
+	}
 }

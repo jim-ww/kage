@@ -122,7 +122,7 @@ func TestJingleSDPRoundTrip(t *testing.T) {
 // network (sandboxes without netlink), same as the live-server tests skip
 // without devtest/prosody.
 func TestJingleSDPAgainstPion(t *testing.T) {
-	callee, err := call.NewPeerConnection(nil)
+	callee, err := call.NewPeerConnection(nil, nil)
 	if err != nil {
 		t.Skipf("no usable pion peer connection here: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestJingleSDPAgainstPion(t *testing.T) {
 		t.Fatalf("translating jingle back to sdp: %v", err)
 	}
 
-	answerer, err := call.NewPeerConnection(nil)
+	answerer, err := call.NewPeerConnection(nil, nil)
 	if err != nil {
 		t.Fatalf("creating answerer: %v", err)
 	}
@@ -540,7 +540,7 @@ a=sendonly
 // that a peer offering none of it gets none of it, rather than feedback it
 // never asked for.
 func TestFeedbackNegotiatedWithPion(t *testing.T) {
-	offerer, err := call.NewPeerConnection(nil)
+	offerer, err := call.NewPeerConnection(nil, nil)
 	if err != nil {
 		t.Skipf("no usable pion peer connection here: %v", err)
 	}
@@ -563,7 +563,7 @@ func TestFeedbackNegotiatedWithPion(t *testing.T) {
 		if err != nil {
 			t.Fatalf("translating jingle back to sdp: %v", err)
 		}
-		answerer, err := call.NewPeerConnection(nil)
+		answerer, err := call.NewPeerConnection(nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -13,6 +13,7 @@ import (
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/xmpp"
+	omemolib "github.com/jim-ww/omemo-go"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -24,7 +25,7 @@ import (
 // package's callSession, not call.PeerConnection, is what's under test.
 func skipIfNoCallNetwork(t *testing.T) {
 	t.Helper()
-	pc, err := call.NewPeerConnection(nil)
+	pc, err := call.NewPeerConnection(nil, nil)
 	if err != nil {
 		if strings.Contains(err.Error(), "netlinkrib") {
 			t.Skipf("no usable network stack in this sandbox for a live call test: %v", err)
@@ -67,6 +68,17 @@ func newCallTestSession(t *testing.T, ctx context.Context, jid, pw string) *acco
 	sess := &accountSession{account: config.Account{JID: jid, Password: pw}, db: db}
 	sess.client.Store(client)
 	return sess
+}
+
+// storeCallIdentities gives sessions the OMEMO identity their call
+// certificates are derived from.
+func storeCallIdentities(t *testing.T, sessions ...*accountSession) {
+	t.Helper()
+	for _, s := range sessions {
+		if err := s.omemoStore(omemolib.ProtocolV1).SetIdentityKeyPair(t.Context(), []byte(s.account.JID)); err != nil {
+			t.Fatalf("storing an identity for %s: %v", s.account.JID, err)
+		}
+	}
 }
 
 // waitCallPCState polls s's current call's peer connection until it reaches
@@ -142,6 +154,7 @@ func TestCallVideoFromStartReachesConnected(t *testing.T) {
 
 	alice := newCallTestSession(t, ctx, aliceAcc.jid, aliceAcc.pw)
 	bob := newCallTestSession(t, ctx, bobAcc.jid, bobAcc.pw)
+	storeCallIdentities(t, alice, bob)
 
 	go listen(ctx, nil, 0, alice)
 	go listen(ctx, nil, 0, bob)
@@ -180,6 +193,7 @@ func TestCallAudioOnlyReachesConnected(t *testing.T) {
 
 	alice := newCallTestSession(t, ctx, aliceAcc.jid, aliceAcc.pw)
 	bob := newCallTestSession(t, ctx, bobAcc.jid, bobAcc.pw)
+	storeCallIdentities(t, alice, bob)
 
 	go listen(ctx, nil, 0, alice)
 	go listen(ctx, nil, 0, bob)
@@ -217,6 +231,7 @@ func TestCallTieBreakConnectsOneCall(t *testing.T) {
 
 	alice := newCallTestSession(t, ctx, aliceAcc.jid, aliceAcc.pw)
 	bob := newCallTestSession(t, ctx, bobAcc.jid, bobAcc.pw)
+	storeCallIdentities(t, alice, bob)
 
 	go listen(ctx, nil, 0, alice)
 	go listen(ctx, nil, 0, bob)
@@ -263,6 +278,7 @@ func TestCallPlainJingleConnects(t *testing.T) {
 
 	alice := newCallTestSession(t, ctx, aliceAcc.jid, aliceAcc.pw)
 	bob := newCallTestSession(t, ctx, bobAcc.jid, bobAcc.pw)
+	storeCallIdentities(t, alice, bob)
 	// Bob takes calls without a propose only from who sees his presence.
 	bob.roster.Store(&map[string]rosterEntry{aliceAcc.jid: {Subs: "both"}})
 
