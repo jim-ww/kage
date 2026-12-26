@@ -311,6 +311,15 @@ const DefaultAutoDownloadMaxMB = 20
 // when default_encryption_mode isn't set in config.toml.
 const DefaultEncryptionMode = "omemo-v1"
 
+// ValidEncryptionMode reports whether mode is an outgoing encryption mode.
+func ValidEncryptionMode(mode string) bool {
+	switch mode {
+	case "omemo-v1", "omemo-v2", "gpg", "none":
+		return true
+	}
+	return false
+}
+
 // Defaults is the configuration with no config.toml.
 func Defaults() Config { return defaultConfig() }
 
@@ -514,6 +523,9 @@ func loadConfigFile(path string) (cfg Config, found bool, err error) {
 		if err := s.check(); err != nil {
 			return cfg, false, fmt.Errorf("config %q: ice_servers: %w", path, err)
 		}
+	}
+	if !ValidEncryptionMode(cfg.DefaultEncryptionMode) {
+		return cfg, false, fmt.Errorf("config %q: encryption.default_mode = %q, want \"omemo-v1\", \"omemo-v2\", \"gpg\" or \"none\"", path, cfg.DefaultEncryptionMode)
 	}
 	switch cfg.Trust {
 	case TrustBlind, TrustBTBV, TrustManual:

@@ -990,6 +990,9 @@ func (a *adapter) SetChatEncryption(accountIdx int, peerJID, mode string) error 
 	if err != nil {
 		return err
 	}
+	if mode != "" && !config.ValidEncryptionMode(mode) {
+		return fmt.Errorf("unknown encryption mode %q", mode)
+	}
 	if err := s.db.SetChatEncryptionMode(context.Background(), storage.SetChatEncryptionModeParams{
 		AccountJid: s.account.JID,
 		RosterJid:  peerJID,
@@ -1371,6 +1374,9 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 		wireBody = ""
 		e2eEncrypted = true
 		e2eeMethod = "gpg"
+	case "none":
+	default:
+		return "", fmt.Errorf("unknown encryption mode %q; message not sent", mode)
 	}
 
 	if !e2eEncrypted {
@@ -1512,8 +1518,11 @@ func (a *adapter) uploadFile(ctx context.Context, s *accountSession, client *xmp
 	}
 	switch mode {
 	case "omemo-v1", "omemo-v2":
-		_, mgr := resolveOmemoManagerForMode(ctx, s, mode, to)
-		encryptFile = mgr != nil
+		// Sending the URL would be refused: don't upload the file in the clear.
+		if protocol, mgr := resolveOmemoManagerForMode(ctx, s, mode, to); mgr == nil {
+			return "", fmt.Errorf("omemo(%s) isn't ready for this account; file not sent", protocol)
+		}
+		encryptFile = true
 	case "gpg":
 		// Sending the URL would be refused: don't upload the file in the clear.
 		if !a.useGPG {
@@ -1523,6 +1532,9 @@ func (a *adapter) uploadFile(ctx context.Context, s *accountSession, client *xmp
 			return "", err
 		}
 		encryptFile = true
+	case "none":
+	default:
+		return "", fmt.Errorf("unknown encryption mode %q; file not sent", mode)
 	}
 
 	if !encryptFile {

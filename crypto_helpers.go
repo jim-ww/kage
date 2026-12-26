@@ -322,7 +322,16 @@ func resolveEncryptionMode(ctx context.Context, s *accountSession, peerJID strin
 	if err != nil || mode == "" {
 		return currentDefaultEncryptionMode()
 	}
-	return mode
+	return knownEncryptionMode(mode)
+}
+
+// knownEncryptionMode is mode, or OMEMO for one kage doesn't have (any
+// more), such as "omemo-auto": never none, which nobody chose.
+func knownEncryptionMode(mode string) string {
+	if config.ValidEncryptionMode(mode) {
+		return mode
+	}
+	return config.DefaultEncryptionMode
 }
 
 // resolveOmemoProtocol picks peerJID's OMEMO protocol: omemo_peers, else the
