@@ -241,29 +241,22 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 	if idx < 0 || idx >= len(m.chats.Items()) {
 		return nil
 	}
-	pin, mute, block := "Pin chat", "Mute notifications", "Block contact"
-	if chat, ok := m.listChat(idx); ok && chat.Room {
+	chat, _ := m.listChat(idx)
+	switch {
+	case chat.Room:
 		return m.roomChatMenuItems(chat)
-	}
-	if chat, ok := m.listChat(idx); ok && chat.PrivateRoom != "" {
+	case chat.PrivateRoom != "":
 		return m.privateChatMenuItems(chat)
 	}
-	if chat, ok := m.listChat(idx); ok {
-		switch {
-		case chat.Blocked || chat.BlockedLocally:
-			block = "Unblock contact"
-		case chat.BlockedDomain:
-			block = "Unblock " + chatDomain(chat.Address)
-		}
-		if chat.Pinned {
-			pin = "Unpin chat"
-		}
-		if chat.Muted {
-			mute = "Unmute notifications"
-		}
+	block := "Block contact"
+	switch {
+	case chat.Blocked || chat.BlockedLocally:
+		block = "Unblock contact"
+	case chat.BlockedDomain:
+		block = "Unblock " + chatDomain(chat.Address)
 	}
 	var items []contextMenuItem
-	if chat, ok := m.listChat(idx); ok && chat.SubscriptionRequest {
+	if chat.SubscriptionRequest {
 		items = append(items,
 			contextMenuItem{label: "Let them see your status", key: 'a', run: func(m *Model) Cmd { return m.answerSubscription(chat.Address, true) }},
 			contextMenuItem{label: "Don't let them see your status", key: 'n', run: func(m *Model) Cmd { return m.answerSubscription(chat.Address, false) }},
@@ -271,13 +264,31 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 	}
 	items = append(items, []contextMenuItem{
 		{label: "Rename", key: 'r', run: (*Model).actionRenameChat},
-		{label: pin, key: 'p', run: (*Model).actionTogglePinChat},
-		{label: mute, key: 'm', run: (*Model).actionToggleMuteChat},
+		pinItem(chat),
+		muteItem(chat),
 		{label: "Info and settings", key: 'i', run: (*Model).actionChatInfo},
 		{label: "Hide chat", key: 'h', run: (*Model).actionHideChat},
 		{label: block, key: 'b', run: (*Model).actionToggleBlockChat},
 	}...)
 	return items
+}
+
+// pinItem is chat's menu item pinning or unpinning it.
+func pinItem(chat Chat) contextMenuItem {
+	label := "Pin chat"
+	if chat.Pinned {
+		label = "Unpin chat"
+	}
+	return contextMenuItem{label: label, key: 'p', run: (*Model).actionTogglePinChat}
+}
+
+// muteItem is chat's menu item turning its notifications off or on.
+func muteItem(chat Chat) contextMenuItem {
+	label := "Mute notifications"
+	if chat.Muted {
+		label = "Unmute notifications"
+	}
+	return contextMenuItem{label: label, key: 'm', run: (*Model).actionToggleMuteChat}
 }
 
 // answerSubscription answers address's request to see our presence, on

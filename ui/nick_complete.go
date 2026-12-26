@@ -22,8 +22,8 @@ type nickCompletion struct {
 // completeNick completes the word before the compose cursor to a nick in
 // the current room, reporting whether it did.
 func (m *Model) completeNick() bool {
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return false
 	}
 	lines := strings.Split(m.input.Value(), "\n")

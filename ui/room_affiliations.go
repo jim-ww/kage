@@ -30,8 +30,8 @@ var affiliationNames = map[string]string{
 // actionRoomMembers asks the selected room for its owners, admins, members
 // and bans.
 func (m *Model) actionRoomMembers() Cmd {
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon

@@ -124,24 +124,23 @@ func isWordByte(b byte) bool {
 	return b == '_' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 0x80
 }
 
+// currentRoom is the selected chat, if it's a room.
+func (m Model) currentRoom() (Chat, bool) {
+	chat, ok := m.currentChat()
+	return chat, ok && chat.Room
+}
+
 // roomChatMenuItems is the chat menu for a room: what applies to a group
 // chat of the contact's actions, and what only a room has.
 func (m *Model) roomChatMenuItems(chat Chat) []contextMenuItem {
-	pin, mute := "Pin chat", "Mute notifications"
-	if chat.Pinned {
-		pin = "Unpin chat"
-	}
-	if chat.Muted {
-		mute = "Unmute notifications"
-	}
 	items := []contextMenuItem{
 		{label: "Participants", key: 'o', run: (*Model).openParticipants},
 		{label: "Change nick", key: 'n', run: (*Model).actionChangeRoomNick},
 		{label: "Change subject", key: 's', run: (*Model).actionChangeRoomSubject},
 		{label: "Invite", key: 'v', run: (*Model).actionInviteToRoom},
 		{label: "Encryption", key: 'e', run: (*Model).actionOpenEncryptionMenu},
-		{label: pin, key: 'p', run: (*Model).actionTogglePinChat},
-		{label: mute, key: 'm', run: (*Model).actionToggleMuteChat},
+		pinItem(chat),
+		muteItem(chat),
 	}
 	if own := ownOccupant(chat).Affiliation; chat.Joined && (own == "" || own == "none") {
 		items = append(items, contextMenuItem{label: "Register", key: 'g', run: (*Model).actionRegisterWithRoom})
@@ -173,8 +172,8 @@ func (m *Model) roomChatMenuItems(chat Chat) []contextMenuItem {
 // actionRequestVoice asks the selected room's moderators to let us speak
 // in it.
 func (m *Model) actionRequestVoice() Cmd {
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon
@@ -183,8 +182,8 @@ func (m *Model) actionRequestVoice() Cmd {
 
 // actionChangeRoomNick asks for our new nick in the selected room.
 func (m *Model) actionChangeRoomNick() Cmd {
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon
@@ -203,8 +202,8 @@ func (m *Model) actionChangeRoomNick() Cmd {
 
 // actionChangeRoomSubject asks for the selected room's new subject.
 func (m *Model) actionChangeRoomSubject() Cmd {
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return nil
 	}
 	if !chat.Joined {
@@ -226,8 +225,8 @@ func (m *Model) actionChangeRoomSubject() Cmd {
 
 // actionInviteToRoom asks whom to invite to the selected room.
 func (m *Model) actionInviteToRoom() Cmd {
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return nil
 	}
 	if !chat.Joined {
@@ -258,8 +257,8 @@ func (m *Model) rejoinRoom(chat Chat) Cmd {
 
 // actionLeaveRoom leaves the selected room, once confirmed.
 func (m *Model) actionLeaveRoom() Cmd {
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon
@@ -271,8 +270,8 @@ func (m *Model) actionLeaveRoom() Cmd {
 
 // actionDestroyRoom destroys the selected room, which we own.
 func (m *Model) actionDestroyRoom() Cmd {
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon
@@ -326,8 +325,8 @@ func (b *participantsBody) Hints() []modal.Hint {
 
 // openParticipants opens the selected room's participants screen.
 func (m *Model) openParticipants() Cmd {
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return nil
 	}
 	menu := modal.NewMenu()
@@ -505,16 +504,9 @@ func (m Model) participantsRoom() string {
 
 // privateChatMenuItems is the chat menu for a private chat in a room.
 func (m *Model) privateChatMenuItems(chat Chat) []contextMenuItem {
-	pin, mute := "Pin chat", "Mute notifications"
-	if chat.Pinned {
-		pin = "Unpin chat"
-	}
-	if chat.Muted {
-		mute = "Unmute notifications"
-	}
 	return []contextMenuItem{
-		{label: pin, key: 'p', run: (*Model).actionTogglePinChat},
-		{label: mute, key: 'm', run: (*Model).actionToggleMuteChat},
+		pinItem(chat),
+		muteItem(chat),
 		{label: "Hide chat", key: 'h', run: (*Model).actionHideChat},
 		{label: "Info", key: 'i', run: (*Model).actionChatInfo},
 	}

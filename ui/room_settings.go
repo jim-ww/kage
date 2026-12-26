@@ -34,8 +34,8 @@ const passwordProtectedVar = "muc#roomconfig_passwordprotectedroom"
 
 // actionRoomSettings reads the selected room's settings, to change them.
 func (m *Model) actionRoomSettings() Cmd {
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon

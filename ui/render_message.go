@@ -535,8 +535,8 @@ func (m Model) isForUs(msg Message, replyIdx int, allMsgs []Message) bool {
 	if msg.IsMe || msg.Retracted {
 		return false
 	}
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return false
 	}
 	return Mentions(msg.Content, chat.Nick) || replyIdx >= 0 && allMsgs[replyIdx].IsMe

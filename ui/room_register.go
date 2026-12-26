@@ -11,8 +11,8 @@ const roomRegisterModalID = "room-register"
 // actionRegisterWithRoom asks the selected room what registering with it
 // takes, to fill it in.
 func (m *Model) actionRegisterWithRoom() Cmd {
-	chat, ok := m.currentChat()
-	if !ok || !chat.Room {
+	chat, ok := m.currentRoom()
+	if !ok {
 		return nil
 	}
 	accountIdx, daemon := m.currentAccount, m.daemon
