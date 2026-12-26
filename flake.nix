@@ -42,7 +42,7 @@
         {
           packages.default =
             let
-              v = "0.23.0";
+              v = "0.24.0";
             in
             pkgs.buildGoModule {
               pname = "kage";
