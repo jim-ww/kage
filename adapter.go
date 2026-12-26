@@ -284,22 +284,17 @@ func (a *adapter) LoadHistoryWindow(accountIdx int, to string, anchor *ui.Histor
 }
 
 // SearchHistory finds the messages of to's whole history containing query,
-// case-insensitively, returned with that whole history so picking a result
-// needs no second round trip.
+// case-insensitively.
 func (a *adapter) SearchHistory(accountIdx int, to, query string) (ui.HistorySearchResultMsg, error) {
 	sess, err := a.session(accountIdx)
 	if err != nil {
 		return ui.HistorySearchResultMsg{}, err
 	}
-	msgs := loadHistory(context.Background(), sess, to, sess.rosterName(to))
 	needle := strings.ToLower(query)
-	var matches []int
-	for i, msg := range msgs {
-		if strings.Contains(strings.ToLower(msg.Content), needle) {
-			matches = append(matches, i)
-		}
-	}
-	return ui.HistorySearchResultMsg{AccountIdx: accountIdx, From: to, Query: query, Messages: msgs, Matches: matches}, nil
+	msgs := slices.DeleteFunc(loadHistory(context.Background(), sess, to, sess.rosterName(to)), func(msg ui.Message) bool {
+		return !strings.Contains(strings.ToLower(msg.Content), needle)
+	})
+	return ui.HistorySearchResultMsg{AccountIdx: accountIdx, From: to, Query: query, Messages: msgs}, nil
 }
 
 // ChatFiles lists the messages of to's whole history carrying attachments,

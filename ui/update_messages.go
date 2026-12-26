@@ -748,7 +748,10 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 			body.err = msg.Err.Error()
 			return m, nil, true
 		}
-		body.messages, body.matches = msg.Messages, msg.Matches
+		body.messages, body.matches = msg.Messages, make([]int, len(msg.Messages))
+		for i := range body.matches {
+			body.matches[i] = i
+		}
 		body.relist()
 		return m, nil, true
 

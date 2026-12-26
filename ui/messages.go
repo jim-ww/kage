@@ -49,15 +49,14 @@ type HistoryWindowMsg struct {
 	Err error `json:"-"`
 }
 
-// HistorySearchResultMsg reports Daemon.SearchHistory's result: the chat's
-// whole history, and Matches indexing the messages containing Query. Only
-// for listing matches: picking one loads a window around it like any other.
+// HistorySearchResultMsg reports Daemon.SearchHistory's result: the
+// messages of the chat's whole history containing Query, oldest first.
+// Picking one loads a window around it like any other.
 type HistorySearchResultMsg struct {
 	AccountIdx int
 	From       string
 	Query      string
 	Messages   []Message
-	Matches    []int
 	Err        error
 }
 

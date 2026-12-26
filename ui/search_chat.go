@@ -89,8 +89,8 @@ const searchResultsModalID = "search-results"
 // Daemon.SearchHistory scans the chat's whole persisted history,
 // then a list of the messages that matched - narrowed by author (a cycles
 // all/me/peer) and a typo-tolerant filter (/ asks for it) - picking one
-// jumps the chat to it (see loadSearchResult). messages is the chat's
-// whole history, so a picked match has something to anchor that load on.
+// jumps the chat to it (see loadSearchResult). messages are
+// those that matched, each enough to anchor that load on.
 type searchResultsBody struct {
 	*modal.Menu
 	accountIdx  int

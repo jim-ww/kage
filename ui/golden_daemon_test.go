@@ -51,7 +51,7 @@ func (goldenDaemon) ChatFiles(idx int, to string) Cmd {
 func (goldenDaemon) SearchHistory(idx int, to, query string) Cmd {
 	return func() Msg {
 		msgs := bobMessages()
-		return HistorySearchResultMsg{AccountIdx: idx, From: to, Query: query, Messages: msgs, Matches: []int{2, 4}}
+		return HistorySearchResultMsg{AccountIdx: idx, From: to, Query: query, Messages: []Message{msgs[2], msgs[4]}}
 	}
 }
 

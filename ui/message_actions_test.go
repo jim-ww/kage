@@ -315,16 +315,15 @@ func TestSendCurrentInputMarksLocalEchoEncrypted(t *testing.T) {
 
 // fakeHistorySearcher is a stub Daemon for testing search-in-chat
 // without any real storage/decrypt dependency: SearchHistory just returns
-// whatever messages/matches were configured for the query it's asked about.
+// whatever matches were configured for the query it's asked about.
 type fakeHistorySearcher struct {
 	stubDaemon
-	messages []Message
-	matches  []int
+	matches []Message
 }
 
 func (f *fakeHistorySearcher) SearchHistory(accountIdx int, to, query string) Cmd {
 	return func() Msg {
-		return HistorySearchResultMsg{AccountIdx: accountIdx, From: to, Query: query, Messages: f.messages, Matches: f.matches}
+		return HistorySearchResultMsg{AccountIdx: accountIdx, From: to, Query: query, Messages: f.matches}
 	}
 }
 
@@ -369,7 +368,7 @@ func TestSearchChatOpensPromptRunsSearchAndJumpsToResult(t *testing.T) {
 		{ID: "msg1", StoreID: 2, Content: "nothing to see"},
 		{ID: "msg2", StoreID: 3, Content: "hello again"},
 	}
-	searcher := &fakeHistorySearcher{messages: fullHistory, matches: []int{0, 2}}
+	searcher := &fakeHistorySearcher{matches: []Message{fullHistory[0], fullHistory[2]}}
 	m := newTestModelWithMessages(fullHistory[:1], searcher)
 	loader := &fakeHistoryLoader{
 		fakeSuccessSender: &fakeSuccessSender{},

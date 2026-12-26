@@ -82,7 +82,11 @@ func searchResultsWith(t *testing.T, history []Message, matches []int) Model {
 	m.updateSizes()
 	chat, _ := m.currentChat()
 	m.openSearchResults(0, chat, "q")
-	m, _, _ = m.handleEventMsg(HistorySearchResultMsg{AccountIdx: 0, From: chat.Address, Query: "q", Messages: history, Matches: matches})
+	found := make([]Message, len(matches))
+	for i, idx := range matches {
+		found[i] = history[idx]
+	}
+	m, _, _ = m.handleEventMsg(HistorySearchResultMsg{AccountIdx: 0, From: chat.Address, Query: "q", Messages: found})
 	return m
 }
 
