@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,7 +36,8 @@ func serveJingleIQ(t *testing.T, payload string) (reply string, ev Event) {
 // (see SetJingleCheck).
 func serveCheckedJingleIQ(t *testing.T, check func(string, JingleIQ) JingleVerdict, payload string) (reply string, ev Event) {
 	t.Helper()
-	c := &Client{events: make(chan Event, 1)}
+	c := &Client{}
+	c.evCond = sync.NewCond(&c.evMu)
 	c.SetJingleCheck(check)
 	dec := xml.NewDecoder(strings.NewReader(payload))
 	tok, err := dec.Token()
@@ -52,9 +54,8 @@ func serveCheckedJingleIQ(t *testing.T, check func(string, JingleIQ) JingleVerdi
 	if err := enc.Flush(); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case ev = <-c.events:
-	default:
+	if len(c.evBuf) > 0 {
+		ev = c.evBuf[0]
 	}
 	return out.String(), ev
 }

@@ -741,11 +741,7 @@ func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, star
 		slog.Warn("acknowledging jingle iq", "action", jingle.Action, "err", err)
 	}
 
-	select {
-	case c.events <- JingleEvent{From: iq.From.String(), Jingle: jingle}:
-	default:
-		slog.Warn("dropping jingle iq: event queue full", "action", jingle.Action)
-	}
+	c.enqueue(JingleEvent{From: iq.From.String(), Jingle: jingle})
 	return nil
 }
 
