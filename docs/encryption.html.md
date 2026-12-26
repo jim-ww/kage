@@ -37,7 +37,7 @@ To see and change a contact's devices, open *Verify their devices* on their chat
 
 When a device waiting for approval is left out of a message, kage says so. If no device of the contact is trusted, the message isn't sent at all.
 
-Messages from any of a contact's devices are always shown: trust only decides who can read what you send.
+Messages from a device you blocked are hidden: the chat says one came, not what it said, and unblocking the device doesn't bring it back. Those from any other device are shown, trusted or not.
 
 A contact on OMEMO 2 can ask to get unencrypted messages instead; kage shows it in the chat, and holds back encrypted messages to them until you choose the chat's encryption again, in its settings: *none* to do as they ask, or an OMEMO one to go on encrypting.
 

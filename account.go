@@ -2069,7 +2069,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			// sent_at tells a broken session (recent) from an item older than
 			// the ratchet keys that could read it.
 			slog.Warn("mam: decrypting omemo message failed", "jid", s.account.JID, "peer", peerJID, "archive_id", am.ArchiveID, "from", am.From, "sent_at", am.SentAt, "err", err)
-			body = "[message could not be decrypted: " + err.Error() + "]"
+			body = omemoFailureText(err)
 			decryptFailed = true
 			if errors.Is(err, omemolib.ErrUnknownSession) && !walk.resync && !walk.healed[enc.Sender] {
 				// As handleIncomingMessage does, once per device per sync.

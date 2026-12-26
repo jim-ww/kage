@@ -902,7 +902,7 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 		if enc.Payload == nil {
 			return xmpp.EnvelopeContent{}, false, true // key material only: no message missed
 		}
-		return fail(err.Error())
+		return xmpp.EnvelopeContent{Body: omemoFailureText(err)}, true, false
 	case pt == nil:
 		return xmpp.EnvelopeContent{}, false, true
 	}

@@ -522,6 +522,28 @@ func clearOmemoOptOut(ctx context.Context, s *accountSession, peer string) {
 	}
 }
 
+// errDeviceBlocked is a message from a device whose key the user blocked.
+var errDeviceBlocked = errors.New("sent from a device you blocked")
+
+// omemoFailureText is what shows of a message that err kept from being read.
+func omemoFailureText(err error) string {
+	if errors.Is(err, errDeviceBlocked) {
+		return "[message hidden: " + err.Error() + "]"
+	}
+	return "[message could not be decrypted: " + err.Error() + "]"
+}
+
+// deviceBlocked reports whether the user blocked dev's key.
+func (s *accountSession) deviceBlocked(ctx context.Context, protocol omemolib.Protocol, dev omemolib.Device) (bool, error) {
+	store := s.omemoStore(protocol)
+	key, ok, err := store.RemoteIdentityKey(ctx, dev)
+	if err != nil || !ok {
+		return false, err
+	}
+	state, err := store.TrustLevel(ctx, key)
+	return state == omemolib.TrustUntrusted, err
+}
+
 // decryptOmemo decrypts enc's payload; see decryptOmemoMessage.
 func decryptOmemo(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager, enc *omemolib.EncryptedMessage) ([]byte, error) {
 	d, err := decryptOmemoMessage(ctx, s, protocol, mgr, enc)
@@ -530,9 +552,18 @@ func decryptOmemo(ctx context.Context, s *accountSession, protocol omemolib.Prot
 
 // decryptOmemoMessage decrypts enc, answering its sender's device with an
 // empty message when the message built a session with us or its sending
-// chain has run long (XEP-0384 §6).
+// chain has run long (XEP-0384 §6). A device the user blocked gets neither
+// its message shown (errDeviceBlocked) nor an answer.
 func decryptOmemoMessage(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager, enc *omemolib.EncryptedMessage) (omemolib.Decrypted, error) {
 	d, err := mgr.Decrypt(ctx, enc)
+	if err == nil {
+		// After decrypting: only then is it known to be from that device.
+		if blocked, err := s.deviceBlocked(ctx, protocol, enc.Sender); err != nil {
+			return omemolib.Decrypted{}, err
+		} else if blocked {
+			return omemolib.Decrypted{}, errDeviceBlocked
+		}
+	}
 	if err == nil && (d.KeyExchange || d.Heartbeat) {
 		go func() {
 			answer, err := mgr.EncryptKeyTransportFor(ctx, enc.Sender)

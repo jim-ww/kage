@@ -176,7 +176,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			// entirely - a silently vanished message looks indistinguishable
 			// from "nothing was sent", which makes this undiagnosable from the UI.
 			slog.Warn("decrypting omemo message failed", "from", msgEv.From, "err", err)
-			body = "[message could not be decrypted: " + err.Error() + "]"
+			body = omemoFailureText(err)
 			decryptFailed = true
 			if errors.Is(err, omemolib.ErrUnknownSession) {
 				// This message is lost, but the sender would keep sending on
