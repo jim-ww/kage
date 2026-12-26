@@ -261,9 +261,29 @@ func mergeLiveTail(fresh, old []Message) []Message {
 	return fresh
 }
 
+// askAfterTyping is how long the keyboard has to be still before something
+// not asked for puts a question up: a letter meant for a message would
+// answer it.
+const askAfterTyping = 2 * time.Second
+
+// asksUninvited reports whether msg opens a question the user didn't ask
+// for.
+func asksUninvited(msg Msg) bool {
+	switch msg.(type) {
+	case RoomInviteMsg, VoiceRequestMsg, GPGLockedMsg:
+		return true
+	}
+	return false
+}
+
 // handleEventMsg handles every message but keys; handled is false for
 // those.
 func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
+	if asksUninvited(msg) {
+		if wait := askAfterTyping - time.Since(m.lastKey); wait > 0 {
+			return m, Tick(wait, func(time.Time) Msg { return msg }), true
+		}
+	}
 	if m, cmd, handled := m.handleRoomMsg(msg); handled {
 		return m, cmd, true
 	}
@@ -1179,6 +1199,12 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 			return m, m.showNotification(msg.Address + " can see your status"), true
 		}
 		return m, m.showNotification(msg.Address + " can't see your status"), true
+
+	case chatRenamedMsg:
+		if msg.err != nil {
+			return m, m.showNotification("rename failed: " + msg.err.Error()), true
+		}
+		return m, m.applyRename(msg), true
 
 	case ContactResubscribedMsg:
 		if !m.contactResult(msg.AccountIdx, msg.Err) {

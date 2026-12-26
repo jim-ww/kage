@@ -141,6 +141,8 @@ type Model struct {
 	// open; the open one's are in replyTo, pendingAttachments, ...
 	composed map[chatKey]composedExtras
 
+	lastKey time.Time // the last key press, see askAfterTyping
+
 	// draftSaveGen counts draft changes, see draftSaveMsg.
 	draftSaveGen int
 

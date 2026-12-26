@@ -535,49 +535,57 @@ func (m *Model) actionRenameChat() Cmd {
 	if chat.Name != chat.Address {
 		value = chat.Name
 	}
-	idx := m.currentChatIndex()
+	accountIdx := m.currentAccount
 	return m.openModal(&modal.Modal[*Model]{
 		Title: "Rename chat",
 		Body:  m.newInput(value, chat.Address, "Name: ", "rename"),
 		OnSubmit: func(m *Model, v any) Cmd {
-			return m.renameChat(idx, v.(string))
+			return m.renameChat(accountIdx, chat, v.(string))
 		},
 	})
 }
 
-// renameChat names the chat at idx; "" clears the name.
-func (m *Model) renameChat(idx int, typed string) Cmd {
-	chat, ok := m.listChat(idx)
-	if !ok {
+// renameChat names chat; "" clears the name.
+func (m *Model) renameChat(accountIdx int, chat Chat, typed string) Cmd {
+	typed = strings.TrimSpace(typed)
+	done := chatRenamedMsg{accountIdx: accountIdx, address: chat.Address, old: chat.Name, name: cmp.Or(typed, chat.Address)}
+	if done.name == chat.Name || chat.Address == "" {
 		return nil
 	}
-
-	name := strings.TrimSpace(typed)
-	if name == "" {
-		name = chat.Address
+	d := m.daemon
+	return func() Msg {
+		done.err = d.RenameContact(accountIdx, chat.Address, typed)
+		return done
 	}
-	if name == chat.Name {
+}
+
+// chatRenamedMsg is the server's answer to renameChat.
+type chatRenamedMsg struct {
+	accountIdx         int
+	address, old, name string
+	err                error
+}
+
+// applyRename shows a chat's new name.
+func (m *Model) applyRename(msg chatRenamedMsg) Cmd {
+	idx := m.chatIndexByAddress(msg.accountIdx, msg.address)
+	if idx < 0 {
 		return nil
 	}
-
-	if chat.Address != "" {
-		if err := m.daemon.RenameContact(m.currentAccount, chat.Address, strings.TrimSpace(typed)); err != nil {
-			return m.showNotification("rename failed: " + err.Error())
-		}
-	}
-
-	oldName := chat.Name
-	chat.Name = name
-	m.accounts[m.currentAccount].Chats[idx] = chat
+	chat := m.accounts[msg.accountIdx].Chats[idx]
+	chat.Name = msg.name
+	m.accounts[msg.accountIdx].Chats[idx] = chat
 
 	// Message.Author is the name, so loaded messages need it changed too.
-	msgs := m.accounts[m.currentAccount].Messages[idx]
+	msgs := m.accounts[msg.accountIdx].Messages[idx]
 	for i := range msgs {
-		if !msgs[i].IsMe && msgs[i].Author == oldName {
-			msgs[i].Author = name
+		if !msgs[i].IsMe && msgs[i].Author == msg.old {
+			msgs[i].Author = msg.name
 		}
 	}
-
+	if msg.accountIdx != m.currentAccount {
+		return nil
+	}
 	cmd := m.chats.SetItem(idx, chat)
 	if idx == m.currentChatIndex() {
 		m.refreshViewport()
@@ -929,8 +937,8 @@ func (m *Model) actionReactMessage() Cmd {
 	react := m.onSelectedMsg(func(m *Model) Cmd { return m.confirmEmojiPick(m.selectedMsg, picked) })
 	applyEmojiPickerStyles(&picker, m.styles.colors)
 	return Batch(picker.Init(), m.openModal(&modal.Modal[*Model]{
-		Title:    "React to: " + previewText(MessagePreviewContent(msgs[idx]), previewLen),
-		Body:     &emojiPickerBody{picker: &picker},
+		Title: "React to: " + previewText(MessagePreviewContent(msgs[idx]), previewLen),
+		Body:  &emojiPickerBody{picker: &picker},
 		OnSubmit: func(m *Model, v any) Cmd {
 			picked = v.([]string)
 			return react(m)

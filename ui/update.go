@@ -215,6 +215,9 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 		case keyname.Key, event.MouseClick:
 			m.focused = true
 		}
+		if _, ok := msg.(keyname.Key); ok {
+			m.lastKey = time.Now()
+		}
 		m.lastActivity = time.Now()
 		if !m.idleArmed {
 			m.idleArmed = true

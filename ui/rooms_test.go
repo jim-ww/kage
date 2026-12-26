@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jim-ww/kage/ui/modal"
 )
@@ -737,6 +738,7 @@ func TestDeclineInvite(t *testing.T) {
 	d := &fakeRoomDaemon{}
 	m := roomModel(t, d)
 	invite := func(m Model, mediated bool) Model {
+		m.lastKey = time.Time{}
 		next, _ := m.Update(RoomInviteMsg{Room: "new@muc.example.test", From: "bob@example.test", Mediated: mediated})
 		return next.(Model)
 	}
@@ -805,5 +807,38 @@ func TestRegisterWithRoom(t *testing.T) {
 	m.updateChatEverywhere(0, testRoomAddr, func(c *Chat) { c.Occupants = []Occupant{{Nick: "me", Affiliation: "member"}} })
 	if labels := strings.Join(callMenuLabels(press(t, m, letter('m'))), "|"); strings.Contains(labels, "Register") {
 		t.Errorf("a member's menu offers Register: %q", labels)
+	}
+}
+
+// TestInviteWaitsForTyping: an invitation coming while a message is typed
+// waits for a pause, rather than taking the next letter for its answer.
+func TestInviteWaitsForTyping(t *testing.T) {
+	d := &fakeRoomDaemon{}
+	m := press(t, roomModel(t, d), evKey("down"))
+	invite := RoomInviteMsg{Room: "new@muc.example.test", From: "bob@example.test", Mediated: true}
+	next, cmd := m.Update(invite)
+	m = next.(Model)
+	if m.modals.Open() || len(d.declines) != 0 || cmd == nil {
+		t.Fatalf("asked right away")
+	}
+	m.lastKey = time.Now().Add(-askAfterTyping)
+	next, _ = m.Update(invite)
+	if m = next.(Model); !m.modals.Open() {
+		t.Error("not asked once the typing stopped")
+	}
+}
+
+// TestRenameChat: the new name shows once the server took it, on the loaded
+// messages too.
+func TestRenameChat(t *testing.T) {
+	m, _ := threeChatsModel(t, 0)
+	m.accounts[0].Messages[0][0].IsMe, m.accounts[0].Messages[0][0].Author = false, "a"
+	next, _ := m.Update(m.renameChat(0, m.accounts[0].Chats[0], " Ann ")())
+	m = next.(Model)
+	if got := m.accounts[0].Chats[0].Name; got != "Ann" {
+		t.Errorf("name = %q", got)
+	}
+	if got := m.currentMessages()[0].Author; got != "Ann" {
+		t.Errorf("author = %q", got)
 	}
 }
