@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"maps"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -347,18 +346,8 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, listenForTransferChan(msg.ch), true
 
 	case openResultMsg:
-		m.clearTransfer(msg.target)
-		delete(m.downloadsInFlight, msg.target)
-		label := msg.target
-		if msg.isAttachment {
-			label = attachmentDisplayName(msg.target)
-		}
-		if msg.err != nil {
-			return m, m.showNotification("failed to open " + label), true
-		}
-		retryFailedMediaThumbs()
-		m.refreshViewportKeepBottom()
-		return m, m.showNotification("opened " + label), true
+		model, cmd := m.onOpenResult(msg)
+		return model, cmd, true
 
 	case yankImageResultMsg:
 		if msg.downloaded {
@@ -373,23 +362,8 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, m.showNotification("image copied"), true
 
 	case attachmentSizeMsg:
-		delete(m.attachmentSizeFetching, msg.target)
-		if msg.ok {
-			if m.attachmentSizes == nil {
-				m.attachmentSizes = make(map[string]int64)
-			}
-			m.attachmentSizes[msg.target] = msg.size
-		} else {
-			if m.attachmentSizeFailed == nil {
-				m.attachmentSizeFailed = make(map[string]bool)
-			}
-			m.attachmentSizeFailed[msg.target] = true
-		}
-		m.relabelChatFiles()
-		if info := m.modals.Find(infoModalID); info != nil {
-			info.Body.(*modal.Text).SetLines(m.infoLines()...)
-		}
-		return m, nil, true
+		model, cmd := m.onAttachmentSize(msg)
+		return model, cmd, true
 
 	case saveResultMsg:
 		m.clearTransfer(msg.target)
@@ -444,316 +418,24 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, nil, true
 
 	case ComposedSendResultMsg:
-		for _, path := range msg.Paths {
-			m.clearTransfer(path)
-		}
-		if len(msg.Messages) == 0 {
-			if msg.Err != nil {
-				notification := "send failed: " + msg.Err.Error()
-				if msg.Err.Error() == uploadCanceledMsg {
-					notification = uploadCanceledMsg
-				}
-				cmd, ok := m.showFailedAttachmentPlaceholder(msg)
-				if !ok {
-					return m, Batch(m.showNotification(notification), m.offerDirectSend(msg)), true
-				}
-				return m, Batch(m.showNotification(notification), cmd, m.offerDirectSend(msg)), true
-			}
-			if msg.Queued {
-				// A pending placeholder, as a queued text gets.
-				chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-				cmd := m.showNotification("offline — attachment(s) queued, will send on reconnect")
-				if chatIdx < 0 || msg.QueuedLocalID == "" {
-					return m, cmd, true
-				}
-				placeholder := Message{
-					LocalID: msg.QueuedLocalID,
-					Author:  "me",
-					Content: "[queued: " + filepath.Base(msg.QueuedPath) + "]",
-					SentAt:  now(),
-					IsMe:    true,
-					Pending: true,
-				}
-				m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
-				// Asked before setChatLastMessage: the activity bump it
-				// applies re-sorts the list, after which chatIdx names a
-				// different chat (see IncomingMessageMsg).
-				isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-				cmd = Batch(cmd, m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(placeholder)))
-				if isOpenChat {
-					m.followNew(true)
-				}
-				return m, cmd, true
-			}
-			return m, nil, true
-		}
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-		if chatIdx < 0 {
-			return m, m.showNotification("message sent"), true
-		}
-		if m.accounts[msg.AccountIdx].Messages == nil {
-			m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
-		}
-		existing := m.accounts[msg.AccountIdx].Messages[chatIdx]
-		var lastContent string
-		newMsgs := make([]Message, 0, len(msg.Messages))
-		for _, sent := range msg.Messages {
-			newMsg := Message{
-				ID:          sent.ID,
-				LocalID:     sent.LocalID,
-				Author:      "me",
-				Content:     sent.Content,
-				SentAt:      now(),
-				IsMe:        true,
-				Attachments: sent.Attachments,
-
-				QuotedAuthor:  msg.QuotedAuthor,
-				QuotedPreview: msg.QuotedPreview,
-			}
-			newMsg.ReplyToID = msg.ReplyToID
-			lastContent = MessagePreviewContent(newMsg)
-			// Each message's broadcast usually arrived before this batch
-			// result, so is shown already. Not a retry's placeholder, which
-			// is patched in place below.
-			isRetriedPlaceholder := msg.RetryOfLocalID != "" && newMsg.LocalID == msg.RetryOfLocalID
-			if !isRetriedPlaceholder &&
-				(messageIndexByID(existing, newMsg.ID) >= 0 || messageIndexByLocalID(existing, newMsg.LocalID) >= 0) {
-				continue
-			}
-			newMsgs = append(newMsgs, newMsg)
-		}
-		// A retry's first outcome patches the existing Failed placeholder
-		// (by LocalID) in place instead of appending a duplicate row — any
-		// further files in the batch still append as usual.
-		if msg.RetryOfLocalID != "" && len(newMsgs) > 0 {
-			if idx := messageIndexByLocalID(existing, msg.RetryOfLocalID); idx >= 0 {
-				newMsgs[0].LocalID = msg.RetryOfLocalID
-				existing[idx] = newMsgs[0]
-				m.accounts[msg.AccountIdx].Messages[chatIdx] = existing
-				newMsgs = newMsgs[1:]
-			}
-		}
-		m.appendAndTrim(msg.AccountIdx, chatIdx, newMsgs...)
-		var cmds []Cmd
-		cmds = append(cmds, m.setChatLastMessage(msg.AccountIdx, chatIdx, lastContent))
-		// Re-resolved after the sort setChatLastMessage just applied - see
-		// IncomingMessageMsg. Guarded rather than returned on, so a send
-		// failure is still reported even if the chat went away meanwhile.
-		chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.To)
-		if msg.Err != nil {
-			notification := "send failed: " + msg.Err.Error()
-			if msg.Err.Error() == uploadCanceledMsg {
-				notification = uploadCanceledMsg
-			}
-			cmds = append(cmds, m.showNotification(notification), m.offerDirectSend(msg))
-			if placeholder, ok := failedAttachmentPlaceholder(msg); ok && chatIdx >= 0 {
-				m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
-			}
-		}
-		if chatIdx >= 0 && msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-			m.followNew(true)
-		}
-		return m, Batch(cmds...), true
+		model, cmd := m.onComposedSendResult(msg)
+		return model, cmd, true
 
 	case FileSendResultMsg:
-		m.clearTransfer(msg.Path)
-		if msg.Err != nil {
-			if msg.Err.Error() == uploadCanceledMsg {
-				return m, m.showNotification(uploadCanceledMsg), true
-			}
-			return m, m.showNotification("file send failed: " + msg.Err.Error()), true
-		}
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-		if chatIdx < 0 {
-			return m, m.showNotification("file sent: " + filepath.Base(msg.Path)), true
-		}
-		if m.accounts[msg.AccountIdx].Messages == nil {
-			m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
-		}
-		newMsg := Message{
-			ID:          msg.ID,
-			Author:      "me",
-			Content:     msg.URL,
-			SentAt:      now(),
-			IsMe:        true,
-			Attachments: []string{msg.URL},
-
-			QuotedAuthor:  msg.QuotedAuthor,
-			QuotedPreview: msg.QuotedPreview,
-		}
-		newMsg.ReplyToID = msg.ReplyToID
-		lastMsgCmd := m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(newMsg))
-		notice := m.showNotification("file sent: " + filepath.Base(msg.Path))
-		// Re-resolved after the sort setChatLastMessage just applied - see
-		// IncomingMessageMsg.
-		if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.To); chatIdx < 0 {
-			return m, Batch(lastMsgCmd, notice), true
-		}
-		// Same race as ComposedSendResultMsg's batch: the upload runs async,
-		// so the daemon's broadcast of this very message can land before the
-		// result does and already be in the chat.
-		if messageIndexByID(m.accounts[msg.AccountIdx].Messages[chatIdx], newMsg.ID) >= 0 {
-			return m, Batch(lastMsgCmd, notice), true
-		}
-		m.appendAndTrim(msg.AccountIdx, chatIdx, newMsg)
-		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-			m.followNew(true)
-		}
-		return m, Batch(lastMsgCmd, notice), true
+		model, cmd := m.onFileSendResult(msg)
+		return model, cmd, true
 
 	case IncomingMessageMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-		if chatIdx < 0 {
-			// A hidden chat comes back when they write, unless
-			// auto_unhide_disabled.
-			if m.autoUnhideDisabled || !m.isChatHidden(msg.AccountIdx, msg.From) {
-				return m, nil, true
-			}
-			unhideCmd := m.unhideChat(msg.AccountIdx, msg.From)
-			if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.From); chatIdx < 0 {
-				return m, unhideCmd, true
-			}
-			next, cmd, handled := m.handleEventMsg(msg)
-			return next, Batch(unhideCmd, cmd), handled
-		}
-		if i := messageIndexByID(m.accounts[msg.AccountIdx].Messages[chatIdx], msg.Message.ID); i >= 0 {
-			// Our own message, shown already when we sent it.
-			m.adoptStored(msg.AccountIdx, chatIdx, i, msg.Message)
-			return m, nil, true
-		}
-		if i := messageIndexByLocalID(m.accounts[msg.AccountIdx].Messages[chatIdx], msg.Message.LocalID); i >= 0 {
-			// A replayed queued send, whose placeholder has no ID yet.
-			m.adoptStored(msg.AccountIdx, chatIdx, i, msg.Message)
-			return m, nil, true
-		}
-		if m.accounts[msg.AccountIdx].Messages == nil {
-			m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
-		}
-		// Their message ends their typing; not every client says "active".
-		var typingCmd Cmd
-		if !msg.Message.IsMe {
-			typingCmd = Batch(m.setPeerTyping(msg.AccountIdx, msg.From, "", false), m.setPeerTyping(msg.AccountIdx, msg.From, msg.Message.Author, false))
-		}
-		newMsg := msg.Message
-		newMsg.ReplyToID = msg.ReplyToID
-		if newMsg.SentAt.IsZero() {
-			newMsg.SentAt = now()
-		}
-		// Placed by when it was sent: one delayed on its way (offline
-		// storage, a re-sent stanza) can be older than what's shown.
-		if !m.placeAndTrim(msg.AccountIdx, chatIdx, newMsg) {
-			if m.isChatOnScreen(msg.AccountIdx, chatIdx) {
-				m.followTail()
-			}
-			return m, typingCmd, true
-		}
-		cmd := m.noteNewest(msg.AccountIdx, chatIdx, newMsg)
-		// Looked up again: the new activity re-sorted the chats.
-		if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.From); chatIdx < 0 {
-			return m, Batch(typingCmd, cmd), true
-		}
-		if m.isChatOnScreen(msg.AccountIdx, chatIdx) {
-			m.followNew(newMsg.IsMe)
-		}
-		return m, Batch(typingCmd, cmd), true
+		model, cmd := m.onIncomingMessage(msg)
+		return model, cmd, true
 
 	case HistoryWindowMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		// The marks are the account on screen's (see forgetHistoryLoads).
-		var anchorID string
-		if msg.AccountIdx == m.currentAccount {
-			delete(m.loadingHistoryWindow, chatIdx)
-			anchorID = m.pendingWindowAnchor[chatIdx]
-			delete(m.pendingWindowAnchor, chatIdx)
-		}
-		if msg.Err != nil {
-			// Only the in-flight mark is cleared, so paging can retry.
-			return m, m.showNotification("loading history: " + msg.Err.Error()), true
-		}
-		if m.accounts[msg.AccountIdx].HistoryMore == nil {
-			m.accounts[msg.AccountIdx].HistoryMore = make(map[int]bool)
-		}
-		if m.accounts[msg.AccountIdx].HistoryNewer == nil {
-			m.accounts[msg.AccountIdx].HistoryNewer = make(map[int]bool)
-		}
-		m.accounts[msg.AccountIdx].HistoryMore[chatIdx] = msg.HasOlder
-		m.accounts[msg.AccountIdx].HistoryNewer[chatIdx] = msg.HasNewer
-		if m.accounts[msg.AccountIdx].Messages == nil {
-			m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
-		}
-		// The window replaces what was loaded; a tail window keeps messages
-		// that arrived while it loaded (see mergeLiveTail).
-		newMessages := msg.Messages
-		if !msg.HasNewer {
-			newMessages = mergeLiveTail(newMessages, m.accounts[msg.AccountIdx].Messages[chatIdx])
-		}
-		m.accounts[msg.AccountIdx].Messages[chatIdx] = newMessages
-		chat := &m.accounts[msg.AccountIdx].Chats[chatIdx]
-		chat.HistoryBefore, chat.HistoryAfter = msg.Older, 0
-		if msg.HasNewer {
-			chat.HistoryAfter = max(0, msg.Total-msg.Older-len(msg.Messages))
-		}
-		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-			// The selection stays on its message, by ID; else the last one.
-			if idx := messageIndexByID(newMessages, anchorID); idx >= 0 {
-				m.selectedMsg = idx
-			} else {
-				m.selectedMsg = len(newMessages) - 1
-			}
-			if j := m.pendingScrollJump; j != nil && j.accountIdx == msg.AccountIdx && j.chatAddress == msg.From {
-				m.pendingScrollJump = nil
-				m.landScrollJump(newMessages, msg.AnchorStoreID)
-				return m, nil, true
-			}
-			if j := m.pendingDateJump; j != nil && j.accountIdx == msg.AccountIdx && j.chatAddress == msg.From {
-				m.pendingDateJump = nil
-				m.landOnDate(newMessages, j.day)
-				return m, nil, true
-			}
-			if anchorID != "" && anchorID == m.pendingReplyJump {
-				m.pendingReplyJump = ""
-				if idx := messageIndexByID(newMessages, anchorID); idx >= 0 {
-					m.flashMsgIdx = idx
-					m.flashGen++
-					m.refreshViewportFullScrollToCentered(idx)
-					return m, flashTimer(m.flashGen), true
-				}
-			}
-			if anchorID == "" && !msg.HasNewer {
-				// The latest window, as jump-to-latest asks for: its end.
-				m.refreshViewport()
-				m.viewport.GotoBottom()
-				return m, nil, true
-			}
-			m.refreshViewportFullScrollToCentered(m.selectedMsg)
-		}
-		return m, nil, true
+		model, cmd := m.onHistoryWindow(msg)
+		return model, cmd, true
 
 	case HistorySearchResultMsg:
-		md := m.modals.Find(searchResultsModalID)
-		if md == nil {
-			return m, nil, true
-		}
-		body := md.Body.(*searchResultsBody)
-		if body.accountIdx != msg.AccountIdx || body.chatAddress != msg.From || body.query != msg.Query {
-			// A later search (or the results being closed) superseded this
-			// result — discard it rather than overwrite unrelated state.
-			return m, nil, true
-		}
-		body.status = ""
-		if msg.Err != nil {
-			body.err = msg.Err.Error()
-			return m, nil, true
-		}
-		body.messages, body.matches = msg.Messages, make([]int, len(msg.Messages))
-		for i := range body.matches {
-			body.matches[i] = i
-		}
-		body.relist()
-		return m, nil, true
+		model, cmd := m.onHistorySearchResult(msg)
+		return model, cmd, true
 
 	case ChatFilesMsg:
 		return m, m.fillChatFiles(msg), true
@@ -762,56 +444,12 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, m.fetchChatFileSizes(msg), true
 
 	case MessageCorrectedMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-		idx := messageIndexByID(msgs, msg.ReplaceID)
-		if idx < 0 {
-			return m, nil, true
-		}
-		msgs[idx].Content = msg.NewContent
-		msgs[idx].Unstyled = msg.Unstyled
-		msgs[idx].Encrypted = msg.Encrypted
-		msgs[idx].EncMethod = msg.EncMethod
-		msgs[idx].Edited = true
-		// Asked before setChatLastMessage: the activity bump it applies
-		// re-sorts the list, after which chatIdx names a different chat (see
-		// IncomingMessageMsg).
-		isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-		var cmd Cmd
-		if idx == len(msgs)-1 {
-			cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(msgs[idx]))
-		}
-		if isOpenChat {
-			m.refreshViewport()
-		}
-		return m, cmd, true
+		model, cmd := m.onMessageCorrected(msg)
+		return model, cmd, true
 
 	case MessageRetractedMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-		idx := messageIndexByID(msgs, msg.RetractID)
-		if idx < 0 {
-			return m, nil, true
-		}
-		msgs[idx].Retracted = true
-		// Asked before setChatLastMessage: the activity bump it applies
-		// re-sorts the list, after which chatIdx names a different chat (see
-		// IncomingMessageMsg).
-		isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-		var cmd Cmd
-		if idx == len(msgs)-1 {
-			cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, retractedPreview)
-		}
-		if isOpenChat {
-			m.refreshViewport()
-		}
-		return m, cmd, true
+		model, cmd := m.onMessageRetracted(msg)
+		return model, cmd, true
 
 	case FileTransferUpdatedMsg:
 		return m, m.applyFileTransferUpdate(msg), true
@@ -820,71 +458,16 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, m.askSendUnencrypted(msg), true
 
 	case MessageDeliveredMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-		idx := messageIndexByID(msgs, msg.MessageID)
-		if idx < 0 {
-			return m, nil, true
-		}
-		msgs[idx].Delivered = true
-		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-			m.refreshViewport()
-		}
-		return m, nil, true
+		model, cmd := m.onMessageDelivered(msg)
+		return model, cmd, true
 
 	case MessageServerAckedMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-		idx := messageIndexByID(msgs, msg.MessageID)
-		if idx < 0 {
-			return m, nil, true
-		}
-		// Failed before, then resent.
-		msgs[idx].ServerAcked, msgs[idx].Failed = true, false
-		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-			m.refreshViewport()
-		}
-		return m, nil, true
+		model, cmd := m.onMessageServerAcked(msg)
+		return model, cmd, true
 
 	case MessageSendFailedMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-		idx := messageIndexByID(msgs, msg.MessageID)
-		if idx < 0 {
-			return m, nil, true
-		}
-		if msg.Reason != "" {
-			// Bounced by the recipient's side: not delivered, whatever our
-			// own server's ack said - and worth saying even with the chat
-			// open, since a ✗ alone doesn't say why.
-			msgs[idx].Failed, msgs[idx].ServerAcked = true, false
-			if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-				m.refreshViewport()
-			}
-			return m, m.showNotification("not delivered to " + msg.To + ": " + msg.Reason), true
-		}
-		if msgs[idx].ServerAcked {
-			// Lost the race against a real ack that arrived just before the
-			// connection was declared dead - trust the ack, not the timeout.
-			return m, nil, true
-		}
-		msgs[idx].Failed = true
-		var cmd Cmd
-		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-			m.refreshViewport()
-		} else {
-			cmd = m.showNotification("send failed: connection dropped")
-		}
-		return m, cmd, true
+		model, cmd := m.onMessageSendFailed(msg)
+		return model, cmd, true
 
 	case textSentMsg:
 		cmd := m.applyTextSent(msg)
@@ -897,117 +480,20 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, nil, true
 
 	case MessageSendResolvedMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-		idx := messageIndexByLocalID(msgs, msg.LocalID)
-		if idx < 0 {
-			return m, nil, true
-		}
-		msgs[idx].Pending = false
-		var cmd Cmd
-		if msg.Err != "" {
-			msgs[idx].Failed = true
-			cmd = m.showNotification("send failed: " + msg.Err)
-		} else {
-			msgs[idx].ID = msg.ID
-			msgs[idx].Encrypted = msg.Encrypted
-			msgs[idx].EncMethod = msg.EncMethod
-			if msg.Attachments != nil {
-				msgs[idx].Content = msg.Content
-				msgs[idx].Attachments = msg.Attachments
-			}
-		}
-		isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-		lastMsgCmd := m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(msgs[idx]))
-		if isOpenChat {
-			m.refreshViewport()
-		}
-		return m, Batch(cmd, lastMsgCmd), true
+		model, cmd := m.onMessageSendResolved(msg)
+		return model, cmd, true
 
 	case OutboxDeletedMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-		idx := messageIndexByLocalID(msgs, msg.LocalID)
-		if idx < 0 {
-			return m, nil, true
-		}
-		selectedMsg := m.selectedMsg
-		if msg.AccountIdx != m.currentAccount || chatIdx != m.currentChatIndex() {
-			selectedMsg = idx // not the open chat - removeMessageAt's adjustment is meaningless, just needs to not go negative below
-		}
-		msgs, selectedMsg = removeMessageAt(msgs, idx, selectedMsg)
-		m.accounts[msg.AccountIdx].Messages[chatIdx] = msgs
-		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-			m.selectedMsg = selectedMsg
-			m.refreshViewport()
-		}
-		return m, nil, true
+		model, cmd := m.onOutboxDeleted(msg)
+		return model, cmd, true
 
 	case MessagePurgedMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.Peer)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-		idx := messageIndexByID(msgs, msg.MessageID)
-		if idx < 0 {
-			return m, nil, true
-		}
-		isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-		selectedMsg := m.selectedMsg
-		if !isOpenChat {
-			selectedMsg = idx // same as OutboxDeletedMsg: no live selection to adjust, just keep it in range
-		}
-		wasLast := idx == len(msgs)-1
-		msgs, selectedMsg = removeMessageAt(msgs, idx, selectedMsg)
-		m.accounts[msg.AccountIdx].Messages[chatIdx] = msgs
-		var cmd Cmd
-		if wasLast {
-			preview := ""
-			if len(msgs) > 0 {
-				preview = MessagePreviewContent(msgs[len(msgs)-1])
-			}
-			cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, preview)
-		}
-		if isOpenChat {
-			m.selectedMsg = selectedMsg
-			m.refreshViewport()
-		}
-		return m, cmd, true
+		model, cmd := m.onMessagePurged(msg)
+		return model, cmd, true
 
 	case MessageReactionsMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-		idx := messageIndexByID(msgs, msg.MessageID)
-		if idx < 0 {
-			return m, nil, true
-		}
-		msgs[idx].Reactions = msg.Reactions
-		// Asked before setChatLastMessage: the activity bump it applies
-		// re-sorts the list, after which chatIdx names a different chat (see
-		// IncomingMessageMsg).
-		isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-		var cmd Cmd
-		if idx == len(msgs)-1 {
-			preview := MessagePreviewContent(msgs[idx])
-			if len(msg.Reactions) > 0 {
-				preview = "reacted " + renderReactions(msg.Reactions)
-			}
-			cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, preview)
-		}
-		if isOpenChat {
-			m.refreshViewport()
-		}
-		return m, cmd, true
+		model, cmd := m.onMessageReactions(msg)
+		return model, cmd, true
 
 	case AccountAddedMsg:
 		m.modals.Remove(addAccountModalID)
@@ -1066,65 +552,8 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, m.showNotification("omemo device list updated"), true
 
 	case ChatAddedMsg:
-		if msg.AccountIdx < 0 || msg.AccountIdx >= len(m.accounts) {
-			return m, nil, true
-		}
-		// An upsert, so a push that merely renames a contact (another of our
-		// clients editing the roster) updates the row in place instead of
-		// appending a second one for the same address.
-		if idx := m.chatIndexByAddress(msg.AccountIdx, msg.Chat.Address); idx >= 0 {
-			chat := m.accounts[msg.AccountIdx].Chats[idx]
-			renamed := msg.Chat.Name != "" && chat.Name != msg.Chat.Name
-			resubscribed := chat.Subscription != msg.Chat.Subscription || chat.SubscriptionPending != msg.Chat.SubscriptionPending ||
-				chat.SubscriptionRequest != msg.Chat.SubscriptionRequest
-			// A row made ahead of the daemon's (see openChatByAddress)
-			// learns what kind of chat it is.
-			retyped := chat.Room != msg.Chat.Room || chat.PrivateRoom != msg.Chat.PrivateRoom
-			if retyped {
-				chat.Room, chat.PrivateRoom, chat.EncryptionMode = msg.Chat.Room, msg.Chat.PrivateRoom, msg.Chat.EncryptionMode
-				chat.Nick, chat.Subject, chat.Joined, chat.JoinError, chat.Occupants = msg.Chat.Nick, msg.Chat.Subject, msg.Chat.Joined, msg.Chat.JoinError, msg.Chat.Occupants
-				chat.Presence = msg.Chat.Presence
-			}
-			if !renamed && !resubscribed && !retyped {
-				return m, nil, true
-			}
-			if renamed {
-				chat.Name = msg.Chat.Name
-			}
-			chat.Subscription, chat.SubscriptionPending, chat.SubscriptionRequest = msg.Chat.Subscription, msg.Chat.SubscriptionPending, msg.Chat.SubscriptionRequest
-			m.accounts[msg.AccountIdx].Chats[idx] = chat
-			var cmd Cmd
-			if msg.AccountIdx == m.currentAccount {
-				cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
-			}
-			return m, cmd, true
-		}
-		// A chat the user hid stays hidden: it goes to the stash, where
-		// unhiding (or the auto-unhide an incoming message triggers) picks
-		// it up, rather than reappearing in the list on its own.
-		if m.isChatHidden(msg.AccountIdx, msg.Chat.Address) {
-			return m, nil, true
-		}
-		chat := msg.Chat
-		chat.Hidden = false
-		if len(msg.Messages) > 0 {
-			last := msg.Messages[len(msg.Messages)-1]
-			chat.LastMessage = MessagePreviewContent(last)
-			chat.LastActivity = last.SentAt
-		}
-		chatIdx := len(m.accounts[msg.AccountIdx].Chats)
-		m.accounts[msg.AccountIdx].Chats = append(m.accounts[msg.AccountIdx].Chats, chat)
-		if len(msg.Messages) > 0 {
-			if m.accounts[msg.AccountIdx].Messages == nil {
-				m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
-			}
-			m.accounts[msg.AccountIdx].Messages[chatIdx] = msg.Messages
-		}
-		var cmd Cmd
-		if msg.AccountIdx == m.currentAccount {
-			cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
-		}
-		return m, cmd, true
+		model, cmd := m.onChatAdded(msg)
+		return model, cmd, true
 
 	case ChatRemovedMsg:
 		if msg.AccountIdx < 0 || msg.AccountIdx >= len(m.accounts) {
@@ -1137,28 +566,8 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, m.relistChats(selected), true
 
 	case ContactAddedMsg:
-		body := m.contactsOpen()
-		md := m.modals.Find(addContactModalID)
-		if body == nil || md == nil || body.accountIdx != msg.AccountIdx {
-			return m, nil, true
-		}
-		form := md.Body.(*modal.Form)
-		form.SetBusy("")
-		if msg.Err != nil {
-			form.SetError(msg.Err.Error())
-			return m, nil, true
-		}
-		m.modals.Remove(addContactModalID)
-		var cmd Cmd
-		if m.chatIndexByAddress(msg.AccountIdx, msg.Address) < 0 {
-			chat := Chat{Name: msg.Address, Address: msg.Address}
-			m.accounts[msg.AccountIdx].Chats = append(m.accounts[msg.AccountIdx].Chats, chat)
-			if msg.AccountIdx == m.currentAccount {
-				cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
-			}
-		}
-		m.refreshContacts()
-		return m, Batch(cmd, m.showNotification("contact added: "+msg.Address)), true
+		model, cmd := m.onContactAdded(msg)
+		return model, cmd, true
 
 	case ContactRemovedMsg:
 		if !m.contactResult(msg.AccountIdx, msg.Err) {
@@ -1182,17 +591,8 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, m.showNotification("re-sync: " + strconv.Itoa(msg.Recovered) + " messages recovered"), true
 
 	case BlockedSetMsg:
-		done, doing := "blocked ", "blocking "
-		if !msg.Blocked {
-			done, doing = "unblocked ", "unblocking "
-		}
-		if msg.Err != nil {
-			return m, m.showNotification(doing + msg.Address + ": " + msg.Err.Error()), true
-		}
-		if msg.Locally && msg.Blocked {
-			return m, m.showNotification(done + msg.Address + " in kage only: the server can't block, so other clients still get their messages"), true
-		}
-		return m, m.showNotification(done + msg.Address), true
+		model, cmd := m.onBlockedSet(msg)
+		return model, cmd, true
 
 	case SubscriptionAnsweredMsg:
 		switch {
@@ -1216,17 +616,8 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, m.showNotification("resubscribe sent: " + msg.Address), true
 
 	case AccountConnectedMsg:
-		if msg.Index < 0 || msg.Index >= len(m.accounts) {
-			return m, nil, true
-		}
-		m.accounts[msg.Index] = msg.Account
-		m.stripHiddenChats(msg.Index)
-		cmd := m.sortChatsByActivity(msg.Index)
-		if msg.Index == m.currentAccount {
-			m.refreshViewport()
-			cmd = Batch(cmd, m.openPendingChat(), m.landedInChat())
-		}
-		return m, cmd, true
+		model, cmd := m.onAccountConnected(msg)
+		return model, cmd, true
 
 	case NoticeMsg:
 		return m, m.showNotification(msg.Text), true
@@ -1253,47 +644,12 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, m.applyMessageDecrypted(msg), true
 
 	case AccountsSnapshotMsg:
-		if msg.Err != "" {
-			return m, m.showNotification("loading accounts: " + msg.Err), true
-		}
-		cmd := m.installAccounts(msg.Accounts, msg.StartAccount)
-		m.defaultAccount = msg.DefaultAccount
-		var callCmd Cmd
-		if msg.CallState != nil {
-			m, callCmd = m.handleCallStateMsg(*msg.CallState)
-		}
-		m.refreshViewport()
-		// Re-armed: an AccountConnectedMsg may have landed on the chats this
-		// replaced.
-		m.landedOnce = false
-		return m, Batch(cmd, callCmd, m.openPendingChat(), m.landedInChat()), true
+		model, cmd := m.onAccountsSnapshot(msg)
+		return model, cmd, true
 
 	case AccountLiveMsg:
-		if msg.Index < 0 || msg.Index >= len(m.accounts) {
-			return m, nil, true
-		}
-		m.accounts[msg.Index].Connecting = false
-		m.accounts[msg.Index].ConnectError = ""
-		m.accounts[msg.Index].SupportsInvisible = msg.SupportsInvisible
-		var cmd Cmd
-		if len(msg.NewChats) > 0 {
-			m.accounts[msg.Index].Chats = append(m.accounts[msg.Index].Chats, msg.NewChats...)
-			if m.accounts[msg.Index].Messages == nil {
-				m.accounts[msg.Index].Messages = make(map[int][]Message)
-			}
-			maps.Copy(m.accounts[msg.Index].Messages, msg.NewMessages)
-			if m.accounts[msg.Index].HistoryMore == nil {
-				m.accounts[msg.Index].HistoryMore = make(map[int]bool)
-			}
-			maps.Copy(m.accounts[msg.Index].HistoryMore, msg.NewHistoryMore)
-			m.stripHiddenChats(msg.Index)
-			cmd = m.sortChatsByActivity(msg.Index)
-		}
-		if msg.Index == m.currentAccount {
-			m.refreshViewport()
-			cmd = Batch(cmd, m.openPendingChat(), m.landedInChat())
-		}
-		return m, cmd, true
+		model, cmd := m.onAccountLive(msg)
+		return model, cmd, true
 
 	case AccountConnectErrorMsg:
 		if msg.Index < 0 || msg.Index >= len(m.accounts) {
@@ -1325,22 +681,8 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, m.applyChatSetting(msg), true
 
 	case AccountRemovedMsg:
-		if msg.Index < 0 || msg.Index >= len(m.accounts) {
-			return m, nil, true
-		}
-		if m.accounts[msg.Index].Removed {
-			// Already applied - the removing client gets both the RPC result
-			// and the broadcast that tells every other client.
-			return m, nil, true
-		}
-		name := m.accounts[msg.Index].DisplayName()
-		m.accounts[msg.Index].Removed = true
-		m.accounts[msg.Index].Connecting = false
-		m.accounts[msg.Index].ConnectError = ""
-		if msg.Index == m.currentAccount {
-			m.refreshViewport()
-		}
-		return m, m.showNotification("removed account " + name), true
+		model, cmd := m.onAccountRemoved(msg)
+		return model, cmd, true
 
 	case AccountRemoveErrorMsg:
 		if msg.Index < 0 || msg.Index >= len(m.accounts) {
@@ -1364,42 +706,12 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, nil, true
 
 	case HistorySyncedMsg:
-		if len(msg.Messages) == 0 {
-			return m, nil, true
-		}
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		if m.accounts[msg.AccountIdx].Messages == nil {
-			m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
-		}
-		var lastMsgCmd Cmd
-		if m.placeAndTrim(msg.AccountIdx, chatIdx, msg.Messages...) {
-			lastMsgCmd = m.noteNewest(msg.AccountIdx, chatIdx, msg.Messages[len(msg.Messages)-1])
-		}
-		// Re-resolved after the sort, same as IncomingMessageMsg above.
-		if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.From); chatIdx < 0 {
-			return m, lastMsgCmd, true
-		}
-		// Same repaint as IncomingMessageMsg above.
-		if m.isChatOnScreen(msg.AccountIdx, chatIdx) {
-			m.followTail()
-		}
-		return m, lastMsgCmd, true
+		model, cmd := m.onHistorySynced(msg)
+		return model, cmd, true
 
 	case ChatUnreadMsg:
-		accountIdx := m.accountIndexByJID(msg.AccountJID)
-		chatIdx := m.chatIndexByAddress(accountIdx, msg.ChatAddress)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		if msg.Count > 0 && m.isChatFocused(accountIdx, chatIdx) {
-			// Counted before the daemon heard this client had the chat open
-			// (focus is reported asynchronously); it's being read.
-			return m, m.resetChatUnread(accountIdx, chatIdx), true
-		}
-		return m, m.setChatUnread(accountIdx, chatIdx, msg.Count), true
+		model, cmd := m.onChatUnread(msg)
+		return model, cmd, true
 
 	case ChatDraftMsg:
 		accountIdx := m.accountIndexByJID(msg.AccountJID)
@@ -1410,24 +722,8 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, m.applyChatDraft(accountIdx, chatIdx, msg.Text), true
 
 	case chatSwitchSettledMsg:
-		if msg.gen != m.chatSwitchGen {
-			return m, nil, true
-		}
-		trimPreviews()
-		chatIdx := m.currentChatIndex()
-		if chatIdx < 0 {
-			m.selectedMsg = 0
-			m.refreshViewport()
-			return m, nil, true
-		}
-		if msgs := m.currentMessages(); len(msgs) > 0 {
-			m.selectedMsg = len(msgs) - 1
-		} else {
-			m.selectedMsg = 0
-		}
-		m.refreshViewport()
-		m.viewport.GotoBottom()
-		return m, nil, true
+		model, cmd := m.onChatSwitchSettled(msg)
+		return model, cmd, true
 
 	case flashClearMsg:
 		if msg.gen == m.flashGen {
@@ -1443,35 +739,12 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, nil, true
 
 	case AccountPasswordChangedMsg:
-		md := m.modals.Find(accountPasswordModalID)
-		if md == nil {
-			if msg.Err != nil {
-				return m, m.showNotification("changing the password: " + msg.Err.Error()), true
-			}
-			return m, nil, true
-		}
-		form := md.Body.(*modal.Form)
-		form.SetBusy("")
-		if msg.Err != nil {
-			form.SetError(msg.Err.Error())
-			return m, nil, true
-		}
-		m.modals.Remove(accountPasswordModalID)
-		return m, m.showNotification("password changed"), true
+		model, cmd := m.onAccountPasswordChanged(msg)
+		return model, cmd, true
 
 	case StoragePasswordChangedMsg:
-		md := m.modals.Find(storagePasswordModalID)
-		if md == nil {
-			return m, nil, true
-		}
-		form := md.Body.(*modal.Form)
-		form.SetBusy("")
-		if msg.Err != nil {
-			form.SetError(msg.Err.Error())
-			return m, nil, true
-		}
-		m.modals.Remove(storagePasswordModalID)
-		return m, m.showNotification("storage password saved"), true
+		model, cmd := m.onStoragePasswordChanged(msg)
+		return model, cmd, true
 
 	case StorageKeyRotatedMsg:
 		if msg.Err != nil {
@@ -1541,18 +814,8 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, nil, true
 
 	case DeviceNameMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		chat := m.accounts[msg.AccountIdx].Chats[chatIdx]
-		chat = chat.withResourceName(msg.Resource, msg.Name)
-		m.accounts[msg.AccountIdx].Chats[chatIdx] = chat
-		if msg.AccountIdx == m.currentAccount {
-			cmd := m.chats.SetItem(chatIdx, chat)
-			return m, cmd, true
-		}
-		return m, nil, true
+		model, cmd := m.onDeviceName(msg)
+		return model, cmd, true
 
 	case avatarPreviewLoadedMsg:
 		m.applyAvatarPreviewLoaded(msg)
@@ -1573,31 +836,698 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		// Decoded already; this only redraws.
 		return m, nil, true
 	case PresenceMsg:
-		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		chat := m.accounts[msg.AccountIdx].Chats[chatIdx]
-		chat.Resources = WithResource(chat.Resources, msg.Resource, msg.Presence)
-		if msg.Resource == "" {
-			// No resource part to track individually - this stanza is the
-			// whole story, same as before resource-aware aggregation existed.
-			chat.Presence = msg.Presence
-		} else {
-			chat.Presence = AggregatePresence(chat.Resources)
-		}
-		m.accounts[msg.AccountIdx].Chats[chatIdx] = chat
-		var cmd Cmd
-		if msg.AccountIdx == m.currentAccount {
-			cmd = m.chats.SetItem(chatIdx, chat)
-		}
-		if chat.Presence == PresenceOffline {
-			// They can't still be typing from a resource that just went
-			// away, and the "active" that would have said so never comes.
-			cmd = Batch(cmd, m.setPeerTyping(msg.AccountIdx, msg.From, "", false))
-		}
-		return m, cmd, true
+		model, cmd := m.onPresence(msg)
+		return model, cmd, true
 	}
 
 	return m, nil, false
+}
+
+// onOpenResult applies an openResultMsg.
+func (m Model) onOpenResult(msg openResultMsg) (Model, Cmd) {
+	m.clearTransfer(msg.target)
+	delete(m.downloadsInFlight, msg.target)
+	label := msg.target
+	if msg.isAttachment {
+		label = attachmentDisplayName(msg.target)
+	}
+	if msg.err != nil {
+		return m, m.showNotification("failed to open " + label)
+	}
+	retryFailedMediaThumbs()
+	m.refreshViewportKeepBottom()
+	return m, m.showNotification("opened " + label)
+}
+
+// onAttachmentSize applies an attachmentSizeMsg.
+func (m Model) onAttachmentSize(msg attachmentSizeMsg) (Model, Cmd) {
+	delete(m.attachmentSizeFetching, msg.target)
+	if msg.ok {
+		if m.attachmentSizes == nil {
+			m.attachmentSizes = make(map[string]int64)
+		}
+		m.attachmentSizes[msg.target] = msg.size
+	} else {
+		if m.attachmentSizeFailed == nil {
+			m.attachmentSizeFailed = make(map[string]bool)
+		}
+		m.attachmentSizeFailed[msg.target] = true
+	}
+	m.relabelChatFiles()
+	if info := m.modals.Find(infoModalID); info != nil {
+		info.Body.(*modal.Text).SetLines(m.infoLines()...)
+	}
+	return m, nil
+}
+
+// onComposedSendResult applies a ComposedSendResultMsg.
+func (m Model) onComposedSendResult(msg ComposedSendResultMsg) (Model, Cmd) {
+	for _, path := range msg.Paths {
+		m.clearTransfer(path)
+	}
+	if len(msg.Messages) == 0 {
+		if msg.Err != nil {
+			notification := "send failed: " + msg.Err.Error()
+			if msg.Err.Error() == uploadCanceledMsg {
+				notification = uploadCanceledMsg
+			}
+			cmd, ok := m.showFailedAttachmentPlaceholder(msg)
+			if !ok {
+				return m, Batch(m.showNotification(notification), m.offerDirectSend(msg))
+			}
+			return m, Batch(m.showNotification(notification), cmd, m.offerDirectSend(msg))
+		}
+		if msg.Queued {
+			// A pending placeholder, as a queued text gets.
+			chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
+			cmd := m.showNotification("offline — attachment(s) queued, will send on reconnect")
+			if chatIdx < 0 || msg.QueuedLocalID == "" {
+				return m, cmd
+			}
+			placeholder := Message{
+				LocalID: msg.QueuedLocalID,
+				Author:  "me",
+				Content: "[queued: " + filepath.Base(msg.QueuedPath) + "]",
+				SentAt:  now(),
+				IsMe:    true,
+				Pending: true,
+			}
+			m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
+			// Asked before setChatLastMessage: the activity bump it
+			// applies re-sorts the list, after which chatIdx names a
+			// different chat (see IncomingMessageMsg).
+			isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
+			cmd = Batch(cmd, m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(placeholder)))
+			if isOpenChat {
+				m.followNew(true)
+			}
+			return m, cmd
+		}
+		return m, nil
+	}
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
+	if chatIdx < 0 {
+		return m, m.showNotification("message sent")
+	}
+	if m.accounts[msg.AccountIdx].Messages == nil {
+		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
+	}
+	existing := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	var lastContent string
+	newMsgs := make([]Message, 0, len(msg.Messages))
+	for _, sent := range msg.Messages {
+		newMsg := Message{
+			ID:          sent.ID,
+			LocalID:     sent.LocalID,
+			Author:      "me",
+			Content:     sent.Content,
+			SentAt:      now(),
+			IsMe:        true,
+			Attachments: sent.Attachments,
+
+			QuotedAuthor:  msg.QuotedAuthor,
+			QuotedPreview: msg.QuotedPreview,
+		}
+		newMsg.ReplyToID = msg.ReplyToID
+		lastContent = MessagePreviewContent(newMsg)
+		// Each message's broadcast usually arrived before this batch
+		// result, so is shown already. Not a retry's placeholder, which
+		// is patched in place below.
+		isRetriedPlaceholder := msg.RetryOfLocalID != "" && newMsg.LocalID == msg.RetryOfLocalID
+		if !isRetriedPlaceholder &&
+			(messageIndexByID(existing, newMsg.ID) >= 0 || messageIndexByLocalID(existing, newMsg.LocalID) >= 0) {
+			continue
+		}
+		newMsgs = append(newMsgs, newMsg)
+	}
+	// A retry's first outcome patches the existing Failed placeholder
+	// (by LocalID) in place instead of appending a duplicate row — any
+	// further files in the batch still append as usual.
+	if msg.RetryOfLocalID != "" && len(newMsgs) > 0 {
+		if idx := messageIndexByLocalID(existing, msg.RetryOfLocalID); idx >= 0 {
+			newMsgs[0].LocalID = msg.RetryOfLocalID
+			existing[idx] = newMsgs[0]
+			m.accounts[msg.AccountIdx].Messages[chatIdx] = existing
+			newMsgs = newMsgs[1:]
+		}
+	}
+	m.appendAndTrim(msg.AccountIdx, chatIdx, newMsgs...)
+	var cmds []Cmd
+	cmds = append(cmds, m.setChatLastMessage(msg.AccountIdx, chatIdx, lastContent))
+	// Re-resolved after the sort setChatLastMessage just applied - see
+	// IncomingMessageMsg. Guarded rather than returned on, so a send
+	// failure is still reported even if the chat went away meanwhile.
+	chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.To)
+	if msg.Err != nil {
+		notification := "send failed: " + msg.Err.Error()
+		if msg.Err.Error() == uploadCanceledMsg {
+			notification = uploadCanceledMsg
+		}
+		cmds = append(cmds, m.showNotification(notification), m.offerDirectSend(msg))
+		if placeholder, ok := failedAttachmentPlaceholder(msg); ok && chatIdx >= 0 {
+			m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
+		}
+	}
+	if chatIdx >= 0 && msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
+		m.followNew(true)
+	}
+	return m, Batch(cmds...)
+}
+
+// onFileSendResult applies a FileSendResultMsg.
+func (m Model) onFileSendResult(msg FileSendResultMsg) (Model, Cmd) {
+	m.clearTransfer(msg.Path)
+	if msg.Err != nil {
+		if msg.Err.Error() == uploadCanceledMsg {
+			return m, m.showNotification(uploadCanceledMsg)
+		}
+		return m, m.showNotification("file send failed: " + msg.Err.Error())
+	}
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
+	if chatIdx < 0 {
+		return m, m.showNotification("file sent: " + filepath.Base(msg.Path))
+	}
+	if m.accounts[msg.AccountIdx].Messages == nil {
+		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
+	}
+	newMsg := Message{
+		ID:          msg.ID,
+		Author:      "me",
+		Content:     msg.URL,
+		SentAt:      now(),
+		IsMe:        true,
+		Attachments: []string{msg.URL},
+
+		QuotedAuthor:  msg.QuotedAuthor,
+		QuotedPreview: msg.QuotedPreview,
+	}
+	newMsg.ReplyToID = msg.ReplyToID
+	lastMsgCmd := m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(newMsg))
+	notice := m.showNotification("file sent: " + filepath.Base(msg.Path))
+	// Re-resolved after the sort setChatLastMessage just applied - see
+	// IncomingMessageMsg.
+	if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.To); chatIdx < 0 {
+		return m, Batch(lastMsgCmd, notice)
+	}
+	// Same race as ComposedSendResultMsg's batch: the upload runs async,
+	// so the daemon's broadcast of this very message can land before the
+	// result does and already be in the chat.
+	if messageIndexByID(m.accounts[msg.AccountIdx].Messages[chatIdx], newMsg.ID) >= 0 {
+		return m, Batch(lastMsgCmd, notice)
+	}
+	m.appendAndTrim(msg.AccountIdx, chatIdx, newMsg)
+	if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
+		m.followNew(true)
+	}
+	return m, Batch(lastMsgCmd, notice)
+}
+
+// onIncomingMessage applies an IncomingMessageMsg.
+func (m Model) onIncomingMessage(msg IncomingMessageMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
+	if chatIdx < 0 {
+		// A hidden chat comes back when they write, unless
+		// auto_unhide_disabled.
+		if m.autoUnhideDisabled || !m.isChatHidden(msg.AccountIdx, msg.From) {
+			return m, nil
+		}
+		unhideCmd := m.unhideChat(msg.AccountIdx, msg.From)
+		if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.From); chatIdx < 0 {
+			return m, unhideCmd
+		}
+		next, cmd := m.onIncomingMessage(msg)
+		return next, Batch(unhideCmd, cmd)
+	}
+	if i := messageIndexByID(m.accounts[msg.AccountIdx].Messages[chatIdx], msg.Message.ID); i >= 0 {
+		// Our own message, shown already when we sent it.
+		m.adoptStored(msg.AccountIdx, chatIdx, i, msg.Message)
+		return m, nil
+	}
+	if i := messageIndexByLocalID(m.accounts[msg.AccountIdx].Messages[chatIdx], msg.Message.LocalID); i >= 0 {
+		// A replayed queued send, whose placeholder has no ID yet.
+		m.adoptStored(msg.AccountIdx, chatIdx, i, msg.Message)
+		return m, nil
+	}
+	if m.accounts[msg.AccountIdx].Messages == nil {
+		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
+	}
+	// Their message ends their typing; not every client says "active".
+	var typingCmd Cmd
+	if !msg.Message.IsMe {
+		typingCmd = Batch(m.setPeerTyping(msg.AccountIdx, msg.From, "", false), m.setPeerTyping(msg.AccountIdx, msg.From, msg.Message.Author, false))
+	}
+	newMsg := msg.Message
+	newMsg.ReplyToID = msg.ReplyToID
+	if newMsg.SentAt.IsZero() {
+		newMsg.SentAt = now()
+	}
+	// Placed by when it was sent: one delayed on its way (offline
+	// storage, a re-sent stanza) can be older than what's shown.
+	if !m.placeAndTrim(msg.AccountIdx, chatIdx, newMsg) {
+		if m.isChatOnScreen(msg.AccountIdx, chatIdx) {
+			m.followTail()
+		}
+		return m, typingCmd
+	}
+	cmd := m.noteNewest(msg.AccountIdx, chatIdx, newMsg)
+	// Looked up again: the new activity re-sorted the chats.
+	if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.From); chatIdx < 0 {
+		return m, Batch(typingCmd, cmd)
+	}
+	if m.isChatOnScreen(msg.AccountIdx, chatIdx) {
+		m.followNew(newMsg.IsMe)
+	}
+	return m, Batch(typingCmd, cmd)
+}
+
+// onHistoryWindow applies a HistoryWindowMsg.
+func (m Model) onHistoryWindow(msg HistoryWindowMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	// The marks are the account on screen's (see forgetHistoryLoads).
+	var anchorID string
+	if msg.AccountIdx == m.currentAccount {
+		delete(m.loadingHistoryWindow, chatIdx)
+		anchorID = m.pendingWindowAnchor[chatIdx]
+		delete(m.pendingWindowAnchor, chatIdx)
+	}
+	if msg.Err != nil {
+		// Only the in-flight mark is cleared, so paging can retry.
+		return m, m.showNotification("loading history: " + msg.Err.Error())
+	}
+	if m.accounts[msg.AccountIdx].HistoryMore == nil {
+		m.accounts[msg.AccountIdx].HistoryMore = make(map[int]bool)
+	}
+	if m.accounts[msg.AccountIdx].HistoryNewer == nil {
+		m.accounts[msg.AccountIdx].HistoryNewer = make(map[int]bool)
+	}
+	m.accounts[msg.AccountIdx].HistoryMore[chatIdx] = msg.HasOlder
+	m.accounts[msg.AccountIdx].HistoryNewer[chatIdx] = msg.HasNewer
+	if m.accounts[msg.AccountIdx].Messages == nil {
+		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
+	}
+	// The window replaces what was loaded; a tail window keeps messages
+	// that arrived while it loaded (see mergeLiveTail).
+	newMessages := msg.Messages
+	if !msg.HasNewer {
+		newMessages = mergeLiveTail(newMessages, m.accounts[msg.AccountIdx].Messages[chatIdx])
+	}
+	m.accounts[msg.AccountIdx].Messages[chatIdx] = newMessages
+	chat := &m.accounts[msg.AccountIdx].Chats[chatIdx]
+	chat.HistoryBefore, chat.HistoryAfter = msg.Older, 0
+	if msg.HasNewer {
+		chat.HistoryAfter = max(0, msg.Total-msg.Older-len(msg.Messages))
+	}
+	if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
+		// The selection stays on its message, by ID; else the last one.
+		if idx := messageIndexByID(newMessages, anchorID); idx >= 0 {
+			m.selectedMsg = idx
+		} else {
+			m.selectedMsg = len(newMessages) - 1
+		}
+		if j := m.pendingScrollJump; j != nil && j.accountIdx == msg.AccountIdx && j.chatAddress == msg.From {
+			m.pendingScrollJump = nil
+			m.landScrollJump(newMessages, msg.AnchorStoreID)
+			return m, nil
+		}
+		if j := m.pendingDateJump; j != nil && j.accountIdx == msg.AccountIdx && j.chatAddress == msg.From {
+			m.pendingDateJump = nil
+			m.landOnDate(newMessages, j.day)
+			return m, nil
+		}
+		if anchorID != "" && anchorID == m.pendingReplyJump {
+			m.pendingReplyJump = ""
+			if idx := messageIndexByID(newMessages, anchorID); idx >= 0 {
+				m.flashMsgIdx = idx
+				m.flashGen++
+				m.refreshViewportFullScrollToCentered(idx)
+				return m, flashTimer(m.flashGen)
+			}
+		}
+		if anchorID == "" && !msg.HasNewer {
+			// The latest window, as jump-to-latest asks for: its end.
+			m.refreshViewport()
+			m.viewport.GotoBottom()
+			return m, nil
+		}
+		m.refreshViewportFullScrollToCentered(m.selectedMsg)
+	}
+	return m, nil
+}
+
+// onHistorySearchResult applies a HistorySearchResultMsg.
+func (m Model) onHistorySearchResult(msg HistorySearchResultMsg) (Model, Cmd) {
+	md := m.modals.Find(searchResultsModalID)
+	if md == nil {
+		return m, nil
+	}
+	body := md.Body.(*searchResultsBody)
+	if body.accountIdx != msg.AccountIdx || body.chatAddress != msg.From || body.query != msg.Query {
+		// A later search (or the results being closed) superseded this
+		// result — discard it rather than overwrite unrelated state.
+		return m, nil
+	}
+	body.status = ""
+	if msg.Err != nil {
+		body.err = msg.Err.Error()
+		return m, nil
+	}
+	body.messages, body.matches = msg.Messages, make([]int, len(msg.Messages))
+	for i := range body.matches {
+		body.matches[i] = i
+	}
+	body.relist()
+	return m, nil
+}
+
+// onMessageCorrected applies a MessageCorrectedMsg.
+func (m Model) onMessageCorrected(msg MessageCorrectedMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	idx := messageIndexByID(msgs, msg.ReplaceID)
+	if idx < 0 {
+		return m, nil
+	}
+	msgs[idx].Content = msg.NewContent
+	msgs[idx].Unstyled = msg.Unstyled
+	msgs[idx].Encrypted = msg.Encrypted
+	msgs[idx].EncMethod = msg.EncMethod
+	msgs[idx].Edited = true
+	// Asked before setChatLastMessage: the activity bump it applies
+	// re-sorts the list, after which chatIdx names a different chat (see
+	// IncomingMessageMsg).
+	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
+	var cmd Cmd
+	if idx == len(msgs)-1 {
+		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(msgs[idx]))
+	}
+	if isOpenChat {
+		m.refreshViewport()
+	}
+	return m, cmd
+}
+
+// onMessageRetracted applies a MessageRetractedMsg.
+func (m Model) onMessageRetracted(msg MessageRetractedMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	idx := messageIndexByID(msgs, msg.RetractID)
+	if idx < 0 {
+		return m, nil
+	}
+	msgs[idx].Retracted = true
+	// Asked before setChatLastMessage: the activity bump it applies
+	// re-sorts the list, after which chatIdx names a different chat (see
+	// IncomingMessageMsg).
+	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
+	var cmd Cmd
+	if idx == len(msgs)-1 {
+		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, retractedPreview)
+	}
+	if isOpenChat {
+		m.refreshViewport()
+	}
+	return m, cmd
+}
+
+// onMessageDelivered applies a MessageDeliveredMsg.
+func (m Model) onMessageDelivered(msg MessageDeliveredMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	idx := messageIndexByID(msgs, msg.MessageID)
+	if idx < 0 {
+		return m, nil
+	}
+	msgs[idx].Delivered = true
+	if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
+		m.refreshViewport()
+	}
+	return m, nil
+}
+
+// onMessageServerAcked applies a MessageServerAckedMsg.
+func (m Model) onMessageServerAcked(msg MessageServerAckedMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	idx := messageIndexByID(msgs, msg.MessageID)
+	if idx < 0 {
+		return m, nil
+	}
+	// Failed before, then resent.
+	msgs[idx].ServerAcked, msgs[idx].Failed = true, false
+	if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
+		m.refreshViewport()
+	}
+	return m, nil
+}
+
+// onMessageSendFailed applies a MessageSendFailedMsg.
+func (m Model) onMessageSendFailed(msg MessageSendFailedMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	idx := messageIndexByID(msgs, msg.MessageID)
+	if idx < 0 {
+		return m, nil
+	}
+	if msg.Reason != "" {
+		// Bounced by the recipient's side: not delivered, whatever our
+		// own server's ack said - and worth saying even with the chat
+		// open, since a ✗ alone doesn't say why.
+		msgs[idx].Failed, msgs[idx].ServerAcked = true, false
+		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
+			m.refreshViewport()
+		}
+		return m, m.showNotification("not delivered to " + msg.To + ": " + msg.Reason)
+	}
+	if msgs[idx].ServerAcked {
+		// Lost the race against a real ack that arrived just before the
+		// connection was declared dead - trust the ack, not the timeout.
+		return m, nil
+	}
+	msgs[idx].Failed = true
+	var cmd Cmd
+	if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
+		m.refreshViewport()
+	} else {
+		cmd = m.showNotification("send failed: connection dropped")
+	}
+	return m, cmd
+}
+
+// onMessageSendResolved applies a MessageSendResolvedMsg.
+func (m Model) onMessageSendResolved(msg MessageSendResolvedMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	idx := messageIndexByLocalID(msgs, msg.LocalID)
+	if idx < 0 {
+		return m, nil
+	}
+	msgs[idx].Pending = false
+	var cmd Cmd
+	if msg.Err != "" {
+		msgs[idx].Failed = true
+		cmd = m.showNotification("send failed: " + msg.Err)
+	} else {
+		msgs[idx].ID = msg.ID
+		msgs[idx].Encrypted = msg.Encrypted
+		msgs[idx].EncMethod = msg.EncMethod
+		if msg.Attachments != nil {
+			msgs[idx].Content = msg.Content
+			msgs[idx].Attachments = msg.Attachments
+		}
+	}
+	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
+	lastMsgCmd := m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(msgs[idx]))
+	if isOpenChat {
+		m.refreshViewport()
+	}
+	return m, Batch(cmd, lastMsgCmd)
+}
+
+// onOutboxDeleted applies an OutboxDeletedMsg.
+func (m Model) onOutboxDeleted(msg OutboxDeletedMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	idx := messageIndexByLocalID(msgs, msg.LocalID)
+	if idx < 0 {
+		return m, nil
+	}
+	selectedMsg := m.selectedMsg
+	if msg.AccountIdx != m.currentAccount || chatIdx != m.currentChatIndex() {
+		selectedMsg = idx // not the open chat - removeMessageAt's adjustment is meaningless, just needs to not go negative below
+	}
+	msgs, selectedMsg = removeMessageAt(msgs, idx, selectedMsg)
+	m.accounts[msg.AccountIdx].Messages[chatIdx] = msgs
+	if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
+		m.selectedMsg = selectedMsg
+		m.refreshViewport()
+	}
+	return m, nil
+}
+
+// onMessagePurged applies a MessagePurgedMsg.
+func (m Model) onMessagePurged(msg MessagePurgedMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.Peer)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	idx := messageIndexByID(msgs, msg.MessageID)
+	if idx < 0 {
+		return m, nil
+	}
+	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
+	selectedMsg := m.selectedMsg
+	if !isOpenChat {
+		selectedMsg = idx // same as OutboxDeletedMsg: no live selection to adjust, just keep it in range
+	}
+	wasLast := idx == len(msgs)-1
+	msgs, selectedMsg = removeMessageAt(msgs, idx, selectedMsg)
+	m.accounts[msg.AccountIdx].Messages[chatIdx] = msgs
+	var cmd Cmd
+	if wasLast {
+		preview := ""
+		if len(msgs) > 0 {
+			preview = MessagePreviewContent(msgs[len(msgs)-1])
+		}
+		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, preview)
+	}
+	if isOpenChat {
+		m.selectedMsg = selectedMsg
+		m.refreshViewport()
+	}
+	return m, cmd
+}
+
+// onMessageReactions applies a MessageReactionsMsg.
+func (m Model) onMessageReactions(msg MessageReactionsMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	idx := messageIndexByID(msgs, msg.MessageID)
+	if idx < 0 {
+		return m, nil
+	}
+	msgs[idx].Reactions = msg.Reactions
+	// Asked before setChatLastMessage: the activity bump it applies
+	// re-sorts the list, after which chatIdx names a different chat (see
+	// IncomingMessageMsg).
+	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
+	var cmd Cmd
+	if idx == len(msgs)-1 {
+		preview := MessagePreviewContent(msgs[idx])
+		if len(msg.Reactions) > 0 {
+			preview = "reacted " + renderReactions(msg.Reactions)
+		}
+		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, preview)
+	}
+	if isOpenChat {
+		m.refreshViewport()
+	}
+	return m, cmd
+}
+
+// onHistorySynced applies a HistorySyncedMsg.
+func (m Model) onHistorySynced(msg HistorySyncedMsg) (Model, Cmd) {
+	if len(msg.Messages) == 0 {
+		return m, nil
+	}
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	if m.accounts[msg.AccountIdx].Messages == nil {
+		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
+	}
+	var lastMsgCmd Cmd
+	if m.placeAndTrim(msg.AccountIdx, chatIdx, msg.Messages...) {
+		lastMsgCmd = m.noteNewest(msg.AccountIdx, chatIdx, msg.Messages[len(msg.Messages)-1])
+	}
+	// Re-resolved after the sort, same as IncomingMessageMsg above.
+	if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.From); chatIdx < 0 {
+		return m, lastMsgCmd
+	}
+	// Same repaint as IncomingMessageMsg above.
+	if m.isChatOnScreen(msg.AccountIdx, chatIdx) {
+		m.followTail()
+	}
+	return m, lastMsgCmd
+}
+
+// onChatUnread applies a ChatUnreadMsg.
+func (m Model) onChatUnread(msg ChatUnreadMsg) (Model, Cmd) {
+	accountIdx := m.accountIndexByJID(msg.AccountJID)
+	chatIdx := m.chatIndexByAddress(accountIdx, msg.ChatAddress)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	if msg.Count > 0 && m.isChatFocused(accountIdx, chatIdx) {
+		// Counted before the daemon heard this client had the chat open
+		// (focus is reported asynchronously); it's being read.
+		return m, m.resetChatUnread(accountIdx, chatIdx)
+	}
+	return m, m.setChatUnread(accountIdx, chatIdx, msg.Count)
+}
+
+// onChatSwitchSettled applies a chatSwitchSettledMsg.
+func (m Model) onChatSwitchSettled(msg chatSwitchSettledMsg) (Model, Cmd) {
+	if msg.gen != m.chatSwitchGen {
+		return m, nil
+	}
+	trimPreviews()
+	chatIdx := m.currentChatIndex()
+	if chatIdx < 0 {
+		m.selectedMsg = 0
+		m.refreshViewport()
+		return m, nil
+	}
+	if msgs := m.currentMessages(); len(msgs) > 0 {
+		m.selectedMsg = len(msgs) - 1
+	} else {
+		m.selectedMsg = 0
+	}
+	m.refreshViewport()
+	m.viewport.GotoBottom()
+	return m, nil
+}
+
+// onDeviceName applies a DeviceNameMsg.
+func (m Model) onDeviceName(msg DeviceNameMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	chat := m.accounts[msg.AccountIdx].Chats[chatIdx]
+	chat = chat.withResourceName(msg.Resource, msg.Name)
+	m.accounts[msg.AccountIdx].Chats[chatIdx] = chat
+	if msg.AccountIdx == m.currentAccount {
+		cmd := m.chats.SetItem(chatIdx, chat)
+		return m, cmd
+	}
+	return m, nil
 }

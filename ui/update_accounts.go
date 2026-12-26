@@ -1,0 +1,258 @@
+package ui
+
+import (
+	"maps"
+
+	"github.com/jim-ww/kage/ui/modal"
+)
+
+// What handleEventMsg hands on about accounts, chats and contacts.
+
+// onChatAdded applies a ChatAddedMsg.
+func (m Model) onChatAdded(msg ChatAddedMsg) (Model, Cmd) {
+	if msg.AccountIdx < 0 || msg.AccountIdx >= len(m.accounts) {
+		return m, nil
+	}
+	// An upsert, so a push that merely renames a contact (another of our
+	// clients editing the roster) updates the row in place instead of
+	// appending a second one for the same address.
+	if idx := m.chatIndexByAddress(msg.AccountIdx, msg.Chat.Address); idx >= 0 {
+		chat := m.accounts[msg.AccountIdx].Chats[idx]
+		renamed := msg.Chat.Name != "" && chat.Name != msg.Chat.Name
+		resubscribed := chat.Subscription != msg.Chat.Subscription || chat.SubscriptionPending != msg.Chat.SubscriptionPending ||
+			chat.SubscriptionRequest != msg.Chat.SubscriptionRequest
+		// A row made ahead of the daemon's (see openChatByAddress)
+		// learns what kind of chat it is.
+		retyped := chat.Room != msg.Chat.Room || chat.PrivateRoom != msg.Chat.PrivateRoom
+		if retyped {
+			chat.Room, chat.PrivateRoom, chat.EncryptionMode = msg.Chat.Room, msg.Chat.PrivateRoom, msg.Chat.EncryptionMode
+			chat.Nick, chat.Subject, chat.Joined, chat.JoinError, chat.Occupants = msg.Chat.Nick, msg.Chat.Subject, msg.Chat.Joined, msg.Chat.JoinError, msg.Chat.Occupants
+			chat.Presence = msg.Chat.Presence
+		}
+		if !renamed && !resubscribed && !retyped {
+			return m, nil
+		}
+		if renamed {
+			chat.Name = msg.Chat.Name
+		}
+		chat.Subscription, chat.SubscriptionPending, chat.SubscriptionRequest = msg.Chat.Subscription, msg.Chat.SubscriptionPending, msg.Chat.SubscriptionRequest
+		m.accounts[msg.AccountIdx].Chats[idx] = chat
+		var cmd Cmd
+		if msg.AccountIdx == m.currentAccount {
+			cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
+		}
+		return m, cmd
+	}
+	// A chat the user hid stays hidden: it goes to the stash, where
+	// unhiding (or the auto-unhide an incoming message triggers) picks
+	// it up, rather than reappearing in the list on its own.
+	if m.isChatHidden(msg.AccountIdx, msg.Chat.Address) {
+		return m, nil
+	}
+	chat := msg.Chat
+	chat.Hidden = false
+	if len(msg.Messages) > 0 {
+		last := msg.Messages[len(msg.Messages)-1]
+		chat.LastMessage = MessagePreviewContent(last)
+		chat.LastActivity = last.SentAt
+	}
+	chatIdx := len(m.accounts[msg.AccountIdx].Chats)
+	m.accounts[msg.AccountIdx].Chats = append(m.accounts[msg.AccountIdx].Chats, chat)
+	if len(msg.Messages) > 0 {
+		if m.accounts[msg.AccountIdx].Messages == nil {
+			m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
+		}
+		m.accounts[msg.AccountIdx].Messages[chatIdx] = msg.Messages
+	}
+	var cmd Cmd
+	if msg.AccountIdx == m.currentAccount {
+		cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
+	}
+	return m, cmd
+}
+
+// onContactAdded applies a ContactAddedMsg.
+func (m Model) onContactAdded(msg ContactAddedMsg) (Model, Cmd) {
+	body := m.contactsOpen()
+	md := m.modals.Find(addContactModalID)
+	if body == nil || md == nil || body.accountIdx != msg.AccountIdx {
+		return m, nil
+	}
+	form := md.Body.(*modal.Form)
+	form.SetBusy("")
+	if msg.Err != nil {
+		form.SetError(msg.Err.Error())
+		return m, nil
+	}
+	m.modals.Remove(addContactModalID)
+	var cmd Cmd
+	if m.chatIndexByAddress(msg.AccountIdx, msg.Address) < 0 {
+		chat := Chat{Name: msg.Address, Address: msg.Address}
+		m.accounts[msg.AccountIdx].Chats = append(m.accounts[msg.AccountIdx].Chats, chat)
+		if msg.AccountIdx == m.currentAccount {
+			cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
+		}
+	}
+	m.refreshContacts()
+	return m, Batch(cmd, m.showNotification("contact added: "+msg.Address))
+}
+
+// onBlockedSet applies a BlockedSetMsg.
+func (m Model) onBlockedSet(msg BlockedSetMsg) (Model, Cmd) {
+	done, doing := "blocked ", "blocking "
+	if !msg.Blocked {
+		done, doing = "unblocked ", "unblocking "
+	}
+	if msg.Err != nil {
+		return m, m.showNotification(doing + msg.Address + ": " + msg.Err.Error())
+	}
+	if msg.Locally && msg.Blocked {
+		return m, m.showNotification(done + msg.Address + " in kage only: the server can't block, so other clients still get their messages")
+	}
+	return m, m.showNotification(done + msg.Address)
+}
+
+// onAccountConnected applies an AccountConnectedMsg.
+func (m Model) onAccountConnected(msg AccountConnectedMsg) (Model, Cmd) {
+	if msg.Index < 0 || msg.Index >= len(m.accounts) {
+		return m, nil
+	}
+	m.accounts[msg.Index] = msg.Account
+	m.stripHiddenChats(msg.Index)
+	cmd := m.sortChatsByActivity(msg.Index)
+	if msg.Index == m.currentAccount {
+		m.refreshViewport()
+		cmd = Batch(cmd, m.openPendingChat(), m.landedInChat())
+	}
+	return m, cmd
+}
+
+// onAccountsSnapshot applies an AccountsSnapshotMsg.
+func (m Model) onAccountsSnapshot(msg AccountsSnapshotMsg) (Model, Cmd) {
+	if msg.Err != "" {
+		return m, m.showNotification("loading accounts: " + msg.Err)
+	}
+	cmd := m.installAccounts(msg.Accounts, msg.StartAccount)
+	m.defaultAccount = msg.DefaultAccount
+	var callCmd Cmd
+	if msg.CallState != nil {
+		m, callCmd = m.handleCallStateMsg(*msg.CallState)
+	}
+	m.refreshViewport()
+	// Re-armed: an AccountConnectedMsg may have landed on the chats this
+	// replaced.
+	m.landedOnce = false
+	return m, Batch(cmd, callCmd, m.openPendingChat(), m.landedInChat())
+}
+
+// onAccountLive applies an AccountLiveMsg.
+func (m Model) onAccountLive(msg AccountLiveMsg) (Model, Cmd) {
+	if msg.Index < 0 || msg.Index >= len(m.accounts) {
+		return m, nil
+	}
+	m.accounts[msg.Index].Connecting = false
+	m.accounts[msg.Index].ConnectError = ""
+	m.accounts[msg.Index].SupportsInvisible = msg.SupportsInvisible
+	var cmd Cmd
+	if len(msg.NewChats) > 0 {
+		m.accounts[msg.Index].Chats = append(m.accounts[msg.Index].Chats, msg.NewChats...)
+		if m.accounts[msg.Index].Messages == nil {
+			m.accounts[msg.Index].Messages = make(map[int][]Message)
+		}
+		maps.Copy(m.accounts[msg.Index].Messages, msg.NewMessages)
+		if m.accounts[msg.Index].HistoryMore == nil {
+			m.accounts[msg.Index].HistoryMore = make(map[int]bool)
+		}
+		maps.Copy(m.accounts[msg.Index].HistoryMore, msg.NewHistoryMore)
+		m.stripHiddenChats(msg.Index)
+		cmd = m.sortChatsByActivity(msg.Index)
+	}
+	if msg.Index == m.currentAccount {
+		m.refreshViewport()
+		cmd = Batch(cmd, m.openPendingChat(), m.landedInChat())
+	}
+	return m, cmd
+}
+
+// onAccountRemoved applies an AccountRemovedMsg.
+func (m Model) onAccountRemoved(msg AccountRemovedMsg) (Model, Cmd) {
+	if msg.Index < 0 || msg.Index >= len(m.accounts) {
+		return m, nil
+	}
+	if m.accounts[msg.Index].Removed {
+		// Already applied - the removing client gets both the RPC result
+		// and the broadcast that tells every other client.
+		return m, nil
+	}
+	name := m.accounts[msg.Index].DisplayName()
+	m.accounts[msg.Index].Removed = true
+	m.accounts[msg.Index].Connecting = false
+	m.accounts[msg.Index].ConnectError = ""
+	if msg.Index == m.currentAccount {
+		m.refreshViewport()
+	}
+	return m, m.showNotification("removed account " + name)
+}
+
+// onAccountPasswordChanged applies an AccountPasswordChangedMsg.
+func (m Model) onAccountPasswordChanged(msg AccountPasswordChangedMsg) (Model, Cmd) {
+	md := m.modals.Find(accountPasswordModalID)
+	if md == nil {
+		if msg.Err != nil {
+			return m, m.showNotification("changing the password: " + msg.Err.Error())
+		}
+		return m, nil
+	}
+	form := md.Body.(*modal.Form)
+	form.SetBusy("")
+	if msg.Err != nil {
+		form.SetError(msg.Err.Error())
+		return m, nil
+	}
+	m.modals.Remove(accountPasswordModalID)
+	return m, m.showNotification("password changed")
+}
+
+// onStoragePasswordChanged applies a StoragePasswordChangedMsg.
+func (m Model) onStoragePasswordChanged(msg StoragePasswordChangedMsg) (Model, Cmd) {
+	md := m.modals.Find(storagePasswordModalID)
+	if md == nil {
+		return m, nil
+	}
+	form := md.Body.(*modal.Form)
+	form.SetBusy("")
+	if msg.Err != nil {
+		form.SetError(msg.Err.Error())
+		return m, nil
+	}
+	m.modals.Remove(storagePasswordModalID)
+	return m, m.showNotification("storage password saved")
+}
+
+// onPresence applies a PresenceMsg.
+func (m Model) onPresence(msg PresenceMsg) (Model, Cmd) {
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
+	if chatIdx < 0 {
+		return m, nil
+	}
+	chat := m.accounts[msg.AccountIdx].Chats[chatIdx]
+	chat.Resources = WithResource(chat.Resources, msg.Resource, msg.Presence)
+	if msg.Resource == "" {
+		// No resource part to track individually - this stanza is the
+		// whole story, same as before resource-aware aggregation existed.
+		chat.Presence = msg.Presence
+	} else {
+		chat.Presence = AggregatePresence(chat.Resources)
+	}
+	m.accounts[msg.AccountIdx].Chats[chatIdx] = chat
+	var cmd Cmd
+	if msg.AccountIdx == m.currentAccount {
+		cmd = m.chats.SetItem(chatIdx, chat)
+	}
+	if chat.Presence == PresenceOffline {
+		// They can't still be typing from a resource that just went
+		// away, and the "active" that would have said so never comes.
+		cmd = Batch(cmd, m.setPeerTyping(msg.AccountIdx, msg.From, "", false))
+	}
+	return m, cmd
+}
