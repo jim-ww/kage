@@ -74,9 +74,7 @@ func TestGroupChatLive(t *testing.T) {
 	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
 
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	room := testRoomAddress()
 
 	// A room that doesn't exist yet is created by joining it.
 	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
@@ -90,9 +88,7 @@ func TestGroupChatLive(t *testing.T) {
 		t.Errorf("alice's bookmarks = %+v", bookmarks)
 	}
 
-	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
-		t.Fatalf("bob joining: %v", err)
-	}
+	joinTestRoom(t, bobA, room, "bob")
 	eventually(t, 5*time.Second, "alice seeing bob in the room", func() bool {
 		st, _ := alice.room(room)
 		_, in := st.occupants["bob"]
@@ -218,9 +214,7 @@ func TestGroupChatNickTaken(t *testing.T) {
 	aliceA, _ := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
 
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	room := testRoomAddress()
 	if err := aliceA.JoinRoom(0, room, "same", ""); err != nil {
 		t.Fatalf("alice creating the room: %v", err)
 	}
@@ -240,12 +234,7 @@ func TestBookmarkedElsewhereJoined(t *testing.T) {
 	ctx := context.Background()
 	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
 
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("creating the room: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
 
 	// Another device: the same account, nothing stored.
 	client, err := xmpp.Dial(ctx, alice.account.JID, alice.account.Password, tlsConfig)
@@ -281,12 +270,7 @@ func TestRoomArchiveCatchUp(t *testing.T) {
 	aliceA, _ := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
 
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("creating the room: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
 	for _, body := range []string{"one", "two", "three"} {
 		if _, err := aliceA.Send(0, room, body, ui.SendOptions{}); err != nil {
 			t.Fatal(err)
@@ -294,9 +278,7 @@ func TestRoomArchiveCatchUp(t *testing.T) {
 	}
 	time.Sleep(300 * time.Millisecond) // archived
 
-	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
-		t.Fatalf("bob joining: %v", err)
-	}
+	joinTestRoom(t, bobA, room, "bob")
 	if st, _ := bob.room(room); !st.info.MAM {
 		t.Fatalf("room has no archive: %+v", st.info)
 	}
@@ -340,9 +322,7 @@ func TestGoneRoomNotRecreated(t *testing.T) {
 	ctx := context.Background()
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
 
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	room := testRoomAddress()
 	bob.putRoom(room, "Gone", "bob", "", true)
 	client := bob.client.Load()
 	bob.sendJoin(ctx, bobA.srv, 0, client, room, false)
@@ -354,6 +334,26 @@ func TestGoneRoomNotRecreated(t *testing.T) {
 	_, err := client.RoomInfo(ctx, room)
 	if se := (stanza.Error{}); !errors.As(err, &se) || se.Condition != stanza.ItemNotFound {
 		t.Errorf("asking the room after rejoining: %v, want item-not-found", err)
+	}
+}
+
+// testRoomAddress is the address of a room there isn't yet.
+func testRoomAddress() string {
+	return "kagetest-" + strings.ToLower(rand.Text()) + "@conference.localhost"
+}
+
+// newTestRoom is the address of a new room, a in it as nick, its owner.
+func newTestRoom(t *testing.T, a *adapter, nick string) string {
+	t.Helper()
+	room := testRoomAddress()
+	joinTestRoom(t, a, room, nick)
+	return room
+}
+
+func joinTestRoom(t *testing.T, a *adapter, room, nick string) {
+	t.Helper()
+	if err := a.JoinRoom(0, room, nick, ""); err != nil {
+		t.Fatalf("%s joining: %v", nick, err)
 	}
 }
 
@@ -377,12 +377,7 @@ func TestEncryptedRoomLive(t *testing.T) {
 	aliceA, alice := newOmemoRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newOmemoRoomTestAccount(ctx, t, tlsConfig)
 
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("creating the room: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
 	client := alice.client.Load()
 	if err := client.SetRoomConfig(ctx, room, map[string]string{
 		"muc#roomconfig_membersonly": "1",
@@ -398,9 +393,7 @@ func TestEncryptedRoomLive(t *testing.T) {
 		t.Fatalf("private room's encryption = %q", mode)
 	}
 
-	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
-		t.Fatalf("bob joining: %v", err)
-	}
+	joinTestRoom(t, bobA, room, "bob")
 	if mode := resolveEncryptionMode(ctx, bob, room); mode != "omemo-v1" {
 		t.Fatalf("bob's view of the room's encryption = %q", mode)
 	}
@@ -443,15 +436,8 @@ func TestRoomSubjectLive(t *testing.T) {
 	ctx := context.Background()
 	aliceA, _ := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("alice creating the room: %v", err)
-	}
-	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
-		t.Fatalf("bob joining: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
+	joinTestRoom(t, bobA, room, "bob")
 	if err := aliceA.SetRoomSubject(0, room, "today: tests"); err != nil {
 		t.Fatalf("alice setting the subject: %v", err)
 	}
@@ -479,12 +465,7 @@ func TestInviteToMembersOnlyRoom(t *testing.T) {
 	ctx := context.Background()
 	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("alice creating the room: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
 	client := alice.client.Load()
 	if err := client.SetRoomConfig(ctx, room, map[string]string{"muc#roomconfig_membersonly": "1"}); err != nil {
 		t.Fatalf("making the room members-only: %v", err)
@@ -508,12 +489,7 @@ func TestModerateOccupantLive(t *testing.T) {
 	ctx := context.Background()
 	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("alice creating the room: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
 	join := func() {
 		t.Helper()
 		if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
@@ -575,15 +551,8 @@ func TestRoomSettingsLive(t *testing.T) {
 	ctx := context.Background()
 	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, _ := newRoomTestAccount(ctx, t, tlsConfig)
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("alice creating the room: %v", err)
-	}
-	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
-		t.Fatalf("bob joining: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
+	joinTestRoom(t, bobA, room, "bob")
 	if _, err := bobA.RoomSettings(0, room); err == nil {
 		t.Error("bob, not an owner, read the settings")
 	}
@@ -687,9 +656,7 @@ func TestPrivateGroupInviteAndLeave(t *testing.T) {
 		t.Fatalf("bob's bookmarks before accepting = %+v", bookmarks)
 	}
 
-	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
-		t.Fatalf("bob joining: %v", err)
-	}
+	joinTestRoom(t, bobA, room, "bob")
 	eventually(t, 5*time.Second, "alice seeing bob in the group", func() bool {
 		st, _ := alice.room(room)
 		_, in := st.occupants["bob"]
@@ -814,9 +781,7 @@ func TestLegacyBookmarkRetractedElsewhere(t *testing.T) {
 	ctx := context.Background()
 	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, _ := newRoomTestAccount(ctx, t, tlsConfig)
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	room := testRoomAddress()
 	// Someone made it: a bookmarked room that's gone isn't made again.
 	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
 		t.Fatalf("bob creating the room: %v", err)
@@ -870,12 +835,7 @@ func TestDeclineRoomInviteLive(t *testing.T) {
 	ctx := context.Background()
 	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("alice creating the room: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
 
 	sockPath := filepath.Join(t.TempDir(), "kage.sock")
 	ln, err := ipc.Listen(sockPath)
@@ -919,12 +879,7 @@ func TestVoiceRequestLive(t *testing.T) {
 	ctx := context.Background()
 	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("alice creating the room: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
 	if err := alice.client.Load().SetRoomConfig(ctx, room, map[string]string{"muc#roomconfig_moderatedroom": "1"}); err != nil {
 		t.Fatalf("making the room moderated: %v", err)
 	}
@@ -948,9 +903,7 @@ func TestVoiceRequestLive(t *testing.T) {
 	t.Cleanup(func() { conn.Close() })
 	waitForClients(t, aliceA.srv, 1)
 
-	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
-		t.Fatalf("bob joining: %v", err)
-	}
+	joinTestRoom(t, bobA, room, "bob")
 	role := func() string {
 		st, _ := bob.room(room)
 		return st.occupants["bob"].Role
@@ -981,15 +934,8 @@ func TestRegisterWithRoomLive(t *testing.T) {
 	ctx := context.Background()
 	aliceA, _ := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("alice creating the room: %v", err)
-	}
-	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
-		t.Fatalf("bob joining: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
+	joinTestRoom(t, bobA, room, "bob")
 	reg, err := bobA.RoomRegistration(0, room)
 	if err != nil {
 		t.Fatalf("asking the room: %v", err)
@@ -1020,15 +966,8 @@ func TestDestroyRoomLive(t *testing.T) {
 	ctx := context.Background()
 	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("alice creating the room: %v", err)
-	}
-	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
-		t.Fatalf("bob joining: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
+	joinTestRoom(t, bobA, room, "bob")
 	if err := bobA.DestroyRoom(0, room); err == nil {
 		t.Fatal("bob, a participant, destroyed the room")
 	}
@@ -1052,15 +991,8 @@ func TestRoomAffiliationsLive(t *testing.T) {
 	aliceA, alice := newRoomTestAccount(ctx, t, tlsConfig)
 	bobA, bob := newRoomTestAccount(ctx, t, tlsConfig)
 	aliceJID, bobJID := bareJID(alice.account.JID), bareJID(bob.account.JID)
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
-	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
-		t.Fatalf("alice creating the room: %v", err)
-	}
-	if err := bobA.JoinRoom(0, room, "bob", ""); err != nil {
-		t.Fatalf("bob joining: %v", err)
-	}
+	room := newTestRoom(t, aliceA, "alice")
+	joinTestRoom(t, bobA, room, "bob")
 	if _, err := bobA.RoomAffiliations(0, room); err == nil {
 		t.Error("bob, a participant, read the room's lists")
 	}

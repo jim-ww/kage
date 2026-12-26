@@ -4,8 +4,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"testing"
 	"time"
@@ -26,9 +24,7 @@ func TestSentAroundADropLive(t *testing.T) {
 	setupOmemo(ctx, alice)
 	setupOmemo(ctx, bob)
 
-	var b [6]byte
-	_, _ = rand.Read(b[:])
-	room := "kagetest-" + hex.EncodeToString(b[:]) + "@conference.localhost"
+	room := testRoomAddress()
 	if err := aliceA.JoinRoom(0, room, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
