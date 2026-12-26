@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"time"
 	"unicode/utf8"
 
 	"mellium.im/xmpp/disco/info"
@@ -35,9 +36,15 @@ func (c *Client) Send(ctx context.Context, to, body string, opts SendOptions) (s
 	return msg.ID, nil
 }
 
+// supportAnswerTimeout is how long a message waits for its recipient's
+// client to say whether it acknowledges messages.
+const supportAnswerTimeout = 5 * time.Second
+
 // entitySupports reports whether j says it supports feature; not if it
-// can't be asked.
+// can't be asked, or doesn't answer in time.
 func (c *Client) entitySupports(ctx context.Context, j jid.JID, feature string) bool {
+	ctx, cancel := context.WithTimeout(ctx, supportAnswerTimeout)
+	defer cancel()
 	got, err := c.entityInfo(ctx, j)
 	if err != nil {
 		slog.Debug("asking what an entity supports", "jid", j.String(), "err", err)

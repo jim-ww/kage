@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/jim-ww/kage/crypto/gpg"
@@ -182,7 +183,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 				// This message is lost, but the sender would keep sending on
 				// a session we don't have: build one (XEP-0384 §6). Any other
 				// failure is left to the user to reset (§8).
-				healBrokenSession(ctx, s, mgr, protocol, enc.Sender, bareJID(msgEv.From))
+				s.healLater(ctx, mgr, protocol, enc.Sender, bareJID(msgEv.From))
 			}
 			if enc.Payload == nil {
 				// Key material only: no message was missed (§8).
@@ -403,6 +404,24 @@ func shouldNotify(accountJID, from string, decryptFailed, outgoing bool) bool {
 // alone with a key-transport message: it can't learn otherwise
 // (XEP-0384 §6).
 func healBrokenSession(ctx context.Context, s *accountSession, mgr *omemolib.Manager, protocol omemolib.Protocol, sender omemolib.Device, peerBareJID string) error {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	client, err := s.liveClient()
+	if err != nil {
+		return err
+	}
+	// Fetched ahead: the manager fetches holding the device's lock, which
+	// decrypting its next message waits for.
+	transport := client.OmemoTransport()
+	if protocol == omemolib.ProtocolV1 {
+		transport = client.OmemoTransportV1()
+	}
+	bundle, err := transport.FetchBundle(ctx, sender)
+	if err != nil {
+		slog.Warn("healing broken omemo session: fetching the device's keys", "peer", peerBareJID, "device", sender.ID, "err", err)
+		return err
+	}
+	ctx = context.WithValue(ctx, fetchedBundleKey{}, fetchedBundle{sender, bundle})
 	if err := mgr.ResetSession(ctx, sender); err != nil {
 		slog.Warn("healing broken omemo session: clearing stale session", "peer", peerBareJID, "device", sender.ID, "err", err)
 		return err
@@ -418,6 +437,67 @@ func healBrokenSession(ctx context.Context, s *accountSession, mgr *omemolib.Man
 	}
 	slog.Debug("healing broken omemo session: rebuilt session and sent key-transport reply", "peer", peerBareJID, "device", sender.ID)
 	return nil
+}
+
+// fetchedBundle is a device's bundle, passed in a context under
+// fetchedBundleKey to a manager that would fetch it.
+type fetchedBundle struct {
+	dev    omemolib.Device
+	bundle omemolib.Bundle
+}
+
+type fetchedBundleKey struct{}
+
+// prefetchTransport is a Transport that takes the bundle its context has.
+type prefetchTransport struct{ omemolib.Transport }
+
+func (t prefetchTransport) FetchBundle(ctx context.Context, dev omemolib.Device) (omemolib.Bundle, error) {
+	if f, ok := ctx.Value(fetchedBundleKey{}).(fetchedBundle); ok && f.dev == dev {
+		return f.bundle, nil
+	}
+	return t.Transport.FetchBundle(ctx, dev)
+}
+
+// maxHealing is how many sessions an account builds anew at once: anyone
+// can send messages that ask for it.
+const maxHealing = 8
+
+// inBackground runs heal, for a session with dev, unless one runs already
+// or too many do: its next message asks again. Events wait for nothing on
+// the network, least of all on a server not ours that may never answer.
+func (h *healing) inBackground(dev omemolib.Device, heal func()) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.devices[dev] || len(h.devices) >= maxHealing {
+		return
+	}
+	if h.devices == nil {
+		h.devices = map[omemolib.Device]bool{}
+	}
+	h.devices[dev] = true
+	go func() {
+		defer func() {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			delete(h.devices, dev)
+		}()
+		heal()
+	}()
+}
+
+// healing is the devices whose session is being built anew.
+type healing struct {
+	mu      sync.Mutex
+	devices map[omemolib.Device]bool
+}
+
+// healLater is healBrokenSession in the background.
+func (s *accountSession) healLater(ctx context.Context, mgr *omemolib.Manager, protocol omemolib.Protocol, sender omemolib.Device, peer string) {
+	s.healing.inBackground(sender, func() {
+		recoverAndLog(s.account.JID, "healing a broken omemo session", func() {
+			healBrokenSession(ctx, s, mgr, protocol, sender, peer)
+		})
+	})
 }
 
 // notifyPreview is body cut to notification length, attachment URLs shown

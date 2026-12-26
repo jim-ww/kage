@@ -897,7 +897,7 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 	case err != nil:
 		slog.Warn("decrypting room message", "room", room, "from", ev.From, "sender", sender, "err", err)
 		if errors.Is(err, omemolib.ErrUnknownSession) {
-			healBrokenSession(ctx, s, mgr, protocol, enc.Sender, sender)
+			s.healLater(ctx, mgr, protocol, enc.Sender, sender)
 		}
 		if enc.Payload == nil {
 			return xmpp.EnvelopeContent{}, false, true // key material only: no message missed

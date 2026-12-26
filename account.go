@@ -59,6 +59,8 @@ type accountSession struct {
 	// once (see refreshUnlistedSender).
 	unlistedSenders sync.Map
 
+	healing healing
+
 	// omemoReady is closed once setupOmemo first finishes, so an OMEMO message
 	// arriving before that can wait instead of being undecryptable (see
 	// waitOmemoReady). nil skips waiting.
@@ -96,6 +98,7 @@ type accountSession struct {
 	// chatStatesSent is the chat state each chat was last told, on its own
 	// or as a content message's <active/>; absent is active. Held across
 	// the send, so two never interleave. See sendChatState.
+	chatStateOrder   sync.Map // chat -> *sync.Mutex, see lockChatStateOrder
 	chatStatesSentMu sync.Mutex
 	chatStatesSent   map[string]xmpp.ChatState
 
@@ -2074,7 +2077,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			if errors.Is(err, omemolib.ErrUnknownSession) && !walk.resync && !walk.healed[enc.Sender] {
 				// As handleIncomingMessage does, once per device per sync.
 				walk.healed[enc.Sender] = true
-				healBrokenSession(ctx, s, mgr, protocol, enc.Sender, bareJID(am.From))
+				s.healLater(ctx, mgr, protocol, enc.Sender, bareJID(am.From))
 			}
 			if enc.Payload == nil {
 				return mamItemOutcome{} // key material only: no message missed

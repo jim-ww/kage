@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jim-ww/kage/xmpp"
@@ -17,9 +18,8 @@ func (s *accountSession) sendChatState(ctx context.Context, client *xmpp.Client,
 	if !ok {
 		return nil
 	}
-	s.chatStatesSentMu.Lock()
-	defer s.chatStatesSentMu.Unlock()
-	if s.chatStatesSent[to] == state {
+	defer s.lockChatStateOrder(to)()
+	if s.chatStateSent(to) == state {
 		return nil
 	}
 	if err := client.SendChatState(ctx, to, state, opts); err != nil {
@@ -31,8 +31,7 @@ func (s *accountSession) sendChatState(ctx context.Context, client *xmpp.Client,
 
 // sendContent sends a content message, noting the <active/> it carries.
 func (s *accountSession) sendContent(ctx context.Context, client *xmpp.Client, to, body string, opts xmpp.SendOptions) (string, error) {
-	s.chatStatesSentMu.Lock()
-	defer s.chatStatesSentMu.Unlock()
+	defer s.lockChatStateOrder(to)()
 	id, err := client.Send(ctx, to, body, opts)
 	if err == nil && opts.ChatStateActive {
 		s.setChatStateSent(to, xmpp.ChatStateActive)
@@ -40,8 +39,26 @@ func (s *accountSession) sendContent(ctx context.Context, client *xmpp.Client, t
 	return id, err
 }
 
-// setChatStateSent notes state as to's; chatStatesSentMu is held.
+// lockChatStateOrder keeps what to is sent, and what's noted of it, in one
+// order until the returned func is called. Per chat: sending to one may
+// wait for its answer to a question.
+func (s *accountSession) lockChatStateOrder(to string) (unlock func()) {
+	mu, _ := s.chatStateOrder.LoadOrStore(to, new(sync.Mutex))
+	mu.(*sync.Mutex).Lock()
+	return mu.(*sync.Mutex).Unlock
+}
+
+// chatStateSent is the chat state to was last told, "" for active.
+func (s *accountSession) chatStateSent(to string) xmpp.ChatState {
+	s.chatStatesSentMu.Lock()
+	defer s.chatStatesSentMu.Unlock()
+	return s.chatStatesSent[to]
+}
+
+// setChatStateSent notes state as to's.
 func (s *accountSession) setChatStateSent(to string, state xmpp.ChatState) {
+	s.chatStatesSentMu.Lock()
+	defer s.chatStatesSentMu.Unlock()
 	if state == xmpp.ChatStateActive {
 		delete(s.chatStatesSent, to)
 		return
@@ -98,9 +115,7 @@ func (s *accountSession) chatShown(to string) {
 	}
 	s.chatsAwayMu.Unlock()
 
-	s.chatStatesSentMu.Lock()
-	last := s.chatStatesSent[to]
-	s.chatStatesSentMu.Unlock()
+	last := s.chatStateSent(to)
 	if last == xmpp.ChatStateInactive || last == xmpp.ChatStateGone {
 		// In the background: this runs in a TUI's focus report, which a
 		// starting TUI waits on before asking for its snapshot, and a write

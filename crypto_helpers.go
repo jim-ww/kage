@@ -210,6 +210,7 @@ func setupOmemoProtocol(
 	fetchDeviceList func(context.Context, string) (omemolib.DeviceList, error),
 	publishDeviceList func(context.Context, omemolib.DeviceList) error,
 ) *omemolib.Manager {
+	transport = prefetchTransport{transport}
 	store := s.omemoStore(protocol)
 	store.PreKeyConsumed = func() { go republishBundle(ctx, s, protocol) }
 
@@ -503,6 +504,8 @@ func refreshUnlistedSender(ctx context.Context, s *accountSession, protocol omem
 		return
 	}
 	go func() {
+		ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+		defer cancel()
 		if err := mgr.SyncDevices(ctx, sender.JID); err != nil {
 			slog.Warn("refetching the device list of a message's sender", "protocol", protocol, "jid", sender.JID, "device", sender.ID, "err", err)
 		}
@@ -575,6 +578,8 @@ func decryptOmemoMessage(ctx context.Context, s *accountSession, protocol omemol
 	}
 	if err == nil && (d.KeyExchange || d.Heartbeat) {
 		go func() {
+			ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+			defer cancel()
 			answer, err := mgr.EncryptKeyTransportFor(ctx, enc.Sender)
 			if err == nil {
 				err = sendKeyTransport(ctx, s, protocol, enc.Sender.JID, answer)
