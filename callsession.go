@@ -3365,35 +3365,34 @@ var (
 
 // setupPhase groups the states a call waits in before connecting: a call
 // moving from proposing to ringing-remote is still waiting on the same answer.
-func setupPhase(s callState) (phase int, limit time.Duration) {
+func setupPhase(s callState) int {
 	switch s {
 	case callProposing, callRingingRemote, callRingingLocal:
-		return 1, ringTimeout
+		return 1
 	case callNegotiating:
-		return 2, setupTimeout
+		return 2
 	}
-	return 0, 0
+	return 0
 }
 
 // watchSetup ends c, telling the peer, if it stays in a setup phase past its
 // limit.
 func (c *callSession) watchSetup() {
+	limits := map[int]time.Duration{1: ringTimeout, 2: setupTimeout}
 	go recoverAndLog(c.sid, "watchSetup", func() {
 		for {
-			state := c.currentState()
-			phase, limit := setupPhase(state)
+			phase := setupPhase(c.currentState())
 			if phase == 0 {
 				return
 			}
-			t := time.NewTimer(limit)
+			t := time.NewTimer(limits[phase])
 			select {
 			case <-c.done:
 				t.Stop()
 				return
 			case <-t.C:
 			}
-			state = c.currentState()
-			if p, _ := setupPhase(state); p == phase {
+			if state := c.currentState(); setupPhase(state) == phase {
 				c.setupTimedOut(state)
 				return
 			}
