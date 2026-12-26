@@ -639,7 +639,9 @@ func (m Model) renderAccountsList(width int) string {
 	desc := sty.NewStyle().Foreground(colors.textMuted)
 	unread := sty.NewStyle().Foreground(colors.accentCyan).Bold(true)
 	hover := sty.NewStyle().Foreground(colors.accentCyan)
-	textWidth := max(1, width-3) // the bar or a space, the glyph, a space
+	// Room for the avatars, drawn over it (drawAccountAvatars).
+	avatar := strings.Repeat(" ", rowAvatarSpace())
+	textWidth := max(1, width-3-len(avatar)) // the bar or a space, the glyph, a space
 	edge := func(highlighted bool) string {
 		if highlighted {
 			return barStyle.Render("│")
@@ -670,7 +672,7 @@ func (m Model) renderAccountsList(width int) string {
 			count := "(" + strconv.Itoa(n) + ") "
 			line2 = unread.Render(count) + desc.Render(ansi.Truncate(status, max(1, textWidth-cells.BlockWidth(count)), "…"))
 		}
-		row := e + accountGlyph(account) + " " + nameStyle.Render(name) + "\n" + e + "  " + line2
+		row := e + avatar + accountGlyph(account) + " " + nameStyle.Render(name) + "\n" + e + avatar + "  " + line2
 		rows = append(rows, m.zone.Mark(zoneAccountRow(i), padLinesToWidth(row, width)))
 	}
 	addStyle := desc

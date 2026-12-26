@@ -131,14 +131,15 @@ type ChatsConfig struct {
 
 // MediaConfig is pictures, videos and other attachments.
 type MediaConfig struct {
-	// AvatarsDisabled leaves avatars out of the chat list. A chat's info
-	// screen and your own avatar's menu show them regardless.
+	// AvatarsDisabled leaves avatars out of the chat list and the account
+	// switcher. A chat's info screen and your own avatar's menu show them
+	// regardless.
 	AvatarsDisabled bool `toml:"avatars_disabled,omitempty"`
 	// AvatarsAnimationDisabled shows animated (GIF) avatars' first frame
-	// only. Otherwise one plays where it's looked at: on the chat list's
-	// selected row while the list has focus, and on a chat's info screen
-	// and in the avatar menu when drawn with characters (drawn in sixel,
-	// those show it still, at full size).
+	// only. Otherwise one plays where it's looked at: on the selected row
+	// of the chat list or the account switcher while it has focus, and on a
+	// chat's info screen and in the avatar menu when drawn with characters
+	// (drawn in sixel, those show it still, at full size).
 	AvatarsAnimationDisabled bool `toml:"avatars_animation_disabled,omitempty"`
 	// Deprecated: AvatarsAnimated is what avatars do now unless
 	// avatars_animation_disabled, read so a config.toml that sets it still
@@ -152,13 +153,13 @@ type MediaConfig struct {
 	// terminal showing sixel graphics draws it at full resolution.
 	MediaPreviewHeight int `toml:"preview_height,omitempty"`
 	// MediaPreviewsSixelDisabled draws previews and avatars with characters
-	// even in a terminal that shows sixel graphics. The chat list shows
-	// avatars only in sixel: at the size of a row, characters can't draw a
-	// face.
+	// even in a terminal that shows sixel graphics. The chat list and the
+	// account switcher show avatars only in sixel: at the size of a row,
+	// characters can't draw a face.
 	MediaPreviewsSixelDisabled bool `toml:"previews_sixel_disabled,omitempty"`
-	// RoundAvatarsDisabled draws the chat list's avatars square. Round is
-	// for the list only, drawn in sixel: a chat's info screen and the
-	// avatar menu show the picture whole.
+	// RoundAvatarsDisabled draws the chat list's and the account
+	// switcher's avatars square. Round is for those only, drawn in sixel: a
+	// chat's info screen and the avatar menu show the picture whole.
 	RoundAvatarsDisabled bool `toml:"round_avatars_disabled,omitempty"`
 	// MediaPreviewNamesShown keeps a previewed attachment's name line
 	// above its picture. Off by default: the picture is the attachment,

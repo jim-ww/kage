@@ -215,13 +215,13 @@ Pictures, videos and other attachments.
 
 boolean · default `false`
 
-Leaves avatars out of the chat list. A chat's info screen and your own avatar's menu show them regardless.
+Leaves avatars out of the chat list and the account switcher. A chat's info screen and your own avatar's menu show them regardless.
 
 ### `avatars_animation_disabled`
 
 boolean · default `false`
 
-Shows animated (GIF) avatars' first frame only. Otherwise one plays where it's looked at: on the chat list's selected row while the list has focus, and on a chat's info screen and in the avatar menu when drawn with characters (drawn in sixel, those show it still, at full size).
+Shows animated (GIF) avatars' first frame only. Otherwise one plays where it's looked at: on the selected row of the chat list or the account switcher while it has focus, and on a chat's info screen and in the avatar menu when drawn with characters (drawn in sixel, those show it still, at full size).
 
 ### `previews_disabled`
 
@@ -239,13 +239,13 @@ Caps a preview's height in rows. Drawn with characters, that's also its resoluti
 
 boolean · default `false`
 
-Draws previews and avatars with characters even in a terminal that shows sixel graphics. The chat list shows avatars only in sixel: at the size of a row, characters can't draw a face.
+Draws previews and avatars with characters even in a terminal that shows sixel graphics. The chat list and the account switcher show avatars only in sixel: at the size of a row, characters can't draw a face.
 
 ### `round_avatars_disabled`
 
 boolean · default `false`
 
-Draws the chat list's avatars square. Round is for the list only, drawn in sixel: a chat's info screen and the avatar menu show the picture whole.
+Draws the chat list's and the account switcher's avatars square. Round is for those only, drawn in sixel: a chat's info screen and the avatar menu show the picture whole.
 
 ### `preview_names_shown`
 

@@ -170,14 +170,14 @@ func advanceAvatars(addresses []string, now time.Time) (time.Duration, bool) {
 // avatarFrameMsg is the tick showing animated avatars' next frames.
 type avatarFrameMsg struct{}
 
-// shownAvatars are whose avatars are on screen and play: the chat list's
-// selected row's while the list has focus, and drawn in half-blocks, the
+// shownAvatars are whose avatars are on screen and play: the selected
+// row's while the chat list or account switcher has focus, and drawn in half-blocks, the
 // open info screen's and the avatar menu's (in sixel those show the
 // picture still, at full size: frames are kept small).
 func (m Model) shownAvatars() []string {
 	var shown []string
-	if chat, ok := m.playingRowAvatar(); ok {
-		shown = append(shown, chat.Address)
+	if address, ok := m.playingRowAvatar(); ok {
+		shown = append(shown, address)
 	}
 	if sixelOn.Load() {
 		return shown

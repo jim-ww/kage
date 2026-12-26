@@ -268,13 +268,14 @@ func allHalfBlocks(g *draw.Grid, r draw.Rect) bool {
 	return true
 }
 
-// Avatars in the chat list's rows: two rows tall, left of the name and
-// the last message, drawn only in pixels - at that size half-blocks are a
-// smear of four pixels by four. The rows make room for them (see
-// newChatListDelegate) only when pictures are drawn in pixels at all, and
-// a chat without an avatar has its initial there, so rows line up.
+// Avatars in the chat list's rows, and the account switcher's: two rows
+// tall, left of the name and the last message (or status), drawn only in
+// pixels - at that size half-blocks are a smear of four pixels by four. The
+// rows make room for them (see newChatListDelegate, renderAccountsList)
+// only when pictures are drawn in pixels at all, and one without an avatar
+// has its initial there, so rows line up.
 
-// rowAvatarRows is a row avatar's height: a chat's two rows.
+// rowAvatarRows is a row avatar's height: a chat's or account's two rows.
 const rowAvatarRows = 2
 
 // rowAvatarCols is a row avatar's width, 0 for none: square in the
@@ -290,7 +291,7 @@ func rowAvatarCols() int {
 	return max(2, (rowAvatarRows*ch*2+cw)/(2*cw))
 }
 
-// rowAvatarSpace is the columns a chat row gives its avatar: the avatar
+// rowAvatarSpace is the columns a row gives its avatar: the avatar
 // and a gap after it.
 func rowAvatarSpace() int {
 	if c := rowAvatarCols(); c > 0 {
@@ -299,12 +300,13 @@ func rowAvatarSpace() int {
 	return 0
 }
 
-// rowAvatarSource is chat's avatar for its row, round: the kept picture
-// (plenty at that size); an animated one's frame on screen while it plays
-// (playing), its first frame otherwise, and which frame (-1 for a still
-// avatar); without one, its initial (placeholderAvatar), side pixels wide.
-func rowAvatarSource(chat Chat, side int, playing bool) (image.Image, int) {
-	key := strings.ToLower(chat.Address)
+// rowAvatarSource is the avatar of name at address for its row, round: the
+// kept picture (plenty at that size); an animated one's frame on screen
+// while it plays (playing), its first frame otherwise, and which frame (-1
+// for a still avatar); without one, its initial (placeholderAvatar), side
+// pixels wide.
+func rowAvatarSource(name, address string, side int, playing bool) (image.Image, int) {
+	key := strings.ToLower(address)
 	avatarMu.Lock()
 	img := avatarPictures[key]
 	if a := avatarAnims[key]; a != nil && len(a.frames) > 0 {
@@ -318,7 +320,7 @@ func rowAvatarSource(chat Chat, side int, playing bool) (image.Image, int) {
 	}
 	avatarMu.Unlock()
 	if img == nil {
-		return placeholderAvatar(chat.Name, chat.Address, side), -1
+		return placeholderAvatar(name, address, side), -1
 	}
 	return circleAvatar(img), -1
 }
@@ -349,14 +351,23 @@ func firstAvatarFrame(key string, img image.Image) image.Image {
 	return img
 }
 
-// playingRowAvatar is the chat whose row avatar plays: the selected row's
-// while the chat list has focus and shows avatars.
-func (m Model) playingRowAvatar() (Chat, bool) {
-	if !avatarsAnimated.Load() || m.selectedView != viewChats || rowAvatarCols() <= 0 || m.sidebarWidth() <= 0 {
-		return Chat{}, false
+// playingRowAvatar is the address whose row avatar plays: the selected
+// row's while the chat list or the account switcher has focus and shows
+// avatars.
+func (m Model) playingRowAvatar() (string, bool) {
+	if !avatarsAnimated.Load() || rowAvatarCols() <= 0 || m.sidebarWidth() <= 0 {
+		return "", false
 	}
-	chat, ok := m.chats.SelectedItem().(Chat)
-	return chat, ok
+	switch m.selectedView {
+	case viewChats:
+		chat, ok := m.chats.SelectedItem().(Chat)
+		return chat.Address, ok
+	case viewAccounts:
+		if m.accountCursor >= 0 && m.accountCursor < len(m.accounts) {
+			return m.accounts[m.accountCursor].Name, true
+		}
+	}
+	return "", false
 }
 
 // rowAvatarPixels is a row avatar's side in pixels: two rows.
@@ -379,44 +390,65 @@ type rowAvatarKey struct {
 // drawChatListAvatars draws the avatar of each chat shown in the list,
 // body being the list's area, in the room its rows leave.
 func (m Model) drawChatListAvatars(body draw.Region) {
-	cols := rowAvatarCols()
-	if cols <= 0 {
+	if rowAvatarCols() <= 0 {
 		return
 	}
 	items, first, top := m.chats.PageItems()
-	area := body.Bounds()
-	side := rowAvatarPixels()
 	playing, isPlaying := m.playingRowAvatar()
 	for i, item := range items {
 		chat, ok := item.(Chat)
 		if !ok {
 			continue
 		}
-		src, frame := rowAvatarSource(chat, side, isPlaying && first+i == m.chats.Index() && chat.Address == playing.Address)
-		k := rowAvatarKey{src, cols}
-		blocks, ok := rowAvatarBlocks[k]
-		if !ok {
-			if len(rowAvatarBlocks) > 256 {
-				clear(rowAvatarBlocks)
-			}
-			blocks = renderImageBlocks(src, cols, rowAvatarRows)
-			rowAvatarBlocks[k] = blocks
+		m.drawRowAvatar(body, top+i*rowAvatarRows, chat.Name, chat.Address, isPlaying && first+i == m.chats.Index() && chat.Address == playing)
+	}
+}
+
+// drawAccountAvatars draws the avatar of each account in the switcher,
+// body being the list's area, in the room renderAccountsList leaves.
+func (m Model) drawAccountAvatars(body draw.Region) {
+	if rowAvatarCols() <= 0 {
+		return
+	}
+	_, isPlaying := m.playingRowAvatar()
+	_, h := body.Size()
+	for row, i := range m.activeAccounts() {
+		if (row+1)*rowAvatarRows > h {
+			break
 		}
-		r := body.Sub(draw.Rect{X: 1, Y: top + i*rowAvatarRows, W: cols, H: rowAvatarRows})
-		key := "avatar-row:" + strings.ToLower(chat.Address)
-		marker := imageMarker(key, src, cols, rowAvatarRows)
-		if frame >= 0 {
-			// Each frame its own picture to the runtime, kept encoded.
-			marker = imageFrameMarker(key, "f"+strconv.Itoa(frame), src, cols, rowAvatarRows)
+		a := m.accounts[i]
+		m.drawRowAvatar(body, row*rowAvatarRows, a.DisplayName(), a.Name, isPlaying && i == m.accountCursor)
+	}
+}
+
+// drawRowAvatar draws the avatar of name at address in the row of body
+// starting at y, right of the selection bar's column.
+func (m Model) drawRowAvatar(body draw.Region, y int, name, address string, playing bool) {
+	cols := rowAvatarCols()
+	src, frame := rowAvatarSource(name, address, rowAvatarPixels(), playing)
+	k := rowAvatarKey{src, cols}
+	blocks, ok := rowAvatarBlocks[k]
+	if !ok {
+		if len(rowAvatarBlocks) > 256 {
+			clear(rowAvatarBlocks)
 		}
-		text := marker + blocks
-		if f := m.lastFrame; f != nil {
-			at := r.Bounds()
-			draw.BlitMarked(r, text, func(x, y, id int) {
-				f.spots = append(f.spots, imageSpot{x: at.X + x, y: at.Y + y, id: id, area: area})
-			})
-		} else {
-			draw.Blit(r, text)
-		}
+		blocks = renderImageBlocks(src, cols, rowAvatarRows)
+		rowAvatarBlocks[k] = blocks
+	}
+	r := body.Sub(draw.Rect{X: 1, Y: y, W: cols, H: rowAvatarRows})
+	key := "avatar-row:" + strings.ToLower(address)
+	marker := imageMarker(key, src, cols, rowAvatarRows)
+	if frame >= 0 {
+		// Each frame its own picture to the runtime, kept encoded.
+		marker = imageFrameMarker(key, "f"+strconv.Itoa(frame), src, cols, rowAvatarRows)
+	}
+	text := marker + blocks
+	if f := m.lastFrame; f != nil {
+		at := r.Bounds()
+		draw.BlitMarked(r, text, func(x, y, id int) {
+			f.spots = append(f.spots, imageSpot{x: at.X + x, y: at.Y + y, id: id, area: body.Bounds()})
+		})
+	} else {
+		draw.Blit(r, text)
 	}
 }

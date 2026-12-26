@@ -513,3 +513,62 @@ func TestPlaceholderAvatar(t *testing.T) {
 		t.Errorf("tint not used: %v", c)
 	}
 }
+
+// TestSixelAccountSwitcherAvatars: the account switcher's rows have the
+// accounts' avatars as the chat list's have the chats', an initial for one
+// without; without pixels, rows are as they were.
+func TestSixelAccountSwitcherAvatars(t *testing.T) {
+	d := startSixelAvatar(t, true)
+	avatarFile(t, "alice@example.test", goldenImage(200, 200))
+	d.do(func(m *Model) Cmd { m.setSelectedView(viewAccounts); return nil })
+	d.settleRender()
+	alice, ok := imageKeyed(frameImagesOf(d), "avatar-row:alice@example.test")
+	if !ok {
+		t.Fatalf("no avatar in Alice's row: %+v", frameImagesOf(d))
+	}
+	if alice.X != 1 || alice.Y != 1 || alice.Rows != 2 || alice.Cols != 4 {
+		t.Errorf("row avatar at %+v", alice)
+	}
+	if alpha(alice.Src.At(0, 0)) != 0 {
+		t.Error("row avatar isn't round")
+	}
+	work, ok := imageKeyed(frameImagesOf(d), "avatar-row:alice@work.example")
+	if !ok || work.X != alice.X || work.Y != alice.Y+2 {
+		t.Errorf("work's initial at %+v (%v)", work, ok)
+	}
+	// The status glyph, after the avatar and a gap.
+	if c := d.m.Frame().At(alice.X+alice.Cols+1, alice.Y); c.Text != "●" {
+		t.Errorf("%q after the avatar, want the status glyph", c.Text)
+	}
+
+	// Removed accounts take no row; the ones after move up.
+	d.do(func(m *Model) Cmd { m.accounts[0].Removed = true; return nil })
+	d.settleRender()
+	if work, ok := imageKeyed(frameImagesOf(d), "avatar-row:alice@work.example"); !ok || work.Y != alice.Y {
+		t.Errorf("after removing Alice, work's initial at %+v (%v)", work, ok)
+	}
+
+	off := startSixelAvatar(t, false)
+	off.do(func(m *Model) Cmd { m.setSelectedView(viewAccounts); return nil })
+	if _, ok := imageKeyed(frameImagesOf(off), "avatar-row:"); ok {
+		t.Error("row avatars without sixel")
+	}
+}
+
+// TestSixelAccountAvatarAnimated: an animated avatar plays on the
+// switcher's highlighted row only.
+func TestSixelAccountAvatarAnimated(t *testing.T) {
+	d := startSixelAvatar(t, true)
+	setAvatarFrames("alice@example.test", []image.Image{goldenImage(64, 64), goldenImage(32, 32)}, []time.Duration{100 * time.Millisecond, 100 * time.Millisecond})
+	d.do(func(m *Model) Cmd { m.setSelectedView(viewAccounts); return nil })
+	if got := d.m.shownAvatars(); len(got) != 1 || got[0] != "alice@example.test" {
+		t.Errorf("highlighted: playing %v", got)
+	}
+	d.do(func(m *Model) Cmd { m.accountCursor = len(m.accounts); return nil })
+	if got := d.m.shownAvatars(); len(got) != 0 {
+		t.Errorf("on the add row: playing %v", got)
+	}
+	if img, ok := imageKeyed(frameImagesOf(d), "avatar-row:alice"); !ok || !strings.HasSuffix(img.Key, "@f0") {
+		t.Errorf("not highlighted: %+v (%v), want the first frame", img, ok)
+	}
+}

@@ -95,7 +95,11 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 		draw.Blit(bodyRegion, scanned)
 	}
 	m.drawActionRows(content.Sub(draw.Rect{Y: h - actionRowsHeight, W: scw, H: actionRowsHeight}))
-	if m.selectedView != viewAccounts && len(m.chats.Items()) > 0 {
+	switch {
+	case m.selectedView == viewAccounts:
+		// Above the action rows, which cover a list too long.
+		m.drawAccountAvatars(content.Sub(draw.Rect{Y: barHeight, W: scw, H: max(0, h-barHeight-actionRowsHeight)}))
+	case len(m.chats.Items()) > 0:
 		m.drawChatListAvatars(bodyRegion)
 	}
 }
