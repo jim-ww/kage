@@ -38,8 +38,9 @@ func (a Autofocus) covers(isMe bool) bool {
 // followNew is followTail for a message just appended to the open chat:
 // when autofocus covers whoever sent it, it's selected and scrolled to
 // wherever the chat was; otherwise the chat follows as followTail does.
+// The selection stays where it is under a menu or question about it.
 func (m *Model) followNew(isMe bool) {
-	if !m.autofocus.covers(isMe) {
+	if !m.autofocus.covers(isMe) || m.modals.Open() {
 		m.followTail()
 		return
 	}

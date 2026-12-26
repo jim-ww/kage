@@ -1107,12 +1107,11 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		if msg.AccountIdx < 0 || msg.AccountIdx >= len(m.accounts) {
 			return m, nil, true
 		}
-		idx := m.chatIndexByAddress(msg.AccountIdx, msg.Address)
-		if !m.removeChatAt(msg.AccountIdx, idx) {
+		selected := m.selectedAddress()
+		if !m.removeChatAt(msg.AccountIdx, m.chatIndexByAddress(msg.AccountIdx, msg.Address)) || msg.AccountIdx != m.currentAccount {
 			return m, nil, true
 		}
-		// The chat on screen may be the one gone.
-		return m, m.reselectAfterHide(msg.AccountIdx, idx), true
+		return m, m.relistChats(selected), true
 
 	case ContactAddedMsg:
 		body := m.contactsOpen()
@@ -1143,8 +1142,9 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 			return m, nil, true
 		}
 		var cmd Cmd
+		selected := m.selectedAddress()
 		if idx := m.chatIndexByAddress(msg.AccountIdx, msg.Address); m.removeChatAt(msg.AccountIdx, idx) && msg.AccountIdx == m.currentAccount {
-			cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
+			cmd = m.relistChats(selected)
 		}
 		m.refreshContacts()
 		return m, Batch(cmd, m.showNotification("contact removed: "+msg.Address)), true

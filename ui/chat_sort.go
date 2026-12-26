@@ -40,20 +40,16 @@ func (m *Model) sortChatsByActivity(accountIdx int) Cmd {
 		return entries[i].chat.LastActivity.After(entries[j].chat.LastActivity)
 	})
 
-	oldSelected := -1
-	if accountIdx == m.currentAccount {
-		oldSelected = m.chats.GlobalIndex()
+	selected := m.selectedAddress()
+	if selected == "" && len(acct.Chats) > 0 {
+		// The first load: the daemon's first chat is what's started on.
+		selected = acct.Chats[0].Address
 	}
-
 	chats := make([]Chat, len(entries))
 	newIdxByOld := make(map[int]int, len(entries))
-	newSelected := -1
 	for newIdx, e := range entries {
 		chats[newIdx] = e.chat
 		newIdxByOld[e.oldIdx] = newIdx
-		if e.oldIdx == oldSelected {
-			newSelected = newIdx
-		}
 	}
 	m.accounts[accountIdx].Chats = chats
 	m.remapChatIndices(accountIdx, newIdxByOld)
@@ -61,9 +57,5 @@ func (m *Model) sortChatsByActivity(accountIdx int) Cmd {
 	if accountIdx != m.currentAccount {
 		return nil
 	}
-	cmd := m.chats.SetItems(chatItems(chats))
-	if newSelected >= 0 {
-		m.chats.Select(newSelected)
-	}
-	return cmd
+	return m.relistChats(selected)
 }

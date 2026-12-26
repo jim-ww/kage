@@ -707,7 +707,7 @@ func (m Model) handleLeftClick(msg event.MouseClick) (Updated, Cmd) {
 		if m.currentChatIndex() < 0 {
 			return m, m.showNotification("no chat selected")
 		}
-		return m, m.openFilePicker(pickAttach)
+		return m, Batch(m.enterChatPane(), m.openFilePicker(pickAttach))
 	}
 
 	if z := m.zone.Get(zoneInputTextarea); !z.IsZero() && z.InBounds(msg) {
@@ -785,7 +785,7 @@ func (m Model) handleRightClick(msg event.MouseClick) (Updated, Cmd) {
 	for i := range m.chats.Items() {
 		if zoneRowContains(m.zone.Get(zoneChatItem(i)), msg, m.sidebarWidth()) {
 			m.selectChatItem(i)
-			m.openContextMenu(chatMenuTitle(m.listChats(), i), m.chatItemContextMenuItems(i))
+			m.openChatMenu()
 			return m, nil
 		}
 	}
@@ -805,7 +805,8 @@ func (m Model) handleRightClick(msg event.MouseClick) (Updated, Cmd) {
 	return m, nil
 }
 
-// selectChatItem moves the chat-list cursor to i without opening the chat.
+// selectChatItem moves the chat-list cursor to the i-th chat shown without
+// opening it.
 func (m *Model) selectChatItem(i int) {
 	m.chats.Select(i)
 	m.lastClickedMsgIdx = -1

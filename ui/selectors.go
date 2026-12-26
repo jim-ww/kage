@@ -392,8 +392,24 @@ func (m Model) FlushDraft() {
 	_ = m.daemon.SaveDraft(m.accounts[m.openChatAccountIdx].Name, chat.Address, m.composeValue())
 }
 
-// swapComposeDraft saves the input's draft and loads the new chat's; a no-op
-// for the same chat.
+// chatKey names a chat by account and address.
+type chatKey struct {
+	accountIdx int
+	address    string
+}
+
+// composedExtras is what's composed in a chat besides text: the reply target
+// and the files to attach.
+type composedExtras struct {
+	replyTo            msgRef
+	replyQuote         replyQuote
+	attachments        []pendingAttachment
+	selectedAttachment int
+}
+
+// swapComposeDraft puts what's composed in the open chat aside, for when
+// it's opened again, and loads the new chat's; a no-op for the same chat. An
+// edit is given up, its text not taken for a draft.
 func (m *Model) swapComposeDraft(newAccountIdx, newChatIdx int) Cmd {
 	if newAccountIdx < 0 || newAccountIdx >= len(m.accounts) {
 		return nil
@@ -404,6 +420,22 @@ func (m *Model) swapComposeDraft(newAccountIdx, newChatIdx int) Cmd {
 	}
 
 	var cmd Cmd
+	if !m.editingMsg.empty() {
+		m.cancelPending()
+	}
+	newKey := chatKey{newAccountIdx, newChat.Address}
+	if m.openChatAddress != "" {
+		if m.composed == nil {
+			m.composed = map[chatKey]composedExtras{}
+		}
+		m.composed[chatKey{m.openChatAccountIdx, m.openChatAddress}] = composedExtras{m.replyTo, m.replyQuote, m.pendingAttachments, m.selectedAttachment}
+		c, ok := m.composed[newKey]
+		if !ok {
+			c.selectedAttachment = -1
+		}
+		m.replyTo, m.replyQuote, m.pendingAttachments, m.selectedAttachment = c.replyTo, c.replyQuote, c.attachments, c.selectedAttachment
+		delete(m.composed, newKey)
+	}
 	if oldIdx := m.chatIndexByAddress(m.openChatAccountIdx, m.openChatAddress); oldIdx >= 0 {
 		cmd = m.saveChatDraft(m.openChatAccountIdx, oldIdx, m.composeValue())
 	}

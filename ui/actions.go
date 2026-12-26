@@ -19,9 +19,9 @@ func (m *Model) switchAccount(index int) Cmd {
 	m.cancelPending()
 	m.lastClickedMsgIdx = -1
 	m.lastClickTime = time.Time{}
-	m.chats.Select(0)
 	m.selectedMsg = 0
 	cmd := m.chats.SetItems(chatItems(m.accounts[index].Chats))
+	m.chats.Select(0)
 	if msgs := m.currentMessages(); len(msgs) > 0 {
 		m.selectedMsg = len(msgs) - 1
 	}

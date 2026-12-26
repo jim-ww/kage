@@ -91,6 +91,40 @@ func (m *Model) removeChatAt(accountIdx, chatIdx int) bool {
 	return true
 }
 
+// selectedAddress is the address of the chat the list has selected, "" for
+// none.
+func (m Model) selectedAddress() string {
+	chat, _ := m.currentChat()
+	return chat.Address
+}
+
+// relistChats shows the current account's chats, changed in any way, in the
+// list, which keeps selected, the address of the chat it had selected,
+// selected. With that chat gone the one that took its place is, and the
+// chat pane is left: what's typed there was for the one gone.
+func (m *Model) relistChats(selected string) Cmd {
+	old := m.currentChatIndex()
+	chats := m.accounts[m.currentAccount].Chats
+	cmd := m.chats.SetItems(chatItems(chats))
+	if selected == "" {
+		return cmd
+	}
+	if idx := m.chatIndexByAddress(m.currentAccount, selected); idx >= 0 {
+		m.chats.SelectItem(idx)
+		return cmd
+	}
+	m.chats.SelectItem(max(0, min(old, len(chats)-1)))
+	m.selectedMsg = max(0, len(m.currentMessages())-1)
+	m.lastClickedMsgIdx = -1
+	if m.selectedView == viewChat {
+		m.notifyTypingStopped()
+		m.setSelectedView(viewChats)
+	}
+	m.refreshViewport()
+	m.viewport.GotoBottom()
+	return cmd
+}
+
 // chatItems is chats as the chat list holds them.
 func chatItems(chats []Chat) []rowlist.Item {
 	items := make([]rowlist.Item, len(chats))

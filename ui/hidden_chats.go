@@ -125,11 +125,20 @@ func (m *Model) applyHideChat(accountIdx, chatIdx int) (Chat, Cmd, bool) {
 	if chatIdx < 0 || chatIdx >= len(items) {
 		return Chat{}, nil, false
 	}
+	selected := m.selectedAddress()
+	var draft Cmd
+	if m.openChatAccountIdx == accountIdx && m.openChatAddress == items[chatIdx].Address {
+		m.cancelPending()
+		draft = m.saveChatDraft(accountIdx, chatIdx, m.composeValue())
+	}
 	chat := items[chatIdx]
 	chat.Hidden = true
 	m.accounts[accountIdx].Chats[chatIdx] = chat
 	m.stripHiddenChats(accountIdx)
-	return chat, m.reselectAfterHide(accountIdx, chatIdx), true
+	if accountIdx != m.currentAccount {
+		return chat, draft, true
+	}
+	return chat, Batch(draft, m.relistChats(selected)), true
 }
 
 // unhideChat puts a hidden chat back at the end of the list, with whatever
@@ -178,34 +187,4 @@ func (m *Model) applyUnhideChat(accountIdx int, address string) (Cmd, bool) {
 
 func (m Model) persistChatHidden(accountIdx int, address string, hidden bool) error {
 	return m.daemon.SetChatFlag(m.accounts[accountIdx].Name, address, ChatHidden, hidden)
-}
-
-// reselectAfterHide keeps the chat list usable once a row disappears from
-// under the cursor, mirroring what removing a chat used to do.
-func (m *Model) reselectAfterHide(accountIdx, chatIdx int) Cmd {
-	if accountIdx != m.currentAccount {
-		return nil
-	}
-	items := m.accounts[accountIdx].Chats
-	cmd := m.chats.SetItems(chatItems(items))
-	if len(items) == 0 {
-		m.setSelectedView(viewChats)
-		m.selectedMsg = 0
-		m.cancelPending()
-		m.refreshViewport()
-		return cmd
-	}
-	if chatIdx >= len(items) {
-		chatIdx = len(items) - 1
-	}
-	m.chats.Select(chatIdx)
-	if msgs := m.currentMessages(); len(msgs) > 0 {
-		m.selectedMsg = len(msgs) - 1
-	} else {
-		m.selectedMsg = 0
-	}
-	m.cancelPending()
-	m.refreshViewport()
-	m.viewport.GotoBottom()
-	return cmd
 }

@@ -35,7 +35,7 @@
   compose="" line=0 col=0
   scroll=0 sidebar=25 hidden=false input=1
 > type "zz"
-  view=chats account=0 chat=dev@conference.example.test list=0 msg=9/0
+  view=chats account=0 chat=- list=0 msg=9/0
   compose="" line=0 col=0
   scroll=0 sidebar=25 hidden=false input=1
 > key esc

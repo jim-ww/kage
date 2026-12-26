@@ -67,6 +67,11 @@ func (m *Model) sendCurrentInput() Cmd {
 	if chatIdx < 0 {
 		return nil
 	}
+	if m.openChatAddress != "" && (m.openChatAccountIdx != m.currentAccount || m.openChatAddress != m.selectedAddress()) {
+		// The list has moved on from the chat this was composed for: show
+		// what's composed for the one it's on.
+		return m.enterChatPane()
+	}
 	shown := len(m.currentMessages())
 
 	if hasAttachments {
@@ -388,14 +393,14 @@ func (m *Model) actionDeleteMessage() Cmd {
 		detail := fmt.Sprintf("%s: %s\n", msg.Author, previewText(messagePreviewBody(msg), previewLen))
 		return m.confirm("Erase this message for good?",
 			detail+"Wipes the original from local storage. Can't be undone; the peer's copy stays.",
-			func(m *Model) Cmd {
+			m.onSelectedMsg(func(m *Model) Cmd {
 				cmd := m.purgeSelectedMsg()
 				m.refreshViewport()
 				return cmd
-			})
+			}))
 	}
 	return m.confirm("Delete message?", fmt.Sprintf("%s: %s", msg.Author, previewText(MessagePreviewContent(msg), previewLen)),
-		(*Model).deleteSelectedMessage)
+		m.onSelectedMsg((*Model).deleteSelectedMessage))
 }
 
 // canModerate reports whether msg, someone else's in the open room, can be
@@ -497,7 +502,7 @@ func (m *Model) actionHideChat() Cmd {
 		detail = fmt.Sprintf("%s <%s>", chat.Name, chat.Address)
 	}
 	return m.confirm("Hide chat?", detail+"\nNothing is deleted — unhide it from the contact manager.",
-		(*Model).hideSelectedChat)
+		m.onSelectedChat((*Model).hideSelectedChat))
 }
 
 // actionResyncChat re-walks the selected chat's server archive for messages
@@ -920,11 +925,16 @@ func (m *Model) actionReactMessage() Cmd {
 		picker.SetRestrictions(chat.MaxReactions, chat.AllowedReactions)
 	}
 	picker.Compact = true // the modal titles it and lists its keys
+	var picked []string
+	react := m.onSelectedMsg(func(m *Model) Cmd { return m.confirmEmojiPick(m.selectedMsg, picked) })
 	applyEmojiPickerStyles(&picker, m.styles.colors)
 	return Batch(picker.Init(), m.openModal(&modal.Modal[*Model]{
 		Title:    "React to: " + previewText(MessagePreviewContent(msgs[idx]), previewLen),
 		Body:     &emojiPickerBody{picker: &picker},
-		OnSubmit: func(m *Model, v any) Cmd { return m.confirmEmojiPick(idx, v.([]string)) },
+		OnSubmit: func(m *Model, v any) Cmd {
+			picked = v.([]string)
+			return react(m)
+		},
 	}))
 }
 
@@ -939,7 +949,7 @@ func (m *Model) openPendingChat() Cmd {
 		if chat := item; chat.Address == addr {
 			m.pendingOpenChatAddress = ""
 			m.landedOnce = true
-			m.chats.Select(i)
+			m.chats.SelectItem(i)
 			model, cmd := m.openCurrentChat()
 			*m = model.(Model)
 			return cmd
@@ -966,9 +976,16 @@ func (m *Model) landedInChat() Cmd {
 	if msgs := m.currentMessages(); len(msgs) > 0 {
 		m.selectedMsg = len(msgs) - 1
 	}
+	var draftCmd Cmd
+	if m.openChatAddress == "" && m.composeValue() != "" {
+		// Typed before the chats came.
+		m.openChatAccountIdx, m.openChatAddress = m.currentAccount, m.selectedAddress()
+	} else {
+		draftCmd = m.swapComposeDraft(m.currentAccount, m.currentChatIndex())
+	}
 	m.refreshViewport()
 	m.viewport.GotoBottom()
-	return m.resetChatUnread(m.currentAccount, m.currentChatIndex())
+	return Batch(draftCmd, m.resetChatUnread(m.currentAccount, m.currentChatIndex()))
 }
 
 // readOpenChat marks the chat on screen read, when focus or input returns:

@@ -9,6 +9,7 @@ package rowlist
 import (
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 
@@ -51,9 +52,6 @@ func (f filteredItems) items() []Item {
 	}
 	return out
 }
-
-// FilterMatchesMsg is a filter run's matches, delivered to Update.
-type FilterMatchesMsg []filteredItem
 
 // FilterFunc ranks targets against term.
 type FilterFunc func(term string, targets []string) []Rank
@@ -277,18 +275,35 @@ func (m *Model) SetShowPagination(v bool) {
 // Items is every item, filtered or not.
 func (m Model) Items() []Item { return m.items }
 
-// SetItems replaces the items; a filter in place is run again (the
-// command).
+// SetItems replaces the items, the cursor staying at the same item index; a
+// filter in place is run again.
 func (m *Model) SetItems(items []Item) runtime.Cmd {
-	var cmd runtime.Cmd
+	selected := m.GlobalIndex()
 	m.items = items
+	m.refilter(selected)
+	m.updateKeybindings()
+	return nil
+}
+
+// refilter runs a filter in place again, with the cursor on item index
+// selected if it's still shown.
+func (m *Model) refilter(selected int) {
 	if m.filterState != Unfiltered {
-		m.filteredItems = nil
-		cmd = filterItems(*m)
+		m.filteredItems = m.filterMatches()
 	}
 	m.updatePagination()
-	m.updateKeybindings()
-	return cmd
+	if m.filterState != Unfiltered {
+		m.SelectItem(selected)
+	}
+}
+
+// SelectItem puts the cursor on item index, counted among all of them; on
+// the first shown if a filter leaves that one out.
+func (m *Model) SelectItem(index int) {
+	if m.filterState != Unfiltered {
+		index = max(0, slices.IndexFunc(m.filteredItems, func(f filteredItem) bool { return f.index == index }))
+	}
+	m.Select(index)
 }
 
 // Select puts the cursor on visible item index.
@@ -299,13 +314,10 @@ func (m *Model) Select(index int) {
 
 // SetItem replaces item index; a filter in place is run again.
 func (m *Model) SetItem(index int, item Item) runtime.Cmd {
-	var cmd runtime.Cmd
+	selected := m.GlobalIndex()
 	m.items[index] = item
-	if m.filterState != Unfiltered {
-		cmd = filterItems(*m)
-	}
-	m.updatePagination()
-	return cmd
+	m.refilter(selected)
+	return nil
 }
 
 // VisibleItems is the items shown: the filter's matches, or all.
@@ -345,10 +357,22 @@ func (m Model) Index() int { return m.Paginator.Page*m.Paginator.PerPage + m.cur
 // GlobalIndex is the cursor's item's index among all items.
 func (m Model) GlobalIndex() int {
 	index := m.Index()
-	if m.filteredItems == nil || index >= len(m.filteredItems) {
+	if m.filterState == Unfiltered {
 		return index
 	}
-	return m.filteredItems[index].index
+	return m.ItemIndex(index)
+}
+
+// ItemIndex is visible item index's index among all items, -1 if there's no
+// such visible item.
+func (m Model) ItemIndex(visible int) int {
+	switch {
+	case visible < 0 || visible >= len(m.VisibleItems()):
+		return -1
+	case m.filterState == Unfiltered:
+		return visible
+	}
+	return m.filteredItems[visible].index
 }
 
 // Cursor is the cursor's row on its page.
@@ -446,7 +470,7 @@ func (m *Model) resetFiltering() {
 func (m Model) itemsAsFilterItems() filteredItems {
 	fi := make([]filteredItem, len(m.items))
 	for i, item := range m.items {
-		fi[i] = filteredItem{item: item}
+		fi[i] = filteredItem{index: i, item: item}
 	}
 	return fi
 }
@@ -501,13 +525,8 @@ func (m *Model) updatePagination() {
 	}
 }
 
-// Update browses or filters on a key press, and takes a filter run's
-// matches.
+// Update browses or filters on a key press.
 func (m Model) Update(msg runtime.Msg) (Model, runtime.Cmd) {
-	if fm, ok := msg.(FilterMatchesMsg); ok {
-		m.filteredItems = filteredItems(fm)
-		return m, nil
-	}
 	if m.filterState == Filtering {
 		return m, m.handleFiltering(msg)
 	}
@@ -578,7 +597,7 @@ func (m *Model) handleFiltering(msg runtime.Msg) runtime.Cmd {
 	m.FilterInput = next
 	cmds = append(cmds, cmd)
 	if changed {
-		cmds = append(cmds, filterItems(*m))
+		m.filteredItems = m.filterMatches()
 		m.KeyMap.AcceptWhileFiltering.SetEnabled(m.FilterInput.Value() != "")
 	}
 	m.updatePagination()
@@ -698,19 +717,18 @@ func (m Model) populatedView() string {
 	return b.String()
 }
 
-func filterItems(m Model) runtime.Cmd {
-	return func() runtime.Msg {
-		if m.FilterInput.Value() == "" || m.filterState == Unfiltered {
-			return FilterMatchesMsg(m.itemsAsFilterItems())
-		}
-		targets := make([]string, len(m.items))
-		for i, t := range m.items {
-			targets[i] = t.FilterValue()
-		}
-		matches := []filteredItem{}
-		for _, r := range m.Filter(m.FilterInput.Value(), targets) {
-			matches = append(matches, filteredItem{index: r.Index, item: m.items[r.Index], matches: r.MatchedIndexes})
-		}
-		return FilterMatchesMsg(matches)
+// filterMatches is the items the filter typed matches, all if none is.
+func (m Model) filterMatches() filteredItems {
+	if m.FilterInput.Value() == "" {
+		return m.itemsAsFilterItems()
 	}
+	targets := make([]string, len(m.items))
+	for i, t := range m.items {
+		targets[i] = t.FilterValue()
+	}
+	matches := filteredItems{}
+	for _, r := range m.Filter(m.FilterInput.Value(), targets) {
+		matches = append(matches, filteredItem{index: r.Index, item: m.items[r.Index], matches: r.MatchedIndexes})
+	}
+	return matches
 }

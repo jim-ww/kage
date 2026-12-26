@@ -183,7 +183,53 @@ func (m *Model) messageContextMenuItems(idx int) []contextMenuItem {
 	if m.canModerate(msgs[idx]) {
 		items = append(items, contextMenuItem{label: "Remove for everyone", run: (*Model).actionModerateMessage})
 	}
+	for i := range items {
+		items[i].run = m.onSelectedMsg(items[i].run)
+	}
 	return items
+}
+
+// openChatMenu opens the selected chat's menu.
+func (m *Model) openChatMenu() {
+	idx := m.currentChatIndex()
+	items := m.chatItemContextMenuItems(idx)
+	for i := range items {
+		items[i].run = m.onSelectedChat(items[i].run)
+	}
+	m.openContextMenu(chatMenuTitle(m.listChats(), idx), items)
+}
+
+// onSelectedChat is act for a menu or question about the chat selected now:
+// it does nothing if by then another is, this one having gone from the list.
+func (m *Model) onSelectedChat(act func(*Model) Cmd) func(*Model) Cmd {
+	accountIdx, address := m.currentAccount, m.selectedAddress()
+	return func(m *Model) Cmd {
+		if m.currentAccount != accountIdx || m.selectedAddress() != address {
+			return m.showNotification("that chat isn't in the list any more")
+		}
+		return act(m)
+	}
+}
+
+// onSelectedMsg is act for a menu or question about the message selected
+// now, which it selects again first: meanwhile another may have been, or it
+// may have moved.
+func (m *Model) onSelectedMsg(act func(*Model) Cmd) func(*Model) Cmd {
+	msgs := m.currentMessages()
+	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
+		return act
+	}
+	idx, ref := m.selectedMsg, refMessage(msgs[m.selectedMsg])
+	return m.onSelectedChat(func(m *Model) Cmd {
+		if !ref.empty() {
+			idx = ref.index(m.currentMessages())
+		}
+		if idx < 0 {
+			return m.showNotification("that message isn't loaded any more")
+		}
+		m.selectedMsg = idx
+		return act(m)
+	})
 }
 
 // chatItemContextMenuItems builds the menu for the chat at idx (already

@@ -577,7 +577,7 @@ func (m *Model) openChatByAddress(accountIdx int, address string) Cmd {
 	}
 	for i, item := range m.listChats() {
 		if chat := item; chat.Address == address {
-			m.chats.Select(i)
+			m.chats.SelectItem(i)
 			model, cmd := m.openCurrentChat()
 			*m = model.(Model)
 			return Batch(append(cmds, cmd)...)

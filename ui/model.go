@@ -137,6 +137,9 @@ type Model struct {
 	// m.input, "" for none yet (see swapComposeDraft).
 	openChatAccountIdx int
 	openChatAddress    string
+	// composed is the reply and attachments left in the chats that aren't
+	// open; the open one's are in replyTo, pendingAttachments, ...
+	composed map[chatKey]composedExtras
 
 	// draftSaveGen counts draft changes, see draftSaveMsg.
 	draftSaveGen int

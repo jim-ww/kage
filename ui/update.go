@@ -344,12 +344,12 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 	if pasteMsg, ok := msg.(event.Paste); ok && m.currentChatIndex() >= 0 &&
 		!(m.selectedView == viewChats && m.chats.FilterState() == rowlist.Filtering) {
 		if paths, ok := droppedFilePaths(pasteMsg.Content); ok {
-			for _, path := range paths {
-				m.stageAttachment(path)
-			}
 			var cmd Cmd
 			if m.selectedView != viewChat {
 				cmd = m.enterChatPane()
+			}
+			for _, path := range paths {
+				m.stageAttachment(path)
 			}
 			return m, cmd
 		}
