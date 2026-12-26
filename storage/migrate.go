@@ -69,6 +69,9 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	if err := addColumns(ctx, tx); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, addedIndexes); err != nil {
+		return fmt.Errorf("adding indexes: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("migrating: %w", err)
 	}
@@ -121,6 +124,15 @@ var addedColumns = []struct{ table, column, decl string }{
 	{"omemoSession", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
 	{"callPeerFingerprints", "calls", "INTEGER NOT NULL DEFAULT 1"},
 }
+
+// addedIndexes are indexes on addedColumns, which schema.sql can't make on a
+// database that doesn't have them yet. The first serves finding a room's
+// message by the id the room gave it.
+const addedIndexes = `
+CREATE INDEX IF NOT EXISTS messagesRoomStanzaID
+	ON messages (accountJID, rosterJID, roomStanzaID)
+	WHERE roomStanzaID IS NOT NULL;
+`
 
 func addColumns(ctx context.Context, tx *sql.Tx) error {
 	for _, c := range addedColumns {
