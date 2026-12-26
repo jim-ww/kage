@@ -1413,6 +1413,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		if msg.gen != m.chatSwitchGen {
 			return m, nil, true
 		}
+		trimPreviews()
 		chatIdx := m.currentChatIndex()
 		if chatIdx < 0 {
 			m.selectedMsg = 0

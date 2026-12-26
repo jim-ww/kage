@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -324,5 +325,30 @@ func TestMediaPreviewSVG(t *testing.T) {
 	}
 	if thumb, err := svgThumb(path); err == nil {
 		t.Fatalf("broken SVG decoded: %#v", thumb)
+	}
+}
+
+// TestPreviewsTrimmed: past the limit, a chat switch drops the decoded
+// previews, but not the avatars, which have their own.
+func TestPreviewsTrimmed(t *testing.T) {
+	mediaThumbMu.Lock()
+	old := mediaThumbs
+	mediaThumbs = map[string]mediaThumb{avatarThumbPrefix + "a": {}, "p": {}}
+	mediaThumbMu.Unlock()
+	t.Cleanup(func() {
+		mediaThumbMu.Lock()
+		mediaThumbs = old
+		mediaThumbMu.Unlock()
+	})
+	trimPreviews()
+	if len(mediaThumbs) != 2 {
+		t.Fatal("dropped under the limit")
+	}
+	for i := range mediaThumbsKept {
+		mediaThumbs[strconv.Itoa(i)] = mediaThumb{}
+	}
+	trimPreviews()
+	if _, ok := mediaThumbs[avatarThumbPrefix+"a"]; len(mediaThumbs) != 1 || !ok {
+		t.Errorf("%d previews left", len(mediaThumbs))
 	}
 }

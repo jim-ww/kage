@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	_ "image/gif"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -280,6 +281,32 @@ func applyMediaThumb(msg mediaThumbMsg) bool {
 	delete(mediaThumbPending, msg.path)
 	mediaThumbs[msg.path] = msg.thumb
 	return !msg.thumb.failed
+}
+
+// Decoded pictures kept when the shown chat changes: with more, all are
+// dropped, and what's then shown is decoded again.
+const (
+	mediaThumbsKept  = 200
+	linkPreviewsKept = 500
+)
+
+// trimPreviews keeps the previews of every chat ever opened from piling up.
+// Only as another chat is shown, rendered anew: a preview dropped from one
+// on screen would change its rows' heights.
+func trimPreviews() {
+	mediaThumbMu.Lock()
+	if len(mediaThumbs) > mediaThumbsKept {
+		// Avatars have a limit of their own, see requestAvatarFile.
+		maps.DeleteFunc(mediaThumbs, func(path string, _ mediaThumb) bool {
+			return !strings.HasPrefix(path, avatarThumbPrefix)
+		})
+	}
+	mediaThumbMu.Unlock()
+	linkPreviewMu.Lock()
+	if len(linkPreviews) > linkPreviewsKept {
+		clear(linkPreviews)
+	}
+	linkPreviewMu.Unlock()
 }
 
 // retryFailedMediaThumbs forgets every failed decode, for after a download
