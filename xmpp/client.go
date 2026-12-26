@@ -686,6 +686,16 @@ func subscriptionPresence(typ stanza.PresenceType, j jid.JID) xml.TokenReader {
 // FullJID is the address the server bound the stream to, resource and all.
 func (c *Client) FullJID() string { return c.session.LocalAddr().String() }
 
+// Ended reports whether the stream has ended, by whatever cause.
+func (c *Client) Ended() bool {
+	select {
+	case <-c.Done():
+		return true
+	default:
+		return false
+	}
+}
+
 // Done is closed once the stream has ended.
 func (c *Client) Done() <-chan struct{} {
 	if c.life == nil {

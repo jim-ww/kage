@@ -105,7 +105,7 @@ func TestReconnectResyncsOmemoDeviceListsForNewPeerDevice(t *testing.T) {
 	aliceClient.Close()
 	reconnectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	reconnectWithBackoff(reconnectCtx, a, aliceSess, aliceClient)
+	reconnectWithBackoff(reconnectCtx, reconnectCtx, a, aliceSess, aliceClient)
 	if reconnectCtx.Err() != nil {
 		t.Fatalf("reconnectWithBackoff did not complete in time: %v", reconnectCtx.Err())
 	}

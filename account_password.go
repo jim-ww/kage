@@ -101,7 +101,7 @@ func (a *adapter) DeleteAccount(accountIdx int) error {
 	if err := client.CancelRegistration(context.Background()); err != nil {
 		return accountDeletionError(err)
 	}
-	return a.dropAccount(s, client, accountIdx)
+	return a.dropAccount(s, accountIdx)
 }
 
 // accountDeletionError says why the server refused (XEP-0077 §3.2).

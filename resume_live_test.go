@@ -50,7 +50,7 @@ func TestReconnectResumesBrokenStream(t *testing.T) {
 
 	reconnectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	if !reconnectWithBackoff(reconnectCtx, a, s, client) {
+	if !reconnectWithBackoff(reconnectCtx, reconnectCtx, a, s, client) {
 		t.Fatal("the stream wasn't resumed")
 	}
 	resumed := s.client.Load()

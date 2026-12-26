@@ -451,6 +451,7 @@ func (s *accountSession) sendJoin(ctx context.Context, srv *ipc.Server, accountI
 			st.everyoneLeft(s.now())
 		})
 		s.broadcastRoomState(srv, accountIdx, addr)
+		go s.flushQueued(ctx)
 		return
 	}
 	if err != nil {
@@ -609,7 +610,7 @@ func (s *accountSession) forgetRoom(ctx context.Context, srv *ipc.Server, accoun
 func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.RoomPresenceEvent) {
 	var waiters []chan error
 	var failure error
-	var created, renamed, unknown, catchUp, private, rejoin bool
+	var entered, created, renamed, unknown, catchUp, private, rejoin bool
 	var creation *roomCreation
 	ok := s.updateRoom(ev.Room, func(st *roomState) {
 		st.heardAt = s.now()
@@ -643,6 +644,7 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 			created = ev.Has(xmpp.MUCStatusCreated)
 			creation, st.creation = st.creation, nil
 			if !st.joined {
+				entered = true
 				st.joined, st.joinErr, st.enteredAt = true, "", s.now()
 				waiters, st.waiters = st.waiters, nil
 				unknown = !st.infoCurrent
@@ -692,7 +694,11 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 			if client, err := s.liveClient(); err == nil {
 				s.refreshRoomMembers(ctx, client, ev.Room)
 			}
+			// Now known whom to encrypt what's queued for.
+			s.flushQueued(ctx)
 		}()
+	} else if (entered && (!unknown || catchUp)) || (failure != nil && !rejoin) {
+		go s.flushQueued(ctx)
 	}
 	if creation != nil && !created {
 		creation.done <- fmt.Errorf("%s already exists", ev.Room)
@@ -738,6 +744,7 @@ func (s *accountSession) handleRoomPresence(ctx context.Context, srv *ipc.Server
 			if client, err := s.liveClient(); err == nil {
 				s.refreshRoomInfo(ctx, client, ev.Room)
 			}
+			s.flushQueued(ctx)
 		}()
 	}
 	s.broadcastRoomState(srv, accountIdx, ev.Room)
@@ -974,6 +981,7 @@ func (s *accountSession) handlePresenceError(srv *ipc.Server, accountIdx int, ev
 	if !ok {
 		return false
 	}
+	go s.flushQueued(context.Background())
 	slog.Warn("room refused us", "jid", s.account.JID, "room", room, "reason", ev.Reason)
 	for _, w := range waiters {
 		w <- errors.New(reason)

@@ -61,6 +61,12 @@ type accountSession struct {
 
 	healing healing
 
+	wish onlineWish // see wantOnline
+	// adapter is what superviseAccount runs s for, for flushQueued.
+	adapter atomic.Pointer[adapter]
+	// flushMu keeps to one flushOutbox at a time: two would send a row twice.
+	flushMu sync.Mutex
+
 	// omemoReady is closed once setupOmemo first finishes, so an OMEMO message
 	// arriving before that can wait instead of being undecryptable (see
 	// waitOmemoReady). nil skips waiting.
@@ -213,7 +219,7 @@ const ackDebounce = 500 * time.Millisecond
 // (XEP-0198 §4, see markHandled); without, a debounced XEP-0199 ping does,
 // its answer coming after the server handled what we sent before it.
 func (s *accountSession) trackForServerAck(a *adapter, accountIdx int, to, id string) {
-	if client, err := s.liveClient(); err == nil && client.StreamManaged() {
+	if client := s.openClient(); client != nil && client.StreamManaged() {
 		return
 	}
 	s.ackMu.Lock()
@@ -249,12 +255,12 @@ func (s *accountSession) confirmPendingAcks(ctx context.Context, srv *ipc.Server
 		return
 	}
 
-	client, err := s.liveClient()
-	if err != nil {
+	client := s.openClient()
+	if client == nil {
 		return // offline: the batch stays unacked rather than guessed
 	}
 
-	err = client.Ping(ctx)
+	err := client.Ping(ctx)
 	persistCtx, persistCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer persistCancel()
 	if err != nil {
@@ -278,8 +284,8 @@ const settleTimeout = 2 * time.Second
 // otherwise it would show as neither reaching the server nor failed,
 // never to be retried.
 func (s *accountSession) settle(srv *ipc.Server) {
-	client, err := s.liveClient()
-	if err != nil {
+	client := s.openClient()
+	if client == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), settleTimeout)
@@ -405,6 +411,16 @@ type queuedSend struct {
 // queued has no target ID yet - see adapter.send.
 func (s *accountSession) enqueueOutbox(ctx context.Context, to, body string, opts ui.SendOptions) error {
 	return s.enqueueOutboxRow(ctx, to, body, opts, "")
+}
+
+// queueSend is enqueueOutbox for a send that can't go now, returning
+// ui.ErrQueued, or why it isn't queued either.
+func (s *accountSession) queueSend(ctx context.Context, to, body string, opts ui.SendOptions) error {
+	if err := s.enqueueOutbox(ctx, to, body, opts); err != nil {
+		return fmt.Errorf("not online, and queuing failed: %w", err)
+	}
+	slog.Debug("message queued", "jid", s.account.JID, "to", to)
+	return ui.ErrQueued
 }
 
 // enqueueOutboxFile is enqueueOutbox's counterpart for a staged attachment's
@@ -625,10 +641,19 @@ func derefRoster(m *map[string]rosterEntry) map[string]rosterEntry {
 // liveClient is the account's client, or an error while it's offline.
 func (s *accountSession) liveClient() (*xmpp.Client, error) {
 	client := s.client.Load()
-	if client == nil || client.Closed() {
+	if client == nil || client.Closed() || client.Ended() {
 		return nil, fmt.Errorf("account %s is offline", s.account.JID)
 	}
 	return client, nil
+}
+
+// openClient is s's client, though its stream may have ended by itself, or
+// nil if there's none or it was closed on purpose.
+func (s *accountSession) openClient() *xmpp.Client {
+	if client := s.client.Load(); client != nil && !client.Closed() {
+		return client
+	}
+	return nil
 }
 
 // noteChatStates records whether peer has shown doing chat states.
@@ -796,11 +821,15 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 
 	slog.Debug("connectAccountLive starting", "jid", acct.JID)
 	start = time.Now()
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, len(uiAcct.Chats))
+	want, _ := sess.wantOnline(ctx)
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess, len(uiAcct.Chats))
+	if want.Err() != nil {
+		return // taken offline meanwhile
+	}
 	if err != nil {
 		slog.Debug("connectAccountLive failed", "jid", acct.JID, "elapsed", time.Since(start), "err", err)
 		broadcast(srv, ui.AccountConnectErrorMsg{Index: idx, Err: wireError(err.Error())})
-		go retryInitialConnect(ctx, srv, a, idx, sess, len(uiAcct.Chats))
+		go retryInitialConnect(ctx, want, srv, a, idx, sess, len(uiAcct.Chats))
 		return
 	}
 	slog.Debug("connectAccountLive done", "jid", acct.JID, "elapsed", time.Since(start), "new_chats", len(newChats))
@@ -815,7 +844,7 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 
 	// Alongside syncArchive, not after it: events arriving during a long
 	// backfill would wait unprocessed.
-	go superviseAccount(ctx, srv, a, idx, sess)
+	go superviseAccount(ctx, want, srv, a, idx, sess)
 
 	triggerArchiveSync(ctx, srv, idx, sess)
 }
@@ -823,17 +852,15 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 // retryInitialConnect retries connectAccountLive with backoff after the first
 // attempt failed. Unlike reconnectWithBackoff it repeats the whole first-time
 // setup, then carries on as connectAndSuperviseAccount does.
-func retryInitialConnect(ctx context.Context, srv *ipc.Server, a *adapter, idx int, sess *accountSession, existingChatCount int) {
+func retryInitialConnect(ctx, want context.Context, srv *ipc.Server, a *adapter, idx int, sess *accountSession, existingChatCount int) {
 	const maxBackoff = 60 * time.Second
 	backoff := time.Second
 	for {
-		select {
-		case <-time.After(backoff):
-		case <-ctx.Done():
+		if !sess.waitToRetry(want, backoff) {
 			return
 		}
 
-		newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, existingChatCount)
+		newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess, existingChatCount)
 		if err != nil {
 			slog.Warn("retrying initial connect failed", "jid", sess.account.JID, "err", err, "backoff", backoff)
 			backoff *= 2
@@ -848,7 +875,7 @@ func retryInitialConnect(ctx context.Context, srv *ipc.Server, a *adapter, idx i
 		if client := sess.client.Load(); client != nil {
 			go sess.refreshBlocklist(ctx, srv, client)
 		}
-		go superviseAccount(ctx, srv, a, idx, sess)
+		go superviseAccount(ctx, want, srv, a, idx, sess)
 		a.flushOutbox(ctx, sess)
 
 		triggerArchiveSync(ctx, srv, idx, sess)
@@ -964,7 +991,7 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 // connectAccountLive dials sess's account, sets up GPG and OMEMO, and merges
 // the live roster into sess's. It returns chats only for contacts new to
 // it, indexed from existingChatCount, for the caller to append.
-func connectAccountLive(ctx context.Context, sess *accountSession, existingChatCount int) ([]ui.Chat, map[int][]ui.Message, map[int]bool, error) {
+func connectAccountLive(ctx, want context.Context, sess *accountSession, existingChatCount int) ([]ui.Chat, map[int][]ui.Message, map[int]bool, error) {
 	slog.Debug("resolving password", "jid", sess.account.JID)
 	start := time.Now()
 	password, err := sess.account.ResolvePassword(sess.useKeyring)
@@ -976,14 +1003,17 @@ func connectAccountLive(ctx context.Context, sess *accountSession, existingChatC
 	var tlsConfig *tls.Config // nil: Dial's default verified config
 	slog.Debug("dialing", "jid", sess.account.JID)
 	start = time.Now()
-	client, err := xmpp.Connect(ctx, sess.account.JID, password, tlsConfig)
+	client, err := xmpp.Connect(want, sess.account.JID, password, tlsConfig)
 	if err != nil {
 		slog.Debug("dial failed", "jid", sess.account.JID, "elapsed", time.Since(start), "err", err)
 		return nil, nil, nil, fmt.Errorf("account %s: %w", sess.account.JID, err)
 	}
 	slog.Debug("dialed", "jid", sess.account.JID, "elapsed", time.Since(start))
 	sess.tlsConfig = tlsConfig
-	sess.client.Store(client)
+	if !sess.useClient(want, client) {
+		client.Close()
+		return nil, nil, nil, fmt.Errorf("account %s: taken offline while connecting", sess.account.JID)
+	}
 	client.SetReceiptPolicy(sess.seesPresence)
 	client.SetJingleCheck(sess.jingleVerdict)
 
@@ -1147,7 +1177,8 @@ func connectAccount(ctx context.Context, acct config.Account, queries *storage.Q
 	sess.useGPG = useGPG
 	sess.useKeyring = useKeyring
 
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, len(uiAcct.Chats))
+	want, _ := sess.wantOnline(ctx)
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess, len(uiAcct.Chats))
 	if err != nil {
 		return nil, ui.Account{}, err
 	}
@@ -1173,8 +1204,9 @@ func connectAccount(ctx context.Context, acct config.Account, queries *storage.Q
 
 // superviseAccount runs listen for s, reconnecting after an unexpected
 // disconnect, until the client is closed on purpose.
-func superviseAccount(ctx context.Context, srv *ipc.Server, a *adapter, accountIdx int, s *accountSession) {
-	go keepAlive(ctx, s, keepAliveInterval)
+func superviseAccount(ctx, want context.Context, srv *ipc.Server, a *adapter, accountIdx int, s *accountSession) {
+	s.adapter.Store(a)
+	go keepAlive(want, s, keepAliveInterval)
 
 	resumed := false
 	for {
@@ -1192,13 +1224,14 @@ func superviseAccount(ctx context.Context, srv *ipc.Server, a *adapter, accountI
 		listen(ctx, srv, accountIdx, s)
 
 		client := s.client.Load()
-		if client.Closed() || ctx.Err() != nil {
+		if client.Closed() || want.Err() != nil {
 			s.roomsOffline(srv, accountIdx)
 			return
 		}
 		slog.Warn("account disconnected; reconnecting", "jid", s.account.JID, "err", client.Err())
-		resumed = reconnectWithBackoff(ctx, a, s, client)
-		if ctx.Err() != nil {
+		resumed = reconnectWithBackoff(ctx, want, a, s, client)
+		if want.Err() != nil {
+			s.roomsOffline(srv, accountIdx)
 			return
 		}
 
@@ -1322,12 +1355,12 @@ func endDeadStream(jid string, client *xmpp.Client, err error) bool {
 }
 
 // reconnectWithBackoff retries connecting with exponential backoff (capped
-// at 60s) after prev's stream broke, until it succeeds or ctx is done, then
+// at 60s) after prev's stream broke, until it succeeds or want is done, then
 // stores the new client on s and flushes any messages queued while it was
 // offline. It reports whether prev's stream was resumed (XEP-0198), which
 // keeps the roster, presence and rooms as they were; until it's known not
 // to be, they're left showing as they were.
-func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession, prev *xmpp.Client) bool {
+func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSession, prev *xmpp.Client) bool {
 	const maxBackoff = 60 * time.Second
 	backoff := time.Second
 
@@ -1344,16 +1377,20 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession, pr
 	}
 
 	for {
-		if ctx.Err() != nil {
+		if want.Err() != nil {
+			forget()
 			return false
 		}
 
 		password, err := s.account.ResolvePassword(s.useKeyring)
 		if err == nil {
 			var client *xmpp.Client
-			client, err = xmpp.Reconnect(ctx, prev, password, s.tlsConfig)
+			client, err = xmpp.Reconnect(want, prev, password, s.tlsConfig)
+			if err == nil && !s.useClient(want, client) {
+				client.Close()
+				continue
+			}
 			if err == nil {
-				s.client.Store(client)
 				client.SetReceiptPolicy(s.seesPresence)
 				client.SetJingleCheck(s.jingleVerdict)
 				// The OMEMO managers' Transport is bound to the dead client.
@@ -1380,11 +1417,7 @@ func reconnectWithBackoff(ctx context.Context, a *adapter, s *accountSession, pr
 		forget()
 
 		slog.Warn("reconnecting failed; retrying", "jid", s.account.JID, "err", err, "backoff", backoff)
-		select {
-		case <-time.After(backoff):
-		case <-ctx.Done():
-			return false
-		}
+		s.waitToRetry(want, backoff)
 		backoff *= 2
 		if backoff > maxBackoff {
 			backoff = maxBackoff

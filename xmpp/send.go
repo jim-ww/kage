@@ -3,6 +3,7 @@ package xmpp
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -31,10 +32,18 @@ func (c *Client) Send(ctx context.Context, to, body string, opts SendOptions) (s
 	}
 	logXML("OUT", c.JID.String(), msg)
 	if err := c.session.Encode(ctx, msg); err != nil {
-		return "", err
+		if c.sm.holds(msg.ID) {
+			// Written as far as stream management knows: the stream is
+			// ending, and it's sent again on the next (XEP-0198 §4, §5).
+			return msg.ID, nil
+		}
+		return "", fmt.Errorf("%w: %w", ErrNotSent, err)
 	}
 	return msg.ID, nil
 }
+
+// ErrNotSent is a message the stream didn't take.
+var ErrNotSent = errors.New("message not sent")
 
 // supportAnswerTimeout is how long a message waits for its recipient's
 // client to say whether it acknowledges messages.

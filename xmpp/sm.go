@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -479,6 +480,17 @@ func rawStart(raw []byte) (xml.StartElement, bool) {
 			return start, true
 		}
 	}
+}
+
+// holds reports whether message id waits for the server's acknowledgement.
+func (sm *streamMgmt) holds(id string) bool {
+	if sm == nil {
+		return false
+	}
+	sm.mu.Lock()
+	unacked := slices.Clone(sm.unacked)
+	sm.mu.Unlock()
+	return slices.ContainsFunc(messagesIn(unacked), func(m SentMessage) bool { return m.ID == id })
 }
 
 // Resend sends m again as it was first sent.

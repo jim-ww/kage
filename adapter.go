@@ -145,7 +145,8 @@ func (a *adapter) AddAccount(jid, password, gpgKeyID string, register bool) (ui.
 	a.cfgAccounts = append(a.cfgAccounts, acct)
 	a.mu.Unlock()
 
-	go superviseAccount(ctx, a.srv, a, accountIdx, sess)
+	want, _ := sess.wantOnline(ctx) // the one it connected under
+	go superviseAccount(ctx, want, a.srv, a, accountIdx, sess)
 
 	// To every TUI: indices are positional, and one still on the shorter
 	// list would misplace its next added account.
@@ -177,7 +178,8 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 	slog.Debug("own status changed", "jid", sess.account.JID, "status", status, "was_connected", online)
 
 	if status == ui.PresenceOffline {
-		if online {
+		// Also while it's being reconnected: that stops.
+		if client := sess.wantOffline(); client != nil {
 			if err := client.Close(); err != nil {
 				slog.Warn("closing while going offline", "jid", sess.account.JID, "err", err)
 			}
@@ -204,18 +206,28 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 		return nil
 	}
 
+	want, ok := sess.wantOnline(ctx)
+	if !ok {
+		// Being connected already: it comes online with the status set.
+		broadcast(a.srv, ui.AccountStatusChangedMsg{Index: accountIdx, Status: status})
+		return nil
+	}
 	// Was offline (never dialed, or previously disconnected) - dial it now.
 	existing := len(sess.roomAddrs())
 	if roster := sess.roster.Load(); roster != nil {
 		existing += len(*roster)
 	}
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, sess, existing)
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess, existing)
+	if want.Err() != nil {
+		return nil // taken offline again meanwhile
+	}
 	if err != nil {
 		// Sends queue meanwhile.
-		go retryInitialConnect(ctx, a.srv, a, accountIdx, sess, existing)
+		go retryInitialConnect(ctx, want, a.srv, a, accountIdx, sess, existing)
 		return err
 	}
-	go superviseAccount(ctx, a.srv, a, accountIdx, sess)
+	go superviseAccount(ctx, want, a.srv, a, accountIdx, sess)
+	go a.flushOutbox(ctx, sess)
 
 	// What arrived while switched off is only in the archive. Detached: the
 	// TUI waits on this call, and a backfill can take long.
@@ -672,8 +684,15 @@ func (a *adapter) RemoveAccount(accountIdx int) error {
 		return err
 	}
 
-	ctx := context.Background()
-	client := s.client.Load()
+	client, err := s.liveClient()
+	if err != nil {
+		// Never connected, or not now: the server's device lists keep this
+		// device.
+		slog.Warn("removing an account that's offline", "jid", s.account.JID)
+		return a.dropAccount(s, accountIdx)
+	}
+	ctx, cancel := requestContext()
+	defer cancel()
 
 	purgeSelf := func(
 		mgr *omemolib.Manager,
@@ -703,13 +722,15 @@ func (a *adapter) RemoveAccount(accountIdx int) error {
 		slog.Warn("purging own device from omemo-v1 device list before removal", "jid", s.account.JID, "err", err)
 	}
 
-	return a.dropAccount(s, client, accountIdx)
+	return a.dropAccount(s, accountIdx)
 }
 
 // dropAccount disconnects s's account and drops it from config.toml.
-func (a *adapter) dropAccount(s *accountSession, client *xmpp.Client, accountIdx int) error {
-	if err := client.Close(); err != nil {
-		slog.Warn("closing connection on account removal", "jid", s.account.JID, "err", err)
+func (a *adapter) dropAccount(s *accountSession, accountIdx int) error {
+	if client := s.wantOffline(); client != nil {
+		if err := client.Close(); err != nil {
+			slog.Warn("closing connection on account removal", "jid", s.account.JID, "err", err)
+		}
 	}
 	if err := config.RemoveAccount(a.cfgPath, s.account.JID); err != nil {
 		return fmt.Errorf("removing account from config: %w", err)
@@ -1027,7 +1048,11 @@ func requestContext() (context.Context, context.CancelFunc) {
 // Each row is deleted right before its attempt, not after: going offline
 // again mid-attempt re-queues it as a new row, while deleting after could
 // let two flushes send it twice.
+//
+// What's for a room that hasn't let us in yet, nor refused, stays.
 func (a *adapter) flushOutbox(ctx context.Context, s *accountSession) {
+	s.flushMu.Lock()
+	defer s.flushMu.Unlock()
 	if _, err := s.liveClient(); err != nil {
 		return
 	}
@@ -1039,6 +1064,9 @@ func (a *adapter) flushOutbox(ctx context.Context, s *accountSession) {
 	}
 
 	for _, q := range queued {
+		if st, ok := s.room(bareJID(q.to)); ok && !st.joined && st.joinErr == "" {
+			continue
+		}
 		if q.filePath == "" {
 			if err := s.deleteOutboxRow(ctx, q.dbID); err != nil {
 				slog.Warn("deleting flushed outbox entry", "jid", s.account.JID, "to", q.to, "err", err)
@@ -1167,17 +1195,32 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 	if err != nil {
 		// Queued for when we're back online; ui.ErrQueued tells the caller
 		// it isn't sent.
-		if qErr := s.enqueueOutbox(ctx, to, body, opts); qErr != nil {
-			return "", fmt.Errorf("account offline and queuing failed: %w", qErr)
-		}
-		slog.Debug("account offline; message queued", "jid", s.account.JID, "to", to)
-		return "", ui.ErrQueued
+		return "", s.queueSend(ctx, to, body, opts)
 	}
+	defer func() {
+		if errors.Is(err, xmpp.ErrNotSent) {
+			// The write fails first, the stream's end is noticed next.
+			select {
+			case <-client.Done():
+			case <-time.After(time.Second):
+			}
+		}
+		if err != nil && !errors.Is(err, ui.ErrQueued) && client.Ended() {
+			err = s.queueSend(context.WithoutCancel(ctx), to, body, opts)
+		}
+	}()
 
 	// A room takes messages only from its occupants, private ones too.
 	room, private := s.isRoom(to), s.isRoomPrivate(to)
-	if st, _ := s.room(bareJID(to)); (room || private) && !st.joined {
-		return "", errors.New("not in the room yet")
+	if room || private {
+		switch st, _ := s.room(bareJID(to)); {
+		case st.joined:
+		case st.joinErr != "":
+			return "", fmt.Errorf("not in the room: %s", st.joinErr)
+		default:
+			// Sent once we're in (see handleRoomPresence).
+			return "", s.queueSend(ctx, to, body, opts)
+		}
 	}
 
 	if opts.ReactionTargetID != "" {
