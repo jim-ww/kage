@@ -27,6 +27,7 @@ import (
 	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
+	"github.com/jim-ww/kage/textsafe"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 	omemolib "github.com/jim-ww/omemo-go"
@@ -154,12 +155,7 @@ func fileName(offered string) string {
 	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
 		name = name[i+1:]
 	}
-	name = strings.TrimLeft(strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
-			return -1
-		}
-		return r
-	}, name), ".")
+	name = strings.TrimLeft(textsafe.FileName(name), ".")
 	if name == "" {
 		return "file"
 	}

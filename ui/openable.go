@@ -101,8 +101,8 @@ func AttachmentDisplayName(target string) string {
 
 // attachmentDisplayName returns a human-readable, percent-decoded filename
 // for an attachment URL, e.g. "aesgcm://host/photo%20booth.jpg" -> "photo booth.jpg".
-// What decodes to control characters ("%1B") is dropped: the URL is
-// someone else's.
+// What decodes to control characters ("%1B"), or would have it read as
+// another name, is dropped: the URL is someone else's.
 func attachmentDisplayName(target string) string {
 	downloadURL := attachmentDownloadURL(target)
 	if downloadURL == "" {
@@ -112,7 +112,7 @@ func attachmentDisplayName(target string) string {
 	if decoded, err := url.PathUnescape(base); err == nil {
 		base = decoded
 	}
-	return textsafe.Clean(base)
+	return textsafe.FileName(base)
 }
 
 // emojiFileIcons maps file extensions to emoji icons. Only used when the

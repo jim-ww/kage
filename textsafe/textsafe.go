@@ -27,6 +27,23 @@ func Clean(s string) string {
 	}, strings.ToValidUTF8(s, "�"))
 }
 
+// FileName is a file's name Cleaned, without the characters that change how
+// it reads: direction marks and overrides, which can show "exe.jpg" for a
+// name ending in ".exe", and invisible ones. Joiners, which some scripts and
+// emoji need, stay.
+func FileName(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\t', r == '\n',
+			r == 0x061c, r == 0x200b, r == 0x200e, r == 0x200f, r == 0x2060, r == 0xfeff,
+			r >= 0x202a && r <= 0x202e,
+			r >= 0x2066 && r <= 0x2069:
+			return -1
+		}
+		return r
+	}, Clean(s))
+}
+
 func dropped(r rune) bool {
 	return r < 0x20 && r != '\t' && r != '\n' || r >= 0x7f && r <= 0x9f
 }
