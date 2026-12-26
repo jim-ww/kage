@@ -1336,6 +1336,22 @@ func keepAlive(ctx context.Context, s *accountSession, interval time.Duration) {
 	}
 }
 
+// callKeepAliveSilence is keepAliveSilence for a call that lost its media,
+// leaving time to reconnect within recoveryTimeout.
+const callKeepAliveSilence = 8 * time.Second
+
+// checkAlive ends s's stream if its connection is dead, as keepAlive does,
+// for a call that lost its media.
+func (s *accountSession) checkAlive() {
+	client, err := s.liveClient()
+	if err != nil {
+		return
+	}
+	if err := client.CheckAlive(context.Background(), callKeepAliveSilence); err != nil {
+		endDeadStream(s.account.JID, client, err)
+	}
+}
+
 // endDeadStream ends client's stream if err, from CheckAlive, says it's
 // gone, so superviseAccount reconnects, and reports whether it did: a dead
 // connection is just closed, a broken stream is closed with a stream error

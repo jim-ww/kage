@@ -313,3 +313,65 @@ func TestCallPlainJingleConnects(t *testing.T) {
 	waitCallPCState(t, alice, webrtc.PeerConnectionStateConnected, 15*time.Second)
 	waitCallPCState(t, bob, webrtc.PeerConnectionStateConnected, 15*time.Second)
 }
+
+// TestCallRestartsOverANewConnection: a call whose initiator lost its
+// server along with its media restarts ICE over the connection that
+// replaced it.
+func TestCallRestartsOverANewConnection(t *testing.T) {
+	aliceAcc, bobAcc := newAccount(t), newAccount(t)
+	skipIfNoCallNetwork(t)
+	useNullCallAudio(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	alice := newCallTestSession(t, ctx, aliceAcc.jid, aliceAcc.pw)
+	bob := newCallTestSession(t, ctx, bobAcc.jid, bobAcc.pw)
+	storeCallIdentities(t, alice, bob)
+	go listen(ctx, nil, 0, alice)
+	go listen(ctx, nil, 0, bob)
+
+	c, err := alice.doStartCall(ctx, nil, 0, bobAcc.jid, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for _, s := range []*accountSession{alice, bob} {
+			if s.currentCall() != nil {
+				_ = s.hangupCall(ctx)
+			}
+		}
+	})
+	waitCallState(t, bob, callRingingLocal, 5*time.Second)
+	if err := bob.answerCall(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitCallState(t, alice, callConnected, 15*time.Second)
+	waitCallState(t, bob, callConnected, 15*time.Second)
+	creds := func() (ours, theirs string) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.ufrag, c.remoteContents[0].Transport.Ufrag
+	}
+	ours, theirs := creds()
+
+	dead := alice.client.Load()
+	dead.Kill()
+	<-dead.Done()
+	c.attemptICERestart(ctx) // waits for the connection
+	a := &adapter{sessions: []*accountSession{alice}}
+	alice.tlsConfig = devtestTLSConfig(t)
+	reconnectWithBackoff(ctx, ctx, a, alice, dead)
+	t.Cleanup(func() { alice.client.Load().Close() })
+	go listen(ctx, nil, 0, alice)
+
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		nowOurs, nowTheirs := creds()
+		if nowOurs != ours && nowTheirs != theirs && c.pc.ConnectionState() == webrtc.PeerConnectionStateConnected {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("not restarted: ours %s, was %s; theirs %s, was %s; %s", nowOurs, ours, nowTheirs, theirs, c.pc.ConnectionState())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}

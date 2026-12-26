@@ -71,13 +71,25 @@ func (s callState) String() string {
 	}
 }
 
+// conn is the client c's signalling goes through: its account's current one,
+// as the connection may have been replaced since the call began. Only under
+// the same address, the peer knowing the session by it (XEP-0166 §7.1).
+func (c *callSession) conn() *xmpp.Client {
+	if c.sess != nil {
+		if now := c.sess.openClient(); now != nil && (c.client == nil || now.JID.Equal(c.client.JID)) {
+			return now
+		}
+	}
+	return c.client
+}
+
 // callSession is one call: its Jingle signaling state and media pipeline
 // (pion peer connection, mic and speaker, Opus).
 type callSession struct {
 	srv        *ipc.Server
 	accountIdx int
 	sess       *accountSession
-	client     *xmpp.Client
+	client     *xmpp.Client // the one the call began on, see conn
 
 	// peer is the contact's bare JID; remoteJID the full JID every Jingle IQ
 	// goes to, learned from the peer's first directed stanza.
@@ -517,11 +529,11 @@ func (s *accountSession) answerCall(ctx context.Context) error {
 		}
 		return nil
 	}
-	if err := c.client.ProceedCall(ctx, remote, c.sid); err != nil {
+	if err := c.conn().ProceedCall(ctx, remote, c.sid); err != nil {
 		c.end(ctx, "failed", err.Error())
 		return err
 	}
-	if err := c.client.AcceptCall(ctx, c.client.JID.Bare().String(), c.sid); err != nil {
+	if err := c.conn().AcceptCall(ctx, c.conn().JID.Bare().String(), c.sid); err != nil {
 		slog.Warn("notifying own devices of answered call", "sid", c.sid, "err", err)
 	}
 	c.broadcastState(callNegotiating, "")
@@ -539,21 +551,21 @@ func (c *callSession) rejectAndNotifyOwnDevices(ctx context.Context, remote stri
 		c.terminate(ctx, declineReason.Condition)
 		return
 	}
-	if err := c.client.RejectCall(ctx, remote, c.sid, declineReason); err != nil {
+	if err := c.conn().RejectCall(ctx, remote, c.sid, declineReason); err != nil {
 		slog.Warn("rejecting call", "sid", c.sid, "err", err)
 	}
-	bare := c.client.JID.Bare().String()
-	if err := c.client.RejectCall(ctx, bare, c.sid, declineReason); err != nil {
+	bare := c.conn().JID.Bare().String()
+	if err := c.conn().RejectCall(ctx, bare, c.sid, declineReason); err != nil {
 		slog.Warn("notifying own devices of declined call", "sid", c.sid, "err", err)
 	}
-	ownResource := c.client.JID.Resourcepart()
+	ownResource := c.conn().JID.Resourcepart()
 	all := c.sess.ownResources()
 	slog.Debug("notifying own devices of decline", "sid", c.sid, "own_resource", ownResource, "known_resources", all)
 	for _, res := range all {
 		if res == ownResource || res == "" {
 			continue
 		}
-		if err := c.client.RejectCall(ctx, bare+"/"+res, c.sid, declineReason); err != nil {
+		if err := c.conn().RejectCall(ctx, bare+"/"+res, c.sid, declineReason); err != nil {
 			slog.Warn("notifying own device of declined call", "sid", c.sid, "resource", res, "err", err)
 		}
 	}
@@ -567,14 +579,14 @@ func (c *callSession) retractFromAllRinging(ctx context.Context) {
 		c.terminate(ctx, reason.Condition)
 		return
 	}
-	if err := c.client.RetractCall(ctx, c.peer, c.sid, reason); err != nil {
+	if err := c.conn().RetractCall(ctx, c.peer, c.sid, reason); err != nil {
 		slog.Warn("retracting call", "sid", c.sid, "err", err)
 	}
 	c.mu.Lock()
 	ringingFrom := append([]string(nil), c.ringingFrom...)
 	c.mu.Unlock()
 	for _, full := range ringingFrom {
-		if err := c.client.RetractCall(ctx, full, c.sid, reason); err != nil {
+		if err := c.conn().RetractCall(ctx, full, c.sid, reason); err != nil {
 			slog.Warn("retracting call to ringing resource", "sid", c.sid, "to", full, "err", err)
 		}
 	}
@@ -1464,7 +1476,7 @@ func (c *callSession) initiateSession(ctx context.Context) error {
 	c.mu.Unlock()
 	group := bundleGroup(contentNames(contents))
 	c.withGathered(pc, contents)
-	if err := c.client.SendSessionInitiate(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
+	if err := c.conn().SendSessionInitiate(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
 		return err
 	}
 	c.mu.Lock()
@@ -1545,7 +1557,7 @@ func (c *callSession) acceptSession(ctx context.Context, jingle xmpp.JingleIQ) e
 		group = bundleGroup(contentNames(contents))
 	}
 	c.withGathered(pc, contents)
-	if err := c.client.SendSessionAccept(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
+	if err := c.conn().SendSessionAccept(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
 		return err
 	}
 	// Only once session-accept is sent, see rememberTransport.
@@ -1693,9 +1705,18 @@ func (c *callSession) sendCandidate(ctx context.Context, cand xmpp.ICECandidate)
 	}
 	content := jingleTransportInfoContent(name, ufrag, pwd, cand)
 	content.Creator = c.creator(name)
-	if err := c.client.SendTransportInfo(ctx, remote, c.sid, content); err != nil {
+	if err := c.conn().SendTransportInfo(ctx, remote, c.sid, content); err != nil {
 		slog.Warn("trickling ice candidate", "sid", c.sid, "err", err)
 	}
+}
+
+// holdLocalCandidates has the candidates gathered from here on, for new ICE
+// credentials, wait until those are sent (see rememberTransport); what still
+// waited was for the old ones.
+func (c *callSession) holdLocalCandidates() {
+	c.mu.Lock()
+	c.signalingReady, c.pendingLocal = false, nil
+	c.mu.Unlock()
 }
 
 func (c *callSession) flushLocalCandidates(ctx context.Context) {
@@ -1779,6 +1800,7 @@ func (c *callSession) acceptRemoteRestart(ctx context.Context, jingle xmpp.Jingl
 	c.mu.Lock()
 	c.remoteContents = merged
 	c.mu.Unlock()
+	c.holdLocalCandidates()
 	answer, err := pc.CreateAnswer()
 	if err != nil {
 		return fmt.Errorf("answering: %w", err)
@@ -1789,7 +1811,7 @@ func (c *callSession) acceptRemoteRestart(ctx context.Context, jingle xmpp.Jingl
 	}
 	first := contents[0]
 	ours := xmpp.JingleContent{Creator: c.creator(first.Name), Name: first.Name, Transport: &xmpp.ICEUDPTransport{Ufrag: first.Transport.Ufrag, Pwd: first.Transport.Pwd}}
-	if err := c.client.SendTransportInfo(ctx, remote, c.sid, ours); err != nil {
+	if err := c.conn().SendTransportInfo(ctx, remote, c.sid, ours); err != nil {
 		return fmt.Errorf("sending our new credentials: %w", err)
 	}
 	c.rememberTransport(contents)
@@ -1910,6 +1932,11 @@ func (c *callSession) armRecoveryDeadline() {
 	if c.state != callConnected || c.recoveryTimer != nil {
 		return
 	}
+	if c.sess != nil {
+		// Restarting takes our server: a connection to it lost with the
+		// same network is noticed now, not at the next keepalive.
+		go recoverAndLog(c.sid, "checking the connection", c.sess.checkAlive)
+	}
 	c.recoveryTimer = time.AfterFunc(recoveryTimeout, func() {
 		c.mu.Lock()
 		c.recoveryTimer = nil
@@ -1957,6 +1984,14 @@ func (c *callSession) attemptICERestart(ctx context.Context) {
 		c.mu.Unlock()
 		return
 	}
+	if conn := c.conn(); conn != nil && conn.Ended() {
+		// The network that dropped the call dropped our server too. Not
+		// counted as an attempt: recoveryTimeout bounds the wait.
+		attempt := c.restartAttempts + 1
+		c.mu.Unlock()
+		c.scheduleRestartRetry(ctx, attempt)
+		return
+	}
 	c.restartAttempts++
 	attempt := c.restartAttempts
 	if attempt > maxICERestarts {
@@ -1976,6 +2011,7 @@ func (c *callSession) attemptICERestart(ctx context.Context) {
 		return
 	}
 
+	c.holdLocalCandidates()
 	offer, err := pc.RestartICE()
 	if err != nil {
 		slog.Warn("restarting ice", "sid", c.sid, "attempt", attempt, "err", err)
@@ -1992,7 +2028,7 @@ func (c *callSession) attemptICERestart(ctx context.Context) {
 	// rememberTransport's doc for why this can't be hardcoded to "audio".
 	content := contents[0]
 	replaceContent := xmpp.JingleContent{Creator: c.creator(content.Name), Name: content.Name, Transport: content.Transport}
-	if err := c.client.SendTransportReplace(ctx, remote, c.sid, replaceContent); err != nil {
+	if err := c.conn().SendTransportReplace(ctx, remote, c.sid, replaceContent); err != nil {
 		slog.Warn("sending transport-replace", "sid", c.sid, "attempt", attempt, "err", err)
 		c.scheduleRestartRetry(ctx, attempt)
 		return
@@ -2038,7 +2074,7 @@ func (c *callSession) applyTransportReplace(ctx context.Context, jingle xmpp.Jin
 		c.mu.Lock()
 		remote := c.remoteJID
 		c.mu.Unlock()
-		if err := c.client.SendTransportReject(ctx, remote, c.sid); err != nil {
+		if err := c.conn().SendTransportReject(ctx, remote, c.sid); err != nil {
 			slog.Warn("sending transport-reject", "sid", c.sid, "err", err)
 		}
 	}
@@ -2067,6 +2103,7 @@ func (c *callSession) acceptTransportReplace(ctx context.Context, jingle xmpp.Ji
 	c.mu.Unlock()
 	c.markRemoteSet()
 
+	c.holdLocalCandidates()
 	answer, err := pc.CreateAnswer()
 	if err != nil {
 		return fmt.Errorf("answering: %w", err)
@@ -2079,7 +2116,7 @@ func (c *callSession) acceptTransportReplace(ctx context.Context, jingle xmpp.Ji
 	// rememberTransport's doc for why this can't be hardcoded to "audio".
 	content := contents[0]
 	acceptContent := xmpp.JingleContent{Creator: c.creator(content.Name), Name: content.Name, Transport: content.Transport}
-	if err := c.client.SendTransportAccept(ctx, remote, c.sid, acceptContent); err != nil {
+	if err := c.conn().SendTransportAccept(ctx, remote, c.sid, acceptContent); err != nil {
 		slog.Warn("sending transport-accept", "sid", c.sid, "err", err)
 	}
 	// Only once transport-accept is sent, see rememberTransport.
@@ -2494,7 +2531,7 @@ func (c *callSession) startVideoShare(useCamera bool) error {
 	c.mu.Unlock()
 	c.broadcastUpdate()
 
-	if err := c.client.SendContentAdd(context.Background(), remote, c.sid, videoContent, group); err != nil {
+	if err := c.conn().SendContentAdd(context.Background(), remote, c.sid, videoContent, group); err != nil {
 		c.mu.Lock()
 		c.pendingShare = false
 		c.mu.Unlock()
@@ -2523,7 +2560,7 @@ func (c *callSession) applyContentAdd(ctx context.Context, jingle xmpp.JingleIQ)
 	c.mu.Lock()
 	remote := c.remoteJID
 	c.mu.Unlock()
-	if err := c.client.SendContentReject(ctx, remote, c.sid, jingle.Contents, &xmpp.JingleReason{Condition: cond}); err != nil {
+	if err := c.conn().SendContentReject(ctx, remote, c.sid, jingle.Contents, &xmpp.JingleReason{Condition: cond}); err != nil {
 		slog.Warn("sending content-reject", "sid", c.sid, "err", err)
 	}
 }
@@ -2588,7 +2625,7 @@ func (c *callSession) acceptContentAdd(ctx context.Context, jingle xmpp.JingleIQ
 	if group != nil {
 		acceptGroup = bundleGroup(contentNames(merged))
 	}
-	if err := c.client.SendContentAccept(ctx, remote, c.sid, videoAnswer, acceptGroup); err != nil {
+	if err := c.conn().SendContentAccept(ctx, remote, c.sid, videoAnswer, acceptGroup); err != nil {
 		slog.Warn("sending content-accept", "sid", c.sid, "err", err)
 		return nil
 	}
@@ -2914,7 +2951,7 @@ func (c *callSession) sendVideoMute(ctx context.Context, muted bool) {
 		return
 	}
 	info := xmpp.RTPInfo{Creator: c.creator(videoMid), Name: videoMid}
-	if err := c.client.SendMute(ctx, remote, c.sid, info, muted); err != nil {
+	if err := c.conn().SendMute(ctx, remote, c.sid, info, muted); err != nil {
 		slog.Warn("sending video mute", "sid", c.sid, "muted", muted, "err", err)
 	}
 }
@@ -2934,7 +2971,7 @@ func (c *callSession) removeVideoContent(ctx context.Context) {
 	}
 	slog.Debug("screen share: withdrawing video content", "sid", c.sid, "content", videoMid)
 	remove := xmpp.JingleContent{Creator: c.creator(videoMid), Name: videoMid}
-	if err := c.client.SendContentRemove(ctx, remote, c.sid, remove); err != nil {
+	if err := c.conn().SendContentRemove(ctx, remote, c.sid, remove); err != nil {
 		slog.Warn("withdrawing video content", "sid", c.sid, "err", err)
 	}
 
@@ -3403,7 +3440,7 @@ func (c *callSession) terminate(ctx context.Context, cond string) {
 	if !ok {
 		return
 	}
-	if err := c.client.SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Condition: cond}); err != nil {
+	if err := c.conn().SendSessionTerminate(ctx, remote, c.sid, &xmpp.JingleReason{Condition: cond}); err != nil {
 		slog.Warn("terminating jingle session", "sid", c.sid, "reason", cond, "err", err)
 	}
 }
@@ -3449,7 +3486,7 @@ func (c *callSession) sendFinish(state string) {
 	c.mu.Lock()
 	proceeded, remote := c.proceeded, c.remoteJID
 	c.mu.Unlock()
-	if !proceeded || remote == "" || c.client == nil {
+	if !proceeded || remote == "" || c.conn() == nil {
 		return
 	}
 	reason := xmpp.JingleReason{Condition: xmpp.ReasonSuccess}
@@ -3458,7 +3495,7 @@ func (c *callSession) sendFinish(state string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := c.client.FinishCall(ctx, remote, c.sid, reason); err != nil {
+	if err := c.conn().FinishCall(ctx, remote, c.sid, reason); err != nil {
 		slog.Warn("sending call finish", "sid", c.sid, "err", err)
 	}
 }
@@ -3608,11 +3645,11 @@ func (c *callSession) setMuted(muted bool) {
 	c.broadcastState(state, "")
 	// The peer is told (XEP-0167 §8.4), once there's a session to tell it
 	// in.
-	if !changed || remote == "" || c.client == nil || (state != callNegotiating && state != callConnected) {
+	if !changed || remote == "" || c.conn() == nil || (state != callNegotiating && state != callConnected) {
 		return
 	}
 	info := xmpp.RTPInfo{Creator: c.creator(audio), Name: audio}
-	if err := c.client.SendMute(context.Background(), remote, c.sid, info, muted); err != nil {
+	if err := c.conn().SendMute(context.Background(), remote, c.sid, info, muted); err != nil {
 		slog.Warn("sending mute", "sid", c.sid, "muted", muted, "err", err)
 	}
 }

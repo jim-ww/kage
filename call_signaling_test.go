@@ -678,3 +678,15 @@ func TestAnswerWithUnofferedVideo(t *testing.T) {
 		t.Error("video negotiated")
 	}
 }
+
+// TestCandidatesWaitForNewCredentials: while restarting ICE, candidates
+// aren't sent under the credentials being replaced.
+func TestCandidatesWaitForNewCredentials(t *testing.T) {
+	c := &callSession{ufrag: "old", signalingReady: true, remoteJID: "bob@example.test/phone"}
+	c.pendingLocal = []xmpp.ICECandidate{{Foundation: "stale"}}
+	c.holdLocalCandidates()
+	c.sendCandidate(context.Background(), xmpp.ICECandidate{Foundation: "new"}) // no client: sending would panic
+	if len(c.pendingLocal) != 1 || c.pendingLocal[0].Foundation != "new" {
+		t.Errorf("waiting: %+v", c.pendingLocal)
+	}
+}
