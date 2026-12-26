@@ -2,8 +2,10 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -77,7 +79,24 @@ func (d *driver) deliver(msg Msg) {
 	}
 	next, cmd := d.m.Update(msg)
 	d.m = next.(Model)
+	d.settleSends()
 	d.run(cmd)
+}
+
+// settleSends waits for the sends Update queued, which run on goroutines of
+// their own: done before its commands, the daemon's calls come in one order.
+func (d *driver) settleSends() {
+	d.t.Helper()
+	d.m.sends.mu.Lock()
+	queues := slices.Collect(maps.Values(d.m.sends.chats))
+	d.m.sends.mu.Unlock()
+	for _, q := range queues {
+		select {
+		case <-q.after():
+		case <-time.After(5 * time.Second):
+			d.t.Fatal("a queued send blocked")
+		}
+	}
 }
 
 // timerCmds are the functions behind commands that wait on a timer.
@@ -236,7 +255,7 @@ func (d *driver) drag(x0, y0, x1, y1 int) {
 // screen is the current frame as a grid of the terminal's size.
 func (d *driver) screen() grid.Grid {
 	d.settleRender()
-	return grid.FromANSI(d.m.View(), d.m.width, d.m.termHeight)
+	return grid.FromANSI(showGoldenHome(d.m.View()), d.m.width, d.m.termHeight)
 }
 
 // parseKey turns a binding-style key name into the key press a terminal

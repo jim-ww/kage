@@ -214,6 +214,7 @@ var (
 )
 
 func normalizeTrace(s string) string {
+	s = showGoldenHome(s)
 	s = localIDRe.ReplaceAllString(s, "local-ID")
 	return pasteFileRe.ReplaceAllString(s, "kage-$1-TIME")
 }

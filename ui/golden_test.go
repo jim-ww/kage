@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -237,17 +238,42 @@ func TestGoldenPreview(t *testing.T) {
 }
 
 // goldenHome is the home directory scenarios run with, the file picker's
-// start: a few files with fixed times. A fixed path, as the picker shows it.
+// start: a few files with fixed times. A directory of its own per scenario,
+// so test runs at the same time don't share one.
 var goldenHome string
 
-const goldenHomeDir = "/tmp/kage-golden-home"
+// goldenHomeShown stands for goldenHome in goldens and traces, as long as
+// it, so what's cut and padded around it is the same.
+const goldenHomeShown = "/tmp/kage-golden-home"
+
+// showGoldenHome is s with goldenHome as goldenHomeShown, also where its
+// start is cut off.
+func showGoldenHome(s string) string {
+	if goldenHome == "" {
+		return s
+	}
+	const kept = len("golden-home")
+	return strings.ReplaceAll(s, goldenHome[len(goldenHome)-kept:], goldenHomeShown[len(goldenHomeShown)-kept:])
+}
+
+// makeHomeDir makes a directory for goldenHome.
+func makeHomeDir(t testing.TB) string {
+	t.Helper()
+	prefix := strings.TrimSuffix(goldenHomeShown, "home")
+	for {
+		dir := prefix + fmt.Sprintf("%04x", rand.IntN(1<<16))
+		switch err := os.Mkdir(dir, 0o755); {
+		case err == nil:
+			return dir
+		case !errors.Is(err, os.ErrExist):
+			t.Fatal(err)
+		}
+	}
+}
 
 func makeGoldenHome(t testing.TB) string {
 	t.Helper()
-	dir := goldenHomeDir
-	if err := os.RemoveAll(dir); err != nil {
-		t.Fatal(err)
-	}
+	dir := makeHomeDir(t)
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	t.Setenv("HOME", dir)
 	files := []struct {
