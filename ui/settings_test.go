@@ -3,6 +3,8 @@ package ui
 import (
 	"strings"
 	"testing"
+
+	"github.com/jim-ww/kage/ui/draw"
 )
 
 // settingsRowIndex is label's index among the rows tab's page can pick,
@@ -349,5 +351,21 @@ func TestAccountBarTroubleRow(t *testing.T) {
 	}
 	if lines := strings.Split(plainText(m.View()), "\n"); !strings.Contains(lines[1], "offline: connection") {
 		t.Errorf("second row %q doesn't say why", lines[1])
+	}
+}
+
+// The account bar's presence glyph keeps its own colour while the switcher
+// is open, when the rest of the bar is reversed.
+func TestAccountBarGlyphNotReversedWhenOpen(t *testing.T) {
+	m := settingsModel(t)
+	m.selectedView = viewChats
+	want := m.drawFrame().At(1, 0)
+	m.selectedView = viewAccounts
+	g := m.drawFrame()
+	if got := g.At(1, 0); got != want {
+		t.Errorf("glyph %+v with the switcher open, want %+v", got, want)
+	}
+	if g.At(3, 0).Style.Attrs&draw.Reverse == 0 {
+		t.Error("the open switcher's name isn't reversed")
 	}
 }

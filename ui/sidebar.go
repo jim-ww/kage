@@ -51,7 +51,8 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 	// its name, which opens the account switcher. A second row says what's
 	// wrong while the account isn't connected.
 	open := m.selectedView == viewAccounts
-	row := draw.Style{Fg: draw.FromColor(colors.statusFg), Bg: draw.FromColor(colors.panelEdge)}
+	rest := draw.Style{Fg: draw.FromColor(colors.statusFg), Bg: draw.FromColor(colors.panelEdge)}
+	row := rest
 	if open {
 		row = draw.Style{Fg: draw.FromColor(colors.borderA), Attrs: draw.Reverse}
 	}
@@ -61,7 +62,9 @@ func (m Model) drawSidebar(r draw.Region, body string) {
 	nameX := 1
 	if acct, ok := m.settingsAccount(); ok {
 		glyph := accountGlyph(acct)
-		base := row
+		// Never reversed with the bar: the glyph's colour is its meaning.
+		base := rest
+		bar.Sub(draw.Rect{W: 2, H: 1}).Fill(padStyle(base))
 		if m.isHovered(zoneAccountBarStatus) {
 			base = base.With(draw.Bold)
 		}
