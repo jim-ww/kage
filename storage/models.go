@@ -47,44 +47,6 @@ type Datamigration struct {
 	Name string `db:"name"`
 }
 
-type Discofeature struct {
-	ID  int64  `db:"id"`
-	Var string `db:"var"`
-}
-
-type Discofeaturejid struct {
-	ID   int64 `db:"id"`
-	Jid  int64 `db:"jid"`
-	Feat int64 `db:"feat"`
-}
-
-type Discoidentity struct {
-	ID   int64  `db:"id"`
-	Cat  string `db:"cat"`
-	Name string `db:"name"`
-	Typ  string `db:"typ"`
-	Lang string `db:"lang"`
-}
-
-type Discoidentityjid struct {
-	ID    int64 `db:"id"`
-	Jid   int64 `db:"jid"`
-	Ident int64 `db:"ident"`
-}
-
-type Discojid struct {
-	ID    int64          `db:"id"`
-	Jid   string         `db:"jid"`
-	Caps  int64          `db:"caps"`
-	Forms sql.NullString `db:"forms"`
-}
-
-type Entitycap struct {
-	ID   int64  `db:"id"`
-	Hash string `db:"hash"`
-	Ver  string `db:"ver"`
-}
-
 type Localkeysalt struct {
 	ID   bool   `db:"id"`
 	Salt []byte `db:"salt"`
@@ -289,13 +251,6 @@ type Roomprivate struct {
 	Accountjid string `db:"accountjid"`
 	Room       string `db:"room"`
 	Nick       string `db:"nick"`
-}
-
-type Rostergroup struct {
-	ID         int64  `db:"id"`
-	Accountjid string `db:"accountjid"`
-	Jid        string `db:"jid"`
-	Name       string `db:"name"`
 }
 
 type Rosterjid struct {

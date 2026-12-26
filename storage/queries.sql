@@ -1,8 +1,3 @@
--- name: TruncateRoster :exec
-DELETE FROM rosterJIDs
-WHERE accountJID = sqlc.arg(account_jid);
-
-
 -- name: DeleteRosterByJID :exec
 DELETE FROM rosterJIDs
 WHERE accountJID = sqlc.arg(account_jid)
@@ -17,12 +12,6 @@ SET
 	name = excluded.name,
 	subs = excluded.subs,
 	ask = excluded.ask;
-
-
--- name: InsertRosterGroup :exec
-INSERT INTO rosterGroups (accountJID, jid, name)
-VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(name))
-ON CONFLICT DO NOTHING;
 
 
 -- name: UpsertRosterVersion :exec
@@ -181,17 +170,6 @@ UPDATE messages
 SET fileState = 'failed', fileReason = 'interrupted'
 WHERE accountJID = sqlc.arg(account_jid) AND stanzaType = 'file'
 	AND fileState IN ('offered', 'receiving', 'sending');
-
-
--- name: MarkMessagesReceived :exec
-UPDATE messages
-SET received = TRUE
-WHERE accountJID = sqlc.arg(account_jid)
-	AND sent = TRUE
-	AND (
-		idAttr = sqlc.arg(message_id)
-		OR originID = sqlc.arg(message_id)
-	);
 
 
 -- name: MessageKeyGenByID :one
@@ -387,18 +365,6 @@ WHERE accountJID = sqlc.arg(account_jid)
 		OR (delay = sqlc.arg(before_delay) AND id < sqlc.arg(before_id))
 	);
 
--- CountMessagesByRosterAfter is its mirror: messages strictly newer than
--- the (after_delay, after_id) cursor.
--- name: CountMessagesByRosterAfter :one
-SELECT COUNT(*)
-FROM messages
-WHERE accountJID = sqlc.arg(account_jid)
-	AND rosterJID = sqlc.arg(roster_jid)
-	AND (
-		delay > sqlc.arg(after_delay)
-		OR (delay = sqlc.arg(after_delay) AND id > sqlc.arg(after_id))
-	);
-
 
 -- GetMessageCursorByRosterIndex is the (delay, id) of a chat's message at
 -- position idx, oldest first, ordered as the window queries page them.
@@ -548,121 +514,6 @@ WHERE accountJID = sqlc.arg(account_jid)
 	AND rosterJID = sqlc.arg(roster_jid)
 	AND idAttr IN (sqlc.slice(id_attrs))
 ORDER BY idAttr, fromJID, emoji;
-
-
--- name: InsertEntityCaps :exec
-INSERT INTO entityCaps (hash, ver)
-VALUES (?, ?)
-ON CONFLICT (hash, ver) DO NOTHING;
-
-
--- name: GetCapsByJID :one
-SELECT
-	hash,
-	ver
-FROM entityCaps AS c
-INNER JOIN discoJID AS j
-	ON j.caps = c.id
-WHERE j.jid = ?;
-
-
--- name: GetDiscoIdentitiesByJID :many
-SELECT
-	cat,
-	name,
-	typ,
-	lang
-FROM discoIdentity AS i
-INNER JOIN discoIdentityJID AS ij
-	ON ij.ident = i.id
-INNER JOIN discoJID AS j
-	ON j.id = ij.jid
-WHERE j.jid = ?;
-
-
--- name: GetDiscoFeaturesByJID :many
-SELECT
-	var
-FROM discoFeatures AS f
-INNER JOIN discoFeatureJID AS fj
-	ON fj.feat = f.id
-INNER JOIN discoJID AS j
-	ON j.id = fj.jid
-WHERE j.jid = ?;
-
-
--- name: GetDiscoFormsByJID :one
-SELECT forms
-FROM discoJID AS j
-WHERE j.jid = ?;
-
-
--- name: GetServicesByFeature :many
-SELECT j.jid
-FROM discoJID AS j
-INNER JOIN discoFeatureJID AS fj
-	ON fj.jid = j.id
-INNER JOIN discoFeatures AS f
-	ON fj.feat = f.id
-WHERE f.var = ?;
-
-
--- name: UpsertDiscoJIDCaps :exec
-INSERT INTO discoJID (jid, caps)
-SELECT
-	?,
-	entityCaps.id
-FROM entityCaps
-WHERE entityCaps.ver = ?
-ON CONFLICT (jid) DO UPDATE
-SET caps = excluded.caps;
-
-
--- name: UpsertDiscoJIDCapsWithForms :one
-INSERT INTO discoJID (jid, caps, forms)
-SELECT
-	?,
-	entityCaps.id,
-	?
-FROM entityCaps
-WHERE entityCaps.ver = ?
-ON CONFLICT (jid) DO UPDATE
-SET
-	caps = excluded.caps,
-	forms = excluded.forms
-RETURNING id;
-
-
--- name: UpsertDiscoIdentity :one
-INSERT INTO discoIdentity (cat, name, typ, lang)
-VALUES (?, ?, ?, ?)
-ON CONFLICT (cat, name, typ, lang) DO UPDATE
-SET
-	cat = excluded.cat,
-	name = excluded.name,
-	typ = excluded.typ,
-	lang = excluded.lang
-RETURNING id;
-
-
--- name: InsertDiscoIdentityJID :exec
-INSERT INTO discoIdentityJID (jid, ident)
-VALUES (?, ?)
-ON CONFLICT (jid, ident) DO NOTHING;
-
-
--- name: UpsertDiscoFeature :one
-INSERT INTO discoFeatures (var)
-VALUES (?)
-ON CONFLICT (var) DO UPDATE
-SET var = excluded.var
-RETURNING id;
-
-
--- name: InsertDiscoFeatureJID :exec
-INSERT INTO discoFeatureJID (jid, feat)
-VALUES (?, ?)
-ON CONFLICT(jid, feat) DO NOTHING;
 
 
 -- name: ListOpenPGPKeys :many

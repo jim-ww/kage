@@ -202,38 +202,6 @@ func (q *Queries) CorrectionAppliedByIDAttr(ctx context.Context, arg CorrectionA
 	return exists, err
 }
 
-const countMessagesByRosterAfter = `-- name: CountMessagesByRosterAfter :one
-SELECT COUNT(*)
-FROM messages
-WHERE accountJID = ?1
-	AND rosterJID = ?2
-	AND (
-		delay > ?3
-		OR (delay = ?3 AND id > ?4)
-	)
-`
-
-type CountMessagesByRosterAfterParams struct {
-	AccountJid string         `db:"account_jid"`
-	RosterJid  sql.NullString `db:"roster_jid"`
-	AfterDelay int64          `db:"after_delay"`
-	AfterID    int64          `db:"after_id"`
-}
-
-// CountMessagesByRosterAfter is its mirror: messages strictly newer than
-// the (after_delay, after_id) cursor.
-func (q *Queries) CountMessagesByRosterAfter(ctx context.Context, arg CountMessagesByRosterAfterParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countMessagesByRosterAfter,
-		arg.AccountJid,
-		arg.RosterJid,
-		arg.AfterDelay,
-		arg.AfterID,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countMessagesByRosterBefore = `-- name: CountMessagesByRosterBefore :one
 SELECT COUNT(*)
 FROM messages
@@ -642,28 +610,6 @@ func (q *Queries) GetCallPeerFingerprint(ctx context.Context, arg GetCallPeerFin
 	return i, err
 }
 
-const getCapsByJID = `-- name: GetCapsByJID :one
-SELECT
-	hash,
-	ver
-FROM entityCaps AS c
-INNER JOIN discoJID AS j
-	ON j.caps = c.id
-WHERE j.jid = ?
-`
-
-type GetCapsByJIDRow struct {
-	Hash string `db:"hash"`
-	Ver  string `db:"ver"`
-}
-
-func (q *Queries) GetCapsByJID(ctx context.Context, jid string) (GetCapsByJIDRow, error) {
-	row := q.db.QueryRowContext(ctx, getCapsByJID, jid)
-	var i GetCapsByJIDRow
-	err := row.Scan(&i.Hash, &i.Ver)
-	return i, err
-}
-
 const getChatEncryptionMode = `-- name: GetChatEncryptionMode :one
 SELECT mode
 FROM chatEncryption
@@ -699,102 +645,6 @@ func (q *Queries) GetChatUnread(ctx context.Context, arg GetChatUnreadParams) (i
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const getDiscoFeaturesByJID = `-- name: GetDiscoFeaturesByJID :many
-SELECT
-	var
-FROM discoFeatures AS f
-INNER JOIN discoFeatureJID AS fj
-	ON fj.feat = f.id
-INNER JOIN discoJID AS j
-	ON j.id = fj.jid
-WHERE j.jid = ?
-`
-
-func (q *Queries) GetDiscoFeaturesByJID(ctx context.Context, jid string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, getDiscoFeaturesByJID, jid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var var_ string
-		if err := rows.Scan(&var_); err != nil {
-			return nil, err
-		}
-		items = append(items, var_)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getDiscoFormsByJID = `-- name: GetDiscoFormsByJID :one
-SELECT forms
-FROM discoJID AS j
-WHERE j.jid = ?
-`
-
-func (q *Queries) GetDiscoFormsByJID(ctx context.Context, jid string) (sql.NullString, error) {
-	row := q.db.QueryRowContext(ctx, getDiscoFormsByJID, jid)
-	var forms sql.NullString
-	err := row.Scan(&forms)
-	return forms, err
-}
-
-const getDiscoIdentitiesByJID = `-- name: GetDiscoIdentitiesByJID :many
-SELECT
-	cat,
-	name,
-	typ,
-	lang
-FROM discoIdentity AS i
-INNER JOIN discoIdentityJID AS ij
-	ON ij.ident = i.id
-INNER JOIN discoJID AS j
-	ON j.id = ij.jid
-WHERE j.jid = ?
-`
-
-type GetDiscoIdentitiesByJIDRow struct {
-	Cat  string `db:"cat"`
-	Name string `db:"name"`
-	Typ  string `db:"typ"`
-	Lang string `db:"lang"`
-}
-
-func (q *Queries) GetDiscoIdentitiesByJID(ctx context.Context, jid string) ([]GetDiscoIdentitiesByJIDRow, error) {
-	rows, err := q.db.QueryContext(ctx, getDiscoIdentitiesByJID, jid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetDiscoIdentitiesByJIDRow
-	for rows.Next() {
-		var i GetDiscoIdentitiesByJIDRow
-		if err := rows.Scan(
-			&i.Cat,
-			&i.Name,
-			&i.Typ,
-			&i.Lang,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const getIDAttrByRoomStanzaID = `-- name: GetIDAttrByRoomStanzaID :one
@@ -1309,39 +1159,6 @@ func (q *Queries) GetRosterVersion(ctx context.Context, accountJid string) (stri
 	return ver, err
 }
 
-const getServicesByFeature = `-- name: GetServicesByFeature :many
-SELECT j.jid
-FROM discoJID AS j
-INNER JOIN discoFeatureJID AS fj
-	ON fj.jid = j.id
-INNER JOIN discoFeatures AS f
-	ON fj.feat = f.id
-WHERE f.var = ?
-`
-
-func (q *Queries) GetServicesByFeature(ctx context.Context, var_ string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, getServicesByFeature, var_)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var jid string
-		if err := rows.Scan(&jid); err != nil {
-			return nil, err
-		}
-		items = append(items, jid)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getStorageKeySlotSalt = `-- name: GetStorageKeySlotSalt :one
 SELECT salt
 FROM storageKeySlots
@@ -1498,54 +1315,6 @@ func (q *Queries) InsertCallLog(ctx context.Context, arg InsertCallLogParams) (i
 	var id int64
 	err := row.Scan(&id)
 	return id, err
-}
-
-const insertDiscoFeatureJID = `-- name: InsertDiscoFeatureJID :exec
-INSERT INTO discoFeatureJID (jid, feat)
-VALUES (?, ?)
-ON CONFLICT(jid, feat) DO NOTHING
-`
-
-type InsertDiscoFeatureJIDParams struct {
-	Jid  int64 `db:"jid"`
-	Feat int64 `db:"feat"`
-}
-
-func (q *Queries) InsertDiscoFeatureJID(ctx context.Context, arg InsertDiscoFeatureJIDParams) error {
-	_, err := q.db.ExecContext(ctx, insertDiscoFeatureJID, arg.Jid, arg.Feat)
-	return err
-}
-
-const insertDiscoIdentityJID = `-- name: InsertDiscoIdentityJID :exec
-INSERT INTO discoIdentityJID (jid, ident)
-VALUES (?, ?)
-ON CONFLICT (jid, ident) DO NOTHING
-`
-
-type InsertDiscoIdentityJIDParams struct {
-	Jid   int64 `db:"jid"`
-	Ident int64 `db:"ident"`
-}
-
-func (q *Queries) InsertDiscoIdentityJID(ctx context.Context, arg InsertDiscoIdentityJIDParams) error {
-	_, err := q.db.ExecContext(ctx, insertDiscoIdentityJID, arg.Jid, arg.Ident)
-	return err
-}
-
-const insertEntityCaps = `-- name: InsertEntityCaps :exec
-INSERT INTO entityCaps (hash, ver)
-VALUES (?, ?)
-ON CONFLICT (hash, ver) DO NOTHING
-`
-
-type InsertEntityCapsParams struct {
-	Hash string `db:"hash"`
-	Ver  string `db:"ver"`
-}
-
-func (q *Queries) InsertEntityCaps(ctx context.Context, arg InsertEntityCapsParams) error {
-	_, err := q.db.ExecContext(ctx, insertEntityCaps, arg.Hash, arg.Ver)
-	return err
 }
 
 const insertFileTransfer = `-- name: InsertFileTransfer :one
@@ -1921,23 +1690,6 @@ func (q *Queries) InsertReaction(ctx context.Context, arg InsertReactionParams) 
 		arg.FromJid,
 		arg.Emoji,
 	)
-	return err
-}
-
-const insertRosterGroup = `-- name: InsertRosterGroup :exec
-INSERT INTO rosterGroups (accountJID, jid, name)
-VALUES (?1, ?2, ?3)
-ON CONFLICT DO NOTHING
-`
-
-type InsertRosterGroupParams struct {
-	AccountJid string `db:"account_jid"`
-	Jid        string `db:"jid"`
-	Name       string `db:"name"`
-}
-
-func (q *Queries) InsertRosterGroup(ctx context.Context, arg InsertRosterGroupParams) error {
-	_, err := q.db.ExecContext(ctx, insertRosterGroup, arg.AccountJid, arg.Jid, arg.Name)
 	return err
 }
 
@@ -3765,27 +3517,6 @@ func (q *Queries) MarkMessageServerAcked(ctx context.Context, arg MarkMessageSer
 	return result.RowsAffected()
 }
 
-const markMessagesReceived = `-- name: MarkMessagesReceived :exec
-UPDATE messages
-SET received = TRUE
-WHERE accountJID = ?1
-	AND sent = TRUE
-	AND (
-		idAttr = ?2
-		OR originID = ?2
-	)
-`
-
-type MarkMessagesReceivedParams struct {
-	AccountJid string         `db:"account_jid"`
-	MessageID  sql.NullString `db:"message_id"`
-}
-
-func (q *Queries) MarkMessagesReceived(ctx context.Context, arg MarkMessagesReceivedParams) error {
-	_, err := q.db.ExecContext(ctx, markMessagesReceived, arg.AccountJid, arg.MessageID)
-	return err
-}
-
 const markOmemoSignedPreKeyStale = `-- name: MarkOmemoSignedPreKeyStale :exec
 UPDATE omemoSignedPreKey
 SET stale = TRUE
@@ -4780,16 +4511,6 @@ func (q *Queries) SetStorageKeyState(ctx context.Context, arg SetStorageKeyState
 	return err
 }
 
-const truncateRoster = `-- name: TruncateRoster :exec
-DELETE FROM rosterJIDs
-WHERE accountJID = ?1
-`
-
-func (q *Queries) TruncateRoster(ctx context.Context, accountJid string) error {
-	_, err := q.db.ExecContext(ctx, truncateRoster, accountJid)
-	return err
-}
-
 const unannounceOpenPGPKeys = `-- name: UnannounceOpenPGPKeys :exec
 UPDATE openpgpKeys
 SET announced = FALSE
@@ -4936,101 +4657,6 @@ type UpsertCallPeerFingerprintParams struct {
 func (q *Queries) UpsertCallPeerFingerprint(ctx context.Context, arg UpsertCallPeerFingerprintParams) error {
 	_, err := q.db.ExecContext(ctx, upsertCallPeerFingerprint, arg.AccountJid, arg.Jid, arg.Fingerprint)
 	return err
-}
-
-const upsertDiscoFeature = `-- name: UpsertDiscoFeature :one
-INSERT INTO discoFeatures (var)
-VALUES (?)
-ON CONFLICT (var) DO UPDATE
-SET var = excluded.var
-RETURNING id
-`
-
-func (q *Queries) UpsertDiscoFeature(ctx context.Context, var_ string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, upsertDiscoFeature, var_)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
-}
-
-const upsertDiscoIdentity = `-- name: UpsertDiscoIdentity :one
-INSERT INTO discoIdentity (cat, name, typ, lang)
-VALUES (?, ?, ?, ?)
-ON CONFLICT (cat, name, typ, lang) DO UPDATE
-SET
-	cat = excluded.cat,
-	name = excluded.name,
-	typ = excluded.typ,
-	lang = excluded.lang
-RETURNING id
-`
-
-type UpsertDiscoIdentityParams struct {
-	Cat  string `db:"cat"`
-	Name string `db:"name"`
-	Typ  string `db:"typ"`
-	Lang string `db:"lang"`
-}
-
-func (q *Queries) UpsertDiscoIdentity(ctx context.Context, arg UpsertDiscoIdentityParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, upsertDiscoIdentity,
-		arg.Cat,
-		arg.Name,
-		arg.Typ,
-		arg.Lang,
-	)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
-}
-
-const upsertDiscoJIDCaps = `-- name: UpsertDiscoJIDCaps :exec
-INSERT INTO discoJID (jid, caps)
-SELECT
-	?,
-	entityCaps.id
-FROM entityCaps
-WHERE entityCaps.ver = ?
-ON CONFLICT (jid) DO UPDATE
-SET caps = excluded.caps
-`
-
-type UpsertDiscoJIDCapsParams struct {
-	Jid string `db:"jid"`
-	Ver string `db:"ver"`
-}
-
-func (q *Queries) UpsertDiscoJIDCaps(ctx context.Context, arg UpsertDiscoJIDCapsParams) error {
-	_, err := q.db.ExecContext(ctx, upsertDiscoJIDCaps, arg.Jid, arg.Ver)
-	return err
-}
-
-const upsertDiscoJIDCapsWithForms = `-- name: UpsertDiscoJIDCapsWithForms :one
-INSERT INTO discoJID (jid, caps, forms)
-SELECT
-	?,
-	entityCaps.id,
-	?
-FROM entityCaps
-WHERE entityCaps.ver = ?
-ON CONFLICT (jid) DO UPDATE
-SET
-	caps = excluded.caps,
-	forms = excluded.forms
-RETURNING id
-`
-
-type UpsertDiscoJIDCapsWithFormsParams struct {
-	Jid   string         `db:"jid"`
-	Forms sql.NullString `db:"forms"`
-	Ver   string         `db:"ver"`
-}
-
-func (q *Queries) UpsertDiscoJIDCapsWithForms(ctx context.Context, arg UpsertDiscoJIDCapsWithFormsParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, upsertDiscoJIDCapsWithForms, arg.Jid, arg.Forms, arg.Ver)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
 }
 
 const upsertMamSyncCursor = `-- name: UpsertMamSyncCursor :exec
