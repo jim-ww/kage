@@ -81,6 +81,53 @@ func TestRefreshPeerDevicesRefetchesOnceStale(t *testing.T) {
 	}
 }
 
+// A new connection may have missed a contact's new device: the next send to
+// them fetches their list again, however lately it was. One not a contact
+// sends us no changes at any time, so nothing's new about theirs.
+func TestNewConnectionRefetchesContactsDevices(t *testing.T) {
+	ctx := context.Background()
+	s := &accountSession{account: config.Account{JID: "me@example.test"}}
+	sync := &countingSync{}
+	const contact, other = "bob@example.test", "carol@example.test"
+	for _, peer := range []string{contact, other} {
+		s.notePeerDevicesSynced(omemolib.ProtocolV1, peer)
+		s.notePeerDevicesSynced(omemolib.ProtocolV2, peer)
+	}
+
+	resyncPeerDeviceLists(ctx, s, map[string]rosterEntry{contact: {}})
+	refreshPeerDevicesIfStale(ctx, s, omemolib.ProtocolV1, contact, sync.sync)
+	refreshPeerDevicesIfStale(ctx, s, omemolib.ProtocolV2, contact, sync.sync)
+	if sync.calls != 2 {
+		t.Errorf("%d syncs of a contact's lists on a new connection, want both", sync.calls)
+	}
+	refreshPeerDevicesIfStale(ctx, s, omemolib.ProtocolV1, other, sync.sync)
+	if sync.calls != 2 {
+		t.Error("the list of someone not a contact was fetched again")
+	}
+}
+
+// A server that never answers holds a send only so long: it goes by the
+// cached list, with time left to be sent in.
+func TestRefreshPeerDevicesGivesUp(t *testing.T) {
+	timeout := peerDeviceSyncTimeout
+	peerDeviceSyncTimeout = 10 * time.Millisecond
+	t.Cleanup(func() { peerDeviceSyncTimeout = timeout })
+	if timeout >= requestTimeout {
+		t.Errorf("waits %v for a device list, all the time a send has", timeout)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), comeOnlineWait)
+	defer cancel()
+	s := &accountSession{account: config.Account{JID: "me@example.test"}}
+	refreshPeerDevicesIfStale(ctx, s, omemolib.ProtocolV1, "bob@example.test", func(ctx context.Context, _ string) error {
+		<-ctx.Done()
+		return ctx.Err()
+	})
+	if ctx.Err() != nil {
+		t.Error("waited for as long as the whole send may take")
+	}
+}
+
 // A server that is slow or refusing must not turn every subsequent message
 // into another doomed IQ, so the timestamp is recorded before the fetch
 // rather than on success.

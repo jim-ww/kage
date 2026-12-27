@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -1037,21 +1038,61 @@ func requestContext() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), requestTimeout)
 }
 
-// flushOutbox replays the sends queued while s was offline, oldest first,
-// through a.send (attachments uploaded first), broadcasting the results.
+// flushWorkers is how many chats' queues flushOutbox sends at once.
+const flushWorkers = 4
+
+// queuedSendTimeout bounds one queued send: its recipient's server may never
+// answer what encrypting to them asks. No one waits on it, so it's longer
+// than requestTimeout.
+var queuedSendTimeout = 2 * time.Minute
+
+// sendQueued is send for a queued one, given up after queuedSendTimeout.
+func (a *adapter) sendQueued(ctx context.Context, s *accountSession, to, body string, opts ui.SendOptions) (id string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, queuedSendTimeout)
+	defer cancel()
+	return a.send(ctx, s.accountIdx, to, body, opts)
+}
+
+// flushOutbox replays the sends queued while s was offline, each chat's
+// oldest first (see flushChat), and returns once they've all been tried.
+func (a *adapter) flushOutbox(ctx context.Context, s *accountSession) {
+	if _, err := s.liveClient(); err != nil {
+		return
+	}
+	queued, err := s.loadOutbox(ctx)
+	if err != nil {
+		slog.Warn("loading outbox for flush", "jid", s.account.JID, "err", err)
+		return
+	}
+	var chats []string
+	for _, q := range queued {
+		if !slices.Contains(chats, q.to) {
+			chats = append(chats, q.to)
+		}
+	}
+	_ = forEachConcurrently(ctx, slices.Values(chats), flushWorkers, func(ctx context.Context, to string) error {
+		recoverAndLog(s.account.JID, "sending queued messages", func() { a.flushChat(ctx, s, to) })
+		return nil // the other chats' are still to be sent
+	})
+}
+
+// flushChat sends what's queued for to, oldest first, through a.send
+// (attachments uploaded first), broadcasting the results.
 //
 // Each row is deleted right before its attempt, not after: going offline
 // again mid-attempt re-queues it as a new row, while deleting after could
 // let two flushes send it twice.
 //
 // What's for a room that hasn't let us in yet, nor refused, stays.
-func (a *adapter) flushOutbox(ctx context.Context, s *accountSession) {
-	s.flushMu.Lock()
-	defer s.flushMu.Unlock()
+func (a *adapter) flushChat(ctx context.Context, s *accountSession, to string) {
+	defer s.flushing.lock(to)()
 	if _, err := s.liveClient(); err != nil {
 		return
 	}
-
+	if st, ok := s.room(bareJID(to)); ok && !st.joined && st.joinErr == "" {
+		return
+	}
+	// Only now, with the lock: another flush may have sent some meanwhile.
 	queued, err := s.loadOutbox(ctx)
 	if err != nil {
 		slog.Warn("loading outbox for flush", "jid", s.account.JID, "err", err)
@@ -1059,14 +1100,14 @@ func (a *adapter) flushOutbox(ctx context.Context, s *accountSession) {
 	}
 
 	for _, q := range queued {
-		if st, ok := s.room(bareJID(q.to)); ok && !st.joined && st.joinErr == "" {
+		if q.to != to {
 			continue
 		}
 		if q.filePath == "" {
 			if err := s.deleteOutboxRow(ctx, q.dbID); err != nil {
 				slog.Warn("deleting flushed outbox entry", "jid", s.account.JID, "to", q.to, "err", err)
 			}
-			id, err := a.send(ctx, s.accountIdx, q.to, q.body, q.opts)
+			id, err := a.sendQueued(ctx, s, q.to, q.body, q.opts)
 			switch {
 			case errors.Is(err, ui.ErrQueued):
 				// Offline again: a.send re-queued it.
@@ -1126,7 +1167,7 @@ func (a *adapter) flushOutbox(ctx context.Context, s *accountSession) {
 		}
 		sendOpts := q.opts
 		sendOpts.OOBURLs = []string{url}
-		id, sendErr := a.send(ctx, s.accountIdx, q.to, body, sendOpts)
+		id, sendErr := a.sendQueued(ctx, s, q.to, body, sendOpts)
 		if delErr := s.deleteOutboxRow(ctx, q.dbID); delErr != nil {
 			slog.Warn("deleting flushed outbox attachment entry", "jid", s.account.JID, "to", q.to, "err", delErr)
 		}
@@ -1880,6 +1921,36 @@ func (a *adapter) hangupAllCalls(timeout time.Duration) {
 // trusted before a send re-fetches it.
 const peerDeviceSyncInterval = 30 * time.Minute
 
+// peerDeviceSyncTimeout is how long a send waits for a device list before
+// going by the cached one: well under requestTimeout, which the whole send
+// has when a TUI asks for it.
+var peerDeviceSyncTimeout = 10 * time.Second
+
+func peerDeviceSyncKey(protocol omemolib.Protocol, peer string) string {
+	return protocol.String() + "\x00" + peer
+}
+
+// notePeerDevicesSynced records peer's device list as fetched just now.
+func (s *accountSession) notePeerDevicesSynced(protocol omemolib.Protocol, peer string) {
+	s.peerDeviceSyncMu.Lock()
+	defer s.peerDeviceSyncMu.Unlock()
+	if s.peerDeviceSyncedAt == nil {
+		s.peerDeviceSyncedAt = make(map[string]time.Time)
+	}
+	s.peerDeviceSyncedAt[peerDeviceSyncKey(protocol, peer)] = time.Now()
+}
+
+// forgetPeerDeviceSyncs has the next send to each of peers fetch their
+// device list again, however lately it was.
+func (s *accountSession) forgetPeerDeviceSyncs(peers iter.Seq[string]) {
+	s.peerDeviceSyncMu.Lock()
+	defer s.peerDeviceSyncMu.Unlock()
+	for peer := range peers {
+		delete(s.peerDeviceSyncedAt, peerDeviceSyncKey(omemolib.ProtocolV2, peer))
+		delete(s.peerDeviceSyncedAt, peerDeviceSyncKey(omemolib.ProtocolV1, peer))
+	}
+}
+
 // refreshPeerDevicesIfStale re-fetches to's OMEMO device list if it wasn't
 // synced within peerDeviceSyncInterval. omemo-go only fetches an empty
 // cached list by itself, so a stale one encrypts without error but without
@@ -1889,7 +1960,7 @@ func refreshPeerDevicesIfStale(
 	ctx context.Context, s *accountSession, protocol omemolib.Protocol, to string,
 	syncDevices func(context.Context, string) error,
 ) {
-	key := protocol.String() + "\x00" + to
+	key := peerDeviceSyncKey(protocol, to)
 	s.peerDeviceSyncMu.Lock()
 	last, ok := s.peerDeviceSyncedAt[key]
 	fresh := ok && time.Since(last) < peerDeviceSyncInterval
@@ -1906,6 +1977,8 @@ func refreshPeerDevicesIfStale(
 		return
 	}
 
+	ctx, cancel := context.WithTimeout(ctx, peerDeviceSyncTimeout)
+	defer cancel()
 	if err := syncDevices(ctx, to); err != nil {
 		slog.Debug("send: refreshing stale peer device list failed", "protocol", protocol, "jid", s.account.JID, "to", to, "err", err)
 		return

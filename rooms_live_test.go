@@ -53,18 +53,6 @@ func newRoomTestAccount(ctx context.Context, t *testing.T, tlsConfig *tls.Config
 	return &adapter{sessions: []*accountSession{s}, srv: srv}, s
 }
 
-// eventually polls cond until it holds or d passes.
-func eventually(t *testing.T, d time.Duration, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(d)
-	for !cond() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-}
-
 // TestGroupChatLive runs a room end to end on a real server: creating it
 // by joining, a second account joining, a message and a reaction each way,
 // the bookmark, and leaving.

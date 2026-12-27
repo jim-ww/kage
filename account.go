@@ -64,8 +64,9 @@ type accountSession struct {
 	wish onlineWish // see wantOnline
 	// adapter is what superviseAccount runs s for, for flushQueued.
 	adapter atomic.Pointer[adapter]
-	// flushMu keeps to one flushOutbox at a time: two would send a row twice.
-	flushMu sync.Mutex
+	// flushing keeps to one flush of a chat's queue at a time: two would
+	// send a row twice. Per chat: one may be uploading a file for long.
+	flushing chatLocks
 
 	// omemoReady is closed once setupOmemo first finishes, so an OMEMO message
 	// arriving before that can wait instead of being undecryptable (see
@@ -79,7 +80,7 @@ type accountSession struct {
 	omemoWaitGaveUp atomic.Bool
 
 	// peerDeviceSyncedAt is when each protocol+peer's OMEMO device list was
-	// last re-fetched on a send, so not every message waits on a PEP IQ.
+	// last re-fetched, so not every message waits on a PEP IQ.
 	peerDeviceSyncedAt map[string]time.Time
 	peerDeviceSyncMu   sync.Mutex
 
@@ -104,7 +105,7 @@ type accountSession struct {
 	// chatStatesSent is the chat state each chat was last told, on its own
 	// or as a content message's <active/>; absent is active. Held across
 	// the send, so two never interleave. See sendChatState.
-	chatStateOrder   sync.Map // chat -> *sync.Mutex, see lockChatStateOrder
+	chatStateOrder   chatLocks // see lockChatStateOrder
 	chatStatesSentMu sync.Mutex
 	chatStatesSent   map[string]xmpp.ChatState
 
@@ -859,9 +860,6 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 	}
 	slog.Debug("connectAccountLive done", "jid", acct.JID, "elapsed", time.Since(start), "new_chats", len(newChats))
 
-	// Sends queued by a previous run.
-	a.flushOutbox(ctx, sess)
-
 	broadcast(srv, ui.AccountLiveMsg{Index: idx, NewChats: newChats, NewMessages: newMessages, NewHistoryMore: newHistoryMore, SupportsInvisible: invisibleSupported(sess)})
 	if client := sess.client.Load(); client != nil {
 		go sess.refreshBlocklist(ctx, srv, client)
@@ -870,6 +868,8 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 	// Alongside syncArchive, not after it: events arriving during a long
 	// backfill would wait unprocessed.
 	go superviseAccount(ctx, want, srv, a, idx, sess)
+	// Sends queued by a previous run.
+	go a.flushOutbox(ctx, sess)
 
 	triggerArchiveSync(ctx, srv, idx, sess)
 }
@@ -901,7 +901,7 @@ func retryInitialConnect(ctx, want context.Context, srv *ipc.Server, a *adapter,
 			go sess.refreshBlocklist(ctx, srv, client)
 		}
 		go superviseAccount(ctx, want, srv, a, idx, sess)
-		a.flushOutbox(ctx, sess)
+		go a.flushOutbox(ctx, sess)
 
 		triggerArchiveSync(ctx, srv, idx, sess)
 		return
@@ -1161,27 +1161,43 @@ func connectAccountLive(ctx, want context.Context, sess *accountSession, existin
 	return newChats, newMessages, newHistoryMore, nil
 }
 
+// deviceResyncWorkers is how many contacts' device lists
+// resyncPeerDeviceLists fetches at once.
+const deviceResyncWorkers = 4
+
 // resyncPeerDeviceLists re-fetches every contact's OMEMO device lists on
 // connect. The manager only refreshes an empty cached list by itself and
 // otherwise relies on PEP pushes, which can be missed while offline.
-// Best-effort.
+// Best-effort, in the background: each contact's server answers for itself,
+// or never does. A send to one not re-fetched yet does so first (see
+// refreshPeerDevicesIfStale).
 func resyncPeerDeviceLists(ctx context.Context, s *accountSession, roster map[string]rosterEntry) {
+	s.forgetPeerDeviceSyncs(maps.Keys(roster))
 	// Read once: a reconnect can swap them mid-loop.
 	v2, v1 := s.omemoV2(), s.omemoV1()
-	for peerJID := range roster {
-		if v2 != nil {
-			if err := v2.SyncDevices(ctx, peerJID); err != nil {
-				slog.Debug("resyncing omemo-v2 device list on connect", "peer", peerJID, "jid", s.account.JID, "err", err)
-			}
-		}
-		if v1 != nil {
-			if err := v1.SyncDevices(ctx, peerJID); err != nil {
-				slog.Debug("resyncing omemo-v1 device list on connect failed", "peer", peerJID, "jid", s.account.JID, "err", err)
-			} else {
-				slog.Debug("resynced omemo-v1 device list on connect", "peer", peerJID, "jid", s.account.JID)
-			}
-		}
+	go func() {
+		_ = forEachConcurrently(ctx, maps.Keys(roster), deviceResyncWorkers, func(ctx context.Context, peer string) error {
+			recoverAndLog(s.account.JID, "resyncing omemo device lists", func() {
+				s.resyncPeerDevices(ctx, omemolib.ProtocolV2, v2, peer)
+				s.resyncPeerDevices(ctx, omemolib.ProtocolV1, v1, peer)
+			})
+			return nil // the others' are still wanted
+		})
+	}()
+}
+
+func (s *accountSession) resyncPeerDevices(ctx context.Context, protocol omemolib.Protocol, mgr *omemolib.Manager, peer string) {
+	if mgr == nil {
+		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	if err := mgr.SyncDevices(ctx, peer); err != nil {
+		slog.Debug("resyncing omemo device list on connect failed", "protocol", protocol, "peer", peer, "jid", s.account.JID, "err", err)
+		return
+	}
+	s.notePeerDevicesSynced(protocol, peer)
+	slog.Debug("resynced omemo device list on connect", "protocol", protocol, "peer", peer, "jid", s.account.JID)
 }
 
 // interruptFileTransfers marks the transfers a daemon that stopped left
@@ -1397,10 +1413,11 @@ func endDeadStream(jid string, client *xmpp.Client, err error) bool {
 
 // reconnectWithBackoff retries connecting with exponential backoff (capped
 // at 60s) after prev's stream broke, until it succeeds or want is done, then
-// stores the new client on s and flushes any messages queued while it was
-// offline. It reports whether prev's stream was resumed (XEP-0198), which
-// keeps the roster, presence and rooms as they were; until it's known not
-// to be, they're left showing as they were.
+// stores the new client on s and starts sending what was queued while it was
+// offline: detached, as nothing reads the new stream's events until this
+// returns, and an upload can take long. It reports whether prev's stream was
+// resumed (XEP-0198), which keeps the roster, presence and rooms as they
+// were; until it's known not to be, they're left showing as they were.
 func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSession, prev *xmpp.Client) bool {
 	const maxBackoff = 60 * time.Second
 	backoff := time.Second
@@ -1438,7 +1455,7 @@ func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSessi
 				setupOmemo(ctx, s)
 				if client.Resumed() {
 					slog.Debug("account stream resumed", "jid", s.account.JID)
-					a.flushOutbox(ctx, s)
+					go a.flushOutbox(ctx, s)
 					return true
 				}
 				forget()
@@ -1451,7 +1468,7 @@ func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSessi
 				resyncPeerDeviceLists(ctx, s, derefRoster(s.roster.Load()))
 				slog.Debug("account reconnected", "jid", s.account.JID)
 				s.resendUnacked(ctx, a, client)
-				a.flushOutbox(ctx, s)
+				go a.flushOutbox(ctx, s)
 				return false
 			}
 		}

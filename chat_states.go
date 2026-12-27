@@ -43,9 +43,17 @@ func (s *accountSession) sendContent(ctx context.Context, client *xmpp.Client, t
 // order until the returned func is called. Per chat: sending to one may
 // wait for its answer to a question.
 func (s *accountSession) lockChatStateOrder(to string) (unlock func()) {
-	mu, _ := s.chatStateOrder.LoadOrStore(to, new(sync.Mutex))
-	mu.(*sync.Mutex).Lock()
-	return mu.(*sync.Mutex).Unlock
+	return s.chatStateOrder.lock(to)
+}
+
+// chatLocks is a lock per chat, made on first use.
+type chatLocks struct{ mus sync.Map } // chat -> *sync.Mutex
+
+func (l *chatLocks) lock(chat string) (unlock func()) {
+	v, _ := l.mus.LoadOrStore(chat, new(sync.Mutex))
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 // chatStateSent is the chat state to was last told, "" for active.
