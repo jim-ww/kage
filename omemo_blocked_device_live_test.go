@@ -33,17 +33,18 @@ func TestBlockedDeviceMessageHidden(t *testing.T) {
 		t.Fatalf("bob got %q, %v", got, err)
 	}
 	store := bob.omemoStore(omemolib.ProtocolV1)
-	key, ok, err := store.RemoteIdentityKey(ctx, alice.omemoV1().LocalDevice())
+	aliceDevice := alice.omemoV1().LocalDevice()
+	key, ok, err := store.RemoteIdentityKey(ctx, aliceDevice)
 	if err != nil || !ok {
 		t.Fatalf("alice's key: %v, %v", ok, err)
 	}
-	if err := store.SetTrust(ctx, key, omemolib.TrustUntrusted); err != nil {
+	if err := store.SetTrust(ctx, aliceDevice, key, omemolib.TrustUntrusted); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := send("from a stolen phone"); err != nil || got != omemoFailureText(errDeviceBlocked) {
 		t.Fatalf("bob got %q, %v, want it hidden", got, err)
 	}
-	if err := store.SetTrust(ctx, key, omemolib.TrustTrusted); err != nil {
+	if err := store.SetTrust(ctx, aliceDevice, key, omemolib.TrustTrusted); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := send("found it"); err != nil || got != "found it" {

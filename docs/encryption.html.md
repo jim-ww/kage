@@ -33,7 +33,7 @@ Each device is in one of four states:
 
 The same goes for your own other devices, which get a copy of what you send too.
 
-To see and change a contact's devices, open *Verify their devices* on their chat's page (click the chat's name at the top of the chat, or [`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list, then `i`); in a group chat, it's in a participant's menu. Your own are under *Verify your other devices* in your account's settings. Highlight a device to see its fingerprint, then press `v` to verify it, `t` to trust, `b` to block or `u` to undecide it, or pick it for a menu of the same.
+To see and change a contact's devices, open *Verify their devices* on their chat's page (click the chat's name at the top of the chat, or [`m`](https://jim-ww.github.io/kage/keys.html.md#chat_menu) in the chat list, then `i`); in a group chat, it's in a participant's menu. Your own are under *Verify your other devices* in your account's settings. Highlight a device to see its fingerprint, then press `v` to verify it, `t` to trust, `b` to block or `u` to undecide it, or pick it for a menu of the same. What you decide counts for that contact only: should the same device turn up in someone else's list, it's a new one there.
 
 When a device waiting for approval is left out of a message, kage says so. If no device of the contact is trusted, the message isn't sent at all.
 

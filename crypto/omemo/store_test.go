@@ -149,19 +149,20 @@ func TestTrustVerified(t *testing.T) {
 	v1 := NewStore(db, "alice@example.com", omemolib.ProtocolV1, nil)
 	v2 := NewStore(db, "alice@example.com", omemolib.ProtocolV2, nil)
 	key := []byte("bob's key")
-	if err := v1.PutRemoteIdentityKey(ctx, omemolib.Device{JID: "bob@example.com", ID: 7}, key); err != nil {
+	bob := omemolib.Device{JID: "bob@example.com", ID: 7}
+	if err := v1.PutRemoteIdentityKey(ctx, bob, key); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := v2.HasVerified(ctx, "bob@example.com"); err != nil || ok {
 		t.Fatalf("HasVerified before = %v, %v", ok, err)
 	}
-	if err := v1.SetTrust(ctx, key, TrustVerified); err != nil {
+	if err := v1.SetTrust(ctx, bob, key, TrustVerified); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := v1.Trust(ctx, key); got != omemolib.TrustTrusted {
+	if got, _ := v1.Trust(ctx, bob, key); got != omemolib.TrustTrusted {
 		t.Errorf("Trust = %v, want trusted", got)
 	}
-	if got, _ := v1.TrustLevel(ctx, key); got != TrustVerified {
+	if got, _ := v1.TrustLevel(ctx, bob, key); got != TrustVerified {
 		t.Errorf("TrustLevel = %v, want verified", got)
 	}
 	if ok, err := v2.HasVerified(ctx, "bob@example.com"); err != nil || !ok {
@@ -169,5 +170,41 @@ func TestTrustVerified(t *testing.T) {
 	}
 	if ok, _ := v1.HasVerified(ctx, "carol@example.com"); ok {
 		t.Error("HasVerified true for a peer with no verified key")
+	}
+}
+
+// TestTrustIsPerPeer checks a decision on a key says nothing about the same
+// key listed among another peer's devices, verified included.
+func TestTrustIsPerPeer(t *testing.T) {
+	ctx := context.Background()
+	s := NewStore(openTestDB(t), "alice@example.com", omemolib.ProtocolV2, nil)
+	key := []byte("mallory's key")
+	mallory := omemolib.Device{JID: "mallory@example.com", ID: 5}
+	planted := omemolib.Device{JID: "bob@example.com", ID: 5}
+	for _, dev := range []omemolib.Device{mallory, planted} {
+		if err := s.PutRemoteIdentityKey(ctx, dev, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SetTrust(ctx, mallory, key, TrustVerified); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Trust(ctx, planted, key); err != nil || got != omemolib.TrustUndecided {
+		t.Errorf("trust at bob = %v, %v; want undecided", got, err)
+	}
+	if ok, err := s.HasVerified(ctx, planted.JID); err != nil || ok {
+		t.Errorf("HasVerified(bob) = %v, %v; want false", ok, err)
+	}
+	if err := s.PutRemoteIdentityKey(ctx, planted, []byte("bob's key")); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.HasVerified(ctx, planted.JID); err != nil || ok {
+		t.Errorf("HasVerified(bob) after the key was replaced = %v, %v; want false", ok, err)
+	}
+	if err := s.SetTrust(ctx, planted, key, omemolib.TrustUntrusted); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.TrustLevel(ctx, mallory, key); err != nil || got != TrustVerified {
+		t.Errorf("trust at mallory after blocking at bob = %v, %v; want verified", got, err)
 	}
 }

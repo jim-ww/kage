@@ -557,7 +557,7 @@ func (s *accountSession) deviceBlocked(ctx context.Context, protocol omemolib.Pr
 	if err != nil || !ok {
 		return false, err
 	}
-	state, err := store.TrustLevel(ctx, key)
+	state, err := store.TrustLevel(ctx, dev, key)
 	return state == omemolib.TrustUntrusted, err
 }
 

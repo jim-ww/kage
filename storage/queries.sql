@@ -878,14 +878,18 @@ WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol);
 
 
 -- name: GetOmemoTrust :one
+-- The peer's own decision, else the one for every peer (empty peerJID).
 SELECT state
 FROM omemoTrust
-WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol) AND identityKey = sqlc.arg(identity_key);
+WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol) AND identityKey = sqlc.arg(identity_key)
+    AND peerJID IN (sqlc.arg(peer_jid), '')
+ORDER BY peerJID DESC
+LIMIT 1;
 
 -- name: SetOmemoTrust :exec
-INSERT INTO omemoTrust (accountJID, protocol, identityKey, state)
-VALUES (sqlc.arg(account_jid), sqlc.arg(protocol), sqlc.arg(identity_key), sqlc.arg(state))
-ON CONFLICT (accountJID, protocol, identityKey) DO UPDATE
+INSERT INTO omemoTrust (accountJID, protocol, peerJID, identityKey, state)
+VALUES (sqlc.arg(account_jid), sqlc.arg(protocol), sqlc.arg(peer_jid), sqlc.arg(identity_key), sqlc.arg(state))
+ON CONFLICT (accountJID, protocol, peerJID, identityKey) DO UPDATE
 SET state = excluded.state;
 
 
@@ -896,7 +900,7 @@ SET state = excluded.state;
 SELECT EXISTS (
     SELECT 1
     FROM omemoRemoteIdentity r
-    JOIN omemoTrust t ON t.accountJID = r.accountJID AND t.protocol = r.protocol AND t.identityKey = r.identityKey
+    JOIN omemoTrust t ON t.accountJID = r.accountJID AND t.protocol = r.protocol AND t.peerJID = r.peerJID AND t.identityKey = r.identityKey
     WHERE r.accountJID = sqlc.arg(account_jid) AND r.peerJID = sqlc.arg(peer_jid) AND t.state = 3
     UNION ALL
     SELECT 1
@@ -909,7 +913,7 @@ SELECT EXISTS (
 INSERT INTO omemoVerifiedReplaced (accountJID, peerJID)
 SELECT r.accountJID, r.peerJID
 FROM omemoRemoteIdentity r
-JOIN omemoTrust t ON t.accountJID = r.accountJID AND t.protocol = r.protocol AND t.identityKey = r.identityKey
+JOIN omemoTrust t ON t.accountJID = r.accountJID AND t.protocol = r.protocol AND t.peerJID = r.peerJID AND t.identityKey = r.identityKey
 WHERE r.accountJID = sqlc.arg(account_jid) AND r.protocol = sqlc.arg(protocol) AND r.peerJID = sqlc.arg(peer_jid)
     AND r.deviceID = sqlc.arg(device_id) AND r.identityKey <> sqlc.arg(identity_key) AND t.state = 3
 ON CONFLICT DO NOTHING;

@@ -352,10 +352,10 @@ func (s *Store) DeleteAllSessions(ctx context.Context) error {
 // TrustTrusted (see Trust); kage tells the two apart with TrustLevel.
 const TrustVerified omemolib.TrustState = 3
 
-// Trust returns the trust state for identityKey, as omemolib knows them:
-// a verified key is trusted.
-func (s *Store) Trust(ctx context.Context, identityKey []byte) (omemolib.TrustState, error) {
-	state, err := s.TrustLevel(ctx, identityKey)
+// Trust returns the trust state for identityKey as dev's owner's, as
+// omemolib knows them: a verified key is trusted.
+func (s *Store) Trust(ctx context.Context, dev omemolib.Device, identityKey []byte) (omemolib.TrustState, error) {
+	state, err := s.TrustLevel(ctx, dev, identityKey)
 	if state == TrustVerified {
 		state = omemolib.TrustTrusted
 	}
@@ -371,12 +371,13 @@ func (s *Store) HasVerified(ctx context.Context, peerJID string) (bool, error) {
 	})
 }
 
-// TrustLevel returns the trust state for identityKey, TrustVerified
-// included.
-func (s *Store) TrustLevel(ctx context.Context, identityKey []byte) (omemolib.TrustState, error) {
+// TrustLevel returns the trust state for identityKey as dev's owner's,
+// TrustVerified included. The same key at another peer is another decision.
+func (s *Store) TrustLevel(ctx context.Context, dev omemolib.Device, identityKey []byte) (omemolib.TrustState, error) {
 	state, err := s.db.GetOmemoTrust(ctx, storage.GetOmemoTrustParams{
 		AccountJid:  s.accountJID,
 		Protocol:    s.protocol,
+		PeerJid:     dev.JID,
 		IdentityKey: identityKey,
 	})
 	if err != nil {
@@ -388,11 +389,12 @@ func (s *Store) TrustLevel(ctx context.Context, identityKey []byte) (omemolib.Tr
 	return omemolib.TrustState(state), nil
 }
 
-// SetTrust sets the trust state for identityKey.
-func (s *Store) SetTrust(ctx context.Context, identityKey []byte, state omemolib.TrustState) error {
+// SetTrust sets the trust state for identityKey as dev's owner's.
+func (s *Store) SetTrust(ctx context.Context, dev omemolib.Device, identityKey []byte, state omemolib.TrustState) error {
 	return s.db.SetOmemoTrust(ctx, storage.SetOmemoTrustParams{
 		AccountJid:  s.accountJID,
 		Protocol:    s.protocol,
+		PeerJid:     dev.JID,
 		IdentityKey: identityKey,
 		State:       int64(state),
 	})

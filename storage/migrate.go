@@ -63,8 +63,17 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	if err := renameColumns(ctx, tx); err != nil {
 		return err
 	}
+	trustByKey, err := setAsideTrustByKey(ctx, tx)
+	if err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("applying schema: %w", err)
+	}
+	if trustByKey {
+		if _, err := tx.ExecContext(ctx, trustByPeer); err != nil {
+			return fmt.Errorf("giving omemo trust decisions their peers: %w", err)
+		}
 	}
 	if err := addColumns(ctx, tx); err != nil {
 		return err
@@ -95,6 +104,43 @@ func renameColumns(ctx context.Context, tx *sql.Tx) error {
 	}
 	return nil
 }
+
+// setAsideTrustByKey renames an omemoTrust from before decisions had a peer
+// to omemoTrustByKey, for schema.sql to make the new one and trustByPeer to
+// fill it. It reports whether there was one.
+func setAsideTrustByKey(ctx context.Context, tx *sql.Tx) (bool, error) {
+	var columns, peer int
+	if err := tx.QueryRowContext(ctx, "SELECT count(*), count(*) FILTER (WHERE name = 'peerJID') FROM pragma_table_info('omemoTrust')").Scan(&columns, &peer); err != nil {
+		return false, fmt.Errorf("looking up omemoTrust.peerJID: %w", err)
+	}
+	if columns == 0 || peer > 0 {
+		return false, nil // a new database, or migrated already
+	}
+	if _, err := tx.ExecContext(ctx, "ALTER TABLE omemoTrust RENAME TO omemoTrustByKey"); err != nil {
+		return false, fmt.Errorf("setting omemoTrust aside: %w", err)
+	}
+	return true, nil
+}
+
+// trustByPeer moves omemoTrustByKey's decisions to every peer with a device
+// of that key. Of the keys no peer has, the blocked ones (state 2) stay so
+// for everyone; the rest are dropped, to be decided on again if they return.
+const trustByPeer = `
+INSERT INTO omemoTrust (accountJID, protocol, peerJID, identityKey, state)
+SELECT DISTINCT t.accountJID, t.protocol, r.peerJID, t.identityKey, t.state
+FROM omemoTrustByKey t
+JOIN omemoRemoteIdentity r ON r.accountJID = t.accountJID AND r.protocol = t.protocol AND r.identityKey = t.identityKey;
+
+INSERT INTO omemoTrust (accountJID, protocol, peerJID, identityKey, state)
+SELECT t.accountJID, t.protocol, '', t.identityKey, t.state
+FROM omemoTrustByKey t
+WHERE t.state = 2 AND NOT EXISTS (
+	SELECT 1 FROM omemoRemoteIdentity r
+	WHERE r.accountJID = t.accountJID AND r.protocol = t.protocol AND r.identityKey = t.identityKey
+);
+
+DROP TABLE omemoTrustByKey;
+`
 
 // addedColumns are columns added to a table that predates them. schema.sql's
 // CREATE TABLE IF NOT EXISTS is a no-op on a database that already has the

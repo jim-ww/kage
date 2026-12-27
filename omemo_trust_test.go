@@ -46,7 +46,7 @@ func TestOmemoTrustResolver(t *testing.T) {
 	if err := store.PutRemoteIdentityKey(ctx, omemolib.Device{JID: "bob@example.com", ID: 1}, verified); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetTrust(ctx, verified, kageomemo.TrustVerified); err != nil {
+	if err := store.SetTrust(ctx, omemolib.Device{JID: "bob@example.com", ID: 1}, verified, kageomemo.TrustVerified); err != nil {
 		t.Fatal(err)
 	}
 	check(config.TrustBlind, true)
@@ -89,8 +89,11 @@ func TestSetDeviceTrust(t *testing.T) {
 	if err := a.SetDeviceTrust(0, "bob@example.com", d, ui.DeviceVerified); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.TrustLevel(ctx, key); got != kageomemo.TrustVerified {
+	if got, _ := store.TrustLevel(ctx, omemolib.Device{JID: "bob@example.com", ID: 7}, key); got != kageomemo.TrustVerified {
 		t.Errorf("trust = %v, want verified", got)
+	}
+	if got, _ := store.TrustLevel(ctx, omemolib.Device{JID: "carol@example.com", ID: 7}, key); got != omemolib.TrustUndecided {
+		t.Errorf("trust of the same key at carol = %v, want undecided", got)
 	}
 	if ok, _ := store.HasVerified(ctx, "bob@example.com"); !ok {
 		t.Error("the device's key wasn't kept: bob has no verified device")

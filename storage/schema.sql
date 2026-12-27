@@ -400,14 +400,18 @@ CREATE TABLE IF NOT EXISTS omemoSession (
 	PRIMARY KEY (accountJID, protocol, peerJID, deviceID)
 );
 
--- Trust decision per (account, protocol, peer identity key).
+-- Trust decision per (account, protocol, peer, identity key): the same key
+-- listed among another peer's devices is another decision. An empty peerJID
+-- is a key blocked for every peer without a decision of their own on it: one
+-- blocked before decisions had a peer, whose owner wasn't known.
 CREATE TABLE IF NOT EXISTS omemoTrust (
 	accountJID  TEXT    NOT NULL,
 	protocol    TEXT    NOT NULL,
+	peerJID     TEXT    NOT NULL,
 	identityKey BLOB    NOT NULL,
 	state       INTEGER NOT NULL,
 
-	PRIMARY KEY (accountJID, protocol, identityKey)
+	PRIMARY KEY (accountJID, protocol, peerJID, identityKey)
 );
 
 -- Cached device list per (account, protocol, peer jid).

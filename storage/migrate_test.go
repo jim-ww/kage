@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	_ "embed" // for go:embed testdata below
+	"errors"
 	"path/filepath"
 	"testing"
 )
@@ -259,5 +260,85 @@ func TestOmemoSecretsFromBeforeTheyWereSealedAreInTheClear(t *testing.T) {
 	}
 	if n, err := q.CountStoredNotUnderGen(ctx, 1); err != nil || n != 2 {
 		t.Fatalf("%d left to seal, %v; want 2", n, err)
+	}
+}
+
+// TestOmemoTrustGetsItsPeers: decisions from before they had a peer go to
+// every peer with that key; of the rest only blocks are kept, for everyone.
+func TestOmemoTrustGetsItsPeers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	legacy, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = legacy.ExecContext(context.Background(), `
+		CREATE TABLE omemoTrust (
+			accountJID  TEXT    NOT NULL,
+			protocol    TEXT    NOT NULL,
+			identityKey BLOB    NOT NULL,
+			state       INTEGER NOT NULL,
+			PRIMARY KEY (accountJID, protocol, identityKey)
+		);
+		CREATE TABLE omemoRemoteIdentity (
+			accountJID  TEXT    NOT NULL,
+			protocol    TEXT    NOT NULL,
+			peerJID     TEXT    NOT NULL,
+			deviceID    INTEGER NOT NULL,
+			identityKey BLOB    NOT NULL,
+			PRIMARY KEY (accountJID, protocol, peerJID, deviceID)
+		);
+		INSERT INTO omemoRemoteIdentity VALUES
+			('me', 'v2', 'bob', 1, x'01'), ('me', 'v2', 'bob', 2, x'01'),
+			('me', 'v2', 'carol', 1, x'02'), ('me', 'v2', 'dave', 1, x'02'),
+			('me', 'v1', 'bob', 1, x'04');
+		INSERT INTO omemoTrust VALUES
+			('me', 'v2', x'01', 3), ('me', 'v2', x'02', 2),
+			('me', 'v2', x'03', 2), ('me', 'v2', x'04', 1);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy.Close()
+
+	ctx := context.Background()
+	for range 2 { // the second time, there's nothing left to migrate
+		db, q, err := Open(path)
+		if err != nil {
+			t.Fatalf("Open: %v", err)
+		}
+		for _, c := range []struct {
+			peer string
+			key  byte
+			want int64 // -1: no decision
+		}{
+			{"bob", 1, 3},
+			{"carol", 1, -1},
+			{"carol", 2, 2},
+			{"dave", 2, 2},
+			{"bob", 2, -1},
+			{"bob", 3, 2}, // blocked, its owner unknown
+			{"bob", 4, -1},
+		} {
+			got, err := q.GetOmemoTrust(ctx, GetOmemoTrustParams{AccountJid: "me", Protocol: "v2", PeerJid: c.peer, IdentityKey: []byte{c.key}})
+			if errors.Is(err, sql.ErrNoRows) {
+				got, err = -1, nil
+			}
+			if err != nil || got != c.want {
+				t.Errorf("trust of key %d at %s = %d, %v; want %d", c.key, c.peer, got, err, c.want)
+			}
+		}
+		db.Close()
+	}
+
+	// A peer's own decision outweighs a block for everyone.
+	db, q, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := q.SetOmemoTrust(ctx, SetOmemoTrustParams{AccountJid: "me", Protocol: "v2", PeerJid: "bob", IdentityKey: []byte{3}, State: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := q.GetOmemoTrust(ctx, GetOmemoTrustParams{AccountJid: "me", Protocol: "v2", PeerJid: "bob", IdentityKey: []byte{3}}); err != nil || got != 1 {
+		t.Errorf("bob's own decision = %d, %v; want 1", got, err)
 	}
 }

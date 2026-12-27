@@ -43,8 +43,8 @@ github.com/hexops/gotextdiff v1.0.3 h1:gitA9+qJrrTCsiCl7+kh75nPqQt1cx4ZkudSTLoUq
 github.com/hexops/gotextdiff v1.0.3/go.mod h1:pSWU5MAI3yDq+fZBTazCSJysOMbxWL1BSow5/V2vxeg=
 github.com/inconshreveable/mousetrap v1.1.0 h1:wN+x4NVGpMsO7ErUn/mUI3vEoE6Jt13X2s0bqwp9tc8=
 github.com/inconshreveable/mousetrap v1.1.0/go.mod h1:vpF70FUmC8bwa3OWnCshd2FqLfsEA9PFc4w1p2J65bw=
-github.com/jim-ww/omemo-go v0.4.1 h1:dJVWu/X47etw8c7x2CFc4PV1yReF9hsWB79NKRn0EmA=
-github.com/jim-ww/omemo-go v0.4.1/go.mod h1:YQpjxZOSJxbR+czXGhOQhy2+sZ7D+pkGuJ/uW2hAo7g=
+github.com/jim-ww/omemo-go v0.5.0 h1:QpwCm8XdG3lRyvj0RKR+ExXuTvMwfstYWaSYwhfO5Cc=
+github.com/jim-ww/omemo-go v0.5.0/go.mod h1:YQpjxZOSJxbR+czXGhOQhy2+sZ7D+pkGuJ/uW2hAo7g=
 github.com/jim-ww/xochimilco v0.1.1 h1:6Rn+I8FCLVeDXqziWRAf77SGFQeC52dQXCTLxKR2kfw=
 github.com/jim-ww/xochimilco v0.1.1/go.mod h1:Xs6/H60D4Q/fxJ78DnUz4pexjfFAWRVzzVCpW3ncIhw=
 github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0SNc=

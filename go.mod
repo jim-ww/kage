@@ -12,7 +12,7 @@ require (
 	github.com/enescakir/emoji v1.0.0
 	github.com/gdamore/tcell/v3 v3.6.0
 	github.com/gen2brain/malgo v0.11.28
-	github.com/jim-ww/omemo-go v0.4.1
+	github.com/jim-ww/omemo-go v0.5.0
 	github.com/mattn/go-runewidth v0.0.31
 	github.com/mattn/go-sixel v0.0.14
 	github.com/pelletier/go-toml/v2 v2.4.3

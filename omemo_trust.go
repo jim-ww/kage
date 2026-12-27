@@ -122,7 +122,7 @@ func (a *adapter) PeerDevices(accountIdx int, jid string) (ui.PeerDevicesMsg, er
 					slog.Debug("listing devices: device's key unknown", "protocol", p.name, "jid", jid, "device", id, "err", err)
 				} else {
 					d.Fingerprint = omemoFingerprint(key)
-					state, err := store.TrustLevel(ctx, key)
+					state, err := store.TrustLevel(ctx, dev, key)
 					if err != nil {
 						slog.Warn("listing devices: reading trust", "jid", jid, "device", id, "err", err)
 					}
@@ -197,7 +197,7 @@ func (a *adapter) SetDeviceTrust(accountIdx int, jid string, d ui.OmemoDevice, t
 			return err
 		}
 	}
-	if err := store.SetTrust(ctx, key, state); err != nil {
+	if err := store.SetTrust(ctx, dev, key, state); err != nil {
 		return err
 	}
 	broadcast(a.srv, ui.DeviceTrustChangedMsg{AccountIdx: accountIdx, JID: jid})

@@ -191,6 +191,7 @@ type Omemosignedprekey struct {
 type Omemotrust struct {
 	Accountjid  string `db:"accountjid"`
 	Protocol    string `db:"protocol"`
+	Peerjid     string `db:"peerjid"`
 	Identitykey []byte `db:"identitykey"`
 	State       int64  `db:"state"`
 }

@@ -1124,16 +1124,26 @@ const getOmemoTrust = `-- name: GetOmemoTrust :one
 SELECT state
 FROM omemoTrust
 WHERE accountJID = ?1 AND protocol = ?2 AND identityKey = ?3
+    AND peerJID IN (?4, '')
+ORDER BY peerJID DESC
+LIMIT 1
 `
 
 type GetOmemoTrustParams struct {
 	AccountJid  string `db:"account_jid"`
 	Protocol    string `db:"protocol"`
 	IdentityKey []byte `db:"identity_key"`
+	PeerJid     string `db:"peer_jid"`
 }
 
+// The peer's own decision, else the one for every peer (empty peerJID).
 func (q *Queries) GetOmemoTrust(ctx context.Context, arg GetOmemoTrustParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, getOmemoTrust, arg.AccountJid, arg.Protocol, arg.IdentityKey)
+	row := q.db.QueryRowContext(ctx, getOmemoTrust,
+		arg.AccountJid,
+		arg.Protocol,
+		arg.IdentityKey,
+		arg.PeerJid,
+	)
 	var state int64
 	err := row.Scan(&state)
 	return state, err
@@ -1224,7 +1234,7 @@ const hasVerifiedOmemoIdentity = `-- name: HasVerifiedOmemoIdentity :one
 SELECT EXISTS (
     SELECT 1
     FROM omemoRemoteIdentity r
-    JOIN omemoTrust t ON t.accountJID = r.accountJID AND t.protocol = r.protocol AND t.identityKey = r.identityKey
+    JOIN omemoTrust t ON t.accountJID = r.accountJID AND t.protocol = r.protocol AND t.peerJID = r.peerJID AND t.identityKey = r.identityKey
     WHERE r.accountJID = ?1 AND r.peerJID = ?2 AND t.state = 3
     UNION ALL
     SELECT 1
@@ -3800,7 +3810,7 @@ const noteOmemoVerifiedReplaced = `-- name: NoteOmemoVerifiedReplaced :exec
 INSERT INTO omemoVerifiedReplaced (accountJID, peerJID)
 SELECT r.accountJID, r.peerJID
 FROM omemoRemoteIdentity r
-JOIN omemoTrust t ON t.accountJID = r.accountJID AND t.protocol = r.protocol AND t.identityKey = r.identityKey
+JOIN omemoTrust t ON t.accountJID = r.accountJID AND t.protocol = r.protocol AND t.peerJID = r.peerJID AND t.identityKey = r.identityKey
 WHERE r.accountJID = ?1 AND r.protocol = ?2 AND r.peerJID = ?3
     AND r.deviceID = ?4 AND r.identityKey <> ?5 AND t.state = 3
 ON CONFLICT DO NOTHING
@@ -4396,15 +4406,16 @@ func (q *Queries) SetOmemoSignedPreKeyIfUnchanged(ctx context.Context, arg SetOm
 }
 
 const setOmemoTrust = `-- name: SetOmemoTrust :exec
-INSERT INTO omemoTrust (accountJID, protocol, identityKey, state)
-VALUES (?1, ?2, ?3, ?4)
-ON CONFLICT (accountJID, protocol, identityKey) DO UPDATE
+INSERT INTO omemoTrust (accountJID, protocol, peerJID, identityKey, state)
+VALUES (?1, ?2, ?3, ?4, ?5)
+ON CONFLICT (accountJID, protocol, peerJID, identityKey) DO UPDATE
 SET state = excluded.state
 `
 
 type SetOmemoTrustParams struct {
 	AccountJid  string `db:"account_jid"`
 	Protocol    string `db:"protocol"`
+	PeerJid     string `db:"peer_jid"`
 	IdentityKey []byte `db:"identity_key"`
 	State       int64  `db:"state"`
 }
@@ -4413,6 +4424,7 @@ func (q *Queries) SetOmemoTrust(ctx context.Context, arg SetOmemoTrustParams) er
 	_, err := q.db.ExecContext(ctx, setOmemoTrust,
 		arg.AccountJid,
 		arg.Protocol,
+		arg.PeerJid,
 		arg.IdentityKey,
 		arg.State,
 	)
