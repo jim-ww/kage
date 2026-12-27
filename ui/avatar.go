@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -247,7 +248,8 @@ const upperHalfBlock = "\u2580"
 
 // LoadAvatarDir loads every PNG/JPEG/GIF in dir as the avatar of the JID it's
 // named for, returning how many; "default" is the fallback for the rest. A
-// missing dir is fine.
+// missing dir is fine, and a file that can't be shown doesn't keep the
+// others from loading.
 func LoadAvatarDir(dir string) (int, error) {
 	entries, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
@@ -257,6 +259,7 @@ func LoadAvatarDir(dir string) (int, error) {
 		return 0, err
 	}
 	loaded := 0
+	var errs []error
 	for _, e := range entries {
 		if e.IsDir() {
 			continue
@@ -268,21 +271,12 @@ func LoadAvatarDir(dir string) (int, error) {
 		}
 		jid := strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))
 		if err := LoadAvatarFile(jid, filepath.Join(dir, e.Name())); err != nil {
-			return loaded, fmt.Errorf("reading avatar %s: %w", e.Name(), err)
+			errs = append(errs, fmt.Errorf("reading avatar %s: %w", e.Name(), err))
+			continue
 		}
 		loaded++
 	}
-	return loaded, nil
-}
-
-func decodeImageFile(path string) (image.Image, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	img, _, err := image.Decode(f)
-	return img, err
+	return loaded, errors.Join(errs...)
 }
 
 // contactColors are the configured name tints, by lowercased bare JID.
@@ -381,9 +375,12 @@ func avatarGeneration() uint64 {
 }
 
 // LoadAvatarFile loads a contact's avatar from the file the daemon cached.
+// One that can't be shown leaves them their monogram: the picture shown so
+// far isn't their avatar any more.
 func LoadAvatarFile(jid, path string) error {
 	img, frames, delays, err := decodeAvatarFile(path)
 	if err != nil {
+		RemoveAvatarImage(jid)
 		return err
 	}
 	if frames != nil {

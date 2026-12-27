@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"image"
-	"image/gif"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -21,6 +20,10 @@ import (
 // gifFrameBudget bounds the bytes one GIF's frames take, decoded at the
 // preview's size; a longer one plays its first frames, as many as fit.
 const gifFrameBudget = 64 << 20
+
+// gifMaxPixels bounds what decoding those frames takes meanwhile, at a byte
+// a pixel: some 250 of them at 1920x1080.
+const gifMaxPixels = 512 << 20
 
 // gifAnim is a GIF's frames at the preview's size, and how long each is
 // shown; the frame on screen follows the wall clock from start.
@@ -182,17 +185,7 @@ func decodeGIF(path string, edge int) (*gifAnim, error) {
 		return nil, err
 	}
 	defer f.Close()
-	cfg, err := gif.DecodeConfig(f)
-	if err != nil {
-		return nil, err
-	}
-	if px := int64(cfg.Width) * int64(cfg.Height); px <= 0 || px > avatarPreviewMaxPixels {
-		return nil, fmt.Errorf("%d×%d is too large to play", cfg.Width, cfg.Height)
-	}
-	if _, err := f.Seek(0, 0); err != nil {
-		return nil, err
-	}
-	g, err := gif.DecodeAll(f)
+	cfg, _, err := imageHeader(f)
 	if err != nil {
 		return nil, err
 	}
@@ -202,6 +195,10 @@ func decodeGIF(path string, edge int) (*gifAnim, error) {
 		w, h = max(1, w*edge/long), max(1, h*edge/long)
 	}
 	maxFrames := max(2, gifFrameBudget/max(1, w*h*4))
+	g, err := decodeGIFFrames(f, maxFrames, gifMaxPixels)
+	if err != nil {
+		return nil, err
+	}
 	frames, delays := gifFrames(g, edge, maxFrames)
 	if len(frames) < 2 {
 		return nil, fmt.Errorf("%s isn't animated", filepath.Base(path))

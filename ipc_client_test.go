@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -99,6 +100,24 @@ func TestIPCClientKeepsEveryEventWhileUpdateIsBusy(t *testing.T) {
 		case <-deadline:
 			t.Fatalf("only %d of %d events reached the program", want, n+1)
 		}
+	}
+}
+
+// Avatars are drawn anew when the program hears of a change, one that can't
+// be shown included: it takes the old picture down.
+func TestAvatarThatCantBeShownStillRedraws(t *testing.T) {
+	received := make(chan ui.Msg, 1)
+	p := runLoop(func(msg ui.Msg) { received <- msg })
+	defer p.Quit()
+	ev := ui.AvatarUpdatedMsg{JID: "alice@localhost", Path: filepath.Join(t.TempDir(), "missing.png")}
+	go dispatch(p, ev)
+	select {
+	case msg := <-received:
+		if msg != ui.Msg(ev) {
+			t.Fatalf("got %+v, want %+v", msg, ev)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the program never heard of the avatar's change")
 	}
 }
 

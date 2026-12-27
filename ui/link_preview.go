@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image"
 	"io"
 	"mime"
 	"net/http"
@@ -197,14 +196,7 @@ func fetchLinkPreview(link string) (linkPagePreview, error) {
 
 // decodeMediaBytes is decodeMediaThumb for data in memory.
 func decodeMediaBytes(data []byte) (mediaThumb, error) {
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return mediaThumb{}, err
-	}
-	if px := int64(cfg.Width) * int64(cfg.Height); px <= 0 || px > avatarPreviewMaxPixels {
-		return mediaThumb{}, fmt.Errorf("%d×%d is too large to preview", cfg.Width, cfg.Height)
-	}
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, cfg, err := decodeImage(bytes.NewReader(data))
 	if err != nil {
 		return mediaThumb{}, err
 	}

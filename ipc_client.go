@@ -534,7 +534,6 @@ func dispatch(p program, ev any) {
 			ui.RemoveAvatarImage(msg.JID)
 		} else if err := ui.LoadAvatarFile(msg.JID, msg.Path); err != nil {
 			slog.Debug("loading cached avatar", "jid", msg.JID, "path", msg.Path, "err", err)
-			return
 		}
 	}
 	p.Send(ev)

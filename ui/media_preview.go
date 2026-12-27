@@ -212,17 +212,7 @@ func decodeMediaThumb(path string) (mediaThumb, error) {
 		return mediaThumb{}, err
 	}
 	defer f.Close()
-	cfg, _, err := image.DecodeConfig(f)
-	if err != nil {
-		return mediaThumb{}, err
-	}
-	if px := int64(cfg.Width) * int64(cfg.Height); px <= 0 || px > avatarPreviewMaxPixels {
-		return mediaThumb{}, fmt.Errorf("%d×%d is too large to preview", cfg.Width, cfg.Height)
-	}
-	if _, err := f.Seek(0, 0); err != nil {
-		return mediaThumb{}, err
-	}
-	img, _, err := image.Decode(f)
+	img, cfg, err := decodeImage(f)
 	if err != nil {
 		return mediaThumb{}, err
 	}

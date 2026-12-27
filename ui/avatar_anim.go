@@ -5,7 +5,6 @@ import (
 	"image/draw"
 	"image/gif"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -24,6 +23,9 @@ const (
 	// avatarMaxFrames bounds what one avatar keeps in memory: frames are
 	// stored downscaled (avatarStoredSize), 16 KB each.
 	avatarMaxFrames = 200
+	// avatarMaxGIFPixels bounds what decoding one takes, at a byte a pixel:
+	// enough for all of avatarMaxFrames at 512x512.
+	avatarMaxGIFPixels = 64 << 20
 	// avatarMinFrameDelay is what a GIF frame with a shorter delay is shown
 	// for, as browsers do: 0 and 1 hundredths mean "as fast as you can".
 	avatarMinFrameDelay = 100 * time.Millisecond
@@ -45,19 +47,23 @@ type avatarAnim struct {
 // avatarAnims are the animated ones of avatarPictures, under avatarMu.
 var avatarAnims = map[string]*avatarAnim{}
 
-// decodeAvatarFile is the image at path, with every frame of an animated
-// GIF (nil frames for anything else).
+// decodeAvatarFile is the image at path, with the frames of an animated
+// GIF, as many as the limits above allow (nil frames for anything else).
 func decodeAvatarFile(path string) (image.Image, []image.Image, []time.Duration, error) {
-	if !strings.EqualFold(filepath.Ext(path), ".gif") {
-		img, err := decodeImageFile(path)
-		return img, nil, nil, err
-	}
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	defer f.Close()
-	g, err := gif.DecodeAll(f)
+	_, format, err := imageHeader(f)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if format != "gif" {
+		img, _, err := decodeImage(f)
+		return img, nil, nil, err
+	}
+	g, err := decodeGIFFrames(f, avatarMaxFrames, avatarMaxGIFPixels)
 	if err != nil {
 		return nil, nil, nil, err
 	}
