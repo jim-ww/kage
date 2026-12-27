@@ -38,3 +38,4 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - select & yank text in draft with mouse
 - ? chat view: vim motions for textinput (visual/insert mode emulation)
 - ? preview files text contents (in separate viewport?)
+- ? XEP-0447 (experimental) for files sent through the server: name, size, type and hash next to the link, so they show before downloading and the file is checked. The upload (0363) and the x-oob link (0066) stay. With OMEMO they must be inside the encrypted part, so v2 only. Not for direct transfers: those have it all already, and it would need requesting a file (0234 §6.2)
