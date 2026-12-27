@@ -4,6 +4,7 @@
 package filepicker
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -52,7 +53,6 @@ func New() Model {
 		minIdx:           0,
 		selectedStack:    newStack(),
 		minStack:         newStack(),
-		maxStack:         newStack(),
 		KeyMap:           DefaultKeyMap(),
 		Styles:           DefaultStyles(),
 		SortField:        SortByUpdated,
@@ -62,13 +62,11 @@ func New() Model {
 	}
 }
 
-type errorMsg struct {
-	err error
-}
-
+// readDirMsg answers picker id's read'th read of a directory.
 type readDirMsg struct {
-	id      int
-	entries []entry
+	id, read int
+	entries  []entry
+	err      error
 }
 
 // entry is a directory entry with everything View, sorting and Open need
@@ -275,8 +273,13 @@ type Model struct {
 	// If empty the user may select any file.
 	AllowedTypes []string
 
-	KeyMap          KeyMap
+	KeyMap KeyMap
+	// files are CurrentDirectory's, nil until they're read, and readErr why
+	// they couldn't be. reads counts the reads asked for: only the last
+	// one's answer counts.
 	files           []entry
+	readErr         error
+	reads           int
 	ShowPermissions bool
 	ShowSize        bool
 	ShowHidden      bool
@@ -317,7 +320,6 @@ type Model struct {
 
 	minIdx   int
 	maxIdx   int
-	maxStack stack
 	minStack stack
 
 	height     int
@@ -340,7 +342,6 @@ type navFrame struct {
 	dir      string
 	selected int
 	minIdx   int
-	maxIdx   int
 }
 
 type stack struct {
@@ -366,14 +367,13 @@ func newStack() stack {
 	}
 }
 
-func (m *Model) pushView(selected, minimum, maximum int) {
+func (m *Model) pushView(selected, minimum int) {
 	m.selectedStack.Push(selected)
 	m.minStack.Push(minimum)
-	m.maxStack.Push(maximum)
 }
 
-func (m *Model) popView() (int, int, int) {
-	return m.selectedStack.Pop(), m.minStack.Pop(), m.maxStack.Pop()
+func (m *Model) popView() (selected, minimum int) {
+	return m.selectedStack.Pop(), m.minStack.Pop()
 }
 
 // entryTime returns the timestamp used for sorting/displaying a directory
@@ -426,12 +426,44 @@ func sortEntries(entries []entry, field SortField, ascending, dirsFirst bool) {
 	})
 }
 
+// goTo makes dir the current directory, with the cursor and the first row
+// where they're given once it's read. Until then it has no rows: the ones
+// shown so far are another directory's.
+func (m *Model) goTo(dir string, selected, minIdx int) runtime.Cmd {
+	m.CurrentDirectory = dir
+	m.selected, m.minIdx, m.maxIdx = selected, minIdx, minIdx+m.Height()-1
+	m.files, m.readErr = nil, nil
+	return m.readDir(dir, m.ShowHidden)
+}
+
+// move moves the cursor and the window by so many entries, as far as there
+// are any. While they're being read, the cursor stays where goTo put it.
+func (m *Model) move(cursor, window int) {
+	if len(m.files) == 0 {
+		return
+	}
+	m.selected += cursor
+	m.minIdx += window
+	m.fit()
+}
+
+// fit keeps the cursor on an entry and in the window, and the window on the
+// entries.
+func (m *Model) fit() {
+	height := max(1, m.Height())
+	m.selected = max(0, min(m.selected, len(m.files)-1))
+	m.minIdx = max(0, min(m.minIdx, len(m.files)-height))
+	m.minIdx = min(max(m.minIdx, m.selected-height+1), m.selected)
+	m.maxIdx = m.minIdx + height - 1
+}
+
 func (m *Model) readDir(path string, showHidden bool) runtime.Cmd {
-	id, sortField, sortAscending, dirsFirst := m.id, m.SortField, m.SortAscending, m.DirsFirst
+	m.reads++
+	id, read, sortField, sortAscending, dirsFirst := m.id, m.reads, m.SortField, m.SortAscending, m.DirsFirst
 	return func() runtime.Msg {
 		dirEntries, err := os.ReadDir(path)
 		if err != nil {
-			return errorMsg{err}
+			return readDirMsg{id: id, read: read, entries: []entry{}, err: err}
 		}
 
 		entries := make([]entry, 0, len(dirEntries))
@@ -444,7 +476,7 @@ func (m *Model) readDir(path string, showHidden bool) runtime.Cmd {
 			entries = append(entries, newEntry(path, d))
 		}
 		sortEntries(entries, sortField, sortAscending, dirsFirst)
-		return readDirMsg{id: id, entries: entries}
+		return readDirMsg{id: id, read: read, entries: entries}
 	}
 }
 
@@ -485,11 +517,11 @@ func (m *Model) Init() runtime.Cmd {
 func (m *Model) Update(msg runtime.Msg) runtime.Cmd {
 	switch msg := msg.(type) {
 	case readDirMsg:
-		if msg.id != m.id {
+		if msg.id != m.id || msg.read != m.reads {
 			break
 		}
-		m.files = msg.entries
-		m.maxIdx = max(m.maxIdx, m.Height()-1)
+		m.files, m.readErr = msg.entries, msg.err
+		m.fit()
 	case runtime.WindowSizeMsg:
 		if m.AutoHeight {
 			m.SetHeight(msg.Height - marginBottom)
@@ -498,102 +530,32 @@ func (m *Model) Update(msg runtime.Msg) runtime.Cmd {
 	case keyname.Key:
 		switch {
 		case keyname.Matches(msg, m.KeyMap.GoToTop):
-			m.selected = 0
-			m.minIdx = 0
-			m.maxIdx = m.Height() - 1
+			m.move(-len(m.files), -len(m.files))
 		case keyname.Matches(msg, m.KeyMap.GoToLast):
-			m.selected = len(m.files) - 1
-			m.minIdx = len(m.files) - m.Height()
-			m.maxIdx = len(m.files) - 1
+			m.move(len(m.files), len(m.files))
 		case keyname.Matches(msg, m.KeyMap.Down):
-			m.selected++
-			if m.selected >= len(m.files) {
-				m.selected = len(m.files) - 1
-			}
-			if m.selected > m.maxIdx {
-				m.minIdx++
-				m.maxIdx++
-			}
+			m.move(1, 0)
 		case keyname.Matches(msg, m.KeyMap.Up):
-			m.selected--
-			if m.selected < 0 {
-				m.selected = 0
-			}
-			if m.selected < m.minIdx {
-				m.minIdx--
-				m.maxIdx--
-			}
+			m.move(-1, 0)
 		case keyname.Matches(msg, m.KeyMap.HalfPageDown):
 			half := max(1, m.Height()/2)
-			m.selected += half
-			if m.selected >= len(m.files) {
-				m.selected = len(m.files) - 1
-			}
-			m.minIdx += half
-			m.maxIdx += half
-
-			if m.maxIdx >= len(m.files) {
-				m.maxIdx = len(m.files) - 1
-				m.minIdx = m.maxIdx - m.Height()
-			}
-			if m.minIdx < 0 {
-				m.minIdx = 0
-				m.maxIdx = m.minIdx + m.Height()
-			}
+			m.move(half, half)
 		case keyname.Matches(msg, m.KeyMap.HalfPageUp):
 			half := max(1, m.Height()/2)
-			m.selected -= half
-			if m.selected < 0 {
-				m.selected = 0
-			}
-			m.minIdx -= half
-			m.maxIdx -= half
-
-			if m.minIdx < 0 {
-				m.minIdx = 0
-				m.maxIdx = m.minIdx + m.Height()
-			}
-			if m.maxIdx >= len(m.files) {
-				m.maxIdx = len(m.files) - 1
-				m.minIdx = m.maxIdx - m.Height()
-			}
+			m.move(-half, -half)
 		case keyname.Matches(msg, m.KeyMap.PageDown):
-			m.selected += m.Height()
-			if m.selected >= len(m.files) {
-				m.selected = len(m.files) - 1
-			}
-			m.minIdx += m.Height()
-			m.maxIdx += m.Height()
-
-			if m.maxIdx >= len(m.files) {
-				m.maxIdx = len(m.files) - 1
-				m.minIdx = m.maxIdx - m.Height()
-			}
+			m.move(m.Height(), m.Height())
 		case keyname.Matches(msg, m.KeyMap.PageUp):
-			m.selected -= m.Height()
-			if m.selected < 0 {
-				m.selected = 0
-			}
-			m.minIdx -= m.Height()
-			m.maxIdx -= m.Height()
-
-			if m.minIdx < 0 {
-				m.minIdx = 0
-				m.maxIdx = m.minIdx + m.Height()
-			}
+			m.move(-m.Height(), -m.Height())
 		case keyname.Matches(msg, m.KeyMap.Back):
 			m.forwardStack = append(m.forwardStack, navFrame{
-				dir: m.CurrentDirectory, selected: m.selected, minIdx: m.minIdx, maxIdx: m.maxIdx,
+				dir: m.CurrentDirectory, selected: m.selected, minIdx: m.minIdx,
 			})
-			m.CurrentDirectory = filepath.Dir(m.CurrentDirectory)
+			selected, minIdx := 0, 0
 			if m.selectedStack.Length() > 0 {
-				m.selected, m.minIdx, m.maxIdx = m.popView()
-			} else {
-				m.selected = 0
-				m.minIdx = 0
-				m.maxIdx = m.Height() - 1
+				selected, minIdx = m.popView()
 			}
-			return m.readDir(m.CurrentDirectory, m.ShowHidden)
+			return m.goTo(filepath.Dir(m.CurrentDirectory), selected, minIdx)
 		case keyname.Matches(msg, m.KeyMap.Open):
 			if len(m.files) == 0 {
 				break
@@ -616,17 +578,13 @@ func (m *Model) Update(msg runtime.Msg) runtime.Cmd {
 				break
 			}
 
-			m.CurrentDirectory = filepath.Join(m.CurrentDirectory, f.name)
-			m.pushView(m.selected, m.minIdx, m.maxIdx)
+			m.pushView(m.selected, m.minIdx)
 			// A fresh descent, as opposed to GoForward retracing one just
 			// left via Back, invalidates whatever forward history existed —
 			// same convention as a browser: navigating anywhere new after
 			// going back drops the forward stack.
 			m.forwardStack = nil
-			m.selected = 0
-			m.minIdx = 0
-			m.maxIdx = m.Height() - 1
-			return m.readDir(m.CurrentDirectory, m.ShowHidden)
+			return m.goTo(filepath.Join(m.CurrentDirectory, f.name), 0, 0)
 		}
 	}
 	return nil
@@ -676,10 +634,8 @@ func (m *Model) GoForward() runtime.Cmd {
 	}
 	frame := m.forwardStack[len(m.forwardStack)-1]
 	m.forwardStack = m.forwardStack[:len(m.forwardStack)-1]
-	m.pushView(m.selected, m.minIdx, m.maxIdx)
-	m.CurrentDirectory = frame.dir
-	m.selected, m.minIdx, m.maxIdx = frame.selected, frame.minIdx, frame.maxIdx
-	return m.readDir(m.CurrentDirectory, m.ShowHidden)
+	m.pushView(m.selected, m.minIdx)
+	return m.goTo(frame.dir, frame.selected, frame.minIdx)
 }
 
 // ToggleHidden flips ShowHidden and returns a command to re-read the current
@@ -795,10 +751,31 @@ func (ps painters) get(style *sty.Style) *painter {
 	return p
 }
 
+// emptyStyle holds what's shown for no files: why they couldn't be read, or
+// nothing while they're being read.
+func (m *Model) emptyStyle() sty.Style {
+	if m.files == nil {
+		return m.Styles.EmptyDirectory.SetString("")
+	}
+	if m.readErr == nil {
+		return m.Styles.EmptyDirectory
+	}
+	reason := m.readErr
+	var pathErr *os.PathError
+	if errors.As(reason, &pathErr) {
+		reason = pathErr.Err // the directory is shown above
+	}
+	text := textsafe.Clean("Can't open it: " + reason.Error())
+	if m.MaxWidth > 0 {
+		text = ansi.Truncate(text, max(1, m.MaxWidth-paddingLeft), "…")
+	}
+	return m.Styles.EmptyDirectory.SetString(text)
+}
+
 // View returns the view of the file picker.
 func (m *Model) View() string {
 	if len(m.files) == 0 {
-		return m.Styles.EmptyDirectory.Height(m.Height()).MaxHeight(m.Height()).String()
+		return m.emptyStyle().Height(m.Height()).MaxHeight(m.Height()).String()
 	}
 	var s strings.Builder
 
