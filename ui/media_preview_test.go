@@ -1,15 +1,21 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/srwiley/rasterx"
+	"golang.org/x/image/math/fixed"
 )
 
 // withMediaCache points the attachment cache at a fresh dir and forgets
@@ -325,6 +331,93 @@ func TestMediaPreviewSVG(t *testing.T) {
 	}
 	if thumb, err := svgThumb(path); err == nil {
 		t.Fatalf("broken SVG decoded: %#v", thumb)
+	}
+}
+
+// TestMediaPreviewSVGHostile: an SVG made to exhaust the stack, the memory or
+// the CPU, as a peer can send, has no preview. A failure of the first two
+// takes the test binary down, as it would the TUI.
+func TestMediaPreviewSVGHostile(t *testing.T) {
+	const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">`
+	doubling := `<g id="d0"><path d="M0 0h1"/></g>`
+	for i := range 30 {
+		doubling += fmt.Sprintf(`<g id="d%d"><use href="#d%d"/><use href="#d%d"/></g>`, i+1, i, i)
+	}
+	for name, body := range map[string]string{
+		"use of itself":             `<defs><g id="a"><use href="#a"/></g></defs><use href="#a"/>`,
+		"uses in a circle":          `<defs><g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g></defs><use href="#a"/>`,
+		"circle with no id":         `<defs><g><use href="#"/></g></defs><use href="#"/>`,
+		"circle closed later":       `<defs><g id="a"><use href="#b"/></g></defs><defs><g id="b"><use href="#a"/></g></defs><use href="#a"/>`,
+		"circle used in a gradient": `<defs><g id="a"><use href="#a"/></g><g id="b"/><linearGradient><use href="#a"/></linearGradient></defs>`,
+		"uses that double":          `<defs>` + doubling + `</defs><use href="#d30"/>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := renderSVG([]byte(head+body+`</svg>`), time.Now().Add(time.Minute))
+			if !errors.Is(err, errSVGUses) {
+				t.Fatalf("err = %v, want %v", err, errSVGUses)
+			}
+		})
+	}
+}
+
+// TestMediaPreviewSVGUses: uses that end, in definitions too, are drawn.
+func TestMediaPreviewSVGUses(t *testing.T) {
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">
+		<defs><rect id="r" width="10" height="10" fill="red"/><g id="g"><use xlink:href="#r"/></g></defs>
+		<use xlink:href="#g"/></svg>`
+	thumb, err := renderSVG([]byte(svg), time.Now().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, g, _, _ := thumb.img.At(1, 1).RGBA(); r>>8 < 200 || g>>8 > 50 {
+		t.Fatalf("the used rect isn't drawn: %d,%d", r>>8, g>>8)
+	}
+}
+
+// TestMediaPreviewSVGDeadline: neither parsing nor drawing goes on past the
+// deadline.
+func TestMediaPreviewSVGDeadline(t *testing.T) {
+	past := time.Now().Add(-time.Second)
+	if _, err := renderSVG([]byte(`<svg viewBox="0 0 1 1"/>`), past); !errors.Is(err, errSVGTimeout) {
+		t.Errorf("parsing: err = %v, want %v", err, errSVGTimeout)
+	}
+	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	s := deadlineScanner{rasterx.NewScannerGV(1, 1, img, img.Bounds()), past}
+	for name, call := range map[string]func(){"Line": func() { s.Line(fixed.Point26_6{}) }, "Draw": s.Draw} {
+		func() {
+			defer func() {
+				if r := recover(); r != errSVGTimeout {
+					t.Errorf("%s: recovered %v, want %v", name, r, errSVGTimeout)
+				}
+			}()
+			call()
+		}()
+	}
+}
+
+// TestMediaPreviewSVGDash: a dash offset is cut to the same place in the
+// pattern, and a pattern that can't be walked cheaply is drawn solid.
+func TestMediaPreviewSVGDash(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		dash       []float64
+		offset     float64
+		wantDashes int
+		wantOffset float64
+	}{
+		{"as it is", []float64{2, 1}, 1, 2, 1},
+		{"none", nil, 5, 0, 0},
+		{"far", []float64{2, 1}, 6e6 + 1, 2, 1},
+		{"far, odd", []float64{1}, 1e6 + 1, 1, 1},
+		{"back", []float64{2, 1}, -1, 2, -1},
+		{"rounded to nothing", []float64{0.001, 0.001}, 1e6, 0, 0},
+		{"not numbers", []float64{math.NaN(), math.NaN()}, 1e6, 0, 0},
+		{"too many", make([]float64, svgMaxDashes+1), 0, 0, 0},
+	} {
+		dash, offset := boundedDash(tc.dash, tc.offset)
+		if len(dash) != tc.wantDashes || offset != tc.wantOffset {
+			t.Errorf("%s: %d dashes from %v, want %d from %v", tc.name, len(dash), offset, tc.wantDashes, tc.wantOffset)
+		}
 	}
 }
 
