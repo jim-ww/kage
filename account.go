@@ -1510,12 +1510,10 @@ func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSessi
 	const maxBackoff = 60 * time.Second
 	backoff := time.Second
 
-	forgotten := false
+	var held *heldPresence
 	forget := func() {
-		if !forgotten {
-			s.roomsOffline(a.srv, s.accountIdx)
-			s.forgetPresence(a.srv, s.accountIdx)
-			forgotten = true
+		if held == nil {
+			held = s.goDark(a.srv, s.accountIdx)
 		}
 	}
 	if !prev.Resumable() {
@@ -1547,6 +1545,9 @@ func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSessi
 				setupOmemo(ctx, s)
 				if client.Resumed() {
 					slog.Debug("account stream resumed", "jid", s.account.JID)
+					if held != nil {
+						s.comeBack(a.srv, s.accountIdx, held)
+					}
 					s.resumeStatus(ctx, prev, client)
 					go a.flushOutbox(ctx, s)
 					return true

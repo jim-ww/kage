@@ -252,19 +252,15 @@ func TestStatusChosenWhileReconnecting(t *testing.T) {
 // TestStatusChosenWhileReconnectingReachesRooms: a room, which has its own
 // presence of ours (XEP-0045 §7.7), hears it too.
 func TestStatusChosenWhileReconnectingReachesRooms(t *testing.T) {
-	const room = "tea@rooms." + fakeDomain
 	o := newOnlineAccount(t)
 	o.srv.managed = true
 	s := o.startAs(t, ui.PresenceOnline)
-	s.putRoom(room, "", "me", "", false)
-	s.updateRoom(room, func(st *roomState) { st.joined = true })
-	// Set rather than chosen, which could still be told on the lost stream.
-	status := ui.PresenceXA
-	s.own.chosen.Store(&status)
-	o.srv.drop()
+	o.enterRoom(t, s)
+	o.loseConnection(t, s)
+	o.choose(t, ui.PresenceXA)
 	o.awaitOnline(t)
 	o.handlesEvents(t, "back")
-	o.told(t, "online", "xa", room+"/me xa")
+	o.told(t, "online", "xa", teaRoom+"/me xa")
 }
 
 // TestStatusChosenOnline: each status chosen is told once, and one the
