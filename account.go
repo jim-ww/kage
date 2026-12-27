@@ -62,6 +62,9 @@ type accountSession struct {
 	healing healing
 
 	wish onlineWish // see wantOnline
+	own  ownStatus  // see status
+	// closing is held by goOffline: coming online again waits for it.
+	closing sync.Mutex
 	// adapter is what superviseAccount runs s for, for flushQueued.
 	adapter atomic.Pointer[adapter]
 	// flushing keeps to one flush of a chat's queue at a time: two would
@@ -737,10 +740,11 @@ func derefRoster(m *map[string]rosterEntry) map[string]rosterEntry {
 	return *m
 }
 
-// liveClient is the account's client, or an error while it's offline.
+// liveClient is the account's client, or an error while it's offline, or
+// going to be: what's sent on a stream being closed may never arrive.
 func (s *accountSession) liveClient() (*xmpp.Client, error) {
 	client := s.client.Load()
-	if client == nil || client.Closed() || client.Ended() {
+	if client == nil || client.Closed() || client.Ended() || s.unwanted() {
 		return nil, fmt.Errorf("account %s is offline", s.account.JID)
 	}
 	return client, nil
@@ -753,6 +757,17 @@ func (s *accountSession) openClient() *xmpp.Client {
 		return client
 	}
 	return nil
+}
+
+// writeLost reports whether a write to client failed for its stream ending:
+// the write fails first, the end is noticed next.
+func writeLost(client *xmpp.Client) bool {
+	select {
+	case <-client.Done():
+		return true
+	case <-time.After(time.Second):
+		return false
+	}
 }
 
 // noteChatStates records whether peer has shown doing chat states.
@@ -1532,6 +1547,7 @@ func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSessi
 				setupOmemo(ctx, s)
 				if client.Resumed() {
 					slog.Debug("account stream resumed", "jid", s.account.JID)
+					s.resumeStatus(ctx, prev, client)
 					go a.flushOutbox(ctx, s)
 					return true
 				}
@@ -1755,49 +1771,6 @@ func accountStatus(name string) ui.Presence {
 		}
 	}
 	return ui.PresenceOnline
-}
-
-// sendInitialPresence announces us on a new stream as the account's status
-// says, invisible included: after the roster is fetched, so the presence
-// the server sends back in return finds it (RFC 6121 §2.2).
-func (s *accountSession) sendInitialPresence(ctx context.Context, client *xmpp.Client) {
-	// A new stream starts active (XEP-0352 §3): with no window focused,
-	// the server can hold back what isn't urgent from the start.
-	if !clientFocus.anyFocused() {
-		if err := client.SetActive(ctx, false); err != nil {
-			slog.Debug("telling the server we're inactive", "jid", s.account.JID, "err", err)
-		}
-	}
-	status := accountStatus(s.account.Status)
-	if status == ui.PresenceInvisible && client.InvisibleSupported(ctx) {
-		if err := client.SetInvisible(ctx, true); err != nil {
-			slog.Warn("sending initial invisible presence", "jid", s.account.JID, "err", err)
-		}
-		return
-	}
-	if err := client.SetPresence(ctx, presenceShow(status)); err != nil {
-		slog.Warn("sending initial presence", "jid", s.account.JID, "err", err)
-	}
-}
-
-// refreshOwnPhoto learns our vCard photo's hash, which our presence
-// carries (XEP-0153), and sends our presence again if it changed.
-func (s *accountSession) refreshOwnPhoto(ctx context.Context, client *xmpp.Client) {
-	changed, err := client.RefreshOwnPhoto(ctx)
-	if err != nil {
-		slog.Debug("fetching own vCard photo", "jid", s.account.JID, "err", err)
-		return
-	}
-	status := accountStatus(s.account.Status)
-	if !changed || status == ui.PresenceInvisible {
-		return
-	}
-	show := presenceShow(status)
-	if err := client.SetPresence(ctx, show); err != nil {
-		slog.Warn("sending presence with our photo", "jid", s.account.JID, "err", err)
-		return
-	}
-	s.presenceToRooms(ctx, client, show)
 }
 
 // presenceShow is the <show/> value SetPresence sends for status, "" for

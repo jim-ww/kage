@@ -35,6 +35,7 @@ func (d *daemonServer) listAccounts() []ui.Account {
 	for i, acct := range accts {
 		if i < len(sessions) && sessions[i] != nil {
 			acct = sessions[i].account
+			acct.Status = presenceNames[sessions[i].status()]
 		}
 		// Per-account timing: this call is what a starting TUI waits on
 		// before it can draw, so when a launch feels slow the answer is
@@ -48,7 +49,7 @@ func (d *daemonServer) listAccounts() []ui.Account {
 		uiAcct.Connecting = false
 		if i < len(sessions) && sessions[i] != nil {
 			if client := sessions[i].client.Load(); client != nil && !client.Closed() {
-				uiAcct.Status = accountStatus(sessions[i].account.Status)
+				uiAcct.Status = sessions[i].status()
 				// Cache-only, never a live disco round trip: a TUI cannot
 				// draw its first frame until this call returns, and asking
 				// here cost up to the full disco timeout per account against

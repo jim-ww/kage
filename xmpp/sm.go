@@ -523,9 +523,9 @@ func bindFeature() xmpp.StreamFeature {
 const settlePoll = 20 * time.Millisecond
 
 // Settle asks the server to acknowledge what we sent (§4) and waits until
-// it has or ctx ends, returning the messages it still hasn't: before
-// closing, what may never have reached it. Nothing without stream
-// management.
+// it has, or the stream or ctx ends, returning the messages it still
+// hasn't: before closing, what may never have reached it. Nothing without
+// stream management.
 func (c *Client) Settle(ctx context.Context) []SentMessage {
 	if !c.StreamManaged() {
 		return nil
@@ -544,6 +544,8 @@ func (c *Client) Settle(ctx context.Context) []SentMessage {
 	for {
 		select {
 		case <-ctx.Done():
+			return pending()
+		case <-c.Done():
 			return pending()
 		case <-tick.C:
 			if left := pending(); len(left) == 0 {

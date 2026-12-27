@@ -52,6 +52,13 @@ func (s *accountSession) wantOffline() *xmpp.Client {
 	return nil
 }
 
+// unwanted reports whether s was taken offline.
+func (s *accountSession) unwanted() bool {
+	s.wish.mu.Lock()
+	defer s.wish.mu.Unlock()
+	return s.wish.ctx != nil && s.wish.ctx.Err() != nil
+}
+
 // useClient makes client s's, unless want has ended meanwhile.
 func (s *accountSession) useClient(want context.Context, client *xmpp.Client) bool {
 	s.wish.mu.Lock()

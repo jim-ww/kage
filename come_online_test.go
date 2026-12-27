@@ -34,13 +34,16 @@ type onlineAccount struct {
 
 func newOnlineAccount(t *testing.T) *onlineAccount {
 	t.Helper()
+	// Of its own: a status is saved there, and the daemon found by it told.
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	srv := startFakeServer(t)
 	srv.roster = `<item jid='` + carol + `' subscription='both'/><item jid='` + dave + `' subscription='both'/>`
 	_, db, err := storage.Open(filepath.Join(t.TempDir(), "online.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := &onlineAccount{a: &adapter{sessions: make([]*accountSession, 1)}, srv: srv, db: db}
+	cfgPath := filepath.Join(t.TempDir(), "config.toml")
+	o := &onlineAccount{a: &adapter{sessions: make([]*accountSession, 1), cfgPath: cfgPath}, srv: srv, db: db}
 	o.accountSession = &accountSession{account: config.Account{JID: fakeUser, Password: "pw"}, db: db}
 	for _, to := range []string{carol, dave} {
 		o.encrypt(t, to, "none")

@@ -28,6 +28,7 @@ import (
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 	omemolib "github.com/jim-ww/omemo-go"
+	"mellium.im/xmpp/stanza"
 )
 
 // adapter is what the daemon runs the TUI's calls against (see ipc_rpc.go).
@@ -166,7 +167,7 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 	if err := config.SetAccountStatus(a.cfgPath, sess.account.JID, presenceNames[status]); err != nil {
 		return fmt.Errorf("persisting status: %w", err)
 	}
-	sess.account.Status = presenceNames[status]
+	sess.own.chosen.Store(&status)
 	// Best-effort reload of config.toml (see daemon.SignalReload).
 	if err := daemon.SignalReload(); err != nil {
 		slog.Warn("signaling daemon to reload after status change", "err", err)
@@ -180,34 +181,24 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 
 	if status == ui.PresenceOffline {
 		// Also while it's being reconnected: that stops.
-		if client := sess.wantOffline(); client != nil {
-			if err := client.Close(); err != nil {
-				slog.Warn("closing while going offline", "jid", sess.account.JID, "err", err)
-			}
-		}
+		sess.goOffline(a)
 		broadcast(a.srv, ui.AccountStatusChangedMsg{Index: accountIdx, Status: status})
 		return nil
 	}
 
-	if status == ui.PresenceInvisible && online {
-		if err := client.SetInvisible(ctx, false); err != nil {
-			return fmt.Errorf("updating presence: %w", err)
-		}
-		broadcast(a.srv, ui.AccountStatusChangedMsg{Index: accountIdx, Status: status})
-		return nil
-	}
-
-	show := presenceShow(status)
 	if online {
-		if err := client.SetPresence(ctx, show); err != nil {
+		// Lost midway, it's told once we're back.
+		err := sess.tellStatus(ctx, client)
+		if refused := (stanza.Error{}); errors.As(err, &refused) || err != nil && !writeLost(client) {
 			return fmt.Errorf("updating presence: %w", err)
 		}
-		sess.presenceToRooms(ctx, client, show)
 		broadcast(a.srv, ui.AccountStatusChangedMsg{Index: accountIdx, Status: status})
 		return nil
 	}
 
+	sess.closing.Lock()
 	want, ok := sess.wantOnline(ctx)
+	sess.closing.Unlock()
 	if !ok {
 		// Being connected already: it comes online with the status set.
 		broadcast(a.srv, ui.AccountStatusChangedMsg{Index: accountIdx, Status: status})
@@ -723,11 +714,7 @@ func (a *adapter) RemoveAccount(accountIdx int) error {
 
 // dropAccount disconnects s's account and drops it from config.toml.
 func (a *adapter) dropAccount(s *accountSession, accountIdx int) error {
-	if client := s.wantOffline(); client != nil {
-		if err := client.Close(); err != nil {
-			slog.Warn("closing connection on account removal", "jid", s.account.JID, "err", err)
-		}
-	}
+	s.goOffline(a)
 	if err := config.RemoveAccount(a.cfgPath, s.account.JID); err != nil {
 		return fmt.Errorf("removing account from config: %w", err)
 	}
@@ -1243,14 +1230,7 @@ func (a *adapter) sendNow(ctx context.Context, s *accountSession, to, body strin
 		return "", errSendWaits
 	}
 	defer func() {
-		if errors.Is(err, xmpp.ErrNotSent) {
-			// The write fails first, the stream's end is noticed next.
-			select {
-			case <-client.Done():
-			case <-time.After(time.Second):
-			}
-		}
-		if err != nil && client.Ended() {
+		if err != nil && (client.Ended() || errors.Is(err, xmpp.ErrNotSent) && writeLost(client)) {
 			err = errSendWaits
 		}
 	}()
@@ -1576,6 +1556,10 @@ func (a *adapter) sendNow(ctx context.Context, s *accountSession, to, body strin
 			QuotedPreview: quotedPreview,
 		},
 	})
+	// The acknowledgement may have come before there was a message to mark.
+	if client.StreamManaged() && !client.AwaitsAck(id) {
+		s.markServerAcked(ctx, a.srv, accountIdx, to, id)
+	}
 	return id, nil
 }
 

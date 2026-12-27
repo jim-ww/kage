@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -57,6 +58,43 @@ type fakeServer struct {
 	online   net.Conn // conn, once its stream takes stanzas
 	handled  uint32
 	counting bool
+	deaf     bool     // stanzas are neither counted nor, if a ping, answered
+	statuses []string // what each presence sent or XEP-0186 command says
+}
+
+// setDeaf has the server take what's sent without confirming it, as a
+// connection that's dead but not known to be does.
+func (srv *fakeServer) setDeaf(deaf bool) {
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	srv.deaf = deaf
+}
+
+// toldStatuses are the statuses received so far: a <show/>, "online" for
+// none, "invisible" or a presence's type, after the address of a directed one.
+func (srv *fakeServer) toldStatuses() []string {
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	return slices.Clone(srv.statuses)
+}
+
+// noteStatus records the status st tells, if any. srv.mu is held.
+func (srv *fakeServer) noteStatus(st fakeStanza) {
+	status := "online"
+	switch {
+	case strings.Contains(st.Inner, "urn:xmpp:invisible:1"):
+		_, status, _ = strings.Cut(st.Inner, "<")
+		status, _, _ = strings.Cut(status, " ")
+	case st.XMLName.Local != "presence":
+		return
+	case st.Type != "":
+		status = st.Type
+	default:
+		if _, show, ok := strings.Cut(st.Inner, "<show>"); ok {
+			status, _, _ = strings.Cut(show, "<")
+		}
+	}
+	srv.statuses = append(srv.statuses, strings.TrimSpace(st.To+" "+status))
 }
 
 // fakeCert is what every fakeServer shows, trusted by the test process.
@@ -273,7 +311,8 @@ func (srv *fakeServer) handle(conn net.Conn, st fakeStanza) {
 	srv.mu.Lock()
 	switch st.XMLName.Local {
 	case "message", "presence", "iq":
-		if srv.counting {
+		srv.noteStatus(st)
+		if srv.counting && !srv.deaf {
 			srv.handled++
 		}
 	case "enable":
@@ -281,7 +320,7 @@ func (srv *fakeServer) handle(conn net.Conn, st fakeStanza) {
 	case "resume":
 		srv.counting = true
 	}
-	handled := srv.handled
+	handled, deaf := srv.handled, srv.deaf
 	srv.mu.Unlock()
 
 	switch st.XMLName.Local {
@@ -299,6 +338,12 @@ func (srv *fakeServer) handle(conn net.Conn, st fakeStanza) {
 			srv.setOnline(conn)
 		}
 	case "iq":
+		if deaf && strings.Contains(st.Inner, "urn:xmpp:ping") {
+			return
+		}
+		if strings.HasPrefix(st.Inner, "<invisible ") {
+			srv.setOnline(conn)
+		}
 		if st.Type == "get" || st.Type == "set" {
 			go srv.answerIQ(st)
 		}
@@ -317,7 +362,7 @@ func (srv *fakeServer) answerIQ(st fakeStanza) {
 		srv.push(st.result(`<bind xmlns='urn:ietf:params:xml:ns:xmpp-bind'><jid>` + fakeUser + `/kage</jid></bind>`))
 	case strings.Contains(st.Inner, "jabber:iq:roster"):
 		srv.push(st.result(`<query xmlns='jabber:iq:roster'>` + srv.roster + `</query>`))
-	case st.Type == "set":
+	case st.Type == "set", strings.Contains(st.Inner, "urn:xmpp:ping"):
 		srv.push(st.result(""))
 	default:
 		srv.push(st.fail("item-not-found"))
@@ -358,6 +403,9 @@ func nextStanza(d *xml.Decoder) (fakeStanza, bool) {
 		tok, err := d.Token()
 		if err != nil {
 			return fakeStanza{}, false
+		}
+		if _, ended := tok.(xml.EndElement); ended {
+			return fakeStanza{}, false // the stream: nothing after it counts
 		}
 		start, ok := tok.(xml.StartElement)
 		if !ok {

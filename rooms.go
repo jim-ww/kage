@@ -499,7 +499,7 @@ func (s *accountSession) sendJoin(ctx context.Context, srv *ipc.Server, accountI
 	slog.Debug("joining room", "jid", s.account.JID, "room", addr, "nick", st.nick, "since", since)
 	// A room with an archive is read from it once in (see syncRoomArchive),
 	// all of what was missed rather than a few of the latest.
-	opts := xmpp.JoinOptions{Password: st.password, Show: presenceShow(accountStatus(s.account.Status)), Since: since, NoHistory: st.info.MAM}
+	opts := xmpp.JoinOptions{Password: st.password, Show: presenceShow(s.status()), Since: since, NoHistory: st.info.MAM}
 	if err := client.JoinRoom(ctx, addr, st.nick, opts); err != nil {
 		slog.Warn("joining room", "jid", s.account.JID, "room", addr, "err", err)
 		s.updateRoom(addr, func(st *roomState) { st.joinErr = err.Error() })
@@ -2041,7 +2041,7 @@ func (a *adapter) SetRoomNick(accountIdx int, room, nick string) error {
 	answer := make(chan error, 1)
 	s.updateRoom(room, func(st *roomState) { st.pendingNick, st.nickWaiter = nick, answer })
 	ctx := context.Background()
-	if err := client.SetRoomPresence(ctx, room, nick, presenceShow(accountStatus(s.account.Status))); err != nil {
+	if err := client.SetRoomPresence(ctx, room, nick, presenceShow(s.status())); err != nil {
 		s.updateRoom(room, func(st *roomState) { st.pendingNick, st.nickWaiter = "", nil })
 		return err
 	}
