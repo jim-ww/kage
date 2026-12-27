@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 )
@@ -58,6 +59,63 @@ func (m *Model) cycleSelectedAttachment() {
 	m.selectedAttachment = (m.selectedAttachment + 1) % len(m.pendingAttachments)
 }
 
+// QueuedFileContent is what a file waiting to be uploaded and sent shows as.
+func QueuedFileContent(path string) string {
+	return "[queued: " + filepath.Base(path) + "]"
+}
+
+// FailedFileContent is what files that weren't sent show as.
+func FailedFileContent(paths []string) string {
+	if len(paths) > 1 {
+		return fmt.Sprintf("[failed: %s +%d more]", filepath.Base(paths[0]), len(paths)-1)
+	}
+	return "[failed: " + filepath.Base(paths[0]) + "]"
+}
+
+// attachmentQueued shows msg's queued file as pending, unless it's been sent
+// already, and goes on with the files after it.
+func (m *Model) attachmentQueued(msg ComposedSendResultMsg) Cmd {
+	cmds := []Cmd{m.showNotification("attachment queued")}
+	if len(msg.Rest) > 0 {
+		reply := SendOptions{ReplyToID: msg.ReplyToID, QuotedAuthor: msg.QuotedAuthor, QuotedBody: msg.QuotedPreview}
+		cmds = append(cmds, m.sendAttachments(msg.AccountIdx, msg.To, reply, msg.Rest, ""))
+	}
+	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
+	if chatIdx < 0 || msg.QueuedLocalID == "" {
+		return Batch(cmds...)
+	}
+	placeholder := Message{
+		LocalID:   msg.QueuedLocalID,
+		Author:    "me",
+		Content:   QueuedFileContent(msg.QueuedPath),
+		SentAt:    now(),
+		IsMe:      true,
+		Pending:   true,
+		ReplyToID: msg.ReplyToID,
+
+		QuotedAuthor:           msg.QuotedAuthor,
+		QuotedPreview:          msg.QuotedPreview,
+		PendingAttachmentPaths: []string{msg.QueuedPath},
+	}
+	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	switch idx := messageIndexByLocalID(msgs, msg.QueuedLocalID); {
+	case idx < 0:
+		m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
+	case msgs[idx].ID != "":
+		return Batch(cmds...)
+	default:
+		msgs[idx] = placeholder // a retry's failed one
+	}
+	// Asked before setChatLastMessage: the activity bump it applies re-sorts
+	// the list, after which chatIdx names a different chat.
+	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
+	cmds = append(cmds, m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(placeholder)))
+	if isOpenChat {
+		m.followNew(true)
+	}
+	return Batch(cmds...)
+}
+
 // failedAttachmentPlaceholder builds the Failed, retryable placeholder
 // message for a ComposedSendResultMsg that ended in a genuine failure (Err
 // set, not Queued) — the same local-echo treatment the Queued branch already
@@ -69,14 +127,10 @@ func failedAttachmentPlaceholder(msg ComposedSendResultMsg) (Message, bool) {
 	if msg.FailedLocalID == "" || len(msg.FailedPaths) == 0 {
 		return Message{}, false
 	}
-	name := "[failed: " + filepath.Base(msg.FailedPaths[0]) + "]"
-	if len(msg.FailedPaths) > 1 {
-		name = fmt.Sprintf("[failed: %s +%d more]", filepath.Base(msg.FailedPaths[0]), len(msg.FailedPaths)-1)
-	}
 	return Message{
 		LocalID:                msg.FailedLocalID,
 		Author:                 "me",
-		Content:                name,
+		Content:                FailedFileContent(msg.FailedPaths),
 		SentAt:                 now(),
 		IsMe:                   true,
 		Failed:                 true,
@@ -130,7 +184,7 @@ func (m *Model) startAttachedSend(to string, reply SendOptions) Cmd {
 	for i, a := range m.pendingAttachments {
 		paths[i] = a.path
 	}
-	return m.sendAttachments(to, reply, paths, "")
+	return m.sendAttachments(m.currentAccount, to, reply, paths, "")
 }
 
 // retryAttachedSend re-attempts a Failed attachment message's upload+send
@@ -139,7 +193,7 @@ func (m *Model) startAttachedSend(to string, reply SendOptions) Cmd {
 // the first outcome updates that placeholder in place (ComposedSendResultMsg
 // .RetryOfLocalID) instead of appending a new message.
 func (m *Model) retryAttachedSend(to string, reply SendOptions, paths []string, localID string) Cmd {
-	return m.sendAttachments(to, reply, paths, localID)
+	return m.sendAttachments(m.currentAccount, to, reply, paths, localID)
 }
 
 // sendAttachments uploads every path in turn and sends each as its own
@@ -154,8 +208,7 @@ func (m *Model) retryAttachedSend(to string, reply SendOptions, paths []string, 
 // for a retry (retryAttachedSend) it's the LocalID of the existing Failed
 // placeholder the first path's outcome should update in place rather than
 // append.
-func (m *Model) sendAttachments(to string, reply SendOptions, paths []string, retryLocalID string) Cmd {
-	accountIdx := m.currentAccount
+func (m *Model) sendAttachments(accountIdx int, to string, reply SendOptions, paths []string, retryLocalID string) Cmd {
 	fileSender := m.daemon
 	sender := m.daemon
 	// The caption, and anything else sent before, goes out (or into the
@@ -189,14 +242,15 @@ func (m *Model) sendAttachments(to string, reply SendOptions, paths []string, re
 				result.FailedLocalID, result.FailedPaths = sendOpts.LocalID, paths[i:]
 				return result
 			}
-			if upload.Queued {
-				// Nothing to send yet - no URL. The rest of the batch would
-				// hit the same offline account, so stop here rather than
-				// queuing files one at a time across separate flush passes.
-				result.Queued = true
-				result.QueuedLocalID = sendOpts.LocalID
-				result.QueuedPath = path
+			// Reported at once, the rest sent from there (attachmentQueued):
+			// how it went may be known before the rest are uploaded.
+			queued := func() Msg {
+				result.Queued, result.QueuedLocalID, result.QueuedPath = true, sendOpts.LocalID, path
+				result.Rest = paths[i+1:]
 				return result
+			}
+			if upload.Queued {
+				return queued()
 			}
 			if upload.Err != nil {
 				result.Err = fmt.Errorf("uploading %s: %w", filepath.Base(path), upload.Err)
@@ -207,6 +261,9 @@ func (m *Model) sendAttachments(to string, reply SendOptions, paths []string, re
 
 			sendOpts.OOBURLs = []string{upload.URL}
 			id, err := sender.Send(accountIdx, to, upload.URL, sendOpts)
+			if errors.Is(err, ErrQueued) {
+				return queued()
+			}
 			if err != nil {
 				result.Err = fmt.Errorf("sending %s: %w", filepath.Base(path), err)
 				result.FailedLocalID, result.FailedPaths = sendOpts.LocalID, paths[i:]

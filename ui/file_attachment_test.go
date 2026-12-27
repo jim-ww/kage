@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -542,11 +543,9 @@ func TestMultiAttachmentSendSplitsIntoSeparateMessages(t *testing.T) {
 }
 
 // TestAttachedSendQueuesWhenOffline verifies that when the account is
-// offline, startAttachedSend stops after the first UploadFile reports
-// Queued (rather than trying every staged file and calling Send with no
-// URL), never calls Send for an attachment, and the resulting
-// ComposedSendResultMsg surfaces a distinct "queued" notification instead of
-// "send failed". The caption (sent separately, synchronously) queues too,
+// offline, every staged file is queued in turn and shown as pending, Send is
+// never called for an attachment, and the resulting ComposedSendResultMsg
+// surfaces a distinct "queued" notification instead of "send failed". The caption (sent separately, synchronously) queues too,
 // via the normal plain-text ErrQueued path, since it shares the same
 // offline account connection.
 func TestAttachedSendQueuesWhenOffline(t *testing.T) {
@@ -603,7 +602,7 @@ func TestAttachedSendQueuesWhenOffline(t *testing.T) {
 		t.Fatalf("got %d Send calls, want still 1 (nothing uploaded, nothing to send for the attachments)", len(sender.sendCalls))
 	}
 	if sender.uploadCalls != 1 {
-		t.Fatalf("got %d UploadFile calls, want 1 (stop at the first offline result)", sender.uploadCalls)
+		t.Fatalf("got %d UploadFile calls, want 1 (each queued one is reported at once)", sender.uploadCalls)
 	}
 	if sender.lastUploadText != "" {
 		t.Fatalf("first UploadFile text = %q, want empty (captions never ride along with an attachment)", sender.lastUploadText)
@@ -626,6 +625,56 @@ func TestAttachedSendQueuesWhenOffline(t *testing.T) {
 	}
 	if !got[1].Pending || !got[1].IsMe || got[1].LocalID != result.QueuedLocalID {
 		t.Fatalf("placeholder = %+v, want Pending=true IsMe=true LocalID=%q", got[1], result.QueuedLocalID)
+	}
+
+	second := collectComposedSendResult(t, cmd)
+	next, _ = m.Update(second)
+	m = next.(Model)
+	got = m.accounts[0].Messages[0]
+	if len(got) != 3 || !got[2].Pending || second.QueuedPath != pathB {
+		t.Fatalf("after the second file: %+v, want it pending too", got)
+	}
+}
+
+// queuingSender queues everything sent, having uploaded files first, as when
+// others of the chat are still waiting to go.
+type queuingSender struct{ *fakeFileSender }
+
+func (queuingSender) Send(int, string, string, SendOptions) (string, error) { return "", ErrQueued }
+
+// TestUploadedAttachmentQueued: a file uploaded but queued behind others is
+// pending, not failed, unless it's been sent by the time that's known.
+func TestUploadedAttachmentQueued(t *testing.T) {
+	m := modelWithChat(queuingSender{&fakeFileSender{}})
+	const bob, path = "bob@example.test", "/tmp/photo.jpg"
+	queued, ok := m.sendAttachments(0, bob, SendOptions{}, []string{path}, "")().(ComposedSendResultMsg)
+	if !ok || !queued.Queued || queued.Err != nil {
+		t.Fatalf("result = %+v, want it queued", queued)
+	}
+	next, _, _ := m.handleEventMsg(queued)
+	msgs := next.currentMessages()
+	if len(msgs) != 1 || !msgs[0].Pending || msgs[0].Failed {
+		t.Fatalf("shown as %+v, want it pending", msgs)
+	}
+
+	// The server won't take it after all: it can be tried again.
+	failed, _, _ := next.handleEventMsg(MessageSendResolvedMsg{To: bob, LocalID: queued.QueuedLocalID, Err: "no"})
+	msgs = failed.currentMessages()
+	if !msgs[0].Failed || msgs[0].Pending || !slices.Equal(msgs[0].PendingAttachmentPaths, []string{path}) {
+		t.Errorf("failed, it's %+v, want the file kept to retry", msgs[0])
+	}
+	failed.selectedMsg = 0
+	retried := collectComposedSendResult(t, failed.actionRetryMessage())
+	again, _, _ := failed.handleEventMsg(retried)
+	if msgs = again.currentMessages(); len(msgs) != 1 || !msgs[0].Pending {
+		t.Errorf("queued again: %+v, want the one, pending", msgs)
+	}
+
+	m = modelWithChat(queuingSender{&fakeFileSender{}})
+	m.setCurrentMessages([]Message{{IsMe: true, LocalID: queued.QueuedLocalID, ID: "sent-id"}})
+	next, _, _ = m.handleEventMsg(queued)
+	if msgs = next.currentMessages(); len(msgs) != 1 || msgs[0].Pending {
+		t.Errorf("sent already: %+v, want it left as sent", msgs)
 	}
 }
 

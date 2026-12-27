@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log"
 	"log/slog"
-	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -58,15 +57,21 @@ func openOutboxText(row storage.Outbox, k *storeKeys) storedText {
 // TUI shows. An attachment's URL isn't known yet, so its file name shows.
 func outboxRowToMessage(row storage.Outbox, k *storeKeys) ui.Message {
 	content := openOutboxText(row, k).body.String
-	if row.Filepath.Valid && row.Filepath.String != "" {
-		name := filepath.Base(row.Filepath.String)
-		if content != "" {
-			content += "\n[queued: " + name + "]"
-		} else {
-			content = "[queued: " + name + "]"
+	var paths []string
+	if path := row.Filepath.String; path != "" {
+		paths = []string{path}
+		file := ui.QueuedFileContent(path)
+		if row.Failed {
+			file = ui.FailedFileContent(paths)
 		}
+		if content != "" {
+			content += "\n"
+		}
+		content += file
 	}
 	return ui.Message{
+		PendingAttachmentPaths: paths,
+
 		LocalID: row.Localid,
 		Author:  "me",
 		Content: content,

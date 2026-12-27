@@ -67,6 +67,10 @@ type accountSession struct {
 	// flushing keeps to one flush of a chat's queue at a time: two would
 	// send a row twice. Per chat: one may be uploading a file for long.
 	flushing chatLocks
+	// goingOut are the queued sends too far gone to take back, by LocalID
+	// (see claimQueued).
+	goingOutMu sync.Mutex
+	goingOut   map[string]bool
 
 	// omemoReady is closed once setupOmemo first finishes, so an OMEMO message
 	// arriving before that can wait instead of being undecryptable (see
@@ -311,7 +315,7 @@ func (s *accountSession) settle(srv *ipc.Server) {
 	persistCtx, persistCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer persistCancel()
 	var failed []string
-	for _, m := range left {
+	for _, m := range s.withoutMoot(left) {
 		if c, ok := s.sentChange(m.ID); ok {
 			s.requeueChange(persistCtx, m.ID, c, failed)
 			continue
@@ -385,7 +389,7 @@ type unackedResender interface {
 // changes to a room's messages queued until it is.
 func (s *accountSession) resendUnacked(ctx context.Context, a *adapter, client unackedResender) {
 	var failed []string
-	for _, m := range client.Unacked() {
+	for _, m := range s.withoutMoot(client.Unacked()) {
 		inRoom := m.Type == "groupchat" || s.isRoomPrivate(m.To)
 		if c, ok := s.sentChange(m.ID); ok {
 			if inRoom {
@@ -443,10 +447,26 @@ func (s *accountSession) enqueueOutbox(ctx context.Context, to, body string, opt
 // ui.ErrQueued, or why it isn't queued either.
 func (s *accountSession) queueSend(ctx context.Context, to, body string, opts ui.SendOptions) error {
 	if err := s.enqueueOutbox(ctx, to, body, opts); err != nil {
-		return fmt.Errorf("not online, and queuing failed: %w", err)
+		return fmt.Errorf("can't be sent yet, and queuing failed: %w", err)
 	}
+	s.dropSuperseded(ctx, to, opts)
 	slog.Debug("message queued", "jid", s.account.JID, "to", to)
 	return ui.ErrQueued
+}
+
+// dropSuperseded deletes the failed message a retry sent with opts replaces
+// (see ui.SendOptions.SupersedesID), now that the retry is stored.
+func (s *accountSession) dropSuperseded(ctx context.Context, to string, opts ui.SendOptions) {
+	if opts.SupersedesID == "" {
+		return
+	}
+	if _, err := s.db.DeleteMessageByID(ctx, storage.DeleteMessageByIDParams{
+		AccountJid: s.account.JID,
+		IDAttr:     nullString(opts.SupersedesID),
+		RosterJid:  nullString(to),
+	}); err != nil {
+		slog.Warn("clearing the failed message a retry replaces", "jid", s.account.JID, "to", to, "err", err)
+	}
 }
 
 // enqueueOutboxFile is enqueueOutbox's counterpart for a staged attachment's
@@ -461,14 +481,19 @@ func (s *accountSession) enqueueOutboxRow(ctx context.Context, to, body string, 
 }
 
 // markOutboxFailed stores a real send failure as a failed outbox row, so a
-// restarted TUI still shows the message as failed. Always a new row: a
-// replayed one was already deleted before its attempt (see flushOutbox).
+// restarted TUI still shows the message as failed. A queued one's row is
+// marked instead (see queuedSendFailed).
 func (s *accountSession) markOutboxFailed(ctx context.Context, to, body string, opts ui.SendOptions, errText string) error {
 	_, err := s.insertOutboxEntry(ctx, to, body, opts, "", true, errText)
 	return err
 }
 
 func (s *accountSession) insertOutboxEntry(ctx context.Context, to, body string, opts ui.SendOptions, filePath string, failed bool, errText string) (storage.Outbox, error) {
+	if opts.LocalID != "" {
+		if err := s.db.DeleteFailedOutboxEntry(ctx, storage.DeleteFailedOutboxEntryParams{AccountJid: s.account.JID, LocalID: opts.LocalID}); err != nil {
+			return storage.Outbox{}, err
+		}
+	}
 	text, stored := sealTextForStore(s.keys, body, opts.OOBURLs, opts.QuotedBody)
 	defer stored()
 	return s.db.InsertOutboxEntry(ctx, storage.InsertOutboxEntryParams{
@@ -519,26 +544,74 @@ func (s *accountSession) loadOutbox(ctx context.Context) ([]queuedSend, error) {
 	}
 	queued := make([]queuedSend, len(rows))
 	for i, r := range rows {
-		text := openOutboxText(r, s.keys)
-		queued[i] = queuedSend{
-			dbID:     r.ID,
-			to:       r.Toattr,
-			body:     text.body.String,
-			filePath: r.Filepath.String,
-			opts: ui.SendOptions{
-				LocalID:          r.Localid,
-				ReplaceID:        r.Replaceid.String,
-				ReplyToID:        r.Replytoid.String,
-				QuotedAuthor:     r.Quotedauthor.String,
-				QuotedBody:       text.quote.String,
-				RetractID:        r.Retractid.String,
-				ReactionTargetID: r.Reactiontargetid.String,
-				Reactions:        splitOOBURLs(r.Reactions),
-				OOBURLs:          splitOOBURLs(text.attachments),
-			},
-		}
+		queued[i] = s.openQueued(r)
 	}
 	return queued, nil
+}
+
+func (s *accountSession) openQueued(r storage.Outbox) queuedSend {
+	text := openOutboxText(r, s.keys)
+	return queuedSend{
+		dbID:     r.ID,
+		to:       r.Toattr,
+		body:     text.body.String,
+		filePath: r.Filepath.String,
+		opts: ui.SendOptions{
+			LocalID:          r.Localid,
+			ReplaceID:        r.Replaceid.String,
+			ReplyToID:        r.Replytoid.String,
+			QuotedAuthor:     r.Quotedauthor.String,
+			QuotedBody:       text.quote.String,
+			RetractID:        r.Retractid.String,
+			ReactionTargetID: r.Reactiontargetid.String,
+			Reactions:        splitOOBURLs(r.Reactions),
+			OOBURLs:          splitOOBURLs(text.attachments),
+		},
+	}
+}
+
+// nextQueued is the row of to's queue after the one with id after, 0 for
+// the first; false when there's none.
+func (s *accountSession) nextQueued(ctx context.Context, to string, after int64) (storage.Outbox, bool) {
+	row, err := s.db.NextPendingOutboxEntry(ctx, storage.NextPendingOutboxEntryParams{
+		AccountJid: s.account.JID, ToAttr: to, AfterID: after,
+	})
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		slog.Warn("reading a chat's queue", "jid", s.account.JID, "to", to, "err", err)
+	}
+	return row, err == nil
+}
+
+var errGoingOut = errors.New("it's being sent already")
+
+// claimQueued takes q to send it, false if the user has deleted it: from
+// then on, until release, they can't.
+func (s *accountSession) claimQueued(ctx context.Context, q queuedSend) (release func(), ok bool) {
+	s.goingOutMu.Lock()
+	defer s.goingOutMu.Unlock()
+	if row, ok := s.nextQueued(ctx, q.to, q.dbID-1); !ok || row.ID != q.dbID {
+		return nil, false
+	}
+	if s.goingOut == nil {
+		s.goingOut = map[string]bool{}
+	}
+	s.goingOut[q.opts.LocalID] = true
+	return func() {
+		s.goingOutMu.Lock()
+		defer s.goingOutMu.Unlock()
+		delete(s.goingOut, q.opts.LocalID)
+	}, true
+}
+
+// discardQueued is deleteOutboxByLocalID for the user, errGoingOut if it's
+// too late for that.
+func (s *accountSession) discardQueued(ctx context.Context, localID string) (to string, found bool, err error) {
+	s.goingOutMu.Lock()
+	defer s.goingOutMu.Unlock()
+	if s.goingOut[localID] {
+		return "", false, errGoingOut
+	}
+	return s.deleteOutboxByLocalID(ctx, localID)
 }
 
 func (s *accountSession) deleteOutboxRow(ctx context.Context, dbID int64) error {
@@ -1451,6 +1524,10 @@ func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSessi
 			if err == nil {
 				client.SetReceiptPolicy(s.seesPresence)
 				client.SetJingleCheck(s.jingleVerdict)
+				if !client.Resumed() {
+					// Before anything newer can be sent on it.
+					s.resendUnacked(ctx, a, client)
+				}
 				// The OMEMO managers' Transport is bound to the dead client.
 				setupOmemo(ctx, s)
 				if client.Resumed() {
@@ -1467,7 +1544,6 @@ func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSessi
 				go s.refreshBlocklist(ctx, a.srv, client)
 				resyncPeerDeviceLists(ctx, s, derefRoster(s.roster.Load()))
 				slog.Debug("account reconnected", "jid", s.account.JID)
-				s.resendUnacked(ctx, a, client)
 				go a.flushOutbox(ctx, s)
 				return false
 			}

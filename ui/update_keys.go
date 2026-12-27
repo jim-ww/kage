@@ -453,7 +453,9 @@ func (m *Model) deleteSelectedMessage() Cmd {
 		case target.Pending, target.Failed:
 			if target.LocalID != "" {
 				if err := m.daemon.DeleteQueued(m.currentAccount, target.LocalID); err != nil {
-					cmds = append(cmds, m.showNotification("delete not saved: "+err.Error()))
+					// Still there, or on its way out.
+					cmds = append(cmds, m.showNotification("not deleted: "+err.Error()))
+					break
 				}
 			}
 			var newMsgs []Message

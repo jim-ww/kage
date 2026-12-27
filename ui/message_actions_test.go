@@ -150,6 +150,53 @@ func TestSendCurrentInputMarksQueuedPending(t *testing.T) {
 	}
 }
 
+// TestQueuedAnswerAfterOutcome: a queued message's outcome can get here
+// before the answer that it was queued, which then changes nothing.
+func TestQueuedAnswerAfterOutcome(t *testing.T) {
+	const bob = "bob@example.test"
+	for name, outcome := range map[string]MessageSendResolvedMsg{
+		"sent":   {To: bob, LocalID: "l1", ID: "id1"},
+		"failed": {To: bob, LocalID: "l1", Err: "no"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := modelWithChat(&fakeErrSender{})
+			m.setCurrentMessages([]Message{{IsMe: true, LocalID: "l1", Content: "hi"}})
+			m, _, _ = m.handleEventMsg(outcome)
+			m, _, _ = m.handleEventMsg(textSentMsg{to: bob, localID: "l1", err: ErrQueued})
+			got := m.currentMessages()[0]
+			if got.Pending || got.ID != outcome.ID || got.Failed != (outcome.Err != "") {
+				t.Errorf("message = %+v, want it as it turned out", got)
+			}
+		})
+	}
+}
+
+// TestDeleteRefusedKeepsMessage: a queued message that can't be deleted any
+// more stays on the screen.
+func TestDeleteRefusedKeepsMessage(t *testing.T) {
+	m := modelWithChat(&fakeDeleteQueuedSender{err: errors.New("it's being sent already")})
+	m.setCurrentMessages([]Message{{IsMe: true, LocalID: "l1", Content: "hi", Pending: true}})
+	m.selectedMsg = 0
+	m.deleteSelectedMessage()
+	if got := m.currentMessages(); len(got) != 1 {
+		t.Errorf("%d messages, want it kept", len(got))
+	}
+}
+
+// TestQueuedChangeNotice: an edit, reaction or deletion that was queued
+// isn't said to have failed, and one that fails later is.
+func TestQueuedChangeNotice(t *testing.T) {
+	m := modelWithChat(&fakeErrSender{})
+	m, _, _ = m.handleEventMsg(changeSentMsg{what: "edit", err: ErrQueued})
+	if m.noticeText != "edit queued" {
+		t.Errorf("queued: %q", m.noticeText)
+	}
+	m, _, _ = m.handleEventMsg(MessageSendResolvedMsg{To: "bob@example.test", Err: "no device is trusted"})
+	if !strings.Contains(m.noticeText, "no device is trusted") {
+		t.Errorf("failed: %q", m.noticeText)
+	}
+}
+
 // TestMessageSendResolvedReconcilesPendingMessage checks that a
 // MessageSendResolvedMsg (adapter.flushOutbox actually attempting a queued
 // send) finds the right placeholder by LocalID and clears Pending, filling

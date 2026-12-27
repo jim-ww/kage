@@ -41,8 +41,8 @@ type Message struct {
 	// Never with Pending.
 	Failed bool
 
-	// PendingAttachmentPaths are a Failed attachment send's files, for
-	// actionRetryMessage.
+	// PendingAttachmentPaths are the files of a queued or failed attachment
+	// send, for actionRetryMessage.
 	PendingAttachmentPaths []string
 
 	// Encrypted is set when the message was end-to-end encrypted (OMEMO or

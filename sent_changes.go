@@ -66,6 +66,24 @@ func (s *accountSession) sentChange(id string) (sentChange, bool) {
 	return c, ok
 }
 
+// withoutMoot is unacked, oldest first, less the changes a later one there
+// makes moot: sent again after it, an old edit would win.
+func (s *accountSession) withoutMoot(unacked []xmpp.SentMessage) []xmpp.SentMessage {
+	var out []xmpp.SentMessage
+	for i, m := range unacked {
+		c, ok := s.sentChange(m.ID)
+		if ok && slices.ContainsFunc(unacked[i+1:], func(later xmpp.SentMessage) bool {
+			l, ok := s.sentChange(later.ID)
+			return ok && l.to == c.to && sameChange(l.opts, c.opts)
+		}) {
+			s.dropSentChange(m.ID)
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
 // requeueChange queues the change sent as stanza id, which may never have
 // reached the server, to be sent anew: making one twice does no harm. Not
 // if a later one is queued already, or what it changes is among failed,

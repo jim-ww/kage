@@ -349,6 +349,22 @@ func (q *Queries) DeleteChatUnread(ctx context.Context, arg DeleteChatUnreadPara
 	return err
 }
 
+const deleteFailedOutboxEntry = `-- name: DeleteFailedOutboxEntry :exec
+DELETE FROM outbox
+WHERE accountJID = ?1 AND localID = ?2 AND failed = TRUE
+`
+
+type DeleteFailedOutboxEntryParams struct {
+	AccountJid string `db:"account_jid"`
+	LocalID    string `db:"local_id"`
+}
+
+// The failed record of a send now tried again under the same local_id.
+func (q *Queries) DeleteFailedOutboxEntry(ctx context.Context, arg DeleteFailedOutboxEntryParams) error {
+	_, err := q.db.ExecContext(ctx, deleteFailedOutboxEntry, arg.AccountJid, arg.LocalID)
+	return err
+}
+
 const deleteLocalKeySalt = `-- name: DeleteLocalKeySalt :exec
 DELETE FROM localKeySalt
 `
@@ -3533,6 +3549,20 @@ func (q *Queries) MarkOmemoSignedPreKeyStale(ctx context.Context, arg MarkOmemoS
 	return err
 }
 
+const markOutboxEntryFailed = `-- name: MarkOutboxEntryFailed :exec
+UPDATE outbox SET failed = TRUE, errorText = ?1 WHERE id = ?2
+`
+
+type MarkOutboxEntryFailedParams struct {
+	ErrorText sql.NullString `db:"error_text"`
+	ID        int64          `db:"id"`
+}
+
+func (q *Queries) MarkOutboxEntryFailed(ctx context.Context, arg MarkOutboxEntryFailedParams) error {
+	_, err := q.db.ExecContext(ctx, markOutboxEntryFailed, arg.ErrorText, arg.ID)
+	return err
+}
+
 const markRoomMessageModerated = `-- name: MarkRoomMessageModerated :execrows
 UPDATE messages
 SET retracted = TRUE
@@ -3722,6 +3752,48 @@ func (q *Queries) NewestEncryptedMessageBodies(ctx context.Context, n int64) ([]
 		return nil, err
 	}
 	return items, nil
+}
+
+const nextPendingOutboxEntry = `-- name: NextPendingOutboxEntry :one
+SELECT id, accountjid, localid, toattr, body, keygen, filepath, replaceid, replytoid, quotedauthor, quotedbody, retractid, reactiontargetid, reactions, ooburls, createdat, failed, errortext
+FROM outbox
+WHERE accountJID = ?1 AND toAttr = ?2
+	AND id > ?3 AND failed = FALSE
+ORDER BY id ASC
+LIMIT 1
+`
+
+type NextPendingOutboxEntryParams struct {
+	AccountJid string `db:"account_jid"`
+	ToAttr     string `db:"to_attr"`
+	AfterID    int64  `db:"after_id"`
+}
+
+// What a chat's queue holds next after the row after_id, 0 for its first.
+func (q *Queries) NextPendingOutboxEntry(ctx context.Context, arg NextPendingOutboxEntryParams) (Outbox, error) {
+	row := q.db.QueryRowContext(ctx, nextPendingOutboxEntry, arg.AccountJid, arg.ToAttr, arg.AfterID)
+	var i Outbox
+	err := row.Scan(
+		&i.ID,
+		&i.Accountjid,
+		&i.Localid,
+		&i.Toattr,
+		&i.Body,
+		&i.Keygen,
+		&i.Filepath,
+		&i.Replaceid,
+		&i.Replytoid,
+		&i.Quotedauthor,
+		&i.Quotedbody,
+		&i.Retractid,
+		&i.Reactiontargetid,
+		&i.Reactions,
+		&i.Ooburls,
+		&i.Createdat,
+		&i.Failed,
+		&i.Errortext,
+	)
+	return i, err
 }
 
 const noteOmemoVerifiedReplaced = `-- name: NoteOmemoVerifiedReplaced :exec
@@ -4373,6 +4445,33 @@ func (q *Queries) SetOpenPGPKeyTrust(ctx context.Context, arg SetOpenPGPKeyTrust
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setOutboxEntryUploaded = `-- name: SetOutboxEntryUploaded :exec
+UPDATE outbox
+SET filePath = NULL, body = ?1, oobURLs = ?2,
+	quotedBody = ?3, keyGen = ?4
+WHERE id = ?5
+`
+
+type SetOutboxEntryUploadedParams struct {
+	Body       string         `db:"body"`
+	OobUrls    sql.NullString `db:"oob_urls"`
+	QuotedBody sql.NullString `db:"quoted_body"`
+	KeyGen     int64          `db:"key_gen"`
+	ID         int64          `db:"id"`
+}
+
+// The file of a queued send is uploaded: what's left is to send its URL.
+func (q *Queries) SetOutboxEntryUploaded(ctx context.Context, arg SetOutboxEntryUploadedParams) error {
+	_, err := q.db.ExecContext(ctx, setOutboxEntryUploaded,
+		arg.Body,
+		arg.OobUrls,
+		arg.QuotedBody,
+		arg.KeyGen,
+		arg.ID,
+	)
+	return err
 }
 
 const setOutboxExtrasIfUnchanged = `-- name: SetOutboxExtrasIfUnchanged :execrows

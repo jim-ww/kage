@@ -748,6 +748,30 @@ FROM outbox
 WHERE accountJID = sqlc.arg(account_jid) AND failed = FALSE
 ORDER BY id ASC;
 
+-- name: NextPendingOutboxEntry :one
+-- What a chat's queue holds next after the row after_id, 0 for its first.
+SELECT *
+FROM outbox
+WHERE accountJID = sqlc.arg(account_jid) AND toAttr = sqlc.arg(to_attr)
+	AND id > sqlc.arg(after_id) AND failed = FALSE
+ORDER BY id ASC
+LIMIT 1;
+
+-- name: MarkOutboxEntryFailed :exec
+UPDATE outbox SET failed = TRUE, errorText = sqlc.arg(error_text) WHERE id = sqlc.arg(id);
+
+-- name: SetOutboxEntryUploaded :exec
+-- The file of a queued send is uploaded: what's left is to send its URL.
+UPDATE outbox
+SET filePath = NULL, body = sqlc.arg(body), oobURLs = sqlc.arg(oob_urls),
+	quotedBody = sqlc.arg(quoted_body), keyGen = sqlc.arg(key_gen)
+WHERE id = sqlc.arg(id);
+
+-- name: DeleteFailedOutboxEntry :exec
+-- The failed record of a send now tried again under the same local_id.
+DELETE FROM outbox
+WHERE accountJID = sqlc.arg(account_jid) AND localID = sqlc.arg(local_id) AND failed = TRUE;
+
 -- name: DeleteOutboxEntry :exec
 DELETE FROM outbox WHERE id = sqlc.arg(id);
 

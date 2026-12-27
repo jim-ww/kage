@@ -320,7 +320,7 @@ func (m *Model) applyTextSent(msg textSentMsg) Cmd {
 		// Queued for replay once the account reconnects (see the daemon's
 		// flushOutbox), shown as Pending until MessageSendResolvedMsg
 		// reconciles it by LocalID.
-		cmd = m.showNotification("offline; message queued")
+		cmd = m.showNotification("message queued")
 	case msg.err != nil:
 		cmd = m.showNotification("send failed: " + msg.err.Error())
 	}
@@ -348,6 +348,9 @@ func (m *Model) applyTextSent(msg textSentMsg) Cmd {
 		}
 		msgs[idx].ID = msg.id
 	case errors.Is(msg.err, ErrQueued):
+		if msgs[idx].ID != "" || msgs[idx].Failed {
+			return nil // its MessageSendResolvedMsg got here first
+		}
 		msgs[idx].Pending = true
 		msgs[idx].Encrypted, msgs[idx].EncMethod = false, ""
 		msgs[idx].ID = cmp.Or(msgs[idx].ID, msg.supersedes)

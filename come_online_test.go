@@ -268,6 +268,9 @@ func TestQueuedToSilentContactFails(t *testing.T) {
 	o.srv.answer = func(iq fakeStanza) (string, bool) { return "", iq.To == silent }
 	o.encrypt(t, silent, "omemo-v2")
 	o.queue(t, silent, "anyone there", "")
+	if err := o.enqueueOutbox(context.Background(), silent, "an edit, shown nowhere", ui.SendOptions{ReplaceID: "m1"}); err != nil {
+		t.Fatal(err)
+	}
 	o.start(t)
 	o.awaitOnline(t)
 

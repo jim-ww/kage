@@ -288,7 +288,7 @@ CREATE TABLE IF NOT EXISTS mamSyncCursor (
 -- Sends attempted while offline (a plain message, reaction, retraction,
 -- correction, or staged-attachment upload+send), held here until the
 -- account reconnects and adapter.flushOutbox replays them in insertion
--- order, deleting each row only once it's actually been attempted. A
+-- order, deleting each row only once it's been sent. A
 -- crash/restart while offline must not silently lose these - that's the
 -- whole point of this table over the in-memory slice it replaced; a queued
 -- send now survives exactly as durably as a message that already went out.

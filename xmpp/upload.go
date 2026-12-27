@@ -78,7 +78,9 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 	// Service discovery and slot negotiation are tiny XMPP round trips. Keep
 	// them tightly bounded so a server that does not implement XEP-0363 cannot
 	// leave the UI waiting forever before the HTTP transfer even begins.
-	discoveryCtx, cancelDiscovery := context.WithTimeout(ctx, uploadWalkTimeout)
+	streamCtx, unbind := c.bound(ctx)
+	defer unbind()
+	discoveryCtx, cancelDiscovery := context.WithTimeout(streamCtx, uploadWalkTimeout)
 	defer cancelDiscovery()
 	service, maxSize, err := c.uploadService(discoveryCtx)
 	if err != nil {

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -474,6 +475,9 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, cmd, true
 
 	case changeSentMsg:
+		if errors.Is(msg.err, ErrQueued) {
+			return m, m.showNotification(msg.what + " queued"), true
+		}
 		if msg.err != nil {
 			return m, m.showNotification(msg.what + " not delivered: " + msg.err.Error()), true
 		}
@@ -898,29 +902,7 @@ func (m Model) onComposedSendResult(msg ComposedSendResultMsg) (Model, Cmd) {
 			return m, Batch(m.showNotification(notification), cmd, m.offerDirectSend(msg))
 		}
 		if msg.Queued {
-			// A pending placeholder, as a queued text gets.
-			chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-			cmd := m.showNotification("offline — attachment(s) queued, will send on reconnect")
-			if chatIdx < 0 || msg.QueuedLocalID == "" {
-				return m, cmd
-			}
-			placeholder := Message{
-				LocalID: msg.QueuedLocalID,
-				Author:  "me",
-				Content: "[queued: " + filepath.Base(msg.QueuedPath) + "]",
-				SentAt:  now(),
-				IsMe:    true,
-				Pending: true,
-			}
-			m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
-			// Asked before setChatLastMessage: the activity bump it
-			// applies re-sorts the list, after which chatIdx names a
-			// different chat (see IncomingMessageMsg).
-			isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-			cmd = Batch(cmd, m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(placeholder)))
-			if isOpenChat {
-				m.followNew(true)
-			}
+			cmd := m.attachmentQueued(msg)
 			return m, cmd
 		}
 		return m, nil
@@ -990,6 +972,9 @@ func (m Model) onComposedSendResult(msg ComposedSendResultMsg) (Model, Cmd) {
 	}
 	if chatIdx >= 0 && msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
 		m.followNew(true)
+	}
+	if msg.Queued {
+		cmds = append(cmds, m.attachmentQueued(msg))
 	}
 	return m, Batch(cmds...)
 }
@@ -1333,6 +1318,9 @@ func (m Model) onMessageSendFailed(msg MessageSendFailedMsg) (Model, Cmd) {
 
 // onMessageSendResolved applies a MessageSendResolvedMsg.
 func (m Model) onMessageSendResolved(msg MessageSendResolvedMsg) (Model, Cmd) {
+	if msg.LocalID == "" && msg.Err != "" {
+		return m, m.showNotification("a queued change not delivered: " + msg.Err)
+	}
 	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
 	if chatIdx < 0 {
 		return m, nil
@@ -1346,6 +1334,9 @@ func (m Model) onMessageSendResolved(msg MessageSendResolvedMsg) (Model, Cmd) {
 	var cmd Cmd
 	if msg.Err != "" {
 		msgs[idx].Failed = true
+		if paths := msgs[idx].PendingAttachmentPaths; len(paths) > 0 {
+			msgs[idx].Content = FailedFileContent(paths)
+		}
 		cmd = m.showNotification("send failed: " + msg.Err)
 	} else {
 		msgs[idx].ID = msg.ID
@@ -1354,6 +1345,7 @@ func (m Model) onMessageSendResolved(msg MessageSendResolvedMsg) (Model, Cmd) {
 		if msg.Attachments != nil {
 			msgs[idx].Content = msg.Content
 			msgs[idx].Attachments = msg.Attachments
+			msgs[idx].PendingAttachmentPaths = nil
 		}
 	}
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()

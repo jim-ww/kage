@@ -5,10 +5,10 @@ import (
 	"time"
 )
 
-// ErrQueued is Send's error when the account is offline and the message was
-// queued: not sent, not failed (see Message.Pending and
-// MessageSendResolvedMsg).
-var ErrQueued = errors.New("account offline; message queued for delivery")
+// ErrQueued is Send's error when the message was queued, the account being
+// offline or others of the chat still waiting to go: not sent, not failed
+// (see Message.Pending and MessageSendResolvedMsg).
+var ErrQueued = errors.New("message queued for delivery")
 
 // uploadCanceledMsg is the daemon's errUploadCanceled text: errors cross the
 // socket as strings, so a canceled upload is recognised by it.
@@ -420,12 +420,14 @@ type ComposedSendResultMsg struct {
 	ReplyToID  string   // non-empty if this was sent in reply to a message
 	Paths      []string // every staged local path this batch attempted, for clearing their transfer-progress entries regardless of how far the batch got
 	Messages   []SentMessage
-	Queued     bool // true: account was offline, every not-yet-sent file in this batch was queued rather than attempted
+	Queued     bool // the file after Messages was queued; the batch stopped there
 
 	// QueuedLocalID/QueuedPath are the queued file, shown as a pending
-	// placeholder that the outbox replay resolves by LocalID.
+	// placeholder that the outbox replay resolves by LocalID. Rest are the
+	// files after it, still to be sent.
 	QueuedLocalID string
 	QueuedPath    string
+	Rest          []string
 
 	// RetryOfLocalID is the failed placeholder a retry updates in place.
 	RetryOfLocalID string
@@ -500,7 +502,8 @@ type MessageRetractedMsg struct {
 }
 
 // MessageSendResolvedMsg reports a queued send's outcome, for its
-// placeholder, found by LocalID: ID and encryption once sent, or Err.
+// placeholder, found by LocalID: ID and encryption once sent, or Err. No
+// LocalID is a change to a message that failed: an edit, reaction or deletion.
 type MessageSendResolvedMsg struct {
 	AccountIdx int
 	To         string // bare/full JID this was addressed to (chat key)

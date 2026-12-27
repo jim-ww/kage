@@ -803,7 +803,7 @@ func (a *adapter) DeleteQueued(accountIdx int, localID string) error {
 	if err != nil {
 		return err
 	}
-	to, found, err := s.deleteOutboxByLocalID(context.Background(), localID)
+	to, found, err := s.discardQueued(context.Background(), localID)
 	if err != nil {
 		return err
 	}
@@ -1042,16 +1042,8 @@ func requestContext() (context.Context, context.CancelFunc) {
 const flushWorkers = 4
 
 // queuedSendTimeout bounds one queued send: its recipient's server may never
-// answer what encrypting to them asks. No one waits on it, so it's longer
-// than requestTimeout.
-var queuedSendTimeout = 2 * time.Minute
-
-// sendQueued is send for a queued one, given up after queuedSendTimeout.
-func (a *adapter) sendQueued(ctx context.Context, s *accountSession, to, body string, opts ui.SendOptions) (id string, err error) {
-	ctx, cancel := context.WithTimeout(ctx, queuedSendTimeout)
-	defer cancel()
-	return a.send(ctx, s.accountIdx, to, body, opts)
-}
+// answer what encrypting to them asks, and the chat's others wait behind it.
+var queuedSendTimeout = time.Minute
 
 // flushOutbox replays the sends queued while s was offline, each chat's
 // oldest first (see flushChat), and returns once they've all been tried.
@@ -1076,124 +1068,103 @@ func (a *adapter) flushOutbox(ctx context.Context, s *accountSession) {
 	})
 }
 
-// flushChat sends what's queued for to, oldest first, through a.send
-// (attachments uploaded first), broadcasting the results.
-//
-// Each row is deleted right before its attempt, not after: going offline
-// again mid-attempt re-queues it as a new row, while deleting after could
-// let two flushes send it twice.
-//
-// What's for a room that hasn't let us in yet, nor refused, stays.
+// flushChat sends what's queued for to, oldest first, until something has to
+// wait: that and what's after it stay queued, in their order. A row is there
+// until it's sent, so anything newer queues behind it (see send).
 func (a *adapter) flushChat(ctx context.Context, s *accountSession, to string) {
 	defer s.flushing.lock(to)()
-	if _, err := s.liveClient(); err != nil {
-		return
-	}
-	if st, ok := s.room(bareJID(to)); ok && !st.joined && st.joinErr == "" {
-		return
-	}
-	// Only now, with the lock: another flush may have sent some meanwhile.
-	queued, err := s.loadOutbox(ctx)
-	if err != nil {
-		slog.Warn("loading outbox for flush", "jid", s.account.JID, "err", err)
-		return
-	}
-
-	for _, q := range queued {
-		if q.to != to {
-			continue
-		}
-		if q.filePath == "" {
-			if err := s.deleteOutboxRow(ctx, q.dbID); err != nil {
-				slog.Warn("deleting flushed outbox entry", "jid", s.account.JID, "to", q.to, "err", err)
-			}
-			id, err := a.sendQueued(ctx, s, q.to, q.body, q.opts)
-			switch {
-			case errors.Is(err, ui.ErrQueued):
-				// Offline again: a.send re-queued it.
-			case err != nil:
-				slog.Warn("sending queued message failed", "jid", s.account.JID, "to", q.to, "err", err)
-				if q.opts.LocalID != "" {
-					broadcast(a.srv, ui.MessageSendResolvedMsg{
-						AccountIdx: s.accountIdx,
-						To:         q.to,
-						LocalID:    q.opts.LocalID,
-						Err:        err.Error(),
-					})
-				}
-			default:
-				encrypted, method := modeEncryption(resolveEncryptionMode(ctx, s, q.to))
-				if q.opts.LocalID != "" {
-					broadcast(a.srv, ui.MessageSendResolvedMsg{
-						AccountIdx: s.accountIdx,
-						To:         q.to,
-						LocalID:    q.opts.LocalID,
-						ID:         id,
-						Encrypted:  encrypted,
-						EncMethod:  method,
-					})
-				}
-			}
-			continue
-		}
-
-		client, err := s.liveClient()
-		if err != nil {
-			// Went offline again - leave this (and every remaining) row
-			// alone for the next flush attempt.
+	var done int64
+	for {
+		row, ok := s.nextQueued(ctx, to, done)
+		if !ok || !a.flushQueuedSend(ctx, s, s.openQueued(row)) {
 			return
 		}
-		url, err := a.uploadFile(ctx, s, client, q.to, q.filePath, nil)
-		if err != nil {
-			// Stored as failed (see markOutboxFailed), and the placeholder
-			// resolved by LocalID.
-			slog.Warn("uploading queued attachment failed", "jid", s.account.JID, "to", q.to, "path", q.filePath, "err", err)
-			if delErr := s.deleteOutboxRow(ctx, q.dbID); delErr != nil {
-				slog.Warn("deleting failed outbox attachment entry", "jid", s.account.JID, "to", q.to, "err", delErr)
+		done = row.ID
+	}
+}
+
+// flushQueuedSend sends q, its attachment uploaded first, and tells every
+// TUI how it went; false if it has to wait.
+func (a *adapter) flushQueuedSend(ctx context.Context, s *accountSession, q queuedSend) bool {
+	client, err := s.liveClient()
+	if err != nil || errors.Is(s.takesMessages(q.to), errSendWaits) {
+		return false
+	}
+	if q.filePath != "" {
+		if err := a.uploadQueued(ctx, s, client, &q); err != nil {
+			// A lost connection fails the upload well before it's noticed.
+			endDeadStream(s.account.JID, client, client.CheckAlive(ctx, keepAliveSilence))
+			if client.Ended() {
+				return false
 			}
-			if pErr := s.markOutboxFailed(ctx, q.to, q.body, q.opts, err.Error()); pErr != nil {
-				slog.Warn("persisting failed attachment send", "jid", s.account.JID, "to", q.to, "err", pErr)
-			}
-			if q.opts.LocalID != "" {
-				broadcast(a.srv, ui.MessageSendResolvedMsg{
-					AccountIdx: s.accountIdx, To: q.to, LocalID: q.opts.LocalID, Err: err.Error(),
-				})
-			}
-			continue
-		}
-		body := url
-		if q.body != "" {
-			body = q.body + "\n" + url
-		}
-		sendOpts := q.opts
-		sendOpts.OOBURLs = []string{url}
-		id, sendErr := a.sendQueued(ctx, s, q.to, body, sendOpts)
-		if delErr := s.deleteOutboxRow(ctx, q.dbID); delErr != nil {
-			slog.Warn("deleting flushed outbox attachment entry", "jid", s.account.JID, "to", q.to, "err", delErr)
-		}
-		switch {
-		case errors.Is(sendErr, ui.ErrQueued):
-			// Offline again: a.send re-queued it, now with the URL.
-		case sendErr != nil:
-			slog.Warn("sending queued attachment failed", "jid", s.account.JID, "to", q.to, "path", q.filePath, "err", sendErr)
-			if q.opts.LocalID != "" {
-				broadcast(a.srv, ui.MessageSendResolvedMsg{
-					AccountIdx: s.accountIdx, To: q.to, LocalID: q.opts.LocalID, Err: sendErr.Error(),
-				})
-			}
-		default:
-			// Resolves the placeholder shown when it was queued, rather than
-			// adding a message.
-			if q.opts.LocalID != "" {
-				encrypted, method := modeEncryption(resolveEncryptionMode(ctx, s, q.to))
-				broadcast(a.srv, ui.MessageSendResolvedMsg{
-					AccountIdx: s.accountIdx, To: q.to, LocalID: q.opts.LocalID,
-					ID: id, Encrypted: encrypted, EncMethod: method,
-					Content: body, Attachments: []string{url},
-				})
-			}
+			a.queuedSendFailed(ctx, s, q, err)
+			return true
 		}
 	}
+	release, ok := s.claimQueued(ctx, q)
+	if !ok {
+		return true
+	}
+	defer release()
+
+	sendCtx, cancel := context.WithTimeout(ctx, queuedSendTimeout)
+	defer cancel()
+	id, err := a.sendNow(sendCtx, s, q.to, q.body, q.opts)
+	if errors.Is(err, errSendWaits) {
+		return false
+	}
+	if err != nil {
+		a.queuedSendFailed(ctx, s, q, err)
+		return true
+	}
+	if err := s.deleteOutboxRow(ctx, q.dbID); err != nil {
+		slog.Warn("deleting a sent queued message", "jid", s.account.JID, "to", q.to, "err", err)
+	}
+	if q.opts.LocalID == "" {
+		return true
+	}
+	resolved := ui.MessageSendResolvedMsg{AccountIdx: s.accountIdx, To: q.to, LocalID: q.opts.LocalID, ID: id}
+	resolved.Encrypted, resolved.EncMethod = modeEncryption(resolveEncryptionMode(ctx, s, q.to))
+	if len(q.opts.OOBURLs) > 0 {
+		resolved.Content, resolved.Attachments = q.body, q.opts.OOBURLs
+	}
+	broadcast(a.srv, resolved)
+	return true
+}
+
+// uploadQueued uploads q's attachment and makes q, here and as stored, a
+// send of its URL: not uploaded again should that have to wait.
+func (a *adapter) uploadQueued(ctx context.Context, s *accountSession, client *xmpp.Client, q *queuedSend) error {
+	url, err := a.uploadFile(ctx, s, client, q.to, q.filePath, nil)
+	if err != nil {
+		return err
+	}
+	q.body = strings.TrimPrefix(q.body+"\n"+url, "\n")
+	q.filePath, q.opts.OOBURLs = "", []string{url}
+	text, stored := sealTextForStore(s.keys, q.body, q.opts.OOBURLs, q.opts.QuotedBody)
+	defer stored()
+	if err := s.db.SetOutboxEntryUploaded(ctx, storage.SetOutboxEntryUploadedParams{
+		ID: q.dbID, Body: text.body.String, OobUrls: text.attachments, QuotedBody: text.quote, KeyGen: text.gen,
+	}); err != nil {
+		slog.Warn("storing a queued attachment's URL", "jid", s.account.JID, "to", q.to, "err", err)
+	}
+	return nil
+}
+
+// queuedSendFailed gives q up: a message is kept as failed, to be retried by
+// the user; a change to one has nothing to show that on, and goes.
+func (a *adapter) queuedSendFailed(ctx context.Context, s *accountSession, q queuedSend, why error) {
+	slog.Warn("sending a queued message failed", "jid", s.account.JID, "to", q.to, "path", q.filePath, "err", why)
+	var err error
+	if changedID(q.opts) != "" {
+		err = s.deleteOutboxRow(ctx, q.dbID)
+	} else {
+		err = s.db.MarkOutboxEntryFailed(ctx, storage.MarkOutboxEntryFailedParams{ID: q.dbID, ErrorText: nullString(why.Error())})
+	}
+	if err != nil {
+		slog.Warn("storing that a queued message failed", "jid", s.account.JID, "to", q.to, "err", err)
+	}
+	broadcast(a.srv, ui.MessageSendResolvedMsg{AccountIdx: s.accountIdx, To: q.to, LocalID: q.opts.LocalID, Err: why.Error()})
 }
 
 // modeEncryption is whether a message sent under encryption mode is
@@ -1208,30 +1179,68 @@ func modeEncryption(mode string) (encrypted bool, method string) {
 	return true, "omemo"
 }
 
-// send is Send with a context. opts.OOBURLs are marked as XEP-0066
-// attachments only when sent unencrypted, or they'd leak beside an encrypted
-// body.
+// errSendWaits is a send that has to wait to be made: we're offline, or not
+// in the room yet.
+var errSendWaits = errors.New("can't be sent yet")
+
+// takesMessages is why to can't be sent to now, errSendWaits if it's only
+// not yet: a room takes messages only from its occupants, private ones too.
+func (s *accountSession) takesMessages(to string) error {
+	if !s.isRoom(to) && !s.isRoomPrivate(to) {
+		return nil
+	}
+	switch st, _ := s.room(bareJID(to)); {
+	case st.joined:
+		return nil
+	case st.joinErr != "":
+		return fmt.Errorf("not in the room: %s", st.joinErr)
+	}
+	return errSendWaits
+}
+
+// send is Send with a context. What can't go yet is queued, ui.ErrQueued,
+// and so is what follows it in the chat, to keep their order.
 func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opts ui.SendOptions) (id string, err error) {
 	s, err := a.session(accountIdx)
 	if err != nil {
 		return "", err
 	}
-
-	// A failed new message is stored as failed (see markOutboxFailed).
-	isPlainMessageSend := opts.ReplaceID == "" && opts.RetractID == "" && opts.ReactionTargetID == ""
-	defer func() {
-		if err != nil && !errors.Is(err, ui.ErrQueued) && isPlainMessageSend && opts.LocalID != "" {
-			if pErr := s.markOutboxFailed(ctx, to, body, opts, err.Error()); pErr != nil {
-				slog.Warn("persisting failed send", "jid", s.account.JID, "to", to, "err", pErr)
-			}
+	if _, offline := s.liveClient(); offline != nil {
+		err = errSendWaits
+	} else {
+		err = s.takesMessages(to)
+	}
+	if err == nil {
+		if _, behind := s.nextQueued(ctx, to, 0); behind {
+			err = errSendWaits
 		}
-	}()
+	}
+	if err == nil {
+		id, err = a.sendNow(ctx, s, to, body, opts)
+	}
+	if errors.Is(err, errSendWaits) {
+		err = s.queueSend(ctx, to, body, opts)
+		// The queue may have emptied, or the wait ended, just before.
+		go recoverAndLog(s.account.JID, "sending queued messages", func() { a.flushChat(context.Background(), s, to) })
+		return "", err
+	}
+	if err != nil && changedID(opts) == "" && opts.LocalID != "" {
+		if pErr := s.markOutboxFailed(ctx, to, body, opts, err.Error()); pErr != nil {
+			slog.Warn("persisting failed send", "jid", s.account.JID, "to", to, "err", pErr)
+		}
+	}
+	return id, err
+}
+
+// sendNow sends right away, or returns why not: errSendWaits if it may go
+// later. opts.OOBURLs are marked as XEP-0066 attachments only when sent
+// unencrypted, or they'd leak beside an encrypted body.
+func (a *adapter) sendNow(ctx context.Context, s *accountSession, to, body string, opts ui.SendOptions) (id string, err error) {
+	accountIdx := s.accountIdx
 
 	client, err := s.liveClient()
 	if err != nil {
-		// Queued for when we're back online; ui.ErrQueued tells the caller
-		// it isn't sent.
-		return "", s.queueSend(ctx, to, body, opts)
+		return "", errSendWaits
 	}
 	defer func() {
 		if errors.Is(err, xmpp.ErrNotSent) {
@@ -1241,23 +1250,15 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 			case <-time.After(time.Second):
 			}
 		}
-		if err != nil && !errors.Is(err, ui.ErrQueued) && client.Ended() {
-			err = s.queueSend(context.WithoutCancel(ctx), to, body, opts)
+		if err != nil && client.Ended() {
+			err = errSendWaits
 		}
 	}()
 
-	// A room takes messages only from its occupants, private ones too.
-	room, private := s.isRoom(to), s.isRoomPrivate(to)
-	if room || private {
-		switch st, _ := s.room(bareJID(to)); {
-		case st.joined:
-		case st.joinErr != "":
-			return "", fmt.Errorf("not in the room: %s", st.joinErr)
-		default:
-			// Sent once we're in (see handleRoomPresence).
-			return "", s.queueSend(ctx, to, body, opts)
-		}
+	if err := s.takesMessages(to); err != nil {
+		return "", err
 	}
+	room, private := s.isRoom(to), s.isRoomPrivate(to)
 
 	if opts.ReactionTargetID != "" {
 		target := opts.ReactionTargetID
@@ -1514,17 +1515,7 @@ func (a *adapter) send(ctx context.Context, accountIdx int, to, body string, opt
 			slog.Warn("clearing stale outbox entry after successful retry", "jid", s.account.JID, "to", to, "err", err)
 		}
 	}
-	if opts.SupersedesID != "" {
-		// A retry of a stored message an ack timeout failed (see
-		// SendOptions.SupersedesID): drop its row the same way.
-		if _, err := s.db.DeleteMessageByID(ctx, storage.DeleteMessageByIDParams{
-			AccountJid: s.account.JID,
-			IDAttr:     nullString(opts.SupersedesID),
-			RosterJid:  nullString(to),
-		}); err != nil {
-			slog.Warn("clearing superseded failed message after successful retry", "jid", s.account.JID, "to", to, "err", err)
-		}
-	}
+	s.dropSuperseded(ctx, to, opts)
 
 	// Stored with the reply, so it shows even once the replied-to message
 	// isn't loaded (see ui.Message.QuotedAuthor).
