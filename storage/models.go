@@ -240,13 +240,14 @@ type Purgedmessage struct {
 }
 
 type Room struct {
-	Accountjid string `db:"accountjid"`
-	Jid        string `db:"jid"`
-	Name       string `db:"name"`
-	Nick       string `db:"nick"`
-	Password   string `db:"password"`
-	Subject    string `db:"subject"`
-	Bookmarked bool   `db:"bookmarked"`
+	Accountjid  string         `db:"accountjid"`
+	Jid         string         `db:"jid"`
+	Name        string         `db:"name"`
+	Nick        string         `db:"nick"`
+	Password    string         `db:"password"`
+	Subject     string         `db:"subject"`
+	Bookmarked  bool           `db:"bookmarked"`
+	Archivefrom sql.NullString `db:"archivefrom"`
 }
 
 type Roomprivate struct {

@@ -473,6 +473,7 @@ CREATE TABLE IF NOT EXISTS rooms (
 	password   TEXT NOT NULL DEFAULT '',
 	subject    TEXT NOT NULL DEFAULT '',
 	bookmarked BOOLEAN NOT NULL DEFAULT FALSE, -- seen in the bookmarks: its bookmark gone, the room was left elsewhere
+	archiveFrom TEXT, -- the stanza-id to read its archive on from, '' for its latest page, NULL once read
 
 	PRIMARY KEY (accountJID, jid)
 ) WITHOUT ROWID;

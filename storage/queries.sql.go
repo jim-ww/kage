@@ -3291,18 +3291,19 @@ func (q *Queries) ListRoomPrivates(ctx context.Context, accountJid string) ([]Li
 }
 
 const listRooms = `-- name: ListRooms :many
-SELECT jid, name, nick, password, subject, bookmarked
+SELECT jid, name, nick, password, subject, bookmarked, archiveFrom
 FROM rooms
 WHERE accountJID = ?1
 `
 
 type ListRoomsRow struct {
-	Jid        string `db:"jid"`
-	Name       string `db:"name"`
-	Nick       string `db:"nick"`
-	Password   string `db:"password"`
-	Subject    string `db:"subject"`
-	Bookmarked bool   `db:"bookmarked"`
+	Jid         string         `db:"jid"`
+	Name        string         `db:"name"`
+	Nick        string         `db:"nick"`
+	Password    string         `db:"password"`
+	Subject     string         `db:"subject"`
+	Bookmarked  bool           `db:"bookmarked"`
+	Archivefrom sql.NullString `db:"archivefrom"`
 }
 
 func (q *Queries) ListRooms(ctx context.Context, accountJid string) ([]ListRoomsRow, error) {
@@ -3321,6 +3322,7 @@ func (q *Queries) ListRooms(ctx context.Context, accountJid string) ([]ListRooms
 			&i.Password,
 			&i.Subject,
 			&i.Bookmarked,
+			&i.Archivefrom,
 		); err != nil {
 			return nil, err
 		}
@@ -4614,6 +4616,24 @@ func (q *Queries) SetOutboxTextIfUnchanged(ctx context.Context, arg SetOutboxTex
 	return result.RowsAffected()
 }
 
+const setRoomArchiveFrom = `-- name: SetRoomArchiveFrom :exec
+UPDATE rooms
+SET archiveFrom = ?1
+WHERE accountJID = ?2
+	AND jid = ?3
+`
+
+type SetRoomArchiveFromParams struct {
+	ArchiveFrom sql.NullString `db:"archive_from"`
+	AccountJid  string         `db:"account_jid"`
+	Jid         string         `db:"jid"`
+}
+
+func (q *Queries) SetRoomArchiveFrom(ctx context.Context, arg SetRoomArchiveFromParams) error {
+	_, err := q.db.ExecContext(ctx, setRoomArchiveFrom, arg.ArchiveFrom, arg.AccountJid, arg.Jid)
+	return err
+}
+
 const setRoomStanzaID = `-- name: SetRoomStanzaID :exec
 UPDATE messages
 SET roomStanzaID = ?1
@@ -4852,23 +4872,25 @@ func (q *Queries) UpsertMamSyncCursor(ctx context.Context, arg UpsertMamSyncCurs
 }
 
 const upsertRoom = `-- name: UpsertRoom :exec
-INSERT INTO rooms (accountJID, jid, name, nick, password, bookmarked)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+INSERT INTO rooms (accountJID, jid, name, nick, password, bookmarked, archiveFrom)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
 ON CONFLICT(accountJID, jid) DO UPDATE
 SET
 	name = excluded.name,
 	nick = excluded.nick,
 	password = excluded.password,
-	bookmarked = excluded.bookmarked
+	bookmarked = excluded.bookmarked,
+	archiveFrom = excluded.archiveFrom
 `
 
 type UpsertRoomParams struct {
-	AccountJid string `db:"account_jid"`
-	Jid        string `db:"jid"`
-	Name       string `db:"name"`
-	Nick       string `db:"nick"`
-	Password   string `db:"password"`
-	Bookmarked bool   `db:"bookmarked"`
+	AccountJid  string         `db:"account_jid"`
+	Jid         string         `db:"jid"`
+	Name        string         `db:"name"`
+	Nick        string         `db:"nick"`
+	Password    string         `db:"password"`
+	Bookmarked  bool           `db:"bookmarked"`
+	ArchiveFrom sql.NullString `db:"archive_from"`
 }
 
 func (q *Queries) UpsertRoom(ctx context.Context, arg UpsertRoomParams) error {
@@ -4879,6 +4901,7 @@ func (q *Queries) UpsertRoom(ctx context.Context, arg UpsertRoomParams) error {
 		arg.Nick,
 		arg.Password,
 		arg.Bookmarked,
+		arg.ArchiveFrom,
 	)
 	return err
 }

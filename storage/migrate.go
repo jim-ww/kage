@@ -170,6 +170,7 @@ var addedColumns = []struct{ table, column, decl string }{
 	{"omemoPreKey", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
 	{"omemoSession", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
 	{"callPeerFingerprints", "calls", "INTEGER NOT NULL DEFAULT 1"},
+	{"rooms", "archiveFrom", "TEXT"},
 }
 
 // addedIndexes are indexes on addedColumns, which schema.sql can't make on a

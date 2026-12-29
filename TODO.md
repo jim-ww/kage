@@ -13,7 +13,8 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - the database and the socket rely on their parent directory's permissions
   - contacts' announced OpenPGP keys are imported into the user's own GnuPG keyring (syncOpenPGPKeys)
 - daemon:
-  - a room's history can keep a gap after its catch-up is interrupted (syncRoomArchive)
+  - a room's history keeps a gap when the room no longer knows the id it's read on from (syncRoomArchive): it takes the latest 50 instead, where a contact's archive is read on by time (recoverMAMCursor)
+  - more than 2000 messages missed in a room are read only in part until the next time it's joined (roomArchiveMaxPages)
   - both sides calling at once can end a call already going on (callsession.go)
   - with chats hidden, a new contact's history can go to another chat (ui/update_accounts.go)
   - invisibility the server refused stays saved in the config

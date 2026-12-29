@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -65,9 +66,8 @@ type roomState struct {
 
 	// archiveFrom is the stanza-id to read the room's archive on from, set
 	// before joining: what comes in once we're in is newer than what was
-	// missed. archiveOwed is set until it's been read.
-	archiveFrom string
-	archiveOwed bool
+	// missed. "" is its latest page, null nothing left to read.
+	archiveFrom sql.NullString
 
 	// pendingNick is the nick SetRoomNick asked the room for, nickWaiter
 	// waiting for its answer.
@@ -94,6 +94,13 @@ type roomState struct {
 // roomSet is an account's rooms by bare JID. Their chats sit beside the
 // roster's, keyed the same way.
 type roomSet struct {
+	// persisting is held from reading a room to having stored it, so an
+	// older state never overwrites a newer one.
+	persisting sync.Mutex
+	// archiveSyncs has each room's archive read by one syncRoomArchive at a
+	// time.
+	archiveSyncs chatLocks
+
 	mu     sync.Mutex
 	rooms  map[string]*roomState
 	timers map[string]*time.Timer
@@ -282,14 +289,27 @@ func (st *roomState) bookmark(addr string) xmpp.Bookmark {
 
 // persistRoom stores addr's room as it is in memory.
 func (s *accountSession) persistRoom(ctx context.Context, addr string) {
+	s.rooms.persisting.Lock()
+	defer s.rooms.persisting.Unlock()
 	st, ok := s.room(addr)
 	if !ok {
 		return
 	}
 	if err := s.db.UpsertRoom(ctx, storage.UpsertRoomParams{
-		AccountJid: s.account.JID, Jid: addr, Name: st.name, Nick: st.nick, Password: st.password, Bookmarked: st.bookmarked,
+		AccountJid: s.account.JID, Jid: addr, Name: st.name, Nick: st.nick, Password: st.password, Bookmarked: st.bookmarked, ArchiveFrom: st.archiveFrom,
 	}); err != nil {
 		slog.Warn("persisting room", "jid", s.account.JID, "room", addr, "err", err)
+	}
+}
+
+// setArchiveFrom notes where addr's archive is to be read on from, stored
+// with the room if it is: one being joined the first time isn't yet.
+func (s *accountSession) setArchiveFrom(ctx context.Context, addr string, from sql.NullString) {
+	s.rooms.persisting.Lock()
+	defer s.rooms.persisting.Unlock()
+	s.updateRoom(addr, func(st *roomState) { st.archiveFrom = from })
+	if err := s.db.SetRoomArchiveFrom(ctx, storage.SetRoomArchiveFromParams{AccountJid: s.account.JID, Jid: addr, ArchiveFrom: from}); err != nil {
+		slog.Warn("persisting how far a room's archive is read", "jid", s.account.JID, "room", addr, "err", err)
 	}
 }
 
@@ -304,7 +324,7 @@ func (s *accountSession) loadRooms(ctx context.Context) []storage.ListRoomsRow {
 	rows = slices.DeleteFunc(rows, func(r storage.ListRoomsRow) bool { return s.isPerson(ctx, r.Jid) })
 	for _, r := range rows {
 		s.putRoom(r.Jid, r.Name, r.Nick, r.Password, r.Bookmarked)
-		s.updateRoom(r.Jid, func(st *roomState) { st.subject = r.Subject })
+		s.updateRoom(r.Jid, func(st *roomState) { st.subject, st.archiveFrom = r.Subject, r.Archivefrom })
 	}
 	privates, err := s.db.ListRoomPrivates(ctx, s.account.JID)
 	if err != nil {
@@ -500,18 +520,18 @@ func (s *accountSession) sendJoin(ctx context.Context, srv *ipc.Server, accountI
 	}); err == nil && latest > 0 {
 		since = time.Unix(latest, 0)
 	}
-	archiveFrom := ""
-	if ref, err := s.db.GetLatestRoomStanzaID(ctx, storage.GetLatestRoomStanzaIDParams{
-		AccountJid: s.account.JID, RosterJid: nullString(addr),
-	}); err == nil {
-		archiveFrom = ref.String
+	if !st.archiveFrom.Valid {
+		latest, err := s.db.GetLatestRoomStanzaID(ctx, storage.GetLatestRoomStanzaIDParams{
+			AccountJid: s.account.JID, RosterJid: nullString(addr),
+		})
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			slog.Warn("finding a room's newest message", "jid", s.account.JID, "room", addr, "err", err)
+		}
+		s.setArchiveFrom(ctx, addr, sql.NullString{String: latest.String, Valid: true})
 	}
 	s.updateRoom(addr, func(st *roomState) {
 		st.joined, st.joinErr = false, ""
 		st.everyoneLeft(s.now())
-		if !st.archiveOwed {
-			st.archiveFrom, st.archiveOwed = archiveFrom, true
-		}
 	})
 	slog.Debug("joining room", "jid", s.account.JID, "room", addr, "nick", st.nick, "since", since)
 	// A room with an archive is read from it once in (see syncRoomArchive),
@@ -635,7 +655,10 @@ func (s *accountSession) forgetRoom(ctx context.Context, srv *ipc.Server, accoun
 			w <- errors.New("left the room")
 		}
 	}
-	if err := s.db.DeleteRoom(ctx, storage.DeleteRoomParams{AccountJid: s.account.JID, Jid: addr}); err != nil {
+	s.rooms.persisting.Lock()
+	err := s.db.DeleteRoom(ctx, storage.DeleteRoomParams{AccountJid: s.account.JID, Jid: addr})
+	s.rooms.persisting.Unlock()
+	if err != nil {
 		slog.Warn("deleting room", "room", addr, "err", err)
 	}
 	forgetChat(ctx, s.db, s.account.JID, addr)
@@ -2578,16 +2601,27 @@ const (
 	roomArchiveMaxPages = 20
 )
 
+// syncOwedRoomArchives reads on the archives a drop cut short, of the rooms
+// a resumed stream is still in.
+func (s *accountSession) syncOwedRoomArchives(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client) {
+	for _, room := range s.roomAddrs() {
+		if st, ok := s.room(room); ok && st.joined && st.info.MAM {
+			s.syncRoomArchive(ctx, srv, accountIdx, client, room)
+		}
+	}
+}
+
 // syncRoomArchive reads what room's archive has that we don't, after the
 // newest message stored when we joined, or as far as an earlier try got.
 func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, room string) {
+	defer s.rooms.archiveSyncs.lock(room)()
 	st, _ := s.room(room)
-	if !st.archiveOwed {
+	if !st.archiveFrom.Valid {
 		return
 	}
-	cursor := st.archiveFrom
+	cursor := st.archiveFrom.String
 	for page := 0; page < roomArchiveMaxPages; page++ {
-		pageCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		pageCtx, cancel := context.WithTimeout(ctx, archivePageTimeout)
 		max := uint64(roomArchivePage)
 		if cursor == "" {
 			max = roomArchiveFirst
@@ -2596,6 +2630,9 @@ func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, a
 		cancel()
 		if err != nil && !(cursor != "" && xmpp.ArchiveIDUnknown(err)) {
 			slog.Warn("reading room archive", "jid", s.account.JID, "room", room, "after", cursor, "err", err)
+			if errors.Is(err, xmpp.ErrArchiveUnanswered) {
+				s.checkUnanswered(ctx, client)
+			}
 			return
 		}
 		// One the room no longer knows (item-not-found, or an empty page
@@ -2623,13 +2660,18 @@ func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, a
 			}))
 			autoDownloadAttachments(srv, accountIdx, s, room, fetchable)
 		}
+		// The page may be out of date by now: the end it says it is, there's
+		// more after. The next stream reads it again.
+		if client.Ended() {
+			return
+		}
 		// The latest page is all a first join reads; a later one reads on.
 		if cursor == "" || res.Complete || res.Last == "" || res.Last == cursor {
-			s.updateRoom(room, func(st *roomState) { st.archiveFrom, st.archiveOwed = "", false })
+			s.setArchiveFrom(ctx, room, sql.NullString{})
 			return
 		}
 		cursor = res.Last
-		s.updateRoom(room, func(st *roomState) { st.archiveFrom = cursor })
+		s.setArchiveFrom(ctx, room, sql.NullString{String: cursor, Valid: true})
 	}
 }
 

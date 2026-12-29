@@ -1258,14 +1258,22 @@ SELECT EXISTS (
 
 
 -- name: UpsertRoom :exec
-INSERT INTO rooms (accountJID, jid, name, nick, password, bookmarked)
-VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(name), sqlc.arg(nick), sqlc.arg(password), sqlc.arg(bookmarked))
+INSERT INTO rooms (accountJID, jid, name, nick, password, bookmarked, archiveFrom)
+VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(name), sqlc.arg(nick), sqlc.arg(password), sqlc.arg(bookmarked), sqlc.narg(archive_from))
 ON CONFLICT(accountJID, jid) DO UPDATE
 SET
 	name = excluded.name,
 	nick = excluded.nick,
 	password = excluded.password,
-	bookmarked = excluded.bookmarked;
+	bookmarked = excluded.bookmarked,
+	archiveFrom = excluded.archiveFrom;
+
+
+-- name: SetRoomArchiveFrom :exec
+UPDATE rooms
+SET archiveFrom = sqlc.narg(archive_from)
+WHERE accountJID = sqlc.arg(account_jid)
+	AND jid = sqlc.arg(jid);
 
 
 -- name: SetRoomSubject :exec
@@ -1282,7 +1290,7 @@ WHERE accountJID = sqlc.arg(account_jid)
 
 
 -- name: ListRooms :many
-SELECT jid, name, nick, password, subject, bookmarked
+SELECT jid, name, nick, password, subject, bookmarked, archiveFrom
 FROM rooms
 WHERE accountJID = sqlc.arg(account_jid);
 

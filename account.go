@@ -210,16 +210,24 @@ func runArchiveSync(ctx context.Context, srv *ipc.Server, accountIdx int, s *acc
 		return true
 	}
 	s.archiveSyncOwed.Store(true)
-	if ctx.Err() != nil || client.Closed() {
-		return false
-	}
-	// Every IQ gets an answer (RFC 6120 §8.2.3): none is the stream being
-	// gone, or the server slow. A dead one would otherwise wait for the
-	// next keepalive.
-	slog.Warn("archive sync cut short by an unanswered query; checking the connection", "jid", s.account.JID, "err", err)
-	endDeadStream(s.account.JID, client, client.CheckAlive(ctx, keepAliveSilence))
+	slog.Warn("archive sync cut short by an unanswered query", "jid", s.account.JID, "err", err)
+	s.checkUnanswered(ctx, client)
 	return false
 }
+
+// checkUnanswered ends client's stream if it's dead, a query having gone
+// unanswered. Every IQ gets an answer (RFC 6120 §8.2.3): none is the stream
+// being gone, or the server slow. A dead one would otherwise wait for the
+// next keepalive.
+func (s *accountSession) checkUnanswered(ctx context.Context, client *xmpp.Client) {
+	if ctx.Err() != nil || client.Closed() || client.Ended() {
+		return
+	}
+	endDeadStream(s.account.JID, client, client.CheckAlive(ctx, keepAliveSilence))
+}
+
+// archivePageTimeout is how long an archive query's page is waited for.
+var archivePageTimeout = 30 * time.Second
 
 type pendingAck struct {
 	to, id string
@@ -1394,6 +1402,10 @@ func superviseAccount(ctx, want context.Context, srv *ipc.Server, a *adapter, ac
 		if !resumed || s.archiveSyncOwed.Load() {
 			go triggerArchiveSync(ctx, srv, accountIdx, s)
 		}
+		// A new stream reads them as it enters the rooms.
+		if resumed {
+			go s.syncOwedRoomArchives(ctx, srv, accountIdx, s.client.Load())
+		}
 	}
 }
 
@@ -1944,7 +1956,7 @@ func syncArchiveForContact(ctx context.Context, srv *ipc.Server, accountIdx int,
 	for page := 0; page < maxPages; page++ {
 		var newMsgs []ui.Message
 		prev := cursor
-		pageCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		pageCtx, cancel := context.WithTimeout(ctx, archivePageTimeout)
 		pageStart := time.Now()
 		res, err := client.FetchArchive(pageCtx, peerJID, cursor.archiveID, pageSize)
 		cancel()
@@ -2052,7 +2064,7 @@ func (s *accountSession) recoverMAMCursor(ctx context.Context, client *xmpp.Clie
 		since = time.Unix(delay, 0)
 	}
 
-	pageCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	pageCtx, cancel := context.WithTimeout(ctx, archivePageTimeout)
 	defer cancel()
 	page, err = client.FetchArchiveSince(pageCtx, peerJID, since, max)
 	slog.Debug("mam start-date fallback fetched", "jid", s.account.JID, "peer", peerJID, "since", since, "full_rewalk", since.IsZero(), "items", len(page.Items), "last", page.Last, "complete", page.Complete, "err", err)

@@ -371,6 +371,10 @@ func (srv *fakeServer) handle(conn net.Conn, st fakeStanza) {
 		if st.To == "" && st.Type == "" {
 			srv.setOnline(conn)
 		}
+		if strings.Contains(st.Inner, "http://jabber.org/protocol/muc") && st.Type == "" {
+			srv.push(`<presence from='` + st.To + `' to='` + fakeUser + `/kage'><x xmlns='http://jabber.org/protocol/muc#user'>` +
+				`<item affiliation='member' role='participant'/><status code='110'/></x></presence>`)
+		}
 	case "iq":
 		if deaf && strings.Contains(st.Inner, "urn:xmpp:ping") {
 			return
