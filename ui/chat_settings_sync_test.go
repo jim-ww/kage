@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"testing"
 )
 
@@ -91,5 +92,33 @@ func TestAccountStatusAppliedOnce(t *testing.T) {
 	}
 	if n := len(m.accounts[0].Chats); n != 3 {
 		t.Fatalf("%d chats, want 3 (dave added exactly once)", n)
+	}
+}
+
+// TestConnectErrorGoesWithItsCause: why an account isn't connected is shown
+// until it's online, or the user takes it offline.
+func TestConnectErrorGoesWithItsCause(t *testing.T) {
+	failed := AccountConnectErrorMsg{Index: 0, Err: errors.New("no route")}
+	for name, tc := range map[string]struct {
+		msgs []Msg
+		want string
+	}{
+		"failed":                 {[]Msg{failed}, "no route"},
+		"offline by itself":      {[]Msg{AccountStatusChangedMsg{Status: PresenceOffline}, failed}, "no route"},
+		"status chosen meantime": {[]Msg{failed, AccountStatusChangedMsg{Status: PresenceAway}}, "no route"},
+		"taken offline":          {[]Msg{failed, AccountStatusChangedMsg{Status: PresenceOffline}}, ""},
+		"back online":            {[]Msg{failed, AccountStatusChangedMsg{Status: PresenceAway}, AccountLiveMsg{}}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := syncTestModel(&fakeSuccessSender{})
+			m.accounts[0].Connecting = true
+			for _, msg := range tc.msgs {
+				next, _ := m.Update(msg)
+				m = next.(Model)
+			}
+			if got := m.accounts[0]; got.ConnectError != tc.want || got.Connecting {
+				t.Errorf("error %q, connecting %v, want %q", got.ConnectError, got.Connecting, tc.want)
+			}
+		})
 	}
 }

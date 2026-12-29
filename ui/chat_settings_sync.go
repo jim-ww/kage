@@ -11,8 +11,13 @@ import "strings"
 // chats coming back online loaded, if any.
 func (m *Model) applyAccountStatus(msg AccountStatusChangedMsg) Cmd {
 	m.accounts[msg.Index].Status = msg.Status
+	if msg.Status == PresenceOffline {
+		// Nothing connects it any more.
+		m.accounts[msg.Index].Connecting = false
+		m.accounts[msg.Index].ConnectError = ""
+	}
 	cmd := m.addLoadedChats(msg.Index, msg.NewChats, msg.NewMessages, msg.NewHistoryMore)
-	if len(msg.NewChats) > 0 && msg.Index == m.currentAccount {
+	if msg.Index == m.currentAccount {
 		m.refreshViewport()
 	}
 	return cmd

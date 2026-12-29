@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +19,10 @@ func (o *onlineAccount) refuseInvisible(t *testing.T, before func()) {
 		t.Fatal(err)
 	}
 	o.srv.answer = func(iq fakeStanza) (string, bool) {
+		if strings.Contains(iq.Inner, "vcard-temp") {
+			// No photo learned, or our presence is sent again for it.
+			return iq.fail("internal-server-error"), true
+		}
 		if !strings.HasPrefix(iq.Inner, "<invisible ") {
 			return "", false
 		}
@@ -62,13 +68,13 @@ func TestRefusedStatusDropped(t *testing.T) {
 // the one before stands.
 func TestRefusedStatusKeepsNewer(t *testing.T) {
 	o := newOnlineAccount(t)
-	asked, refuse := make(chan struct{}), make(chan struct{})
+	asked, refuse := make(chan struct{}, 10), make(chan struct{})
 	o.refuseInvisible(t, func() { asked <- struct{}{}; <-refuse })
 	s := o.startAs(t, ui.PresenceDND)
 
 	refused, chosen := make(chan error, 1), make(chan error, 1)
 	go func() { refused <- o.a.SetAccountStatus(0, ui.PresenceInvisible) }()
-	<-asked
+	eventually(t, comeOnlineWait, "invisible is asked for", func() bool { return len(asked) > 0 })
 	go func() { chosen <- o.a.SetAccountStatus(0, ui.PresenceAway) }()
 	eventually(t, comeOnlineWait, "away is chosen", func() bool { return s.status() == ui.PresenceAway })
 	close(refuse)
@@ -115,15 +121,85 @@ func TestStatusRefusedOnceBack(t *testing.T) {
 	o.wantStatus(t, s, ui.PresenceDND)
 }
 
-// TestStatusRefusedAtFirst: with no status of this stream's to go back to,
-// the one chosen stays: going online instead would show us.
-func TestStatusRefusedAtFirst(t *testing.T) {
-	o := newOnlineAccount(t)
-	o.refuseInvisible(t, func() {})
-	s := o.startAs(t, ui.PresenceInvisible)
-	if err := o.a.SetAccountStatus(0, ui.PresenceInvisible); err == nil {
-		t.Error("a refused status is taken for set")
+// TestInvisibleImpossible: on a new stream of a server that can't hide us,
+// the account goes offline, saying why, without having shown us; choosing
+// another status brings it back.
+func TestInvisibleImpossible(t *testing.T) {
+	ways := map[string]struct {
+		told  []string // before, but for going offline
+		reach func(t *testing.T, o *onlineAccount)
+	}{
+		"first connect": {nil, func(t *testing.T, o *onlineAccount) {
+			o.account.Status = presenceNames[ui.PresenceInvisible]
+			o.start(t)
+		}},
+		"new stream": {[]string{"dnd"}, func(t *testing.T, o *onlineAccount) {
+			s := o.startAs(t, ui.PresenceDND)
+			o.loseConnection(t, s)
+			o.choose(t, ui.PresenceInvisible)
+		}},
+		"back from offline": {[]string{"dnd"}, func(t *testing.T, o *onlineAccount) {
+			o.startAs(t, ui.PresenceDND)
+			o.choose(t, ui.PresenceOffline)
+			if err := o.a.SetAccountStatus(0, ui.PresenceInvisible); !errors.Is(err, errCantHide) {
+				t.Errorf("choosing invisible: %v", err)
+			}
+		}},
 	}
-	o.wantStatus(t, s, ui.PresenceInvisible)
-	o.told(t, "invisible", "invisible")
+	for way, tc := range ways {
+		t.Run(way, func(t *testing.T) {
+			o := newOnlineAccount(t)
+			o.a.queries = o.db
+			o.a.cfgAccounts = []config.Account{o.account}
+			o.refuseInvisible(t, func() {})
+			tc.reach(t, o)
+
+			listed := func() ui.Account { return (&daemonServer{a: o.a}).listAccounts()[0] }
+			eventually(t, comeOnlineWait, "it says why it's offline", func() bool {
+				return strings.Contains(listed().ConnectError, errCantHide.Error())
+			})
+			if got := listed().Status; got != ui.PresenceOffline {
+				t.Errorf("listed as %q, want offline", presenceNames[got])
+			}
+			s, _ := o.a.session(0)
+			eventually(t, comeOnlineWait, "the connection is closed", func() bool { return s.client.Load().Closed() })
+			shown := slices.DeleteFunc(o.srv.toldStatuses(), func(s string) bool { return s == "unavailable" })
+			if want := append(tc.told, "invisible"); !slices.Equal(shown, want) {
+				t.Errorf("the server was told %q, want %q", shown, want)
+			}
+
+			o.choose(t, ui.PresenceAway)
+			o.awaitOnline(t)
+			o.handlesEvents(t, "back")
+			if got := listed(); got.ConnectError != "" || got.Status != ui.PresenceAway {
+				t.Errorf("back online it's listed as %q, error %q", presenceNames[got.Status], got.ConnectError)
+			}
+			o.wantStatus(t, s, ui.PresenceAway)
+		})
+	}
+}
+
+// TestStatusChosenWhileRefusedAtFirst: another status chosen while a new
+// stream is being refused invisibility keeps the account online.
+func TestStatusChosenWhileRefusedAtFirst(t *testing.T) {
+	o := newOnlineAccount(t)
+	asked, refuse := make(chan struct{}, 10), make(chan struct{})
+	o.refuseInvisible(t, func() { asked <- struct{}{}; <-refuse })
+	o.account.Status = presenceNames[ui.PresenceInvisible]
+	o.start(t)
+	eventually(t, comeOnlineWait, "invisible is asked for", func() bool { return len(asked) > 0 })
+	s, err := o.a.session(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chosen := make(chan error, 1)
+	go func() { chosen <- o.a.SetAccountStatus(0, ui.PresenceAway) }()
+	eventually(t, comeOnlineWait, "away is chosen", func() bool { return s.status() == ui.PresenceAway })
+	close(refuse)
+	if err := <-chosen; err != nil {
+		t.Fatal(err)
+	}
+	o.handlesEvents(t, "online")
+	o.wantStatus(t, s, ui.PresenceAway)
+	o.told(t, "invisible", "away")
 }

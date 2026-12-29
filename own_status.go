@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -20,6 +21,8 @@ import (
 type ownStatus struct {
 	chosen   atomic.Pointer[ui.Presence] // nil: what the config had at the start
 	choosing sync.Mutex                  // held while changing chosen, so the one saved is the same
+	// whyOffline is why the account went offline by itself, nil if it didn't.
+	whyOffline atomic.Pointer[string]
 
 	mu   sync.Mutex   // held while telling, so the last told is the last chosen
 	told ui.Presence  // offline for nothing yet
@@ -36,7 +39,10 @@ func (s *accountSession) status() ui.Presence {
 // sendInitialPresence announces us on a new stream as the account's status
 // says, invisible included: after the roster is fetched, so the presence
 // the server sends back in return finds it (RFC 6121 §2.2).
-func (s *accountSession) sendInitialPresence(ctx context.Context, client *xmpp.Client) {
+//
+// Invisible on a server that can't hide us, it takes the account offline
+// instead of showing us, and returns errCantHide.
+func (s *accountSession) sendInitialPresence(ctx context.Context, a *adapter, client *xmpp.Client) error {
 	// A new stream starts active (XEP-0352 §3): with no window focused,
 	// the server can hold back what isn't urgent from the start.
 	if !clientFocus.anyFocused() {
@@ -44,24 +50,60 @@ func (s *accountSession) sendInitialPresence(ctx context.Context, client *xmpp.C
 			slog.Debug("telling the server we're inactive", "jid", s.account.JID, "err", err)
 		}
 	}
+	status, err := s.announce(ctx, client)
+	if err == nil {
+		return nil
+	}
+	slog.Warn("sending initial presence", "jid", s.account.JID, "status", status, "err", err)
+	if refused := (stanza.Error{}); status == ui.PresenceInvisible && errors.As(err, &refused) {
+		return a.leaveUnhidden(s, refused)
+	}
+	return nil
+}
+
+// announce tells the server the account's status as a new stream's first.
+func (s *accountSession) announce(ctx context.Context, client *xmpp.Client) (status ui.Presence, err error) {
 	s.own.mu.Lock()
 	defer s.own.mu.Unlock()
 	s.own.told, s.own.on = ui.PresenceOffline, client
-	status := s.status()
-	if status == ui.PresenceOffline {
-		return // chosen since: it's about to be closed
-	}
-	var err error
-	if status == ui.PresenceInvisible && client.InvisibleSupported(ctx) {
+	status = s.status()
+	switch status {
+	case ui.PresenceOffline:
+		return status, nil // chosen since: it's about to be closed
+	case ui.PresenceInvisible:
+		// Asked for first, as XEP-0186 has it, but sent whatever the answer: a
+		// server without it refuses, where one slow to answer may have it.
+		client.InvisibleSupported(ctx)
 		err = client.SetInvisible(ctx, true)
-	} else {
+	default:
 		err = client.SetPresence(ctx, presenceShow(status))
 	}
-	if err != nil {
-		slog.Warn("sending initial presence", "jid", s.account.JID, "status", status, "err", err)
-		return
+	if err == nil {
+		s.own.told = status
 	}
-	s.own.told = status
+	return status, err
+}
+
+// errCantHide is an account taken offline as its server can't make it
+// invisible.
+var errCantHide = errors.New("this server can't make you invisible, choose another status")
+
+// leaveUnhidden takes s, refused invisibility before anyone saw us, offline
+// until another status is chosen. The one saved stays, for the next start.
+func (a *adapter) leaveUnhidden(s *accountSession, refused stanza.Error) error {
+	s.own.choosing.Lock()
+	defer s.own.choosing.Unlock()
+	if s.status() != ui.PresenceInvisible {
+		return nil // chosen since, and told by who chose it
+	}
+	err := fmt.Errorf("%w (%s)", errCantHide, refused.Condition)
+	offline, why := ui.PresenceOffline, err.Error()
+	s.own.chosen.Store(&offline)
+	s.own.whyOffline.Store(&why)
+	s.goOffline(a)
+	broadcast(a.srv, ui.AccountStatusChangedMsg{Index: s.accountIdx, Status: offline})
+	broadcast(a.srv, ui.AccountConnectErrorMsg{Index: s.accountIdx, Err: wireError(why)})
+	return err
 }
 
 // tellStatus tells the server and our rooms the status chosen, if it's news.
@@ -99,7 +141,7 @@ func (s *accountSession) resumeStatus(ctx context.Context, a *adapter, prev, cli
 	}
 	s.own.mu.Unlock()
 	if !kept {
-		s.sendInitialPresence(ctx, client)
+		_ = s.sendInitialPresence(ctx, a, client) // offline by now, if refused
 		return
 	}
 	chosen := s.status()
@@ -154,6 +196,7 @@ func (a *adapter) saveStatus(s *accountSession, status ui.Presence) error {
 		return err
 	}
 	s.own.chosen.Store(&status)
+	s.own.whyOffline.Store(nil)
 	// Best-effort reload of config.toml (see daemon.SignalReload).
 	if err := daemon.SignalReload(); err != nil {
 		slog.Warn("signaling daemon to reload after status change", "err", err)

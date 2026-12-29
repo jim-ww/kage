@@ -127,7 +127,7 @@ func (a *adapter) AddAccount(jid, password, gpgKeyID string, register bool) (ui.
 	}
 
 	ctx := context.Background()
-	sess, uiAcct, err := connectAccount(ctx, acct, a.queries, a.keys, a.useGPG, a.useKeyring)
+	sess, uiAcct, err := connectAccount(ctx, a, acct)
 	if err != nil {
 		// Not added: left in config.toml, retrying (with the right password,
 		// say) would be refused as a duplicate, and the next start would
@@ -198,7 +198,10 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 		return nil
 	}
 	// Was offline (never dialed, or previously disconnected) - dial it now.
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess)
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, a, sess)
+	if errors.Is(err, errCantHide) {
+		return err
+	}
 	if want.Err() != nil {
 		return nil // taken offline again meanwhile
 	}
@@ -218,6 +221,7 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 		Index: accountIdx, Status: status,
 		NewChats: newChats, NewMessages: newMessages, NewHistoryMore: newHistoryMore,
 	})
+	broadcast(a.srv, ui.AccountLiveMsg{Index: accountIdx, SupportsInvisible: invisibleSupported(sess)})
 	return nil
 }
 

@@ -58,7 +58,7 @@ func TestNewContactsHistory(t *testing.T) {
 			t.Fatal(err)
 		}
 		want, _ := s.wantOnline(context.Background())
-		chats, messages, _, err := connectAccountLive(context.Background(), want, s)
+		chats, messages, _, err := connectAccountLive(context.Background(), want, o.a, s)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -69,7 +69,7 @@ func TestNewContactsHistory(t *testing.T) {
 	t.Run("in a whole account", func(t *testing.T) {
 		o := newOnlineAccount(t)
 		o.storeKnown(t)
-		s, got, err := connectAccount(context.Background(), acct, o.db, nil, false, false)
+		s, got, err := connectAccount(context.Background(), &adapter{queries: o.db}, acct)
 		if err != nil {
 			t.Fatal(err)
 		}

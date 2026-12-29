@@ -17,8 +17,6 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - more than 2000 messages missed in a room are read only in part until the next time it's joined (roomArchiveMaxPages)
   - calls with a client that has no XEP-0353 (handlePlainInitiate, replaceCall in callsession.go): both calling at once turn each other down as busy, where XEP-0166 §7.2.16 has the lower session ID stand and the other refused with conflict and tie-break; our session given up for their propose isn't terminated
   - ? new contacts loaded by a connection the user ends just then (want.Err() after connectAccountLive, in account.go and adapter.go) are never told to an attached TUI: the next connection takes them for known
-  - an account saved as invisible comes online visible, while shown as invisible, if the server has no XEP-0186 or doesn't answer whether it does (sendInitialPresence in own_status.go)
-  - invisibility refused on a new stream leaves it without any presence, so nothing arrives live, and only the log says so (sendInitialPresence): decide what to do instead
   - "online" chosen in kage isn't kept over another status in config.toml: it's saved as none (config.SetAccountStatus), and the next start takes config.toml's
   - ? on shutdown the database may close before the last server ack is stored (background.go, Shutdown)
 - UI speed:

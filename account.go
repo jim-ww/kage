@@ -944,7 +944,7 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 	slog.Debug("connectAccountLive starting", "jid", acct.JID)
 	start = time.Now()
 	want, _ := sess.wantOnline(ctx)
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess)
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, a, sess)
 	if want.Err() != nil {
 		return // taken offline meanwhile
 	}
@@ -981,7 +981,7 @@ func retryInitialConnect(ctx, want context.Context, srv *ipc.Server, a *adapter,
 			return
 		}
 
-		newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess)
+		newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, a, sess)
 		if err != nil {
 			slog.Warn("retrying initial connect failed", "jid", sess.account.JID, "err", err, "backoff", backoff)
 			backoff *= 2
@@ -1113,7 +1113,7 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 // connectAccountLive dials sess's account, sets up GPG and OMEMO, and merges
 // the live roster into sess's. It returns chats only for contacts new to
 // it, and their history by their index among these.
-func connectAccountLive(ctx, want context.Context, sess *accountSession) ([]ui.Chat, map[int][]ui.Message, map[int]bool, error) {
+func connectAccountLive(ctx, want context.Context, a *adapter, sess *accountSession) ([]ui.Chat, map[int][]ui.Message, map[int]bool, error) {
 	slog.Debug("resolving password", "jid", sess.account.JID)
 	start := time.Now()
 	password, err := sess.account.ResolvePassword(sess.useKeyring)
@@ -1185,7 +1185,9 @@ func connectAccountLive(ctx, want context.Context, sess *accountSession) ([]ui.C
 	}
 	slog.Debug("live roster fetched", "jid", sess.account.JID, "elapsed", time.Since(start), "contacts", len(contacts))
 	wg.Wait()
-	sess.sendInitialPresence(ctx, client)
+	if err := sess.sendInitialPresence(ctx, a, client); err != nil {
+		return nil, nil, nil, err
+	}
 	go sess.refreshOwnPhoto(ctx, client)
 
 	// A pre-fetch snapshot, used only to decide which contacts are new to
@@ -1328,16 +1330,16 @@ func interruptFileTransfers(ctx context.Context, queries *storage.Queries, accou
 
 // connectAccount is connectAccountLocal and connectAccountLive in one, for a
 // newly added account, which has no stored history to show first.
-func connectAccount(ctx context.Context, acct config.Account, queries *storage.Queries, k *storeKeys, useGPG, useKeyring bool) (*accountSession, ui.Account, error) {
-	sess, uiAcct, err := connectAccountLocal(ctx, acct, queries, k)
+func connectAccount(ctx context.Context, a *adapter, acct config.Account) (*accountSession, ui.Account, error) {
+	sess, uiAcct, err := connectAccountLocal(ctx, acct, a.queries, a.keys)
 	if err != nil {
 		return nil, ui.Account{}, err
 	}
-	sess.useGPG = useGPG
-	sess.useKeyring = useKeyring
+	sess.useGPG = a.useGPG
+	sess.useKeyring = a.useKeyring
 
 	want, _ := sess.wantOnline(ctx)
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess)
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, a, sess)
 	if err != nil {
 		return nil, ui.Account{}, err
 	}
@@ -1591,7 +1593,9 @@ func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSessi
 				// First: a new stream gets no roster pushes until it asked
 				// for the roster (see refreshRoster).
 				refreshRoster(ctx, a.srv, s.accountIdx, s, client)
-				s.sendInitialPresence(ctx, client)
+				if s.sendInitialPresence(ctx, a, client) != nil {
+					return false
+				}
 				go s.refreshOwnPhoto(ctx, client)
 				go s.refreshBlocklist(ctx, a.srv, client)
 				resyncPeerDeviceLists(ctx, s, derefRoster(s.roster.Load()))

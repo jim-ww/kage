@@ -48,6 +48,9 @@ func (d *daemonServer) listAccounts() []ui.Account {
 		}
 		uiAcct.Connecting = false
 		if i < len(sessions) && sessions[i] != nil {
+			if why := sessions[i].own.whyOffline.Load(); why != nil {
+				uiAcct.ConnectError = *why
+			}
 			if client := sessions[i].client.Load(); client != nil && !client.Closed() {
 				uiAcct.Status = sessions[i].status()
 				// Cache-only, never a live disco round trip: a TUI cannot

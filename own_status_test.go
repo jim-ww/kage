@@ -270,14 +270,14 @@ func TestStatusChosenOnline(t *testing.T) {
 	o.srv.answer = func(iq fakeStanza) (string, bool) {
 		return iq.fail("not-allowed"), strings.HasPrefix(iq.Inner, "<invisible ")
 	}
-	o.startAs(t, ui.PresenceInvisible)
+	o.startAs(t, ui.PresenceXA)
 	if err := o.a.SetAccountStatus(0, ui.PresenceInvisible); err == nil {
 		t.Error("a refused status is taken for set")
 	}
 	o.choose(t, ui.PresenceDND)
 	o.choose(t, ui.PresenceDND)
 	o.choose(t, ui.PresenceChat)
-	o.told(t, "invisible", "invisible", "dnd", "chat")
+	o.told(t, "xa", "invisible", "dnd", "chat")
 }
 
 // TestOwnPhotoKeepsStatus: our presence sent again with our photo's hash
