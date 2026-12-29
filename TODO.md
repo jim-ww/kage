@@ -20,7 +20,6 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - ? an account removed and added again gets back what state.toml kept of it (config.RemoveAccount leaves it): the status only at the next start, so it may then stay offline
   - ? on shutdown the database may close before the last server ack is stored (background.go, Shutdown)
 - UI speed:
-  - any small change renders every loaded message again (ui/viewport_refresh.go): felt from about 2000 messages
   - memory grows with sixel previews (ui/sixel.go)
   - avatars are loaded before the window shows: a hostile one delays it by about a second
 - code and tests:

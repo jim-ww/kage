@@ -565,7 +565,13 @@ func messageIndexByID(msgs []Message, id string) int {
 	if id == "" {
 		return -1
 	}
-	return slices.IndexFunc(msgs, func(msg Message) bool { return msg.ID == id })
+	// Not IndexFunc, which copies every Message: each reply on screen asks.
+	for i := range msgs {
+		if msgs[i].ID == id {
+			return i
+		}
+	}
+	return -1
 }
 
 // messageIndexByLocalID is the index of the message with localID, or -1.

@@ -174,6 +174,21 @@ func (m *Manager) scan(frame string, dx, dy int, replace bool) string {
 	return out.String()
 }
 
+// Marked reports whether v has a marker in it.
+func Marked(v string) bool {
+	for i := 0; i < len(v); i++ {
+		n := strings.IndexByte(v[i:], '\x1b')
+		if n < 0 {
+			return false
+		}
+		i += n
+		if markerEnd(v, i) >= 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // markerEnd is the end of the "\x1b[<digits>z" marker at frame[i], or -1.
 func markerEnd(frame string, i int) int {
 	j := i + 2

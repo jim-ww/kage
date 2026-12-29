@@ -31,20 +31,14 @@ func (m Model) renderMessagesWithOffsets() (string, []int) {
 	offsets := make([]int, len(msgs))
 	nameWidth := maxSenderNameWidth(msgs)
 
-	var sb strings.Builder
+	rows := make([]string, len(msgs))
 	currentLine := 0
-
 	for i := range msgs {
-		if i > 0 {
-			sb.WriteByte('\n')
-			currentLine++
-		}
 		offsets[i] = currentLine
-		rendered := m.zone.Mark(zoneMessage(i), m.renderMessageRow(msgs, i, cw, nameWidth))
-		sb.WriteString(rendered)
-		currentLine += strings.Count(rendered, "\n")
+		rows[i] = m.zone.Mark(zoneMessage(i), m.renderMessageRow(msgs, i, cw, nameWidth))
+		currentLine += strings.Count(rows[i], "\n") + 1
 	}
-	return sb.String(), offsets
+	return strings.Join(rows, "\n"), offsets
 }
 
 // formatMessageTime formats a message's time: timeLayout, or "15:04", the
@@ -67,17 +61,14 @@ func dateDividerLabel(t, now time.Time) string {
 	return t.Format("Mon 2 Jan 2006")
 }
 
-// messageDateDivider returns the day-divider line to show right before msg
-// (empty if none is needed) - whenever it's the first message in the loaded
-// history, or the previous message fell on a different calendar day.
-func (m Model) messageDateDivider(msgIdx int, allMsgs []Message) string {
-	if msgIdx < 0 || msgIdx >= len(allMsgs) {
+// dateDividerAbove is the day to show on a line right before the message at
+// idx, "" if none is needed: it's there for the first message loaded, and
+// one on another day than the message before.
+func dateDividerAbove(msgs []Message, idx int) string {
+	if idx > 0 && sameDay(msgs[idx].SentAt, msgs[idx-1].SentAt) {
 		return ""
 	}
-	if msgIdx > 0 && sameDay(allMsgs[msgIdx].SentAt, allMsgs[msgIdx-1].SentAt) {
-		return ""
-	}
-	return m.styles.renderDateDivider(dateDividerLabel(allMsgs[msgIdx].SentAt, now()))
+	return dateDividerLabel(msgs[idx].SentAt, now())
 }
 
 // callLogLine renders a call-log entry's one line, styled like a deleted
@@ -240,107 +231,11 @@ func maxSenderNameWidth(msgs []Message) int {
 	return width
 }
 
-// msgRowKey identifies one rendered message row: its index plus every
-// piece of Model state renderMessage's output varies on. The message's own
-// content is deliberately *not* part of the key — see msgRowCacheState.
-type msgRowKey struct {
-	idx         int
-	selected    bool
-	rowHovered  bool
-	replyKey    bool
-	reactKey    bool
-	expandBtn   bool
-	expanded    bool
-	flashed     bool
-	reactionIdx int // hovered reaction chip on this row, -1 for none
-	gifFrame    int // the playing GIF's frame, on the selected row; else -1
-}
-
-// msgRowCacheState memoizes rendered message rows (before zone.Mark), so a
-// row the pointer leaves gets its earlier rendering back. It can't be keyed
-// on a Message's content, so refreshViewport, which every content change
-// goes through, clears it.
-type msgRowCacheState struct {
-	cw        int
-	nameWidth int
-	rows      map[msgRowKey]string
-}
-
-// msgRowCacheLimit caps rows kept between refreshes; past it the cache is
-// cleared.
-const msgRowCacheLimit = 2048
-
-func newMsgRowCacheState() *msgRowCacheState {
-	return &msgRowCacheState{rows: make(map[msgRowKey]string)}
-}
-
-// rowCache returns the row cache, creating it for a Model built as a
-// literal. Value-receiver renderers treat nil as uncached.
-func (m *Model) rowCache() *msgRowCacheState {
-	if m.msgRowCache == nil {
-		m.msgRowCache = newMsgRowCacheState()
-	}
-	return m.msgRowCache
-}
-
-func (m Model) msgRowCacheKey(msgs []Message, idx int) msgRowKey {
-	k := msgRowKey{
-		idx:         idx,
-		selected:    idx == m.selectedMsg,
-		rowHovered:  m.isHovered(zoneMessage(idx)),
-		replyKey:    m.isReplyKeyHovered(idx),
-		reactKey:    m.isReactKeyHovered(idx),
-		expandBtn:   m.isExpandButtonHovered(idx),
-		flashed:     m.flashMsgIdx >= 0 && idx == m.flashMsgIdx,
-		reactionIdx: -1,
-		gifFrame:    -1,
-	}
-	if k.selected {
-		k.gifFrame = gifFrameShown()
-	}
-	if idx >= 0 && idx < len(msgs) {
-		k.expanded = m.expandedMsgs[msgKey(msgs[idx], idx)]
-		if m.hover != nil && m.hover.reactionMsgIdx == idx {
-			k.reactionIdx = m.hover.reactionIdx
-		}
-	}
-	return k
-}
-
-// renderMessageRow renders one message row padded to cw, reusing the
-// previous rendering of that row in that same visual state when there is
-// one. See msgRowCacheState.
-func (m Model) renderMessageRow(msgs []Message, idx, cw, nameWidth int) string {
-	render := func() string {
-		return padLinesToWidth(m.renderMessage(msgs[idx], idx, cw, msgs, nameWidth), cw)
-	}
-	c := m.msgRowCache
-	if c == nil {
-		return render()
-	}
-	if c.cw != cw || c.nameWidth != nameWidth || len(c.rows) > msgRowCacheLimit {
-		clear(c.rows)
-		c.cw, c.nameWidth = cw, nameWidth
-	}
-	key := m.msgRowCacheKey(msgs, idx)
-	if key.gifFrame >= 0 {
-		// Its GIF's frame marker stands for the frame last rendered
-		// (imageFrameMarker): rendered every time.
-		return render()
-	}
-	if row, ok := c.rows[key]; ok {
-		return row
-	}
-	row := render()
-	c.rows[key] = row
-	return row
-}
-
 func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Message, nameWidth int) string {
-	divider := m.messageDateDivider(msgIdx, allMsgs)
+	divider := dateDividerAbove(allMsgs, msgIdx)
 	if divider != "" {
 		// Starts where message text does: gutter, then name column.
-		divider = strings.Repeat(" ", 2+nameWidth+1) + divider + "\n"
+		divider = strings.Repeat(" ", 2+nameWidth+1) + m.styles.renderDateDivider(divider) + "\n"
 	}
 
 	if msg.CallLog != nil {

@@ -39,6 +39,22 @@ func TestScanReplacesThePreviousFramesZones(t *testing.T) {
 	}
 }
 
+func TestMarked(t *testing.T) {
+	m := New()
+	for v, want := range map[string]bool{
+		"":                                      false,
+		"plain":                                 false,
+		"\x1b[31mred\x1b[0m":                    false,
+		"cut short \x1b":                        false,
+		m.Mark("a", "x"):                        true,
+		"\x1b[1mbold " + m.Mark("a", "x") + ".": true,
+	} {
+		if got := Marked(v); got != want {
+			t.Errorf("Marked(%q) = %v", v, got)
+		}
+	}
+}
+
 func TestDisabledMarksNothing(t *testing.T) {
 	m := New()
 	m.SetEnabled(false)

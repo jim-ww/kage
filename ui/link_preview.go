@@ -295,18 +295,28 @@ func firstPreviewLink(body string) string {
 // page, not the page.
 const linkCardDescriptionRows = 2
 
-// renderLinkPreview is the card for body's first link at most width wide,
-// nil when there's none (yet).
-func (m Model) renderLinkPreview(body string, width int) []string {
-	if !linkPreviewsOn.Load() || width < 8 {
-		return nil
+// linkCard is body's first link and its preview, false when there's none
+// (yet).
+func linkCard(body string) (string, linkPagePreview, bool) {
+	if !linkPreviewsOn.Load() {
+		return "", linkPagePreview{}, false
 	}
 	link := firstPreviewLink(body)
 	if link == "" {
-		return nil
+		return "", linkPagePreview{}, false
 	}
 	p, ok := lookupLinkPreview(link)
-	if !ok || p.failed {
+	return link, p, ok && !p.failed
+}
+
+// renderLinkPreview is the card for body's first link at most width wide,
+// nil when there's none (yet).
+func (m Model) renderLinkPreview(body string, width int) []string {
+	if width < 8 {
+		return nil
+	}
+	link, p, ok := linkCard(body)
+	if !ok {
 		return nil
 	}
 	bar := m.styles.messageReply.Render("▎") + " "

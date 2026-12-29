@@ -29,9 +29,10 @@ func (m *Model) viewPlace() viewPlace {
 	return viewPlace{onScreen: m.renderedRefs[first : last+1], into: top - m.msgOffsets[first]}
 }
 
-// refreshViewport re-renders all messages with the view staying where it is:
-// at the bottom, so it goes on following new messages, or with the same
-// message at its top, wherever the change was.
+// refreshViewport brings the pane to the messages as they are now, rendering
+// those that changed, with the view staying where it is: at the bottom, so
+// it goes on following new messages, or with the same message at its top,
+// wherever the change was.
 func (m *Model) refreshViewport() { m.refreshViewportAt(m.viewPlace()) }
 
 // refreshViewportAt is refreshViewport with the view put at place. If all
@@ -67,10 +68,6 @@ func (m *Model) refreshViewportAt(place viewPlace) {
 
 // renderViewport is refreshViewportAt's rendering alone.
 func (m *Model) renderViewport() {
-	// Every message-content change routes through here (that's what lets
-	// refreshViewportSelection splice single rows into m.viewportLines), so
-	// this is the one place the per-row render cache has to be dropped.
-	clear(m.rowCache().rows)
 	m.renderedFor = viewportStamp{}
 	if m.currentChatIndex() < 0 {
 		m.msgOffsets = nil
@@ -91,8 +88,10 @@ func (m *Model) renderViewport() {
 		m.viewport.SetContent(m.styles.plainText.Render("connecting..."))
 		return
 	}
-	content, offsets := m.renderMessagesWithOffsets()
-	m.msgOffsets = offsets
+	var content string
+	m.rowCache().refresh(len(m.currentMessages()), func() {
+		content, m.msgOffsets = m.renderMessagesWithOffsets()
+	})
 	m.viewportLines = strings.Split(content, "\n")
 	m.viewport.SetContentLines(m.viewportLines)
 	m.renderedFor = m.viewportStamp()
