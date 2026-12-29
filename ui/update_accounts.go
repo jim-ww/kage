@@ -1,6 +1,10 @@
 package ui
 
-import "github.com/jim-ww/kage/ui/modal"
+import (
+	"maps"
+
+	"github.com/jim-ww/kage/ui/modal"
+)
 
 // What handleEventMsg hands on about accounts, chats and contacts.
 
@@ -33,11 +37,10 @@ func (m Model) onChatAdded(msg ChatAddedMsg) (Model, Cmd) {
 		}
 		chat.Subscription, chat.SubscriptionPending, chat.SubscriptionRequest = msg.Chat.Subscription, msg.Chat.SubscriptionPending, msg.Chat.SubscriptionRequest
 		m.accounts[msg.AccountIdx].Chats[idx] = chat
-		var cmd Cmd
-		if msg.AccountIdx == m.currentAccount {
-			cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))
+		if msg.AccountIdx != m.currentAccount {
+			return m, nil
 		}
-		return m, cmd
+		return m, m.relistChats(m.selectedAddress())
 	}
 	// A chat the user hid stays hidden: it goes to the stash, where
 	// unhiding (or the auto-unhide an incoming message triggers) picks
@@ -209,14 +212,50 @@ func (m Model) onAccountRemoved(msg AccountRemovedMsg) (Model, Cmd) {
 		// and the broadcast that tells every other client.
 		return m, nil
 	}
-	name := m.accounts[msg.Index].DisplayName()
-	m.accounts[msg.Index].Removed = true
-	m.accounts[msg.Index].Connecting = false
-	m.accounts[msg.Index].ConnectError = ""
-	if msg.Index == m.currentAccount {
-		m.refreshViewport()
+	acct := &m.accounts[msg.Index]
+	name := acct.DisplayName()
+	acct.Removed, acct.Connecting, acct.ConnectError = true, false, ""
+	acct.Chats, acct.Messages, acct.HistoryMore, acct.HistoryNewer = nil, nil, nil, nil
+	delete(m.hiddenChats, msg.Index)
+	m.dropComposed(msg.Index)
+	return m, Batch(m.leaveRemovedAccount(), m.showNotification("removed account "+name))
+}
+
+// dropComposed forgets what's composed in an account's chats, the open one's
+// too.
+func (m *Model) dropComposed(accountIdx int) {
+	ofAccount := func(key chatKey) bool { return key.accountIdx == accountIdx }
+	maps.DeleteFunc(m.composed, func(key chatKey, _ composedExtras) bool { return ofAccount(key) })
+	maps.DeleteFunc(m.unsavedDrafts, func(key chatKey, _ string) bool { return ofAccount(key) })
+	if m.openChatAddress == "" || m.openChatAccountIdx != accountIdx {
+		return
 	}
-	return m, m.showNotification("removed account " + name)
+	m.typingActiveTo, m.typingPaused = "", false // no one left to tell
+	m.cancelPending()
+	m.pendingAttachments, m.selectedAttachment = nil, -1
+	m.setComposeValue("")
+	m.resetDraftHistory("")
+	m.openChatAddress = ""
+	m.updateSizes()
+}
+
+// leaveRemovedAccount switches from an account removed to the first one
+// left, or to no chats without one.
+func (m *Model) leaveRemovedAccount() Cmd {
+	if m.currentAccount >= len(m.accounts) || !m.accounts[m.currentAccount].Removed {
+		return nil
+	}
+	if m.selectedView == viewChat {
+		m.setSelectedView(viewChats)
+	}
+	if active := m.activeAccounts(); len(active) > 0 {
+		return m.switchAccount(active[0])
+	}
+	m.chats.ClearFilter()
+	cmd := m.chats.SetItems(nil)
+	m.selectedMsg = 0
+	m.refreshViewport()
+	return cmd
 }
 
 // onAccountPasswordChanged applies an AccountPasswordChangedMsg.

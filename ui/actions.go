@@ -21,6 +21,7 @@ func (m *Model) switchAccount(index int) Cmd {
 	m.lastClickedMsgIdx = -1
 	m.lastClickTime = time.Time{}
 	m.selectedMsg = 0
+	m.chats.ClearFilter() // typed for the other account's chats
 	cmd := m.chats.SetItems(chatItems(m.accounts[index].Chats))
 	m.chats.Select(0)
 	if msgs := m.currentMessages(); len(msgs) > 0 {
@@ -385,7 +386,7 @@ func (m *Model) moveSidebarCursor(delta int) {
 	} else {
 		m.chats.CursorDown()
 	}
-	m.selectChatItem(m.currentChatIndex())
+	m.selectChatItem(m.chats.Index())
 }
 
 // accountPage is the accounts the switcher has room for, by index: the

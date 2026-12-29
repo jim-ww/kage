@@ -237,6 +237,7 @@ type Model struct {
 	width, height  int
 	cursor         int
 	filterState    FilterState
+	held           int // the item selected while a filter is typed
 	items          []Item
 	filteredItems  filteredItems
 	delegate       Delegate
@@ -275,48 +276,71 @@ func (m *Model) SetShowPagination(v bool) {
 // Items is every item, filtered or not.
 func (m Model) Items() []Item { return m.items }
 
-// SetItems replaces the items, the cursor staying at the same item index; a
-// filter in place is run again.
+// SetItems replaces the items, the cursor staying at the same item index, or
+// on the first shown if a filter in place, run again, leaves it out: the
+// caller selects the item it's about with SelectItem.
 func (m *Model) SetItems(items []Item) runtime.Cmd {
 	selected := m.GlobalIndex()
 	m.items = items
-	m.refilter(selected)
+	m.refilter()
+	if m.filterState == FilterApplied {
+		m.Select(max(0, m.visibleIndex(selected)))
+	}
 	m.updateKeybindings()
 	return nil
 }
 
-// refilter runs a filter in place again, with the cursor on item index
-// selected if it's still shown.
-func (m *Model) refilter(selected int) {
+// refilter runs a filter in place again.
+func (m *Model) refilter() {
 	if m.filterState != Unfiltered {
 		m.filteredItems = m.filterMatches()
 	}
 	m.updatePagination()
-	if m.filterState != Unfiltered {
-		m.SelectItem(selected)
-	}
 }
 
-// SelectItem puts the cursor on item index, counted among all of them; on
-// the first shown if a filter leaves that one out.
+// visibleIndex is where the filter shows item index, -1 if it doesn't.
+func (m Model) visibleIndex(index int) int {
+	return slices.IndexFunc(m.filteredItems, func(f filteredItem) bool { return f.index == index })
+}
+
+// SelectItem selects item index, counted among all of them. A set filter that
+// leaves it out is dropped, rather than another item selected for it.
 func (m *Model) SelectItem(index int) {
-	if m.filterState != Unfiltered {
-		index = max(0, slices.IndexFunc(m.filteredItems, func(f filteredItem) bool { return f.index == index }))
+	switch {
+	case index < 0:
+		m.GoToStart()
+	case m.filterState == Filtering:
+		m.held = index
+	case m.filterState == FilterApplied:
+		visible := m.visibleIndex(index)
+		if visible < 0 {
+			m.ClearFilter()
+			visible = index
+		}
+		m.Select(visible)
+	default:
+		m.Select(index)
 	}
-	m.Select(index)
 }
 
-// Select puts the cursor on visible item index.
+// Select puts the cursor on visible item index, selecting it.
 func (m *Model) Select(index int) {
 	m.Paginator.Page = index / m.Paginator.PerPage
 	m.cursor = index % m.Paginator.PerPage
+	if m.filterState == Filtering {
+		m.held = m.ItemIndex(index)
+	}
 }
 
-// SetItem replaces item index; a filter in place is run again.
+// SetItem replaces item index; a filter in place is run again, unless it
+// would leave out the item selected (see SelectItem).
 func (m *Model) SetItem(index int, item Item) runtime.Cmd {
 	selected := m.GlobalIndex()
 	m.items[index] = item
-	m.refilter(selected)
+	m.refilter()
+	if m.filterState != Unfiltered {
+		m.SelectItem(selected)
+	}
 	return nil
 }
 
@@ -354,13 +378,16 @@ func (m Model) Filtered(index int) bool {
 // Index is the cursor's index among the visible items.
 func (m Model) Index() int { return m.Paginator.Page*m.Paginator.PerPage + m.cursor }
 
-// GlobalIndex is the cursor's item's index among all items.
+// GlobalIndex is the selected item's index among all items: the cursor's, or
+// while a filter is typed the one from before, until enter picks a match.
 func (m Model) GlobalIndex() int {
-	index := m.Index()
-	if m.filterState == Unfiltered {
-		return index
+	switch m.filterState {
+	case Unfiltered:
+		return m.Index()
+	case Filtering:
+		return m.held
 	}
-	return m.ItemIndex(index)
+	return m.ItemIndex(m.Index())
 }
 
 // ItemIndex is visible item index's index among all items, -1 if there's no
@@ -456,15 +483,18 @@ func (m *Model) SetSize(width, height int) {
 	m.updateKeybindings()
 }
 
-func (m *Model) resetFiltering() {
+// ClearFilter shows every item again, the one selected still selected.
+func (m *Model) ClearFilter() {
 	if m.filterState == Unfiltered {
 		return
 	}
+	selected := m.GlobalIndex()
 	m.filterState = Unfiltered
 	m.FilterInput.Reset()
 	m.filteredItems = nil
 	m.updatePagination()
 	m.updateKeybindings()
+	m.SelectItem(selected)
 }
 
 func (m Model) itemsAsFilterItems() filteredItems {
@@ -538,7 +568,7 @@ func (m *Model) handleBrowsing(msg runtime.Msg) runtime.Cmd {
 		km := m.KeyMap
 		switch {
 		case key.Matches(k, km.ClearFilter):
-			m.resetFiltering()
+			m.ClearFilter()
 		case key.Matches(k, km.CursorUp):
 			m.CursorUp()
 		case key.Matches(k, km.CursorDown):
@@ -555,6 +585,7 @@ func (m *Model) handleBrowsing(msg runtime.Msg) runtime.Cmd {
 			if m.FilterInput.Value() == "" {
 				m.filteredItems = m.itemsAsFilterItems()
 			}
+			m.held = m.GlobalIndex()
 			m.GoToStart()
 			m.filterState = Filtering
 			m.FilterInput.CursorEnd()
@@ -573,7 +604,7 @@ func (m *Model) handleFiltering(msg runtime.Msg) runtime.Cmd {
 	if k, ok := msg.(keyname.Key); ok {
 		switch {
 		case key.Matches(k, m.KeyMap.CancelWhileFiltering):
-			m.resetFiltering()
+			m.ClearFilter()
 			m.KeyMap.Filter.SetEnabled(true)
 			m.KeyMap.ClearFilter.SetEnabled(false)
 		case key.Matches(k, m.KeyMap.AcceptWhileFiltering):
@@ -581,14 +612,14 @@ func (m *Model) handleFiltering(msg runtime.Msg) runtime.Cmd {
 				break
 			}
 			if len(m.VisibleItems()) == 0 {
-				m.resetFiltering()
+				m.ClearFilter()
 				break
 			}
 			m.FilterInput.Blur()
 			m.filterState = FilterApplied
 			m.updateKeybindings()
 			if m.FilterInput.Value() == "" {
-				m.resetFiltering()
+				m.ClearFilter()
 			}
 		}
 	}
@@ -598,6 +629,7 @@ func (m *Model) handleFiltering(msg runtime.Msg) runtime.Cmd {
 	cmds = append(cmds, cmd)
 	if changed {
 		m.filteredItems = m.filterMatches()
+		m.GoToStart()
 		m.KeyMap.AcceptWhileFiltering.SetEnabled(m.FilterInput.Value() != "")
 	}
 	m.updatePagination()

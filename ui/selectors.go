@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -149,14 +151,15 @@ func (m *Model) setChatLastMessage(accountIdx, chatIdx int, content string) Cmd 
 	return m.sortChatsByActivity(accountIdx)
 }
 
-// previewChanged is setChatLastMessage for a change to the loaded message at
-// idx: only the chat's newest is previewed.
+// previewChanged previews a change to the loaded message at idx, if it's the
+// chat's newest. The chat keeps its place: nothing new was said.
 func (m *Model) previewChanged(accountIdx, chatIdx, idx int, content string) Cmd {
 	acct := m.accounts[accountIdx]
 	if acct.HistoryNewer[chatIdx] || idx != len(acct.Messages[chatIdx])-1 {
 		return nil
 	}
-	return m.setChatLastMessage(accountIdx, chatIdx, content)
+	acct.Chats[chatIdx].LastMessage = content
+	return m.sortChatsByActivity(accountIdx)
 }
 
 // syncPreview makes a chat's preview its newest message, once messages came,
@@ -208,7 +211,7 @@ func (m *Model) setChatUnread(accountIdx, chatIdx, count int) Cmd {
 // (Account.Name), or -1 if none matches.
 func (m Model) accountIndexByJID(jid string) int {
 	for i, acct := range m.accounts {
-		if acct.Name == jid {
+		if acct.Name == jid && !acct.Removed { // it may be added again
 			return i
 		}
 	}
@@ -357,6 +360,7 @@ func (m *Model) applyChatDraft(accountIdx, chatIdx int, text string) Cmd {
 		return nil
 	}
 	old := chat.Draft
+	delete(m.unsavedDrafts, chatKey{accountIdx, chat.Address}) // stored since
 	cmd := m.setChatDraft(accountIdx, chatIdx, text)
 	if accountIdx != m.openChatAccountIdx || chat.Address != m.openChatAddress {
 		return cmd
@@ -384,42 +388,86 @@ func (m *Model) applyChatDraft(accountIdx, chatIdx int, text string) Cmd {
 }
 
 // saveChatDraft updates chatIdx's draft in memory and persists it so it
-// survives a restart. Best-effort: a persistence
-// failure doesn't roll back the in-memory draft.
+// survives a restart. One that couldn't be is kept in unsavedDrafts.
 func (m *Model) saveChatDraft(accountIdx, chatIdx int, text string) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
 	}
 	chat := m.accounts[accountIdx].Chats[chatIdx]
-	if chat.Draft == text {
+	key := chatKey{accountIdx, chat.Address}
+	if _, unsaved := m.unsavedDrafts[key]; chat.Draft == text && !unsaved {
 		return nil
 	}
 	cmd := m.setChatDraft(accountIdx, chatIdx, text)
 	if chat.Address == "" {
 		return cmd
 	}
-	accountJID, address, saver := m.accounts[accountIdx].Name, chat.Address, m.daemon
+	accountJID, saver := m.accounts[accountIdx].Name, m.daemon
 	return Batch(cmd, func() Msg {
-		_ = saver.SaveDraft(accountJID, address, text)
-		return nil
+		return draftSavedMsg{key: key, text: text, err: saver.SaveDraft(accountJID, key.address, text)}
 	})
 }
 
-// FlushDraft saves the open chat's draft if changed, for after the program
-// stops.
-func (m Model) FlushDraft() {
-	if m.openChatAddress == "" {
-		return
+// draftSavedMsg is the daemon's answer to a saveChatDraft.
+type draftSavedMsg struct {
+	key  chatKey
+	text string
+	err  error
+}
+
+// onDraftSaved says a draft wasn't saved, once until one of that chat's is.
+func (m *Model) onDraftSaved(msg draftSavedMsg) Cmd {
+	_, known := m.unsavedDrafts[msg.key]
+	if msg.err == nil {
+		delete(m.unsavedDrafts, msg.key)
+		return nil
 	}
-	chatIdx := m.chatIndexByAddress(m.openChatAccountIdx, m.openChatAddress)
-	if chatIdx < 0 {
-		return
+	if _, ok := m.accountAt(msg.key.accountIdx); !ok {
+		return nil
 	}
-	chat := m.accounts[m.openChatAccountIdx].Chats[chatIdx]
-	if chat.Draft == m.composeValue() {
-		return
+	if m.unsavedDrafts == nil {
+		m.unsavedDrafts = map[chatKey]string{}
 	}
-	_ = m.daemon.SaveDraft(m.accounts[m.openChatAccountIdx].Name, chat.Address, m.composeValue())
+	m.unsavedDrafts[msg.key] = msg.text
+	if known {
+		return nil
+	}
+	return m.showNotification("draft to " + msg.key.address + " not saved: " + msg.err.Error())
+}
+
+// draftText is the open chat's draft as typed so far: the compose box's
+// text, or the one put aside while a message is edited there.
+func (m Model) draftText() string {
+	switch {
+	case m.editingMsg.empty():
+		return m.composeValue()
+	case m.stashedDraft != nil:
+		return *m.stashedDraft
+	}
+	return ""
+}
+
+// FlushDraft saves the open chat's draft if changed, and those that couldn't
+// be saved before, for after the program stops.
+func (m Model) FlushDraft() error {
+	unsaved := maps.Clone(m.unsavedDrafts)
+	if chatIdx := m.chatIndexByAddress(m.openChatAccountIdx, m.openChatAddress); m.openChatAddress != "" && chatIdx >= 0 {
+		key := chatKey{m.openChatAccountIdx, m.openChatAddress}
+		text := m.draftText()
+		if _, failed := unsaved[key]; failed || m.accounts[key.accountIdx].Chats[chatIdx].Draft != text {
+			if unsaved == nil {
+				unsaved = map[chatKey]string{}
+			}
+			unsaved[key] = text
+		}
+	}
+	var errs []error
+	for key, text := range unsaved {
+		if err := m.daemon.SaveDraft(m.accounts[key.accountIdx].Name, key.address, text); err != nil {
+			errs = append(errs, fmt.Errorf("draft to %s not saved: %w", key.address, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // chatKey names a chat by account and address.

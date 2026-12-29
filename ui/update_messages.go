@@ -448,7 +448,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 			return m, nil, true
 		}
 		m.accounts = append(m.accounts, msg.Account)
-		return m, m.showNotification("account added: " + msg.Account.Name), true
+		return m, Batch(m.leaveRemovedAccount(), m.showNotification("account added: "+msg.Account.Name)), true
 
 	case AccountAppearedMsg:
 		if m.accountIndexByJID(msg.Account.Name) >= 0 {
@@ -460,7 +460,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 			return m, nil, true
 		}
 		m.accounts = append(m.accounts, msg.Account)
-		return m, m.showNotification("account added elsewhere: " + msg.Account.Name), true
+		return m, Batch(m.leaveRemovedAccount(), m.showNotification("account added elsewhere: "+msg.Account.Name)), true
 
 	case AccountAddErrorMsg:
 		if md := m.modals.Find(addAccountModalID); md != nil {
@@ -709,10 +709,13 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		}
 		if chat, ok := m.currentChat(); ok && chat.Address == msg.addr {
 			if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
-				return m, m.saveChatDraft(msg.accountIdx, chatIdx, m.composeValue()), true
+				return m, m.saveChatDraft(msg.accountIdx, chatIdx, m.draftText()), true
 			}
 		}
 		return m, nil, true
+
+	case draftSavedMsg:
+		return m, m.onDraftSaved(msg), true
 
 	case TypingMsg:
 		return m, m.setPeerTyping(msg.AccountIdx, msg.From, msg.Nick, msg.Typing), true
@@ -1161,9 +1164,6 @@ func (m Model) onMessageCorrected(msg MessageCorrectedMsg) (Model, Cmd) {
 	msgs[idx].EncMethod = msg.EncMethod
 	msgs[idx].UntrustedKey = msg.UntrustedKey
 	msgs[idx].Edited = true
-	// Asked before previewChanged: the activity bump it applies re-sorts
-	// the list, after which chatIdx names a different chat (see
-	// IncomingMessageMsg).
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
 	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, MessagePreviewContent(msgs[idx]))
 	if isOpenChat {
@@ -1184,9 +1184,6 @@ func (m Model) onMessageRetracted(msg MessageRetractedMsg) (Model, Cmd) {
 		return m, nil
 	}
 	msgs[idx].Retracted = true
-	// Asked before previewChanged: the activity bump it applies re-sorts
-	// the list, after which chatIdx names a different chat (see
-	// IncomingMessageMsg).
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
 	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, retractedPreview)
 	if isOpenChat {
@@ -1376,9 +1373,6 @@ func (m Model) onMessageReactions(msg MessageReactionsMsg) (Model, Cmd) {
 		return m, nil
 	}
 	msgs[idx].Reactions = msg.Reactions
-	// Asked before previewChanged: the activity bump it applies re-sorts
-	// the list, after which chatIdx names a different chat (see
-	// IncomingMessageMsg).
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
 	preview := MessagePreviewContent(msgs[idx])
 	if len(msg.Reactions) > 0 {

@@ -18,8 +18,7 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 	// Otherwise keys typed into the filter (e.g. "l") get matched against
 	// global bindings like ChatOpen first and never reach the list.
 	if m.selectedView == viewChats && m.chats.FilterState() == rowlist.Filtering {
-		var cmd Cmd
-		*m.chats, cmd = m.chats.Update(msg)
+		cmd := m.updateChatList(msg)
 		return m, cmd, true
 	}
 

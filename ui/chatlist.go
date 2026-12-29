@@ -98,6 +98,18 @@ func (m Model) selectedAddress() string {
 	return chat.Address
 }
 
+// updateChatList has the chat list act on msg; another chat it selects is
+// shown once the selection settles.
+func (m *Model) updateChatList(msg Msg) (cmd Cmd) {
+	prev := m.currentChatIndex()
+	*m.chats, cmd = m.chats.Update(msg)
+	if m.currentChatIndex() == prev {
+		return cmd
+	}
+	m.chatSwitchGen++
+	return Batch(cmd, chatSwitchTimer(m.chatSwitchGen))
+}
+
 // relistChats shows the current account's chats, changed in any way, in the
 // list, which keeps selected, the address of the chat it had selected,
 // selected. With that chat gone the one that took its place is, and the

@@ -143,6 +143,8 @@ type Model struct {
 	// composed is the reply and attachments left in the chats that aren't
 	// open; the open one's are in replyTo, pendingAttachments, ...
 	composed map[chatKey]composedExtras
+	// unsavedDrafts are the drafts the daemon failed to store.
+	unsavedDrafts map[chatKey]string
 
 	lastKey time.Time // the last key press, see askAfterTyping
 

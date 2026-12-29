@@ -383,7 +383,9 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	// Flush any not-yet-autosaved compose text before exiting - the periodic
 	// debounce (see ui.draftSaveDebounce) only fires after a few idle
 	// seconds, so quitting right after typing would otherwise lose it.
-	app.Model().FlushDraft()
+	if draftErr := app.Model().FlushDraft(); draftErr != nil {
+		fmt.Fprintln(os.Stderr, "kage:", draftErr)
+	}
 	return err
 }
 

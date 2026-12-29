@@ -364,7 +364,6 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 	case viewAccounts:
 		// Account focus is handled by global keys only.
 	case viewChats:
-		prev := m.chats.Index()
 		// Not filtering here (see updateKeyMsg), so no text is typed: the
 		// list's own bindings (j/k, /, ...) match by physical key.
 		listMsg := msg
@@ -373,12 +372,7 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 				listMsg = p
 			}
 		}
-		*m.chats, cmd = m.chats.Update(listMsg)
-		cmds = append(cmds, cmd)
-		if m.chats.Index() != prev {
-			m.chatSwitchGen++
-			cmds = append(cmds, chatSwitchTimer(m.chatSwitchGen))
-		}
+		cmds = append(cmds, m.updateChatList(listMsg))
 	case viewChat:
 		if pasteMsg, ok := msg.(event.Paste); ok {
 			// The terminal's paste key with no text on the clipboard:

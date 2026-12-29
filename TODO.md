@@ -23,10 +23,8 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - any small change renders every loaded message again (ui/viewport_refresh.go): felt from about 2000 messages
   - memory grows with sixel previews (ui/sixel.go)
   - avatars are loaded before the window shows: a hostile one delays it by about a second
-- UI bugs:
-  - clearing the chat filter jumps to another chat; a draft that fails to save says nothing; a removed account's chat stays open for typing
 - code and tests:
-  - the UI's message handlers repeat the same steps and have drifted apart, hence some of the bugs above
+  - the UI's message handlers repeat the same steps and have drifted apart, hence some of the review's bugs
   - syncArchive (account.go) is only called by tests
   - TestTightenAttachmentCache fails when run alone; TestRegisterWithRoomLive always does (the room takes registrations only from its members)
   - no test checks that every event broadcast is one of events (ipc_rpc.go): one that isn't is dropped with only a log line
