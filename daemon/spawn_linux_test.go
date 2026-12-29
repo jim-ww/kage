@@ -5,9 +5,30 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 )
+
+// TestStartSaysWhatsWrongWithConfig: a service that can't start with the
+// config it's given isn't started, and it's said why.
+func TestStartSaysWhatsWrongWithConfig(t *testing.T) {
+	if os.Getenv("KAGE_TEST_SPAWNED") != "" {
+		t.Skip("started as the service")
+	}
+	t.Setenv("KAGE_TEST_SPAWNED", "1") // the service would be this test binary
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	broken := filepath.Join(dir, "broken.toml")
+	if err := os.WriteFile(broken, []byte("not a setting"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{filepath.Join(dir, "typo.toml"), broken} {
+		if err := EnsureRunning(path, false, false); err == nil || !strings.Contains(err.Error(), path) {
+			t.Errorf("starting with %s: %v, want what's wrong with it", path, err)
+		}
+	}
+}
 
 // TestStopLeavesStalePIDAlone: once the service has exited, the PID left
 // in its lock file may be another program's; neither stop nor reload

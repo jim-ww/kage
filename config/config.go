@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -441,38 +442,21 @@ func File(name string) (string, error) {
 	return filepath.Join(dir, name), nil
 }
 
-func candidatePaths() []string {
-	paths := make([]string, 0, 3)
-	if env := strings.TrimSpace(os.Getenv("KAGE_CONFIG")); env != "" {
-		paths = append(paths, env)
-	}
-	paths = append(paths, "config.toml")
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		paths = append(paths, filepath.Join(home, ".config", "kage", "config.toml"))
-	}
-	return paths
-}
-
-// Load reads path, or the first of $KAGE_CONFIG, ./config.toml and
-// ~/.config/kage/config.toml. With none, it's the defaults.
+// Load reads path, else $KAGE_CONFIG, else ~/.config/kage/config.toml. Only
+// the last may be missing: it's the defaults then. Never one just lying in
+// the current directory: a config can run commands.
 func Load(path string) (Config, error) {
-	for _, p := range append([]string{path}, candidatePaths()...) {
-		if p == "" {
-			continue
-		}
-		cfg, found, err := loadConfigFile(p)
-		if err != nil {
-			return defaultConfig(), err
-		}
-		if found {
-			cfg.Path = p
-			return loadStateInto(cfg)
-		}
+	defaultPath, _ := defaultConfigPath()
+	path = cmp.Or(path, strings.TrimSpace(os.Getenv("KAGE_CONFIG")), defaultPath)
+	cfg, found, err := loadConfigFile(path)
+	if err != nil {
+		return defaultConfig(), err
 	}
-	cfg := defaultConfig()
-	if defaultPath, err := DefaultWritePath(); err == nil {
-		cfg.Path = defaultPath
+	// The default one is also asked for by path: by the TUI, of the daemon.
+	if !found && path != defaultPath {
+		return defaultConfig(), fmt.Errorf("config %q: no such file (to start a new one, create it empty)", path)
 	}
+	cfg.Path = path
 	return loadStateInto(cfg)
 }
 

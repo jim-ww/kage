@@ -14,13 +14,9 @@ import (
 	"github.com/jim-ww/kage/ui"
 )
 
-// DefaultWritePath returns where a newly generated config should be written:
-// $KAGE_CONFIG if set, otherwise the XDG-style default
-// ~/.config/kage/config.toml (created if the directory doesn't exist).
-func DefaultWritePath() (string, error) {
-	if env := os.Getenv("KAGE_CONFIG"); env != "" {
-		return env, nil
-	}
+// defaultConfigPath is ~/.config/kage/config.toml, its directory created if
+// it doesn't exist.
+func defaultConfigPath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("finding home directory: %w", err)

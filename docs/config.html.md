@@ -2,7 +2,7 @@
 
 Everything you can set in config.toml.
 
-kage reads `~/.config/kage/config.toml`, or the file given with `--config` or `$KAGE_CONFIG`. It's a [TOML](https://toml.io) file. Every setting is optional, and one left out keeps the default shown here. kage never writes defaults into the file, so it stays a short list of what you changed.
+kage reads `~/.config/kage/config.toml`, or the file given with `--config` or `$KAGE_CONFIG`, which has to exist (an empty one will do). It's a [TOML](https://toml.io) file. Every setting is optional, and one left out keeps the default shown here. kage never writes defaults into the file, so it stays a short list of what you changed.
 
 Settings are grouped in tables. A setting can be written under its table's header, or anywhere before the first header with the table in front:
 

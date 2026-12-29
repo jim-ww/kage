@@ -122,6 +122,10 @@ func EnsureRunning(cfgPath string, debug bool, debugXML bool) error {
 	if probeSocket(sockPath) {
 		return nil // already running
 	}
+	// Checked here too: what's wrong with it would only be in the log.
+	if _, err := config.Load(cfgPath); err != nil {
+		return err
+	}
 
 	exe, err := os.Executable()
 	if err != nil {
