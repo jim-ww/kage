@@ -204,15 +204,15 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 		}
 
 	case matchesKey(msg, m.keys.RedoDraft):
-		if m.selectedView == viewChat && m.redoDraft() {
+		if old := m.composeValue(); m.selectedView == viewChat && m.redoDraft() {
 			m.updateSizes()
-			return m, nil, true
+			return m, m.notifyTypingChanged(old), true
 		}
 
 	case matchesKey(msg, m.keys.UndoDraft):
-		if m.selectedView == viewChat && m.undoDraft() {
+		if old := m.composeValue(); m.selectedView == viewChat && m.undoDraft() {
 			m.updateSizes()
-			return m, nil, true
+			return m, m.notifyTypingChanged(old), true
 		}
 
 	case matchesKey(msg, m.keys.Switch):

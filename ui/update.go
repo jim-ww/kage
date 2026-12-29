@@ -518,7 +518,8 @@ func (m *Model) onComposingFailed(msg composingFailedMsg) {
 }
 
 // typingSent forgets we were composing: the message just sent says
-// <active/> itself (XEP-0085 §5.3).
+// <active/> itself (XEP-0085 §5.3). With none sent, it's
+// notifyTypingStopped's to tell.
 func (m *Model) typingSent() {
 	m.typingActiveTo, m.typingPaused = "", false
 }

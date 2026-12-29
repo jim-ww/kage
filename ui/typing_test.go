@@ -125,6 +125,69 @@ func TestTypingStates(t *testing.T) {
 		bobAddr+" composing", bobAddr+" says x")
 }
 
+// TestTypingToldWithoutKeystroke: the compose box changing by something else
+// than typing, with no message sent to say so, tells the contact too.
+func TestTypingToldWithoutKeystroke(t *testing.T) {
+	const composing, paused, stopped = bobAddr + " composing", bobAddr + " paused", bobAddr + " stopped"
+	edit := []Msg{evKey("ctrl+e"), keyText("!")}
+	unedit := append(slices.Clone(edit), evKey("backspace"))
+	for name, tc := range map[string]struct {
+		keys []Msg
+		want []string
+	}{
+		"edit confirmed unchanged":         {append(slices.Clone(unedit), evKey("enter")), []string{composing, stopped}},
+		"edit confirmed unchanged, paused": {append(slices.Clone(unedit), typingPauseMsg{addr: bobAddr, gen: 2}, evKey("enter")), []string{composing, paused, stopped}},
+		"edit confirmed":                   {append(slices.Clone(edit), evKey("enter")), []string{composing, bobAddr + " says mine!"}},
+		"edit left":                        {append(slices.Clone(edit), evKey("esc")), []string{composing, stopped}},
+		"edit left for a draft":            {append(append([]Msg{keyText("x")}, edit...), evKey("esc")), []string{composing, paused}},
+		"undone":                           {[]Msg{keyText("x"), ctrlZKey()}, []string{composing, stopped}},
+		"undone and redone":                {[]Msg{keyText("x"), ctrlZKey(), ctrlShiftZKey()}, []string{composing, stopped, composing}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := &fakeTypingDaemon{}
+			m := newTestModelWithMessages([]Message{{ID: "1", Content: "mine", IsMe: true}}, d)
+			m.input.Focus()
+			for _, key := range tc.keys {
+				m = run(t, m, key)
+				waitSent(t, m, bobAddr)
+			}
+			d.check(t, tc.want...)
+		})
+	}
+}
+
+// TestTypingStoppedWithAFile: a file sent with nothing but a space typed
+// says we've stopped now, not once it's uploaded.
+func TestTypingStoppedWithAFile(t *testing.T) {
+	d := &fakeTypingDaemon{}
+	m := newTypingModel(d)
+	m.pendingAttachments = []pendingAttachment{{path: "/nowhere/a.png", name: "a.png"}}
+	m = run(t, m, keyText(" "))
+	next, _ := m.Update(evKey("enter"))
+	m = next.(Model)
+	if len(m.pendingAttachments) > 0 {
+		t.Fatal("the file wasn't sent")
+	}
+	waitSent(t, m, bobAddr)
+	d.check(t, bobAddr+" composing", bobAddr+" stopped")
+}
+
+// TestTypingStoppedForItsAccount: switching accounts while typing tells the
+// contact as the account it was typed from.
+func TestTypingStoppedForItsAccount(t *testing.T) {
+	d := &fakeTypingDaemon{}
+	m := newTypingModel(d)
+	m.accounts = append(m.accounts, Account{Chats: []Chat{{Address: carolAddr}}})
+	m = run(t, m, keyText("x"))
+	typed := m.sends.chat(0, bobAddr)
+	m.switchAccount(1)
+	<-typed.after()
+	d.check(t, bobAddr+" composing", bobAddr+" paused")
+	if m.typingActiveTo != "" {
+		t.Errorf("still typing to %s", m.typingActiveTo)
+	}
+}
+
 // TestTypingWaitsForNoDaemon: with the daemon stuck on a typing state the
 // UI goes on, the message typed goes after its "composing", and of the
 // states that waited only the newest is told.

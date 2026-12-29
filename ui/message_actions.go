@@ -90,12 +90,13 @@ func (m *Model) sendCurrentInput() Cmd {
 		if text != "" {
 			// The caption is its own message (see startAttachedSend).
 			cmds = append(cmds, m.sendText(text, chat, sendOpts))
+			m.typingSent()
 		}
 		cmds = append(cmds, m.startAttachedSend(chat.Address, sendOpts))
 		m.pendingAttachments = nil
 		m.selectedAttachment = -1
-		m.typingSent()
 		m.restoreStashedDraft()
+		m.notifyTypingStopped()
 		cmds = append(cmds, m.saveChatDraft(m.currentAccount, chatIdx, m.composeValue()))
 		m.updateSizes()
 		cmds = append(cmds, m.loadTailAfterSend())
@@ -131,6 +132,7 @@ func (m *Model) sendCurrentInput() Cmd {
 				}
 				opts.ReplaceID = msgs[editIdx].ID
 				cmds = append(cmds, m.sendChange(chat.Address, text, opts, "edit"))
+				m.typingSent()
 			}
 		}
 		m.editingMsg = msgRef{}
@@ -153,10 +155,11 @@ func (m *Model) sendCurrentInput() Cmd {
 			return Batch(cmds...)
 		}
 		cmds = append(cmds, m.sendText(text, chat, sendOpts))
+		m.typingSent()
 	}
 
-	m.typingSent()
 	m.restoreStashedDraft()
+	m.notifyTypingStopped()
 	// Re-read: the send re-sorted the chat list.
 	if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
 		cmds = append(cmds, m.saveChatDraft(m.currentAccount, chatIdx, m.composeValue()))

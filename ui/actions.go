@@ -14,6 +14,7 @@ func (m *Model) switchAccount(index int) Cmd {
 	if index < 0 || index >= len(m.accounts) || index == m.currentAccount || m.accounts[index].Removed {
 		return nil
 	}
+	m.notifyTypingStopped() // as the account it was typed from
 	m.currentAccount = index
 	m.forgetHistoryLoads()
 	m.cancelPending()
@@ -206,6 +207,7 @@ func (m *Model) cancelPending() {
 	m.lastClickedMsgIdx = -1
 	if wasComposing {
 		m.restoreStashedDraft()
+		m.notifyTypingStopped()
 	}
 	m.input.Placeholder = "message..."
 	m.updateSizes()

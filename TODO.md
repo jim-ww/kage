@@ -24,7 +24,6 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - memory grows with sixel previews (ui/sixel.go)
   - avatars are loaded before the window shows: a hostile one delays it by about a second
 - UI bugs:
-  - an edit confirmed with its text unchanged sends nothing, yet the UI forgets it told the contact "composing" (typingSent in ui/message_actions.go): they go on seeing us type
   - resizing the window scrolls the chat to the bottom
   - after a long edit of the last message the chat stops following new ones
   - the mouse wheel over the account list switches chats
