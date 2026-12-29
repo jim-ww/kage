@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"image/draw"
 	"image/gif"
@@ -42,7 +43,11 @@ type avatarAnim struct {
 	// round are the frames cut to a circle, made as they're drawn in
 	// the chat list (roundFrame).
 	round []image.Image
+	id    uint64 // tells its frames from another avatar's (frameName)
 }
+
+// frameName names a's frame i to imageFrameMarker.
+func (a *avatarAnim) frameName(i int) string { return fmt.Sprintf("%d@f%d", a.id, i) }
 
 // avatarAnims are the animated ones of avatarPictures, under avatarMu.
 var avatarAnims = map[string]*avatarAnim{}
@@ -139,6 +144,7 @@ func setAvatarFrames(jid string, frames []image.Image, delays []time.Duration) {
 	avatarAnims[key] = a
 	delete(avatarFiles, key)
 	avatarGen++
+	a.id = avatarGen
 }
 
 // advanceAvatars shows the frame due now of each of addresses' animated

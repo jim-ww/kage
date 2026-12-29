@@ -1,8 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"image"
+	"image/png"
+	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -120,6 +125,40 @@ func TestAvatarThatCantBeShownStillRedraws(t *testing.T) {
 		t.Fatal("the program never heard of the avatar's change")
 	}
 }
+
+// The avatars on disk are loaded with the window up already: it hears of
+// each one, the cached ones after the local ones they override.
+func TestWindowHearsOfLocalAvatars(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Cleanup(ui.ClearAvatarImages)
+	local := t.TempDir()
+	t.Setenv("KAGE_AVATAR_DIR", local)
+	cache, err := avatarCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []ui.Msg
+	for _, path := range []string{filepath.Join(local, "alice@localhost.png"), filepath.Join(cache, "alice@localhost.png")} {
+		var data bytes.Buffer
+		if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, ui.AvatarUpdatedMsg{JID: "alice@localhost", Path: path})
+	}
+	var got sentMsgs
+	loadLocalAvatars(&got)
+	if !slices.Equal(got, want) {
+		t.Errorf("the window heard %+v, want %+v", got, want)
+	}
+}
+
+// sentMsgs is a program that keeps what it's sent.
+type sentMsgs []ui.Msg
+
+func (s *sentMsgs) Send(msg ui.Msg) { *s = append(*s, msg) }
 
 // A daemon event that arrives while the TUI is still starting up (between
 // ipc.Dial and setProgram in main) reaches the program once it exists;

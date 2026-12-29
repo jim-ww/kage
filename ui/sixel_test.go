@@ -275,6 +275,27 @@ func TestSixelRowAvatarChanged(t *testing.T) {
 	}
 }
 
+// TestSixelRowAvatarAnimationChanged: the frames of a new animated avatar
+// are other pictures than the last one's, drawn under other keys.
+func TestSixelRowAvatarAnimationChanged(t *testing.T) {
+	d := startSixelAvatar(t, true)
+	drawn := func(frames ...image.Image) runtime.Image {
+		t.Helper()
+		setAvatarFrames("bob@example.test", frames, []time.Duration{time.Hour, time.Hour})
+		d.key("ctrl+l")
+		img, ok := imageKeyed(frameImagesOf(d), "avatar-row:bob")
+		if !ok {
+			t.Fatal("no avatar picture")
+		}
+		return img
+	}
+	first := drawn(goldenImage(64, 64), goldenImage(32, 32))
+	after := drawn(goldenImage(32, 32), goldenImage(64, 64))
+	if after.Src == first.Src || after.Key == first.Key {
+		t.Errorf("the new avatar's frame is drawn as %q, as the last one's was", after.Key)
+	}
+}
+
 // TestSixelAvatarAnimated: an animated avatar plays on the chat list's
 // selected row while the list has focus, and shows its first frame
 // otherwise; the info screen shows it still in pixels.

@@ -109,7 +109,7 @@ func TestAvatarTooLargeToDecode(t *testing.T) {
 		image.NewPaletted(image.Rect(0, 0, 5000, 5000), color.Palette{color.Black, color.White}))
 	writePNG(t, filepath.Join(dir, "c@x.test.png"), color.RGBA{200, 40, 40, 255})
 
-	n, err := LoadAvatarDir(dir)
+	n, err := LoadAvatarDir(dir, func(string, string) {})
 	if n != 1 || err == nil {
 		t.Errorf("loaded %d avatars, err %v; want 1 and what's wrong with the others", n, err)
 	}

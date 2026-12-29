@@ -122,20 +122,114 @@ func TestLoadAvatarDir(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	n, err := LoadAvatarDir(dir)
+	var told []string
+	n, err := LoadAvatarDir(dir, func(jid, _ string) { told = append(told, jid) })
 	if err != nil {
 		t.Fatalf("LoadAvatarDir: %v", err)
 	}
-	if n != 1 {
-		t.Errorf("loaded %d avatars, want 1 (non-image files skipped)", n)
+	if n != 1 || len(told) != 1 || told[0] != "alice@localhost" {
+		t.Errorf("loaded %d avatars, told of %q; want Alice's (non-image files skipped)", n, told)
 	}
 	if !hasAvatarPicture("alice@localhost") {
 		t.Error("alice@localhost.png was not loaded as her avatar")
 	}
 }
 
+// TestAvatarChangedWhileLoading: an avatar that changes while the ones on
+// disk are loaded ends up as it was changed to.
+func TestAvatarChangedWhileLoading(t *testing.T) {
+	const bob = "bob@localhost"
+	newer := color.RGBA{40, 120, 200, 255}
+	for name, tc := range map[string]struct {
+		change func(t *testing.T, dir string)
+		want   bool // a picture, the newer one
+	}{
+		"another format": {func(t *testing.T, dir string) {
+			writePNG(t, filepath.Join(dir, "new.png"), newer)
+			os.Remove(filepath.Join(dir, bob+".png"))
+			if err := LoadAvatarFile(bob, filepath.Join(dir, "new.png")); err != nil {
+				t.Error(err)
+			}
+		}, true},
+		"removed": {func(_ *testing.T, dir string) {
+			os.Remove(filepath.Join(dir, bob+".png"))
+			RemoveAvatarImage(bob)
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ClearAvatarImages()
+			t.Cleanup(ClearAvatarImages)
+			dir := t.TempDir()
+			writePNG(t, filepath.Join(dir, "alice@localhost.png"), color.RGBA{A: 255})
+			writePNG(t, filepath.Join(dir, bob+".png"), color.RGBA{200, 40, 40, 255})
+			_, err := LoadAvatarDir(dir, func(jid, _ string) {
+				if jid == "alice@localhost" {
+					tc.change(t, dir)
+				}
+			})
+			if err != nil {
+				t.Error(err)
+			}
+			wantAvatarColor(t, bob, newer, tc.want)
+		})
+	}
+}
+
+// TestAvatarLoadsInOrder: an avatar loaded while an earlier, slower load of
+// it goes on isn't overwritten by that; nor is one removed brought back.
+func TestAvatarLoadsInOrder(t *testing.T) {
+	const bob = "bob@localhost"
+	dir := t.TempDir()
+	slow, quick := filepath.Join(dir, bob+".png"), filepath.Join(dir, "quick.png")
+	writePNGFile(t, slow, image.NewRGBA(image.Rect(0, 0, 2000, 2000)))
+	newer := color.RGBA{40, 120, 200, 255}
+	writePNG(t, quick, newer)
+	for name, tc := range map[string]struct {
+		change func() error
+		want   bool
+	}{
+		"changed": {func() error { return LoadAvatarFile(bob, quick) }, true},
+		"removed": {func() error { RemoveAvatarImage(bob); return nil }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ClearAvatarImages()
+			t.Cleanup(ClearAvatarImages)
+			done := make(chan error)
+			go func() { done <- LoadAvatarFile(bob, slow) }()
+			for avatarLoadMu.TryLock() { // until the slow one is being read
+				avatarLoadMu.Unlock()
+				if hasAvatarPicture(bob) {
+					t.Fatal("test setup: the slow load was over before it was seen going on")
+				}
+			}
+			if err := tc.change(); err != nil {
+				t.Error(err)
+			}
+			if err := <-done; err != nil {
+				t.Error(err)
+			}
+			wantAvatarColor(t, bob, newer, tc.want)
+		})
+	}
+}
+
+// wantAvatarColor checks that jid's avatar is all c, or that it has none.
+func wantAvatarColor(t *testing.T, jid string, c color.RGBA, want bool) {
+	t.Helper()
+	img, ok := avatarPicture(jid)
+	if ok != want {
+		t.Fatalf("has an avatar: %v, want %v", ok, want)
+	}
+	if !ok {
+		return
+	}
+	if got := color.RGBAModel.Convert(img.At(img.Bounds().Min.X, img.Bounds().Min.Y)); got != c {
+		t.Errorf("the avatar is %v, want the newer one, %v", got, c)
+	}
+}
+
 func TestLoadAvatarDirMissingIsNotAnError(t *testing.T) {
-	n, err := LoadAvatarDir(filepath.Join(t.TempDir(), "nope"))
+	n, err := LoadAvatarDir(filepath.Join(t.TempDir(), "nope"), func(string, string) {})
 	if err != nil {
 		t.Errorf("LoadAvatarDir on a missing directory: %v", err)
 	}
@@ -243,7 +337,7 @@ func TestLoadAvatarDirHasNoMagicNames(t *testing.T) {
 	writePNG(t, filepath.Join(dir, "default.png"), color.RGBA{40, 120, 200, 255})
 	writePNG(t, filepath.Join(dir, "alice@localhost.png"), color.RGBA{220, 30, 30, 255})
 
-	n, err := LoadAvatarDir(dir)
+	n, err := LoadAvatarDir(dir, func(string, string) {})
 	if err != nil {
 		t.Fatalf("LoadAvatarDir: %v", err)
 	}

@@ -222,7 +222,6 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		// entry shouldn't stop the app from starting.
 		fmt.Fprintf(os.Stderr, "warning: %v\n", err)
 	}
-	loadLocalAvatars()
 	if len(cfg.KeyboardLayouts) > 0 {
 		if unknown := keyname.SetLayouts(cfg.KeyboardLayouts); len(unknown) > 0 {
 			fmt.Fprintf(os.Stderr, "warning: unknown keyboard_layouts %q\n", unknown)
@@ -313,9 +312,11 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	p := runtime.NewProgram(app)
 	p.SetGraphics(runtime.Graphics{Sixel: display.SixelPreviews, CellWidth: term.CellWidth, CellHeight: term.CellHeight, Tmux: termquery.InTmux()})
 	client.setProgram(p)
+	// Not waited for: decoding a contact's avatar can take a second.
+	go loadLocalAvatars(p)
 
-	// p.Send blocks until p.Run's loop is draining, so this goroutine simply
-	// waits rather than dropping the snapshot if it wins the race.
+	// What's sent before p.Run is queued for it, so the snapshot isn't lost if
+	// it's ready first.
 	go func() {
 		// Tell the daemon which chat this TUI is coming up in before asking
 		// for anything else: ui.Model's own report can't name a chat until
@@ -552,8 +553,8 @@ func sealIfInTheClear(keys *storeKeys, gen int64, v sql.NullString) (sql.NullStr
 // avatars.go) and so wins where both have a file for the same contact.
 //
 // Failures are logged and ignored — no avatar just means the swatch color
-// comes from the JID hash instead.
-func loadLocalAvatars() {
+// comes from the JID hash instead. p hears of each one loaded, to redraw.
+func loadLocalAvatars(p program) {
 	dir := os.Getenv("KAGE_AVATAR_DIR")
 	if dir == "" {
 		dir = filepath.Join("devtest", "avatars")
@@ -565,7 +566,7 @@ func loadLocalAvatars() {
 		slog.Debug("resolving avatar cache dir", "err", err)
 	}
 	for _, d := range dirs {
-		n, err := ui.LoadAvatarDir(d)
+		n, err := ui.LoadAvatarDir(d, func(jid, path string) { p.Send(ui.AvatarUpdatedMsg{JID: jid, Path: path}) })
 		if err != nil {
 			slog.Debug("loading avatars", "dir", d, "err", err)
 			continue

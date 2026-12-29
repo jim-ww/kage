@@ -48,6 +48,10 @@ var (
 	avatarGen uint64
 )
 
+// avatarLoadMu is held from reading an avatar's file to storing what's in
+// it, so of two loads the one that read last is stored last.
+var avatarLoadMu sync.Mutex
+
 // avatarStoredSize is the edge avatars are downscaled to when stored.
 const avatarStoredSize = 64
 
@@ -247,10 +251,10 @@ func writeUint8(sb *strings.Builder, v uint8) {
 const upperHalfBlock = "\u2580"
 
 // LoadAvatarDir loads every PNG/JPEG/GIF in dir as the avatar of the JID it's
-// named for, returning how many; "default" is the fallback for the rest. A
-// missing dir is fine, and a file that can't be shown doesn't keep the
-// others from loading.
-func LoadAvatarDir(dir string) (int, error) {
+// named for, returning how many, and calls loaded after each. A missing dir
+// is fine, and a file that can't be shown doesn't keep the others from
+// loading. Avatars may change meanwhile: the last change stays.
+func LoadAvatarDir(dir string, loaded func(jid, path string)) (int, error) {
 	entries, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
 		return 0, nil
@@ -258,7 +262,7 @@ func LoadAvatarDir(dir string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	loaded := 0
+	n := 0
 	var errs []error
 	for _, e := range entries {
 		if e.IsDir() {
@@ -270,13 +274,30 @@ func LoadAvatarDir(dir string) (int, error) {
 			continue
 		}
 		jid := strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))
-		if err := LoadAvatarFile(jid, filepath.Join(dir, e.Name())); err != nil {
+		path := filepath.Join(dir, e.Name())
+		ok, err := loadListedAvatar(jid, path)
+		if err != nil {
 			errs = append(errs, fmt.Errorf("reading avatar %s: %w", e.Name(), err))
-			continue
 		}
-		loaded++
+		if ok {
+			n++
+			loaded(jid, path)
+		}
 	}
-	return loaded, errors.Join(errs...)
+	return n, errors.Join(errs...)
+}
+
+// loadListedAvatar is LoadAvatarFile for a file seen in its dir earlier,
+// false if it wasn't loaded. One gone since is no error, and doesn't take
+// the avatar down: that has changed, and may be loaded from its new file.
+func loadListedAvatar(jid, path string) (bool, error) {
+	avatarLoadMu.Lock()
+	defer avatarLoadMu.Unlock()
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return false, nil
+	}
+	err := loadAvatarFile(jid, path)
+	return err == nil, err
 }
 
 // contactColors are the configured name tints, by lowercased bare JID.
@@ -378,9 +399,16 @@ func avatarGeneration() uint64 {
 // One that can't be shown leaves them their monogram: the picture shown so
 // far isn't their avatar any more.
 func LoadAvatarFile(jid, path string) error {
+	avatarLoadMu.Lock()
+	defer avatarLoadMu.Unlock()
+	return loadAvatarFile(jid, path)
+}
+
+// loadAvatarFile is LoadAvatarFile, called under avatarLoadMu.
+func loadAvatarFile(jid, path string) error {
 	img, frames, delays, err := decodeAvatarFile(path)
 	if err != nil {
-		RemoveAvatarImage(jid)
+		removeAvatarImage(jid)
 		return err
 	}
 	if frames != nil {
@@ -398,6 +426,12 @@ func LoadAvatarFile(jid, path string) error {
 // one, so they go back to their monogram rather than keeping a picture
 // they've taken down.
 func RemoveAvatarImage(jid string) {
+	avatarLoadMu.Lock()
+	defer avatarLoadMu.Unlock()
+	removeAvatarImage(jid)
+}
+
+func removeAvatarImage(jid string) {
 	key := strings.ToLower(jid)
 	avatarMu.Lock()
 	defer avatarMu.Unlock()

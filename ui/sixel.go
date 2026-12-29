@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -107,9 +106,10 @@ func imageMarker(key string, src image.Image, cols, rows int) string {
 }
 
 // imageFrameMarker is imageMarker for one frame of an animation: one mark
-// for all of them, each frame (named by frame) its own picture to the
-// runtime, which keeps it encoded for when it comes round again. Called
-// on every render, as its mark only stands for the frame last asked for.
+// for all of them, each frame (frame names it, among all ever drawn under
+// key) its own picture to the runtime, which keeps it encoded for when it
+// comes round again. Called on every render, as its mark only stands for
+// the frame last asked for.
 func imageFrameMarker(key, frame string, src image.Image, cols, rows int) string {
 	id := imageMarkID(key, src, cols, rows)
 	imageMarksMu.Lock()
@@ -317,10 +317,10 @@ func rowAvatarSpace() int {
 
 // rowAvatarSource is the avatar of name at address for its row, round: the
 // kept picture (plenty at that size); an animated one's frame on screen
-// while it plays (playing), its first frame otherwise, and which frame (-1
-// for a still avatar); without one, its initial (placeholderAvatar), side
-// pixels wide.
-func rowAvatarSource(name, address string, side int, playing bool) (image.Image, int) {
+// while it plays (playing), its first frame otherwise, and the frame's name
+// ("" for a still avatar); without one, its initial (placeholderAvatar),
+// side pixels wide.
+func rowAvatarSource(name, address string, side int, playing bool) (image.Image, string) {
 	key := strings.ToLower(address)
 	avatarMu.Lock()
 	img := avatarPictures[key]
@@ -331,13 +331,13 @@ func rowAvatarSource(name, address string, side int, playing bool) (image.Image,
 		}
 		src := roundFrame(a, frame)
 		avatarMu.Unlock()
-		return src, frame
+		return src, a.frameName(frame)
 	}
 	avatarMu.Unlock()
 	if img == nil {
-		return placeholderAvatar(name, address, side), -1
+		return placeholderAvatar(name, address, side), ""
 	}
-	return circleAvatar(img), -1
+	return circleAvatar(img), ""
 }
 
 // roundFrame is a's frame i cut to a circle (or as it is, with round
@@ -454,9 +454,9 @@ func (m Model) drawRowAvatar(body draw.Region, y int, name, address string, play
 	r := body.Sub(draw.Rect{X: 1, Y: y, W: cols, H: rowAvatarRows})
 	key := "avatar-row:" + strings.ToLower(address)
 	marker := imageMarker(key, src, cols, rowAvatarRows)
-	if frame >= 0 {
+	if frame != "" {
 		// Each frame its own picture to the runtime, kept encoded.
-		marker = imageFrameMarker(key, "f"+strconv.Itoa(frame), src, cols, rowAvatarRows)
+		marker = imageFrameMarker(key, frame, src, cols, rowAvatarRows)
 	}
 	text := marker + blocks
 	if f := m.lastFrame; f != nil {
