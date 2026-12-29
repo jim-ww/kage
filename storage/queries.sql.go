@@ -1230,6 +1230,31 @@ func (q *Queries) HasGPGChat(ctx context.Context, accountJid string) (bool, erro
 	return exists, err
 }
 
+const hasPeerKeys = `-- name: HasPeerKeys :one
+SELECT EXISTS (
+    SELECT 1
+    FROM omemoRemoteIdentity r
+    WHERE r.accountJID = ?1 AND r.peerJID = ?2
+    UNION ALL
+    SELECT 1
+    FROM openpgpKeys k
+    WHERE k.accountJID = ?1 AND k.jid = ?2
+) AS known
+`
+
+type HasPeerKeysParams struct {
+	AccountJid string `db:"account_jid"`
+	PeerJid    string `db:"peer_jid"`
+}
+
+// Whether peer_jid ever had encryption keys of its own, OMEMO's or OpenPGP's.
+func (q *Queries) HasPeerKeys(ctx context.Context, arg HasPeerKeysParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasPeerKeys, arg.AccountJid, arg.PeerJid)
+	var known bool
+	err := row.Scan(&known)
+	return known, err
+}
+
 const hasVerifiedOmemoIdentity = `-- name: HasVerifiedOmemoIdentity :one
 SELECT EXISTS (
     SELECT 1

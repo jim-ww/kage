@@ -72,7 +72,7 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0393](https://xmpp.org/extensions/xep-0393.html) Message Styling | complete (1.1.1) | Span directives are shown, styled as the text they mark (§8); a quotation's '>' is drawn as a bar, and a preformatted block's fence lines aren't shown. |
 | [XEP-0396](https://xmpp.org/extensions/xep-0396.html) Jingle Encrypted Transports - OMEMO | complete (0.2.0) | Legacy OMEMO only: OMEMO 2's key transports carry no key. |
 | [XEP-0398](https://xmpp.org/extensions/xep-0398.html) User Avatar to vCard-Based Avatars Conversion | complete (1.0.0) | Our avatar is published over PEP only; vCard photos are only read. |
-| [XEP-0402](https://xmpp.org/extensions/xep-0402.html) PEP Native Bookmarks | complete (1.2.0) | Bookmarks without autojoin aren't shown. |
+| [XEP-0402](https://xmpp.org/extensions/xep-0402.html) PEP Native Bookmarks | complete (1.2.0) | Bookmarks without autojoin aren't shown. One of a contact, or of anyone with known encryption keys, isn't joined: a server could pass them off as a room to be written to unencrypted. |
 | [XEP-0410](https://xmpp.org/extensions/xep-0410.html) MUC Self-Ping | complete (1.1.0) |  |
 | [XEP-0420](https://xmpp.org/extensions/xep-0420.html) Stanza Content Encryption | partial (0.5.0) | OMEMO 2's profile only. |
 | [XEP-0421](https://xmpp.org/extensions/xep-0421.html) Occupant identifiers for semi-anonymous MUCs | complete (1.0.1) |  |

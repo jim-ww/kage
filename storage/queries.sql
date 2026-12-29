@@ -908,6 +908,18 @@ SELECT EXISTS (
     WHERE v.accountJID = sqlc.arg(account_jid) AND v.peerJID = sqlc.arg(peer_jid)
 ) AS verified;
 
+-- name: HasPeerKeys :one
+-- Whether peer_jid ever had encryption keys of its own, OMEMO's or OpenPGP's.
+SELECT EXISTS (
+    SELECT 1
+    FROM omemoRemoteIdentity r
+    WHERE r.accountJID = sqlc.arg(account_jid) AND r.peerJID = sqlc.arg(peer_jid)
+    UNION ALL
+    SELECT 1
+    FROM openpgpKeys k
+    WHERE k.accountJID = sqlc.arg(account_jid) AND k.jid = sqlc.arg(peer_jid)
+) AS known;
+
 -- name: NoteOmemoVerifiedReplaced :exec
 -- Notes that identity_key is about to replace one the user verified, if it is.
 INSERT INTO omemoVerifiedReplaced (accountJID, peerJID)

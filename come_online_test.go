@@ -67,7 +67,7 @@ func (o *onlineAccount) start(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		connectAndSuperviseAccount(ctx, nil, o.a, 0, o.account, o.db, nil)
+		connectAndSuperviseAccount(ctx, o.a.srv, o.a, 0, o.account, o.db, nil)
 	}()
 	t.Cleanup(func() {
 		if s, _ := o.a.session(0); s != nil {

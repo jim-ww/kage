@@ -1011,6 +1011,12 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 		return nil, ui.Account{}, fmt.Errorf("account %s: loading local roster: %w", acct.JID, err)
 	}
 	slog.Debug("local roster loaded", "jid", acct.JID, "contacts", len(rows))
+	entries := make(map[string]rosterEntry, len(rows))
+	for _, r := range rows {
+		entries[r.Jid] = rosterEntry{Name: r.Name, Subs: r.Subs, Ask: r.Ask}
+	}
+	// Stored directly: nothing else has sess yet.
+	sess.roster.Store(&entries)
 	// Before any chat is built: a room's is built differently.
 	roomRows := sess.loadRooms(ctx)
 
@@ -1059,9 +1065,7 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 	chats := make([]ui.Chat, 0, len(rows))
 	messages := make(map[int][]ui.Message, len(rows))
 	historyMore := make(map[int]bool, len(rows))
-	entries := make(map[string]rosterEntry, len(rows))
 	for _, r := range rows {
-		entries[r.Jid] = rosterEntry{Name: r.Name, Subs: r.Subs, Ask: r.Ask}
 		// A room's address on the roster is the room we're in, not a contact.
 		if sess.isRoom(r.Jid) {
 			continue
@@ -1095,9 +1099,6 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 		chats = append(chats, chat)
 		historyMore[i] = hasMore
 	}
-	// Stored directly: nothing else has sess yet.
-	sess.roster.Store(&entries)
-
 	return sess, ui.Account{Name: acct.JID, Alias: acct.Alias, Chats: chats, Messages: messages, HistoryMore: historyMore, Connecting: true, Status: accountStatus(acct.Status)}, nil
 }
 

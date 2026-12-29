@@ -180,6 +180,21 @@ func (s *accountSession) isRoom(addr string) bool {
 	return ok
 }
 
+// isPerson reports whether addr is known here to be someone's address, not a
+// room's. What the server says of it proves nothing: taking a contact for a
+// room would have what's written to them sent unencrypted.
+func (s *accountSession) isPerson(ctx context.Context, addr string) bool {
+	if addr == bareJID(s.account.JID) || s.subscribed(addr) {
+		return true
+	}
+	known, err := s.db.HasPeerKeys(ctx, storage.HasPeerKeysParams{AccountJid: s.account.JID, PeerJid: addr})
+	if err != nil {
+		slog.Warn("looking up whether an address had keys", "jid", s.account.JID, "address", addr, "err", err)
+		return true
+	}
+	return known
+}
+
 // hasChat reports whether addr has a chat row: a roster entry, a room or
 // a private chat in one.
 func (s *accountSession) hasChat(addr string) bool {
@@ -278,13 +293,15 @@ func (s *accountSession) persistRoom(ctx context.Context, addr string) {
 	}
 }
 
-// loadRooms puts the stored rooms in memory, returning them.
+// loadRooms puts the stored rooms in memory, returning them. The roster has
+// to be loaded: a person stored as a room is left out.
 func (s *accountSession) loadRooms(ctx context.Context) []storage.ListRoomsRow {
 	rows, err := s.db.ListRooms(ctx, s.account.JID)
 	if err != nil {
 		slog.Warn("loading rooms", "jid", s.account.JID, "err", err)
 		return nil
 	}
+	rows = slices.DeleteFunc(rows, func(r storage.ListRoomsRow) bool { return s.isPerson(ctx, r.Jid) })
 	for _, r := range rows {
 		s.putRoom(r.Jid, r.Name, r.Nick, r.Password, r.Bookmarked)
 		s.updateRoom(r.Jid, func(st *roomState) { st.subject = r.Subject })
@@ -552,6 +569,11 @@ func (s *accountSession) syncBookmarks(ctx context.Context, srv *ipc.Server, acc
 			}
 			continue
 		}
+		if s.isPerson(ctx, b.Room) {
+			slog.Warn("not joining a person bookmarked as a room", "jid", s.account.JID, "address", b.Room)
+			broadcast(srv, ui.NoticeMsg{Text: b.Room + " is a person, but your bookmarks have them as a group chat: not joined"})
+			continue
+		}
 		slog.Debug("joining a room bookmarked elsewhere", "jid", s.account.JID, "room", b.Room)
 		s.putRoom(b.Room, b.Name, cmp.Or(b.Nick, defaultNick(s.account.JID)), b.Password, true)
 		s.persistRoom(ctx, b.Room)
@@ -587,6 +609,10 @@ func (s *accountSession) importLegacyBookmarks(ctx context.Context, client *xmpp
 			if err := client.RemoveLegacyBookmark(ctx, b.Room); err != nil {
 				slog.Warn("removing legacy room bookmark", "room", b.Room, "err", err)
 			}
+			continue
+		}
+		if s.isPerson(ctx, b.Room) {
+			bookmarks = append(bookmarks, b) // for syncBookmarks to refuse
 			continue
 		}
 		slog.Debug("importing a legacy room bookmark", "jid", s.account.JID, "room", b.Room)
@@ -1561,8 +1587,8 @@ func (a *adapter) joinRoom(accountIdx int, room, name, nick, password string, cr
 	room = j.Bare().String()
 	// A room's address a release without group chats put on the roster
 	// has no subscription: the room is joined as any other.
-	if s.subscribed(room) {
-		return fmt.Errorf("%s is a contact, not a room", room)
+	if s.isPerson(context.Background(), room) {
+		return fmt.Errorf("%s is a person, not a room", room)
 	}
 	nick = cmp.Or(strings.TrimSpace(nick), defaultNick(s.account.JID))
 	// Entering a room the first time as whoever, as the nick it reserved
