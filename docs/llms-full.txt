@@ -173,6 +173,7 @@ Clicking the tray icon opens a window in a terminal (see [`desktop.terminal_cmd`
 | Configuration | `~/.config/kage/config.toml`, or the file given with `--config` or `$KAGE_CONFIG` |
 | What kage remembers itself: the last open chat, the chat list's width, pinned and hidden chats | `state.toml`, next to the configuration |
 | Message history, encryption keys | `~/.config/kage/kage.db` |
+| Your contacts' GPG keys | `~/.config/kage/contacts.kbx` |
 | Logs | `~/.config/kage/debug.log` |
 | Downloaded attachments | `~/.cache/kage/attachments` (see [`media.attachments_dir`](https://jim-ww.github.io/kage/config.html.md#media.attachments_dir)) |
 
@@ -288,7 +289,7 @@ If messages from or to a device can't be decrypted, the session with it may be b
 
 ## GPG
 
-Instead of OMEMO, a chat can use GPG: OpenPGP for XMPP (XEP-0373, XEP-0374), with your usual GPG keys. kage runs your system's `gpg`, so it uses your keyring and gpg-agent. Set your own key with [`accounts.gpg_key_id`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_key_id). Contacts' clients only accept it with a User ID of your address, which you add with `gpg --quick-add-uid KEY xmpp:you@example.org`. When the agent needs your passphrase, kage asks for it in the window.
+Instead of OMEMO, a chat can use GPG: OpenPGP for XMPP (XEP-0373, XEP-0374), with your usual GPG keys. kage runs your system's `gpg`, so it uses your keyring and gpg-agent. The keys your contacts announce are kept apart, in a keyring of kage's own, unless your GnuPG is set to `use-keyboxd`, which has only one place for keys. Set your own key with [`accounts.gpg_key_id`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_key_id). Contacts' clients only accept it with a User ID of your address, which you add with `gpg --quick-add-uid KEY xmpp:you@example.org`. When the agent needs your passphrase, kage asks for it in the window.
 
 Every message is signed with your key, and encrypted to every key your contact announces and to yours, so your other clients and your server's archive can be read too. Your contact's keys get messages by the same [`encryption.trust`](https://jim-ww.github.io/kage/config.html.md#encryption.trust) policy as OMEMO devices; [`accounts.gpg_peers`](https://jim-ww.github.io/kage/config.html.md#accounts.gpg_peers) pins one key instead. A message is shown only if it's signed by a key its sender announces, with a User ID of their address; while that key waits for your approval, it's marked *unconfirmed key*, until you trust or verify the key.
 

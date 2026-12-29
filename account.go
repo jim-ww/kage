@@ -1009,10 +1009,14 @@ func retryInitialConnect(ctx, want context.Context, srv *ipc.Server, a *adapter,
 // connectAccountLocal loads acct's stored roster and history, no network.
 // The returned ui.Account has Connecting set.
 func connectAccountLocal(ctx context.Context, acct config.Account, queries *storage.Queries, k *storeKeys) (*accountSession, ui.Account, error) {
+	keyring, err := contactKeyring()
+	if err != nil {
+		return nil, ui.Account{}, fmt.Errorf("account %s: contacts' OpenPGP keys: %w", acct.JID, err)
+	}
 	sess := &accountSession{
 		account:    acct,
 		db:         queries,
-		gpg:        gpg.Encrypter{},
+		gpg:        gpg.Encrypter{Imported: keyring},
 		keys:       k,
 		omemoReady: make(chan struct{}),
 	}

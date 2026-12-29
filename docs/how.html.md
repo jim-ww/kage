@@ -21,6 +21,7 @@ Clicking the tray icon opens a window in a terminal (see [`desktop.terminal_cmd`
 | Configuration | `~/.config/kage/config.toml`, or the file given with `--config` or `$KAGE_CONFIG` |
 | What kage remembers itself: the last open chat, the chat list's width, pinned and hidden chats | `state.toml`, next to the configuration |
 | Message history, encryption keys | `~/.config/kage/kage.db` |
+| Your contacts' GPG keys | `~/.config/kage/contacts.kbx` |
 | Logs | `~/.config/kage/debug.log` |
 | Downloaded attachments | `~/.cache/kage/attachments` (see [`media.attachments_dir`](https://jim-ww.github.io/kage/config.html.md#media.attachments_dir)) |
 

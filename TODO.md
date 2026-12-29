@@ -9,7 +9,8 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 Found by reading the code or by a test, on 82418077: line numbers aside, reproduce each in a test before fixing.
 - security:
   - our own messages signed by another OpenPGP key our account announces aren't marked while it waits for trust (checkOpenPGPSigner): no screen lists our own keys to trust them on, as Verify your other devices does for OMEMO
-  - contacts' announced OpenPGP keys are imported into the user's own GnuPG keyring (syncOpenPGPKeys)
+  - a config.toml written by hand may be readable by everyone, account passwords in it included: warn at start (kage closes it only once it rewrites it)
+  - a contact's OpenPGP key republished with a later expiry or a new subkey isn't fetched again (syncOpenPGPKeys): the date it's announced with (XEP-0373 §4.2) is read and never compared
 - daemon:
   - a room's history keeps a gap when the room no longer knows the id it's read on from (syncRoomArchive): it takes the latest 50 instead, where a contact's archive is read on by time (recoverMAMCursor)
   - more than 2000 messages missed in a room are read only in part until the next time it's joined (roomArchiveMaxPages)

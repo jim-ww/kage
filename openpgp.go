@@ -38,8 +38,14 @@ const (
 	openPGPBlocked   = "blocked"
 )
 
+// contactKeyring is the file with contacts' OpenPGP keys, apart from the
+// user's own keyring, which kage only reads.
+func contactKeyring() (string, error) {
+	return config.File("contacts.kbx")
+}
+
 // syncOpenPGPKeys fetches the keys jid announces, imports those not in the
-// keyring and records them as announced, the others as no longer.
+// keyrings and records them as announced, the others as no longer.
 func syncOpenPGPKeys(ctx context.Context, s *accountSession, jid string) error {
 	client, err := s.liveClient()
 	if err != nil {
@@ -56,7 +62,9 @@ func syncOpenPGPKeys(ctx context.Context, s *accountSession, jid string) error {
 	}
 	var keys []string
 	for _, k := range announced {
-		if !slices.ContainsFunc(known, func(r storage.ListOpenPGPKeysRow) bool { return r.Fingerprint == k.Fingerprint }) {
+		isKnown := slices.ContainsFunc(known, func(r storage.ListOpenPGPKeysRow) bool { return r.Fingerprint == k.Fingerprint })
+		// Known, it may have been deleted from the keyring since.
+		if !isKnown || !s.gpg.Has(k.Fingerprint) {
 			data, err := client.FetchOpenPGPKey(ctx, jid, k.Fingerprint)
 			if err == nil {
 				err = s.gpg.Import(data, k.Fingerprint)
@@ -152,7 +160,7 @@ func checkOwnOpenPGPKey(s *accountSession) error {
 	if s.account.GPGKeyID == "" {
 		return errors.New("no gpg key of your own is set (gpg_key_id)")
 	}
-	uids, err := gpg.UserIDs(s.account.GPGKeyID)
+	uids, err := s.gpg.UserIDs(s.account.GPGKeyID)
 	if err != nil {
 		return err
 	}
@@ -228,7 +236,7 @@ func checkOpenPGPSigner(ctx context.Context, s *accountSession, sender, signer s
 			untrusted = untrustedOpenPGPKey(sender, signer)
 		}
 	}
-	uids, err := gpg.UserIDs(signer)
+	uids, err := s.gpg.UserIDs(signer)
 	if err != nil {
 		return "", err
 	}

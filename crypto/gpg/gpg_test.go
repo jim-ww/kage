@@ -108,6 +108,74 @@ func TestImportMismatchLeavesKeyringAlone(t *testing.T) {
 	}
 }
 
+// TestImportedKeysKeptApart checks imported keys stay out of the user's
+// keyring, readable by them only, and are used as those in it are, also
+// when a key is in both.
+func TestImportedKeysKeptApart(t *testing.T) {
+	aliceHome, bobHome := t.TempDir(), t.TempDir()
+	aliceFpr := genTestKeyUID(t, aliceHome, "xmpp:alice@example.org")
+	bobFpr := genTestKeyUID(t, bobHome, "xmpp:bob@example.org")
+	alice := Encrypter{Imported: filepath.Join(t.TempDir(), "contacts.kbx")}
+	bob := Encrypter{Imported: filepath.Join(t.TempDir(), "contacts.kbx")}
+
+	withGNUPGHOME(t, aliceHome)
+	aliceKey, err := alice.Export(aliceFpr)
+	if err != nil {
+		t.Fatalf("with nothing imported yet: %v", err)
+	}
+	withGNUPGHOME(t, bobHome)
+	bobKey, err := bob.Export(bobFpr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bob.Import(aliceKey, aliceFpr); err != nil {
+		t.Fatal(err)
+	}
+	fromBob, err := bob.SignEncrypt([]byte("hello"), bobFpr, []string{aliceFpr})
+	if err != nil {
+		t.Fatalf("encrypting to an imported key: %v", err)
+	}
+
+	withGNUPGHOME(t, aliceHome)
+	if alice.Has(bobFpr) {
+		t.Error("bob's key is there before it's imported")
+	}
+	var unknown *UnknownSignerError
+	if _, err := alice.DecryptVerify(fromBob); !errors.As(err, &unknown) {
+		t.Fatalf("without bob's key: %v, want an UnknownSignerError", err)
+	}
+	if err := alice.Import(bobKey, bobFpr); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(alice.Imported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Errorf("the imported keys have mode %o, want 600", got)
+	}
+	if (Encrypter{}).Has(bobFpr) {
+		t.Error("bob's key landed in the user's own keyring")
+	}
+	check := func(when string) {
+		t.Helper()
+		if v, err := alice.DecryptVerify(fromBob); err != nil || v.Signer != bobFpr {
+			t.Errorf("%s: reading bob's message: %+v, %v", when, v, err)
+		}
+		if uids, err := alice.UserIDs(bobFpr); err != nil || len(uids) == 0 || uids[0] != "xmpp:bob@example.org" {
+			t.Errorf("%s: bob's User IDs = %q, %v", when, uids, err)
+		}
+		if _, err := alice.SignEncrypt([]byte("hi"), aliceFpr, []string{bobFpr}); err != nil {
+			t.Errorf("%s: writing to bob: %v", when, err)
+		}
+	}
+	check("imported")
+	if err := (Encrypter{}).Import(bobKey, bobFpr); err != nil {
+		t.Fatal(err)
+	}
+	check("in the user's keyring too")
+}
+
 func TestDefaultSecretKeyID(t *testing.T) {
 	withGNUPGHOME(t, t.TempDir())
 
@@ -197,7 +265,7 @@ func TestSignEncryptDecryptVerify(t *testing.T) {
 	if err != nil || string(v.Plaintext) != "hello" || v.Signer != aliceFpr {
 		t.Fatalf("bob reading it: %+v, %v", v, err)
 	}
-	if uids, err := UserIDs(aliceFpr); err != nil || len(uids) != 1 || uids[0] != "xmpp:alice@example.org" {
+	if uids, err := e.UserIDs(aliceFpr); err != nil || len(uids) != 1 || uids[0] != "xmpp:alice@example.org" {
 		t.Fatalf("alice's User IDs = %q, %v", uids, err)
 	}
 

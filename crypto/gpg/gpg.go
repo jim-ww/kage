@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -21,6 +22,23 @@ import (
 type Encrypter struct {
 	// Timeout bounds each gpg invocation. Defaults to 10s if zero.
 	Timeout time.Duration
+
+	// Imported is the absolute path of the keyring Import puts keys in and
+	// the rest looks in too, next to the user's own; "" for the user's own.
+	// A gpg set to use-keyboxd ignores it, and keeps them with the user's.
+	Imported string
+}
+
+// keyrings is the option naming e.Imported, once there is one: gpg fails
+// on a missing file.
+func (e Encrypter) keyrings() []string {
+	if e.Imported == "" {
+		return nil
+	}
+	if _, err := os.Stat(e.Imported); err != nil {
+		return nil
+	}
+	return []string{"--keyring", e.Imported}
 }
 
 func (e Encrypter) timeout() time.Duration {
@@ -58,7 +76,7 @@ func (e Encrypter) SignEncrypt(plaintext []byte, signer string, recipients []str
 	if signer == "" {
 		return nil, fmt.Errorf("gpg: no key of our own configured to sign with")
 	}
-	args := []string{"--batch", "--yes", "--trust-model", "always", "--local-user", signer, "--sign", "--encrypt", "-r", signer}
+	args := append(e.keyrings(), "--batch", "--yes", "--trust-model", "always", "--local-user", signer, "--sign", "--encrypt", "-r", signer)
 	for _, r := range recipients {
 		args = append(args, "-r", r)
 	}
@@ -74,7 +92,7 @@ func (e Encrypter) SignEncrypt(plaintext []byte, signer string, recipients []str
 // who signed it. A signature by a key not in the keyring is an
 // UnknownSignerError.
 func (e Encrypter) DecryptVerify(ciphertext []byte) (Verified, error) {
-	out, status, err := e.runStatus(ciphertext, "--batch", "--yes", "--trust-model", "always", "--status-fd", "2", "--decrypt")
+	out, status, err := e.runStatus(ciphertext, append(e.keyrings(), "--batch", "--yes", "--trust-model", "always", "--status-fd", "2", "--decrypt")...)
 	decrypted, signer := false, ""
 	for _, line := range status {
 		f := strings.Fields(line)
@@ -114,10 +132,10 @@ func (e Encrypter) DecryptVerify(ciphertext []byte) (Verified, error) {
 	return Verified{Plaintext: out, Signer: signer}, nil
 }
 
-// UserIDs are the User IDs of fingerprint's key in the keyring that
+// UserIDs are the User IDs of fingerprint's key in the keyrings that
 // aren't revoked.
-func UserIDs(fingerprint string) ([]string, error) {
-	out, err := exec.Command("gpg", "--batch", "--list-keys", "--with-colons", fingerprint).Output()
+func (e Encrypter) UserIDs(fingerprint string) ([]string, error) {
+	out, err := exec.Command("gpg", append(e.keyrings(), "--batch", "--list-keys", "--with-colons", fingerprint)...).Output()
 	if err != nil {
 		return nil, fmt.Errorf("listing key %s: %w", fingerprint, err)
 	}
@@ -243,7 +261,7 @@ func (e Encrypter) Export(fingerprint string) ([]byte, error) {
 }
 
 // Import imports a raw (not armored) OpenPGP transferable public key — as
-// fetched from a peer's PEP node — into the local keyring, then verifies
+// fetched from a peer's PEP node — into e.Imported, then verifies
 // expectedFingerprint actually landed there. The fingerprint check matters:
 // gpg will happily import whatever key is in the data regardless of what
 // node it came from, so without it a key published under the wrong
@@ -259,10 +277,20 @@ func (e Encrypter) Import(data []byte, expectedFingerprint string) error {
 	if len(primaries) != 1 || !strings.EqualFold(primaries[0], expectedFingerprint) {
 		return fmt.Errorf("gpg import: key data holds %v, not %s alone", primaries, expectedFingerprint)
 	}
-	if _, err := e.run(data, "--batch", "--yes", "--import"); err != nil {
+	args := []string{"--batch", "--yes", "--import"}
+	if e.Imported != "" {
+		args = append([]string{"--no-default-keyring", "--keyring", e.Imported}, args...)
+	}
+	if _, err := e.run(data, args...); err != nil {
 		return fmt.Errorf("gpg import: %w", err)
 	}
-	fprs, err := listKeyFingerprints(expectedFingerprint)
+	if e.Imported != "" {
+		// gpg has everyone read it: it says who the user talks to.
+		if err := os.Chmod(e.Imported, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			slog.Warn("keeping other users off the imported keys", "path", e.Imported, "err", err)
+		}
+	}
+	fprs, err := e.listKeyFingerprints(expectedFingerprint)
 	if err != nil {
 		return fmt.Errorf("gpg import: verifying: %w", err)
 	}
@@ -272,6 +300,12 @@ func (e Encrypter) Import(data []byte, expectedFingerprint string) error {
 		}
 	}
 	return fmt.Errorf("gpg import: imported key's fingerprint doesn't match expected %s", expectedFingerprint)
+}
+
+// Has reports whether fingerprint's public key is in the keyrings.
+func (e Encrypter) Has(fingerprint string) bool {
+	fprs, err := e.listKeyFingerprints(fingerprint)
+	return err == nil && len(fprs) > 0
 }
 
 // primaryFingerprints is the primary keys' fingerprints in gpg's
@@ -294,8 +328,8 @@ func primaryFingerprints(listing []byte) []string {
 
 // listKeyFingerprints returns the fingerprint(s) of public keys matching
 // query (a key ID, fingerprint, or email — anything gpg --list-keys accepts).
-func listKeyFingerprints(query string) ([]string, error) {
-	out, err := exec.Command("gpg", "--batch", "--list-keys", "--with-colons", query).Output()
+func (e Encrypter) listKeyFingerprints(query string) ([]string, error) {
+	out, err := exec.Command("gpg", append(e.keyrings(), "--batch", "--list-keys", "--with-colons", query)...).Output()
 	if err != nil {
 		return nil, fmt.Errorf("listing keys: %w", err)
 	}
