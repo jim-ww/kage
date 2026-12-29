@@ -479,29 +479,42 @@ func (m *Model) notifyTypingChanged(oldValue string) Cmd {
 	// Even when we didn't tell it composing: the chat may still be paused
 	// from before; the daemon sends nothing it was told already.
 	if newValue == "" {
-		m.setTyping(chat.Address, TypingStopped)
-		return nil
+		return m.setTyping(chat.Address, TypingStopped)
 	}
 
+	var told Cmd
 	if m.typingActiveTo != chat.Address || m.typingPaused {
-		if !m.setTyping(chat.Address, TypingComposing) {
-			return nil
-		}
+		told = m.setTyping(chat.Address, TypingComposing)
 	}
 	m.typingGen++
-	return typingPauseTimer(chat.Address, m.typingGen)
+	return Batch(told, typingPauseTimer(chat.Address, m.typingGen))
 }
 
-// setTyping tells the daemon typing in to, noting it once told.
-func (m *Model) setTyping(to string, typing Typing) bool {
-	if err := m.daemon.SetTyping(m.currentAccount, to, typing); err != nil {
-		return false
-	}
+// setTyping notes typing in to and queues telling the daemon, in order with
+// the chat's messages: a "composing" after the message would have the peer
+// wait for another. It's told whether or not the returned cmd is run, which
+// only reports a "composing" that failed.
+func (m *Model) setTyping(to string, typing Typing) Cmd {
 	m.typingActiveTo, m.typingPaused = to, typing == TypingPaused
 	if typing == TypingStopped {
 		m.typingActiveTo = ""
 	}
-	return true
+	daemon, accountIdx := m.daemon, m.currentAccount
+	return m.sends.chat(accountIdx, to).runTyping(func() Msg {
+		err := daemon.SetTyping(accountIdx, to, typing)
+		if err == nil || typing != TypingComposing {
+			return nil
+		}
+		return composingFailedMsg{accountIdx: accountIdx, to: to}
+	})
+}
+
+// onComposingFailed forgets the "composing" that didn't get through, for
+// the next keystroke to tell it again.
+func (m *Model) onComposingFailed(msg composingFailedMsg) {
+	if msg.accountIdx == m.currentAccount && msg.to == m.typingActiveTo {
+		m.typingActiveTo, m.typingPaused = "", false
+	}
 }
 
 // typingSent forgets we were composing: the message just sent says
@@ -523,9 +536,10 @@ func (m *Model) notifyTypingStopped() {
 	if m.composeValue() != "" {
 		typing = TypingPaused
 	}
-	if m.typingPaused && typing == TypingPaused || m.setTyping(m.typingActiveTo, typing) {
-		m.typingActiveTo, m.typingPaused = "", false
+	if !m.typingPaused || typing != TypingPaused {
+		m.setTyping(m.typingActiveTo, typing)
 	}
+	m.typingActiveTo, m.typingPaused = "", false
 }
 
 func isViewportPagingKey(msg keyname.Key) bool {

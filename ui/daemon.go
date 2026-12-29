@@ -6,9 +6,9 @@ import (
 
 // Daemon is everything the UI asks of the kage daemon, which owns the XMPP
 // connections, storage and config - ui knows nothing of either. The
-// methods returning Msg or Cmd may block on the network or on a
-// slow scan of storage, so ui runs them as commands; the rest are quick
-// local writes, called straight from Update.
+// methods returning Msg or Cmd, and those that send something, may block on
+// the network or on a slow scan of storage, so ui runs them off Update; the
+// rest are quick local writes, called straight from it.
 type Daemon interface {
 	// ── Messages ────────────────────────────────────────────────────────
 

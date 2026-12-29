@@ -39,6 +39,8 @@ type sendQueue struct {
 	mu sync.Mutex
 	// jobs holds the job running, first, and those waiting.
 	jobs []func()
+	// typings counts the typing states queued, see runTyping.
+	typings int
 }
 
 // push queues job without blocking; the caller's order is the run order.
@@ -76,4 +78,22 @@ func (q *sendQueue) run(send func() Msg) Cmd {
 	result := make(chan Msg, 1)
 	q.push(func() { result <- send() })
 	return func() Msg { return <-result }
+}
+
+// runTyping is run for a typing state, skipped if a newer one is queued by
+// its turn: on a slow network they'd pile up ahead of the next message.
+func (q *sendQueue) runTyping(send func() Msg) Cmd {
+	q.mu.Lock()
+	q.typings++
+	n := q.typings
+	q.mu.Unlock()
+	return q.run(func() Msg {
+		q.mu.Lock()
+		newest := q.typings == n
+		q.mu.Unlock()
+		if !newest {
+			return nil
+		}
+		return send()
+	})
 }

@@ -20,11 +20,11 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - invisibility the server refused stays saved in the config
   - ? on shutdown the database may close before the last server ack is stored (background.go, Shutdown)
 - UI speed:
-  - typing waits for the daemon's answer in the UI's own goroutine, up to 30 s on a hung network (ui/update.go); so do pinning, hiding, deleting, encryption and search
   - any small change renders every loaded message again (ui/viewport_refresh.go): felt from about 2000 messages
   - memory grows with sixel previews (ui/sixel.go)
   - avatars are loaded before the window shows: a hostile one delays it by about a second
 - UI bugs:
+  - an edit confirmed with its text unchanged sends nothing, yet the UI forgets it told the contact "composing" (typingSent in ui/message_actions.go): they go on seeing us type
   - resizing the window scrolls the chat to the bottom
   - after a long edit of the last message the chat stops following new ones
   - the mouse wheel over the account list switches chats

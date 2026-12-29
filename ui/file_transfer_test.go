@@ -10,11 +10,47 @@ import (
 type fileTransferDaemon struct {
 	stubDaemon
 	actions []FileTransferAction
+	err     error
 }
 
 func (d *fileTransferDaemon) FileTransferAction(_ int, chat, id string, action FileTransferAction) error {
 	d.actions = append(d.actions, action)
+	return d.err
+}
+
+// stuckFileDaemon answers a file transfer action only once released.
+type stuckFileDaemon struct {
+	stubDaemon
+	release chan struct{}
+}
+
+func (d stuckFileDaemon) FileTransferAction(int, string, string, FileTransferAction) error {
+	<-d.release
 	return nil
+}
+
+// TestFileTransferActionWaitsForNoDaemon: the key declining a file leaves
+// the UI going while the daemon is stuck on it.
+func TestFileTransferActionWaitsForNoDaemon(t *testing.T) {
+	d := stuckFileDaemon{release: make(chan struct{})}
+	defer close(d.release)
+	m := newTestModelWithMessages([]Message{offeredFile()}, d)
+	m.selectedMsg = 0
+	_, cmd := updateAtOnce(t, m, parseKey(t, "ctrl+shift+d"))
+	if cmd == nil {
+		t.Fatal("the key did nothing")
+	}
+}
+
+// TestFileTransferActionFailureShown: why the daemon refused is shown.
+func TestFileTransferActionFailureShown(t *testing.T) {
+	d := &fileTransferDaemon{err: errors.New("that file isn't on offer")}
+	m := newTestModelWithMessages([]Message{offeredFile()}, d)
+	m.selectedMsg = 0
+	msgs := runCmds(m.actionOpenMessage())
+	if len(msgs) != 1 || msgs[0] != (NoticeMsg{Text: "that file isn't on offer"}) {
+		t.Errorf("got %v, want the daemon's reason", msgs)
+	}
 }
 
 func offeredFile() Message {
@@ -60,8 +96,8 @@ func TestFileOfferAcceptedAndDeclined(t *testing.T) {
 	d := &fileTransferDaemon{}
 	m := newTestModelWithMessages([]Message{offeredFile()}, d)
 	m.selectedMsg = 0
-	m.actionOpenMessage()
-	m.actionDeleteMessage()
+	runCmds(m.actionOpenMessage())
+	runCmds(m.actionDeleteMessage())
 	if len(d.actions) != 2 || d.actions[0] != FileTransferAccept || d.actions[1] != FileTransferDecline {
 		t.Errorf("actions = %v, want accept then decline", d.actions)
 	}
@@ -81,7 +117,7 @@ func TestFileTransferCancelled(t *testing.T) {
 	msg.File.State = "receiving"
 	m := newTestModelWithMessages([]Message{msg}, d)
 	m.selectedMsg = 0
-	m.actionDeleteMessage()
+	runCmds(m.actionDeleteMessage())
 	if len(d.actions) != 1 || d.actions[0] != FileTransferCancel {
 		t.Errorf("actions = %v, want cancel", d.actions)
 	}

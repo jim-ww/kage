@@ -739,8 +739,12 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 
 	case typingPauseMsg:
 		if m.typingActiveTo == msg.addr && m.typingGen == msg.gen && !m.typingPaused {
-			m.setTyping(msg.addr, TypingPaused)
+			return m, m.setTyping(msg.addr, TypingPaused), true
 		}
+		return m, nil, true
+
+	case composingFailedMsg:
+		m.onComposingFailed(msg)
 		return m, nil, true
 
 	case AccountPasswordChangedMsg:

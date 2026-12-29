@@ -701,6 +701,12 @@ func typingPauseTimer(addr string, gen int) Cmd {
 	})
 }
 
+// composingFailedMsg is a "composing" the daemon couldn't tell to.
+type composingFailedMsg struct {
+	accountIdx int
+	to         string
+}
+
 // peerTypingTimeout is how long a contact's "composing" is believed, as
 // XEP-0085 advises: a peer that drops off never sends "active". One still
 // typing sends "composing" again.

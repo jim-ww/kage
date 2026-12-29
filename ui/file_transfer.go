@@ -26,10 +26,13 @@ func (m *Model) fileTransferAction(action FileTransferAction) Cmd {
 	if !ok || !chatOK {
 		return m.showNotification("that file transfer is over")
 	}
-	if err := m.daemon.FileTransferAction(m.currentAccount, chat.Address, msg.ID, action); err != nil {
-		return m.showNotification(err.Error())
+	daemon, accountIdx := m.daemon, m.currentAccount
+	return func() Msg {
+		if err := daemon.FileTransferAction(accountIdx, chat.Address, msg.ID, action); err != nil {
+			return NoticeMsg{Text: err.Error()}
+		}
+		return nil
 	}
-	return nil
 }
 
 // actionAcceptFile accepts the selected file offered.
