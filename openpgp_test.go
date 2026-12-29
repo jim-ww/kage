@@ -39,6 +39,13 @@ func genOpenPGPKey(t *testing.T, uid string) string {
 	if out, err := exec.Command("gpg", "--batch", "--passphrase", "", "--quick-gen-key", uid, "future-default", "default", "never").CombinedOutput(); err != nil {
 		t.Fatalf("gpg --quick-gen-key: %v\n%s", err, out)
 	}
+	return keyFingerprint(t, uid)
+}
+
+// keyFingerprint is the fingerprint of the key with User ID uid in the
+// keyring at GNUPGHOME.
+func keyFingerprint(t *testing.T, uid string) string {
+	t.Helper()
 	out, err := exec.Command("gpg", "--batch", "--list-keys", "--with-colons", uid).Output()
 	if err != nil {
 		t.Fatalf("gpg --list-keys: %v", err)
@@ -48,7 +55,7 @@ func genOpenPGPKey(t *testing.T, uid string) string {
 			return f[9]
 		}
 	}
-	t.Fatal("no fingerprint for the generated key")
+	t.Fatalf("no key with User ID %s", uid)
 	return ""
 }
 

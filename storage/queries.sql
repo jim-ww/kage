@@ -530,7 +530,7 @@ ORDER BY idAttr, fromJID, emoji;
 
 
 -- name: ListOpenPGPKeys :many
-SELECT fingerprint, announced, trust
+SELECT fingerprint, announced, trust, publishedAt AS published_at
 FROM openpgpKeys
 WHERE accountJID = sqlc.arg(account_jid)
 	AND jid = sqlc.arg(jid)
@@ -545,10 +545,10 @@ WHERE accountJID = sqlc.arg(account_jid)
 
 
 -- name: AnnounceOpenPGPKey :exec
-INSERT INTO openpgpKeys (accountJID, jid, fingerprint)
-VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(fingerprint))
+INSERT INTO openpgpKeys (accountJID, jid, fingerprint, publishedAt)
+VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(fingerprint), sqlc.arg(published_at))
 ON CONFLICT (accountJID, jid, fingerprint) DO UPDATE
-SET announced = TRUE;
+SET announced = TRUE, publishedAt = excluded.publishedAt;
 
 
 -- name: SetOpenPGPKeyTrust :execrows

@@ -29,16 +29,37 @@ type Encrypter struct {
 	Imported string
 }
 
-// keyrings is the option naming e.Imported, once there is one: gpg fails
-// on a missing file.
+// keyrings are the options naming e.Imported, once there is one, and the
+// user's own keyring. gpg takes a key from the first that has it: the
+// user's may be an older copy, and is only looked in last if it's named.
 func (e Encrypter) keyrings() []string {
-	if e.Imported == "" {
+	if e.Imported == "" || !exists(e.Imported) {
 		return nil
 	}
-	if _, err := os.Stat(e.Imported); err != nil {
-		return nil
+	args := []string{"--no-default-keyring", "--keyring", e.Imported}
+	for _, name := range []string{"pubring.kbx", "pubring.gpg"} {
+		if own := filepath.Join(gnupgHome(), name); exists(own) {
+			args = append(args, "--keyring", own)
+		}
 	}
-	return []string{"--keyring", e.Imported}
+	return args
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// gnupgHome is the folder gpg keeps its files in, "" if unknown.
+func gnupgHome() string {
+	if home := os.Getenv("GNUPGHOME"); home != "" {
+		return home
+	}
+	h, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(h, ".gnupg")
 }
 
 func (e Encrypter) timeout() time.Duration {
@@ -51,6 +72,10 @@ func (e Encrypter) timeout() time.Duration {
 // ErrNotSigned is a message that isn't signed, or isn't encrypted, where
 // XEP-0373 §3.1 has both.
 var ErrNotSigned = errors.New("not signed and encrypted")
+
+// ErrSignerExpired is a signature by a key that has expired, going by the
+// copy in the keyrings.
+var ErrSignerExpired = errors.New("signed by an expired key")
 
 // UnknownSignerError is a signature by a key not in the keyring.
 type UnknownSignerError struct {
@@ -90,7 +115,7 @@ func (e Encrypter) SignEncrypt(plaintext []byte, signer string, recipients []str
 // DecryptVerify decrypts ciphertext, which has to be encrypted and signed
 // with a version 4 (or later) signature (XEP-0373 §3.1, §6.1), and says
 // who signed it. A signature by a key not in the keyring is an
-// UnknownSignerError.
+// UnknownSignerError, one by an expired key ErrSignerExpired.
 func (e Encrypter) DecryptVerify(ciphertext []byte) (Verified, error) {
 	out, status, err := e.runStatus(ciphertext, append(e.keyrings(), "--batch", "--yes", "--trust-model", "always", "--status-fd", "2", "--decrypt")...)
 	decrypted, signer := false, ""
@@ -111,7 +136,9 @@ func (e Encrypter) DecryptVerify(ciphertext []byte) (Verified, error) {
 			if len(f) > 1 {
 				return Verified{}, &UnknownSignerError{KeyID: f[1]}
 			}
-		case "BADSIG", "EXPSIG", "EXPKEYSIG", "REVKEYSIG":
+		case "EXPKEYSIG":
+			return Verified{}, ErrSignerExpired
+		case "BADSIG", "EXPSIG", "REVKEYSIG":
 			return Verified{}, fmt.Errorf("gpg: bad signature (%s)", f[0])
 		case "VALIDSIG":
 			if len(f) < 11 {
@@ -193,15 +220,7 @@ func DefaultSecretKeyID() (string, error) {
 // Returns "" if there's no gpg.conf or no such directive — not an error,
 // since most keyrings don't set one.
 func defaultKeyFromConf() string {
-	home := os.Getenv("GNUPGHOME")
-	if home == "" {
-		h, err := os.UserHomeDir()
-		if err != nil {
-			return ""
-		}
-		home = filepath.Join(h, ".gnupg")
-	}
-	data, err := os.ReadFile(filepath.Join(home, "gpg.conf"))
+	data, err := os.ReadFile(filepath.Join(gnupgHome(), "gpg.conf"))
 	if err != nil {
 		return ""
 	}
@@ -268,6 +287,7 @@ func (e Encrypter) Export(fingerprint string) ([]byte, error) {
 // fingerprint would silently get used instead of detected as a mismatch.
 // The data is read without touching the keyring first, and imported only
 // if it's exactly that one key: a mismatch never lands in the keyring.
+// A key the user has the secret of isn't imported: theirs is the original.
 func (e Encrypter) Import(data []byte, expectedFingerprint string) error {
 	shown, err := e.run(data, "--batch", "--with-colons", "--show-keys")
 	if err != nil {
@@ -276,6 +296,9 @@ func (e Encrypter) Import(data []byte, expectedFingerprint string) error {
 	primaries := primaryFingerprints(shown)
 	if len(primaries) != 1 || !strings.EqualFold(primaries[0], expectedFingerprint) {
 		return fmt.Errorf("gpg import: key data holds %v, not %s alone", primaries, expectedFingerprint)
+	}
+	if _, err := e.run(nil, "--batch", "--list-secret-keys", expectedFingerprint); err == nil {
+		return nil
 	}
 	args := []string{"--batch", "--yes", "--import"}
 	if e.Imported != "" {

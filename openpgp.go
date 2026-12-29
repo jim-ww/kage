@@ -45,7 +45,8 @@ func contactKeyring() (string, error) {
 }
 
 // syncOpenPGPKeys fetches the keys jid announces, imports those not in the
-// keyrings and records them as announced, the others as no longer.
+// keyrings or published again since (XEP-0373 §4.2: a later expiry, another
+// subkey) and records them as announced, the others as no longer.
 func syncOpenPGPKeys(ctx context.Context, s *accountSession, jid string) error {
 	client, err := s.liveClient()
 	if err != nil {
@@ -60,27 +61,34 @@ func syncOpenPGPKeys(ctx context.Context, s *accountSession, jid string) error {
 	if err != nil {
 		return err
 	}
-	var keys []string
+	var keys []storage.AnnounceOpenPGPKeyParams
 	for _, k := range announced {
-		isKnown := slices.ContainsFunc(known, func(r storage.ListOpenPGPKeysRow) bool { return r.Fingerprint == k.Fingerprint })
+		key := storage.AnnounceOpenPGPKeyParams{AccountJid: s.account.JID, Jid: jid, Fingerprint: k.Fingerprint, PublishedAt: k.Date.Unix()}
+		i := slices.IndexFunc(known, func(r storage.ListOpenPGPKeysRow) bool { return r.Fingerprint == k.Fingerprint })
 		// Known, it may have been deleted from the keyring since.
-		if !isKnown || !s.gpg.Has(k.Fingerprint) {
-			data, err := client.FetchOpenPGPKey(ctx, jid, k.Fingerprint)
-			if err == nil {
-				err = s.gpg.Import(data, k.Fingerprint)
-			}
-			if err != nil {
-				slog.Warn("importing announced OpenPGP key", "jid", jid, "fingerprint", k.Fingerprint, "err", err)
+		have := i >= 0 && s.gpg.Has(k.Fingerprint)
+		if have && known[i].PublishedAt == key.PublishedAt {
+			keys = append(keys, key)
+			continue
+		}
+		data, err := client.FetchOpenPGPKey(ctx, jid, k.Fingerprint)
+		if err == nil {
+			err = s.gpg.Import(data, k.Fingerprint)
+		}
+		if err != nil {
+			slog.Warn("importing announced OpenPGP key", "jid", jid, "fingerprint", k.Fingerprint, "err", err)
+			if !have {
 				continue
 			}
+			key.PublishedAt = known[i].PublishedAt // for the next sync to try again
 		}
-		keys = append(keys, k.Fingerprint)
+		keys = append(keys, key)
 	}
 	if err := s.db.UnannounceOpenPGPKeys(ctx, storage.UnannounceOpenPGPKeysParams{AccountJid: s.account.JID, Jid: jid}); err != nil {
 		return err
 	}
-	for _, fpr := range keys {
-		if err := s.db.AnnounceOpenPGPKey(ctx, storage.AnnounceOpenPGPKeyParams{AccountJid: s.account.JID, Jid: jid, Fingerprint: fpr}); err != nil {
+	for _, key := range keys {
+		if err := s.db.AnnounceOpenPGPKey(ctx, key); err != nil {
 			return err
 		}
 	}
@@ -202,7 +210,7 @@ func readOpenPGP(ctx context.Context, s *accountSession, m openPGPMessage) (cont
 	sender := bareJID(m.from)
 	v, err := s.gpg.DecryptVerify(m.data)
 	var unknown *gpg.UnknownSignerError
-	if errors.As(err, &unknown) {
+	if errors.As(err, &unknown) || errors.Is(err, gpg.ErrSignerExpired) {
 		if syncErr := syncOpenPGPKeys(ctx, s, sender); syncErr != nil {
 			return xmpp.EnvelopeContent{}, "", fmt.Errorf("%w; fetching %s's keys: %v", err, sender, syncErr)
 		}

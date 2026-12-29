@@ -28,20 +28,26 @@ func (q *Queries) AddStorageKey(ctx context.Context, arg AddStorageKeyParams) er
 }
 
 const announceOpenPGPKey = `-- name: AnnounceOpenPGPKey :exec
-INSERT INTO openpgpKeys (accountJID, jid, fingerprint)
-VALUES (?1, ?2, ?3)
+INSERT INTO openpgpKeys (accountJID, jid, fingerprint, publishedAt)
+VALUES (?1, ?2, ?3, ?4)
 ON CONFLICT (accountJID, jid, fingerprint) DO UPDATE
-SET announced = TRUE
+SET announced = TRUE, publishedAt = excluded.publishedAt
 `
 
 type AnnounceOpenPGPKeyParams struct {
 	AccountJid  string `db:"account_jid"`
 	Jid         string `db:"jid"`
 	Fingerprint string `db:"fingerprint"`
+	PublishedAt int64  `db:"published_at"`
 }
 
 func (q *Queries) AnnounceOpenPGPKey(ctx context.Context, arg AnnounceOpenPGPKeyParams) error {
-	_, err := q.db.ExecContext(ctx, announceOpenPGPKey, arg.AccountJid, arg.Jid, arg.Fingerprint)
+	_, err := q.db.ExecContext(ctx, announceOpenPGPKey,
+		arg.AccountJid,
+		arg.Jid,
+		arg.Fingerprint,
+		arg.PublishedAt,
+	)
 	return err
 }
 
@@ -2968,7 +2974,7 @@ func (q *Queries) ListOmemoSignedPreKeysNotUnderGen(ctx context.Context, keyGen 
 }
 
 const listOpenPGPKeys = `-- name: ListOpenPGPKeys :many
-SELECT fingerprint, announced, trust
+SELECT fingerprint, announced, trust, publishedAt AS published_at
 FROM openpgpKeys
 WHERE accountJID = ?1
 	AND jid = ?2
@@ -2984,6 +2990,7 @@ type ListOpenPGPKeysRow struct {
 	Fingerprint string `db:"fingerprint"`
 	Announced   bool   `db:"announced"`
 	Trust       string `db:"trust"`
+	PublishedAt int64  `db:"published_at"`
 }
 
 func (q *Queries) ListOpenPGPKeys(ctx context.Context, arg ListOpenPGPKeysParams) ([]ListOpenPGPKeysRow, error) {
@@ -2995,7 +3002,12 @@ func (q *Queries) ListOpenPGPKeys(ctx context.Context, arg ListOpenPGPKeysParams
 	var items []ListOpenPGPKeysRow
 	for rows.Next() {
 		var i ListOpenPGPKeysRow
-		if err := rows.Scan(&i.Fingerprint, &i.Announced, &i.Trust); err != nil {
+		if err := rows.Scan(
+			&i.Fingerprint,
+			&i.Announced,
+			&i.Trust,
+			&i.PublishedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

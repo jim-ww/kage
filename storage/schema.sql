@@ -171,6 +171,7 @@ CREATE TABLE IF NOT EXISTS openpgpKeys (
 	fingerprint TEXT    NOT NULL,
 	announced   BOOLEAN NOT NULL DEFAULT TRUE,
 	trust       TEXT    NOT NULL DEFAULT 'undecided', -- "undecided" | "trusted" | "verified" | "blocked"
+	publishedAt INTEGER NOT NULL DEFAULT 0, -- unix seconds, as announced with the copy in the keyring
 
 	PRIMARY KEY (accountJID, jid, fingerprint)
 ) WITHOUT ROWID;

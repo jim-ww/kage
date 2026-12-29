@@ -86,6 +86,34 @@ func TestUnsavedDraftsSavedOnExit(t *testing.T) {
 	}
 }
 
+// TestLateDraftAnswer: an answer about an earlier text of a draft that comes
+// after the later one's changes nothing: a failure doesn't bring the earlier
+// text back on exit, a success doesn't have the later one forgotten.
+func TestLateDraftAnswer(t *testing.T) {
+	ben := chatKey{0, "ben@x.test"}
+	for name, c := range map[string]struct{ later, earlier error }{
+		"earlier failed": {earlier: errors.New("disk full")},
+		"later failed":   {later: errors.New("disk full")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d, f := startDrafts(t)
+			f.err = c.later
+			d.typ("new")
+			pause(d)
+			d.do(func(m *Model) Cmd { return m.openChatByAddress(0, "cid@x.test") })
+			notice := d.m.noticeID
+			d.send(draftSavedMsg{key: ben, text: "ne", err: c.earlier})
+			if d.m.noticeID != notice {
+				t.Errorf("said %q", d.m.noticeText)
+			}
+			f.err = nil
+			if err := d.m.FlushDraft(); err != nil || f.saved[ben.address] != "new" {
+				t.Errorf("saved %q (%v), want the later text", f.saved, err)
+			}
+		})
+	}
+}
+
 // TestDraftFromElsewhereStands: a draft another TUI stored since isn't
 // overwritten on exit by one that couldn't be saved here.
 func TestDraftFromElsewhereStands(t *testing.T) {

@@ -208,6 +208,7 @@ type Openpgpkey struct {
 	Fingerprint string `db:"fingerprint"`
 	Announced   bool   `db:"announced"`
 	Trust       string `db:"trust"`
+	Publishedat int64  `db:"publishedat"`
 }
 
 type Outbox struct {

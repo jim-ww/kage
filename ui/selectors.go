@@ -416,7 +416,12 @@ type draftSavedMsg struct {
 }
 
 // onDraftSaved says a draft wasn't saved, once until one of that chat's is.
+// Answers may come out of order: one about an earlier text says nothing of
+// the chat's present draft.
 func (m *Model) onDraftSaved(msg draftSavedMsg) Cmd {
+	if i := m.chatIndexByAddress(msg.key.accountIdx, msg.key.address); i >= 0 && m.accounts[msg.key.accountIdx].Chats[i].Draft != msg.text {
+		return nil
+	}
 	_, known := m.unsavedDrafts[msg.key]
 	if msg.err == nil {
 		delete(m.unsavedDrafts, msg.key)

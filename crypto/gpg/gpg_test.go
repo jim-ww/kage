@@ -176,6 +176,25 @@ func TestImportedKeysKeptApart(t *testing.T) {
 	check("in the user's keyring too")
 }
 
+// TestOwnKeyNotImported: a copy of a key the user has the secret of isn't
+// kept, so that it never stands in for theirs once they change it.
+func TestOwnKeyNotImported(t *testing.T) {
+	home := t.TempDir()
+	fpr := genTestKeyUID(t, home, "xmpp:alice@example.org")
+	withGNUPGHOME(t, home)
+	e := Encrypter{Imported: filepath.Join(t.TempDir(), "contacts.kbx")}
+	key, err := e.Export(fpr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Import(key, fpr); err != nil {
+		t.Fatal(err)
+	}
+	if exists(e.Imported) {
+		t.Error("the user's own key was imported")
+	}
+}
+
 func TestDefaultSecretKeyID(t *testing.T) {
 	withGNUPGHOME(t, t.TempDir())
 
