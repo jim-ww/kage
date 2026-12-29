@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -30,19 +31,105 @@ type Encrypter struct {
 }
 
 // keyrings are the options naming e.Imported, once there is one, and the
-// user's own keyring. gpg takes a key from the first that has it: the
-// user's may be an older copy, and is only looked in last if it's named.
+// user's own keyring. gpg takes a key from the first that has it, and either
+// copy may be the older: e.Imported goes first, with the user's merged in.
 func (e Encrypter) keyrings() []string {
 	if e.Imported == "" || !exists(e.Imported) {
 		return nil
 	}
+	own := ownKeyrings()
+	if err := e.mergeOwn(own); err != nil {
+		slog.Warn("updating contacts' keys from the user's keyring", "err", err)
+	}
 	args := []string{"--no-default-keyring", "--keyring", e.Imported}
-	for _, name := range []string{"pubring.kbx", "pubring.gpg"} {
-		if own := filepath.Join(gnupgHome(), name); exists(own) {
-			args = append(args, "--keyring", own)
-		}
+	for _, path := range own {
+		args = append(args, "--keyring", path)
 	}
 	return args
+}
+
+// ownKeyrings are the files of the user's own keyring that exist.
+func ownKeyrings() []string {
+	var own []string
+	for _, name := range []string{"pubring.kbx", "pubring.gpg"} {
+		if path := filepath.Join(gnupgHome(), name); exists(path) {
+			own = append(own, path)
+		}
+	}
+	return own
+}
+
+// merged is, by Encrypter.Imported, the version of the user's own keyring
+// whose keys were merged into it. Its lock is held while adding to one.
+var merged = struct {
+	sync.Mutex
+	from map[string]string
+}{from: map[string]string{}}
+
+// mergeOwn updates the keys in e.Imported with the user's copies of them, a
+// revocation or a later expiry, say, if the user's keyring changed since.
+func (e Encrypter) mergeOwn(own []string) error {
+	merged.Lock()
+	defer merged.Unlock()
+	version := keyringVersion(own)
+	if merged.from[e.Imported] == version {
+		return nil
+	}
+	listing, err := e.run(nil, "--no-default-keyring", "--keyring", e.Imported, "--batch", "--list-keys", "--with-colons")
+	if err != nil {
+		return fmt.Errorf("listing imported keys: %w", err)
+	}
+	if fprs := primaryFingerprints(listing); len(fprs) > 0 {
+		copies, err := e.run(nil, append([]string{"--batch", "--export"}, fprs...)...)
+		if err != nil {
+			return fmt.Errorf("exporting the user's copies: %w", err)
+		}
+		if len(copies) > 0 {
+			if err := e.add(copies); err != nil {
+				return err
+			}
+		}
+	}
+	merged.from[e.Imported] = version
+	return nil
+}
+
+// keyringVersion changes whenever one of the files at paths does.
+func keyringVersion(paths []string) string {
+	var b strings.Builder
+	for _, path := range paths {
+		if info, err := os.Stat(path); err == nil {
+			fmt.Fprintln(&b, path, info.Size(), info.ModTime().UnixNano())
+		}
+	}
+	return b.String()
+}
+
+// add imports the keys in data into e.Imported, or the user's own keyring.
+// gpg merges a key that's there already.
+func (e Encrypter) add(data []byte) error {
+	args := []string{"--batch", "--yes", "--import"}
+	if e.Imported == "" {
+		_, err := e.run(data, args...)
+		return err
+	}
+	if _, err := e.run(data, append([]string{"--no-default-keyring", "--keyring", e.Imported}, args...)...); err != nil {
+		return err
+	}
+	// gpg has everyone read it: it says who the user talks to.
+	if err := os.Chmod(e.Imported, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Warn("keeping other users off the imported keys", "path", e.Imported, "err", err)
+	}
+	return nil
+}
+
+// addNew is add for a key the user's keyring may have a copy of, not merged
+// into e.Imported yet.
+func (e Encrypter) addNew(data []byte) error {
+	merged.Lock()
+	defer merged.Unlock()
+	delete(merged.from, e.Imported)
+	return e.add(data)
 }
 
 func exists(path string) bool {
@@ -300,18 +387,8 @@ func (e Encrypter) Import(data []byte, expectedFingerprint string) error {
 	if _, err := e.run(nil, "--batch", "--list-secret-keys", expectedFingerprint); err == nil {
 		return nil
 	}
-	args := []string{"--batch", "--yes", "--import"}
-	if e.Imported != "" {
-		args = append([]string{"--no-default-keyring", "--keyring", e.Imported}, args...)
-	}
-	if _, err := e.run(data, args...); err != nil {
+	if err := e.addNew(data); err != nil {
 		return fmt.Errorf("gpg import: %w", err)
-	}
-	if e.Imported != "" {
-		// gpg has everyone read it: it says who the user talks to.
-		if err := os.Chmod(e.Imported, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			slog.Warn("keeping other users off the imported keys", "path", e.Imported, "err", err)
-		}
 	}
 	fprs, err := e.listKeyFingerprints(expectedFingerprint)
 	if err != nil {

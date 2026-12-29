@@ -35,3 +35,44 @@ func TestChosenStatusOverConfigs(t *testing.T) {
 		})
 	}
 }
+
+// TestReaddedAccountStartsAnew: an account removed while offline and added
+// again starts online; the other accounts' statuses, and what was chosen for
+// its chats, stay.
+func TestReaddedAccountStartsAnew(t *testing.T) {
+	const jid, other = "me@localhost", "other@localhost"
+	path := filepath.Join(t.TempDir(), "config.toml")
+	for _, j := range []string{other, jid} {
+		if err := WriteAccount(path, Account{JID: j}); err != nil {
+			t.Fatal(err)
+		}
+		if err := SetAccountStatus(path, j, "offline"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := updateStateFile(path, func(st *State) error {
+		st.LocallyBlockedChats = map[string][]string{jid: {"spam@localhost"}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := RemoveAccount(path, jid); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteAccount(path, Account{JID: jid}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []Account{{JID: other, Status: "offline"}, {JID: jid}} {
+		if got := cfg.Accounts[i]; got.JID != want.JID || got.Status != want.Status {
+			t.Errorf("%s starts as %q, want %s as %q", got.JID, got.Status, want.JID, want.Status)
+		}
+	}
+	if got := cfg.State.LocallyBlockedChats[jid]; len(got) != 1 {
+		t.Errorf("blocked chats: %q, want them kept", got)
+	}
+}

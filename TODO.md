@@ -9,13 +9,9 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 Found by reading the code or by a test, on 82418077: line numbers aside, reproduce each in a test before fixing.
 - security:
   - our own messages signed by another OpenPGP key our account announces aren't marked while it waits for trust (checkOpenPGPSigner): no screen lists our own keys to trust them on, as Verify your other devices does for OMEMO
-  - a config.toml written by hand may be readable by everyone, account passwords in it included: warn at start (kage closes it only once it rewrites it)
-  - ? a contact's OpenPGP key updated by hand in the user's own keyring (a revocation from a keyserver, say) isn't seen while contacts.kbx has it too: kage's copy goes first (keyrings in crypto/gpg)
+  - an account's password stays in the system keyring once the account is removed from kage (config.SetKeyringPassword has no counterpart)
 - daemon:
   - ? new contacts loaded by a connection the user ends just then (want.Err() after connectAccountLive, in account.go and adapter.go) are never told to an attached TUI: the next connection takes them for known
-  - ? an account removed and added again gets back what state.toml kept of it (config.RemoveAccount leaves it): the status only at the next start, so it may then stay offline
-  - ? on shutdown the database may close before the last server ack is stored (background.go, Shutdown)
-  - a database last used by v0.5.1 or older comes out of the upgrade without some columns, or doesn't open (addedColumns in storage/migrate.go); from v0.6.0 on all do
   - config.toml is read from ~/.config/kage whatever $XDG_CONFIG_HOME is, the database and the rest are kept under $XDG_CONFIG_HOME
 - code and tests:
   - the UI's message handlers repeat the same steps and have drifted apart, hence some of the review's bugs

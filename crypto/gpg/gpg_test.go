@@ -176,6 +176,85 @@ func TestImportedKeysKeptApart(t *testing.T) {
 	check("in the user's keyring too")
 }
 
+// TestRevocationInOwnKeyring: a contact's key the user's own keyring has as
+// revoked is neither accepted nor written to, whichever copy came first.
+func TestRevocationInOwnKeyring(t *testing.T) {
+	aliceHome, bobHome := t.TempDir(), t.TempDir()
+	aliceFpr := genTestKeyUID(t, aliceHome, "xmpp:alice@example.org")
+	bobFpr := genTestKeyUID(t, bobHome, "xmpp:bob@example.org")
+	own := Encrypter{}
+	must := func(data []byte, err error) []byte {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+
+	withGNUPGHOME(t, aliceHome)
+	aliceKey := must(own.Export(aliceFpr))
+	withGNUPGHOME(t, bobHome)
+	bobKey := must(own.Export(bobFpr))
+	if err := own.Import(aliceKey, aliceFpr); err != nil {
+		t.Fatal(err)
+	}
+	fromBob := must(own.SignEncrypt([]byte("hello"), bobFpr, []string{aliceFpr}))
+	cert := must(os.ReadFile(filepath.Join(bobHome, "openpgp-revocs.d", bobFpr+".rev")))
+	// gpg puts a colon there against importing it by accident.
+	must(own.run([]byte(strings.Replace(string(cert), ":-----BEGIN", "-----BEGIN", 1)), "--batch", "--import"))
+	revoked := must(own.Export(bobFpr))
+	withGNUPGHOME(t, aliceHome)
+
+	refused := func(when string, e Encrypter) {
+		t.Helper()
+		if v, err := e.DecryptVerify(fromBob); err == nil || !strings.Contains(err.Error(), "REVKEYSIG") {
+			t.Errorf("%s: reading bob's message: %+v, %v, want it refused as by a revoked key", when, v, err)
+		}
+		if _, err := e.SignEncrypt([]byte("hi"), aliceFpr, []string{bobFpr}); err == nil || !strings.Contains(err.Error(), "Unusable public key") {
+			t.Errorf("%s: writing to bob: %v, want his key refused", when, err)
+		}
+	}
+
+	before := Encrypter{Imported: filepath.Join(t.TempDir(), "contacts.kbx")}
+	if err := before.Import(bobKey, bobFpr); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := before.DecryptVerify(fromBob); err != nil || v.Signer != bobFpr {
+		t.Fatalf("before it's revoked: %+v, %v", v, err)
+	}
+	if err := own.Import(revoked, bobFpr); err != nil {
+		t.Fatal(err)
+	}
+	refused("revoked after kage has it", before)
+
+	after := Encrypter{Imported: filepath.Join(t.TempDir(), "contacts.kbx")}
+	carolHome := t.TempDir()
+	carolFpr := genTestKeyUID(t, carolHome, "xmpp:carol@example.org")
+	withGNUPGHOME(t, carolHome)
+	carolKey := must(own.Export(carolFpr))
+	withGNUPGHOME(t, aliceHome)
+	if err := after.Import(carolKey, carolFpr); err != nil {
+		t.Fatalf("a key the user's keyring doesn't have: %v", err)
+	}
+	if err := after.Import(bobKey, bobFpr); err != nil {
+		t.Fatal(err)
+	}
+	refused("revoked before kage has it", after)
+
+	for _, e := range []Encrypter{before, after} {
+		info, err := os.Stat(e.Imported)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != 0o600 {
+			t.Errorf("the imported keys have mode %o, want 600", got)
+		}
+	}
+	if own.Has(carolFpr) {
+		t.Error("carol's key landed in the user's own keyring")
+	}
+}
+
 // TestOwnKeyNotImported: a copy of a key the user has the secret of isn't
 // kept, so that it never stands in for theirs once they change it.
 func TestOwnKeyNotImported(t *testing.T) {

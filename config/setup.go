@@ -81,9 +81,13 @@ func hasAccount(accounts []Account, jid string) bool {
 }
 
 // RemoveAccount deletes the account matching jid from the [[accounts]] list
-// in the config file at path, preserving everything else. A no-op if the
-// account isn't found there.
+// in the config file at path, and the status chosen for it: added again, it
+// starts online. Its chats stay pinned, muted, hidden or blocked, as its
+// history is kept too. An error if the account isn't there.
 func RemoveAccount(path, jid string) error {
+	if err := forgetAccountStatus(path, jid); err != nil {
+		return err
+	}
 	return updateConfigFile(path, func(cfg *Config) error {
 		idx := -1
 		for i, acct := range cfg.Accounts {
@@ -125,6 +129,13 @@ func SetAccountStatus(path, jid, status string) error {
 		}
 		// "" too: without an entry, config.toml's status applies.
 		st.AccountStatuses[jid] = status
+		return nil
+	})
+}
+
+func forgetAccountStatus(path, jid string) error {
+	return updateStateFile(path, func(st *State) error {
+		delete(st.AccountStatuses, jid)
 		return nil
 	})
 }
