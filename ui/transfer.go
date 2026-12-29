@@ -5,6 +5,8 @@ import (
 	"io"
 	"strings"
 	"time"
+
+	"github.com/jim-ww/kage/ui/runtime"
 )
 
 // progressReader wraps an io.Reader, calling onProgress after every Read
@@ -37,6 +39,16 @@ func (p *progressReader) Read(b []byte) (int, error) {
 type transferProgressChanMsg struct {
 	FileTransferProgressMsg
 	ch chan Msg
+}
+
+// startTransfer runs work in the background: its progress, sent on ch, then
+// its result are the messages of the Cmd (see listenForTransferChan).
+func startTransfer(work func(ch chan Msg) Msg) Cmd {
+	ch := make(chan Msg, 8)
+	go func() {
+		ch <- runtime.Guard(func() Msg { return work(ch) })
+	}()
+	return listenForTransferChan(ch)
 }
 
 // listenForTransferChan returns a Cmd that reads exactly one message off ch

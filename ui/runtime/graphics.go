@@ -71,12 +71,15 @@ type gfx struct {
 	encode func(key string, src image.Image, w, h int, done func([]byte))
 	// ready is called, from any goroutine, when a picture is encoded.
 	ready func()
+	// spawn runs a function off the loop.
+	spawn func(func())
 }
 
 func newGfx(ready func()) *gfx {
 	g := &gfx{encoded: map[string][]byte{}, pending: map[string]bool{}, failed: map[string]bool{}, placed: map[placement]bool{}, ready: ready}
+	g.spawn = func(f func()) { go f() }
 	g.encode = func(_ string, src image.Image, w, h int, done func([]byte)) {
-		go func() { done(encodeSixel(src, w, h)) }()
+		g.spawn(func() { done(encodeSixel(src, w, h)) })
 	}
 	return g
 }

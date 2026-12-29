@@ -428,11 +428,7 @@ func openWithXDGOpen(target string, isAttachment bool, jid string) Cmd {
 		return func() Msg { return openResultMsg{target: target, err: xdgOpen(target)} }
 	}
 
-	ch := make(chan Msg, 8)
-	go func() {
-		ch <- downloadAndOpen(target, jid, ch)
-	}()
-	return listenForTransferChan(ch)
+	return startTransfer(func(ch chan Msg) Msg { return downloadAndOpen(target, jid, ch) })
 }
 
 // downloadAndOpen downloads an attachment into the cache, keyed by the whole
@@ -623,22 +619,14 @@ func uniqueDestPath(dir, base string) string {
 
 // saveURLToDownloads downloads target, decrypted, into the downloads dir.
 func saveURLToDownloads(target, jid string) Cmd {
-	ch := make(chan Msg, 8)
-	go func() {
-		ch <- downloadToDest(target, "", jid, ch)
-	}()
-	return listenForTransferChan(ch)
+	return startTransfer(func(ch chan Msg) Msg { return downloadToDest(target, "", jid, ch) })
 }
 
 // saveURLToPath downloads target to the explicit destination path dest
 // (from the "save as" prompt) instead of the default downloads directory,
 // overwriting any existing file there — the user chose that exact path.
 func saveURLToPath(target, dest, jid string) Cmd {
-	ch := make(chan Msg, 8)
-	go func() {
-		ch <- downloadToDest(target, dest, jid, ch)
-	}()
-	return listenForTransferChan(ch)
+	return startTransfer(func(ch chan Msg) Msg { return downloadToDest(target, dest, jid, ch) })
 }
 
 // downloadToDest downloads target to dest, or a new name in the downloads

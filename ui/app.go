@@ -1,6 +1,10 @@
 package ui
 
-import "github.com/jim-ww/kage/ui/runtime"
+import (
+	"errors"
+
+	"github.com/jim-ww/kage/ui/runtime"
+)
 
 // App is a Model as a runtime.App: the program keeps it, updates it
 // message by message and draws its frames.
@@ -29,5 +33,9 @@ func (a *App) Frame() runtime.Frame {
 	return runtime.Frame{Grid: grid, Mouse: a.m.mouseEnabled && a.m.width > 0, Images: images}
 }
 
-// Model is the model as it is now, e.g. after the program quit.
-func (a *App) Model() Model { return a.m }
+// Run is run, the program running a, and then saves the text not yet saved
+// as a draft, also when run panics: draftSaveDebounce may not be over.
+func (a *App) Run(run func() error) (err error) {
+	defer func() { err = errors.Join(err, a.m.FlushDraft()) }()
+	return run()
+}

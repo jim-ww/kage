@@ -313,11 +313,11 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	p.SetGraphics(runtime.Graphics{Sixel: display.SixelPreviews, CellWidth: term.CellWidth, CellHeight: term.CellHeight, Tmux: termquery.InTmux()})
 	client.setProgram(p)
 	// Not waited for: decoding a contact's avatar can take a second.
-	go loadLocalAvatars(p)
+	p.Go(func() { loadLocalAvatars(p) })
 
 	// What's sent before p.Run is queued for it, so the snapshot isn't lost if
 	// it's ready first.
-	go func() {
+	p.Go(func() {
 		// Tell the daemon which chat this TUI is coming up in before asking
 		// for anything else: ui.Model's own report can't name a chat until
 		// the snapshot below lands (seconds against a slow server), and
@@ -359,7 +359,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		if versionNotice != "" {
 			p.Send(ui.NoticeMsg{Text: versionNotice})
 		}
-	}()
+	})
 	slog.Debug("runTUI: ready to start the TUI program", "elapsed", time.Since(launchStart))
 
 	// If the daemon goes away mid-session (crash, upgrade), don't leave the
@@ -380,14 +380,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		}
 	}()
 
-	err = p.Run()
-	// Flush any not-yet-autosaved compose text before exiting - the periodic
-	// debounce (see ui.draftSaveDebounce) only fires after a few idle
-	// seconds, so quitting right after typing would otherwise lose it.
-	if draftErr := app.Model().FlushDraft(); draftErr != nil {
-		fmt.Fprintln(os.Stderr, "kage:", draftErr)
-	}
-	return err
+	return app.Run(p.Run)
 }
 
 // versionCheckTimeout bounds waiting for a daemon that can't answer

@@ -1136,15 +1136,13 @@ func (m *Model) startYankImage(target string) Cmd {
 		delete(m.finishedTransfers, target)
 		m.seedTransferProgress(target, "downloading "+attachmentDisplayName(target))
 	}
-	ch := make(chan Msg, 8)
-	go func() {
+	return startTransfer(func(ch chan Msg) Msg {
 		path, err := cacheAttachment(target, jid, ch)
 		if err == nil {
 			err = copyImageFile(path)
 		}
-		ch <- yankImageResultMsg{target: target, downloaded: !cached, err: err}
-	}()
-	return listenForTransferChan(ch)
+		return yankImageResultMsg{target: target, downloaded: !cached, err: err}
+	})
 }
 
 // yankImageResultMsg is startYankImage's result.

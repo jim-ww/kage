@@ -79,8 +79,10 @@ func (p *Program) Send(msg Msg) {
 	}
 }
 
-// Run takes over the terminal and runs the program until it quits.
+// Run takes over the terminal and runs the program until it quits, its
+// terminal is closed or it's told to end.
 func (p *Program) Run() (err error) {
+	defer p.quitOnSignal()()
 	tty, err := tcell.NewDevTty()
 	if err != nil {
 		return fmt.Errorf("opening the terminal: %w", err)
@@ -90,7 +92,7 @@ func (p *Program) Run() (err error) {
 	defer cancel()
 	// Read before Init: every byte tcell reads waits for this end of the
 	// tee, and Init waits for the terminal's answers to its queries.
-	go p.readInput(ctx)
+	p.Go(func() { p.readInput(ctx) })
 	screen, err := tcell.NewTerminfoScreenFromTty(p.tty,
 		// The keyboard protocol is set up here (enableKeyboard); input is
 		// decoded here too, from the bytes tcell reads.
@@ -105,6 +107,7 @@ func (p *Program) Run() (err error) {
 	p.screen = screen
 	p.gfxOut = p.tty
 	p.gfx = newGfx(func() { p.Send(gfxReadyMsg{}) })
+	p.gfx.spawn = p.Go
 	p.updateCellSize()
 	screen.HideCursor()
 	screen.EnablePaste()
@@ -115,7 +118,7 @@ func (p *Program) Run() (err error) {
 		screen.Fini()
 	}()
 
-	go p.watchScreen(ctx)
+	p.Go(func() { p.watchScreen(ctx) })
 
 	w, h := screen.Size()
 	p.Send(WindowSizeMsg{Width: w, Height: h})
@@ -155,6 +158,8 @@ func (p *Program) handle(msg Msg) (updated, quit bool) {
 	switch m := msg.(type) {
 	case QuitMsg:
 		return false, true
+	case panicMsg:
+		panic(string(m))
 	case gfxReadyMsg:
 		// A picture's encoding is ready: drawn at the next paint.
 		return true, false
@@ -185,7 +190,7 @@ func (p *Program) run(cmd Cmd) {
 	if cmd == nil {
 		return
 	}
-	go func() { p.Send(cmd()) }()
+	go func() { p.Send(Guard(cmd)) }()
 }
 
 // runBatch runs cmds concurrently, each message acted on as it comes: a
@@ -196,7 +201,7 @@ func (p *Program) runBatch(cmds []Cmd) {
 		if cmd == nil {
 			continue
 		}
-		wg.Go(func() { p.result(cmd()) })
+		wg.Go(func() { p.result(Guard(cmd)) })
 	}
 	wg.Wait()
 }
@@ -205,7 +210,7 @@ func (p *Program) runBatch(cmds []Cmd) {
 func (p *Program) runSequence(cmds []Cmd) {
 	for _, cmd := range cmds {
 		if cmd != nil {
-			p.result(cmd())
+			p.result(Guard(cmd))
 		}
 	}
 }

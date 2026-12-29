@@ -3,7 +3,7 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - option to slide down left panel up to length of avatars (as minimum)
 - bug: hover on chat list item thinks user is hovering, even if cursor isnt on winow screen at all
 - add global 'no emoji' config option, if not exists
-- bug: a TUI crash loses the text typed since the last draft autosave (3 seconds after typing pauses): FlushDraft (main.go) only runs on a normal exit. Save it on a panic too
+- bug: when the background service goes away, the TUI quits and loses the text typed since the last draft autosave (3 seconds after typing pauses): there's no one to store it (App.Run says so)
 
 ### Left from the review of 2026-12-27
 Found by reading the code or by a test, on 82418077: line numbers aside, reproduce each in a test before fixing.
@@ -21,6 +21,7 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - the UI's message handlers repeat the same steps and have drifted apart, hence some of the review's bugs
   - syncArchive (account.go) is only called by tests
   - TestTightenAttachmentCache fails when run alone; TestRegisterWithRoomLive always does (the room takes registrations only from its members)
+  - under -race, go test ./ui -run 'Draft|Yank|Download' fails in TestDownloadToCacheSizeCap: a test before it leaves its download running, which reads AttachmentsDir as this one sets it
   - no test checks that every event broadcast is one of events (ipc_rpc.go): one that isn't is dropped with only a log line
 
 ## XEP compliance
