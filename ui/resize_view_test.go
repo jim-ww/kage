@@ -67,14 +67,23 @@ func TestWidthChangeKeepsPlace(t *testing.T) {
 }
 
 // TestSidebarDragKeepsPlace is TestWidthChangeKeepsPlace for dragging the
-// chat list's border.
+// chat list's border, at each step of the way there and back.
 func TestSidebarDragKeepsPlace(t *testing.T) {
 	m := longChatModel(t)
 	m.viewport.SetYOffset(m.msgOffsets[20])
-	m.sidebarWidthOverride = 45
-	m.updateSizes()
-	if got := topMessage(m); got != 20 || m.rowCache().cw != m.messageAreaWidth() {
-		t.Errorf("message %d is at the top, want 20; wrapped to %d of %d", got, m.rowCache().cw, m.messageAreaWidth())
+	_ = m.View()
+	border := m.zone.Get(zonePaneSidebar).EndX
+	before := m.messageAreaWidth()
+	m = run(t, m, evClick(border, 10))
+	for _, x := range []int{border + 8, border + 20, border + 3} {
+		m = run(t, m, evDrag(x, 10))
+		if got := topMessage(m); got != 20 || m.rowCache().cw != m.messageAreaWidth() {
+			t.Errorf("border at %d: message %d is at the top, want 20; wrapped to %d of %d", x, got, m.rowCache().cw, m.messageAreaWidth())
+		}
+	}
+	m = run(t, m, evRelease(border+3, 10))
+	if got := topMessage(m); got != 20 || m.messageAreaWidth() >= before {
+		t.Errorf("let go: message %d is at the top, want 20; the chat is %d wide, want less than %d", got, m.messageAreaWidth(), before)
 	}
 }
 

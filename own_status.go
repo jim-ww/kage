@@ -85,8 +85,8 @@ func (s *accountSession) announce(ctx context.Context, client *xmpp.Client) (sta
 }
 
 // errCantHide is an account taken offline as its server can't make it
-// invisible.
-var errCantHide = errors.New("this server can't make you invisible, choose another status")
+// invisible. The chat list has room for only its first words.
+var errCantHide = errors.New("invisible refused by the server, choose another status")
 
 // leaveUnhidden takes s, refused invisibility before anyone saw us, offline
 // until another status is chosen. The one saved stays, for the next start.

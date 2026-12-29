@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,9 @@ type callingCarol struct {
 	release chan struct{}
 	placed  chan error // the CallStart's answer
 }
+
+// plainPhone is the features of a phone with Jingle alone.
+var plainPhone = []string{"urn:xmpp:jingle:1", "urn:xmpp:jingle:apps:rtp:audio", "urn:xmpp:jingle:transports:ice-udp:1", "urn:xmpp:jingle:apps:dtls:0"}
 
 func callCarol(t *testing.T, features ...string) *callingCarol {
 	t.Helper()
@@ -153,7 +157,7 @@ func TestHangUpWhileInitiating(t *testing.T) {
 	wait := gatherWait
 	t.Cleanup(func() { gatherWait = wait })
 	gatherWait = comeOnlineWait
-	o := callCarol(t, "urn:xmpp:jingle:1", "urn:xmpp:jingle:apps:rtp:audio", "urn:xmpp:jingle:transports:ice-udp:1", "urn:xmpp:jingle:apps:dtls:0")
+	o := callCarol(t, plainPhone...)
 	close(o.release)
 	eventually(t, comeOnlineWait, "the offer is made", func() bool {
 		o.call.mu.Lock()
@@ -171,5 +175,31 @@ func TestHangUpWhileInitiating(t *testing.T) {
 	defer o.srv.mu.Unlock()
 	if len(o.srv.jingle) > 0 {
 		t.Errorf("carol was sent %q", o.srv.jingle)
+	}
+}
+
+// TestHangUpOnceInitiated: a call with Jingle alone, hung up while it rings
+// at the peer, ends the session there too.
+func TestHangUpOnceInitiated(t *testing.T) {
+	o := callCarol(t, plainPhone...)
+	close(o.release)
+	sent := func() []string {
+		o.srv.mu.Lock()
+		defer o.srv.mu.Unlock()
+		return slices.Clone(o.srv.jingle)
+	}
+	eventually(t, comeOnlineWait, "the session-initiate arrives", func() bool { return len(sent()) == 1 })
+	if err := o.a.CallAction(0, ui.CallHangup{}); err != nil {
+		t.Fatal(err)
+	}
+	o.awaitPlaced(t)
+	eventually(t, comeOnlineWait, "the session is ended", func() bool { return len(sent()) > 1 })
+	got := sent()
+	if len(got) != 2 || !strings.Contains(got[0], "session-initiate") || !strings.Contains(got[1], "session-terminate") ||
+		!strings.Contains(got[1], "<cancel") || !strings.Contains(got[1], o.call.sid) {
+		t.Errorf("carol was sent %q, want the session begun, then cancelled", got)
+	}
+	if c := o.s.currentCall(); c != nil {
+		t.Errorf("still in a call, %s", c.currentState())
 	}
 }

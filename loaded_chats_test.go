@@ -16,13 +16,18 @@ func (o *onlineAccount) storeKnown(t *testing.T) {
 	if err := o.db.UpsertRoster(context.Background(), storage.UpsertRosterParams{AccountJid: fakeUser, Jid: dave, Subs: "both"}); err != nil {
 		t.Fatal(err)
 	}
-	for peer, id := range map[string]string{dave: "to dave", carol: "to carol"} {
-		if _, err := o.db.InsertMessage(context.Background(), storage.InsertMessageParams{
-			AccountJid: fakeUser, Sent: true, ToAttr: nullString(peer), IDAttr: nullString(id),
-			Body: nullString("hi"), StanzaType: "chat", RosterJid: nullString(peer),
-		}); err != nil {
-			t.Fatal(err)
-		}
+	o.storeSent(t, dave, "to dave")
+	o.storeSent(t, carol, "to carol")
+}
+
+// storeSent stores a message sent to peer in an earlier run, its ID its text.
+func (o *onlineAccount) storeSent(t *testing.T, peer, text string) {
+	t.Helper()
+	if _, err := o.db.InsertMessage(context.Background(), storage.InsertMessageParams{
+		AccountJid: fakeUser, Sent: true, ToAttr: nullString(peer), IDAttr: nullString(text),
+		Body: nullString(text), StanzaType: "chat", RosterJid: nullString(peer),
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 
