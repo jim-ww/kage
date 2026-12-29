@@ -1258,20 +1258,21 @@ SELECT EXISTS (
 
 
 -- name: UpsertRoom :exec
-INSERT INTO rooms (accountJID, jid, name, nick, password, bookmarked, archiveFrom)
-VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(name), sqlc.arg(nick), sqlc.arg(password), sqlc.arg(bookmarked), sqlc.narg(archive_from))
+INSERT INTO rooms (accountJID, jid, name, nick, password, bookmarked, archiveFrom, archiveFromAt)
+VALUES (sqlc.arg(account_jid), sqlc.arg(jid), sqlc.arg(name), sqlc.arg(nick), sqlc.arg(password), sqlc.arg(bookmarked), sqlc.narg(archive_from), sqlc.arg(archive_from_at))
 ON CONFLICT(accountJID, jid) DO UPDATE
 SET
 	name = excluded.name,
 	nick = excluded.nick,
 	password = excluded.password,
 	bookmarked = excluded.bookmarked,
-	archiveFrom = excluded.archiveFrom;
+	archiveFrom = excluded.archiveFrom,
+	archiveFromAt = excluded.archiveFromAt;
 
 
 -- name: SetRoomArchiveFrom :exec
 UPDATE rooms
-SET archiveFrom = sqlc.narg(archive_from)
+SET archiveFrom = sqlc.narg(archive_from), archiveFromAt = sqlc.arg(archive_from_at)
 WHERE accountJID = sqlc.arg(account_jid)
 	AND jid = sqlc.arg(jid);
 
@@ -1290,7 +1291,7 @@ WHERE accountJID = sqlc.arg(account_jid)
 
 
 -- name: ListRooms :many
-SELECT jid, name, nick, password, subject, bookmarked, archiveFrom
+SELECT jid, name, nick, password, subject, bookmarked, archiveFrom AS archive_from, archiveFromAt AS archive_from_at
 FROM rooms
 WHERE accountJID = sqlc.arg(account_jid);
 
@@ -1375,9 +1376,9 @@ WHERE accountJID = sqlc.arg(account_jid)
 
 
 -- name: GetLatestRoomStanzaID :one
--- The stanza-id of a room's newest stored message that has one: where to
--- read its archive on from.
-SELECT roomStanzaID
+-- The stanza-id of a room's newest stored message that has one, and its
+-- time: where to read its archive on from.
+SELECT roomStanzaID AS room_stanza_id, delay
 FROM messages
 WHERE accountJID = sqlc.arg(account_jid)
 	AND rosterJID = sqlc.arg(roster_jid)

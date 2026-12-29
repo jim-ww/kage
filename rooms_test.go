@@ -493,8 +493,8 @@ func TestRoomArchiveItems(t *testing.T) {
 	if again, _ := roomMessage(ctx, srv, 0, s, roomArchiveEvent(am), true); again != nil {
 		t.Errorf("stored twice: %+v", again)
 	}
-	if ref, err := s.db.GetLatestRoomStanzaID(ctx, storage.GetLatestRoomStanzaIDParams{AccountJid: s.account.JID, RosterJid: nullString(testRoom)}); err != nil || ref.String != "s1" {
-		t.Errorf("archive cursor = %q, %v", ref.String, err)
+	if ref, err := s.db.GetLatestRoomStanzaID(ctx, storage.GetLatestRoomStanzaIDParams{AccountJid: s.account.JID, RosterJid: nullString(testRoom)}); err != nil || ref.RoomStanzaID.String != "s1" || ref.Delay != 100 {
+		t.Errorf("archive cursor = %+v, %v", ref, err)
 	}
 }
 

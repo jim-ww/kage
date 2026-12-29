@@ -481,6 +481,7 @@ CREATE TABLE IF NOT EXISTS rooms (
 	subject    TEXT NOT NULL DEFAULT '',
 	bookmarked BOOLEAN NOT NULL DEFAULT FALSE, -- seen in the bookmarks: its bookmark gone, the room was left elsewhere
 	archiveFrom TEXT, -- the stanza-id to read its archive on from, '' for its latest page, NULL once read
+	archiveFromAt INTEGER NOT NULL DEFAULT 0, -- that message's unix time, 0 if unknown
 
 	PRIMARY KEY (accountJID, jid)
 ) WITHOUT ROWID;

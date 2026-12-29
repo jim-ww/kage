@@ -732,7 +732,7 @@ func (q *Queries) GetLatestMessageDelay(ctx context.Context, arg GetLatestMessag
 }
 
 const getLatestRoomStanzaID = `-- name: GetLatestRoomStanzaID :one
-SELECT roomStanzaID
+SELECT roomStanzaID AS room_stanza_id, delay
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -746,13 +746,18 @@ type GetLatestRoomStanzaIDParams struct {
 	RosterJid  sql.NullString `db:"roster_jid"`
 }
 
-// The stanza-id of a room's newest stored message that has one: where to
-// read its archive on from.
-func (q *Queries) GetLatestRoomStanzaID(ctx context.Context, arg GetLatestRoomStanzaIDParams) (sql.NullString, error) {
+type GetLatestRoomStanzaIDRow struct {
+	RoomStanzaID sql.NullString `db:"room_stanza_id"`
+	Delay        int64          `db:"delay"`
+}
+
+// The stanza-id of a room's newest stored message that has one, and its
+// time: where to read its archive on from.
+func (q *Queries) GetLatestRoomStanzaID(ctx context.Context, arg GetLatestRoomStanzaIDParams) (GetLatestRoomStanzaIDRow, error) {
 	row := q.db.QueryRowContext(ctx, getLatestRoomStanzaID, arg.AccountJid, arg.RosterJid)
-	var roomstanzaid sql.NullString
-	err := row.Scan(&roomstanzaid)
-	return roomstanzaid, err
+	var i GetLatestRoomStanzaIDRow
+	err := row.Scan(&i.RoomStanzaID, &i.Delay)
+	return i, err
 }
 
 const getLocalKeySalt = `-- name: GetLocalKeySalt :one
@@ -3303,19 +3308,20 @@ func (q *Queries) ListRoomPrivates(ctx context.Context, accountJid string) ([]Li
 }
 
 const listRooms = `-- name: ListRooms :many
-SELECT jid, name, nick, password, subject, bookmarked, archiveFrom
+SELECT jid, name, nick, password, subject, bookmarked, archiveFrom AS archive_from, archiveFromAt AS archive_from_at
 FROM rooms
 WHERE accountJID = ?1
 `
 
 type ListRoomsRow struct {
-	Jid         string         `db:"jid"`
-	Name        string         `db:"name"`
-	Nick        string         `db:"nick"`
-	Password    string         `db:"password"`
-	Subject     string         `db:"subject"`
-	Bookmarked  bool           `db:"bookmarked"`
-	Archivefrom sql.NullString `db:"archivefrom"`
+	Jid           string         `db:"jid"`
+	Name          string         `db:"name"`
+	Nick          string         `db:"nick"`
+	Password      string         `db:"password"`
+	Subject       string         `db:"subject"`
+	Bookmarked    bool           `db:"bookmarked"`
+	ArchiveFrom   sql.NullString `db:"archive_from"`
+	ArchiveFromAt int64          `db:"archive_from_at"`
 }
 
 func (q *Queries) ListRooms(ctx context.Context, accountJid string) ([]ListRoomsRow, error) {
@@ -3334,7 +3340,8 @@ func (q *Queries) ListRooms(ctx context.Context, accountJid string) ([]ListRooms
 			&i.Password,
 			&i.Subject,
 			&i.Bookmarked,
-			&i.Archivefrom,
+			&i.ArchiveFrom,
+			&i.ArchiveFromAt,
 		); err != nil {
 			return nil, err
 		}
@@ -4630,19 +4637,25 @@ func (q *Queries) SetOutboxTextIfUnchanged(ctx context.Context, arg SetOutboxTex
 
 const setRoomArchiveFrom = `-- name: SetRoomArchiveFrom :exec
 UPDATE rooms
-SET archiveFrom = ?1
-WHERE accountJID = ?2
-	AND jid = ?3
+SET archiveFrom = ?1, archiveFromAt = ?2
+WHERE accountJID = ?3
+	AND jid = ?4
 `
 
 type SetRoomArchiveFromParams struct {
-	ArchiveFrom sql.NullString `db:"archive_from"`
-	AccountJid  string         `db:"account_jid"`
-	Jid         string         `db:"jid"`
+	ArchiveFrom   sql.NullString `db:"archive_from"`
+	ArchiveFromAt int64          `db:"archive_from_at"`
+	AccountJid    string         `db:"account_jid"`
+	Jid           string         `db:"jid"`
 }
 
 func (q *Queries) SetRoomArchiveFrom(ctx context.Context, arg SetRoomArchiveFromParams) error {
-	_, err := q.db.ExecContext(ctx, setRoomArchiveFrom, arg.ArchiveFrom, arg.AccountJid, arg.Jid)
+	_, err := q.db.ExecContext(ctx, setRoomArchiveFrom,
+		arg.ArchiveFrom,
+		arg.ArchiveFromAt,
+		arg.AccountJid,
+		arg.Jid,
+	)
 	return err
 }
 
@@ -4886,25 +4899,27 @@ func (q *Queries) UpsertMamSyncCursor(ctx context.Context, arg UpsertMamSyncCurs
 }
 
 const upsertRoom = `-- name: UpsertRoom :exec
-INSERT INTO rooms (accountJID, jid, name, nick, password, bookmarked, archiveFrom)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+INSERT INTO rooms (accountJID, jid, name, nick, password, bookmarked, archiveFrom, archiveFromAt)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
 ON CONFLICT(accountJID, jid) DO UPDATE
 SET
 	name = excluded.name,
 	nick = excluded.nick,
 	password = excluded.password,
 	bookmarked = excluded.bookmarked,
-	archiveFrom = excluded.archiveFrom
+	archiveFrom = excluded.archiveFrom,
+	archiveFromAt = excluded.archiveFromAt
 `
 
 type UpsertRoomParams struct {
-	AccountJid  string         `db:"account_jid"`
-	Jid         string         `db:"jid"`
-	Name        string         `db:"name"`
-	Nick        string         `db:"nick"`
-	Password    string         `db:"password"`
-	Bookmarked  bool           `db:"bookmarked"`
-	ArchiveFrom sql.NullString `db:"archive_from"`
+	AccountJid    string         `db:"account_jid"`
+	Jid           string         `db:"jid"`
+	Name          string         `db:"name"`
+	Nick          string         `db:"nick"`
+	Password      string         `db:"password"`
+	Bookmarked    bool           `db:"bookmarked"`
+	ArchiveFrom   sql.NullString `db:"archive_from"`
+	ArchiveFromAt int64          `db:"archive_from_at"`
 }
 
 func (q *Queries) UpsertRoom(ctx context.Context, arg UpsertRoomParams) error {
@@ -4916,6 +4931,7 @@ func (q *Queries) UpsertRoom(ctx context.Context, arg UpsertRoomParams) error {
 		arg.Password,
 		arg.Bookmarked,
 		arg.ArchiveFrom,
+		arg.ArchiveFromAt,
 	)
 	return err
 }

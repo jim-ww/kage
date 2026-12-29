@@ -64,10 +64,10 @@ type roomState struct {
 	// waiters are JoinRoom calls waiting for the room's answer.
 	waiters []chan error
 
-	// archiveFrom is the stanza-id to read the room's archive on from, set
-	// before joining: what comes in once we're in is newer than what was
-	// missed. "" is its latest page, null nothing left to read.
-	archiveFrom sql.NullString
+	// archiveFrom is where to read the room's archive on from, set before
+	// joining: what comes in once we're in is newer than what was missed.
+	// With no id it's its latest page; nil is nothing left to read.
+	archiveFrom *mamCursor
 
 	// pendingNick is the nick SetRoomNick asked the room for, nickWaiter
 	// waiting for its answer.
@@ -295,8 +295,9 @@ func (s *accountSession) persistRoom(ctx context.Context, addr string) {
 	if !ok {
 		return
 	}
+	from, fromAt := st.archiveFrom.columns()
 	if err := s.db.UpsertRoom(ctx, storage.UpsertRoomParams{
-		AccountJid: s.account.JID, Jid: addr, Name: st.name, Nick: st.nick, Password: st.password, Bookmarked: st.bookmarked, ArchiveFrom: st.archiveFrom,
+		AccountJid: s.account.JID, Jid: addr, Name: st.name, Nick: st.nick, Password: st.password, Bookmarked: st.bookmarked, ArchiveFrom: from, ArchiveFromAt: fromAt,
 	}); err != nil {
 		slog.Warn("persisting room", "jid", s.account.JID, "room", addr, "err", err)
 	}
@@ -304,13 +305,30 @@ func (s *accountSession) persistRoom(ctx context.Context, addr string) {
 
 // setArchiveFrom notes where addr's archive is to be read on from, stored
 // with the room if it is: one being joined the first time isn't yet.
-func (s *accountSession) setArchiveFrom(ctx context.Context, addr string, from sql.NullString) {
+func (s *accountSession) setArchiveFrom(ctx context.Context, addr string, cursor *mamCursor) {
 	s.rooms.persisting.Lock()
 	defer s.rooms.persisting.Unlock()
-	s.updateRoom(addr, func(st *roomState) { st.archiveFrom = from })
-	if err := s.db.SetRoomArchiveFrom(ctx, storage.SetRoomArchiveFromParams{AccountJid: s.account.JID, Jid: addr, ArchiveFrom: from}); err != nil {
+	s.updateRoom(addr, func(st *roomState) { st.archiveFrom = cursor })
+	from, fromAt := cursor.columns()
+	if err := s.db.SetRoomArchiveFrom(ctx, storage.SetRoomArchiveFromParams{AccountJid: s.account.JID, Jid: addr, ArchiveFrom: from, ArchiveFromAt: fromAt}); err != nil {
 		slog.Warn("persisting how far a room's archive is read", "jid", s.account.JID, "room", addr, "err", err)
 	}
+}
+
+// columns is c as rooms.archiveFrom and archiveFromAt have it.
+func (c *mamCursor) columns() (from sql.NullString, at int64) {
+	if c == nil {
+		return sql.NullString{}, 0
+	}
+	return sql.NullString{String: c.archiveID, Valid: true}, c.sentAt
+}
+
+// roomCursor is the cursor columns stored as from and at.
+func roomCursor(from sql.NullString, at int64) *mamCursor {
+	if !from.Valid {
+		return nil
+	}
+	return &mamCursor{archiveID: from.String, sentAt: at}
 }
 
 // loadRooms puts the stored rooms in memory, returning them. The roster has
@@ -324,7 +342,9 @@ func (s *accountSession) loadRooms(ctx context.Context) []storage.ListRoomsRow {
 	rows = slices.DeleteFunc(rows, func(r storage.ListRoomsRow) bool { return s.isPerson(ctx, r.Jid) })
 	for _, r := range rows {
 		s.putRoom(r.Jid, r.Name, r.Nick, r.Password, r.Bookmarked)
-		s.updateRoom(r.Jid, func(st *roomState) { st.subject, st.archiveFrom = r.Subject, r.Archivefrom })
+		s.updateRoom(r.Jid, func(st *roomState) {
+			st.subject, st.archiveFrom = r.Subject, roomCursor(r.ArchiveFrom, r.ArchiveFromAt)
+		})
 	}
 	privates, err := s.db.ListRoomPrivates(ctx, s.account.JID)
 	if err != nil {
@@ -520,14 +540,14 @@ func (s *accountSession) sendJoin(ctx context.Context, srv *ipc.Server, accountI
 	}); err == nil && latest > 0 {
 		since = time.Unix(latest, 0)
 	}
-	if !st.archiveFrom.Valid {
+	if st.archiveFrom == nil {
 		latest, err := s.db.GetLatestRoomStanzaID(ctx, storage.GetLatestRoomStanzaIDParams{
 			AccountJid: s.account.JID, RosterJid: nullString(addr),
 		})
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			slog.Warn("finding a room's newest message", "jid", s.account.JID, "room", addr, "err", err)
 		}
-		s.setArchiveFrom(ctx, addr, sql.NullString{String: latest.String, Valid: true})
+		s.setArchiveFrom(ctx, addr, &mamCursor{archiveID: latest.RoomStanzaID.String, sentAt: latest.Delay})
 	}
 	s.updateRoom(addr, func(st *roomState) {
 		st.joined, st.joinErr = false, ""
@@ -2594,11 +2614,12 @@ func (s *accountSession) presenceToRooms(ctx context.Context, client *xmpp.Clien
 }
 
 // Room archive catch-up (XEP-0313 §3.3.2): the latest page on a first
-// join, else everything after the newest message stored, within reason.
+// join, else everything after the newest message stored.
 const (
-	roomArchivePage     = 100
-	roomArchiveFirst    = 50
-	roomArchiveMaxPages = 20
+	roomArchivePage  = 100
+	roomArchiveFirst = 50
+	// roomArchiveMaxPages guards against a server never reporting complete.
+	roomArchiveMaxPages = 2000
 )
 
 // syncOwedRoomArchives reads on the archives a drop cut short, of the rooms
@@ -2616,30 +2637,18 @@ func (s *accountSession) syncOwedRoomArchives(ctx context.Context, srv *ipc.Serv
 func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, room string) {
 	defer s.rooms.archiveSyncs.lock(room)()
 	st, _ := s.room(room)
-	if !st.archiveFrom.Valid {
+	if st.archiveFrom == nil {
 		return
 	}
-	cursor := st.archiveFrom.String
+	cursor := *st.archiveFrom
 	for page := 0; page < roomArchiveMaxPages; page++ {
-		pageCtx, cancel := context.WithTimeout(ctx, archivePageTimeout)
-		max := uint64(roomArchivePage)
-		if cursor == "" {
-			max = roomArchiveFirst
-		}
-		res, err := client.FetchRoomArchive(pageCtx, room, cursor, max)
-		cancel()
-		if err != nil && !(cursor != "" && xmpp.ArchiveIDUnknown(err)) {
+		res, latest, err := fetchRoomArchivePage(ctx, client, room, cursor)
+		if err != nil {
 			slog.Warn("reading room archive", "jid", s.account.JID, "room", room, "after", cursor, "err", err)
 			if errors.Is(err, xmpp.ErrArchiveUnanswered) {
 				s.checkUnanswered(ctx, client)
 			}
 			return
-		}
-		// One the room no longer knows (item-not-found, or an empty page
-		// for it): start over from its latest.
-		if cursor != "" && (err != nil || len(res.Items) == 0 && res.Last == "" && !res.Complete) {
-			cursor = ""
-			continue
 		}
 		var msgs, fetchable []ui.Message
 		for _, am := range res.Items {
@@ -2666,13 +2675,41 @@ func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, a
 			return
 		}
 		// The latest page is all a first join reads; a later one reads on.
-		if cursor == "" || res.Complete || res.Last == "" || res.Last == cursor {
-			s.setArchiveFrom(ctx, room, sql.NullString{})
+		if latest || res.Complete || res.Last == "" || res.Last == cursor.archiveID {
+			s.setArchiveFrom(ctx, room, nil)
 			return
 		}
-		cursor = res.Last
-		s.setArchiveFrom(ctx, room, sql.NullString{String: cursor, Valid: true})
+		// A page of nothing worth showing leaves the time as it was: read
+		// on from, an older one is safe.
+		next := mamCursor{archiveID: res.Last, sentAt: cursor.sentAt}
+		if n := len(res.Items); n > 0 {
+			next.sentAt = cmp.Or(unixOrZero(res.Items[n-1].SentAt), cursor.sentAt)
+		}
+		s.setArchiveFrom(ctx, room, &next)
+		cursor = next
 	}
+}
+
+// fetchRoomArchivePage fetches the page of room's archive after cursor. An
+// id the room no longer knows (item-not-found, or an empty page for it) is
+// read on from by its time; without one it's the latest page.
+func fetchRoomArchivePage(ctx context.Context, client *xmpp.Client, room string, cursor mamCursor) (page xmpp.ArchivePage, latest bool, err error) {
+	ctx, cancel := context.WithTimeout(ctx, archivePageTimeout)
+	defer cancel()
+	if cursor.archiveID != "" {
+		page, err = client.FetchRoomArchive(ctx, room, cursor.archiveID, roomArchivePage)
+		unknown := xmpp.ArchiveIDUnknown(err) || err == nil && len(page.Items) == 0 && page.Last == "" && !page.Complete
+		if !unknown {
+			return page, false, err
+		}
+		if cursor.sentAt > 0 {
+			slog.Debug("room archive read on by time", "room", room, "unknown", cursor.archiveID, "since", cursor.sentAt)
+			page, err = client.FetchRoomArchiveSince(ctx, room, time.Unix(cursor.sentAt, 0), roomArchivePage)
+			return page, false, err
+		}
+	}
+	page, err = client.FetchRoomArchive(ctx, room, "", roomArchiveFirst)
+	return page, true, err
 }
 
 // roomArchiveEvent is an item of a room's archive as the message it was.

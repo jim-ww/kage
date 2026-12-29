@@ -283,6 +283,11 @@ func (c *Client) FetchArchiveSince(ctx context.Context, peerJID string, since ti
 	return c.fetchArchive(ctx, archiveQuery{with: peerJID, since: since, max: max})
 }
 
+// FetchRoomArchiveSince is FetchArchiveSince for room's own archive.
+func (c *Client) FetchRoomArchiveSince(ctx context.Context, room string, since time.Time, max uint64) (ArchivePage, error) {
+	return c.fetchArchive(ctx, archiveQuery{archive: room, since: since, max: max})
+}
+
 // archiveQuery is one MAM query: of archive ("" for our own account's),
 // with with ("" for everyone), after an id or since a time, or its latest
 // page.

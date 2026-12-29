@@ -13,6 +13,10 @@ import (
 	"github.com/jim-ww/kage/storage"
 )
 
+// archiveMinute is when a roomArchive's messages were sent, "1" in its first
+// second and so on.
+const archiveMinute = "2026-01-01T00:00:"
+
 // roomArchive is teaRoom's archive on a fakeServer: messages "1", "2" and so
 // on, given out two at a time whatever is asked for.
 type roomArchive struct {
@@ -23,7 +27,17 @@ type roomArchive struct {
 	// fail answers the query after the message failAfter instead, once.
 	failAfter string
 	fail      func()
-	after     []string // what each query asked for what's after
+	// The messages up to forgotten have ids it no longer knows: a query
+	// after one is answered by unknown.
+	forgotten int
+	unknown   func(iq fakeStanza) string
+	after     []string // what each query asked for what's after, or since
+}
+
+func (a *roomArchive) forget(upTo int, unknown func(iq fakeStanza) string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.forgotten, a.unknown = upTo, unknown
 }
 
 func (a *roomArchive) failNext(after string, fail func()) {
@@ -63,10 +77,18 @@ func (a *roomArchive) answer(iq fakeStanza) (string, bool) {
 	_, after, _ := strings.Cut(iq.Inner, "<after")
 	_, after, _ = strings.Cut(after, ">")
 	after, _, _ = strings.Cut(after, "<")
+	_, since, bySince := strings.Cut(iq.Inner, archiveMinute)
+	if bySince {
+		since, _, _ = strings.Cut(since, "Z")
+		after = "since " + since
+	}
+	var afterID int
+	_, _ = fmt.Sscanf(after, "a%d", &afterID)
 
 	a.mu.Lock()
 	a.after = append(a.after, after)
 	size, fail := a.size, a.fail
+	forgotten, unknown := a.forgotten, a.unknown
 	if fail != nil && after == a.failAfter {
 		a.fail = nil
 	} else {
@@ -79,16 +101,20 @@ func (a *roomArchive) answer(iq fakeStanza) (string, bool) {
 	}
 
 	first := max(size-1, 1) // the latest page
-	if after != "" {
-		_, _ = fmt.Sscanf(after, "a%d", &first)
-		first++
+	switch {
+	case afterID > 0 && afterID <= forgotten:
+		return unknown(iq), true
+	case afterID > 0:
+		first = afterID + 1
+	case bySince:
+		_, _ = fmt.Sscanf(since, "%d", &first)
 	}
 	_, queryID, _ := strings.Cut(iq.Inner, "queryid=")
 	queryID = strings.FieldsFunc(queryID, func(r rune) bool { return r == '"' || r == '\'' })[0]
 	last := min(first+1, size)
 	for n := first; n <= last; n++ {
 		a.srv.push(fmt.Sprintf(`<message from='%s' to='%s'><result xmlns='urn:xmpp:mam:2' queryid='%s' id='a%d'><forwarded xmlns='urn:xmpp:forward:0'>`+
-			`<delay xmlns='urn:xmpp:delay' stamp='2026-01-01T00:00:%02dZ'/>%s</forwarded></result></message>`, teaRoom, fakeUser, queryID, n, n, archivedInRoom(n)))
+			`<delay xmlns='urn:xmpp:delay' stamp='`+archiveMinute+`%02dZ'/>%s</forwarded></result></message>`, teaRoom, fakeUser, queryID, n, n, archivedInRoom(n)))
 	}
 	return iq.result(fmt.Sprintf(`<fin xmlns='urn:xmpp:mam:2' complete='%v'><set xmlns='http://jabber.org/protocol/rsm'><last>a%d</last></set></fin>`, last == size, last)), true
 }
@@ -120,6 +146,7 @@ func (o *onlineAccount) awaitRoom(t *testing.T, size int) {
 	for n := 1; n <= size; n++ {
 		want = append(want, fmt.Sprint(n))
 	}
+	slices.Sort(want)
 	deadline := time.Now().Add(comeOnlineWait)
 	for got := o.roomBodies(t); !slices.Equal(got, want); got = o.roomBodies(t) {
 		if time.Now().After(deadline) {
@@ -134,7 +161,7 @@ func (o *onlineAccount) awaitArchiveRead(t *testing.T) {
 	t.Helper()
 	eventually(t, comeOnlineWait, "the archive is read", func() bool {
 		rows, err := o.db.ListRooms(context.Background(), fakeUser)
-		return err == nil && len(rows) == 1 && rows[0].Archivefrom == (sql.NullString{})
+		return err == nil && len(rows) == 1 && rows[0].ArchiveFrom == (sql.NullString{})
 	})
 }
 
@@ -210,6 +237,66 @@ func TestRoomArchiveReadOnAfterDrop(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestRoomArchiveReadOnByTime: a room that no longer knows the message its
+// archive is read on from has it read on from that one's time, with nothing
+// left out: the newest stored, or where the reading was cut short, when what
+// was said since is newer.
+func TestRoomArchiveReadOnByTime(t *testing.T) {
+	for name, unknown := range map[string]func(iq fakeStanza) string{
+		"item-not-found": func(iq fakeStanza) string { return iq.fail("item-not-found") },
+		"empty page":     func(iq fakeStanza) string { return iq.result(`<fin xmlns='urn:xmpp:mam:2'/>`) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := newOnlineAccount(t)
+			a := newRoomArchive(t, o)
+			t.Run("up to date", func(t *testing.T) {
+				o.start(t)
+				o.awaitRoom(t, 2)
+				o.awaitArchiveRead(t)
+			})
+			t.Run("newest forgotten, then cut short", func(t *testing.T) {
+				a.grow(10)
+				a.forget(2, unknown)
+				unanswered := make(chan struct{})
+				a.failNext("a5", func() { close(unanswered) })
+				o.start(t)
+				select {
+				case <-unanswered:
+				case <-time.After(comeOnlineWait):
+					t.Fatalf("not read on: asked after %q", a.asked())
+				}
+				o.srv.push(archivedInRoom(10))
+				eventually(t, comeOnlineWait, "what's said now is stored", func() bool {
+					return slices.Contains(o.roomBodies(t), "10")
+				})
+			})
+			a.forget(5, unknown)
+			o.start(t)
+			o.awaitRoom(t, 10)
+			o.awaitArchiveRead(t)
+			if asked, want := a.asked(), []string{"", "a2", "since 02", "a3", "a5", "a5", "since 05", "a6", "a8"}; !slices.Equal(asked, want) {
+				t.Errorf("queries were after %q, want %q", asked, want)
+			}
+		})
+	}
+}
+
+// TestLongRoomArchiveReadWhole: however many pages were missed, they're all
+// read in one go.
+func TestLongRoomArchiveReadWhole(t *testing.T) {
+	o := newOnlineAccount(t)
+	a := newRoomArchive(t, o)
+	t.Run("up to date", func(t *testing.T) {
+		o.start(t)
+		o.awaitRoom(t, 2)
+		o.awaitArchiveRead(t)
+	})
+	a.grow(50)
+	o.start(t)
+	o.awaitRoom(t, 50)
+	o.awaitArchiveRead(t)
 }
 
 // TestUnansweredRoomArchiveChecksStream: a query left unanswered has the

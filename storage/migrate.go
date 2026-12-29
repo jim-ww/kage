@@ -199,6 +199,7 @@ var addedColumns = []struct{ table, column, decl string }{
 	{"omemoSession", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
 	{"callPeerFingerprints", "calls", "INTEGER NOT NULL DEFAULT 1"},
 	{"rooms", "archiveFrom", "TEXT"},
+	{"rooms", "archiveFromAt", "INTEGER NOT NULL DEFAULT 0"},
 	{"openpgpKeys", "publishedAt", "INTEGER NOT NULL DEFAULT 0"},
 }
 
