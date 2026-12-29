@@ -12,7 +12,6 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - a config.toml written by hand may be readable by everyone, account passwords in it included: warn at start (kage closes it only once it rewrites it)
   - ? a contact's OpenPGP key updated by hand in the user's own keyring (a revocation from a keyserver, say) isn't seen while contacts.kbx has it too: kage's copy goes first (keyrings in crypto/gpg)
 - daemon:
-  - calls with a client that has no XEP-0353 (handlePlainInitiate, replaceCall in callsession.go): both calling at once turn each other down as busy, where XEP-0166 §7.2.16 has the lower session ID stand and the other refused with conflict and tie-break; our session given up for their propose isn't terminated
   - ? new contacts loaded by a connection the user ends just then (want.Err() after connectAccountLive, in account.go and adapter.go) are never told to an attached TUI: the next connection takes them for known
   - ? an account removed and added again gets back what state.toml kept of it (config.RemoveAccount leaves it): the status only at the next start, so it may then stay offline
   - ? on shutdown the database may close before the last server ack is stored (background.go, Shutdown)

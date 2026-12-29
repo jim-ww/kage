@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/xml"
 	"fmt"
 	"net"
 	"slices"
@@ -9,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jim-ww/kage/call"
 	"github.com/jim-ww/kage/ui"
+	"github.com/jim-ww/kage/xmpp"
 )
 
 const carolPhone = carol + "/phone"
@@ -119,6 +122,171 @@ func TestCallGivesWayWhilePlaced(t *testing.T) {
 				t.Errorf("the call is %+v, want carol's, answered", c)
 			}
 		})
+	}
+}
+
+// carolCalls has carol's phone call us with Jingle alone, as session sid.
+func (o *callingCarol) carolCalls(t *testing.T, sid string) {
+	t.Helper()
+	pc, err := call.NewPeerConnection(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pc.Close()
+	offer, err := pc.CreateOffer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	contents, err := jingleContentsFromSDP(offer, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	iq, err := xml.Marshal(struct {
+		XMLName xml.Name      `xml:"iq"`
+		Type    string        `xml:"type,attr"`
+		ID      string        `xml:"id,attr"`
+		From    string        `xml:"from,attr"`
+		To      string        `xml:"to,attr"`
+		Jingle  xmpp.JingleIQ `xml:"urn:xmpp:jingle:1 jingle"`
+	}{
+		Type: "set", ID: "carols", From: carolPhone, To: fakeUser + "/kage",
+		Jingle: xmpp.JingleIQ{Action: xmpp.JingleActionSessionInitiate, SID: sid, Initiator: carolPhone, Contents: contents},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.srv.push(string(iq))
+}
+
+// jingleSent is the Jingle IQs carol was sent, and the errors she got.
+func (o *callingCarol) jingleSent() (sent, refusals []string) {
+	o.srv.mu.Lock()
+	defer o.srv.mu.Unlock()
+	return slices.Clone(o.srv.jingle), slices.Clone(o.srv.refusals)
+}
+
+// awaitAnsweredInstead waits until carol's call sid is answered, ours gone
+// with nothing logged of it.
+func (o *callingCarol) awaitAnsweredInstead(t *testing.T, sid string) {
+	t.Helper()
+	eventually(t, comeOnlineWait, "carol's call is answered", func() bool {
+		sent, _ := o.jingleSent()
+		return slices.ContainsFunc(sent, func(iq string) bool {
+			return strings.Contains(iq, "session-accept") && strings.Contains(iq, sid)
+		})
+	})
+	if c := o.s.currentCall(); c == nil || c.sid != sid {
+		t.Errorf("the call is %+v, want carol's", c)
+	}
+	if _, refusals := o.jingleSent(); len(refusals) > 0 {
+		t.Errorf("carol was refused with %q", refusals)
+	}
+	if history := loadHistory(context.Background(), o.s, carol, carol); len(history) > 0 {
+		t.Errorf("logged %+v", history)
+	}
+}
+
+// TestSessionInitiatesCrossing: of two calls with Jingle alone begun at once,
+// the lower session ID's goes on (XEP-0166 §7.2.16): carol's is refused with
+// a tie-break and ours rings on, or ours is taken back and hers answered.
+func TestSessionInitiatesCrossing(t *testing.T) {
+	t.Cleanup(call.UseNullAudio())
+	begin := func(t *testing.T) *callingCarol {
+		o := callCarol(t, plainPhone...)
+		close(o.release)
+		o.awaitPlaced(t)
+		return o
+	}
+	t.Run("ours stands", func(t *testing.T) {
+		o := begin(t)
+		o.carolCalls(t, "~highest")
+		eventually(t, comeOnlineWait, "carol's call is refused", func() bool { _, refusals := o.jingleSent(); return len(refusals) > 0 })
+		sent, refusals := o.jingleSent()
+		if len(refusals) != 1 || !strings.Contains(refusals[0], "<conflict") || !strings.Contains(refusals[0], "<tie-break") {
+			t.Errorf("carol was refused with %q, want a tie-break", refusals)
+		}
+		if len(sent) != 1 || !strings.Contains(sent[0], "session-initiate") {
+			t.Errorf("carol was sent %q, want our call alone", sent)
+		}
+		if c := o.s.currentCall(); c != o.call || c.currentState() != callProposing {
+			t.Errorf("the call is %+v, want ours going on", c)
+		}
+	})
+	t.Run("theirs stands", func(t *testing.T) {
+		o := begin(t)
+		o.carolCalls(t, "!lowest")
+		o.awaitAnsweredInstead(t, "!lowest")
+		sent, _ := o.jingleSent()
+		if len(sent) < 2 || !strings.Contains(sent[1], "session-terminate") || !strings.Contains(sent[1], o.call.sid) || !strings.Contains(sent[1], "<cancel") {
+			t.Errorf("carol was sent %q, want our session ended", sent)
+		}
+	})
+}
+
+// TestPlainCallOverOneNotBegun: a call with Jingle alone from who we're
+// calling is answered whichever session ID is lower, when they know of no
+// session of ours: it's not placed yet, or proposed to a device that knows
+// no proposes.
+func TestPlainCallOverOneNotBegun(t *testing.T) {
+	t.Cleanup(call.UseNullAudio())
+	for _, theirs := range []string{"!lowest", "~highest"} {
+		t.Run("not placed, "+theirs, func(t *testing.T) {
+			o := callCarol(t, plainPhone...)
+			o.carolCalls(t, theirs)
+			o.awaitAnsweredInstead(t, theirs)
+			close(o.release)
+			o.awaitPlaced(t)
+			if sent, _ := o.jingleSent(); slices.ContainsFunc(sent, func(iq string) bool { return strings.Contains(iq, o.call.sid) }) {
+				t.Errorf("carol was sent %q, want nothing of our call", sent)
+			}
+		})
+		t.Run("proposed, "+theirs, func(t *testing.T) {
+			o := callCarol(t, "urn:xmpp:jingle-message:0")
+			close(o.release)
+			o.awaitPlaced(t)
+			o.carolCalls(t, theirs)
+			o.awaitAnsweredInstead(t, theirs)
+			if sent := o.sentOfOurs(t); len(sent) != 2 || !strings.Contains(sent[1], "<retract") {
+				t.Errorf("carol was sent %q, want our call proposed, then retracted", sent)
+			}
+		})
+	}
+}
+
+// TestProposeOverSessionInitiate: our call with Jingle alone, given up for
+// one the peer proposes, has its session ended, not a retract.
+func TestProposeOverSessionInitiate(t *testing.T) {
+	o := callCarol(t, plainPhone...)
+	close(o.release)
+	o.awaitPlaced(t)
+	o.srv.push(`<message from='` + carolPhone + `' to='` + fakeUser + `' type='chat'><propose xmlns='urn:xmpp:jingle-message:0' id='!lowest'>` +
+		`<description xmlns='urn:xmpp:jingle:apps:rtp:1' media='audio'/></propose></message>`)
+	o.awaitMessage(t, carol, "<proceed")
+	eventually(t, comeOnlineWait, "our session is ended", func() bool { sent, _ := o.jingleSent(); return len(sent) > 1 })
+	if sent, _ := o.jingleSent(); len(sent) != 2 || !strings.Contains(sent[1], "session-terminate") || !strings.Contains(sent[1], o.call.sid) {
+		t.Errorf("carol was sent %q, want our session ended", sent)
+	}
+	if sent := o.sentOfOurs(t); len(sent) != 0 {
+		t.Errorf("carol was sent %q", sent)
+	}
+}
+
+// TestPlainCallFromAnotherWhileCalling: someone else's call is still met as
+// busy, and missed.
+func TestPlainCallFromAnotherWhileCalling(t *testing.T) {
+	o := callCarol(t, plainPhone...)
+	close(o.release)
+	o.awaitPlaced(t)
+	o.call.mu.Lock()
+	o.call.peer = dave
+	o.call.mu.Unlock()
+	o.carolCalls(t, "!lowest")
+	eventually(t, comeOnlineWait, "carol's call is ended", func() bool { sent, _ := o.jingleSent(); return len(sent) > 1 })
+	if sent, _ := o.jingleSent(); !strings.Contains(sent[1], "<busy") || !strings.Contains(sent[1], "!lowest") {
+		t.Errorf("carol was sent %q, want busy", sent)
+	}
+	if c := o.s.currentCall(); c != o.call {
+		t.Errorf("the call is %+v, want ours going on", c)
 	}
 }
 

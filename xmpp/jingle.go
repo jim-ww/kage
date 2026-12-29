@@ -702,10 +702,10 @@ var jingleIQName = xml.Name{Space: jingleNS, Local: "jingle"}
 // acting on it, and emits it as a JingleEvent - unless it gets an error
 // instead (XEP-0166 §10): one of a session we don't have with its sender
 // (SetJingleCheck decides), an action XEP-0166 doesn't define, a malformed
-// session-initiate, one out of order, a session-info we don't understand,
-// or a content-modify, which kage can't do: an error is what peers act on
-// (Conversations then keeps the content as it was), while a result reads
-// as accepted.
+// session-initiate, one that crossed ours and lost, one out of order, a
+// session-info we don't understand, or a content-modify, which kage can't
+// do: an error is what peers act on (Conversations then keeps the content
+// as it was), while a result reads as accepted.
 func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, start *xml.StartElement) error {
 	var jingle JingleIQ
 	// Same decode caveat as handleStanza's message path: the stream is
@@ -723,6 +723,8 @@ func (c *Client) handleJingleIQ(iq stanza.IQ, t xmlstream.TokenReadEncoder, star
 		jingle.Action == JingleActionSessionInitiate && malformedInitiate(jingle),
 		verdict == JingleBadRequest:
 		refusal = jingleErrorReply(iq, stanza.Modify, stanza.BadRequest, "")
+	case verdict == JingleTieBreak:
+		refusal = jingleErrorReply(iq, stanza.Cancel, stanza.Conflict, "tie-break")
 	case verdict == JingleOutOfOrder:
 		refusal = jingleErrorReply(iq, stanza.Wait, stanza.UnexpectedRequest, "out-of-order")
 	case jingle.Action == JingleActionSessionInfo && unsupportedInfo(jingle):

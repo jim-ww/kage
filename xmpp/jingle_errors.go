@@ -39,6 +39,9 @@ const (
 	// JingleBadRequest: it contradicts the session, such as a content-add
 	// of a content the session has already (XEP-0338 §2.1).
 	JingleBadRequest
+	// JingleTieBreak: a session-initiate that crossed ours, which stands
+	// (XEP-0166 §7.2.16).
+	JingleTieBreak
 )
 
 // SetJingleCheck sets what decides how each incoming Jingle IQ is answered,

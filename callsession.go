@@ -993,13 +993,13 @@ func (s *accountSession) replaceCall(ctx context.Context, srv *ipc.Server, accou
 	}
 	unplaced := cur.unplace()
 	cur.mu.Lock()
-	state, incoming, proceeded, remote := cur.state, cur.incoming, cur.proceeded, cur.remoteJID
-	ringingFrom := append([]string(nil), cur.ringingFrom...)
+	state, proceeded, remote, calling := cur.state, cur.proceeded, cur.remoteJID, cur.callingLocked()
 	cur.mu.Unlock()
 	switch {
 	case unplaced:
 		slog.Info("answering the peer's call instead of placing ours", "sid", ev.SID, "ours", cur.sid)
-	case !incoming && !proceeded && (state == callProposing || state == callRingingRemote):
+		cur.endQuietly(ctx)
+	case calling:
 		if proposeWins(cur.sid, s.account.JID, ev.SID, bareJID(ev.From)) {
 			slog.Info("call tie-break: ours stands", "sid", cur.sid, "theirs", ev.SID)
 			if err := client.RejectCallTieBreak(ctx, ev.From, ev.SID); err != nil {
@@ -1007,32 +1007,92 @@ func (s *accountSession) replaceCall(ctx context.Context, srv *ipc.Server, accou
 			}
 			return true
 		}
-		slog.Info("call tie-break: theirs stands", "sid", ev.SID, "ours", cur.sid)
-		for _, to := range append([]string{cur.peer}, ringingFrom...) {
-			if err := client.RetractCallTieBreak(ctx, to, cur.sid); err != nil {
-				slog.Warn("retracting call on tie-break", "sid", cur.sid, "to", to, "err", err)
-			}
-		}
+		cur.giveWay(ctx, client, ev.SID)
 	case proceeded && state != callEnded:
 		slog.Info("call moved to a new session", "sid", cur.sid, "new", ev.SID)
 		if err := client.FinishCallMigrated(ctx, remote, cur.sid, ev.SID); err != nil {
 			slog.Warn("finishing replaced call", "sid", cur.sid, "err", err)
 		}
+		cur.endQuietly(ctx)
 	default:
 		return false
 	}
-	cur.endQuietly(ctx)
 
-	c := s.newIncomingCall(srv, accountIdx, client, ev)
-	if c == nil {
-		return true
-	}
-	c.inherit(cur)
-	c.watchSetup()
-	if err := s.answerCall(ctx); err != nil {
-		slog.Warn("answering the call that replaced ours", "sid", ev.SID, "err", err)
+	if c := s.newIncomingCall(srv, accountIdx, client, ev); c != nil {
+		c.answerInPlaceOf(ctx, cur)
 	}
 	return true
+}
+
+// callingLocked is whether c is our call going out, not answered yet.
+func (c *callSession) callingLocked() bool {
+	return !c.incoming && !c.proceeded && (c.state == callProposing || c.state == callRingingRemote)
+}
+
+// giveWay ends c, our call going out, quietly for the peer's call theirs:
+// what the peer has of it is taken back.
+func (c *callSession) giveWay(ctx context.Context, client *xmpp.Client, theirs string) {
+	slog.Info("call tie-break: theirs stands", "sid", theirs, "ours", c.sid)
+	c.mu.Lock()
+	plain, ringing := c.plain, append([]string{c.peer}, c.ringingFrom...)
+	c.mu.Unlock()
+	c.endQuietly(ctx)
+	if plain {
+		// After its end: a session-initiate still on its way is then
+		// terminated by initiateSession.
+		c.terminate(ctx, xmpp.ReasonCancel)
+		return
+	}
+	for _, to := range ringing {
+		if err := client.RetractCallTieBreak(ctx, to, c.sid); err != nil {
+			slog.Warn("retracting call on tie-break", "sid", c.sid, "to", to, "err", err)
+		}
+	}
+}
+
+// answerInPlaceOf answers c, the peer's call that replaced old, which the
+// user was in with them already.
+func (c *callSession) answerInPlaceOf(ctx context.Context, old *callSession) {
+	c.inherit(old)
+	c.watchSetup()
+	if err := c.sess.answerCall(ctx); err != nil {
+		slog.Warn("answering the call that replaced ours", "sid", c.sid, "err", err)
+	}
+}
+
+// standsOver is whether c, our session-initiate, stands over the peer's
+// that crossed it, jingle: the lower session ID does (XEP-0166 §7.2.16).
+func (c *callSession) standsOver(from string, jingle xmpp.JingleIQ) bool {
+	if _, file := fileOffer(jingle); file || unsupportedSession(jingle) != "" || !strings.EqualFold(c.peer, bareJID(from)) {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.plain && c.callingLocked() && proposeWins(c.sid, c.sess.account.JID, jingle.SID, bareJID(from))
+}
+
+// yieldToPlain ends our call to the caller of ev, a session-initiate that
+// came with no propose, for theirs to be answered: one being prepared, one
+// proposed, which their device doesn't know of, or one whose own
+// session-initiate loses to theirs. nil if there's none.
+func (s *accountSession) yieldToPlain(ctx context.Context, client *xmpp.Client, ev xmpp.JingleEvent) *callSession {
+	cur := s.currentCall()
+	if cur == nil || !strings.EqualFold(cur.peer, bareJID(ev.From)) {
+		return nil
+	}
+	if cur.unplace() {
+		slog.Info("answering the peer's call instead of placing ours", "sid", ev.Jingle.SID, "ours", cur.sid)
+		cur.endQuietly(ctx)
+		return cur
+	}
+	cur.mu.Lock()
+	calling := cur.callingLocked()
+	cur.mu.Unlock()
+	if !calling || cur.standsOver(ev.From, ev.Jingle) {
+		return nil
+	}
+	cur.giveWay(ctx, client, ev.Jingle.SID)
+	return cur
 }
 
 // inherit takes over what the user set on old, the call c replaces: it's
@@ -1260,8 +1320,10 @@ func unsupportedSession(initiate xmpp.JingleIQ) string {
 
 // handlePlainInitiate takes a call started with a session-initiate alone,
 // no XEP-0353 propose first: it rings as one would, its answer being the
-// session-accept, while busy it's terminated as busy. jingleVerdict already
-// refused it if its caller can't see our presence.
+// session-accept, while busy it's terminated as busy. From who we're
+// calling ourselves it's answered in place of ours (see yieldToPlain).
+// jingleVerdict already refused it if its caller can't see our presence, or
+// ours stands over it.
 func (s *accountSession) handlePlainInitiate(ctx context.Context, srv *ipc.Server, accountIdx int, ev xmpp.JingleEvent) {
 	client, err := s.liveClient()
 	if err != nil {
@@ -1276,6 +1338,7 @@ func (s *accountSession) handlePlainInitiate(ctx context.Context, srv *ipc.Serve
 	}
 	from := bareJID(ev.From)
 	initiate := ev.Jingle
+	ours := s.yieldToPlain(ctx, client, ev)
 	c := &callSession{
 		srv: srv, accountIdx: accountIdx, sess: s, client: client,
 		peer: from, remoteJID: ev.From, sid: ev.Jingle.SID, incoming: true, plain: true,
@@ -1294,6 +1357,10 @@ func (s *accountSession) handlePlainInitiate(ctx context.Context, srv *ipc.Serve
 			slog.Warn("terminating call while busy", "sid", ev.Jingle.SID, "err", err)
 		}
 		broadcast(srv, ui.MissedCallMsg{AccountIdx: accountIdx, From: from, SID: ev.Jingle.SID})
+		return
+	}
+	if ours != nil {
+		c.answerInPlaceOf(ctx, ours)
 		return
 	}
 
@@ -1334,6 +1401,9 @@ func (s *accountSession) jingleVerdict(from string, jingle xmpp.JingleIQ) xmpp.J
 		if jingle.Action == xmpp.JingleActionSessionInitiate {
 			if !s.seesOurPresence(bareJID(from)) || localBlocks.has(s.account.JID, bareJID(from)) {
 				return xmpp.JingleServiceUnavailable
+			}
+			if c != nil && c.standsOver(from, jingle) {
+				return xmpp.JingleTieBreak
 			}
 			return xmpp.JingleOK
 		}

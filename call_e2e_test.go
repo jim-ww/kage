@@ -314,6 +314,56 @@ func TestCallPlainJingleConnects(t *testing.T) {
 	waitCallPCState(t, bob, webrtc.PeerConnectionStateConnected, 15*time.Second)
 }
 
+// TestCallPlainTieBreakConnectsOneCall is TestCallTieBreakConnectsOneCall
+// with Jingle alone (XEP-0166 §7.2.16).
+func TestCallPlainTieBreakConnectsOneCall(t *testing.T) {
+	accs := []testAccount{newAccount(t), newAccount(t)}
+	skipIfNoCallNetwork(t)
+	useNullCallAudio(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var sessions []*accountSession
+	for _, acc := range accs {
+		sessions = append(sessions, newCallTestSession(t, ctx, acc.jid, acc.pw))
+	}
+	storeCallIdentities(t, sessions...)
+	var calls []*callSession
+	for i, s := range sessions {
+		peer := 1 - i
+		s.roster.Store(&map[string]rosterEntry{accs[peer].jid: {Subs: "both"}})
+		c := &callSession{
+			sess: s, client: s.client.Load(), peer: accs[peer].jid,
+			remoteJID: sessions[peer].client.Load().FullJID(), sid: callSID(), state: callProposing,
+			contentName: jingleContentName, done: make(chan struct{}), plain: true,
+		}
+		s.call = c
+		calls = append(calls, c)
+		t.Cleanup(func() {
+			if s.currentCall() != nil {
+				_ = s.hangupCall(ctx)
+			}
+		})
+	}
+	// Neither hears of the other's before both are sent.
+	for _, c := range calls {
+		if err := c.initiateSession(ctx); err != nil {
+			t.Fatalf("session-initiate: %v", err)
+		}
+	}
+	for _, s := range sessions {
+		go listen(ctx, nil, 0, s)
+	}
+
+	want := min(calls[0].sid, calls[1].sid)
+	for i, s := range sessions {
+		waitCallPCState(t, s, webrtc.PeerConnectionStateConnected, 15*time.Second)
+		if c := s.currentCall(); c == nil || c.sid != want {
+			t.Errorf("caller %d: call %v, want the lower sid %s", i, c, want)
+		}
+	}
+}
+
 // TestCallRestartsOverANewConnection: a call whose initiator lost its
 // server along with its media restarts ICE over the connection that
 // replaced it.
