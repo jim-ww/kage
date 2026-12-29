@@ -71,10 +71,17 @@ func (m *Model) updateSizes() {
 	// Kept at the bottom if it was: a row taken by the reply hint or a
 	// growing compose box would otherwise hide the newest line, and the
 	// viewport no longer at the bottom stops following new messages.
-	atBottom := m.viewport.TotalLineCount() > 0 && m.viewport.AtBottom()
-	m.viewport.SetWidth(m.messageAreaWidth())
+	place := m.viewPlace()
+	atBottom := m.viewport.TotalLineCount() > 0 && place.atBottom
 	m.viewport.SetHeight(max(0, m.height-ih-chatStatusHeight))
-	if atBottom {
+	// No width is a chat not shown: it stays as it is for when it's back.
+	width := m.messageAreaWidth()
+	rewrap := width > 0 && (width != m.viewport.Width() || m.renderedFor.address != "" && width != m.renderedFor.width)
+	switch {
+	case rewrap:
+		m.viewport.SetWidth(width)
+		m.restoreView(place)
+	case atBottom:
 		m.viewport.GotoBottom()
 	}
 	_, h := m.modalArea()

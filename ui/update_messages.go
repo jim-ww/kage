@@ -192,15 +192,21 @@ func (m *Model) anchorView(accountIdx, chatIdx int) {
 	if !m.isChatOnScreen(accountIdx, chatIdx) {
 		return
 	}
-	a := &viewAnchor{atBottom: m.viewport.AtBottom()}
-	m.tailAnchor = a
+	a := m.viewPlace()
+	m.tailAnchor = &a
+}
+
+// viewPlace is where the view of the open chat is now, for restoreView.
+func (m *Model) viewPlace() viewAnchor {
+	a := viewAnchor{atBottom: m.viewport.AtBottom()}
 	msgs := m.currentMessages()
 	if a.atBottom || len(m.msgOffsets) == 0 || len(m.msgOffsets) != len(msgs) {
-		return
+		return a
 	}
 	top := m.viewport.YOffset()
 	i := m.msgIndexAtOffset(top)
 	a.id, a.localID, a.into = msgs[i].ID, msgs[i].LocalID, top-m.msgOffsets[i]
+	return a
 }
 
 // followTail repaints the open chat after appendAndTrim/placeAndTrim: at
@@ -212,6 +218,12 @@ func (m *Model) followTail() {
 	if a == nil {
 		a = &viewAnchor{atBottom: m.viewport.AtBottom()}
 	}
+	m.restoreView(*a)
+}
+
+// restoreView repaints the open chat with the view back at a: the bottom, or
+// the message that was at the top, else the selected one.
+func (m *Model) restoreView(a viewAnchor) {
 	m.refreshViewport()
 	if a.atBottom {
 		m.viewport.GotoBottom()
@@ -227,7 +239,12 @@ func (m *Model) followTail() {
 			i = messageIndexByLocalID(msgs, a.localID)
 		}
 		if i >= 0 && i < len(m.msgOffsets) {
-			m.viewport.SetYOffset(m.msgOffsets[i] + a.into)
+			top := m.msgOffsets[i] + a.into
+			if i+1 < len(m.msgOffsets) {
+				// Wrapped wider, the message may have fewer lines now.
+				top = min(top, m.msgOffsets[i+1]-1)
+			}
+			m.viewport.SetYOffset(top)
 			return
 		}
 	}
@@ -293,8 +310,6 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		m.width = msg.Width
 		m.termHeight = msg.Height
 		m.updateSizes()
-		m.refreshViewport()
-		m.viewport.GotoBottom()
 		return m, nil, true
 
 	case FocusMsg:
