@@ -3,6 +3,7 @@ package ipc
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"time"
@@ -12,8 +13,20 @@ import (
 // behind by a previous, no-longer-running daemon. A "stale" socket is one
 // nothing accepts a connection on; if something does answer, this is a
 // second daemon starting up wrongly and Listen fails rather than stealing
-// the path out from under it.
+// the path out from under it. Only the user can connect, whatever the
+// folder's permissions: a client can do all they can.
 func Listen(path string) (net.Listener, error) {
+	ln, err := listen(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		slog.Warn("keeping other users off the daemon's socket", "path", path, "err", err)
+	}
+	return ln, nil
+}
+
+func listen(path string) (net.Listener, error) {
 	ln, err := net.Listen("unix", path)
 	if err == nil {
 		return ln, nil

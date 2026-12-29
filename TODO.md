@@ -9,7 +9,6 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 Found by reading the code or by a test, on 82418077: line numbers aside, reproduce each in a test before fixing.
 - security:
   - our own messages signed by another OpenPGP key our account announces aren't marked while it waits for trust (checkOpenPGPSigner): no screen lists our own keys to trust them on, as Verify your other devices does for OMEMO
-  - the database and the socket rely on their parent directory's permissions
   - contacts' announced OpenPGP keys are imported into the user's own GnuPG keyring (syncOpenPGPKeys)
 - daemon:
   - a room's history keeps a gap when the room no longer knows the id it's read on from (syncRoomArchive): it takes the latest 50 instead, where a contact's archive is read on by time (recoverMAMCursor)

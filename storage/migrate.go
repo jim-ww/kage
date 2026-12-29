@@ -4,7 +4,11 @@ import (
 	"context"
 	"database/sql"
 	_ "embed" // for go:embed schema.sql below
+	"errors"
 	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
 	"strings"
 
 	_ "modernc.org/sqlite" // registers the sqlite database/sql driver
@@ -16,6 +20,9 @@ var schema string
 // Open opens (creating if necessary) the sqlite database at path and applies
 // schema.sql, returning ready-to-use Queries.
 func Open(path string) (*sql.DB, *Queries, error) {
+	if err := keepPrivate(path); err != nil {
+		return nil, nil, fmt.Errorf("opening %s: %w", path, err)
+	}
 	// Every account connects and syncs concurrently (see
 	// connectAndSuperviseAccount), all writing to this one shared database.
 	// _pragma query params (rather than a plain ExecContext) apply to every
@@ -39,6 +46,27 @@ func Open(path string) (*sql.DB, *Queries, error) {
 		return nil, nil, err
 	}
 	return db, New(detached{db}), nil
+}
+
+// keepPrivate has only the user read the database at path, whatever its
+// folder's permissions, creating it if need be: SQLite would let everyone.
+// The files SQLite adds next to it get its mode, but may be there already.
+func keepPrivate(path string) error {
+	// Never opens one that exists: closing it would drop the locks a
+	// connection of this process has on it.
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err == nil {
+		return f.Close()
+	}
+	if !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
+		if err := os.Chmod(path+suffix, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			slog.Warn("keeping other users off the database", "path", path+suffix, "err", err)
+		}
+	}
+	return nil
 }
 
 // renamedColumns are columns renamed since a table was created. They're
