@@ -14,7 +14,7 @@ func longChatModel(t *testing.T) Model {
 	m := newChatPaneModel(t, viewChat)
 	msgs := make([]Message, 60)
 	for i := range msgs {
-		msgs[i] = Message{ID: "m" + strconv.Itoa(i), Content: "message " + strconv.Itoa(i) + strings.Repeat(" word", 60),
+		msgs[i] = Message{ID: "m" + strconv.Itoa(i), StoreID: int64(i + 1), Content: "message " + strconv.Itoa(i) + strings.Repeat(" word", 60),
 			Author: "bob", SentAt: time.Unix(int64(1000+i), 0)}
 	}
 	m.accounts[0].Messages[0] = msgs

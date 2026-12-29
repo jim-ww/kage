@@ -27,10 +27,8 @@ func trimMessagesFront(msgs []Message, limit int) ([]Message, int) {
 
 // appendAndTrim appends newMsgs to a chat's loaded messages and trims them
 // to maxMessagesPerChat, setting HistoryMore if any were dropped. The
-// selection stays on its message, and the view on what it shows (see
-// followTail).
+// selection stays on its message.
 func (m *Model) appendAndTrim(accountIdx, chatIdx int, newMsgs ...Message) {
-	m.anchorView(accountIdx, chatIdx)
 	m.accounts[accountIdx].Messages[chatIdx] = append(m.accounts[accountIdx].Messages[chatIdx], newMsgs...)
 	m.trimChat(accountIdx, chatIdx)
 }
@@ -61,7 +59,6 @@ func (m *Model) trimChat(accountIdx, chatIdx int) {
 // before it with older history unloaded, or at or after its end with newer
 // unloaded. newest reports whether the last of newMsgs ended up last.
 func (m *Model) placeAndTrim(accountIdx, chatIdx int, newMsgs ...Message) (newest bool) {
-	m.anchorView(accountIdx, chatIdx)
 	acct := &m.accounts[accountIdx]
 	isOpenChat := accountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
 	msgs := acct.Messages[chatIdx]
@@ -122,7 +119,6 @@ func (m *Model) retime(accountIdx, chatIdx, i int, sentAt time.Time) {
 	if sentAt.IsZero() {
 		return
 	}
-	m.anchorView(accountIdx, chatIdx)
 	msgs := m.accounts[accountIdx].Messages[chatIdx]
 	msg := msgs[i]
 	msg.SentAt = sentAt
@@ -160,7 +156,7 @@ func (m *Model) retime(accountIdx, chatIdx, i int, sentAt time.Time) {
 		}
 	}
 	if m.isChatOnScreen(accountIdx, chatIdx) {
-		m.followTail()
+		m.refreshViewport()
 	}
 }
 
@@ -174,81 +170,6 @@ func (m *Model) noteNewest(accountIdx, chatIdx int, msg Message) Cmd {
 	}
 	m.accounts[accountIdx].Chats[chatIdx] = chat
 	return m.sortChatsByActivity(accountIdx)
-}
-
-// viewAnchor is where the open chat's view was before its messages changed:
-// at the bottom, or on the message at its top, by ID, and how many of that
-// message's lines were scrolled past.
-type viewAnchor struct {
-	atBottom bool
-	id       string
-	localID  string
-	into     int
-}
-
-// anchorView notes where the view of a chat is, if it's the open one,
-// before its messages change, for followTail to keep it there.
-func (m *Model) anchorView(accountIdx, chatIdx int) {
-	if !m.isChatOnScreen(accountIdx, chatIdx) {
-		return
-	}
-	a := m.viewPlace()
-	m.tailAnchor = &a
-}
-
-// viewPlace is where the view of the open chat is now, for restoreView.
-func (m *Model) viewPlace() viewAnchor {
-	a := viewAnchor{atBottom: m.viewport.AtBottom()}
-	msgs := m.currentMessages()
-	if a.atBottom || len(m.msgOffsets) == 0 || len(m.msgOffsets) != len(msgs) {
-		return a
-	}
-	top := m.viewport.YOffset()
-	i := m.msgIndexAtOffset(top)
-	a.id, a.localID, a.into = msgs[i].ID, msgs[i].LocalID, top-m.msgOffsets[i]
-	return a
-}
-
-// followTail repaints the open chat after appendAndTrim/placeAndTrim: at
-// the bottom if it was, else with the same message at the top, so new
-// messages never move what's being read; else on the selected message.
-func (m *Model) followTail() {
-	a := m.tailAnchor
-	m.tailAnchor = nil
-	if a == nil {
-		a = &viewAnchor{atBottom: m.viewport.AtBottom()}
-	}
-	m.restoreView(*a)
-}
-
-// restoreView repaints the open chat with the view back at a: the bottom, or
-// the message that was at the top, else the selected one.
-func (m *Model) restoreView(a viewAnchor) {
-	m.refreshViewport()
-	if a.atBottom {
-		m.viewport.GotoBottom()
-		return
-	}
-	if a.id != "" || a.localID != "" {
-		msgs := m.currentMessages()
-		i := -1
-		if a.id != "" {
-			i = messageIndexByID(msgs, a.id)
-		}
-		if i < 0 && a.localID != "" {
-			i = messageIndexByLocalID(msgs, a.localID)
-		}
-		if i >= 0 && i < len(m.msgOffsets) {
-			top := m.msgOffsets[i] + a.into
-			if i+1 < len(m.msgOffsets) {
-				// Wrapped wider, the message may have fewer lines now.
-				top = min(top, m.msgOffsets[i+1]-1)
-			}
-			m.viewport.SetYOffset(top)
-			return
-		}
-	}
-	m.applyScrollMargin(m.selectedMsg)
 }
 
 // mergeLiveTail appends to fresh, a just-loaded tail window, the messages of
@@ -370,7 +291,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 			m.clearTransfer(msg.target)
 			delete(m.downloadsInFlight, msg.target)
 			retryFailedMediaThumbs()
-			m.refreshViewportKeepBottom()
+			m.refreshViewport()
 		}
 		if msg.err != nil {
 			return m, m.showNotification("copy failed: " + msg.err.Error()), true
@@ -388,19 +309,19 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 			return m, m.showNotification("save failed: " + msg.err.Error()), true
 		}
 		retryFailedMediaThumbs()
-		m.refreshViewportKeepBottom()
+		m.refreshViewport()
 		return m, m.showNotification("saved " + msg.path), true
 
 	case linkPreviewMsg:
 		if applyLinkPreview(msg) {
-			m.refreshViewportKeepBottom()
+			m.refreshViewport()
 		}
 		return m, nil, true
 
 	case AttachmentCachedMsg:
 		if msg.AccountIdx == m.currentAccount {
 			if chat, ok := m.currentChat(); ok && chat.Address == msg.From {
-				m.refreshViewportKeepBottom()
+				m.refreshViewport()
 			}
 		}
 		return m, nil, true
@@ -409,12 +330,12 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		if msg.err != nil {
 			return m, m.showNotification("preview of " + attachmentDisplayName(msg.target) + " failed: " + msg.err.Error()), true
 		}
-		m.refreshViewportKeepBottom()
+		m.refreshViewport()
 		return m, nil, true
 
 	case mediaThumbMsg:
 		if applyMediaThumb(msg) {
-			m.refreshViewportKeepBottom()
+			m.refreshViewport()
 		}
 		return m, nil, true
 
@@ -879,7 +800,7 @@ func (m Model) onOpenResult(msg openResultMsg) (Model, Cmd) {
 		return m, m.showNotification("failed to open " + label)
 	}
 	retryFailedMediaThumbs()
-	m.refreshViewportKeepBottom()
+	m.refreshViewport()
 	return m, m.showNotification("opened " + label)
 }
 
@@ -1090,7 +1011,7 @@ func (m Model) onIncomingMessage(msg IncomingMessageMsg) (Model, Cmd) {
 	// storage, a re-sent stanza) can be older than what's shown.
 	if !m.placeAndTrim(msg.AccountIdx, chatIdx, newMsg) {
 		if m.isChatOnScreen(msg.AccountIdx, chatIdx) {
-			m.followTail()
+			m.refreshViewport()
 		}
 		return m, typingCmd
 	}
@@ -1503,7 +1424,7 @@ func (m Model) onHistorySynced(msg HistorySyncedMsg) (Model, Cmd) {
 	}
 	// Same repaint as IncomingMessageMsg above.
 	if m.isChatOnScreen(msg.AccountIdx, chatIdx) {
-		m.followTail()
+		m.refreshViewport()
 	}
 	return m, lastMsgCmd
 }

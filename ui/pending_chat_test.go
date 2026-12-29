@@ -120,7 +120,7 @@ func TestInitSkipsEmptyFocusReportWhileAChatIsPending(t *testing.T) {
 func TestSnapshotLandsAtTheBottomOfTheChat(t *testing.T) {
 	msgs := make([]Message, 60)
 	for i := range msgs {
-		msgs[i] = Message{Content: "message body"}
+		msgs[i] = Message{StoreID: int64(i + 1), Content: "message body"}
 	}
 	m := newSnapshotTestModel(&fakeReadTrackerSender{}, "")
 	m.width, m.termHeight = 80, 20
@@ -151,7 +151,7 @@ func TestSnapshotLandsAtTheBottomOfTheChat(t *testing.T) {
 func TestLandingHappensOnceAndDropsThePendingChat(t *testing.T) {
 	msgs := make([]Message, 60)
 	for i := range msgs {
-		msgs[i] = Message{Content: "message body"}
+		msgs[i] = Message{StoreID: int64(i + 1), Content: "message body"}
 	}
 	m := newSnapshotTestModel(&fakeReadTrackerSender{}, "carol@example.test")
 	m.width, m.termHeight = 80, 20

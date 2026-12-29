@@ -47,6 +47,7 @@ func newScrollTestModel(t *testing.T, n, viewportHeight int) *Model {
 	m.viewport.SetWidth(80)
 	m.viewport.SetHeight(viewportHeight)
 	m.refreshViewport()
+	m.viewport.GotoTop()
 	return m
 }
 

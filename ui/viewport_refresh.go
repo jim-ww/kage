@@ -2,8 +2,71 @@ package ui
 
 import "strings"
 
-// refreshViewport re-renders all messages and updates the viewport content.
-func (m *Model) refreshViewport() {
+// viewPlace is where the message pane's view is: at the bottom, or into
+// lines of a message at its top.
+type viewPlace struct {
+	otherChat bool // than the one to show now: it has no place in that
+	atBottom  bool
+	onScreen  []msgRef // the messages in view, from the top
+	into      int
+}
+
+// viewPlace is where the view is now, by what was last rendered: the chat's
+// messages may have changed since.
+func (m *Model) viewPlace() viewPlace {
+	if m.renderedFor.address == "" || len(m.renderedRefs) == 0 || len(m.renderedRefs) != len(m.msgOffsets) {
+		return viewPlace{atBottom: true}
+	}
+	chat, _ := m.currentChat()
+	if m.renderedFor.accountIdx != m.currentAccount || m.renderedFor.address != chat.Address {
+		return viewPlace{otherChat: true}
+	}
+	if m.viewport.AtBottom() {
+		return viewPlace{atBottom: true}
+	}
+	top := m.viewport.YOffset()
+	first, last := m.msgIndexAtOffset(top), m.msgIndexAtOffset(top+max(0, m.viewport.Height()-1))
+	return viewPlace{onScreen: m.renderedRefs[first : last+1], into: top - m.msgOffsets[first]}
+}
+
+// refreshViewport re-renders all messages with the view staying where it is:
+// at the bottom, so it goes on following new messages, or with the same
+// message at its top, wherever the change was.
+func (m *Model) refreshViewport() { m.refreshViewportAt(m.viewPlace()) }
+
+// refreshViewportAt is refreshViewport with the view put at place. If all
+// that was in view is gone, it's put on the selected message.
+func (m *Model) refreshViewportAt(place viewPlace) {
+	m.renderViewport()
+	if place.otherChat {
+		return
+	}
+	if place.atBottom {
+		m.viewport.GotoBottom()
+		return
+	}
+	msgs := m.currentMessages()
+	for k, ref := range place.onScreen {
+		i := ref.index(msgs)
+		if i < 0 || i >= len(m.msgOffsets) {
+			continue
+		}
+		top := m.msgOffsets[i]
+		if k == 0 {
+			top += place.into
+		}
+		if i+1 < len(m.msgOffsets) {
+			// The message may have fewer lines now.
+			top = min(top, m.msgOffsets[i+1]-1)
+		}
+		m.viewport.SetYOffset(top)
+		return
+	}
+	m.applyScrollMargin(m.selectedMsg)
+}
+
+// renderViewport is refreshViewportAt's rendering alone.
+func (m *Model) renderViewport() {
 	// Every message-content change routes through here (that's what lets
 	// refreshViewportSelection splice single rows into m.viewportLines), so
 	// this is the one place the per-row render cache has to be dropped.
@@ -33,6 +96,11 @@ func (m *Model) refreshViewport() {
 	m.viewportLines = strings.Split(content, "\n")
 	m.viewport.SetContentLines(m.viewportLines)
 	m.renderedFor = m.viewportStamp()
+	msgs := m.currentMessages()
+	m.renderedRefs = make([]msgRef, len(msgs))
+	for i, msg := range msgs {
+		m.renderedRefs[i] = refMessage(msg)
+	}
 }
 
 // viewportStamp identifies what a full refreshViewport rendered: the chat,
@@ -73,16 +141,6 @@ func (m *Model) refreshViewportFor(oldSel int) {
 	if oldSel != m.selectedMsg {
 		m.refreshViewportSelection(oldSel, m.selectedMsg)
 	}
-}
-
-// refreshViewportKeepBottom is refreshViewport for content that grew on its
-// own (a decoded picture, a link preview, a finished download): a viewport
-// at the bottom stays there, else the newest message slides out of view,
-// and one scrolled up keeps the message at its top where it was, wherever
-// the change was.
-func (m *Model) refreshViewportKeepBottom() {
-	m.anchorView(m.currentAccount, m.currentChatIndex())
-	m.followTail()
 }
 
 // refreshViewportSelection re-renders only the messages at oldIdx and newIdx

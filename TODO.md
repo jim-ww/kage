@@ -24,7 +24,6 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - memory grows with sixel previews (ui/sixel.go)
   - avatars are loaded before the window shows: a hostile one delays it by about a second
 - UI bugs:
-  - after a long edit of the last message the chat stops following new ones
   - the mouse wheel over the account list switches chats
   - the account list doesn't scroll: at 24 rows, accounts after the 11th can't be seen
   - the chat list's preview shows a deleted unsent message, or not the last one

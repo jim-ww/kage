@@ -72,7 +72,7 @@ func (m *Model) updateSizes() {
 	// growing compose box would otherwise hide the newest line, and the
 	// viewport no longer at the bottom stops following new messages.
 	place := m.viewPlace()
-	atBottom := m.viewport.TotalLineCount() > 0 && place.atBottom
+	atBottom := m.viewport.TotalLineCount() > 0 && m.viewport.AtBottom()
 	m.viewport.SetHeight(max(0, m.height-ih-chatStatusHeight))
 	// No width is a chat not shown: it stays as it is for when it's back.
 	width := m.messageAreaWidth()
@@ -80,7 +80,7 @@ func (m *Model) updateSizes() {
 	switch {
 	case rewrap:
 		m.viewport.SetWidth(width)
-		m.restoreView(place)
+		m.refreshViewportAt(place)
 	case atBottom:
 		m.viewport.GotoBottom()
 	}
