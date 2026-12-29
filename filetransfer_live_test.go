@@ -457,11 +457,15 @@ func TestSendFileDirectEncrypted(t *testing.T) {
 	if alice.omemoV1() == nil || bob.omemoV1() == nil {
 		t.Fatal("no legacy OMEMO")
 	}
+	verifyAnother(t, bob, alice.account.JID)
 	if why, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), bob.account.JID, path, false); why != "" || err != nil {
 		t.Fatalf("not sent encrypted: why %q, err %v", why, err)
 	}
 	sent := onlyTransfer(t, alice)
 	got := waitTransfer(t, bob, sent.sid)
+	if hist := loadHistory(ctx, bob, alice.account.JID, "alice"); len(hist) != 1 || hist[0].UntrustedKey == "" {
+		t.Errorf("the offer from a device waiting for trust isn't marked: %+v", hist)
+	}
 	if sent.key == nil || !bytes.Equal(got.key, sent.key) || !bytes.Equal(got.iv, sent.iv) {
 		t.Fatalf("keys: sent %x/%x, got %x/%x", sent.key, sent.iv, got.key, got.iv)
 	}

@@ -54,6 +54,10 @@ type Message struct {
 	// stored message), or "gpg". Empty when Encrypted is false.
 	EncMethod string
 
+	// UntrustedKey is the OMEMO device key the message came from if the user
+	// has yet to decide whether to trust it, "" otherwise; opaque here.
+	UntrustedKey string
+
 	// Retracted is set when the sender retracted it (XEP-0424). Content is
 	// kept and shown, flagged.
 	Retracted bool

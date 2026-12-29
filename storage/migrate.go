@@ -164,6 +164,7 @@ var addedColumns = []struct{ table, column, decl string }{
 	{"messages", "fileReason", "TEXT"},
 	{"messages", "fileEncrypted", "BOOLEAN NOT NULL DEFAULT FALSE"},
 	{"messages", "fileRoute", "TEXT"},
+	{"messages", "untrustedKey", "TEXT"},
 	{"omemoIdentity", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
 	{"omemoSignedPreKey", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
 	{"omemoPreKey", "keyGen", "INTEGER NOT NULL DEFAULT 0"},
@@ -172,12 +173,15 @@ var addedColumns = []struct{ table, column, decl string }{
 }
 
 // addedIndexes are indexes on addedColumns, which schema.sql can't make on a
-// database that doesn't have them yet. The first serves finding a room's
-// message by the id the room gave it.
+// database that doesn't have them yet: for finding a room's message by the
+// id the room gave it, and the messages of a device key now trusted.
 const addedIndexes = `
 CREATE INDEX IF NOT EXISTS messagesRoomStanzaID
 	ON messages (accountJID, rosterJID, roomStanzaID)
 	WHERE roomStanzaID IS NOT NULL;
+CREATE INDEX IF NOT EXISTS messagesUntrustedKey
+	ON messages (accountJID, untrustedKey)
+	WHERE untrustedKey IS NOT NULL;
 `
 
 func addColumns(ctx context.Context, tx *sql.Tx) error {

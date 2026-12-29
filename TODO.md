@@ -4,6 +4,39 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - bug: hover on chat list item thinks user is hovering, even if cursor isnt on winow screen at all
 - add global 'no emoji' config option, if not exists
 - bug: a TUI crash loses the text typed since the last draft autosave (3 seconds after typing pauses): FlushDraft (main.go) only runs on a normal exit. Save it on a panic too
+
+### Left from the review of 2026-12-27
+Found by reading the code or by a test, on 82418077: line numbers aside, reproduce each in a test before fixing.
+- security:
+  - messages signed by an OpenPGP key still waiting for the user's trust look like any other; OMEMO ones are marked (Message.UntrustedKey), readOpenPGP doesn't say
+  - config.toml in the current directory is read (config.candidatePaths), and its password_cmd runs
+  - the database and the socket rely on their parent directory's permissions
+  - contacts' announced OpenPGP keys are imported into the user's own GnuPG keyring (syncOpenPGPKeys)
+- daemon:
+  - a room's history can keep a gap after its catch-up is interrupted (syncRoomArchive)
+  - connecting has no timeout (xmpp/dial.go): a server that says nothing stops the retries
+  - both sides calling at once can end a call already going on (callsession.go)
+  - with chats hidden, a new contact's history can go to another chat (ui/update_accounts.go)
+  - invisibility the server refused stays saved in the config
+  - ? on shutdown the database may close before the last server ack is stored (background.go, Shutdown)
+- UI speed:
+  - typing waits for the daemon's answer in the UI's own goroutine, up to 30 s on a hung network (ui/update.go); so do pinning, hiding, deleting, encryption and search
+  - any small change renders every loaded message again (ui/viewport_refresh.go): felt from about 2000 messages
+  - memory grows with sixel previews (ui/sixel.go)
+  - avatars are loaded before the window shows: a hostile one delays it by about a second
+- UI bugs:
+  - resizing the window scrolls the chat to the bottom
+  - after a long edit of the last message the chat stops following new ones
+  - the mouse wheel over the account list switches chats
+  - the account list doesn't scroll: at 24 rows, accounts after the 11th can't be seen
+  - the chat list's preview shows a deleted unsent message, or not the last one
+  - clearing the chat filter jumps to another chat; a draft that fails to save says nothing; a removed account's chat stays open for typing
+- code and tests:
+  - the UI's message handlers repeat the same steps and have drifted apart, hence some of the bugs above
+  - syncArchive (account.go) is only called by tests
+  - TestTightenAttachmentCache fails when run alone; TestRegisterWithRoomLive always does (the room takes registrations only from its members)
+  - no test checks that every event broadcast is one of events (ipc_rpc.go): one that isn't is dropped with only a log line
+
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
 - XEP-0479 (Compliance Suites 2023), goal Advanced Client everywhere. Self-assessed against kage.doap:

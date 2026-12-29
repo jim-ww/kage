@@ -540,6 +540,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, m.deviceTrustUpdate(msg), true
 
 	case DeviceTrustChangedMsg:
+		m.unmarkTrusted(msg.AccountIdx, msg.TrustedKey)
 		return m, Batch(m.deviceTrustUpdate(msg), m.openPGPKeysUpdate(msg)), true
 
 	case PeerOpenPGPKeysMsg, OpenPGPKeyTrustSetMsg:
@@ -1187,6 +1188,22 @@ func (m Model) onHistorySearchResult(msg HistorySearchResultMsg) (Model, Cmd) {
 	return m, nil
 }
 
+// unmarkTrusted has the account's loaded messages from key, trusted now,
+// shown like any other.
+func (m *Model) unmarkTrusted(accountIdx int, key string) {
+	if key == "" || accountIdx < 0 || accountIdx >= len(m.accounts) {
+		return
+	}
+	for _, msgs := range m.accounts[accountIdx].Messages {
+		for i := range msgs {
+			if msgs[i].UntrustedKey == key {
+				msgs[i].UntrustedKey = ""
+			}
+		}
+	}
+	m.refreshViewport()
+}
+
 // onMessageCorrected applies a MessageCorrectedMsg.
 func (m Model) onMessageCorrected(msg MessageCorrectedMsg) (Model, Cmd) {
 	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
@@ -1202,6 +1219,7 @@ func (m Model) onMessageCorrected(msg MessageCorrectedMsg) (Model, Cmd) {
 	msgs[idx].Unstyled = msg.Unstyled
 	msgs[idx].Encrypted = msg.Encrypted
 	msgs[idx].EncMethod = msg.EncMethod
+	msgs[idx].UntrustedKey = msg.UntrustedKey
 	msgs[idx].Edited = true
 	// Asked before setChatLastMessage: the activity bump it applies
 	// re-sorts the list, after which chatIdx names a different chat (see

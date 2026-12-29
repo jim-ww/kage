@@ -16,6 +16,7 @@ import (
 	omemolib "github.com/jim-ww/omemo-go"
 
 	kageomemo "github.com/jim-ww/kage/crypto/omemo"
+	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 )
 
@@ -197,9 +198,21 @@ func (a *adapter) SetDeviceTrust(accountIdx int, jid string, d ui.OmemoDevice, t
 			return err
 		}
 	}
+	// No message of its is between being read and stored meanwhile, marked.
+	s.omemoMu.Lock()
+	defer s.omemoMu.Unlock()
 	if err := store.SetTrust(ctx, dev, key, state); err != nil {
 		return err
 	}
-	broadcast(a.srv, ui.DeviceTrustChangedMsg{AccountIdx: accountIdx, JID: jid})
+	changed := ui.DeviceTrustChangedMsg{AccountIdx: accountIdx, JID: jid}
+	if trust == ui.DeviceTrusted || trust == ui.DeviceVerified {
+		changed.TrustedKey = untrustedKey(jid, key)
+		if err := s.db.ClearUntrustedKey(ctx, storage.ClearUntrustedKeyParams{
+			AccountJid: s.account.JID, UntrustedKey: nullString(changed.TrustedKey),
+		}); err != nil {
+			return err
+		}
+	}
+	broadcast(a.srv, changed)
 	return nil
 }

@@ -920,10 +920,11 @@ func (s *accountSession) checkRoomEncryption(ctx context.Context, room, mode str
 
 // decryptRoomMessage decrypts an encrypted message in room, from the
 // sender's real JID: their presence says it, or the room's archive. Failing
-// that, the body says why. keyTransport is set for one with no content.
-func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st roomState, ev xmpp.MessageEvent, own bool) (content xmpp.EnvelopeContent, failed, keyTransport bool) {
-	fail := func(why string) (xmpp.EnvelopeContent, bool, bool) {
-		return xmpp.EnvelopeContent{Body: "[message could not be decrypted: " + why + "]"}, true, false
+// that, the body says why. keyTransport is set for one with no content; for
+// untrusted, see checkSenderTrust.
+func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st roomState, ev xmpp.MessageEvent, own bool) (content xmpp.EnvelopeContent, untrusted string, failed, keyTransport bool) {
+	fail := func(why string) (xmpp.EnvelopeContent, string, bool, bool) {
+		return xmpp.EnvelopeContent{Body: "[message could not be decrypted: " + why + "]"}, "", true, false
 	}
 	sender := cmp.Or(ev.RealJID, st.realJIDs[resourcePart(ev.From)])
 	// Told by a nick alone from before we were in, it may have been someone
@@ -957,7 +958,7 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 		return fail("omemo isn't ready")
 	}
 	refreshUnlistedSender(ctx, s, protocol, mgr, enc.Sender)
-	pt, err := decryptOmemo(ctx, s, protocol, mgr, enc)
+	pt, untrusted, err := decryptOmemo(ctx, s, protocol, mgr, enc)
 	switch {
 	case errors.Is(err, omemolib.ErrOwnDeviceKeyMissing):
 		return fail("not encrypted for this device")
@@ -970,11 +971,11 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 			s.healLater(ctx, mgr, protocol, enc.Sender, sender)
 		}
 		if enc.Payload == nil {
-			return xmpp.EnvelopeContent{}, false, true // key material only: no message missed
+			return xmpp.EnvelopeContent{}, "", false, true // key material only: no message missed
 		}
-		return xmpp.EnvelopeContent{Body: omemoFailureText(err)}, true, false
+		return xmpp.EnvelopeContent{Body: omemoFailureText(err)}, "", true, false
 	case pt == nil:
-		return xmpp.EnvelopeContent{}, false, true
+		return xmpp.EnvelopeContent{}, "", false, true
 	}
 	content, err = omemoContent(protocol, pt, xmpp.EnvelopeCheck{From: sender, To: room, Groupchat: true, SentAt: ev.SentAt})
 	switch {
@@ -982,9 +983,9 @@ func (s *accountSession) decryptRoomMessage(ctx context.Context, room string, st
 		slog.Warn("room message's envelope refused", "room", room, "from", ev.From, "sender", sender, "err", err)
 		return fail(err.Error())
 	case content.Body == "":
-		return xmpp.EnvelopeContent{}, false, true
+		return xmpp.EnvelopeContent{}, "", false, true
 	}
-	return content, false, false
+	return content, untrusted, false, false
 }
 
 // presenceFromShow maps a <show/> value to a Presence of someone available.
@@ -1420,16 +1421,16 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 	case ev.Encrypted != nil:
 		e2eeMethod = "omemo-v2"
 	}
-	body, decryptFailed := ev.Body, false
+	body, decryptFailed, untrusted := ev.Body, false, ""
 	if ev.Unreadable != "" {
 		body, ev.OOBURLs, decryptFailed = unreadableBody(ev.Unreadable), nil, true
 	}
 	if ev.Encrypted != nil || ev.EncryptedV1 != nil {
-		content, failed, keyTransport := s.decryptRoomMessage(ctx, room, st, ev, own)
+		content, key, failed, keyTransport := s.decryptRoomMessage(ctx, room, st, ev, own)
 		if keyTransport {
 			return nil, true
 		}
-		body, decryptFailed = content.Body, failed
+		body, decryptFailed, untrusted = content.Body, failed, key
 		switch {
 		case failed:
 		case ev.Encrypted != nil:
@@ -1452,7 +1453,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		}
 		_, err := correctMessageBody(ctx, s.keys, s.db, storage.UpdateMessageBodyByIDParams{
 			AccountJid: s.account.JID, Edited: true, Unstyled: ev.Unstyled,
-			E2eEncrypted: e2e, E2eeMethod: nullString(e2eeMethod),
+			E2eEncrypted: e2e, E2eeMethod: nullString(e2eeMethod), UntrustedKey: nullString(untrusted),
 			IDAttr: nullString(ev.ReplaceID), RosterJid: nullString(room), Sent: own,
 		}, body)
 		if err != nil {
@@ -1466,7 +1467,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 				slog.Warn("recording applied room correction", "err", err)
 			}
 		}
-		broadcast(srv, ui.MessageCorrectedMsg{AccountIdx: accountIdx, From: room, ReplaceID: ev.ReplaceID, NewContent: body, Unstyled: ev.Unstyled, Encrypted: e2e, EncMethod: e2eeMethod})
+		broadcast(srv, ui.MessageCorrectedMsg{AccountIdx: accountIdx, From: room, ReplaceID: ev.ReplaceID, NewContent: body, Unstyled: ev.Unstyled, Encrypted: e2e, EncMethod: e2eeMethod, UntrustedKey: untrusted})
 		return nil, true
 	}
 
@@ -1502,6 +1503,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		OobUrls:           text.attachments,
 		OccupantID:        nullString(occupantID),
 		Unstyled:          ev.Unstyled,
+		UntrustedKey:      nullString(untrusted),
 	})
 	stored()
 	if err != nil {
@@ -1525,6 +1527,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		IsMe:          own,
 		Encrypted:     e2e,
 		EncMethod:     e2eeMethod,
+		UntrustedKey:  untrusted,
 		Attachments:   ev.OOBURLs,
 		DecryptFailed: decryptFailed,
 		QuotedAuthor:  quotedAuthor,

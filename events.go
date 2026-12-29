@@ -112,7 +112,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 	case msgEv.OpenPGP != nil:
 		e2eeMethod = "gpg"
 	}
-	decryptFailed := false
+	decryptFailed, untrusted := false, ""
 	if msgEv.Unreadable != "" {
 		body, oobURLs, decryptFailed = unreadableBody(msgEv.Unreadable), nil, true
 	}
@@ -177,7 +177,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			slog.Warn("received omemo message but omemo isn't ready", "from", msgEv.From, "jid", s.account.JID)
 			body = "[message could not be decrypted: omemo isn't ready]"
 			decryptFailed = true
-		} else if pt, err := decryptOmemo(ctx, s, protocol, mgr, enc); errors.Is(err, omemolib.ErrOwnDeviceKeyMissing) {
+		} else if pt, key, err := decryptOmemo(ctx, s, protocol, mgr, enc); errors.Is(err, omemolib.ErrOwnDeviceKeyMissing) {
 			// Not for this device: nothing lost.
 			slog.Debug("omemo message has no key for this device, skipping", "from", msgEv.From)
 			return
@@ -212,7 +212,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			return
 		} else {
 			slog.Debug("omemo message decrypted successfully", "from", msgEv.From)
-			body = content.Body
+			body, untrusted = content.Body, key
 			if protocol == omemolib.ProtocolV2 {
 				msgEv.ReplyToID, msgEv.ReplaceID = content.ReplyToID, content.ReplaceID
 				msgEv.Unstyled = msgEv.Unstyled || content.Unstyled
@@ -274,6 +274,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 			E2eeMethod:   nullString(e2eeMethod),
 			Edited:       true,
 			Unstyled:     msgEv.Unstyled,
+			UntrustedKey: nullString(untrusted),
 			IDAttr:       nullString(msgEv.ReplaceID),
 			RosterJid:    nullString(from),
 			Sent:         msgEv.Outgoing,
@@ -294,13 +295,14 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		// Only the message's own sender's, as matched in storage.
 		if n > 0 {
 			broadcast(srv, ui.MessageCorrectedMsg{
-				AccountIdx: accountIdx,
-				From:       from,
-				ReplaceID:  msgEv.ReplaceID,
-				NewContent: body,
-				Unstyled:   msgEv.Unstyled,
-				Encrypted:  e2eEncrypted,
-				EncMethod:  e2eeMethod,
+				AccountIdx:   accountIdx,
+				From:         from,
+				ReplaceID:    msgEv.ReplaceID,
+				NewContent:   body,
+				Unstyled:     msgEv.Unstyled,
+				Encrypted:    e2eEncrypted,
+				EncMethod:    e2eeMethod,
+				UntrustedKey: untrusted,
 			})
 		}
 		return
@@ -350,6 +352,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		ReplyQuotePreview: text.quote,
 		OobUrls:           text.attachments,
 		Unstyled:          msgEv.Unstyled,
+		UntrustedKey:      nullString(untrusted),
 	})
 	stored()
 	if err != nil {
@@ -376,6 +379,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		IsMe:          msgEv.Outgoing,
 		Encrypted:     e2eEncrypted,
 		EncMethod:     e2eeMethod,
+		UntrustedKey:  untrusted,
 		Attachments:   oobURLs,
 		DecryptFailed: decryptFailed,
 		QuotedAuthor:  quotedAuthor,

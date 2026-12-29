@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -550,38 +551,55 @@ func omemoFailureText(err error) string {
 	return "[message could not be decrypted: " + err.Error() + "]"
 }
 
-// deviceBlocked reports whether the user blocked dev's key.
-func (s *accountSession) deviceBlocked(ctx context.Context, protocol omemolib.Protocol, dev omemolib.Device) (bool, error) {
+// checkSenderTrust is errDeviceBlocked if the user blocked dev's key, and
+// the key (see untrustedKey) if the trust policy leaves it to the user, who
+// hasn't decided: its messages are to be shown as such (XEP-0384 §8).
+func (s *accountSession) checkSenderTrust(ctx context.Context, protocol omemolib.Protocol, dev omemolib.Device) (untrusted string, err error) {
 	store := s.omemoStore(protocol)
 	key, ok, err := store.RemoteIdentityKey(ctx, dev)
 	if err != nil || !ok {
-		return false, err
+		return "", err
 	}
 	state, err := store.TrustLevel(ctx, dev, key)
-	return state == omemolib.TrustUntrusted, err
+	switch {
+	case err != nil:
+		return "", err
+	case state == omemolib.TrustUntrusted:
+		return "", errDeviceBlocked
+	case state == omemolib.TrustUndecided && omemoTrustResolver(store)(ctx, dev, key) != nil:
+		return untrustedKey(dev.JID, key), nil
+	}
+	return "", nil
+}
+
+// untrustedKey names key as jid's, as ui.Message.UntrustedKey has it: the
+// same key at someone else is another decision.
+func untrustedKey(jid string, key []byte) string {
+	return jid + " " + hex.EncodeToString(key)
 }
 
 // decryptOmemo decrypts enc's payload; see decryptOmemoMessage.
-func decryptOmemo(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager, enc *omemolib.EncryptedMessage) ([]byte, error) {
-	d, err := decryptOmemoMessage(ctx, s, protocol, mgr, enc)
-	return d.Plaintext, err
+func decryptOmemo(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager, enc *omemolib.EncryptedMessage) (plaintext []byte, untrusted string, err error) {
+	d, untrusted, err := decryptOmemoMessage(ctx, s, protocol, mgr, enc)
+	return d.Plaintext, untrusted, err
 }
 
 // decryptOmemoMessage decrypts enc, answering its sender's device with an
 // empty message when the message built a session with us or its sending
 // chain has run long (XEP-0384 §6). A device the user blocked gets neither
-// its message shown (errDeviceBlocked) nor an answer.
-func decryptOmemoMessage(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager, enc *omemolib.EncryptedMessage) (omemolib.Decrypted, error) {
-	d, err := mgr.Decrypt(ctx, enc)
-	if err == nil {
-		// After decrypting: only then is it known to be from that device.
-		if blocked, err := s.deviceBlocked(ctx, protocol, enc.Sender); err != nil {
-			return omemolib.Decrypted{}, err
-		} else if blocked {
-			return omemolib.Decrypted{}, errDeviceBlocked
-		}
+// its message shown (errDeviceBlocked) nor an answer; for untrusted, see
+// checkSenderTrust.
+func decryptOmemoMessage(ctx context.Context, s *accountSession, protocol omemolib.Protocol, mgr *omemolib.Manager, enc *omemolib.EncryptedMessage) (d omemolib.Decrypted, untrusted string, err error) {
+	d, err = mgr.Decrypt(ctx, enc)
+	if err != nil {
+		return d, "", err
 	}
-	if err == nil && (d.KeyExchange || d.Heartbeat) {
+	// After decrypting: only then is it known to be from that device.
+	untrusted, err = s.checkSenderTrust(ctx, protocol, enc.Sender)
+	if err != nil {
+		return omemolib.Decrypted{}, "", err
+	}
+	if d.KeyExchange || d.Heartbeat {
 		go func() {
 			ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 			defer cancel()
@@ -594,7 +612,7 @@ func decryptOmemoMessage(ctx context.Context, s *accountSession, protocol omemol
 			}
 		}()
 	}
-	return d, err
+	return d, untrusted, nil
 }
 
 // sendKeyTransport sends enc, a key-transport message, to to.

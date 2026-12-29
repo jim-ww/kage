@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS messages (
 	fileReason    TEXT, -- file transfer rows only: why it failed or was cancelled, if known
 	fileEncrypted BOOLEAN  NOT NULL DEFAULT FALSE, -- file transfer rows only: its bytestream is end-to-end encrypted (XEP-0391)
 	fileRoute     TEXT, -- file transfer rows only: how it went, once known: 'direct', 'relayed' (through a TURN server) or 'in-band' (through both servers)
+	untrustedKey  TEXT, -- XEP-0384: the sender's bare JID and device key fingerprint, while that key waits for the user's trust; NULL otherwise
 
 	UNIQUE (accountJID, originID, fromAttr),
 	UNIQUE (accountJID, archiveID)

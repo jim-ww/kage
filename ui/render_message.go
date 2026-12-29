@@ -596,6 +596,14 @@ func (m Model) renderMessageStatusLine(msg Message, msgIdx int, rowHovered bool)
 		badges = append(badges, m.styles.messageTime.Render(lockIcon))
 	}
 
+	if msg.UntrustedKey != "" {
+		label := "unconfirmed device"
+		if m.icons {
+			label = "⚠ " + label
+		}
+		badges = append(badges, m.styles.messageTime.Render(label))
+	}
+
 	if msg.IsMe {
 		var status string
 		switch {

@@ -2179,7 +2179,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 	case am.OpenPGP != nil:
 		e2eeMethod = "gpg"
 	}
-	decryptFailed := false
+	decryptFailed, untrusted := false, ""
 	var gpgLocked *openPGPMessage
 	if am.Unreadable != "" {
 		body, oobURLs, decryptFailed = unreadableBody(am.Unreadable), nil, true
@@ -2206,7 +2206,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			slog.Warn("mam: decrypting omemo message failed", "jid", s.account.JID, "peer", peerJID, "archive_id", am.ArchiveID, "from", am.From, "sent_at", am.SentAt, "err", decodeErr)
 			body = "[message could not be decrypted: " + decodeErr.Error() + "]"
 			decryptFailed = true
-		} else if pt, err := decryptOmemo(ctx, s, protocol, mgr, enc); errors.Is(err, omemolib.ErrOwnDeviceKeyMissing) {
+		} else if pt, key, err := decryptOmemo(ctx, s, protocol, mgr, enc); errors.Is(err, omemolib.ErrOwnDeviceKeyMissing) {
 			// Not for this device; see handleIncomingMessage.
 			slog.Debug("mam: omemo message has no key for this device, skipping", "archive_id", am.ArchiveID, "from", am.From)
 			return mamItemOutcome{}
@@ -2235,7 +2235,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		} else if content.Body == "" {
 			return mamItemOutcome{}
 		} else {
-			body = content.Body
+			body, untrusted = content.Body, key
 			if protocol == omemolib.ProtocolV2 {
 				am.ReplyToID, am.ReplaceID = content.ReplyToID, content.ReplaceID
 				am.Unstyled = am.Unstyled || content.Unstyled
@@ -2279,6 +2279,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 			E2eeMethod:   nullString(e2eeMethod),
 			Edited:       true,
 			Unstyled:     am.Unstyled,
+			UntrustedKey: nullString(untrusted),
 			IDAttr:       nullString(am.ReplaceID),
 			RosterJid:    nullString(peerJID),
 			Sent:         sent,
@@ -2299,13 +2300,14 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		}
 		if n > 0 {
 			broadcast(srv, ui.MessageCorrectedMsg{
-				AccountIdx: accountIdx,
-				From:       peerJID,
-				ReplaceID:  am.ReplaceID,
-				NewContent: body,
-				Unstyled:   am.Unstyled,
-				Encrypted:  e2eEncrypted,
-				EncMethod:  e2eeMethod,
+				AccountIdx:   accountIdx,
+				From:         peerJID,
+				ReplaceID:    am.ReplaceID,
+				NewContent:   body,
+				Unstyled:     am.Unstyled,
+				Encrypted:    e2eEncrypted,
+				EncMethod:    e2eeMethod,
+				UntrustedKey: untrusted,
 			})
 		}
 		return mamItemOutcome{}
@@ -2338,6 +2340,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		ReplyQuoteAuthor:  nullString(quotedAuthor),
 		ReplyQuotePreview: text.quote,
 		Unstyled:          am.Unstyled,
+		UntrustedKey:      nullString(untrusted),
 	})
 	stored()
 	if err != nil {
@@ -2365,6 +2368,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		IsMe:          sent,
 		Encrypted:     e2eEncrypted,
 		EncMethod:     e2eeMethod,
+		UntrustedKey:  untrusted,
 		Attachments:   oobURLs,
 		DecryptFailed: decryptFailed,
 		ReplyToID:     am.ReplyToID,

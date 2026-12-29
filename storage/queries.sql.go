@@ -103,6 +103,24 @@ func (q *Queries) ClearOmemoOptOut(ctx context.Context, arg ClearOmemoOptOutPara
 	return err
 }
 
+const clearUntrustedKey = `-- name: ClearUntrustedKey :exec
+UPDATE messages
+SET untrustedKey = NULL
+WHERE accountJID = ?1
+	AND untrustedKey = ?2
+`
+
+type ClearUntrustedKeyParams struct {
+	AccountJid   string         `db:"account_jid"`
+	UntrustedKey sql.NullString `db:"untrusted_key"`
+}
+
+// The user trusts the key now: its messages are like any other.
+func (q *Queries) ClearUntrustedKey(ctx context.Context, arg ClearUntrustedKeyParams) error {
+	_, err := q.db.ExecContext(ctx, clearUntrustedKey, arg.AccountJid, arg.UntrustedKey)
+	return err
+}
+
 const consumeOmemoPreKey = `-- name: ConsumeOmemoPreKey :one
 DELETE FROM omemoPreKey
 WHERE accountJID = ?1 AND protocol = ?2 AND id = ?3
@@ -1381,7 +1399,8 @@ INSERT INTO messages (
 	fileState,
 	filePath,
 	fileReason,
-	fileEncrypted
+	fileEncrypted,
+	untrustedKey
 )
 VALUES (
 	?1,
@@ -1395,7 +1414,8 @@ VALUES (
 	?7,
 	?8,
 	?9,
-	?10
+	?10,
+	?11
 )
 RETURNING id
 `
@@ -1411,6 +1431,7 @@ type InsertFileTransferParams struct {
 	FilePath      sql.NullString `db:"file_path"`
 	FileReason    sql.NullString `db:"file_reason"`
 	FileEncrypted bool           `db:"file_encrypted"`
+	UntrustedKey  sql.NullString `db:"untrusted_key"`
 }
 
 // A local-only row for a file sent or offered over Jingle (XEP-0234),
@@ -1427,6 +1448,7 @@ func (q *Queries) InsertFileTransfer(ctx context.Context, arg InsertFileTransfer
 		arg.FilePath,
 		arg.FileReason,
 		arg.FileEncrypted,
+		arg.UntrustedKey,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -1454,7 +1476,8 @@ INSERT INTO messages (
 	replyQuotePreview,
 	oobURLs,
 	occupantID,
-	unstyled
+	unstyled,
+	untrustedKey
 )
 VALUES (
 	?1,
@@ -1479,7 +1502,8 @@ VALUES (
 	?17,
 	?18,
 	?19,
-	?20
+	?20,
+	?21
 )
 ON CONFLICT (accountJID, originID, fromAttr) DO UPDATE
 SET archiveID = excluded.archiveID
@@ -1507,6 +1531,7 @@ type InsertMessageParams struct {
 	OobUrls           sql.NullString `db:"oob_urls"`
 	OccupantID        sql.NullString `db:"occupant_id"`
 	Unstyled          bool           `db:"unstyled"`
+	UntrustedKey      sql.NullString `db:"untrusted_key"`
 }
 
 func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (int64, error) {
@@ -1531,6 +1556,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (i
 		arg.OobUrls,
 		arg.OccupantID,
 		arg.Unstyled,
+		arg.UntrustedKey,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -2359,7 +2385,7 @@ func (q *Queries) ListMessageTextsUnderGenAfter(ctx context.Context, arg ListMes
 }
 
 const listMessagesByRoster = `-- name: ListMessagesByRoster :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, keygen, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, keygen, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute, untrustedkey
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2424,6 +2450,7 @@ func (q *Queries) ListMessagesByRoster(ctx context.Context, arg ListMessagesByRo
 			&i.Filereason,
 			&i.Fileencrypted,
 			&i.Fileroute,
+			&i.Untrustedkey,
 		); err != nil {
 			return nil, err
 		}
@@ -2439,7 +2466,7 @@ func (q *Queries) ListMessagesByRoster(ctx context.Context, arg ListMessagesByRo
 }
 
 const listMessagesByRosterAtOrAfter = `-- name: ListMessagesByRosterAtOrAfter :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, keygen, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, keygen, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute, untrustedkey
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2526,6 +2553,7 @@ func (q *Queries) ListMessagesByRosterAtOrAfter(ctx context.Context, arg ListMes
 			&i.Filereason,
 			&i.Fileencrypted,
 			&i.Fileroute,
+			&i.Untrustedkey,
 		); err != nil {
 			return nil, err
 		}
@@ -2541,7 +2569,7 @@ func (q *Queries) ListMessagesByRosterAtOrAfter(ctx context.Context, arg ListMes
 }
 
 const listMessagesByRosterBefore = `-- name: ListMessagesByRosterBefore :many
-SELECT id, accountjid, sent, toattr, fromattr, idattr, body, keygen, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute
+SELECT id, accountjid, sent, toattr, fromattr, idattr, body, keygen, e2eencrypted, e2eemethod, originid, stanzatype, received, delay, rosterjid, archiveid, replytoidattr, replyquoteauthor, replyquotepreview, retracted, edited, delivered, serveracked, sendfailed, ooburls, calldirection, calloutcome, calldurationsecs, occupantid, roomstanzaid, unstyled, filename, filesize, filestate, filepath, filereason, fileencrypted, fileroute, untrustedkey
 FROM messages
 WHERE accountJID = ?1
 	AND rosterJID = ?2
@@ -2631,6 +2659,7 @@ func (q *Queries) ListMessagesByRosterBefore(ctx context.Context, arg ListMessag
 			&i.Filereason,
 			&i.Fileencrypted,
 			&i.Fileroute,
+			&i.Untrustedkey,
 		); err != nil {
 			return nil, err
 		}
@@ -4701,12 +4730,13 @@ SET
 	e2eEncrypted = ?2,
 	e2eeMethod = ?3,
 	edited = ?4,
-	unstyled = ?5
-WHERE accountJID = ?6
-	AND idAttr = ?7
-	AND rosterJID = ?8
-	AND sent = ?9
-	AND keyGen = ?10
+	unstyled = ?5,
+	untrustedKey = ?6
+WHERE accountJID = ?7
+	AND idAttr = ?8
+	AND rosterJID = ?9
+	AND sent = ?10
+	AND keyGen = ?11
 `
 
 type UpdateMessageBodyByIDParams struct {
@@ -4715,6 +4745,7 @@ type UpdateMessageBodyByIDParams struct {
 	E2eeMethod   sql.NullString `db:"e2ee_method"`
 	Edited       bool           `db:"edited"`
 	Unstyled     bool           `db:"unstyled"`
+	UntrustedKey sql.NullString `db:"untrusted_key"`
 	AccountJid   string         `db:"account_jid"`
 	IDAttr       sql.NullString `db:"id_attr"`
 	RosterJid    sql.NullString `db:"roster_jid"`
@@ -4735,6 +4766,7 @@ func (q *Queries) UpdateMessageBodyByID(ctx context.Context, arg UpdateMessageBo
 		arg.E2eeMethod,
 		arg.Edited,
 		arg.Unstyled,
+		arg.UntrustedKey,
 		arg.AccountJid,
 		arg.IDAttr,
 		arg.RosterJid,

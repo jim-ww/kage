@@ -473,6 +473,8 @@ type MessageCorrectedMsg struct {
 	Unstyled   bool   // whether the sender asked for NewContent not to be styled (XEP-0393 §7)
 	Encrypted  bool   // whether the correction itself was e2e encrypted on the wire
 	EncMethod  string // "omemo-v1", "omemo-v2", "omemo", or "gpg", matching Message.EncMethod; empty when Encrypted is false
+
+	UntrustedKey string // the correction's own, as Message.UntrustedKey
 }
 
 // MessageDecryptedMsg reports a stored message that couldn't be decrypted

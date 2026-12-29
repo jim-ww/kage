@@ -89,6 +89,7 @@ func buildMessages(ctx context.Context, s *accountSession, chatAddr, chatName st
 			Failed:        row.Sendfailed,
 			Encrypted:     row.E2eencrypted,
 			EncMethod:     row.E2eemethod.String,
+			UntrustedKey:  row.Untrustedkey.String,
 			Attachments:   attachments,
 			QuotedAuthor:  row.Replyquoteauthor.String,
 			QuotedPreview: text.quote.String,

@@ -584,6 +584,9 @@ func (m Model) infoLines() []modal.Line {
 		{Text: fmt.Sprintf("Length: %d chars", len([]rune(msg.Content)))},
 		{Text: fmt.Sprintf("Encryption: %s", encryptionLabel(msg))},
 	}
+	if msg.UntrustedKey != "" {
+		lines = append(lines, modal.Line{Text: "Device: waiting for you to trust it (see Verify their devices)"})
+	}
 	if replyIdx := messageIndexByID(msgs, msg.ReplyToID); replyIdx >= 0 {
 		lines = append(lines, modal.Line{Text: fmt.Sprintf("Reply to: %s", m.replyPreview(replyIdx, msgs))})
 	}

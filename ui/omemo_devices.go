@@ -68,6 +68,9 @@ type DeviceTrustSetMsg struct {
 type DeviceTrustChangedMsg struct {
 	AccountIdx int
 	JID        string
+	// TrustedKey is its key if it's trusted now, as Message.UntrustedKey has
+	// it: messages marked with it aren't any more.
+	TrustedKey string
 }
 
 // OmemoDeviceListMsg reports the result of Daemon.FetchOwnDeviceList.

@@ -98,6 +98,7 @@ type Message struct {
 	Filereason        sql.NullString `db:"filereason"`
 	Fileencrypted     bool           `db:"fileencrypted"`
 	Fileroute         sql.NullString `db:"fileroute"`
+	Untrustedkey      sql.NullString `db:"untrustedkey"`
 }
 
 type Messagereaction struct {

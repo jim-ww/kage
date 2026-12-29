@@ -206,9 +206,10 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 		return
 	}
 	var key, iv []byte
+	var untrusted string
 	var keyErr error
 	if ct.Security != nil {
-		key, iv, keyErr = s.transportKey(ctx, ev.From, ct.Security)
+		key, iv, untrusted, keyErr = s.transportKey(ctx, ev.From, ct.Security)
 	}
 
 	peer := bareJID(ev.From)
@@ -234,6 +235,7 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 		FileState:     nullString(t.state),
 		FileReason:    nullString(t.reason),
 		FileEncrypted: key != nil,
+		UntrustedKey:  nullString(untrusted),
 	})
 	if err != nil {
 		slog.Warn("persisting file offer", "sid", t.sid, "err", err)
@@ -242,7 +244,7 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 	}
 	t.rowID = id
 	msg := ui.Message{
-		ID: t.msgID, StoreID: id, Author: s.rosterName(peer), SentAt: time.Now(),
+		ID: t.msgID, StoreID: id, Author: s.rosterName(peer), SentAt: time.Now(), UntrustedKey: untrusted,
 		File: &ui.FileTransferInfo{Name: name, Size: f.Size, State: t.state, Reason: t.reason, Encrypted: key != nil},
 	}
 	if keyErr != nil {
@@ -262,17 +264,17 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 }
 
 // transportKey decrypts the transport key and IV of a file offered by
-// from with sec (XEP-0396).
-func (s *accountSession) transportKey(ctx context.Context, from string, sec *xmpp.JETSecurity) (key, iv []byte, err error) {
+// from with sec (XEP-0396); for untrusted, see checkSenderTrust.
+func (s *accountSession) transportKey(ctx context.Context, from string, sec *xmpp.JETSecurity) (key, iv []byte, untrusted string, err error) {
 	elem, ok := sec.OmemoKey()
 	if !ok {
-		return nil, nil, errors.New("it's encrypted in a way kage doesn't support")
+		return nil, nil, "", errors.New("it's encrypted in a way kage doesn't support")
 	}
 	mgr := s.omemoV1()
 	if mgr == nil {
 		s.waitOmemoReady(ctx, omemoSetupGrace)
 		if mgr = s.omemoV1(); mgr == nil {
-			return nil, nil, errors.New("couldn't decrypt it: OMEMO isn't ready")
+			return nil, nil, "", errors.New("couldn't decrypt it: OMEMO isn't ready")
 		}
 	}
 	// The key is only taken from the device of the session's initiator
@@ -280,17 +282,17 @@ func (s *accountSession) transportKey(ctx context.Context, from string, sec *xmp
 	enc, err := xmpp.DecodeOmemoMessageV1(elem, bareJID(from))
 	if err == nil {
 		var d omemolib.Decrypted
-		d, err = decryptOmemoMessage(ctx, s, omemolib.ProtocolV1, mgr, enc)
+		d, untrusted, err = decryptOmemoMessage(ctx, s, omemolib.ProtocolV1, mgr, enc)
 		key = d.TransportKey
 	}
 	if err != nil {
 		slog.Warn("decrypting a file's transport key", "from", from, "err", err)
-		return nil, nil, errors.New("couldn't decrypt it")
+		return nil, nil, "", errors.New("couldn't decrypt it")
 	}
 	if len(key) != 16 || len(enc.IV) != aesgcm.StreamIVSize {
-		return nil, nil, errors.New("couldn't decrypt it: its key isn't AES-128-GCM's")
+		return nil, nil, "", errors.New("couldn't decrypt it: its key isn't AES-128-GCM's")
 	}
-	return key, enc.IV, nil
+	return key, enc.IV, untrusted, nil
 }
 
 // setState records the transfer's new state and tells every TUI. path, if
@@ -917,6 +919,8 @@ func fileTransferMessage(row storage.Message, chatName string) ui.Message {
 		Author:  chatName,
 		SentAt:  time.Unix(row.Delay, 0),
 		IsMe:    row.Sent,
+
+		UntrustedKey: row.Untrustedkey.String,
 		File: &ui.FileTransferInfo{
 			Name: row.Filename.String, Size: row.Filesize.Int64,
 			State: row.Filestate.String, Reason: row.Filereason.String,

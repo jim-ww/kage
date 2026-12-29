@@ -58,7 +58,8 @@ INSERT INTO messages (
 	replyQuotePreview,
 	oobURLs,
 	occupantID,
-	unstyled
+	unstyled,
+	untrustedKey
 )
 VALUES (
 	sqlc.arg(account_jid),
@@ -83,7 +84,8 @@ VALUES (
 	sqlc.arg(reply_quote_preview),
 	sqlc.arg(oob_urls),
 	sqlc.narg(occupant_id),
-	sqlc.arg(unstyled)
+	sqlc.arg(unstyled),
+	sqlc.arg(untrusted_key)
 )
 ON CONFLICT (accountJID, originID, fromAttr) DO UPDATE
 SET archiveID = excluded.archiveID
@@ -135,7 +137,8 @@ INSERT INTO messages (
 	fileState,
 	filePath,
 	fileReason,
-	fileEncrypted
+	fileEncrypted,
+	untrustedKey
 )
 VALUES (
 	sqlc.arg(account_jid),
@@ -149,7 +152,8 @@ VALUES (
 	sqlc.arg(file_state),
 	sqlc.arg(file_path),
 	sqlc.arg(file_reason),
-	sqlc.arg(file_encrypted)
+	sqlc.arg(file_encrypted),
+	sqlc.arg(untrusted_key)
 )
 RETURNING id;
 
@@ -194,12 +198,21 @@ SET
 	e2eEncrypted = sqlc.arg(e2e_encrypted),
 	e2eeMethod = sqlc.arg(e2ee_method),
 	edited = sqlc.arg(edited),
-	unstyled = sqlc.arg(unstyled)
+	unstyled = sqlc.arg(unstyled),
+	untrustedKey = sqlc.arg(untrusted_key)
 WHERE accountJID = sqlc.arg(account_jid)
 	AND idAttr = sqlc.arg(id_attr)
 	AND rosterJID = sqlc.arg(roster_jid)
 	AND sent = sqlc.arg(sent)
 	AND keyGen = sqlc.arg(key_gen);
+
+
+-- name: ClearUntrustedKey :exec
+-- The user trusts the key now: its messages are like any other.
+UPDATE messages
+SET untrustedKey = NULL
+WHERE accountJID = sqlc.arg(account_jid)
+	AND untrustedKey = sqlc.arg(untrusted_key);
 
 
 -- name: MarkMessageRetracted :execrows
