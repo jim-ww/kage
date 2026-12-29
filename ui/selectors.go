@@ -31,6 +31,12 @@ func (m Model) currentMessages() []Message {
 
 // currentAccountConnecting reports whether the current account's background
 // connect (see AccountConnectedMsg/AccountLiveMsg) hasn't finished yet.
+// loadingAccounts is whether there are no accounts to show only because the
+// daemon hasn't answered with them yet.
+func (m Model) loadingAccounts() bool {
+	return m.accountsPending && len(m.accounts) == 0
+}
+
 func (m Model) currentAccountConnecting() bool {
 	return m.currentAccount >= 0 && m.currentAccount < len(m.accounts) && m.accounts[m.currentAccount].Connecting
 }

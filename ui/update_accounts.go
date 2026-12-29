@@ -129,7 +129,9 @@ func (m Model) onAccountConnected(msg AccountConnectedMsg) (Model, Cmd) {
 
 // onAccountsSnapshot applies an AccountsSnapshotMsg.
 func (m Model) onAccountsSnapshot(msg AccountsSnapshotMsg) (Model, Cmd) {
+	m.accountsPending = false
 	if msg.Err != "" {
+		m.refreshViewport()
 		return m, m.showNotification("loading accounts: " + msg.Err)
 	}
 	cmd := m.installAccounts(msg.Accounts, msg.StartAccount)

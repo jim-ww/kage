@@ -38,7 +38,9 @@ type goldenWorld struct {
 	// pictures (avatars, downloaded attachments, link cards).
 	before func(t testing.TB)
 	// inList focuses the chat list after startup, which lands in a chat.
-	inList        bool
+	inList bool
+	// loading leaves the daemon's snapshot of the accounts still to come.
+	loading       bool
 	sidebarWidth  int
 	sidebarHidden bool
 	inputHeight   int
@@ -128,7 +130,7 @@ func (w goldenWorld) start(t testing.TB, width, height int) *driver {
 		daemon = w.daemon
 	}
 	m := New(nil, w.startAcct, DefaultKeyMap, theme, daemon, !w.mouseOff, w.sidebarWidth, w.sidebarHidden, w.openChat, w.inputHeight, nil, w.display, nil)
-	if len(w.accounts) == 0 {
+	if len(w.accounts) == 0 && !w.loading {
 		m = m.OpenAddAccountForm()
 	}
 	d := newDriver(t, m)

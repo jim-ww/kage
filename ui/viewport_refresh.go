@@ -12,9 +12,12 @@ func (m *Model) refreshViewport() {
 	if m.currentChatIndex() < 0 {
 		m.msgOffsets = nil
 		m.viewportLines = nil
-		if m.currentAccountConnecting() {
+		switch {
+		case m.loadingAccounts():
+			m.viewport.SetContent(m.styles.plainText.Render("loading chats..."))
+		case m.currentAccountConnecting():
 			m.viewport.SetContent(m.styles.plainText.Render("connecting..."))
-		} else {
+		default:
 			m.viewport.SetContent("")
 		}
 		return

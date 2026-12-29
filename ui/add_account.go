@@ -100,6 +100,7 @@ func (m *Model) submitAddAccount(body *addAccountBody, values []string) Cmd {
 // directly in it on a fresh install with zero accounts configured, since an
 // empty sidebar with no visible way to add one would otherwise be a dead end.
 func (m Model) OpenAddAccountForm() Model {
+	m.accountsPending = false
 	m.setSelectedView(viewAccounts)
 	m.openAddAccount()
 	return m

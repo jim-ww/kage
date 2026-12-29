@@ -87,6 +87,7 @@ func manyMessages(w *goldenWorld) {
 var baseScenarios = []goldenScenario{
 	// ── Startup
 	{name: "startup/no-accounts", world: func() goldenWorld { return goldenWorld{display: goldenDisplay()} }},
+	{name: "startup/loading", world: func() goldenWorld { return goldenWorld{display: goldenDisplay(), loading: true} }},
 	{name: "startup/connecting", world: with(defaultWorld, func(w *goldenWorld) {
 		w.accounts[0].Connecting = true
 		w.accounts[0].Chats = nil

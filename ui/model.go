@@ -98,6 +98,9 @@ type Model struct {
 
 	accounts       []Account
 	currentAccount int
+	// accountsPending is set until the daemon's AccountsSnapshotMsg, unless
+	// there are no accounts to come; see loadingAccounts.
+	accountsPending bool
 	// defaultAccount is the account selected on startup.
 	defaultAccount int
 	// accountCursor is the account highlighted in the account switcher,
@@ -440,6 +443,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		openChatAccountIdx:     -1,
 		loadingHistoryWindow:   make(map[int]bool),
 		pendingOpenChatAddress: openLastChatAddress,
+		accountsPending:        true,
 		sidebarWidthOverride:   initialSidebarWidth,
 		reactionEmojiUsage:     copyEmojiUsage(initialReactionEmojiUsage),
 		sidebarHidden:          initialSidebarHidden,

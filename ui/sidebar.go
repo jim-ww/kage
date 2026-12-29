@@ -143,7 +143,11 @@ func (m Model) drawAccountBarName(r draw.Region, row draw.Style, open bool) {
 		return
 	}
 	if len(m.accounts) == 0 {
-		r.Print(0, 0, ansi.Truncate("no accounts", w, "…"), row.With(draw.Bold))
+		text := "no accounts"
+		if m.loadingAccounts() {
+			text = "loading..."
+		}
+		r.Print(0, 0, ansi.Truncate(text, w, "…"), row.With(draw.Bold))
 		return
 	}
 	caret := "▾"

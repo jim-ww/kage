@@ -104,3 +104,21 @@ func TestFailedAccountsSnapshotIsReported(t *testing.T) {
 		t.Fatalf("notice after a failed snapshot = %q, want it to name the error", m.noticeText)
 	}
 }
+
+// Until the snapshot lands the TUI says it's loading, and no longer after.
+func TestLoadingIsShownUntilTheSnapshot(t *testing.T) {
+	for _, snapshot := range []AccountsSnapshotMsg{
+		snapshotWithChat(Chat{Name: "bob", Address: "bob@example.test"}),
+		{Err: "daemon said no"},
+	} {
+		m := newSnapshotTestModel(&fakeSuccessSender{}, "")
+		m = updated(t, m, WindowSizeMsg{Width: 80, Height: 24})
+		if !strings.Contains(screenText(m), "loading chats") {
+			t.Fatalf("nothing says the chats are loading:\n%s", screenText(m))
+		}
+		m = updated(t, m, snapshot)
+		if strings.Contains(screenText(m), "loading chats") {
+			t.Fatalf("still loading after the snapshot (error %q):\n%s", snapshot.Err, screenText(m))
+		}
+	}
+}

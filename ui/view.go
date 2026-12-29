@@ -104,6 +104,8 @@ func (m Model) drawFrameModals(g *draw.Grid) *draw.Grid {
 	switch {
 	case m.selectedView == viewAccounts:
 		sidebarBody = m.renderAccountsList(scw)
+	case m.loadingAccounts():
+		sidebarBody = m.styles.accountNormal.Render("loading chats...")
 	case len(m.chats.Items()) == 0 && m.currentAccountConnecting():
 		sidebarBody = m.styles.accountNormal.Render("connecting...")
 	}
