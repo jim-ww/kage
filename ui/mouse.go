@@ -824,21 +824,19 @@ func (m *Model) selectChatItem(i int) {
 }
 
 // handleMouseWheel scrolls whichever pane the wheel event landed over: the
-// chat list in the sidebar, or the message viewport. Swallowed entirely
-// while a context menu is open, so it can't scroll what's underneath it.
+// chat list or the account switcher in the sidebar, or the message viewport.
+// Swallowed entirely while a context menu is open, so it can't scroll what's
+// underneath it.
 func (m Model) handleMouseWheel(msg event.MouseWheel) (Updated, Cmd) {
 	mouse := msg.Mouse()
 
 	if m.zone.Get(zonePaneSidebar).InBounds(msg) {
 		switch mouse.Button {
 		case event.MouseWheelUp:
-			m.chats.CursorUp()
+			m.moveSidebarCursor(-1)
 		case event.MouseWheelDown:
-			m.chats.CursorDown()
-		default:
-			return m, nil
+			m.moveSidebarCursor(1)
 		}
-		m.selectChatItem(m.currentChatIndex())
 		return m, nil
 	}
 

@@ -1,0 +1,83 @@
+grid 80 24
+| ● alice@exampl… ▴ │  ◧                  Bob <bob@example.test>                 |
+| ● a09@x.test      │    Bob func main() {                                       |
+|   online          │            fmt.Println("hi")                               |
+| ● a10@x.test      │        }                                                   |
+|   online          │        18:03                                               |
+| ● a11@x.test      │        ─── Sat 14 Mar ───                                  |
+|   online          │  alice ↑ Bob │ look at this bold and italic and strike…    |
+|│● a12@x.test      │        nice, replying                                      |
+|│  online          │        08:00  ✎ ✓                                          |
+| ● a13@x.test      │    Bob │ quoted line                                       |
+|   online          │        answer below https://example.org/page               |
+| ● a14@x.test      │        08:05  👍 2 🎉                                      |
+|   online          │    Bob *deleted*                                           |
+| 9-14 of 14        │        08:06                                               |
+| + Add account     │    Bob 日本語のテキスト and emoji 🇺🇦 👩‍💻 ｶﾀｶﾅ               |
+|                   │        12:40                                               |
+|                   │  alice pending one                                         |
+|                   │        15:01  …                                            |
+|                   │▌ alice failed one                                          |
+|                   │▌       15:02  ✗                                            |
+|                   │────────────────────────────────────────────────────────────|
+| ⚙ Settings     ^A │ › message...                                  📎    Send   |
+|                                                                                |
+| k up  j down  enter switch  add account  esc close                     ^H help |
+wide
+11 35 2
+11 40 2
+14 28 2
+14 30 2
+14 32 2
+14 34 2
+14 36 2
+14 38 2
+14 40 2
+14 42 2
+14 55 2
+14 58 2
+21 67 2
+styles
+1 fg=p10
+2 fg=p1 attrs=reverse
+3 fg=p1 attrs=bold,reverse
+4 fg=p1
+5 fg=p6 attrs=reverse
+6 fg=p6 attrs=bold,reverse
+7 fg=p6 attrs=bold
+8 fg=p5
+9 fg=#66d9ef
+10 fg=#f8f8f2
+11 fg=#a6e22e
+12 fg=p7
+13 fg=#e6db74
+14 fg=p8
+15 fg=p6
+16 attrs=faint
+17 fg=p12 underline=single
+18 attrs=bold
+19 fg=p7 attrs=faint,italic
+runs
+0 1+1:1 2+1:2 3+13:3 16+3:2 19+1:4 20+1:5 21+3:6 24+1:5 41+22:7
+1 1+1:1 19+1:4 24+3:8 28+4:9 32+1:10 33+4:11 37+4:10
+2 3+6:12 19+1:4 28+4:10 32+3:11 35+1:10 36+7:11 43+1:10 44+4:13 48+1:10
+3 1+1:1 19+1:4 28+1:10
+4 3+6:12 19+1:4 28+5:14
+5 1+1:1 19+1:4 28+18:14
+6 3+6:12 19+1:4 22+5:15 30+3:8 34+1:14 36+40:14
+7 0+1:4 1+1:1 19+1:4
+8 0+1:4 3+6:12 19+1:4 28+5:14 35+1:14 37+1:14
+9 1+1:1 19+1:4 24+3:8 28+1:16
+10 3+6:12 19+1:4 41+24:17
+11 1+1:1 19+1:4 28+5:14 35+1:18 37+2:18
+12 3+6:12 19+1:4 24+3:8 28+9:19
+13 0+11:12 19+1:4 28+5:14
+14 1+13:12 19+1:4 24+3:8
+15 19+1:4 28+5:14
+16 19+1:4 22+5:15
+17 19+1:4 28+5:14 35+1:14
+18 19+2:4 22+5:15
+19 19+2:4 28+5:14 35+1:14
+20 19+1:4 20+60:14
+21 1+10:12 16+2:7 19+1:4 21+12:14 33+33:12 71+1:5 72+6:6 78+1:5
+23 1+1:7 3+2:14 7+1:7 9+4:14 15+5:7 21+6:14 29+1:7 30+10:14 42+3:7 46+5:14 72+2:7 75+4:14

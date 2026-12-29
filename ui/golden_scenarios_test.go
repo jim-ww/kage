@@ -179,6 +179,7 @@ var baseScenarios = []goldenScenario{
 			Account{Name: "old@gone.example", Removed: true},
 			Account{Name: "sync@example.test", SyncingHistory: true, Status: PresenceDND})
 	}), steps: func(d *driver) { d.key("tab") }},
+	{name: "accounts/panel-paged", world: with(defaultWorld, manyAccounts), steps: func(d *driver) { d.keys("tab" + strings.Repeat(" down", 11)) }},
 	{name: "accounts/second-account", world: with(defaultWorld, func(w *goldenWorld) { w.startAcct = 1 })},
 	{name: "accounts/settings", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a") }},
 	{name: "accounts/settings-cursor-moved", world: defaultWorld, steps: func(d *driver) { d.key("ctrl+a"); d.key("down"); d.key("down") }},

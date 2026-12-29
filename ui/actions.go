@@ -373,6 +373,38 @@ func (m *Model) moveAccountCursor(delta int) {
 	m.accountCursor = rows[max(0, min(len(rows)-1, at+delta))]
 }
 
+// moveSidebarCursor moves the highlight of the list the sidebar shows a row
+// down, or up if delta is negative: a chat is switched to, an account isn't.
+func (m *Model) moveSidebarCursor(delta int) {
+	if m.selectedView == viewAccounts {
+		m.moveAccountCursor(delta)
+		return
+	}
+	if delta < 0 {
+		m.chats.CursorUp()
+	} else {
+		m.chats.CursorDown()
+	}
+	m.selectChatItem(m.currentChatIndex())
+}
+
+// accountPage is the accounts the switcher has room for, by index: the
+// highlighted one's page, with before others on the pages above it.
+func (m Model) accountPage() (page []int, before int) {
+	all := m.activeAccounts()
+	if len(all)*rowAvatarRows < m.chatListHeight() { // and Add account's row
+		return all, 0
+	}
+	// Less Add account's row, and the one saying which are shown.
+	fit := max(1, (m.chatListHeight()-2)/rowAvatarRows)
+	at := slices.Index(all, m.accountCursor)
+	if m.accountCursor >= len(m.accounts) {
+		at = len(all) - 1
+	}
+	before = max(0, at) / fit * fit
+	return all[before:min(before+fit, len(all))], before
+}
+
 // pickAccount picks row i of the account switcher: switches to that
 // account and shows its chats, or, for the row past the accounts, adds
 // one.

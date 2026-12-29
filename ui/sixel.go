@@ -404,7 +404,7 @@ func (m Model) drawChatListAvatars(body draw.Region) {
 	}
 }
 
-// drawAccountAvatars draws the avatar of each account in the switcher,
+// drawAccountAvatars draws the avatar of each account the switcher shows,
 // body being the list's area, in the room renderAccountsList leaves.
 func (m Model) drawAccountAvatars(body draw.Region) {
 	if rowAvatarCols() <= 0 {
@@ -412,7 +412,8 @@ func (m Model) drawAccountAvatars(body draw.Region) {
 	}
 	_, isPlaying := m.playingRowAvatar()
 	_, h := body.Size()
-	for row, i := range m.activeAccounts() {
+	page, _ := m.accountPage()
+	for row, i := range page {
 		if (row+1)*rowAvatarRows > h {
 			break
 		}

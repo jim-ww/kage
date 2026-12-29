@@ -635,8 +635,9 @@ func (m *Model) openHelp() Cmd {
 
 // renderAccountsList is the account switcher, shown in the chat list's
 // place: two rows per account like a chat's - its name, then its unread
-// messages and status - and a row to add one. The highlighted row has the
-// chat list's bar; the account in use is bold.
+// messages and status - and a row to add one. With no room for all of them
+// it's a page, saying which. The highlighted row has the chat list's bar;
+// the account in use is bold.
 func (m Model) renderAccountsList(width int) string {
 	colors := m.styles.colors
 	barStyle := sty.NewStyle().Foreground(colors.borderA)
@@ -655,10 +656,9 @@ func (m Model) renderAccountsList(width int) string {
 	}
 
 	var rows []string
-	for i, account := range m.accounts {
-		if account.Removed {
-			continue
-		}
+	page, before := m.accountPage()
+	for _, i := range page {
+		account := m.accounts[i]
 		e := edge(i == m.accountCursor)
 		nameStyle := title
 		if i == m.currentAccount {
@@ -685,7 +685,12 @@ func (m Model) renderAccountsList(width int) string {
 		addStyle = hover
 	}
 	add := edge(m.accountCursor >= len(m.accounts)) + addStyle.Render(ansi.Truncate("+ Add account", max(1, width-1), "…"))
-	rows = append(rows, "", m.zone.Mark(zoneAddAccountRow, padLinesToWidth(add, width)))
+	if all := len(m.activeAccounts()); len(page) < all {
+		rows = append(rows, desc.Render(ansi.Truncate(fmt.Sprintf(" %d-%d of %d", before+1, before+len(page), all), width, "…")))
+	} else if all*rowAvatarRows+1 < m.chatListHeight() {
+		rows = append(rows, "")
+	}
+	rows = append(rows, m.zone.Mark(zoneAddAccountRow, padLinesToWidth(add, width)))
 	return strings.Join(rows, "\n")
 }
 
