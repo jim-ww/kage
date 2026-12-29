@@ -31,7 +31,14 @@ type roomArchive struct {
 	// after one is answered by unknown.
 	forgotten int
 	unknown   func(iq fakeStanza) string
+	unstable  bool     // its pages may still change, it says
 	after     []string // what each query asked for what's after, or since
+}
+
+func (a *roomArchive) settle(settled bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.unstable = !settled
 }
 
 func (a *roomArchive) forget(upTo int, unknown func(iq fakeStanza) string) {
@@ -88,7 +95,7 @@ func (a *roomArchive) answer(iq fakeStanza) (string, bool) {
 	a.mu.Lock()
 	a.after = append(a.after, after)
 	size, fail := a.size, a.fail
-	forgotten, unknown := a.forgotten, a.unknown
+	forgotten, unknown, stable := a.forgotten, a.unknown, !a.unstable
 	if fail != nil && after == a.failAfter {
 		a.fail = nil
 	} else {
@@ -116,7 +123,7 @@ func (a *roomArchive) answer(iq fakeStanza) (string, bool) {
 		a.srv.push(fmt.Sprintf(`<message from='%s' to='%s'><result xmlns='urn:xmpp:mam:2' queryid='%s' id='a%d'><forwarded xmlns='urn:xmpp:forward:0'>`+
 			`<delay xmlns='urn:xmpp:delay' stamp='`+archiveMinute+`%02dZ'/>%s</forwarded></result></message>`, teaRoom, fakeUser, queryID, n, n, archivedInRoom(n)))
 	}
-	return iq.result(fmt.Sprintf(`<fin xmlns='urn:xmpp:mam:2' complete='%v'><set xmlns='http://jabber.org/protocol/rsm'><last>a%d</last></set></fin>`, last == size, last)), true
+	return iq.result(fmt.Sprintf(`<fin xmlns='urn:xmpp:mam:2' complete='%v' stable='%v'><set xmlns='http://jabber.org/protocol/rsm'><last>a%d</last></set></fin>`, last == size, stable, last)), true
 }
 
 // newRoomArchive has the account in teaRoom, whose archive has two messages.
@@ -280,6 +287,32 @@ func TestRoomArchiveReadOnByTime(t *testing.T) {
 				t.Errorf("queries were after %q, want %q", asked, want)
 			}
 		})
+	}
+}
+
+// TestUnstableRoomArchiveReadAgain: pages a room says may still change
+// (XEP-0313 §4.3.2) are shown, and read again at the next start, from before
+// the first of them.
+func TestUnstableRoomArchiveReadAgain(t *testing.T) {
+	o := newOnlineAccount(t)
+	a := newRoomArchive(t, o)
+	t.Run("up to date", func(t *testing.T) {
+		o.start(t)
+		o.awaitRoom(t, 2)
+		o.awaitArchiveRead(t)
+	})
+	a.grow(6)
+	a.settle(false)
+	t.Run("may still change", func(t *testing.T) {
+		o.start(t)
+		o.awaitRoom(t, 6)
+	})
+	a.settle(true)
+	o.start(t)
+	o.awaitArchiveRead(t)
+	o.awaitRoom(t, 6)
+	if asked, want := a.asked(), []string{"", "a2", "a4", "a2", "a4"}; !slices.Equal(asked, want) {
+		t.Errorf("queries were after %q, want %q", asked, want)
 	}
 }
 

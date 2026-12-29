@@ -498,6 +498,33 @@ func TestRoomArchiveItems(t *testing.T) {
 	}
 }
 
+// TestPurgedRoomMessageStaysGone: a room's message erased here isn't stored
+// again when the room gives it again, from its archive or as the history it
+// sends on joining.
+func TestPurgedRoomMessageStaysGone(t *testing.T) {
+	ctx := context.Background()
+	srv, _ := attachedClient(t)
+	s := roomSession(t)
+	a := &adapter{srv: srv, sessions: []*accountSession{s}}
+	event := func(id string) xmpp.MessageEvent {
+		return roomArchiveEvent(xmpp.ArchivedMessage{ID: id, ArchiveID: "of-" + id, From: testRoom + "/bob", Body: "regret", SentAt: time.Unix(100, 0)})
+	}
+	if msg, _ := roomMessage(ctx, srv, 0, s, event("m1"), true); msg == nil {
+		t.Fatal("not stored at first")
+	}
+	if err := a.PurgeMessage(0, testRoom, "m1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, archived := range []bool{true, false} {
+		if msg, _ := roomMessage(ctx, srv, 0, s, event("m1"), archived); msg != nil {
+			t.Errorf("archived = %v: stored again", archived)
+		}
+	}
+	if msg, _ := roomMessage(ctx, srv, 0, s, event("m2"), true); msg == nil {
+		t.Error("another message isn't stored")
+	}
+}
+
 func TestRoomRepliesToOwn(t *testing.T) {
 	ctx := context.Background()
 	srv, _ := attachedClient(t)

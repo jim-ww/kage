@@ -1447,6 +1447,15 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		}
 	}
 
+	// Erased here for good: the room still has it.
+	if ev.ID != "" {
+		if purged, err := s.db.MessagePurgedByIDAttr(ctx, storage.MessagePurgedByIDAttrParams{
+			AccountJid: s.account.JID, RosterJid: room, IDAttr: nullString(ev.ID),
+		}); err == nil && purged {
+			return nil, true
+		}
+	}
+
 	// An OMEMO 2 correction only says it's one once decrypted.
 	if (ev.ReplaceID != "" || ev.Encrypted != nil) && ev.ID != "" {
 		if applied, err := s.db.CorrectionAppliedByIDAttr(ctx, storage.CorrectionAppliedByIDAttrParams{
@@ -2641,6 +2650,9 @@ func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, a
 		return
 	}
 	cursor := *st.archiveFrom
+	// Set by a page the room says may still change (XEP-0313 §4.3.2): the
+	// next join reads on from before it.
+	unstable := false
 	for page := 0; page < roomArchiveMaxPages; page++ {
 		res, latest, err := fetchRoomArchivePage(ctx, client, room, cursor)
 		if err != nil {
@@ -2675,8 +2687,11 @@ func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, a
 			return
 		}
 		// The latest page is all a first join reads; a later one reads on.
+		unstable = unstable || res.Unstable && !latest
 		if latest || res.Complete || res.Last == "" || res.Last == cursor.archiveID {
-			s.setArchiveFrom(ctx, room, nil)
+			if !unstable {
+				s.setArchiveFrom(ctx, room, nil)
+			}
 			return
 		}
 		// A page of nothing worth showing leaves the time as it was: read
@@ -2685,7 +2700,9 @@ func (s *accountSession) syncRoomArchive(ctx context.Context, srv *ipc.Server, a
 		if n := len(res.Items); n > 0 {
 			next.sentAt = cmp.Or(unixOrZero(res.Items[n-1].SentAt), cursor.sentAt)
 		}
-		s.setArchiveFrom(ctx, room, &next)
+		if !unstable {
+			s.setArchiveFrom(ctx, room, &next)
+		}
 		cursor = next
 	}
 }
