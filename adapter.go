@@ -22,13 +22,11 @@ import (
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/aesgcm"
 	"github.com/jim-ww/kage/crypto/gpg"
-	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 	omemolib "github.com/jim-ww/omemo-go"
-	"mellium.im/xmpp/stanza"
 )
 
 // adapter is what the daemon runs the TUI's calls against (see ipc_rpc.go).
@@ -164,13 +162,8 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 	if err != nil {
 		return err
 	}
-	if err := config.SetAccountStatus(a.cfgPath, sess.account.JID, presenceNames[status]); err != nil {
+	if err := a.chooseStatus(sess, status); err != nil {
 		return fmt.Errorf("persisting status: %w", err)
-	}
-	sess.own.chosen.Store(&status)
-	// Best-effort reload of config.toml (see daemon.SignalReload).
-	if err := daemon.SignalReload(); err != nil {
-		slog.Warn("signaling daemon to reload after status change", "err", err)
 	}
 
 	ctx := context.Background()
@@ -188,8 +181,8 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 
 	if online {
 		// Lost midway, it's told once we're back.
-		err := sess.tellStatus(ctx, client)
-		if refused := (stanza.Error{}); errors.As(err, &refused) || err != nil && !writeLost(client) {
+		if err := sess.tellStatus(ctx, client); statusRefused(client, err) {
+			a.dropRefusedStatus(sess, status)
 			return fmt.Errorf("updating presence: %w", err)
 		}
 		broadcast(a.srv, ui.AccountStatusChangedMsg{Index: accountIdx, Status: status})

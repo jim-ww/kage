@@ -2,10 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"sync/atomic"
 
+	"mellium.im/xmpp/stanza"
+
+	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 )
@@ -13,7 +18,8 @@ import (
 // ownStatus is an account's status as the user chose it, and as the server
 // was last told it.
 type ownStatus struct {
-	chosen atomic.Pointer[ui.Presence] // nil: what the config had at the start
+	chosen   atomic.Pointer[ui.Presence] // nil: what the config had at the start
+	choosing sync.Mutex                  // held while changing chosen, so the one saved is the same
 
 	mu   sync.Mutex   // held while telling, so the last told is the last chosen
 	told ui.Presence  // offline for nothing yet
@@ -85,7 +91,7 @@ func (s *accountSession) tellStatus(ctx context.Context, client *xmpp.Client) er
 // resumeStatus carries the status told on prev over to client, which resumed
 // its stream: the server kept it, and is only told one chosen since
 // (XEP-0198 §5).
-func (s *accountSession) resumeStatus(ctx context.Context, prev, client *xmpp.Client) {
+func (s *accountSession) resumeStatus(ctx context.Context, a *adapter, prev, client *xmpp.Client) {
 	s.own.mu.Lock()
 	kept := s.own.on == prev
 	if kept {
@@ -96,9 +102,63 @@ func (s *accountSession) resumeStatus(ctx context.Context, prev, client *xmpp.Cl
 		s.sendInitialPresence(ctx, client)
 		return
 	}
-	if err := s.tellStatus(ctx, client); err != nil {
+	chosen := s.status()
+	err := s.tellStatus(ctx, client)
+	if err != nil {
 		slog.Warn("sending the status chosen while disconnected", "jid", s.account.JID, "err", err)
 	}
+	if statusRefused(client, err) && a.dropRefusedStatus(s, chosen) {
+		// Shown as set since it was chosen.
+		broadcast(a.srv, ui.AccountStatusChangedMsg{Index: s.accountIdx, Status: s.status()})
+		broadcast(a.srv, ui.NoticeMsg{Text: "setting " + s.account.JID + "'s status: " + err.Error()})
+	}
+}
+
+// statusRefused reports whether err, telling client's server a status, is
+// more than the stream having ended: then it's told on the next one.
+func statusRefused(client *xmpp.Client, err error) bool {
+	if refused := (stanza.Error{}); errors.As(err, &refused) {
+		return true
+	}
+	return err != nil && !writeLost(client)
+}
+
+// chooseStatus makes status s's own from now on, and saves it.
+func (a *adapter) chooseStatus(s *accountSession, status ui.Presence) error {
+	s.own.choosing.Lock()
+	defer s.own.choosing.Unlock()
+	return a.saveStatus(s, status)
+}
+
+// dropRefusedStatus goes back from refused to the status the server has us
+// in, unless another was chosen since, or this stream has none yet.
+func (a *adapter) dropRefusedStatus(s *accountSession, refused ui.Presence) (dropped bool) {
+	s.own.mu.Lock()
+	told := s.own.told
+	s.own.mu.Unlock()
+	s.own.choosing.Lock()
+	defer s.own.choosing.Unlock()
+	if told == ui.PresenceOffline || told == refused || s.status() != refused {
+		return false
+	}
+	if err := a.saveStatus(s, told); err != nil {
+		slog.Warn("saving the status kept", "jid", s.account.JID, "status", told, "err", err)
+		s.own.chosen.Store(&told)
+	}
+	return true
+}
+
+// saveStatus is chooseStatus with s.own.choosing held.
+func (a *adapter) saveStatus(s *accountSession, status ui.Presence) error {
+	if err := config.SetAccountStatus(a.cfgPath, s.account.JID, presenceNames[status]); err != nil {
+		return err
+	}
+	s.own.chosen.Store(&status)
+	// Best-effort reload of config.toml (see daemon.SignalReload).
+	if err := daemon.SignalReload(); err != nil {
+		slog.Warn("signaling daemon to reload after status change", "err", err)
+	}
+	return nil
 }
 
 // refreshOwnPhoto learns our vCard photo's hash, which our presence

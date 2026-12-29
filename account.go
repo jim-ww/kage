@@ -1583,7 +1583,7 @@ func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSessi
 					if held != nil {
 						s.comeBack(a.srv, s.accountIdx, held)
 					}
-					s.resumeStatus(ctx, prev, client)
+					s.resumeStatus(ctx, a, prev, client)
 					go a.flushOutbox(ctx, s)
 					return true
 				}
