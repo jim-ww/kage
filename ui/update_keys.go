@@ -461,6 +461,7 @@ func (m *Model) deleteSelectedMessage() Cmd {
 			var newMsgs []Message
 			newMsgs, m.selectedMsg = removeMessageAt(msgs, m.selectedMsg, m.selectedMsg)
 			m.setCurrentMessages(newMsgs)
+			cmds = append(cmds, m.syncPreview(m.currentAccount, m.currentChatIndex()))
 		case target.ID != "":
 			if chat, ok := m.currentChat(); ok && chat.Address != "" {
 				if target.IsMe {

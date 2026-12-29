@@ -118,10 +118,8 @@ func (m *Model) sendCurrentInput() Cmd {
 			msgs[editIdx].Content = text
 			msgs[editIdx].Edited = true
 			m.setCurrentMessages(msgs)
-			if editIdx == len(msgs)-1 {
-				if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
-					cmds = append(cmds, m.setChatLastMessage(m.currentAccount, chatIdx, MessagePreviewContent(msgs[editIdx])))
-				}
+			if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
+				cmds = append(cmds, m.previewChanged(m.currentAccount, chatIdx, editIdx, MessagePreviewContent(msgs[editIdx])))
 			}
 
 			if chat, ok := m.currentChat(); ok && chat.Address != "" && msgs[editIdx].ID != "" {
@@ -343,11 +341,12 @@ func (m *Model) applyTextSent(msg textSentMsg) Cmd {
 			// Its stored copy got here first, in a history window.
 			msgs, selected := removeMessageAt(msgs, idx, m.selectedMsg)
 			m.accounts[msg.accountIdx].Messages[chatIdx] = msgs
+			previewCmd := m.syncPreview(msg.accountIdx, chatIdx)
 			if isOpenChat {
 				m.selectedMsg = selected
 				m.refreshViewport()
 			}
-			return cmd
+			return previewCmd
 		}
 		msgs[idx].ID = msg.id
 	case errors.Is(msg.err, ErrQueued):
@@ -489,8 +488,8 @@ func (m *Model) actionRetryMessage() Cmd {
 	})}
 
 	m.setCurrentMessages(msgs)
-	if chatIdx := m.currentChatIndex(); chatIdx >= 0 && idx == len(msgs)-1 {
-		cmds = append(cmds, m.setChatLastMessage(m.currentAccount, chatIdx, MessagePreviewContent(msgs[idx])))
+	if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
+		cmds = append(cmds, m.previewChanged(m.currentAccount, chatIdx, idx, MessagePreviewContent(msgs[idx])))
 	}
 	m.refreshViewport()
 	return Batch(cmds...)
@@ -1068,11 +1067,7 @@ func (m *Model) retractSelectedMsg() Cmd {
 		return nil
 	}
 	msgs[m.selectedMsg].Retracted = true
-	var cmd Cmd
-	if m.selectedMsg == len(msgs)-1 {
-		cmd = m.setChatLastMessage(m.currentAccount, chatIdx, retractedPreview)
-	}
-	return cmd
+	return m.previewChanged(m.currentAccount, chatIdx, m.selectedMsg, retractedPreview)
 }
 
 // purgeSelectedMsg erases a retracted message for good, locally - the second
@@ -1105,11 +1100,7 @@ func (m *Model) purgeSelectedMsg() Cmd {
 	m.setCurrentMessages(newMsgs)
 	m.selectedMsg = selectedMsg
 	if wasLast {
-		preview := ""
-		if len(newMsgs) > 0 {
-			preview = MessagePreviewContent(newMsgs[len(newMsgs)-1])
-		}
-		cmds = append(cmds, m.setChatLastMessage(m.currentAccount, chatIdx, preview))
+		cmds = append(cmds, m.syncPreview(m.currentAccount, chatIdx))
 	}
 	return Batch(cmds...)
 }
@@ -1203,14 +1194,12 @@ func (m *Model) sendReaction(idx int, newMine []string) Cmd {
 
 	msgs[idx].Reactions = setMyReactions(msgs[idx].Reactions, newMine)
 	var cmd Cmd
-	if idx == len(msgs)-1 {
-		if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
-			preview := MessagePreviewContent(msgs[idx])
-			if len(msgs[idx].Reactions) > 0 {
-				preview = "reacted " + renderReactions(msgs[idx].Reactions)
-			}
-			cmd = m.setChatLastMessage(m.currentAccount, chatIdx, preview)
+	if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
+		preview := MessagePreviewContent(msgs[idx])
+		if len(msgs[idx].Reactions) > 0 {
+			preview = "reacted " + renderReactions(msgs[idx].Reactions)
 		}
+		cmd = m.previewChanged(m.currentAccount, chatIdx, idx, preview)
 	}
 	return Batch(cmd, m.sendChange(chat.Address, "", SendOptions{
 		ReactionTargetID: msgs[idx].ID,

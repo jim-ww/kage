@@ -77,11 +77,8 @@ func (m *Model) applyFileTransferUpdate(msg FileTransferUpdatedMsg) Cmd {
 	file := msg.File
 	msgs[idx].File = &file
 	msgs[idx].Attachments = msg.Attachments
-	var cmd Cmd
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	if idx == len(msgs)-1 {
-		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(msgs[idx]))
-	}
+	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, MessagePreviewContent(msgs[idx]))
 	if isOpenChat {
 		m.refreshViewport()
 	}

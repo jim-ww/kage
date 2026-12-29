@@ -367,7 +367,13 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return model, cmd, true
 
 	case HistoryWindowMsg:
+		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
+		hadNewer := chatIdx >= 0 && m.accounts[msg.AccountIdx].HistoryNewer[chatIdx]
 		model, cmd := m.onHistoryWindow(msg)
+		if hadNewer {
+			// What became of the newest meanwhile, the preview didn't follow.
+			cmd = Batch(cmd, model.syncPreview(msg.AccountIdx, chatIdx))
+		}
 		return model, cmd, true
 
 	case HistorySearchResultMsg:
@@ -856,7 +862,6 @@ func (m Model) onComposedSendResult(msg ComposedSendResultMsg) (Model, Cmd) {
 		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
 	}
 	existing := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	var lastContent string
 	newMsgs := make([]Message, 0, len(msg.Messages))
 	for _, sent := range msg.Messages {
 		newMsg := Message{
@@ -872,7 +877,6 @@ func (m Model) onComposedSendResult(msg ComposedSendResultMsg) (Model, Cmd) {
 			QuotedPreview: msg.QuotedPreview,
 		}
 		newMsg.ReplyToID = msg.ReplyToID
-		lastContent = MessagePreviewContent(newMsg)
 		// Each message's broadcast usually arrived before this batch
 		// result, so is shown already. Not a retry's placeholder, which
 		// is patched in place below.
@@ -895,9 +899,11 @@ func (m Model) onComposedSendResult(msg ComposedSendResultMsg) (Model, Cmd) {
 		}
 	}
 	m.appendAndTrim(msg.AccountIdx, chatIdx, newMsgs...)
-	var cmds []Cmd
-	cmds = append(cmds, m.setChatLastMessage(msg.AccountIdx, chatIdx, lastContent))
-	// Re-resolved after the sort setChatLastMessage just applied - see
+	if placeholder, ok := failedAttachmentPlaceholder(msg); ok && msg.Err != nil {
+		m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
+	}
+	cmds := []Cmd{m.syncPreview(msg.AccountIdx, chatIdx)}
+	// Re-resolved after the sort syncPreview just applied - see
 	// IncomingMessageMsg. Guarded rather than returned on, so a send
 	// failure is still reported even if the chat went away meanwhile.
 	chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.To)
@@ -907,9 +913,6 @@ func (m Model) onComposedSendResult(msg ComposedSendResultMsg) (Model, Cmd) {
 			notification = uploadCanceledMsg
 		}
 		cmds = append(cmds, m.showNotification(notification), m.offerDirectSend(msg))
-		if placeholder, ok := failedAttachmentPlaceholder(msg); ok && chatIdx >= 0 {
-			m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
-		}
 	}
 	if chatIdx >= 0 && msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
 		m.followNew(true)
@@ -948,24 +951,21 @@ func (m Model) onFileSendResult(msg FileSendResultMsg) (Model, Cmd) {
 		QuotedPreview: msg.QuotedPreview,
 	}
 	newMsg.ReplyToID = msg.ReplyToID
-	lastMsgCmd := m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(newMsg))
 	notice := m.showNotification("file sent: " + filepath.Base(msg.Path))
-	// Re-resolved after the sort setChatLastMessage just applied - see
-	// IncomingMessageMsg.
-	if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.To); chatIdx < 0 {
-		return m, Batch(lastMsgCmd, notice)
-	}
 	// Same race as ComposedSendResultMsg's batch: the upload runs async,
 	// so the daemon's broadcast of this very message can land before the
 	// result does and already be in the chat.
 	if messageIndexByID(m.accounts[msg.AccountIdx].Messages[chatIdx], newMsg.ID) >= 0 {
-		return m, Batch(lastMsgCmd, notice)
+		return m, notice
 	}
 	m.appendAndTrim(msg.AccountIdx, chatIdx, newMsg)
-	if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
+	// Asked before syncPreview, which re-sorts the list.
+	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
+	previewCmd := m.syncPreview(msg.AccountIdx, chatIdx)
+	if isOpenChat {
 		m.followNew(true)
 	}
-	return m, Batch(lastMsgCmd, notice)
+	return m, Batch(previewCmd, notice)
 }
 
 // onIncomingMessage applies an IncomingMessageMsg.
@@ -987,12 +987,12 @@ func (m Model) onIncomingMessage(msg IncomingMessageMsg) (Model, Cmd) {
 	if i := messageIndexByID(m.accounts[msg.AccountIdx].Messages[chatIdx], msg.Message.ID); i >= 0 {
 		// Our own message, shown already when we sent it.
 		m.adoptStored(msg.AccountIdx, chatIdx, i, msg.Message)
-		return m, nil
+		return m, m.syncPreview(msg.AccountIdx, chatIdx)
 	}
 	if i := messageIndexByLocalID(m.accounts[msg.AccountIdx].Messages[chatIdx], msg.Message.LocalID); i >= 0 {
 		// A replayed queued send, whose placeholder has no ID yet.
 		m.adoptStored(msg.AccountIdx, chatIdx, i, msg.Message)
-		return m, nil
+		return m, m.syncPreview(msg.AccountIdx, chatIdx)
 	}
 	if m.accounts[msg.AccountIdx].Messages == nil {
 		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
@@ -1161,14 +1161,11 @@ func (m Model) onMessageCorrected(msg MessageCorrectedMsg) (Model, Cmd) {
 	msgs[idx].EncMethod = msg.EncMethod
 	msgs[idx].UntrustedKey = msg.UntrustedKey
 	msgs[idx].Edited = true
-	// Asked before setChatLastMessage: the activity bump it applies
-	// re-sorts the list, after which chatIdx names a different chat (see
+	// Asked before previewChanged: the activity bump it applies re-sorts
+	// the list, after which chatIdx names a different chat (see
 	// IncomingMessageMsg).
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	var cmd Cmd
-	if idx == len(msgs)-1 {
-		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(msgs[idx]))
-	}
+	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, MessagePreviewContent(msgs[idx]))
 	if isOpenChat {
 		m.refreshViewport()
 	}
@@ -1187,14 +1184,11 @@ func (m Model) onMessageRetracted(msg MessageRetractedMsg) (Model, Cmd) {
 		return m, nil
 	}
 	msgs[idx].Retracted = true
-	// Asked before setChatLastMessage: the activity bump it applies
-	// re-sorts the list, after which chatIdx names a different chat (see
+	// Asked before previewChanged: the activity bump it applies re-sorts
+	// the list, after which chatIdx names a different chat (see
 	// IncomingMessageMsg).
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	var cmd Cmd
-	if idx == len(msgs)-1 {
-		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, retractedPreview)
-	}
+	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, retractedPreview)
 	if isOpenChat {
 		m.refreshViewport()
 	}
@@ -1307,7 +1301,7 @@ func (m Model) onMessageSendResolved(msg MessageSendResolvedMsg) (Model, Cmd) {
 		}
 	}
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	lastMsgCmd := m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(msgs[idx]))
+	lastMsgCmd := m.syncPreview(msg.AccountIdx, chatIdx)
 	if isOpenChat {
 		m.refreshViewport()
 	}
@@ -1325,17 +1319,19 @@ func (m Model) onOutboxDeleted(msg OutboxDeletedMsg) (Model, Cmd) {
 	if idx < 0 {
 		return m, nil
 	}
+	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
 	selectedMsg := m.selectedMsg
-	if msg.AccountIdx != m.currentAccount || chatIdx != m.currentChatIndex() {
+	if !isOpenChat {
 		selectedMsg = idx // not the open chat - removeMessageAt's adjustment is meaningless, just needs to not go negative below
 	}
 	msgs, selectedMsg = removeMessageAt(msgs, idx, selectedMsg)
 	m.accounts[msg.AccountIdx].Messages[chatIdx] = msgs
-	if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
+	cmd := m.syncPreview(msg.AccountIdx, chatIdx)
+	if isOpenChat {
 		m.selectedMsg = selectedMsg
 		m.refreshViewport()
 	}
-	return m, nil
+	return m, cmd
 }
 
 // onMessagePurged applies a MessagePurgedMsg.
@@ -1359,11 +1355,7 @@ func (m Model) onMessagePurged(msg MessagePurgedMsg) (Model, Cmd) {
 	m.accounts[msg.AccountIdx].Messages[chatIdx] = msgs
 	var cmd Cmd
 	if wasLast {
-		preview := ""
-		if len(msgs) > 0 {
-			preview = MessagePreviewContent(msgs[len(msgs)-1])
-		}
-		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, preview)
+		cmd = m.syncPreview(msg.AccountIdx, chatIdx)
 	}
 	if isOpenChat {
 		m.selectedMsg = selectedMsg
@@ -1384,18 +1376,15 @@ func (m Model) onMessageReactions(msg MessageReactionsMsg) (Model, Cmd) {
 		return m, nil
 	}
 	msgs[idx].Reactions = msg.Reactions
-	// Asked before setChatLastMessage: the activity bump it applies
-	// re-sorts the list, after which chatIdx names a different chat (see
+	// Asked before previewChanged: the activity bump it applies re-sorts
+	// the list, after which chatIdx names a different chat (see
 	// IncomingMessageMsg).
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	var cmd Cmd
-	if idx == len(msgs)-1 {
-		preview := MessagePreviewContent(msgs[idx])
-		if len(msg.Reactions) > 0 {
-			preview = "reacted " + renderReactions(msg.Reactions)
-		}
-		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, preview)
+	preview := MessagePreviewContent(msgs[idx])
+	if len(msg.Reactions) > 0 {
+		preview = "reacted " + renderReactions(msg.Reactions)
 	}
+	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, preview)
 	if isOpenChat {
 		m.refreshViewport()
 	}

@@ -80,10 +80,7 @@ func (m *Model) applyMessageDecrypted(msg MessageDecryptedMsg) Cmd {
 	msgs[idx].Content, msgs[idx].Unstyled = msg.Content, msg.Unstyled
 	msgs[idx].DecryptFailed = false
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	var cmd Cmd
-	if idx == len(msgs)-1 {
-		cmd = m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(msgs[idx]))
-	}
+	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, MessagePreviewContent(msgs[idx]))
 	if isOpenChat {
 		m.refreshViewport()
 	}

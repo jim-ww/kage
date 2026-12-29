@@ -149,6 +149,30 @@ func (m *Model) setChatLastMessage(accountIdx, chatIdx int, content string) Cmd 
 	return m.sortChatsByActivity(accountIdx)
 }
 
+// previewChanged is setChatLastMessage for a change to the loaded message at
+// idx: only the chat's newest is previewed.
+func (m *Model) previewChanged(accountIdx, chatIdx, idx int, content string) Cmd {
+	acct := m.accounts[accountIdx]
+	if acct.HistoryNewer[chatIdx] || idx != len(acct.Messages[chatIdx])-1 {
+		return nil
+	}
+	return m.setChatLastMessage(accountIdx, chatIdx, content)
+}
+
+// syncPreview makes a chat's preview its newest message, once messages came,
+// went or moved. While the newest isn't loaded, the preview stays.
+func (m *Model) syncPreview(accountIdx, chatIdx int) Cmd {
+	acct := m.accounts[accountIdx]
+	if acct.HistoryNewer[chatIdx] {
+		return nil
+	}
+	if msgs := acct.Messages[chatIdx]; len(msgs) > 0 {
+		return m.noteNewest(accountIdx, chatIdx, msgs[len(msgs)-1])
+	}
+	acct.Chats[chatIdx].LastMessage = ""
+	return m.sortChatsByActivity(accountIdx)
+}
+
 // countUnloaded adds to a chat's counts of stored messages before and after
 // the loaded ones (Chat.HistoryBefore/HistoryAfter).
 func (m *Model) countUnloaded(accountIdx, chatIdx, before, after int) {

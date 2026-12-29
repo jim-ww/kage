@@ -106,10 +106,10 @@ func (m *Model) attachmentQueued(msg ComposedSendResultMsg) Cmd {
 	default:
 		msgs[idx] = placeholder // a retry's failed one
 	}
-	// Asked before setChatLastMessage: the activity bump it applies re-sorts
-	// the list, after which chatIdx names a different chat.
+	// Asked before syncPreview: the activity bump it applies re-sorts the
+	// list, after which chatIdx names a different chat.
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	cmds = append(cmds, m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(placeholder)))
+	cmds = append(cmds, m.syncPreview(msg.AccountIdx, chatIdx))
 	if isOpenChat {
 		m.followNew(true)
 	}
