@@ -173,24 +173,18 @@ func TestDraftClearedOnSend(t *testing.T) {
 		runCmd(cmd)
 	}
 	m.chats.Select(0)
-	model, cmd := m.openCurrentChat()
-	m = model.(Model)
-	runCmd(cmd)
 
-	next, _ := m.Update(keyText("hi"))
-	m = next.(Model)
-
-	// sendCurrentInput batches a notifyIdleTimeout (10m) tea.Tick alongside
-	// the draft-save timer. tea.Tick starts its real timer the instant it's
-	// constructed (inside Update, not when the returned Cmd is invoked), so
-	// both the Update call and runCmd must run inside the bubble for
-	// synctest's fake clock to apply — otherwise the Cmd's timer channel is
-	// fed by a real, non-bubble goroutine and synctest won't fast-forward
-	// it. Model setup happens outside the bubble since
-	// newTestModelWithSender leaks a bubblezone worker goroutine that
-	// synctest would otherwise flag as a deadlock.
+	// Everything that starts a timer or uses the chat's send queue is in the
+	// bubble: neither works across its edge. The model is made outside, as it
+	// leaves a goroutine running that synctest takes for a deadlock.
 	synctest.Test(t, func(t *testing.T) {
-		next, cmd := m.Update(evKey("enter"))
+		model, cmd := m.openCurrentChat()
+		m = model.(Model)
+		runCmd(cmd)
+
+		next, _ := m.Update(keyText("hi"))
+		m = next.(Model)
+		next, cmd = m.Update(evKey("enter"))
 		m = next.(Model)
 		runCmd(cmd)
 	})

@@ -1,10 +1,6 @@
 package ui
 
-import (
-	"maps"
-
-	"github.com/jim-ww/kage/ui/modal"
-)
+import "github.com/jim-ww/kage/ui/modal"
 
 // What handleEventMsg hands on about accounts, chats and contacts.
 
@@ -147,6 +143,46 @@ func (m Model) onAccountsSnapshot(msg AccountsSnapshotMsg) (Model, Cmd) {
 	return m, Batch(cmd, callCmd, m.openPendingChat(), m.landedInChat())
 }
 
+// addLoadedChats adds the chats coming online loaded, with their messages and
+// whether there are older ones by index in chats. One listed already is
+// brought up to date, and one hidden already stays as it is.
+func (m *Model) addLoadedChats(accountIdx int, chats []Chat, messages map[int][]Message, historyMore map[int]bool) Cmd {
+	if len(chats) == 0 {
+		return nil
+	}
+	acct := &m.accounts[accountIdx]
+	if acct.Messages == nil {
+		acct.Messages = make(map[int][]Message)
+	}
+	if acct.HistoryMore == nil {
+		acct.HistoryMore = make(map[int]bool)
+	}
+	var cmds []Cmd
+	for i, chat := range chats {
+		if m.isChatHidden(accountIdx, chat.Address) {
+			continue
+		}
+		idx := m.chatIndexByAddress(accountIdx, chat.Address)
+		if idx < 0 {
+			idx = len(acct.Chats)
+			acct.Chats = append(acct.Chats, chat)
+		} else {
+			next, cmd := m.onChatAdded(ChatAddedMsg{AccountIdx: accountIdx, Chat: chat})
+			*m = next
+			cmds = append(cmds, cmd)
+		}
+		if len(acct.Messages[idx]) > 0 || len(messages[i]) == 0 {
+			continue
+		}
+		acct.Messages[idx] = messages[i]
+		acct.HistoryMore[idx] = historyMore[i]
+		row := &acct.Chats[idx]
+		row.LastMessage, row.LastActivity, row.HistoryBefore = chat.LastMessage, chat.LastActivity, chat.HistoryBefore
+	}
+	m.stripHiddenChats(accountIdx)
+	return Batch(append(cmds, m.sortChatsByActivity(accountIdx))...)
+}
+
 // onAccountLive applies an AccountLiveMsg.
 func (m Model) onAccountLive(msg AccountLiveMsg) (Model, Cmd) {
 	if msg.Index < 0 || msg.Index >= len(m.accounts) {
@@ -155,20 +191,7 @@ func (m Model) onAccountLive(msg AccountLiveMsg) (Model, Cmd) {
 	m.accounts[msg.Index].Connecting = false
 	m.accounts[msg.Index].ConnectError = ""
 	m.accounts[msg.Index].SupportsInvisible = msg.SupportsInvisible
-	var cmd Cmd
-	if len(msg.NewChats) > 0 {
-		m.accounts[msg.Index].Chats = append(m.accounts[msg.Index].Chats, msg.NewChats...)
-		if m.accounts[msg.Index].Messages == nil {
-			m.accounts[msg.Index].Messages = make(map[int][]Message)
-		}
-		maps.Copy(m.accounts[msg.Index].Messages, msg.NewMessages)
-		if m.accounts[msg.Index].HistoryMore == nil {
-			m.accounts[msg.Index].HistoryMore = make(map[int]bool)
-		}
-		maps.Copy(m.accounts[msg.Index].HistoryMore, msg.NewHistoryMore)
-		m.stripHiddenChats(msg.Index)
-		cmd = m.sortChatsByActivity(msg.Index)
-	}
+	cmd := m.addLoadedChats(msg.Index, msg.NewChats, msg.NewMessages, msg.NewHistoryMore)
 	if msg.Index == m.currentAccount {
 		m.refreshViewport()
 		cmd = Batch(cmd, m.openPendingChat(), m.landedInChat())

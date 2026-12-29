@@ -205,17 +205,13 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 		return nil
 	}
 	// Was offline (never dialed, or previously disconnected) - dial it now.
-	existing := len(sess.roomAddrs())
-	if roster := sess.roster.Load(); roster != nil {
-		existing += len(*roster)
-	}
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess, existing)
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess)
 	if want.Err() != nil {
 		return nil // taken offline again meanwhile
 	}
 	if err != nil {
 		// Sends queue meanwhile.
-		go retryInitialConnect(ctx, want, a.srv, a, accountIdx, sess, existing)
+		go retryInitialConnect(ctx, want, a.srv, a, accountIdx, sess)
 		return err
 	}
 	go superviseAccount(ctx, want, a.srv, a, accountIdx, sess)

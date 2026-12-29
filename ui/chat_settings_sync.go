@@ -1,9 +1,6 @@
 package ui
 
-import (
-	"maps"
-	"strings"
-)
+import "strings"
 
 // Several TUIs can be attached to one daemon at once (see the daemon's
 // adapter), so anything one of them changes that the others show comes back
@@ -14,24 +11,11 @@ import (
 // chats coming back online loaded, if any.
 func (m *Model) applyAccountStatus(msg AccountStatusChangedMsg) Cmd {
 	m.accounts[msg.Index].Status = msg.Status
-	if len(msg.NewChats) == 0 {
-		return nil
+	cmd := m.addLoadedChats(msg.Index, msg.NewChats, msg.NewMessages, msg.NewHistoryMore)
+	if len(msg.NewChats) > 0 && msg.Index == m.currentAccount {
+		m.refreshViewport()
 	}
-	acct := &m.accounts[msg.Index]
-	acct.Chats = append(acct.Chats, msg.NewChats...)
-	if acct.Messages == nil {
-		acct.Messages = make(map[int][]Message)
-	}
-	maps.Copy(acct.Messages, msg.NewMessages)
-	if acct.HistoryMore == nil {
-		acct.HistoryMore = make(map[int]bool)
-	}
-	maps.Copy(acct.HistoryMore, msg.NewHistoryMore)
-	m.stripHiddenChats(msg.Index)
-	if msg.Index == m.currentAccount {
-		return m.chats.SetItems(chatItems(acct.Chats))
-	}
-	return nil
+	return cmd
 }
 
 // applyChatSetting brings one chat's setting in line with msg, unless it

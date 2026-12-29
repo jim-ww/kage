@@ -621,7 +621,7 @@ const (
 // AccountStatusChangedMsg reports an account's own status changed, by any
 // attached TUI - the state half of a status change, applied in every TUI
 // alike (AccountStatusSetMsg is only the requesting TUI's result). NewChats
-// etc. carry whatever coming back online loaded.
+// etc. carry whatever coming back online loaded, as AccountLiveMsg's do.
 type AccountStatusChangedMsg struct {
 	Index          int
 	Status         Presence
@@ -893,8 +893,8 @@ type AccountConnectedMsg struct {
 type AccountLiveMsg struct {
 	Index          int
 	NewChats       []Chat
-	NewMessages    map[int][]Message // indices are relative to Chats *after* NewChats is appended
-	NewHistoryMore map[int]bool      // same indexing as NewMessages; whether older history exists beyond what's loaded
+	NewMessages    map[int][]Message // by index in NewChats
+	NewHistoryMore map[int]bool      // by index in NewChats; whether older history exists beyond what's loaded
 
 	// SupportsInvisible is whether the server offers XEP-0186, which the
 	// snapshot doesn't wait for.

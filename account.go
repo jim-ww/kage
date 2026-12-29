@@ -944,14 +944,14 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 	slog.Debug("connectAccountLive starting", "jid", acct.JID)
 	start = time.Now()
 	want, _ := sess.wantOnline(ctx)
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess, len(uiAcct.Chats))
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess)
 	if want.Err() != nil {
 		return // taken offline meanwhile
 	}
 	if err != nil {
 		slog.Debug("connectAccountLive failed", "jid", acct.JID, "elapsed", time.Since(start), "err", err)
 		broadcast(srv, ui.AccountConnectErrorMsg{Index: idx, Err: wireError(err.Error())})
-		go retryInitialConnect(ctx, want, srv, a, idx, sess, len(uiAcct.Chats))
+		go retryInitialConnect(ctx, want, srv, a, idx, sess)
 		return
 	}
 	slog.Debug("connectAccountLive done", "jid", acct.JID, "elapsed", time.Since(start), "new_chats", len(newChats))
@@ -973,7 +973,7 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 // retryInitialConnect retries connectAccountLive with backoff after the first
 // attempt failed. Unlike reconnectWithBackoff it repeats the whole first-time
 // setup, then carries on as connectAndSuperviseAccount does.
-func retryInitialConnect(ctx, want context.Context, srv *ipc.Server, a *adapter, idx int, sess *accountSession, existingChatCount int) {
+func retryInitialConnect(ctx, want context.Context, srv *ipc.Server, a *adapter, idx int, sess *accountSession) {
 	const maxBackoff = 60 * time.Second
 	backoff := time.Second
 	for {
@@ -981,7 +981,7 @@ func retryInitialConnect(ctx, want context.Context, srv *ipc.Server, a *adapter,
 			return
 		}
 
-		newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess, existingChatCount)
+		newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess)
 		if err != nil {
 			slog.Warn("retrying initial connect failed", "jid", sess.account.JID, "err", err, "backoff", backoff)
 			backoff *= 2
@@ -1112,8 +1112,8 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 
 // connectAccountLive dials sess's account, sets up GPG and OMEMO, and merges
 // the live roster into sess's. It returns chats only for contacts new to
-// it, indexed from existingChatCount, for the caller to append.
-func connectAccountLive(ctx, want context.Context, sess *accountSession, existingChatCount int) ([]ui.Chat, map[int][]ui.Message, map[int]bool, error) {
+// it, and their history by their index among these.
+func connectAccountLive(ctx, want context.Context, sess *accountSession) ([]ui.Chat, map[int][]ui.Message, map[int]bool, error) {
 	slog.Debug("resolving password", "jid", sess.account.JID)
 	start := time.Now()
 	password, err := sess.account.ResolvePassword(sess.useKeyring)
@@ -1219,14 +1219,14 @@ func connectAccountLive(ctx, want context.Context, sess *accountSession, existin
 		if known {
 			continue
 		}
-		idx := existingChatCount + len(newChats)
+		idx := len(newChats)
 		chat, hist, hasMore := sess.newChat(ctx, c.JID, c.Name, nil)
 		chat.Draft, chat.Presence, chat.Resources = drafts[c.JID], prior.Presence, prior.Resources
 		chat.Subscription, chat.SubscriptionPending = c.Subscription, c.Ask
 		if len(hist) > 0 {
 			newMessages[idx] = hist
 		}
-		newChatIdx[c.JID] = len(newChats)
+		newChatIdx[c.JID] = idx
 		newChats = append(newChats, chat)
 		newHistoryMore[idx] = hasMore
 	}
@@ -1337,24 +1337,25 @@ func connectAccount(ctx context.Context, acct config.Account, queries *storage.Q
 	sess.useKeyring = useKeyring
 
 	want, _ := sess.wantOnline(ctx)
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess, len(uiAcct.Chats))
+	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, sess)
 	if err != nil {
 		return nil, ui.Account{}, err
 	}
 	uiAcct.Status = ui.PresenceOnline
 
+	stored := len(uiAcct.Chats)
 	uiAcct.Chats = append(uiAcct.Chats, newChats...)
 	if uiAcct.Messages == nil {
 		uiAcct.Messages = make(map[int][]ui.Message)
 	}
 	for idx, msgs := range newMessages {
-		uiAcct.Messages[idx] = msgs
+		uiAcct.Messages[stored+idx] = msgs
 	}
 	if uiAcct.HistoryMore == nil {
 		uiAcct.HistoryMore = make(map[int]bool)
 	}
 	for idx, more := range newHistoryMore {
-		uiAcct.HistoryMore[idx] = more
+		uiAcct.HistoryMore[stored+idx] = more
 	}
 	uiAcct.Connecting = false
 
