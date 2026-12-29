@@ -243,7 +243,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		}
 		if !s.useGPG {
 			body, decryptFailed = "[message could not be decrypted: gpg is disabled]", true
-		} else if content, err := readOpenPGP(ctx, s, m); gpg.IsLocked(err) {
+		} else if content, key, err := readOpenPGP(ctx, s, m); gpg.IsLocked(err) {
 			// Read once the key is unlocked.
 			body, decryptFailed, gpgLocked = openPGPLockedBody, true, &m
 		} else if err != nil {
@@ -252,7 +252,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 		} else if content.Body == "" {
 			return
 		} else {
-			body = content.Body
+			body, untrusted = content.Body, key
 			msgEv.ReplyToID, msgEv.ReplaceID = content.ReplyToID, content.ReplaceID
 			msgEv.Unstyled = msgEv.Unstyled || content.Unstyled
 		}

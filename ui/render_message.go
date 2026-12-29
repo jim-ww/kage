@@ -492,7 +492,7 @@ func (m Model) renderMessageStatusLine(msg Message, msgIdx int, rowHovered bool)
 	}
 
 	if msg.UntrustedKey != "" {
-		label := "unconfirmed device"
+		label, _ := untrustedSender(msg)
 		if m.icons {
 			label = "⚠ " + label
 		}

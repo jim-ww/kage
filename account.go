@@ -138,7 +138,9 @@ type accountSession struct {
 
 	// omemoMu serializes OMEMO decrypt+persist between the live path and MAM
 	// backfill: decrypting one message twice concurrently consumes its
-	// prekey or cached message key in the first, failing the second.
+	// prekey or cached message key in the first, failing the second. Held
+	// too from reading an OpenPGP message to storing it, and by a change of
+	// trust, so no message is stored marked as from a key trusted meanwhile.
 	omemoMu sync.Mutex
 
 	// gpgPending is what arrived while the gpg key was locked (gpg_unlock.go).
@@ -2285,7 +2287,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		m := openPGPMessage{data: am.OpenPGP, from: am.From, to: openPGPRecipient(s, am.To, peerJID, bareJID(am.From) == ownBare), sentAt: am.SentAt}
 		if !s.useGPG {
 			body, decryptFailed = "[message could not be decrypted: gpg is disabled]", true
-		} else if content, err := readOpenPGP(ctx, s, m); gpg.IsLocked(err) {
+		} else if content, key, err := readOpenPGP(ctx, s, m); gpg.IsLocked(err) {
 			// Read once the key is unlocked.
 			body, decryptFailed, gpgLocked = openPGPLockedBody, true, &m
 		} else if err != nil {
@@ -2294,7 +2296,7 @@ func (s *accountSession) processMAMItem(ctx context.Context, srv *ipc.Server, ac
 		} else if content.Body == "" {
 			return mamItemOutcome{}
 		} else {
-			body = content.Body
+			body, untrusted = content.Body, key
 			am.ReplyToID, am.ReplaceID = content.ReplyToID, content.ReplaceID
 			am.Unstyled = am.Unstyled || content.Unstyled
 		}

@@ -8,9 +8,9 @@ import (
 func TestMessageDecryptedReplacesCiphertext(t *testing.T) {
 	m := newDraftSyncModel(t, "")
 	m.accounts[0].Messages[0] = []Message{{StoreID: 7, Content: "-----BEGIN PGP MESSAGE-----", DecryptFailed: true}}
-	next, _, _ := m.handleEventMsg(MessageDecryptedMsg{AccountIdx: 0, From: "bob@localhost", StoreID: 7, Content: "hello"})
+	next, _, _ := m.handleEventMsg(MessageDecryptedMsg{AccountIdx: 0, From: "bob@localhost", StoreID: 7, Content: "hello", UntrustedKey: "bob@localhost aa"})
 	got := next.accounts[0].Messages[0][0]
-	if got.Content != "hello" || got.DecryptFailed {
+	if got.Content != "hello" || got.DecryptFailed || got.UntrustedKey != "bob@localhost aa" {
 		t.Fatalf("got %+v", got)
 	}
 }

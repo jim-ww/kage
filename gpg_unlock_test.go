@@ -37,18 +37,18 @@ func TestRetryGPGDecrypt(t *testing.T) {
 	for i, data := range []string{"ok", "locked", "forged"} {
 		s.gpgPending.add(gpgPendingMsg{storeID: int64(i + 1), from: "bob@example.test", msg: openPGPMessage{data: []byte(data)}}, time.Now())
 	}
-	read := func(_ context.Context, m openPGPMessage) (xmpp.EnvelopeContent, error) {
+	read := func(_ context.Context, m openPGPMessage) (xmpp.EnvelopeContent, string, error) {
 		switch string(m.data) {
 		case "locked":
-			return xmpp.EnvelopeContent{}, errors.New("gpg decrypt: public key decryption failed: Operation cancelled")
+			return xmpp.EnvelopeContent{}, "", errors.New("gpg decrypt: public key decryption failed: Operation cancelled")
 		case "forged":
-			return xmpp.EnvelopeContent{}, errors.New("signed by key X, which bob@example.test doesn't announce")
+			return xmpp.EnvelopeContent{}, "", errors.New("signed by key X, which bob@example.test doesn't announce")
 		}
-		return xmpp.EnvelopeContent{Body: "hello", Unstyled: true}, nil
+		return xmpp.EnvelopeContent{Body: "hello", Unstyled: true}, "", nil
 	}
 	updated := map[int64]string{}
 	unstyled := map[int64]bool{}
-	update := func(_ context.Context, storeID int64, body string, plain bool) error {
+	update := func(_ context.Context, storeID int64, body string, plain bool, _ string) error {
 		updated[storeID], unstyled[storeID] = body, plain
 		return nil
 	}

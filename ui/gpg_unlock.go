@@ -78,7 +78,7 @@ func (m *Model) applyMessageDecrypted(msg MessageDecryptedMsg) Cmd {
 		return nil
 	}
 	msgs[idx].Content, msgs[idx].Unstyled = msg.Content, msg.Unstyled
-	msgs[idx].DecryptFailed = false
+	msgs[idx].DecryptFailed, msgs[idx].UntrustedKey = false, msg.UntrustedKey
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
 	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, MessagePreviewContent(msgs[idx]))
 	if isOpenChat {

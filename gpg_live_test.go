@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -53,33 +52,12 @@ func TestGPGChatWithoutKeyRefusesToSend(t *testing.T) {
 	}
 }
 
-// genOpenPGPKey generates a key with User ID uid in the keyring at
-// GNUPGHOME, returning its fingerprint.
-func genOpenPGPKey(t *testing.T, uid string) string {
-	t.Helper()
-	if out, err := exec.Command("gpg", "--batch", "--passphrase", "", "--quick-gen-key", uid, "future-default", "default", "never").CombinedOutput(); err != nil {
-		t.Fatalf("gpg --quick-gen-key: %v\n%s", err, out)
-	}
-	out, err := exec.Command("gpg", "--batch", "--list-keys", "--with-colons", uid).Output()
-	if err != nil {
-		t.Fatalf("gpg --list-keys: %v", err)
-	}
-	for _, line := range strings.Split(string(out), "\n") {
-		if f := strings.Split(line, ":"); len(f) > 9 && f[0] == "fpr" {
-			return f[9]
-		}
-	}
-	t.Fatal("no fingerprint for the generated key")
-	return ""
-}
-
 // openPGPPair is alice and bob, each with a key of their own in one
 // keyring, announced, in a gpg chat with each other.
 func openPGPPair(ctx context.Context, t *testing.T, aliceAcc, bobAcc testAccount) (a *adapter, alice, bob *accountSession) {
 	t.Helper()
 	befriend(t, aliceAcc, bobAcc)
-	t.Setenv("GNUPGHOME", t.TempDir())
-	t.Cleanup(func() { exec.Command("gpgconf", "--kill", "gpg-agent").Run() })
+	newTestKeyring(t)
 	alice = newGPGTestSession(ctx, t, aliceAcc.jid, aliceAcc.pw, genOpenPGPKey(t, "xmpp:"+aliceAcc.jid))
 	bob = newGPGTestSession(ctx, t, bobAcc.jid, bobAcc.pw, genOpenPGPKey(t, "xmpp:"+bobAcc.jid))
 	for _, s := range []*accountSession{alice, bob} {

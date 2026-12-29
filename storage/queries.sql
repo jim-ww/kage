@@ -1020,11 +1020,11 @@ SELECT EXISTS (
 SELECT keyGen FROM messages WHERE id = sqlc.arg(id);
 
 -- name: UpdateMessageBodyByRowID :execrows
--- Writes a message's body, and whether it's unstyled, sealed under the key
--- generation the row is under, so it stays with its attachment URLs and
--- quote: only if the row is still under key_gen.
+-- Writes a message's body, whether it's unstyled and its untrusted key,
+-- sealed under the key generation the row is under, so it stays with its
+-- attachment URLs and quote: only if the row is still under key_gen.
 UPDATE messages
-SET body = sqlc.arg(body), unstyled = sqlc.arg(unstyled)
+SET body = sqlc.arg(body), unstyled = sqlc.arg(unstyled), untrustedKey = sqlc.arg(untrusted_key)
 WHERE id = sqlc.arg(id) AND keyGen = sqlc.arg(key_gen);
 
 -- name: ListMessageTextsUnderGenAfter :many

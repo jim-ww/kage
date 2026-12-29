@@ -64,7 +64,8 @@ type DeviceTrustSetMsg struct {
 	Err        error
 }
 
-// DeviceTrustChangedMsg tells every TUI a device of JID changed trust.
+// DeviceTrustChangedMsg tells every TUI a device or OpenPGP key of JID
+// changed trust.
 type DeviceTrustChangedMsg struct {
 	AccountIdx int
 	JID        string

@@ -49,3 +49,23 @@ func TestUntrustedSenderBadge(t *testing.T) {
 	m, _, _ = m.handleEventMsg(MessageCorrectedMsg{From: chat.Address, ReplaceID: "1", NewContent: "changed", Encrypted: true, UntrustedKey: key})
 	check("corrected from a new device", true, false, true)
 }
+
+// TestUntrustedOpenPGPSenderBadge: one signed by an OpenPGP key waiting for
+// the user's trust speaks of the key and where to decide on it.
+func TestUntrustedOpenPGPSenderBadge(t *testing.T) {
+	m := newTestModelWithMessages([]Message{
+		{ID: "1", Author: "bob", Content: "hello", Encrypted: true, EncMethod: "gpg", UntrustedKey: "bob@example.com openpgp:AA"},
+	}, stubDaemon{})
+	row := plainText(m.renderMessageRow(m.currentMessages(), 0, 100, 10))
+	if !strings.Contains(row, "unconfirmed key") || strings.Contains(row, "device") {
+		t.Errorf("the row doesn't say its key is unconfirmed: %q", row)
+	}
+	m.selectedMsg = 0
+	var info []string
+	for _, l := range m.infoLines() {
+		info = append(info, l.Text)
+	}
+	if !strings.Contains(strings.Join(info, "\n"), "Verify their OpenPGP keys") {
+		t.Errorf("the message's info doesn't say where to trust the key: %q", info)
+	}
+}

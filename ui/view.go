@@ -567,6 +567,15 @@ func encryptionLabel(msg Message) string {
 	}
 }
 
+// untrustedSender is what marks a message with an UntrustedKey in the chat,
+// and its info's line on it, naming the screen to decide on.
+func untrustedSender(msg Message) (badge, info string) {
+	if msg.EncMethod == "gpg" {
+		return "unconfirmed key", "Key: waiting for you to trust it (see Verify their OpenPGP keys)"
+	}
+	return "unconfirmed device", "Device: waiting for you to trust it (see Verify their devices)"
+}
+
 // infoLines is the message-info modal's content for the selected message:
 // each attachment's line copies its URL when acted on.
 func (m Model) infoLines() []modal.Line {
@@ -587,7 +596,8 @@ func (m Model) infoLines() []modal.Line {
 		{Text: fmt.Sprintf("Encryption: %s", encryptionLabel(msg))},
 	}
 	if msg.UntrustedKey != "" {
-		lines = append(lines, modal.Line{Text: "Device: waiting for you to trust it (see Verify their devices)"})
+		_, info := untrustedSender(msg)
+		lines = append(lines, modal.Line{Text: info})
 	}
 	if replyIdx := messageIndexByID(msgs, msg.ReplyToID); replyIdx >= 0 {
 		lines = append(lines, modal.Line{Text: fmt.Sprintf("Reply to: %s", m.replyPreview(replyIdx, msgs))})

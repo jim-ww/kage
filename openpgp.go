@@ -133,7 +133,7 @@ func openPGPRecipients(ctx context.Context, s *accountSession, jid string) (keys
 	if err != nil {
 		return nil, 0, err
 	}
-	anyVerified := slices.ContainsFunc(rows, func(r storage.ListOpenPGPKeysRow) bool { return r.Trust == openPGPVerified })
+	anyVerified := anyOpenPGPVerified(rows)
 	for _, r := range rows {
 		switch {
 		case !r.Announced:
@@ -189,67 +189,91 @@ type openPGPMessage struct {
 // verified as one by a key its sender announces, not blocked, with a
 // User ID with their address, and its <signcrypt/> found to be for its
 // recipient (XEP-0373 §3.2). A signer not known yet has the sender's keys
-// fetched again.
-func readOpenPGP(ctx context.Context, s *accountSession, m openPGPMessage) (xmpp.EnvelopeContent, error) {
+// fetched again. untrusted is as checkOpenPGPSigner has it.
+func readOpenPGP(ctx context.Context, s *accountSession, m openPGPMessage) (content xmpp.EnvelopeContent, untrusted string, err error) {
 	sender := bareJID(m.from)
 	v, err := s.gpg.DecryptVerify(m.data)
 	var unknown *gpg.UnknownSignerError
 	if errors.As(err, &unknown) {
 		if syncErr := syncOpenPGPKeys(ctx, s, sender); syncErr != nil {
-			return xmpp.EnvelopeContent{}, fmt.Errorf("%w; fetching %s's keys: %v", err, sender, syncErr)
+			return xmpp.EnvelopeContent{}, "", fmt.Errorf("%w; fetching %s's keys: %v", err, sender, syncErr)
 		}
 		v, err = s.gpg.DecryptVerify(m.data)
 	}
 	if err != nil {
-		return xmpp.EnvelopeContent{}, err
+		return xmpp.EnvelopeContent{}, "", err
 	}
-	if err := checkOpenPGPSigner(ctx, s, sender, v.Signer); err != nil {
-		return xmpp.EnvelopeContent{}, err
+	untrusted, err = checkOpenPGPSigner(ctx, s, sender, v.Signer)
+	if err != nil {
+		return xmpp.EnvelopeContent{}, "", err
 	}
-	return xmpp.OpenSigncrypt(v.Plaintext, xmpp.SigncryptCheck{To: m.to, SentAt: m.sentAt})
+	content, err = xmpp.OpenSigncrypt(v.Plaintext, xmpp.SigncryptCheck{To: m.to, SentAt: m.sentAt})
+	return content, untrusted, err
 }
 
 // checkOpenPGPSigner is why the key signer can't have signed a message
-// from sender, nil if it can.
-func checkOpenPGPSigner(ctx context.Context, s *accountSession, sender, signer string) error {
-	trust, known := "", sender == bareJID(s.account.JID) && strings.EqualFold(signer, s.account.GPGKeyID) ||
-		strings.EqualFold(signer, s.account.GPGPeers[sender])
-	if !known {
-		find := func() error {
-			rows, err := s.db.ListOpenPGPKeys(ctx, storage.ListOpenPGPKeysParams{AccountJid: s.account.JID, Jid: sender})
-			for _, r := range rows {
-				if strings.EqualFold(r.Fingerprint, signer) {
-					trust, known = r.Trust, true
-				}
-			}
-			return err
+// from sender, nil if it can; untrusted is the key (see
+// untrustedOpenPGPKey) if the trust policy leaves it to the user, who
+// hasn't decided. Not one of our own account's: there's nowhere to decide.
+func checkOpenPGPSigner(ctx context.Context, s *accountSession, sender, signer string) (untrusted string, err error) {
+	ours, pinned := sender == bareJID(s.account.JID), s.account.GPGPeers[sender]
+	if !(ours && strings.EqualFold(signer, s.account.GPGKeyID)) && !strings.EqualFold(signer, pinned) {
+		key, anyVerified, err := findOpenPGPSigner(ctx, s, sender, signer)
+		switch {
+		case err != nil:
+			return "", err
+		case key.Trust == openPGPBlocked:
+			return "", fmt.Errorf("signed by key %s, which you blocked", signer)
+		case !ours && !openPGPKeyUsable(key.Trust, anyVerified || pinned != ""):
+			untrusted = untrustedOpenPGPKey(sender, signer)
 		}
-		if err := find(); err != nil {
-			return err
-		}
-		if !known {
-			if err := syncOpenPGPKeys(ctx, s, sender); err != nil {
-				return fmt.Errorf("signed by key %s, and fetching %s's keys: %w", signer, sender, err)
-			}
-			if err := find(); err != nil {
-				return err
-			}
-		}
-	}
-	switch {
-	case !known:
-		return fmt.Errorf("signed by key %s, which %s doesn't announce", signer, sender)
-	case trust == openPGPBlocked:
-		return fmt.Errorf("signed by key %s, which you blocked", signer)
 	}
 	uids, err := gpg.UserIDs(signer)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !hasXMPPUserID(uids, sender) {
-		return fmt.Errorf("signed by key %s, which has no User ID xmpp:%s", signer, sender)
+		return "", fmt.Errorf("signed by key %s, which has no User ID xmpp:%s", signer, sender)
 	}
-	return nil
+	return untrusted, nil
+}
+
+// findOpenPGPSigner is sender's key signer, their keys fetched again if it
+// isn't among the known ones, and whether one of their keys is verified.
+func findOpenPGPSigner(ctx context.Context, s *accountSession, sender, signer string) (key storage.ListOpenPGPKeysRow, anyVerified bool, err error) {
+	find := func() (bool, error) {
+		rows, err := s.db.ListOpenPGPKeys(ctx, storage.ListOpenPGPKeysParams{AccountJid: s.account.JID, Jid: sender})
+		if err != nil {
+			return false, err
+		}
+		anyVerified = anyOpenPGPVerified(rows)
+		i := slices.IndexFunc(rows, func(r storage.ListOpenPGPKeysRow) bool { return strings.EqualFold(r.Fingerprint, signer) })
+		if i < 0 {
+			return false, nil
+		}
+		key = rows[i]
+		return true, nil
+	}
+	if found, err := find(); found || err != nil {
+		return key, anyVerified, err
+	}
+	if err := syncOpenPGPKeys(ctx, s, sender); err != nil {
+		return key, false, fmt.Errorf("signed by key %s, and fetching %s's keys: %w", signer, sender, err)
+	}
+	found, err := find()
+	if err == nil && !found {
+		err = fmt.Errorf("signed by key %s, which %s doesn't announce", signer, sender)
+	}
+	return key, anyVerified, err
+}
+
+func anyOpenPGPVerified(rows []storage.ListOpenPGPKeysRow) bool {
+	return slices.ContainsFunc(rows, func(r storage.ListOpenPGPKeysRow) bool { return r.Trust == openPGPVerified })
+}
+
+// untrustedOpenPGPKey names the key fingerprint as jid's, like untrustedKey.
+func untrustedOpenPGPKey(jid, fingerprint string) string {
+	return jid + " openpgp:" + strings.ToUpper(fingerprint)
 }
 
 // openPGPRecipient is to on a received message, or who it was for if the
@@ -352,7 +376,10 @@ func (a *adapter) SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, tr
 	default:
 		return fmt.Errorf("unknown trust %q", trust)
 	}
-	n, err := s.db.SetOpenPGPKeyTrust(context.Background(), storage.SetOpenPGPKeyTrustParams{
+	ctx := context.Background()
+	s.omemoMu.Lock()
+	defer s.omemoMu.Unlock()
+	n, err := s.db.SetOpenPGPKeyTrust(ctx, storage.SetOpenPGPKeyTrustParams{
 		AccountJid: s.account.JID, Jid: jid, Fingerprint: fingerprint, Trust: string(trust),
 	})
 	if err != nil {
@@ -361,7 +388,16 @@ func (a *adapter) SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint string, tr
 	if n == 0 {
 		return fmt.Errorf("%s has no key %s", jid, fingerprint)
 	}
-	broadcast(a.srv, ui.DeviceTrustChangedMsg{AccountIdx: accountIdx, JID: jid})
+	changed := ui.DeviceTrustChangedMsg{AccountIdx: accountIdx, JID: jid}
+	if trust == ui.DeviceTrusted || trust == ui.DeviceVerified {
+		changed.TrustedKey = untrustedOpenPGPKey(jid, fingerprint)
+		if err := s.db.ClearUntrustedKey(ctx, storage.ClearUntrustedKeyParams{
+			AccountJid: s.account.JID, UntrustedKey: nullString(changed.TrustedKey),
+		}); err != nil {
+			return err
+		}
+	}
+	broadcast(a.srv, changed)
 	return nil
 }
 

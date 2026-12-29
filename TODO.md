@@ -8,7 +8,7 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 ### Left from the review of 2026-12-27
 Found by reading the code or by a test, on 82418077: line numbers aside, reproduce each in a test before fixing.
 - security:
-  - messages signed by an OpenPGP key still waiting for the user's trust look like any other; OMEMO ones are marked (Message.UntrustedKey), readOpenPGP doesn't say
+  - our own messages signed by another OpenPGP key our account announces aren't marked while it waits for trust (checkOpenPGPSigner): no screen lists our own keys to trust them on, as Verify your other devices does for OMEMO
   - the database and the socket rely on their parent directory's permissions
   - contacts' announced OpenPGP keys are imported into the user's own GnuPG keyring (syncOpenPGPKeys)
 - daemon:
