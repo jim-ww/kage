@@ -62,6 +62,7 @@ type fakeServer struct {
 	counting bool
 	deaf     bool     // stanzas are neither counted nor, if a ping, answered
 	statuses []string // what each presence sent or XEP-0186 command says
+	jingle   []string // the Jingle IQs received
 }
 
 // setDeaf has the server take what's sent without confirming it, as a
@@ -346,6 +347,9 @@ func (srv *fakeServer) handle(conn net.Conn, st fakeStanza) {
 	switch st.XMLName.Local {
 	case "message", "presence", "iq":
 		srv.noteStatus(st)
+		if st.Type == "set" && strings.HasPrefix(st.Inner, "<jingle ") {
+			srv.jingle = append(srv.jingle, st.Inner)
+		}
 		if srv.counting && !srv.deaf {
 			srv.handled++
 		}

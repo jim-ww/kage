@@ -44,6 +44,7 @@ type callState int
 
 const (
 	callIdle          callState = iota
+	callPreparing               // outgoing: nothing sent yet, see place
 	callProposing               // outgoing: XEP-0353 propose sent, nothing back yet
 	callRingingRemote           // outgoing: peer's device is alerting them
 	callRingingLocal            // incoming: we're alerting the user, awaiting CallAnswer/CallReject
@@ -54,7 +55,7 @@ const (
 
 func (s callState) String() string {
 	switch s {
-	case callProposing:
+	case callPreparing, callProposing: // the same to the user
 		return "proposing"
 	case callRingingRemote:
 		return "ringing-remote"
@@ -137,6 +138,11 @@ type callSession struct {
 	// lastHeard is when the peer device was last heard from, signalling or
 	// media, in Unix nanoseconds (see heard).
 	lastHeard atomic.Int64
+
+	// placing is held while an outgoing call goes from callPreparing to its
+	// first stanza sent, or is given up instead (see place, unplace). Taken
+	// before mu.
+	placing sync.Mutex
 
 	mu    sync.Mutex
 	state callState
@@ -418,7 +424,7 @@ func (s *accountSession) doStartCall(ctx context.Context, srv *ipc.Server, accou
 	}
 	c := &callSession{
 		srv: srv, accountIdx: accountIdx, sess: s, client: client,
-		peer: bareJID(to), sid: callSID(), state: callProposing,
+		peer: bareJID(to), sid: callSID(), state: callPreparing,
 		contentName: jingleContentName, done: make(chan struct{}),
 		autoStartVideo: autoVideo, autoStartVideoUseCamera: autoVideoUseCamera,
 	}
@@ -427,24 +433,59 @@ func (s *accountSession) doStartCall(ctx context.Context, srv *ipc.Server, accou
 
 	// A peer with no XEP-0353 gets the session-initiate straight away, on
 	// the one device that can take it.
-	if device := s.plainJingleDevice(ctx, client, c.peer); device != "" {
-		c.plain = true
-		c.remoteJID = device
-		c.broadcastState(callProposing, "")
-		c.watchSetup()
-		if err := c.initiateSession(ctx); err != nil {
-			c.end(ctx, "failed", err.Error())
-			return nil, err
+	device := s.plainJingleDevice(ctx, client, c.peer)
+	placed, err := c.place(device, func() error {
+		if device != "" {
+			return nil
 		}
-		return c, nil
+		return client.ProposeCall(ctx, c.peer, c.sid, autoVideo)
+	})
+	if !placed {
+		return c, nil // hung up, or the peer's own call answered instead
 	}
-	if err := client.ProposeCall(ctx, c.peer, c.sid, autoVideo); err != nil {
+	if err == nil && device != "" {
+		err = c.initiateSession(ctx)
+	}
+	if err != nil && c.currentState() != callEnded {
 		c.end(ctx, "failed", err.Error())
 		return nil, err
 	}
+	return c, nil
+}
+
+// place has the prepared call c go out by propose, to all the peer's
+// devices, or with Jingle alone to device if there's one. It reports
+// whether it did: not one that ended meanwhile, which the peer would take
+// for a new call.
+func (c *callSession) place(device string, propose func() error) (placed bool, err error) {
+	c.placing.Lock()
+	defer c.placing.Unlock()
+	c.mu.Lock()
+	placed = c.state == callPreparing
+	if placed {
+		c.state, c.plain, c.remoteJID = callProposing, device != "", device
+	}
+	c.mu.Unlock()
+	if !placed {
+		return false, nil
+	}
 	c.broadcastState(callProposing, "")
 	c.watchSetup()
-	return c, nil
+	return true, propose()
+}
+
+// unplace keeps a call still being prepared from going out, for the caller
+// to end; false if it isn't, any propose of it being sent by now.
+func (c *callSession) unplace() bool {
+	c.placing.Lock()
+	defer c.placing.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != callPreparing {
+		return false
+	}
+	c.state = callEnded
+	return true
 }
 
 // featuresTimeout bounds asking a peer's device what it supports, as a
@@ -603,6 +644,7 @@ func (s *accountSession) hangupCall(ctx context.Context) error {
 	if c == nil {
 		return fmt.Errorf("no call in progress")
 	}
+	c.unplace()
 	c.mu.Lock()
 	state, remote := c.state, c.remoteJID
 	c.mu.Unlock()
@@ -685,6 +727,7 @@ func (s *accountSession) rejectCall(ctx context.Context) error {
 	if c == nil {
 		return fmt.Errorf("no call in progress")
 	}
+	c.unplace()
 	c.mu.Lock()
 	remote, state := c.remoteJID, c.state
 	c.mu.Unlock()
@@ -939,20 +982,23 @@ func proposeWins(ourSID, ourJID, theirSID, theirJID string) bool {
 // replaceCall settles a propose from the peer of the call in progress, cur
 // (XEP-0353 §4). Two calls proposed at once leave the one of the lower
 // session ID: ours stands and theirs is rejected, or ours is retracted and
-// theirs answered. A propose while a call with them is under way means
-// their side lost it: the old one is finished as moved to the new, which is
-// answered. The user is calling this peer already, so the new call isn't
-// rung but answered here. It reports whether ev was settled; if not, it's a
-// second call, met as busy.
+// theirs answered. Ours not proposed yet just gives way. A propose while a
+// call with them is under way means their side lost it: the old one is
+// finished as moved to the new, which is answered. The user is calling this
+// peer already, so the new call isn't rung but answered here. It reports
+// whether ev was settled; if not, it's a second call, met as busy.
 func (s *accountSession) replaceCall(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, cur *callSession, ev xmpp.JingleMessageEvent) bool {
 	if !strings.EqualFold(cur.peer, bareJID(ev.From)) {
 		return false
 	}
+	unplaced := cur.unplace()
 	cur.mu.Lock()
 	state, incoming, proceeded, remote := cur.state, cur.incoming, cur.proceeded, cur.remoteJID
 	ringingFrom := append([]string(nil), cur.ringingFrom...)
 	cur.mu.Unlock()
 	switch {
+	case unplaced:
+		slog.Info("answering the peer's call instead of placing ours", "sid", ev.SID, "ours", cur.sid)
 	case !incoming && !proceeded && (state == callProposing || state == callRingingRemote):
 		if proposeWins(cur.sid, s.account.JID, ev.SID, bareJID(ev.From)) {
 			slog.Info("call tie-break: ours stands", "sid", cur.sid, "theirs", ev.SID)
@@ -1495,17 +1541,26 @@ func (c *callSession) initiateSession(ctx context.Context) error {
 	c.localFingerprint = firstFingerprint(contents)
 	c.mu.Unlock()
 
-	c.mu.Lock()
-	remote := c.remoteJID
-	c.mu.Unlock()
 	group := bundleGroup(contentNames(contents))
 	c.withGathered(pc, contents)
+	c.mu.Lock()
+	ended, remote := c.state == callEnded, c.remoteJID
+	c.mu.Unlock()
+	if ended {
+		return errCallEnded
+	}
 	if err := c.conn().SendSessionInitiate(ctx, remote, xmpp.JingleIQ{SID: c.sid, Group: group, Contents: contents}); err != nil {
 		return err
 	}
 	c.mu.Lock()
 	c.session = true
+	ended = c.state == callEnded
 	c.mu.Unlock()
+	if ended {
+		// While it was being sent: end had no session to terminate yet.
+		c.terminate(ctx, xmpp.ReasonCancel)
+		return errCallEnded
+	}
 	// Only once session-initiate is sent, see rememberTransport.
 	c.rememberTransport(contents)
 	c.flushLocalCandidates(ctx)

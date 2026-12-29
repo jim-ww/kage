@@ -148,7 +148,7 @@ func callStatePriority(s callState) int {
 		return 4
 	case callRingingRemote:
 		return 3
-	case callProposing:
+	case callPreparing, callProposing:
 		return 2
 	case callRingingLocal:
 		return 1

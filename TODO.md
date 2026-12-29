@@ -15,7 +15,7 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
 - daemon:
   - a room's history keeps a gap when the room no longer knows the id it's read on from (syncRoomArchive): it takes the latest 50 instead, where a contact's archive is read on by time (recoverMAMCursor)
   - more than 2000 messages missed in a room are read only in part until the next time it's joined (roomArchiveMaxPages)
-  - both sides calling at once can end a call already going on (callsession.go)
+  - calls with a client that has no XEP-0353 (handlePlainInitiate, replaceCall in callsession.go): both calling at once turn each other down as busy, where XEP-0166 §7.2.16 has the lower session ID stand and the other refused with conflict and tie-break; our session given up for their propose isn't terminated
   - with chats hidden, a new contact's history can go to another chat (ui/update_accounts.go)
   - invisibility the server refused stays saved in the config
   - ? on shutdown the database may close before the last server ack is stored (background.go, Shutdown)
