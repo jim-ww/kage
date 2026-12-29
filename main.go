@@ -215,13 +215,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	quitting := make(chan struct{})
 	defer close(quitting)
 
-	openLastChatAddress := ""
-	startAccountIdx := cfg.DefaultAccountIndex()
-	lastChatAccountIdx := cfg.LastChatAccountIndex()
-	if !cfg.OpenLastChatDisabled && cfg.State.LastChatAddress != "" && lastChatAccountIdx < len(cfg.Accounts) {
-		openLastChatAddress = cfg.State.LastChatAddress
-		startAccountIdx = lastChatAccountIdx
-	}
+	startAccountIdx, openLastChatAddress := cfg.StartChat()
 	ui.AttachmentsDir = cfg.AttachmentsDir
 	if err := ui.SetContactColors(cfg.ContactColors); err != nil {
 		// Not fatal: the rest of the colors still apply, and a typo in one

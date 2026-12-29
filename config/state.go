@@ -39,12 +39,10 @@ type State struct {
 	// configured account. Persisted whenever the user switches the default
 	// account from the UI.
 	DefaultAccount string `toml:"default_account,omitempty"`
-	// LastChatAccount is the JID of the account owning the last opened
-	// chat.
-	LastChatAccount string `toml:"last_chat_account,omitempty"`
-	// LastChatAddress is the peer JID of the last opened chat, reopened on
-	// startup unless Config.OpenLastChatDisabled.
-	LastChatAddress string `toml:"last_chat_address,omitempty"`
+	// LastChats is, per account JID, the bare JID of the chat last opened in
+	// it. The account opened on startup reopens its own, unless
+	// Config.OpenLastChatDisabled.
+	LastChats map[string]string `toml:"last_chats,omitempty"`
 	// HiddenChats lists, per account JID, the bare JIDs of chats hidden
 	// from the chat list. Hiding is local and reversible: the contact stays
 	// in the roster, presence and messages keep arriving, and nothing is
@@ -173,7 +171,10 @@ func SaveState(path string, change ui.StateChange) error {
 		case ui.FilePickerSort:
 			st.FilePickerSortField, st.FilePickerSortAscending = c.Field, c.Ascending
 		case ui.LastChat:
-			st.LastChatAccount, st.LastChatAddress = c.AccountJID, c.ChatAddress
+			if st.LastChats == nil {
+				st.LastChats = make(map[string]string)
+			}
+			st.LastChats[c.AccountJID] = c.ChatAddress
 		case ui.DefaultAccount:
 			st.DefaultAccount = string(c)
 		case ui.ReactionsSent:

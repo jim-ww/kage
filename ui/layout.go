@@ -31,7 +31,7 @@ func (m *Model) enterChatPane() Cmd {
 	}
 	cmd := m.swapComposeDraft(m.currentAccount, chatIdx)
 	m.updateSizes()
-	return cmd
+	return Batch(cmd, m.saveLastChat())
 }
 
 func (m *Model) updateSizes() {

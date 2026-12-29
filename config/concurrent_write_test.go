@@ -70,8 +70,8 @@ func TestConcurrentWritesAcrossFields(t *testing.T) {
 	if st.SidebarWidth != 42 {
 		t.Errorf("SidebarWidth = %d, want 42", st.SidebarWidth)
 	}
-	if st.LastChatAddress != "bob@localhost" {
-		t.Errorf("LastChatAddress = %q, want %q", st.LastChatAddress, "bob@localhost")
+	if st.LastChats["alice@localhost"] != "bob@localhost" {
+		t.Errorf("LastChats = %v, want alice's %q", st.LastChats, "bob@localhost")
 	}
 	if got := st.PinnedChats["alice@localhost"]; len(got) != 1 || got[0] != "carol@localhost" {
 		t.Errorf("PinnedChats = %v, want [carol@localhost]", got)

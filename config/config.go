@@ -105,8 +105,8 @@ type UIConfig struct {
 
 // ChatsConfig is how chats behave.
 type ChatsConfig struct {
-	// OpenLastChatDisabled stops reopening the last opened chat on
-	// startup.
+	// OpenLastChatDisabled stops reopening, on startup, the chat last
+	// opened in the account that opens first.
 	OpenLastChatDisabled bool `toml:"open_last_chat_disabled,omitempty"`
 	// Autofocus selects and scrolls to new messages in the open chat as
 	// they arrive: "own" (yours), "others" (everyone else's) or "all".
@@ -417,16 +417,14 @@ func (c Config) DefaultAccountIndex() int {
 	return 0
 }
 
-// LastChatAccountIndex resolves State.LastChatAccount to an index into
-// Accounts. 0 when unset or when the configured JID doesn't match any
-// account — only meaningful alongside a non-empty State.LastChatAddress.
-func (c Config) LastChatAccountIndex() int {
-	for i, acct := range c.Accounts {
-		if acct.JID == c.State.LastChatAccount {
-			return i
-		}
+// StartChat is where the TUI comes up: the default account's index, and the
+// chat last opened in that account, "" for none or if OpenLastChatDisabled.
+func (c Config) StartChat() (account int, address string) {
+	account = c.DefaultAccountIndex()
+	if c.OpenLastChatDisabled || account >= len(c.Accounts) {
+		return account, ""
 	}
-	return 0
+	return account, c.State.LastChats[c.Accounts[account].JID]
 }
 
 // File is name's path in kage's own directory under the user config dir,

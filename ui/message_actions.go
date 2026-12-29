@@ -996,7 +996,7 @@ func (m *Model) landedInChat() Cmd {
 	}
 	m.refreshViewport()
 	m.viewport.GotoBottom()
-	return Batch(draftCmd, m.resetChatUnread(m.currentAccount, m.currentChatIndex()))
+	return Batch(draftCmd, m.resetChatUnread(m.currentAccount, m.currentChatIndex()), m.saveLastChat())
 }
 
 // readOpenChat marks the chat on screen read, when focus or input returns:
@@ -1025,21 +1025,24 @@ func (m Model) openCurrentChat() (Updated, Cmd) {
 	if msgs := m.currentMessages(); len(msgs) > 0 {
 		m.selectedMsg = len(msgs) - 1
 	}
-	// Saving it writes state.yaml through to disk: off the UI goroutine.
-	var saveCmd Cmd
-	if m.currentAccount >= 0 && m.currentAccount < len(m.accounts) {
-		if chat, ok := m.currentChat(); ok {
-			d, last := m.daemon, LastChat{AccountJID: m.accounts[m.currentAccount].Name, ChatAddress: chat.Address}
-			saveCmd = m.lastChatSave.send(func() { _ = d.SaveState(last) })
-		}
-	}
 	draftCmd := m.swapComposeDraft(m.currentAccount, m.currentChatIndex())
 	m.updateSizes()
 	// After updateSizes: the draft changes the viewport's height.
 	m.refreshViewportFor(oldSel)
 	m.viewport.GotoBottom()
 	unreadCmd := m.resetChatUnread(m.currentAccount, m.currentChatIndex())
-	return m, Batch(draftCmd, unreadCmd, m.input.Focus(), jumpCmd, saveCmd)
+	return m, Batch(draftCmd, unreadCmd, m.input.Focus(), jumpCmd, m.saveLastChat())
+}
+
+// saveLastChat has the current chat reopened at startup. The returned Cmd
+// writes the state file, off the UI goroutine.
+func (m *Model) saveLastChat() Cmd {
+	chat, ok := m.currentChat()
+	if !ok || m.currentAccount < 0 || m.currentAccount >= len(m.accounts) {
+		return nil
+	}
+	d, last := m.daemon, LastChat{AccountJID: m.accounts[m.currentAccount].Name, ChatAddress: chat.Address}
+	return m.lastChatSave.send(func() { _ = d.SaveState(last) })
 }
 
 // canEdit returns true only when selectedMsg is an "IsMe" message and isn't

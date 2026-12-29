@@ -169,7 +169,7 @@ How chats behave.
 
 boolean · default `false`
 
-Stops reopening the last opened chat on startup.
+Stops reopening, on startup, the chat last opened in the account that opens first.
 
 ### `autofocus`
 

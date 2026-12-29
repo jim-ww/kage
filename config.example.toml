@@ -101,7 +101,8 @@ password_cmd = "pass show xmpp/user"
 # How chats behave.
 # [chats]
 
-# Stops reopening the last opened chat on startup.
+# Stops reopening, on startup, the chat last opened in the account that
+# opens first.
 # open_last_chat_disabled = false
 
 # Selects and scrolls to new messages in the open chat as they arrive:

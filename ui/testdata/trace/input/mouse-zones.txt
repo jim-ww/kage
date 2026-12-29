@@ -62,6 +62,7 @@
   notice="opened https://example.org/page"
   scroll=2 sidebar=25 hidden=false input=1
 > click attach-button
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
   view=chat account=0 chat=bob@example.test list=1 msg=9/10
   compose="" line=0 col=0
   modal="Attach file"

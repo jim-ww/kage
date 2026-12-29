@@ -1,6 +1,7 @@
 > start
   call SetFocusState("", "", true)
   call ResetChatUnread("alice@example.test", "bob@example.test")
+  call SaveState({AccountJID:alice@example.test ChatAddress:bob@example.test})
   call SetFocusState("alice@example.test", "bob@example.test", true)
   call SetFocusState("", "", true)
   view=chats account=0 chat=bob@example.test list=1 msg=9/10

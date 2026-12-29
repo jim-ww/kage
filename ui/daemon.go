@@ -247,7 +247,8 @@ type (
 		Field     string
 		Ascending bool
 	}
-	// LastChat is the chat open last, reopened on startup.
+	// LastChat is the chat last opened in an account, reopened on startup if
+	// the account opens first.
 	LastChat struct{ AccountJID, ChatAddress string }
 	// DefaultAccount is the account selected on startup.
 	DefaultAccount string
