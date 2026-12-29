@@ -39,8 +39,7 @@ type msgRowCacheState struct {
 	// before is what rows was at the start of the refresh going on, nil
 	// outside of one: rows it doesn't take over are gone with it.
 	before map[msgRowKey]msgRow
-	loaded int    // how many messages the last refresh rendered
-	gen    uint64 // counts refreshes
+	loaded int // how many messages the last refresh rendered
 }
 
 // msgRowCacheLimit caps the rows kept on top of one for each message
@@ -63,7 +62,6 @@ func (m *Model) rowCache() *msgRowCacheState {
 // refresh runs render, which goes over all n messages loaded, and keeps
 // only the rows it used.
 func (c *msgRowCacheState) refresh(n int, render func()) {
-	c.gen++
 	c.loaded = n
 	c.before, c.rows = c.rows, make(map[msgRowKey]msgRow, n)
 	render()
@@ -166,7 +164,7 @@ func (m Model) rowContent(msgs []Message, idx int) uint64 {
 	live := card || len(msg.Attachments) > 0
 	h.flag(live)
 	if live {
-		h.number(int64(m.msgRowCache.gen))
+		h.number(int64(previewGen.Load()))
 	}
 	return h.Sum64()
 }

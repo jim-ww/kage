@@ -210,6 +210,9 @@ func decodeGIF(path string, edge int) (*gifAnim, error) {
 	return a, nil
 }
 
+// gifMarkKey names path's GIF playing, apart from its still preview.
+func gifMarkKey(path string) string { return "gif:" + path }
+
 // renderGIFFrame is the playing GIF's current frame as path's preview, at
 // most maxCols wide; false when path isn't the one playing.
 func renderGIFFrame(path string, maxCols int) (string, bool) {
@@ -234,7 +237,7 @@ func renderGIFFrame(path string, maxCols int) (string, bool) {
 	if sixelOn.Load() && block != "" {
 		// One mark for every frame, each its own picture to the runtime,
 		// which keeps them encoded for the next time round.
-		block = imageFrameMarker("gif:"+path, "f"+strconv.Itoa(a.shown), src, cols, rows) + block
+		block = imageFrameMarker(gifMarkKey(path), "f"+strconv.Itoa(a.shown), src, cols, rows) + block
 	}
 	return block, true
 }

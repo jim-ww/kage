@@ -1432,7 +1432,6 @@ func (m Model) onChatSwitchSettled(msg chatSwitchSettledMsg) (Model, Cmd) {
 	if msg.gen != m.chatSwitchGen {
 		return m, nil
 	}
-	trimPreviews()
 	chatIdx := m.currentChatIndex()
 	if chatIdx < 0 {
 		m.selectedMsg = 0

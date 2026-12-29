@@ -125,6 +125,42 @@ func TestFrameImagesChecked(t *testing.T) {
 	}
 }
 
+// TestImageMarkPerPicture: a mark stands for the last picture drawn under
+// its key, at its last size, and lets go of the ones before; each picture
+// has a name of its own, also after its mark was forgotten.
+func TestImageMarkPerPicture(t *testing.T) {
+	t.Cleanup(func() { forgetImageMarks("test:one") })
+	names := map[string]string{}
+	mark := func(what string, src image.Image, cols int) int {
+		t.Helper()
+		id := markerID(t, imageMarker("test:one", src, cols, 2))
+		mk, ok := lookupImageMark(id)
+		if !ok || mk.src != src || mk.cols != cols {
+			t.Fatalf("%s: the mark is for %+v", what, mk)
+		}
+		if was, ok := names[mk.key]; ok {
+			t.Errorf("%s is named as %s was: %q", what, was, mk.key)
+		}
+		names[mk.key] = what
+		return id
+	}
+	a, b := &blankPicture{4}, &blankPicture{5}
+	before := len(imageMarks)
+	first := mark("a picture", a, 3)
+	mark("it resized", a, 4)
+	mark("another", b, 4)
+	if n := len(imageMarks) - before; n != 1 {
+		t.Errorf("%d marks held for one key", n)
+	}
+	forgetImageMarks("test:one")
+	if _, ok := lookupImageMark(first); ok || len(imageMarks) != before {
+		t.Error("the mark is still there after it was forgotten")
+	}
+	if id := mark("one decoded again", b, 4); id == first {
+		t.Error("the forgotten mark's id is used again")
+	}
+}
+
 // markerID is the id marker marks, as drawing reports it.
 func markerID(t *testing.T, marker string) int {
 	t.Helper()

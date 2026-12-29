@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -421,27 +422,135 @@ func TestMediaPreviewSVGDash(t *testing.T) {
 	}
 }
 
-// TestPreviewsTrimmed: past the limit, a chat switch drops the decoded
-// previews, but not the avatars, which have their own.
-func TestPreviewsTrimmed(t *testing.T) {
-	mediaThumbMu.Lock()
-	old := mediaThumbs
-	mediaThumbs = map[string]mediaThumb{avatarThumbPrefix + "a": {}, "p": {}}
-	mediaThumbMu.Unlock()
-	t.Cleanup(func() {
-		mediaThumbMu.Lock()
-		mediaThumbs = old
-		mediaThumbMu.Unlock()
-	})
-	trimPreviews()
-	if len(mediaThumbs) != 2 {
-		t.Fatal("dropped under the limit")
+// blankPicture is a picture of side by side pixels that takes no memory.
+type blankPicture struct{ side int }
+
+func (p *blankPicture) ColorModel() color.Model { return color.RGBAModel }
+func (p *blankPicture) Bounds() image.Rectangle { return image.Rect(0, 0, p.side, p.side) }
+func (p *blankPicture) At(int, int) color.Color { return color.RGBA{A: 255} }
+
+// previewSource is a kind of preview, and how a test stands in for what
+// makes them.
+type previewSource struct {
+	message func(name string) Message
+	made    func(wanted string, thumb mediaThumb) Msg
+	wanted  func() []string // what renders asked for since
+}
+
+var previewSources = map[string]previewSource{
+	"files": {
+		message: func(name string) Message {
+			url := "https://upload.example.test/" + name + ".png"
+			return Message{ID: name, Content: url, Attachments: []string{url}}
+		},
+		made: func(path string, thumb mediaThumb) Msg { return mediaThumbMsg{path: path, thumb: thumb} },
+		wanted: func() []string {
+			defer func() { mediaThumbQueue = nil }()
+			return mediaThumbQueue
+		},
+	},
+	"links": {
+		message: func(name string) Message { return Message{ID: name, Content: "https://site.example.test/" + name} },
+		made: func(link string, thumb mediaThumb) Msg {
+			return linkPreviewMsg{link: link, preview: linkPagePreview{title: "a page", thumb: thumb}}
+		},
+		wanted: func() []string {
+			defer func() { linkPreviewQueue = nil }()
+			return linkPreviewQueue
+		},
+	},
+}
+
+// TestPreviewsKeptBounded: going through a chat of pictures drawn in
+// pixels keeps previewBytesKept of them, and always the ones shown; those
+// seen last are there on the way back, older ones are made again.
+func TestPreviewsKeptBounded(t *testing.T) {
+	const side = 512 // 1 MB each
+	const perPage = 10
+	const pages = 10
+	for name, src := range previewSources {
+		t.Run(name, func(t *testing.T) {
+			m := linkPreviewModel(t, nil)
+			setSixelPreviews(true, 10, 20)
+			t.Cleanup(func() { setSixelPreviews(false, 0, 0) })
+			imageMarkIDs, imageMarks = map[string]int{}, map[int]*imageMark{}
+
+			// show loads messages first to first+n, returning how many
+			// previews had to be made.
+			show := func(first, n int) (made int) {
+				t.Helper()
+				var msgs []Message
+				for i := first; i < first+n; i++ {
+					msg := src.message(fmt.Sprint("p", i))
+					for _, a := range msg.Attachments {
+						writeMediaPNG(t, attachmentLocalPath(a, "bob@example.test"), 1, 1)
+					}
+					msgs = append(msgs, msg)
+				}
+				m.accounts[0].Messages[0] = msgs
+				m.refreshViewport()
+				for wanted := src.wanted(); len(wanted) > 0; wanted = src.wanted() {
+					for _, w := range wanted {
+						next, _ := m.Update(src.made(w, mediaThumb{img: &blankPicture{side}, width: side, height: side}))
+						m = next.(Model)
+						made++
+					}
+				}
+				if drawn := picturesDrawn(m); drawn != n {
+					t.Fatalf("messages %d-%d: %d pictures drawn, want %d", first, first+n, drawn, n)
+				}
+				held := 0
+				for _, mk := range imageMarks {
+					held += mediaThumb{img: mk.src}.bytes()
+				}
+				if most := max(previewBytesKept, n*(mediaThumb{img: &blankPicture{side}}).bytes()); held > most {
+					t.Fatalf("messages %d-%d: %d bytes of pictures held, want %d at most", first, first+n, held, most)
+				}
+				return made
+			}
+
+			for p := range pages {
+				if made := show(p*perPage, perPage); made != perPage {
+					t.Errorf("page %d: %d previews made, want %d", p, made, perPage)
+				}
+			}
+			if made := show((pages-2)*perPage, perPage); made != 0 {
+				t.Errorf("%d previews of the page before made again", made)
+			}
+			if made := show(0, perPage); made != perPage {
+				t.Errorf("%d previews of the first page made again, want %d", made, perPage)
+			}
+			// More shown at once than is kept: all there, none made twice.
+			show(0, pages*perPage)
+			if made := show(0, pages*perPage); made != 0 {
+				t.Errorf("%d previews shown made again", made)
+			}
+		})
 	}
-	for i := range mediaThumbsKept {
-		mediaThumbs[strconv.Itoa(i)] = mediaThumb{}
+}
+
+// picturesDrawn is how many markers of pictures still held m's messages
+// have.
+func picturesDrawn(m Model) int {
+	n := 0
+	for _, found := range regexp.MustCompile(`\x1b\[(\d+)#i`).FindAllStringSubmatch(strings.Join(m.viewportLines, "\n"), -1) {
+		id, _ := strconv.Atoi(found[1])
+		if mk, ok := lookupImageMark(id); ok && mk.src != nil {
+			n++
+		}
 	}
+	return n
+}
+
+// TestTrimKeepsAvatars: avatars decoded at full size have a limit of their
+// own (requestAvatarFile), and stay.
+func TestTrimKeepsAvatars(t *testing.T) {
+	withMediaCache(t)
+	big := mediaThumb{img: &blankPicture{8192}}
+	mediaThumbs[avatarThumbPrefix+"a"], mediaThumbs["left"] = big, big
+	previewGen.Add(1)
 	trimPreviews()
 	if _, ok := mediaThumbs[avatarThumbPrefix+"a"]; len(mediaThumbs) != 1 || !ok {
-		t.Errorf("%d previews left", len(mediaThumbs))
+		t.Errorf("%d previews left, the avatar's among them: %v", len(mediaThumbs), ok)
 	}
 }

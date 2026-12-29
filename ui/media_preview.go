@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"image"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -81,6 +83,7 @@ type mediaThumb struct {
 	img           image.Image
 	width, height int // source dimensions, for the aspect ratio
 	failed        bool
+	used          uint64 // previewGen when last looked up
 }
 
 // mediaThumbs holds decoded previews by local path. Written only from
@@ -136,6 +139,8 @@ func lookupMediaThumb(path string) (mediaThumb, bool) {
 	mediaThumbMu.Lock()
 	defer mediaThumbMu.Unlock()
 	if t, ok := mediaThumbs[path]; ok {
+		t.used = previewGen.Load()
+		mediaThumbs[path] = t
 		return t, true
 	}
 	if !mediaThumbPending[path] {
@@ -273,30 +278,89 @@ func applyMediaThumb(msg mediaThumbMsg) bool {
 	return !msg.thumb.failed
 }
 
-// Decoded pictures kept when the shown chat changes: with more, all are
-// dropped, and what's then shown is decoded again.
-const (
-	mediaThumbsKept  = 200
-	linkPreviewsKept = 500
-)
+// previewBytesKept bounds the decoded previews kept, of files and of links
+// each, not counting those shown.
+const previewBytesKept = 64 << 20
 
-// trimPreviews keeps the previews of every chat ever opened from piling up.
-// Only as another chat is shown, rendered anew: a preview dropped from one
-// on screen would change its rows' heights.
+// previewGen counts the chat's renders. Each looks up every preview of the
+// messages loaded, so one last used in an earlier render isn't shown.
+var previewGen atomic.Uint64
+
+// bytes is about what t takes in memory.
+func (t mediaThumb) bytes() int {
+	const entry = 256
+	if t.img == nil {
+		return entry
+	}
+	b := t.img.Bounds()
+	return entry + 4*b.Dx()*b.Dy()
+}
+
+// trimPreviews drops the previews longest unused past previewBytesKept,
+// with their pictures. For right after a render: one the chat shows is
+// never dropped, as its row's height would change.
 func trimPreviews() {
 	mediaThumbMu.Lock()
-	if len(mediaThumbs) > mediaThumbsKept {
-		// Avatars have a limit of their own, see requestAvatarFile.
-		maps.DeleteFunc(mediaThumbs, func(path string, _ mediaThumb) bool {
-			return !strings.HasPrefix(path, avatarThumbPrefix)
-		})
-	}
+	gone := trimUnused(mediaThumbs, func(path string, t mediaThumb) (uint64, int) {
+		if strings.HasPrefix(path, avatarThumbPrefix) {
+			return previewGen.Load(), 0 // limited by requestAvatarFile
+		}
+		return t.used, t.bytes()
+	})
 	mediaThumbMu.Unlock()
-	linkPreviewMu.Lock()
-	if len(linkPreviews) > linkPreviewsKept {
-		clear(linkPreviews)
+	for _, path := range gone {
+		forgetPictures(path, gifMarkKey(path))
 	}
+	linkPreviewMu.Lock()
+	gone = trimUnused(linkPreviews, func(_ string, p linkPagePreview) (uint64, int) {
+		return p.thumb.used, p.thumb.bytes() + len(p.site) + len(p.title) + len(p.description)
+	})
 	linkPreviewMu.Unlock()
+	for _, link := range gone {
+		forgetPictures(linkMarkKey(link))
+	}
+}
+
+// forgetPictures drops what was drawn of the pictures named by keys, in
+// pixels and in half-blocks.
+func forgetPictures(keys ...string) {
+	forgetImageMarks(keys...)
+	mediaThumbMu.Lock()
+	defer mediaThumbMu.Unlock()
+	maps.DeleteFunc(mediaBlockCache, func(k mediaBlockKey, _ string) bool { return slices.Contains(keys, k.path) })
+}
+
+// trimUnused deletes from previews the ones longest unused until the rest
+// take previewBytesKept at most, or are all used by the last render. stat
+// is a preview's last use and size.
+func trimUnused[P any](previews map[string]P, stat func(name string, p P) (used uint64, bytes int)) (gone []string) {
+	type unused struct {
+		name  string
+		used  uint64
+		bytes int
+	}
+	total := 0
+	var candidates []unused
+	for name, p := range previews {
+		used, bytes := stat(name, p)
+		total += bytes
+		if used < previewGen.Load() {
+			candidates = append(candidates, unused{name, used, bytes})
+		}
+	}
+	if total <= previewBytesKept {
+		return nil
+	}
+	slices.SortFunc(candidates, func(a, b unused) int { return cmp.Compare(a.used, b.used) })
+	for _, c := range candidates {
+		if total <= previewBytesKept {
+			break
+		}
+		delete(previews, c.name)
+		total -= c.bytes
+		gone = append(gone, c.name)
+	}
+	return gone
 }
 
 // retryFailedMediaThumbs forgets every failed decode, for after a download
@@ -350,18 +414,17 @@ func renderThumbBlock(key string, thumb mediaThumb, maxCols int) string {
 	mediaThumbMu.Lock()
 	block, ok := mediaBlockCache[cacheKey]
 	mediaThumbMu.Unlock()
-	if ok {
-		return block
+	if !ok {
+		block = renderImageBlocks(thumb.img, cols, rows)
+		mediaThumbMu.Lock()
+		if len(mediaBlockCache) >= mediaBlockCacheLimit {
+			clear(mediaBlockCache)
+		}
+		mediaBlockCache[cacheKey] = block
+		mediaThumbMu.Unlock()
 	}
-	block = renderImageBlocks(thumb.img, cols, rows)
 	if sixelOn.Load() && block != "" {
-		block = imageMarker(key, thumb.img, cols, rows) + block
+		return imageMarker(key, thumb.img, cols, rows) + block
 	}
-	mediaThumbMu.Lock()
-	if len(mediaBlockCache) >= mediaBlockCacheLimit {
-		clear(mediaBlockCache)
-	}
-	mediaBlockCache[cacheKey] = block
-	mediaThumbMu.Unlock()
 	return block
 }

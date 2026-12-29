@@ -89,9 +89,11 @@ func (m *Model) renderViewport() {
 		return
 	}
 	var content string
+	previewGen.Add(1)
 	m.rowCache().refresh(len(m.currentMessages()), func() {
 		content, m.msgOffsets = m.renderMessagesWithOffsets()
 	})
+	trimPreviews()
 	m.viewportLines = strings.Split(content, "\n")
 	m.viewport.SetContentLines(m.viewportLines)
 	m.renderedFor = m.viewportStamp()

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"slices"
 	"strconv"
@@ -85,18 +86,18 @@ func sixelAvatarPreviewEdge() int {
 // imageMark is a picture a marker stands for.
 type imageMark struct {
 	src        image.Image
-	key        string
+	key        string // names the picture to the runtime
 	cols, rows int
-	// base is key before its version: each new src gets a new key, so
-	// it's never drawn from the old one's encoding.
-	base string
-	ver  int
+	ver        int // counts srcs
 }
 
+// Marks by what their picture is of, one each: it's drawn at one size at a
+// time. A mark holds on to its picture until forgetImageMarks.
 var (
-	imageMarksMu sync.Mutex
-	imageMarkIDs = map[mediaBlockKey]int{}
-	imageMarks   []imageMark
+	imageMarksMu  sync.Mutex
+	imageMarkIDs  = map[string]int{}
+	imageMarks    = map[int]*imageMark{}
+	imageMarkLast int // ids aren't used again: text drawn earlier may have one
 )
 
 // imageMarker is the marker for src drawn cols by rows under key, which
@@ -112,31 +113,44 @@ func imageMarker(key string, src image.Image, cols, rows int) string {
 func imageFrameMarker(key, frame string, src image.Image, cols, rows int) string {
 	id := imageMarkID(key, src, cols, rows)
 	imageMarksMu.Lock()
-	mk := &imageMarks[id]
-	mk.key = mk.base + "@" + frame
+	imageMarks[id].key = fmt.Sprintf("%s#%dx%d@%s", key, cols, rows, frame)
 	imageMarksMu.Unlock()
 	return ansi.ImageMarker(id)
 }
 
 // imageMarkID is the mark for src drawn cols by rows under key.
 func imageMarkID(key string, src image.Image, cols, rows int) int {
-	k := mediaBlockKey{path: key, cols: cols, rows: rows}
 	imageMarksMu.Lock()
 	defer imageMarksMu.Unlock()
-	id, ok := imageMarkIDs[k]
+	id, ok := imageMarkIDs[key]
 	if !ok {
-		id = len(imageMarks)
-		imageMarkIDs[k] = id
-		base := key + "#" + strconv.Itoa(cols) + "x" + strconv.Itoa(rows)
-		imageMarks = append(imageMarks, imageMark{src: src, key: base, base: base, cols: cols, rows: rows})
-	} else if mk := &imageMarks[id]; mk.src != src {
-		// Another picture in the same place (the info screen showing
-		// someone else), or decoded again.
-		mk.src = src
-		mk.ver++
-		mk.key = mk.base + "/" + strconv.Itoa(mk.ver)
+		imageMarkLast++
+		id = imageMarkLast
+		imageMarkIDs[key], imageMarks[id] = id, &imageMark{}
 	}
+	mk := imageMarks[id]
+	if mk.src == src && mk.cols == cols && mk.rows == rows {
+		return id
+	}
+	if mk.src != src {
+		// Another picture in the same place (the info screen showing
+		// someone else), or decoded again: not to be drawn from the last
+		// one's encoding.
+		mk.ver++
+	}
+	mk.src, mk.cols, mk.rows = src, cols, rows
+	mk.key = fmt.Sprintf("%s#%dx%d/%d.%d", key, cols, rows, id, mk.ver)
 	return id
+}
+
+// forgetImageMarks lets go of the pictures marked under keys.
+func forgetImageMarks(keys ...string) {
+	imageMarksMu.Lock()
+	defer imageMarksMu.Unlock()
+	for _, key := range keys {
+		delete(imageMarks, imageMarkIDs[key])
+		delete(imageMarkIDs, key)
+	}
 }
 
 // Avatars in pixels: the picture decoded again from the
@@ -219,10 +233,11 @@ func requestAvatarFile(address string) {
 func lookupImageMark(id int) (imageMark, bool) {
 	imageMarksMu.Lock()
 	defer imageMarksMu.Unlock()
-	if id < 0 || id >= len(imageMarks) {
+	mk, ok := imageMarks[id]
+	if !ok {
 		return imageMark{}, false
 	}
-	return imageMarks[id], true
+	return *mk, true
 }
 
 // imageSpot is where a marker landed in the frame, inside the area it was

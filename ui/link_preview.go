@@ -57,6 +57,8 @@ func lookupLinkPreview(link string) (linkPagePreview, bool) {
 	linkPreviewMu.Lock()
 	defer linkPreviewMu.Unlock()
 	if p, ok := linkPreviews[link]; ok {
+		p.thumb.used = previewGen.Load()
+		linkPreviews[link] = p
 		return p, true
 	}
 	if !linkPreviewPending[link] {
@@ -65,6 +67,9 @@ func lookupLinkPreview(link string) (linkPagePreview, bool) {
 	}
 	return linkPagePreview{}, false
 }
+
+// linkMarkKey names the picture on link's card (see imageMarker).
+func linkMarkKey(link string) string { return "link:" + link }
 
 func takeLinkPreviewRequests() []Cmd {
 	linkPreviewMu.Lock()
@@ -342,7 +347,7 @@ func (m Model) renderLinkPreview(body string, width int) []string {
 		}
 	}
 	if p.thumb.img != nil {
-		if block := renderThumbBlock("link:"+link, p.thumb, inner); block != "" {
+		if block := renderThumbBlock(linkMarkKey(link), p.thumb, inner); block != "" {
 			for _, row := range strings.Split(block, "\n") {
 				lines = append(lines, bar+row)
 			}

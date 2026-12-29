@@ -20,8 +20,9 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - ? an account removed and added again gets back what state.toml kept of it (config.RemoveAccount leaves it): the status only at the next start, so it may then stay offline
   - ? on shutdown the database may close before the last server ack is stored (background.go, Shutdown)
 - UI speed:
-  - memory grows with sixel previews (ui/sixel.go)
   - avatars are loaded before the window shows: a hostile one delays it by about a second
+- UI bugs:
+  - sixel: a contact changing one animated avatar for another keeps the old one's frames in the chat list while they're kept encoded: a frame is named by its number, not its picture (imageFrameMarker in ui/sixel.go)
 - code and tests:
   - the UI's message handlers repeat the same steps and have drifted apart, hence some of the review's bugs
   - syncArchive (account.go) is only called by tests
