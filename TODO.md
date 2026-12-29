@@ -17,7 +17,7 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - more than 2000 messages missed in a room are read only in part until the next time it's joined (roomArchiveMaxPages)
   - calls with a client that has no XEP-0353 (handlePlainInitiate, replaceCall in callsession.go): both calling at once turn each other down as busy, where XEP-0166 §7.2.16 has the lower session ID stand and the other refused with conflict and tie-break; our session given up for their propose isn't terminated
   - ? new contacts loaded by a connection the user ends just then (want.Err() after connectAccountLive, in account.go and adapter.go) are never told to an attached TUI: the next connection takes them for known
-  - "online" chosen in kage isn't kept over another status in config.toml: it's saved as none (config.SetAccountStatus), and the next start takes config.toml's
+  - ? an account removed and added again gets back what state.toml kept of it (config.RemoveAccount leaves it): the status only at the next start, so it may then stay offline
   - ? on shutdown the database may close before the last server ack is stored (background.go, Shutdown)
 - UI speed:
   - any small change renders every loaded message again (ui/viewport_refresh.go): felt from about 2000 messages

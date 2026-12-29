@@ -127,11 +127,8 @@ func SetAccountStatus(path, jid, status string) error {
 		if st.AccountStatuses == nil {
 			st.AccountStatuses = make(map[string]string)
 		}
-		if status == "" {
-			delete(st.AccountStatuses, jid)
-		} else {
-			st.AccountStatuses[jid] = status
-		}
+		// "" too: without an entry, config.toml's status applies.
+		st.AccountStatuses[jid] = status
 		return nil
 	})
 }
