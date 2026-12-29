@@ -188,6 +188,16 @@ func TestFindingMessagesByKeyGenUsesTheIndex(t *testing.T) {
 	}
 }
 
+// Nor must finding the file transfers a stopped daemon left, before any
+// account is loaded.
+func TestInterruptingFileTransfersUsesTheIndex(t *testing.T) {
+	db, _ := openTestDB(t)
+	plan := queryPlan(t, db, interruptFileTransfers, "me@localhost")
+	if !strings.Contains(plan, "messagesFileTransfers") {
+		t.Fatalf("query plan doesn't use messagesFileTransfers:\n%s", plan)
+	}
+}
+
 func TestSetMessageTextIfUnchanged(t *testing.T) {
 	db, q := openTestDB(t)
 	ctx := context.Background()

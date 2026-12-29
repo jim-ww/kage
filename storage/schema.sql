@@ -75,6 +75,12 @@ CREATE INDEX IF NOT EXISTS messagesAccountRosterJIDAttachments
 	ON messages (accountJID, rosterJID, delay DESC, id DESC)
 	WHERE oobURLs IS NOT NULL AND oobURLs != '';
 
+-- Serves InterruptFileTransfers, the first thing every start runs for each
+-- account: finding the few file transfers without reading every message.
+CREATE INDEX IF NOT EXISTS messagesFileTransfers
+	ON messages (accountJID)
+	WHERE stanzaType = 'file';
+
 -- Serves ListMessageTextsUnderGenAfter and MessageKeyGenInUse: finding the
 -- messages under one key generation, to reseal under another, without
 -- reading the whole table.
