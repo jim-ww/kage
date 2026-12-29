@@ -51,6 +51,7 @@ func Register(ctx context.Context, address, password string, tlsConfig *tls.Conf
 	if err != nil {
 		return fmt.Errorf("dialing %s: %w", j, err)
 	}
+	ctx, registered := limitLogin(ctx, conn)
 	features := []xmpp.StreamFeature{
 		requiredStartTLS(tlsConfig),
 		registerFeature(username, password, &regErr, &offered),
@@ -60,11 +61,11 @@ func Register(ctx context.Context, address, password string, tlsConfig *tls.Conf
 	}))
 	if err != nil {
 		conn.Close()
-		return fmt.Errorf("dialing %s: %w", j, err)
+		return fmt.Errorf("dialing %s: %w", j, registered(err))
 	}
 	closeErr := session.Close()
-	if regErr != nil {
-		return regErr
+	if err := registered(regErr); err != nil {
+		return err
 	}
 	// A server that doesn't offer in-band registration simply never
 	// advertises the stream feature, so Negotiate never runs and regErr stays

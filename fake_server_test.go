@@ -53,6 +53,8 @@ type fakeServer struct {
 	messages chan fakeStanza // the <message/>s received
 
 	mu       sync.Mutex
+	silentAt string   // the step (see goesSilent) at which a connection goes silent, once
+	silent   bool     // one has
 	refuse   int      // connections still to be dropped at once
 	conn     net.Conn // the latest, nil once dropped
 	online   net.Conn // conn, once its stream takes stanzas
@@ -266,6 +268,35 @@ func (srv *fakeServer) push(raw string) {
 	}
 }
 
+// goesSilent has conn say nothing more, though all it's sent is taken, if
+// step contains silentAt; it returns once the client gives up. Only the
+// first connection to get there does.
+func (srv *fakeServer) goesSilent(conn net.Conn, step string) bool {
+	srv.mu.Lock()
+	silent := srv.silentAt != "" && strings.Contains(step, srv.silentAt)
+	if silent {
+		srv.silentAt, srv.silent, srv.conn = "", true, nil
+	}
+	srv.mu.Unlock()
+	if silent {
+		// Under TLS, so its handshake isn't answered either.
+		_, _ = io.Copy(io.Discard, conn.(*tls.Conn).NetConn())
+	}
+	return silent
+}
+
+func (srv *fakeServer) setSilentAt(step string) {
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	srv.silentAt = step
+}
+
+func (srv *fakeServer) wentSilent() bool {
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	return srv.silent
+}
+
 func (srv *fakeServer) serve(conn net.Conn) {
 	defer conn.Close()
 	srv.mu.Lock()
@@ -276,14 +307,17 @@ func (srv *fakeServer) serve(conn net.Conn) {
 	}
 	srv.conn, srv.counting = conn, false
 	srv.mu.Unlock()
+	if srv.goesSilent(conn, "TLS handshake") {
+		return
+	}
 
 	const header = `<?xml version='1.0'?><stream:stream id='s' from='` + fakeDomain + `' version='1.0' xmlns='jabber:client' xmlns:stream='http://etherx.jabber.org/streams'><stream:features>`
 	d := xml.NewDecoder(conn)
-	if !nextStream(d) {
+	if !nextStream(d) || srv.goesSilent(conn, "stream start") {
 		return
 	}
 	srv.push(header + `<mechanisms xmlns='urn:ietf:params:xml:ns:xmpp-sasl'><mechanism>PLAIN</mechanism></mechanisms></stream:features>`)
-	if _, ok := nextStanza(d); !ok {
+	if _, ok := nextStanza(d); !ok || srv.goesSilent(conn, "authentication") {
 		return
 	}
 	srv.push(`<success xmlns='urn:ietf:params:xml:ns:xmpp-sasl'/>`)
@@ -299,7 +333,7 @@ func (srv *fakeServer) serve(conn net.Conn) {
 
 	for {
 		st, ok := nextStanza(d)
-		if !ok {
+		if !ok || srv.goesSilent(conn, st.Inner) {
 			return
 		}
 		srv.handle(conn, st)

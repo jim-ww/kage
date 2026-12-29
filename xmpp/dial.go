@@ -1,6 +1,7 @@
 package xmpp
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"net"
 	"strconv"
 	"sync"
+	"time"
 
 	"mellium.im/xmpp/jid"
 )
@@ -50,28 +52,62 @@ func dialStream(ctx context.Context, j jid.JID, tlsConfig *tls.Config) (net.Conn
 		return nil, nil, fmt.Errorf("no xmpp service found at %s", domain)
 	}
 
-	var d net.Dialer
-	var err error
+	return dialFirst(ctx, candidates, directTLSConfig(tlsConfig, domain))
+}
+
+// dialFirst connects to the first of candidates that answers.
+func dialFirst(ctx context.Context, candidates []dialCandidate, tlsConfig *tls.Config) (conn net.Conn, t *traffic, err error) {
 	for _, c := range candidates {
-		addr := net.JoinHostPort(c.srv.Target, strconv.FormatUint(uint64(c.srv.Port), 10))
-		raw, e := d.DialContext(ctx, "tcp", addr)
-		if e != nil {
-			err = e
-			continue
+		if conn, t, err = c.dial(ctx, tlsConfig); err == nil {
+			return conn, t, nil
 		}
-		sc := newStreamConn(raw)
-		if !c.directTLS {
-			return sc, sc.traffic, nil
-		}
-		conn := tls.Client(sc, directTLSConfig(tlsConfig, domain))
-		if e := conn.HandshakeContext(ctx); e != nil {
-			raw.Close()
-			err = e
-			continue
-		}
-		return conn, sc.traffic, nil
 	}
 	return nil, nil, err
+}
+
+func (c dialCandidate) dial(ctx context.Context, tlsConfig *tls.Config) (net.Conn, *traffic, error) {
+	ctx, cancel := context.WithTimeoutCause(ctx, DialTimeout, errNoAnswer)
+	defer cancel()
+	var d net.Dialer
+	raw, err := d.DialContext(ctx, "tcp", net.JoinHostPort(c.srv.Target, strconv.FormatUint(uint64(c.srv.Port), 10)))
+	if err != nil {
+		return nil, nil, err
+	}
+	sc := newStreamConn(raw)
+	if !c.directTLS {
+		return sc, sc.traffic, nil
+	}
+	conn := tls.Client(sc, tlsConfig)
+	if err := conn.HandshakeContext(ctx); err != nil {
+		raw.Close()
+		return nil, nil, cmp.Or(context.Cause(ctx), err)
+	}
+	return conn, sc.traffic, nil
+}
+
+var (
+	// DialTimeout is how long each of a server's addresses has to take a
+	// connection, direct TLS included, before the next is tried.
+	DialTimeout = 20 * time.Second
+	// LoginTimeout is how long a connected server has to log us in.
+	LoginTimeout = 60 * time.Second
+)
+
+var errNoAnswer = errors.New("the server didn't answer in time")
+
+// limitLogin closes conn once ctx ends or LoginTimeout passes, until done is
+// called, which returns why it did, else the err it's given. The returned
+// ctx isn't enough: mellium's own abort of a read resets at once and is lost.
+func limitLogin(ctx context.Context, conn net.Conn) (_ context.Context, done func(err error) error) {
+	ctx, cancel := context.WithTimeoutCause(ctx, LoginTimeout, errNoAnswer)
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	return ctx, func(err error) error {
+		defer cancel()
+		if stop() {
+			return err
+		}
+		return context.Cause(ctx)
+	}
 }
 
 // dialCandidates orders the addresses to try: direct TLS records first

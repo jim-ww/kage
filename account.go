@@ -1130,6 +1130,7 @@ func connectAccountLive(ctx, want context.Context, sess *accountSession, existin
 	}
 	client.SetReceiptPolicy(sess.seesPresence)
 	client.SetJingleCheck(sess.jingleVerdict)
+	defer sess.watchSetup(want)()
 
 	// GPG, OMEMO and the roster fetch are independent, so run concurrently.
 	var wg sync.WaitGroup
@@ -1254,6 +1255,26 @@ func connectAccountLive(ctx, want context.Context, sess *accountSession, existin
 // resyncPeerDeviceLists fetches at once.
 const deviceResyncWorkers = 4
 
+// setupSilence is keepAliveSilence for a connection still being set up,
+// checked as often: nothing works before it's done.
+var setupSilence = keepAliveSilence
+
+// watchSetup ends s's stream if its connection dies while being set up,
+// before superviseAccount watches it, so what waits on it fails. It watches
+// until stop is called.
+func (s *accountSession) watchSetup(want context.Context) (stop func()) {
+	ctx, cancel := context.WithCancel(want)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		keepAlive(ctx, s, setupSilence, setupSilence)
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
 // resyncPeerDeviceLists re-fetches every contact's OMEMO device lists on
 // connect. The manager only refreshes an empty cached list by itself and
 // otherwise relies on PEP pushes, which can be missed while offline.
@@ -1336,7 +1357,7 @@ func connectAccount(ctx context.Context, acct config.Account, queries *storage.Q
 // disconnect, until the client is closed on purpose.
 func superviseAccount(ctx, want context.Context, srv *ipc.Server, a *adapter, accountIdx int, s *accountSession) {
 	s.adapter.Store(a)
-	go keepAlive(want, s, keepAliveInterval)
+	go keepAlive(want, s, keepAliveInterval, keepAliveSilence)
 
 	resumed := false
 	for {
@@ -1419,7 +1440,7 @@ func keepAliveWait(client *xmpp.Client, interval time.Duration) time.Duration {
 // process was suspended: messages sent meanwhile are only in the archive,
 // so that forces a reconnect and resync too, even if the connection still
 // works.
-func keepAlive(ctx context.Context, s *accountSession, interval time.Duration) {
+func keepAlive(ctx context.Context, s *accountSession, interval, silence time.Duration) {
 	defer func() {
 		if r := recover(); r != nil {
 			slog.Error("panic in keepalive", "jid", s.account.JID, "panic", r, "stack", string(debug.Stack()))
@@ -1454,7 +1475,7 @@ func keepAlive(ctx context.Context, s *accountSession, interval time.Duration) {
 			continue
 		}
 
-		err = client.CheckAlive(ctx, keepAliveSilence)
+		err = client.CheckAlive(ctx, silence)
 		if err == nil {
 			continue
 		}

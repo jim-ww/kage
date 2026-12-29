@@ -162,6 +162,7 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 	if err != nil {
 		return nil, fmt.Errorf("dialing %s: %w", j, err)
 	}
+	ctx, loggedIn := limitLogin(ctx, conn)
 	features := []xmpp.StreamFeature{
 		bindFeature(),
 		resumeFeature(c.sm),
@@ -176,7 +177,7 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 	}))
 	if err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("dialing %s: %w", j, err)
+		return nil, fmt.Errorf("dialing %s: %w", j, loggedIn(err))
 	}
 	c.session = session
 	c.traffic = traffic
@@ -194,40 +195,50 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 	if prev != nil {
 		c.inheritUploadService(prev)
 	}
-
 	if c.Resumed() {
-		// The server kept what this stream had set up.
-		c.clockOffset.Store(prev.clockOffset.Load())
-		prev.csiMu.Lock()
-		c.csiInactive = prev.csiInactive
-		prev.csiMu.Unlock()
-		prev.mu.Lock()
-		c.invisible = prev.invisible
-		prev.mu.Unlock()
-		slog.Debug("stream resumed", "jid", j.String())
-		return c, nil
+		c.inheritStream(prev)
+	} else {
+		c.setUpStream(ctx)
 	}
+	if err := loggedIn(nil); err != nil {
+		c.Kill()
+		return nil, fmt.Errorf("dialing %s: %w", j, err)
+	}
+	return c, nil
+}
 
+// inheritStream takes over what the server kept of prev's stream, resumed.
+func (c *Client) inheritStream(prev *Client) {
+	c.clockOffset.Store(prev.clockOffset.Load())
+	prev.csiMu.Lock()
+	c.csiInactive = prev.csiInactive
+	prev.csiMu.Unlock()
+	prev.mu.Lock()
+	c.invisible = prev.invisible
+	prev.mu.Unlock()
+	slog.Debug("stream resumed", "jid", c.JID.String())
+}
+
+// setUpStream sets up a new stream, each step best-effort.
+func (c *Client) setUpStream(ctx context.Context) {
 	if err := c.enableStreamMgmt(ctx); err != nil {
-		slog.Debug("enabling stream management", "jid", j.String(), "err", err)
+		slog.Debug("enabling stream management", "jid", c.JID.String(), "err", err)
 	}
 
 	// Before presence, so the offline messages it brings on are timed by it.
-	// Best-effort: without it, Now is the local clock.
+	// Without it, Now is the local clock.
 	clockCtx, cancelClock := context.WithTimeout(ctx, clockQueryTimeout)
 	if err := c.measureClock(clockCtx); err != nil {
-		slog.Debug("reading server time", "jid", j.String(), "err", err)
+		slog.Debug("reading server time", "jid", c.JID.String(), "err", err)
 	} else if off := time.Duration(c.clockOffset.Load()); off != 0 {
-		slog.Info("local clock differs from server", "jid", j.String(), "server_ahead", off)
+		slog.Info("local clock differs from server", "jid", c.JID.String(), "server_ahead", off)
 	}
 	cancelClock()
 
 	// Carbons (XEP-0280), so we get our other devices' messages too.
-	// Best-effort.
 	if err := c.enableCarbons(ctx); err != nil {
 		slog.Warn("enabling message carbons", "err", err)
 	}
-	return c, nil
 }
 
 const carbonsNS = "urn:xmpp:carbons:2"

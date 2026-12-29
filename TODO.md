@@ -14,7 +14,6 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - contacts' announced OpenPGP keys are imported into the user's own GnuPG keyring (syncOpenPGPKeys)
 - daemon:
   - a room's history can keep a gap after its catch-up is interrupted (syncRoomArchive)
-  - connecting has no timeout (xmpp/dial.go): a server that says nothing stops the retries
   - both sides calling at once can end a call already going on (callsession.go)
   - with chats hidden, a new contact's history can go to another chat (ui/update_accounts.go)
   - invisibility the server refused stays saved in the config

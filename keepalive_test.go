@@ -33,7 +33,7 @@ func TestKeepAliveStopsWithContext(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		keepAlive(ctx, s, time.Millisecond)
+		keepAlive(ctx, s, time.Millisecond, time.Millisecond)
 	}()
 
 	// Let it tick over the offline path many times over.
