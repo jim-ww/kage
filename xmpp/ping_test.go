@@ -6,7 +6,6 @@ import (
 	"io"
 	"net"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -36,29 +35,23 @@ func TestPingAnswered(t *testing.T) {
 // TestWaitAlive: a ping's answer is waited for while anything moves on the
 // connection, and given up on after a whole silence with nothing moving.
 func TestWaitAlive(t *testing.T) {
-	const silence = 20 * time.Millisecond
+	const silence = time.Millisecond
 	ctx := context.Background()
 
-	var n atomic.Int64
-	stop := make(chan struct{})
-	go func() {
-		for {
-			select {
-			case <-stop:
-				return
-			case <-time.After(silence / 4):
-				n.Add(1)
-			}
-		}
-	}()
 	answered := make(chan error, 1)
-	time.AfterFunc(10*silence, func() { answered <- nil })
-	if err := waitAlive(ctx, answered, n.Load, silence); err != nil {
+	var n int64
+	moving := func() int64 { // since every look before
+		if n++; n == 10 {
+			answered <- nil
+		}
+		return n
+	}
+	if err := waitAlive(ctx, answered, moving, silence); err != nil {
 		t.Errorf("slow but moving: %v, want the answer", err)
 	}
-	close(stop)
 
-	if err := waitAlive(ctx, make(chan error), n.Load, silence); !errors.Is(err, ErrSilent) {
+	still := func() int64 { return n }
+	if err := waitAlive(ctx, make(chan error), still, silence); !errors.Is(err, ErrSilent) {
 		t.Errorf("nothing moving: %v, want ErrSilent", err)
 	}
 }
