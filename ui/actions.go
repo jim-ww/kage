@@ -14,10 +14,12 @@ func (m *Model) switchAccount(index int) Cmd {
 	if index < 0 || index >= len(m.accounts) || index == m.currentAccount || m.accounts[index].Removed {
 		return nil
 	}
-	m.notifyTypingStopped() // as the account it was typed from
+	// As the account it was typed from, an edit given up first: its text is
+	// no draft to be paused over.
+	m.cancelPending()
+	m.notifyTypingStopped()
 	m.currentAccount = index
 	m.forgetHistoryLoads()
-	m.cancelPending()
 	m.lastClickedMsgIdx = -1
 	m.lastClickTime = time.Time{}
 	m.selectedMsg = 0

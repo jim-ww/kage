@@ -188,6 +188,21 @@ func TestTypingStoppedForItsAccount(t *testing.T) {
 	}
 }
 
+// TestTypingStoppedForAnEditGivenUp: switching accounts while editing a
+// message leaves no draft, so the contact is told we've stopped.
+func TestTypingStoppedForAnEditGivenUp(t *testing.T) {
+	d := &fakeTypingDaemon{}
+	m := newTestModelWithMessages([]Message{{ID: "1", Content: "mine", IsMe: true}}, d)
+	m.accounts = append(m.accounts, Account{Chats: []Chat{{Address: carolAddr}}})
+	m.input.Focus()
+	m = run(t, m, evKey("ctrl+e"))
+	m = run(t, m, keyText("!"))
+	typed := m.sends.chat(0, bobAddr)
+	m.switchAccount(1)
+	<-typed.after()
+	d.check(t, bobAddr+" composing", bobAddr+" stopped")
+}
+
 // TestTypingWaitsForNoDaemon: with the daemon stuck on a typing state the
 // UI goes on, the message typed goes after its "composing", and of the
 // states that waited only the newest is told.
