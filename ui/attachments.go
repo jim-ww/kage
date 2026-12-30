@@ -80,40 +80,40 @@ func (m *Model) attachmentQueued(msg ComposedSendResultMsg) Cmd {
 		reply := SendOptions{ReplyToID: msg.ReplyToID, QuotedAuthor: msg.QuotedAuthor, QuotedBody: msg.QuotedPreview}
 		cmds = append(cmds, m.sendAttachments(msg.AccountIdx, msg.To, reply, msg.Rest, ""))
 	}
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-	if chatIdx < 0 || msg.QueuedLocalID == "" {
+	if msg.QueuedLocalID == "" {
 		return Batch(cmds...)
 	}
-	placeholder := Message{
-		LocalID:   msg.QueuedLocalID,
+	placeholder := msg.ownMessage(msg.QueuedLocalID, QueuedFileContent(msg.QueuedPath))
+	placeholder.Pending, placeholder.PendingAttachmentPaths = true, []string{msg.QueuedPath}
+	return Batch(append(cmds, m.addOwn(msg.AccountIdx, msg.To, placeholder))...)
+}
+
+// ownMessage is a message of the batch msg reports, the reply it is included.
+func (msg ComposedSendResultMsg) ownMessage(localID, content string) Message {
+	return Message{
+		LocalID:   localID,
 		Author:    "me",
-		Content:   QueuedFileContent(msg.QueuedPath),
+		Content:   content,
 		SentAt:    now(),
 		IsMe:      true,
-		Pending:   true,
 		ReplyToID: msg.ReplyToID,
 
-		QuotedAuthor:           msg.QuotedAuthor,
-		QuotedPreview:          msg.QuotedPreview,
-		PendingAttachmentPaths: []string{msg.QueuedPath},
+		QuotedAuthor:  msg.QuotedAuthor,
+		QuotedPreview: msg.QuotedPreview,
 	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	switch idx := messageIndexByLocalID(msgs, msg.QueuedLocalID); {
-	case idx < 0:
-		m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
-	case msgs[idx].ID != "":
-		return Batch(cmds...)
-	default:
-		msgs[idx] = placeholder // a retry's failed one
+}
+
+// sentFiles is the messages of the batch msg reports that were sent.
+func (m Model) sentFiles(msg ComposedSendResultMsg) []Message {
+	chat, _ := m.chatByAddress(msg.AccountIdx, msg.To)
+	files := make([]Message, 0, len(msg.Messages))
+	for _, sent := range msg.Messages {
+		file := msg.ownMessage(sent.LocalID, sent.Content)
+		file.ID, file.Attachments = sent.ID, sent.Attachments
+		m.echoEncryption(&file, chat)
+		files = append(files, file)
 	}
-	// Asked before syncPreview: the activity bump it applies re-sorts the
-	// list, after which chatIdx names a different chat.
-	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	cmds = append(cmds, m.syncPreview(msg.AccountIdx, chatIdx))
-	if isOpenChat {
-		m.followNew(true)
-	}
-	return Batch(cmds...)
+	return files
 }
 
 // failedAttachmentPlaceholder builds the Failed, retryable placeholder
@@ -127,40 +127,9 @@ func failedAttachmentPlaceholder(msg ComposedSendResultMsg) (Message, bool) {
 	if msg.FailedLocalID == "" || len(msg.FailedPaths) == 0 {
 		return Message{}, false
 	}
-	return Message{
-		LocalID:                msg.FailedLocalID,
-		Author:                 "me",
-		Content:                FailedFileContent(msg.FailedPaths),
-		SentAt:                 now(),
-		IsMe:                   true,
-		Failed:                 true,
-		PendingAttachmentPaths: msg.FailedPaths,
-	}, true
-}
-
-// showFailedAttachmentPlaceholder appends failedAttachmentPlaceholder's
-// result to the target chat, updating selection/viewport if it's the one
-// currently open — same treatment the Queued branch's placeholder gets.
-// false (nil Cmd) if there's no failure info or chat to attach it to.
-func (m *Model) showFailedAttachmentPlaceholder(msg ComposedSendResultMsg) (Cmd, bool) {
-	placeholder, ok := failedAttachmentPlaceholder(msg)
-	if !ok {
-		return nil, false
-	}
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-	if chatIdx < 0 {
-		return nil, false
-	}
-	m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
-	// Asked before setChatLastMessage: the activity bump it applies re-sorts
-	// the list, after which chatIdx names a different chat (see
-	// IncomingMessageMsg).
-	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	cmd := m.setChatLastMessage(msg.AccountIdx, chatIdx, MessagePreviewContent(placeholder))
-	if isOpenChat {
-		m.followNew(true)
-	}
-	return cmd, true
+	placeholder := msg.ownMessage(msg.FailedLocalID, FailedFileContent(msg.FailedPaths))
+	placeholder.Failed, placeholder.PendingAttachmentPaths = true, msg.FailedPaths
+	return placeholder, true
 }
 
 // startAttachedSend uploads every staged attachment and sends each as its

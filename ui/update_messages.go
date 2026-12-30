@@ -33,6 +33,57 @@ func (m *Model) appendAndTrim(accountIdx, chatIdx int, newMsgs ...Message) {
 	m.trimChat(accountIdx, chatIdx)
 }
 
+// addOwn shows own, just sent or kept unsent, in the chat with address, and
+// follows them. One shown already, its broadcast having come first, stays as
+// it is; one shown unsent, as a retry's is, becomes what's given here. While
+// only older messages are loaded, one sent is left out, to show when the
+// newest load, and for one unsent they're loaded now: it's to be seen.
+func (m *Model) addOwn(accountIdx int, address string, own ...Message) Cmd {
+	chatIdx := m.chatIndexByAddress(accountIdx, address)
+	if chatIdx < 0 || len(own) == 0 {
+		return nil
+	}
+	acct := &m.accounts[accountIdx]
+	if acct.Messages == nil {
+		acct.Messages = make(map[int][]Message)
+	}
+	midHistory := acct.HistoryNewer[chatIdx]
+	msgs := acct.Messages[chatIdx]
+	var fresh []Message
+	for _, msg := range own {
+		idx := refMessage(msg).index(msgs)
+		switch {
+		case idx < 0 && midHistory && msg.ID != "":
+		case idx < 0:
+			fresh = append(fresh, msg)
+		case msgs[idx].ID == "":
+			if stored := msgs[idx]; stored.StoreID != 0 {
+				msg.StoreID, msg.SentAt = stored.StoreID, stored.SentAt
+			}
+			msgs[idx] = msg
+		}
+	}
+	m.appendAndTrim(accountIdx, chatIdx, fresh...)
+	// Asked before the preview, which may re-sort the chats.
+	onScreen := m.isChatOnScreen(accountIdx, chatIdx)
+	var cmd Cmd
+	if midHistory && len(fresh) > 0 {
+		cmd = m.noteNewest(accountIdx, chatIdx, fresh[len(fresh)-1])
+	} else {
+		cmd = m.syncPreview(accountIdx, chatIdx)
+	}
+	switch {
+	case !onScreen:
+	case len(fresh) == 0:
+		m.refreshViewport()
+	case midHistory && !m.modals.Open():
+		return Batch(cmd, m.jumpToLatestMessage())
+	default:
+		m.followNew(true)
+	}
+	return cmd
+}
+
 // trimChat trims a chat's loaded messages to maxMessagesPerChat, as
 // appendAndTrim does.
 func (m *Model) trimChat(accountIdx, chatIdx int) {
@@ -92,8 +143,10 @@ func (m *Model) placeAndTrim(accountIdx, chatIdx int, newMsgs ...Message) (newes
 			if selected && i <= m.selectedMsg {
 				m.selectedMsg++
 			}
-			if m.flashMsgIdx >= i {
-				m.flashMsgIdx++
+			for _, mark := range []*int{&m.flashMsgIdx, &m.lastClickedMsgIdx} {
+				if *mark >= i {
+					*mark++
+				}
 			}
 		}
 	}
@@ -139,7 +192,7 @@ func (m *Model) retime(accountIdx, chatIdx, i int, sentAt time.Time) {
 	m.accounts[accountIdx].Messages[chatIdx] = msgs
 
 	if j != i && accountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-		// The selection and flash stay on their messages.
+		// The selection, flash and last click stay on their messages.
 		moved := func(k int) int {
 			switch {
 			case k == i:
@@ -154,8 +207,10 @@ func (m *Model) retime(accountIdx, chatIdx, i int, sentAt time.Time) {
 		if m.selectedMsg < len(msgs) {
 			m.selectedMsg = moved(m.selectedMsg)
 		}
-		if m.flashMsgIdx >= 0 {
-			m.flashMsgIdx = moved(m.flashMsgIdx)
+		for _, mark := range []*int{&m.flashMsgIdx, &m.lastClickedMsgIdx} {
+			if *mark >= 0 {
+				*mark = moved(*mark)
+			}
 		}
 	}
 	if m.isChatOnScreen(accountIdx, chatIdx) {
@@ -852,91 +907,24 @@ func (m Model) onComposedSendResult(msg ComposedSendResultMsg) (Model, Cmd) {
 	for _, path := range msg.Paths {
 		m.clearTransfer(path)
 	}
-	if len(msg.Messages) == 0 {
-		if msg.Err != nil {
-			notification := "send failed: " + msg.Err.Error()
-			if msg.Err.Error() == uploadCanceledMsg {
-				notification = uploadCanceledMsg
-			}
-			cmd, ok := m.showFailedAttachmentPlaceholder(msg)
-			if !ok {
-				return m, Batch(m.showNotification(notification), m.offerDirectSend(msg))
-			}
-			return m, Batch(m.showNotification(notification), cmd, m.offerDirectSend(msg))
-		}
-		if msg.Queued {
-			cmd := m.attachmentQueued(msg)
-			return m, cmd
-		}
-		return m, nil
+	own := m.sentFiles(msg)
+	if placeholder, ok := failedAttachmentPlaceholder(msg); ok && msg.Err != nil {
+		own = append(own, placeholder)
 	}
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-	if chatIdx < 0 {
+	cmd := m.addOwn(msg.AccountIdx, msg.To, own...)
+	switch {
+	case msg.Err != nil:
+		notice := "send failed: " + msg.Err.Error()
+		if msg.Err.Error() == uploadCanceledMsg {
+			notice = uploadCanceledMsg
+		}
+		return m, Batch(cmd, m.showNotification(notice), m.offerDirectSend(msg))
+	case msg.Queued:
+		return m, Batch(cmd, m.attachmentQueued(msg))
+	case len(own) > 0 && m.chatIndexByAddress(msg.AccountIdx, msg.To) < 0:
 		return m, m.showNotification("message sent")
 	}
-	if m.accounts[msg.AccountIdx].Messages == nil {
-		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
-	}
-	existing := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	newMsgs := make([]Message, 0, len(msg.Messages))
-	for _, sent := range msg.Messages {
-		newMsg := Message{
-			ID:          sent.ID,
-			LocalID:     sent.LocalID,
-			Author:      "me",
-			Content:     sent.Content,
-			SentAt:      now(),
-			IsMe:        true,
-			Attachments: sent.Attachments,
-
-			QuotedAuthor:  msg.QuotedAuthor,
-			QuotedPreview: msg.QuotedPreview,
-		}
-		newMsg.ReplyToID = msg.ReplyToID
-		// Each message's broadcast usually arrived before this batch
-		// result, so is shown already. Not a retry's placeholder, which
-		// is patched in place below.
-		isRetriedPlaceholder := msg.RetryOfLocalID != "" && newMsg.LocalID == msg.RetryOfLocalID
-		if !isRetriedPlaceholder &&
-			(messageIndexByID(existing, newMsg.ID) >= 0 || messageIndexByLocalID(existing, newMsg.LocalID) >= 0) {
-			continue
-		}
-		newMsgs = append(newMsgs, newMsg)
-	}
-	// A retry's first outcome patches the existing Failed placeholder
-	// (by LocalID) in place instead of appending a duplicate row — any
-	// further files in the batch still append as usual.
-	if msg.RetryOfLocalID != "" && len(newMsgs) > 0 {
-		if idx := messageIndexByLocalID(existing, msg.RetryOfLocalID); idx >= 0 {
-			newMsgs[0].LocalID = msg.RetryOfLocalID
-			existing[idx] = newMsgs[0]
-			m.accounts[msg.AccountIdx].Messages[chatIdx] = existing
-			newMsgs = newMsgs[1:]
-		}
-	}
-	m.appendAndTrim(msg.AccountIdx, chatIdx, newMsgs...)
-	if placeholder, ok := failedAttachmentPlaceholder(msg); ok && msg.Err != nil {
-		m.appendAndTrim(msg.AccountIdx, chatIdx, placeholder)
-	}
-	cmds := []Cmd{m.syncPreview(msg.AccountIdx, chatIdx)}
-	// Re-resolved after the sort syncPreview just applied - see
-	// IncomingMessageMsg. Guarded rather than returned on, so a send
-	// failure is still reported even if the chat went away meanwhile.
-	chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.To)
-	if msg.Err != nil {
-		notification := "send failed: " + msg.Err.Error()
-		if msg.Err.Error() == uploadCanceledMsg {
-			notification = uploadCanceledMsg
-		}
-		cmds = append(cmds, m.showNotification(notification), m.offerDirectSend(msg))
-	}
-	if chatIdx >= 0 && msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-		m.followNew(true)
-	}
-	if msg.Queued {
-		cmds = append(cmds, m.attachmentQueued(msg))
-	}
-	return m, Batch(cmds...)
+	return m, cmd
 }
 
 // onFileSendResult applies a FileSendResultMsg.
@@ -948,40 +936,19 @@ func (m Model) onFileSendResult(msg FileSendResultMsg) (Model, Cmd) {
 		}
 		return m, m.showNotification("file send failed: " + msg.Err.Error())
 	}
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-	if chatIdx < 0 {
-		return m, m.showNotification("file sent: " + filepath.Base(msg.Path))
-	}
-	if m.accounts[msg.AccountIdx].Messages == nil {
-		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
-	}
-	newMsg := Message{
+	cmd := m.addOwn(msg.AccountIdx, msg.To, Message{
 		ID:          msg.ID,
 		Author:      "me",
 		Content:     msg.URL,
 		SentAt:      now(),
 		IsMe:        true,
 		Attachments: []string{msg.URL},
+		ReplyToID:   msg.ReplyToID,
 
 		QuotedAuthor:  msg.QuotedAuthor,
 		QuotedPreview: msg.QuotedPreview,
-	}
-	newMsg.ReplyToID = msg.ReplyToID
-	notice := m.showNotification("file sent: " + filepath.Base(msg.Path))
-	// Same race as ComposedSendResultMsg's batch: the upload runs async,
-	// so the daemon's broadcast of this very message can land before the
-	// result does and already be in the chat.
-	if messageIndexByID(m.accounts[msg.AccountIdx].Messages[chatIdx], newMsg.ID) >= 0 {
-		return m, notice
-	}
-	m.appendAndTrim(msg.AccountIdx, chatIdx, newMsg)
-	// Asked before syncPreview, which re-sorts the list.
-	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	previewCmd := m.syncPreview(msg.AccountIdx, chatIdx)
-	if isOpenChat {
-		m.followNew(true)
-	}
-	return m, Batch(previewCmd, notice)
+	})
+	return m, Batch(cmd, m.showNotification("file sent: "+filepath.Base(msg.Path)))
 }
 
 // onIncomingMessage applies an IncomingMessageMsg.

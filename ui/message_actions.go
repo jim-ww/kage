@@ -124,10 +124,7 @@ func (m *Model) sendCurrentInput() Cmd {
 
 			if chat, ok := m.currentChat(); ok && chat.Address != "" && msgs[editIdx].ID != "" {
 				// The whole message again, the reply it is included.
-				opts := replySendOptions(msgs, msgs[editIdx].ReplyToID)
-				if opts.ReplyToID != "" && opts.QuotedAuthor == "" {
-					opts.QuotedAuthor, opts.QuotedBody = msgs[editIdx].QuotedAuthor, msgs[editIdx].QuotedPreview
-				}
+				opts := replySendOptions(msgs, msgs[editIdx])
 				opts.ReplaceID = msgs[editIdx].ID
 				cmds = append(cmds, m.sendChange(chat.Address, text, opts, "edit"))
 				m.typingSent()
@@ -214,18 +211,16 @@ func (m Model) pendingReplyOptions() SendOptions {
 	return SendOptions{ReplyToID: m.replyTo.id, QuotedAuthor: m.replyQuote.author, QuotedBody: m.replyQuote.preview}
 }
 
-// replySendOptions is the reply half of a SendOptions for replyToID, quoting
-// the target if it's loaded.
-func replySendOptions(msgs []Message, replyToID string) SendOptions {
-	if replyToID == "" {
+// replySendOptions is the reply half of a SendOptions for msg, sent again:
+// the target is quoted as it is now if it's among msgs, else as msg has it.
+func replySendOptions(msgs []Message, msg Message) SendOptions {
+	if msg.ReplyToID == "" {
 		return SendOptions{}
 	}
-	opts := SendOptions{ReplyToID: replyToID}
-	if rt := messageIndexByID(msgs, replyToID); rt >= 0 {
-		opts.QuotedAuthor = msgs[rt].Author
-		opts.QuotedBody = MessagePreviewContent(msgs[rt])
+	if rt := messageIndexByID(msgs, msg.ReplyToID); rt >= 0 {
+		return SendOptions{ReplyToID: msg.ReplyToID, QuotedAuthor: msgs[rt].Author, QuotedBody: MessagePreviewContent(msgs[rt])}
 	}
-	return opts
+	return SendOptions{ReplyToID: msg.ReplyToID, QuotedAuthor: msg.QuotedAuthor, QuotedBody: msg.QuotedPreview}
 }
 
 // echoEncryption marks msg, about to be sent to chat, encrypted as it will
@@ -433,7 +428,7 @@ func (m *Model) actionRetryMessage() Cmd {
 		if !ok || chat.Address == "" {
 			return m.showNotification("not connected; message not sent")
 		}
-		reply := replySendOptions(msgs, msgs[idx].ReplyToID)
+		reply := replySendOptions(msgs, msgs[idx])
 		return m.retryAttachedSend(chat.Address, reply, msgs[idx].PendingAttachmentPaths, msgs[idx].LocalID)
 	}
 	if len(msgs[idx].Attachments) > 0 {
@@ -452,7 +447,7 @@ func (m *Model) actionRetryMessage() Cmd {
 		// See SendOptions.SupersedesID.
 		sendOpts.SupersedesID = msgs[idx].ID
 	}
-	if reply := replySendOptions(msgs, msgs[idx].ReplyToID); reply.ReplyToID != "" {
+	if reply := replySendOptions(msgs, msgs[idx]); reply.ReplyToID != "" {
 		sendOpts.ReplyToID = reply.ReplyToID
 		sendOpts.QuotedAuthor = reply.QuotedAuthor
 		sendOpts.QuotedBody = reply.QuotedBody
