@@ -6,6 +6,7 @@ package gpg
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -285,11 +287,11 @@ func unescapeColons(s string) string {
 // there are zero or multiple candidates and no default-key is configured —
 // callers should treat that as "couldn't auto-detect", not a hard failure.
 func DefaultSecretKeyID() (string, error) {
-	if fpr := defaultKeyFromConf(); fpr != "" {
-		return fpr, nil
+	if key := defaultKeyFromConf(); key != "" {
+		return SecretKeyFingerprint(key)
 	}
 
-	fprs, err := listSecretKeyFingerprints()
+	fprs, err := listSecretKeyFingerprints("")
 	if err != nil {
 		return "", err
 	}
@@ -303,6 +305,30 @@ func DefaultSecretKeyID() (string, error) {
 	}
 }
 
+// IsFingerprint reports whether key is a whole fingerprint (v5's is the
+// longer one), the only name contacts can fetch a key by (XEP-0373 §4.1).
+func IsFingerprint(key string) bool {
+	raw, err := hex.DecodeString(key)
+	return err == nil && (len(raw) == 20 || len(raw) == 32)
+}
+
+// SecretKeyFingerprint is the primary fingerprint of the one secret key that
+// key names in any way gpg takes: a key id, an address, a subkey, a spaced
+// fingerprint.
+func SecretKeyFingerprint(key string) (string, error) {
+	fprs, err := listSecretKeyFingerprints(key)
+	var exit *exec.ExitError
+	switch {
+	case err != nil && !errors.As(err, &exit):
+		return "", err
+	case len(fprs) == 0:
+		return "", fmt.Errorf("no usable secret key found for %q", key)
+	case len(fprs) > 1:
+		return "", fmt.Errorf("%d secret keys found for %q: give the fingerprint of one", len(fprs), key)
+	}
+	return fprs[0], nil
+}
+
 // defaultKeyFromConf reads gpg.conf's "default-key" directive, if set.
 // Returns "" if there's no gpg.conf or no such directive — not an error,
 // since most keyrings don't set one.
@@ -312,21 +338,25 @@ func defaultKeyFromConf() string {
 		return ""
 	}
 	for _, line := range strings.Split(string(data), "\n") {
-		fields := strings.Fields(strings.TrimSpace(line))
+		// The rest of the line: a User ID or a fingerprint may have spaces.
+		fields := strings.Fields(line)
 		if len(fields) >= 2 && fields[0] == "default-key" {
-			return fields[1]
+			return strings.Trim(strings.Join(fields[1:], " "), `"`)
 		}
 	}
 	return ""
 }
 
 // listSecretKeyFingerprints returns the primary-key fingerprint of every
-// secret key in the local keyring, parsed from gpg's stable --with-colons
-// machine-readable output (each "sec" record is immediately followed by an
-// "fpr" record giving its fingerprint; subkeys use "ssb"/their own "fpr",
-// which are skipped here since only the primary key ID is a valid -r target).
-func listSecretKeyFingerprints() ([]string, error) {
-	out, err := exec.Command("gpg", "--batch", "--list-secret-keys", "--with-colons").Output()
+// usable secret key in the keyring that query names, "" for all. A "sec"
+// record is followed by its "fpr" one; subkeys ("ssb") have their own, which
+// are skipped: contacts know a key by its primary fingerprint.
+func listSecretKeyFingerprints(query string) ([]string, error) {
+	args := []string{"--batch", "--list-secret-keys", "--with-colons"}
+	if query != "" {
+		args = append(args, "--", query)
+	}
+	out, err := exec.Command("gpg", args...).Output()
 	if err != nil {
 		return nil, fmt.Errorf("listing secret keys: %w", err)
 	}
@@ -335,12 +365,10 @@ func listSecretKeyFingerprints() ([]string, error) {
 	expectFpr := false
 	for _, line := range strings.Split(string(out), "\n") {
 		fields := strings.Split(line, ":")
-		if len(fields) == 0 {
-			continue
-		}
 		switch fields[0] {
 		case "sec":
-			expectFpr = true
+			// Not one that can't sign: invalid, disabled, revoked, expired.
+			expectFpr = len(fields) > 1 && !slices.Contains([]string{"i", "d", "r", "e"}, fields[1])
 		case "fpr":
 			if expectFpr && len(fields) > 9 {
 				fprs = append(fprs, fields[9])

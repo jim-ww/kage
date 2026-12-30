@@ -555,7 +555,7 @@ The password itself, in plain text: prefer password_cmd or the keyring.
 
 string
 
-Your own GPG key: messages in GPG chats are signed with it and encrypted to it too. It needs a User ID xmpp: and your address.
+Your own GPG key: messages in GPG chats are signed with it and encrypted to it too. Its fingerprint, or a key id or address that only one of your keys has. It needs a User ID xmpp: and your address.
 
 ### `gpg_peers`
 

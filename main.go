@@ -69,12 +69,19 @@ func setupLog(debug bool) {
 // ensureGPGKeys fills in GPGKeyID for any account that doesn't have one set,
 // using gpg.DefaultSecretKeyID (the keyring's configured default-key, or its
 // sole secret key) — and persists whatever it finds back to cfg.Path so this
-// only has to happen once. Accounts it can't resolve (no default, multiple
-// keys) are left alone; connectAccounts already warns about those.
+// only has to happen once. One set as a key id or an address becomes the
+// key's fingerprint in memory, the file left as the user wrote it. Accounts
+// it can't resolve (no default, multiple keys) are left alone.
 func ensureGPGKeys(cfg *config.Config) {
 	for i := range cfg.Accounts {
 		acct := &cfg.Accounts[i]
 		if acct.GPGKeyID != "" {
+			fpr, err := gpg.SecretKeyFingerprint(acct.GPGKeyID)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "warning: gpg_key_id of %s: %v\n", acct.JID, err)
+				continue
+			}
+			acct.GPGKeyID = fpr
 			continue
 		}
 		keyID, err := gpg.DefaultSecretKeyID()

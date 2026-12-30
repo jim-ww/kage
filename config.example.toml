@@ -29,7 +29,8 @@ password_cmd = "pass show xmpp/user"
 # password = ""
 
 # Your own GPG key: messages in GPG chats are signed with it and encrypted
-# to it too. It needs a User ID xmpp: and your address.
+# to it too. Its fingerprint, or a key id or address that only one of your
+# keys has. It needs a User ID xmpp: and your address.
 # gpg_key_id = ""
 
 # Maps contacts' JIDs to the one GPG key fingerprint to encrypt to, instead

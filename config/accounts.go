@@ -29,7 +29,8 @@ type Account struct {
 	// or the keyring.
 	Password string `toml:"password,omitempty"`
 	// GPGKeyID is your own GPG key: messages in GPG chats are signed with
-	// it and encrypted to it too. It needs a User ID xmpp: and your
+	// it and encrypted to it too. Its fingerprint, or a key id or address
+	// that only one of your keys has. It needs a User ID xmpp: and your
 	// address.
 	GPGKeyID string `toml:"gpg_key_id,omitempty"`
 	// GPGPeers maps contacts' JIDs to the one GPG key fingerprint to

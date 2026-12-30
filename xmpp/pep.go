@@ -25,6 +25,8 @@ const (
 	pepOpenPGPNS     = "urn:xmpp:openpgp:0"
 	pepMetadataNode  = "urn:xmpp:openpgp:0:public-keys"
 	pepKeyNodePrefix = "urn:xmpp:openpgp:0:public-keys:"
+
+	v4FingerprintLen = 40 // in hex
 )
 
 // openPGPNodeOptions are the key nodes' configuration: readable by anyone
@@ -272,8 +274,8 @@ func (c *Client) FetchOpenPGPKeyMetadata(ctx context.Context, peerJID string) ([
 		}
 		for _, k := range meta.Keys {
 			fpr := strings.ToUpper(k.Fingerprint)
-			if fpr == "" || seen[fpr] {
-				continue
+			if len(fpr) < v4FingerprintLen || seen[fpr] {
+				continue // a key id at best, which isn't enough to trust a key by
 			}
 			seen[fpr] = true
 			date, _ := time.Parse(time.RFC3339, k.Date)

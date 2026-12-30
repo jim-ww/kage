@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/crypto/gpg"
 	kageomemo "github.com/jim-ww/kage/crypto/omemo"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/textsafe"
@@ -86,6 +87,10 @@ func outboxRowToMessage(row storage.Outbox, k *storeKeys) ui.Message {
 // publishOwnGPGKey publishes our public key over PEP (XEP-0373) for contacts
 // to find. Best-effort; they can still configure gpg_peers.
 func publishOwnGPGKey(ctx context.Context, s *accountSession) {
+	if !gpg.IsFingerprint(s.account.GPGKeyID) {
+		slog.Warn("own gpg key not announced: gpg_key_id names no single secret key", "jid", s.account.JID, "key", s.account.GPGKeyID)
+		return
+	}
 	if err := checkOwnOpenPGPKey(s); err != nil {
 		slog.Warn("own gpg key", "jid", s.account.JID, "err", err)
 	}

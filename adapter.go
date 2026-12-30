@@ -104,6 +104,13 @@ func (a *adapter) AddAccount(jid, password, gpgKeyID string, register bool) (ui.
 	if err := config.CheckWritable(a.cfgPath); err != nil {
 		return ui.Account{}, err
 	}
+	if a.useGPG && gpgKeyID != "" {
+		fpr, err := gpg.SecretKeyFingerprint(gpgKeyID)
+		if err != nil {
+			return ui.Account{}, err
+		}
+		gpgKeyID = fpr
+	}
 	if register {
 		if err := xmpp.Register(context.Background(), jid, password, nil); err != nil {
 			return ui.Account{}, fmt.Errorf("registering account: %w", err)

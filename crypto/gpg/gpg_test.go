@@ -199,9 +199,7 @@ func TestRevocationInOwnKeyring(t *testing.T) {
 		t.Fatal(err)
 	}
 	fromBob := must(own.SignEncrypt([]byte("hello"), bobFpr, []string{aliceFpr}))
-	cert := must(os.ReadFile(filepath.Join(bobHome, "openpgp-revocs.d", bobFpr+".rev")))
-	// gpg puts a colon there against importing it by accident.
-	must(own.run([]byte(strings.Replace(string(cert), ":-----BEGIN", "-----BEGIN", 1)), "--batch", "--import"))
+	revokeTestKey(t, bobHome, bobFpr)
 	revoked := must(own.Export(bobFpr))
 	withGNUPGHOME(t, aliceHome)
 
@@ -293,6 +291,75 @@ func TestDefaultSecretKeyID(t *testing.T) {
 	genTestKey(t, os.Getenv("GNUPGHOME")) // second key -> now ambiguous
 	if _, err := DefaultSecretKeyID(); err == nil {
 		t.Fatal("expected an error with multiple secret keys and no default-key configured")
+	}
+}
+
+// revokeTestKey revokes the key fpr in homeDir, which GNUPGHOME must be.
+func revokeTestKey(t *testing.T, homeDir, fpr string) {
+	t.Helper()
+	cert, err := os.ReadFile(filepath.Join(homeDir, "openpgp-revocs.d", fpr+".rev"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// gpg puts a colon there against importing it by accident.
+	cert = []byte(strings.Replace(string(cert), ":-----BEGIN", "-----BEGIN", 1))
+	if _, err := (Encrypter{}).run(cert, "--batch", "--import"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestSecretKeyFingerprint: a key named in any way gpg takes, in gpg.conf's
+// default-key too, is known by its whole fingerprint, and one that several
+// or none have isn't guessed.
+func TestSecretKeyFingerprint(t *testing.T) {
+	home := t.TempDir()
+	withGNUPGHOME(t, home)
+	alice := genTestKeyUID(t, home, "Alice Smith <alice@example.org>")
+	genTestKeyUID(t, home, "Alice Jones <jones@example.org>")
+	old := genTestKeyUID(t, home, "Old <old@example.org>")
+	if out, err := exec.Command("gpg", "--batch", "--passphrase", "", "--quick-add-uid", old, "Alice Smith <alice@example.org>").CombinedOutput(); err != nil {
+		t.Fatalf("gpg --quick-add-uid: %v\n%s", err, out)
+	}
+	revokeTestKey(t, home, old)
+	listed, err := exec.Command("gpg", "--batch", "--list-keys", "--with-colons", alice).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, sub, _ := strings.Cut(string(listed), "\nsub:")
+	subkey := strings.Split(sub, ":")[3] // its key id
+	var spaced []string
+	for i := 0; i < len(alice); i += 4 {
+		spaced = append(spaced, alice[i:i+4])
+	}
+
+	for _, tc := range []struct{ name, key, want string }{
+		{"fingerprint", alice, alice},
+		{"lower case", strings.ToLower(alice), alice},
+		{"spaced", strings.Join(spaced, " "), alice},
+		{"long id", alice[24:], alice},
+		{"short id", "0x" + alice[32:], alice},
+		{"subkey", subkey, alice},
+		{"address", "alice@example.org", alice},
+		{"name", "Alice Smith", alice},
+		{"several", "Alice", ""},
+		{"unknown", "bob@example.org", ""},
+		{"revoked", old, ""},
+		{"an option", "--version", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := SecretKeyFingerprint(tc.key)
+			if got != tc.want || (err == nil) != (tc.want != "") {
+				t.Errorf("%q is %q, %v; want %q", tc.key, got, err, tc.want)
+			}
+			if err := os.WriteFile(filepath.Join(home, "gpg.conf"), []byte("default-key \""+tc.key+"\"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			defer os.Remove(filepath.Join(home, "gpg.conf"))
+			got, err = DefaultSecretKeyID()
+			if got != tc.want || (err == nil) != (tc.want != "") {
+				t.Errorf("default-key %q is %q, %v; want %q", tc.key, got, err, tc.want)
+			}
+		})
 	}
 }
 

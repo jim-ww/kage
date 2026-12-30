@@ -6,7 +6,7 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 ### Left from the review of 2026-12-27
 Found by reading the code or by a test, on 82418077: line numbers aside, reproduce each in a test before fixing.
 - security:
-  - ? a gpg_key_id that isn't a full fingerprint (a key id, an address) signs, but is announced as it is written (publishOwnGPGKey), so contacts can't fetch the key; our own messages signed with it are marked unconfirmed too
+  - ? a gpg_peers key that isn't a full fingerprint (a key id, a spaced fingerprint) is encrypted to, but compared as it is written with the one that signed (checkOpenPGPSigner), so the contact's messages are marked unconfirmed
 - code and tests:
   - the UI's message handlers repeat the same steps and have drifted apart, hence some of the review's bugs
 
