@@ -3,7 +3,6 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 - option to slide down left panel up to length of avatars (as minimum)
 - bug: hover on chat list item thinks user is hovering, even if cursor isnt on winow screen at all
 - add global 'no emoji' config option, if not exists
-- ? bug: when the background service goes away, why the TUI quits is likely never seen: runTUI prints it while the TUI still has the screen, which is then put back as it was
 
 ### Left from the review of 2026-12-27
 Found by reading the code or by a test, on 82418077: line numbers aside, reproduce each in a test before fixing.

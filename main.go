@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -213,8 +214,6 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	if err != nil {
 		return err
 	}
-	quitting := make(chan struct{})
-	defer close(quitting)
 
 	startAccountIdx, openLastChatAddress := cfg.StartChat()
 	ui.AttachmentsDir = cfg.AttachmentsDir
@@ -363,25 +362,32 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	})
 	slog.Debug("runTUI: ready to start the TUI program", "elapsed", time.Since(launchStart))
 
-	// If the daemon goes away mid-session (crash, upgrade), don't leave the
-	// TUI sitting on a dead connection — quit cleanly with a message rather
-	// than hanging on every subsequent action. A live "reconnecting..."
-	// banner is a nicer UX but out of scope for this pass.
+	return runAttached(conn.Done(), func() { p.Send(ui.Quit()) }, func() error { return app.Run(p.Run) })
+}
+
+var errDaemonGone = errors.New("the background service stopped, so kage closed: run kage again to start both")
+
+// runAttached is run, the TUI, told to quit once gone, the connection to the
+// daemon, is closed: every action would fail. That's its error then, for
+// when the terminal is given back: nothing printed before stays on it.
+func runAttached(gone <-chan struct{}, quit func(), run func() error) error {
+	ended := make(chan struct{})
+	defer close(ended)
 	go func() {
 		select {
-		case <-conn.Done():
-			slog.Warn("runTUI: ipc connection to daemon closed (read error/EOF); quitting")
-			if versionNotice != "" {
-				fmt.Fprintln(os.Stderr, "kage's background service, a different version, disconnected; "+daemonRestartHint)
-			} else {
-				fmt.Fprintln(os.Stderr, "kage's background service disconnected; please restart kage")
-			}
-			p.Send(ui.Quit())
-		case <-quitting:
+		case <-gone:
+			slog.Warn("the connection to the daemon closed; quitting")
+			quit()
+		case <-ended:
 		}
 	}()
-
-	return app.Run(p.Run)
+	err := run()
+	select {
+	case <-gone:
+		return errors.Join(errDaemonGone, err)
+	default:
+		return err
+	}
 }
 
 // versionCheckTimeout bounds waiting for a daemon that can't answer
