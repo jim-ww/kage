@@ -65,24 +65,12 @@ func fileTransferMenuItems(msg Message) []contextMenuItem {
 
 // applyFileTransferUpdate shows a file transfer's new state.
 func (m *Model) applyFileTransferUpdate(msg FileTransferUpdatedMsg) Cmd {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.Chat)
-	if chatIdx < 0 {
-		return nil
+	cmd, found := m.changeMessage(msg.AccountIdx, msg.Chat, msgRef{id: msg.ID}, func(transfer *Message) {
+		transfer.File, transfer.Attachments = &msg.File, msg.Attachments
+	})
+	if found {
+		m.refreshContextMenu()
 	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	idx := messageIndexByID(msgs, msg.ID)
-	if idx < 0 {
-		return nil
-	}
-	file := msg.File
-	msgs[idx].File = &file
-	msgs[idx].Attachments = msg.Attachments
-	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, MessagePreviewContent(msgs[idx]))
-	if isOpenChat {
-		m.refreshViewport()
-	}
-	m.refreshContextMenu()
 	return cmd
 }
 

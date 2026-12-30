@@ -2613,7 +2613,7 @@ func (s *accountSession) newChat(ctx context.Context, peer, name string, pending
 	}
 	if len(hist) > 0 {
 		_, chat.HistoryBefore = countHistory(ctx, s, peer, &hist[0])
-		chat.LastMessage = ui.MessagePreviewContent(hist[len(hist)-1])
+		chat.LastMessage = ui.NewestPreview(hist[len(hist)-1])
 		chat.LastActivity = hist[len(hist)-1].SentAt
 	}
 	return chat, hist, hasMore

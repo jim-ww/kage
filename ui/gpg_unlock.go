@@ -62,27 +62,9 @@ func (m *Model) gpgUnlocked(msg gpgUnlockedMsg) Cmd {
 
 // applyMessageDecrypted replaces a message's ciphertext with what it says.
 func (m *Model) applyMessageDecrypted(msg MessageDecryptedMsg) Cmd {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-	if chatIdx < 0 {
-		return nil
-	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	idx := -1
-	for i := range msgs {
-		if msgs[i].StoreID == msg.StoreID {
-			idx = i
-			break
-		}
-	}
-	if idx < 0 {
-		return nil
-	}
-	msgs[idx].Content, msgs[idx].Unstyled = msg.Content, msg.Unstyled
-	msgs[idx].DecryptFailed, msgs[idx].UntrustedKey = false, msg.UntrustedKey
-	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, MessagePreviewContent(msgs[idx]))
-	if isOpenChat {
-		m.refreshViewport()
-	}
+	cmd, _ := m.changeMessage(msg.AccountIdx, msg.From, msgRef{storeID: msg.StoreID}, func(read *Message) {
+		read.Content, read.Unstyled = msg.Content, msg.Unstyled
+		read.DecryptFailed, read.UntrustedKey = false, msg.UntrustedKey
+	})
 	return cmd
 }

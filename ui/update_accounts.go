@@ -52,7 +52,7 @@ func (m Model) onChatAdded(msg ChatAddedMsg) (Model, Cmd) {
 	chat.Hidden = false
 	if len(msg.Messages) > 0 {
 		last := msg.Messages[len(msg.Messages)-1]
-		chat.LastMessage = MessagePreviewContent(last)
+		chat.LastMessage = NewestPreview(last)
 		chat.LastActivity = last.SentAt
 	}
 	chatIdx := len(m.accounts[msg.AccountIdx].Chats)

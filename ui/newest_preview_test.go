@@ -19,7 +19,7 @@ func previewWorld(change func(c *Message)) func() goldenWorld {
 		change(&msgs[2])
 	}
 	return with(chatWorld, bobMsgs(msgs...), bobChat(func(c *Chat) {
-		c.LastMessage, c.LastActivity = "c", ts(14, 9, 2)
+		c.LastMessage, c.LastActivity = NewestPreview(msgs[2]), ts(14, 9, 2)
 	}))
 }
 
@@ -38,6 +38,7 @@ func TestPreviewIsTheNewest(t *testing.T) {
 	unsent := func(c *Message) { c.ID, c.Pending = "", true }
 	failed := func(c *Message) { c.ID, c.Failed = "", true }
 	purged := func(c *Message) { c.Retracted = true }
+	reacted := func(c *Message) { c.Reactions = []Reaction{{Emoji: "👍", Count: 1}} }
 	send := func(msgs ...Msg) func(d *driver) {
 		return func(d *driver) {
 			for _, msg := range msgs {
@@ -73,6 +74,13 @@ func TestPreviewIsTheNewest(t *testing.T) {
 			FailedLocalID: "lf", FailedPaths: []string{"/tmp/g.png"}}), "[failed: g.png]"},
 		"an older one sent, the last reacted to": {func(c *Message) { c.Reactions = []Reaction{{Emoji: "👍", Count: 1}} },
 			send(MessageSendResolvedMsg{To: previewed, LocalID: "la", ID: "a"}), "reacted 👍"},
+		"edited elsewhere, reacted to": {reacted, send(MessageCorrectedMsg{From: previewed, ReplaceID: "c", NewContent: "z"}), "reacted 👍"},
+		"edited, reacted to":           {reacted, func(d *driver) { d.keys("ctrl+e z enter") }, "reacted 👍"},
+		"edited elsewhere":             {nil, send(MessageCorrectedMsg{From: previewed, ReplaceID: "c", NewContent: "z"}), "z"},
+		"edited":                       {nil, func(d *driver) { d.keys("ctrl+e z enter") }, "cz"},
+		"reaction taken back":          {reacted, send(MessageReactionsMsg{From: previewed, MessageID: "c"}), "c"},
+		"retracted, reacted to":        {reacted, send(MessageRetractedMsg{From: previewed, RetractID: "c"}), retractedPreview},
+		"delivered":                    {nil, send(MessageDeliveredMsg{From: previewed, MessageID: "c"}), "c"},
 		"stored as older than another": {nil, send(IncomingMessageMsg{From: previewed, Message: Message{ID: "c", StoreID: 3, IsMe: true, Content: "c", SentAt: ts(14, 8, 0)}}), "b"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -83,6 +91,20 @@ func TestPreviewIsTheNewest(t *testing.T) {
 				t.Errorf("the preview is %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestAddedChatPreviewsReaction: a chat added with its newest message
+// reacted to previews that, as it would had the reaction come later.
+func TestAddedChatPreviewsReaction(t *testing.T) {
+	fixClock(t)
+	d := previewWorld(nil)().start(t, 120, 40)
+	d.send(ChatAddedMsg{Chat: Chat{Name: "Zed", Address: "zed@example.test"}, Messages: []Message{
+		{ID: "z", StoreID: 9, Author: "Zed", Content: "z", SentAt: ts(14, 9, 3), Reactions: []Reaction{{Emoji: "👍", Count: 1}}},
+	}})
+	chat, ok := chatNamed(d.m, "zed@example.test")
+	if !ok || chat.LastMessage != "reacted 👍" {
+		t.Errorf("added: %v, the preview is %q; want reacted 👍", ok, chat.LastMessage)
 	}
 }
 

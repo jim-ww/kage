@@ -153,13 +153,41 @@ func (m *Model) setChatLastMessage(accountIdx, chatIdx int, content string) Cmd 
 
 // previewChanged previews a change to the loaded message at idx, if it's the
 // chat's newest. The chat keeps its place: nothing new was said.
-func (m *Model) previewChanged(accountIdx, chatIdx, idx int, content string) Cmd {
+func (m *Model) previewChanged(accountIdx, chatIdx, idx int) Cmd {
 	acct := m.accounts[accountIdx]
-	if acct.HistoryNewer[chatIdx] || idx != len(acct.Messages[chatIdx])-1 {
+	msgs := acct.Messages[chatIdx]
+	if acct.HistoryNewer[chatIdx] || idx != len(msgs)-1 {
 		return nil
 	}
-	acct.Chats[chatIdx].LastMessage = content
+	preview := NewestPreview(msgs[idx])
+	if acct.Chats[chatIdx].LastMessage == preview {
+		return nil
+	}
+	acct.Chats[chatIdx].LastMessage = preview
 	return m.sortChatsByActivity(accountIdx)
+}
+
+// changeMessage has change alter the loaded message ref names in the chat
+// with address, and shows what became of it. found is false, and nothing
+// done, if it isn't loaded.
+func (m *Model) changeMessage(accountIdx int, address string, ref msgRef, change func(*Message)) (cmd Cmd, found bool) {
+	chatIdx := m.chatIndexByAddress(accountIdx, address)
+	if chatIdx < 0 {
+		return nil, false
+	}
+	msgs := m.accounts[accountIdx].Messages[chatIdx]
+	idx := ref.index(msgs)
+	if idx < 0 {
+		return nil, false
+	}
+	change(&msgs[idx])
+	// Asked before previewChanged, which may re-sort the chats.
+	onScreen := m.isChatOnScreen(accountIdx, chatIdx)
+	cmd = m.previewChanged(accountIdx, chatIdx, idx)
+	if onScreen {
+		m.refreshViewport()
+	}
+	return cmd, true
 }
 
 // syncPreview makes a chat's preview its newest message, once messages came,

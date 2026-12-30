@@ -119,7 +119,7 @@ func (m *Model) sendCurrentInput() Cmd {
 			msgs[editIdx].Edited = true
 			m.setCurrentMessages(msgs)
 			if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
-				cmds = append(cmds, m.previewChanged(m.currentAccount, chatIdx, editIdx, MessagePreviewContent(msgs[editIdx])))
+				cmds = append(cmds, m.previewChanged(m.currentAccount, chatIdx, editIdx))
 			}
 
 			if chat, ok := m.currentChat(); ok && chat.Address != "" && msgs[editIdx].ID != "" {
@@ -489,7 +489,7 @@ func (m *Model) actionRetryMessage() Cmd {
 
 	m.setCurrentMessages(msgs)
 	if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
-		cmds = append(cmds, m.previewChanged(m.currentAccount, chatIdx, idx, MessagePreviewContent(msgs[idx])))
+		cmds = append(cmds, m.previewChanged(m.currentAccount, chatIdx, idx))
 	}
 	m.refreshViewport()
 	return Batch(cmds...)
@@ -1067,7 +1067,7 @@ func (m *Model) retractSelectedMsg() Cmd {
 		return nil
 	}
 	msgs[m.selectedMsg].Retracted = true
-	return m.previewChanged(m.currentAccount, chatIdx, m.selectedMsg, retractedPreview)
+	return m.previewChanged(m.currentAccount, chatIdx, m.selectedMsg)
 }
 
 // purgeSelectedMsg erases a retracted message for good, locally - the second
@@ -1193,7 +1193,7 @@ func (m *Model) sendReaction(idx int, newMine []string) Cmd {
 	msgs[idx].Reactions = setMyReactions(msgs[idx].Reactions, newMine)
 	var cmd Cmd
 	if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
-		cmd = m.previewChanged(m.currentAccount, chatIdx, idx, newestPreview(msgs[idx]))
+		cmd = m.previewChanged(m.currentAccount, chatIdx, idx)
 	}
 	return Batch(cmd, m.sendChange(chat.Address, "", SendOptions{
 		ReactionTargetID: msgs[idx].ID,

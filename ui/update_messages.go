@@ -162,9 +162,9 @@ func (m *Model) retime(accountIdx, chatIdx, i int, sentAt time.Time) {
 	}
 }
 
-// newestPreview is what the chat list shows of msg, the newest of its chat:
+// NewestPreview is what the chat list shows of msg, the newest of its chat:
 // the reactions to it, if any.
-func newestPreview(msg Message) string {
+func NewestPreview(msg Message) string {
 	if len(msg.Reactions) > 0 && !msg.Retracted {
 		return "reacted " + renderReactions(msg.Reactions)
 	}
@@ -175,7 +175,7 @@ func newestPreview(msg Message) string {
 // activity: its own time, never moving the activity back.
 func (m *Model) noteNewest(accountIdx, chatIdx int, msg Message) Cmd {
 	chat := m.accounts[accountIdx].Chats[chatIdx]
-	chat.LastMessage = newestPreview(msg)
+	chat.LastMessage = NewestPreview(msg)
 	if msg.SentAt.After(chat.LastActivity) {
 		chat.LastActivity = msg.SentAt
 	}
@@ -1165,120 +1165,61 @@ func (m *Model) unmarkTrusted(accountIdx int, key string) {
 
 // onMessageCorrected applies a MessageCorrectedMsg.
 func (m Model) onMessageCorrected(msg MessageCorrectedMsg) (Model, Cmd) {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-	if chatIdx < 0 {
-		return m, nil
-	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	idx := messageIndexByID(msgs, msg.ReplaceID)
-	if idx < 0 {
-		return m, nil
-	}
-	msgs[idx].Content = msg.NewContent
-	msgs[idx].Unstyled = msg.Unstyled
-	msgs[idx].Encrypted = msg.Encrypted
-	msgs[idx].EncMethod = msg.EncMethod
-	msgs[idx].UntrustedKey = msg.UntrustedKey
-	msgs[idx].Edited = true
-	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, MessagePreviewContent(msgs[idx]))
-	if isOpenChat {
-		m.refreshViewport()
-	}
+	cmd, _ := m.changeMessage(msg.AccountIdx, msg.From, msgRef{id: msg.ReplaceID}, func(changed *Message) {
+		changed.Content, changed.Unstyled, changed.Edited = msg.NewContent, msg.Unstyled, true
+		changed.Encrypted, changed.EncMethod = msg.Encrypted, msg.EncMethod
+		changed.UntrustedKey = msg.UntrustedKey
+	})
 	return m, cmd
 }
 
 // onMessageRetracted applies a MessageRetractedMsg.
 func (m Model) onMessageRetracted(msg MessageRetractedMsg) (Model, Cmd) {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-	if chatIdx < 0 {
-		return m, nil
-	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	idx := messageIndexByID(msgs, msg.RetractID)
-	if idx < 0 {
-		return m, nil
-	}
-	msgs[idx].Retracted = true
-	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, retractedPreview)
-	if isOpenChat {
-		m.refreshViewport()
-	}
+	cmd, _ := m.changeMessage(msg.AccountIdx, msg.From, msgRef{id: msg.RetractID}, func(retracted *Message) {
+		retracted.Retracted = true
+	})
 	return m, cmd
 }
 
 // onMessageDelivered applies a MessageDeliveredMsg.
 func (m Model) onMessageDelivered(msg MessageDeliveredMsg) (Model, Cmd) {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-	if chatIdx < 0 {
-		return m, nil
-	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	idx := messageIndexByID(msgs, msg.MessageID)
-	if idx < 0 {
-		return m, nil
-	}
-	msgs[idx].Delivered = true
-	if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-		m.refreshViewport()
-	}
-	return m, nil
+	cmd, _ := m.changeMessage(msg.AccountIdx, msg.From, msgRef{id: msg.MessageID}, func(sent *Message) {
+		// Failed if the connection dropped before the server's ack.
+		sent.Delivered, sent.Failed = true, false
+	})
+	return m, cmd
 }
 
 // onMessageServerAcked applies a MessageServerAckedMsg.
 func (m Model) onMessageServerAcked(msg MessageServerAckedMsg) (Model, Cmd) {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-	if chatIdx < 0 {
-		return m, nil
-	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	idx := messageIndexByID(msgs, msg.MessageID)
-	if idx < 0 {
-		return m, nil
-	}
-	// Failed before, then resent.
-	msgs[idx].ServerAcked, msgs[idx].Failed = true, false
-	if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-		m.refreshViewport()
-	}
-	return m, nil
+	cmd, _ := m.changeMessage(msg.AccountIdx, msg.To, msgRef{id: msg.MessageID}, func(sent *Message) {
+		// Failed before, then resent.
+		sent.ServerAcked, sent.Failed = true, false
+	})
+	return m, cmd
 }
 
 // onMessageSendFailed applies a MessageSendFailedMsg.
 func (m Model) onMessageSendFailed(msg MessageSendFailedMsg) (Model, Cmd) {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-	if chatIdx < 0 {
-		return m, nil
-	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	idx := messageIndexByID(msgs, msg.MessageID)
-	if idx < 0 {
-		return m, nil
-	}
-	if msg.Reason != "" {
-		// Bounced by the recipient's side: not delivered, whatever our
-		// own server's ack said - and worth saying even with the chat
-		// open, since a ✗ alone doesn't say why.
-		msgs[idx].Failed, msgs[idx].ServerAcked = true, false
-		if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-			m.refreshViewport()
+	bounced, arrived := msg.Reason != "", false
+	cmd, found := m.changeMessage(msg.AccountIdx, msg.To, msgRef{id: msg.MessageID}, func(sent *Message) {
+		// An ack or a receipt that came just before the connection was
+		// declared dead is trusted over it, not over a bounce.
+		if arrived = sent.ServerAcked || sent.Delivered; arrived && !bounced {
+			return
 		}
-		return m, m.showNotification("not delivered to " + msg.To + ": " + msg.Reason)
-	}
-	if msgs[idx].ServerAcked {
-		// Lost the race against a real ack that arrived just before the
-		// connection was declared dead - trust the ack, not the timeout.
+		sent.Failed, sent.ServerAcked = true, false
+	})
+	switch {
+	case !found:
 		return m, nil
+	case bounced:
+		// Said even with the chat open: a ✗ alone doesn't say why.
+		return m, Batch(cmd, m.showNotification("not delivered to "+msg.To+": "+msg.Reason))
+	case arrived, m.isChatOnScreen(msg.AccountIdx, m.chatIndexByAddress(msg.AccountIdx, msg.To)):
+		return m, cmd
 	}
-	msgs[idx].Failed = true
-	var cmd Cmd
-	if msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex() {
-		m.refreshViewport()
-	} else {
-		cmd = m.showNotification("send failed: connection dropped")
-	}
-	return m, cmd
+	return m, Batch(cmd, m.showNotification("send failed: connection dropped"))
 }
 
 // onMessageSendResolved applies a MessageSendResolvedMsg.
@@ -1286,39 +1227,25 @@ func (m Model) onMessageSendResolved(msg MessageSendResolvedMsg) (Model, Cmd) {
 	if msg.LocalID == "" && msg.Err != "" {
 		return m, m.showNotification("a queued change not delivered: " + msg.Err)
 	}
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-	if chatIdx < 0 {
-		return m, nil
-	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	idx := messageIndexByLocalID(msgs, msg.LocalID)
-	if idx < 0 {
-		return m, nil
-	}
-	msgs[idx].Pending = false
-	var cmd Cmd
-	if msg.Err != "" {
-		msgs[idx].Failed = true
-		if paths := msgs[idx].PendingAttachmentPaths; len(paths) > 0 {
-			msgs[idx].Content = FailedFileContent(paths)
+	cmd, found := m.changeMessage(msg.AccountIdx, msg.To, msgRef{localID: msg.LocalID}, func(queued *Message) {
+		queued.Pending = false
+		if msg.Err != "" {
+			queued.Failed = true
+			if paths := queued.PendingAttachmentPaths; len(paths) > 0 {
+				queued.Content = FailedFileContent(paths)
+			}
+			return
 		}
-		cmd = m.showNotification("send failed: " + msg.Err)
-	} else {
-		msgs[idx].ID = msg.ID
-		msgs[idx].Encrypted = msg.Encrypted
-		msgs[idx].EncMethod = msg.EncMethod
+		queued.ID, queued.Encrypted, queued.EncMethod = msg.ID, msg.Encrypted, msg.EncMethod
 		if msg.Attachments != nil {
-			msgs[idx].Content = msg.Content
-			msgs[idx].Attachments = msg.Attachments
-			msgs[idx].PendingAttachmentPaths = nil
+			queued.Content, queued.Attachments = msg.Content, msg.Attachments
+			queued.PendingAttachmentPaths = nil
 		}
+	})
+	if !found || msg.Err == "" {
+		return m, cmd
 	}
-	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	lastMsgCmd := m.syncPreview(msg.AccountIdx, chatIdx)
-	if isOpenChat {
-		m.refreshViewport()
-	}
-	return m, Batch(cmd, lastMsgCmd)
+	return m, Batch(m.showNotification("send failed: "+msg.Err), cmd)
 }
 
 // onOutboxDeleted applies an OutboxDeletedMsg.
@@ -1379,21 +1306,9 @@ func (m Model) onMessagePurged(msg MessagePurgedMsg) (Model, Cmd) {
 
 // onMessageReactions applies a MessageReactionsMsg.
 func (m Model) onMessageReactions(msg MessageReactionsMsg) (Model, Cmd) {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-	if chatIdx < 0 {
-		return m, nil
-	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	idx := messageIndexByID(msgs, msg.MessageID)
-	if idx < 0 {
-		return m, nil
-	}
-	msgs[idx].Reactions = msg.Reactions
-	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, newestPreview(msgs[idx]))
-	if isOpenChat {
-		m.refreshViewport()
-	}
+	cmd, _ := m.changeMessage(msg.AccountIdx, msg.From, msgRef{id: msg.MessageID}, func(reacted *Message) {
+		reacted.Reactions = msg.Reactions
+	})
 	return m, cmd
 }
 

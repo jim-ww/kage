@@ -33,6 +33,20 @@ func reactionSession(t *testing.T) (*accountSession, *ipc.Server) {
 	return s, srv
 }
 
+// TestStartPreviewsReaction: a chat read from storage previews the reaction to
+// its newest message, as it did when that came.
+func TestStartPreviewsReaction(t *testing.T) {
+	s, _ := reactionSession(t)
+	if err := s.db.InsertReaction(t.Context(), storage.InsertReactionParams{
+		AccountJid: s.account.JID, RosterJid: "bob@example.com", IDAttr: "his", FromJid: s.account.JID, Emoji: "👍",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if chat, _, _ := s.newChat(t.Context(), "bob@example.com", "", nil); chat.LastMessage != "reacted 👍" {
+		t.Errorf("the preview is %q, want reacted 👍", chat.LastMessage)
+	}
+}
+
 // TestOwnReactionFromAnotherDevice checks our reaction sent from another
 // of our devices, live or from the archive, is taken as ours, not the
 // contact's (XEP-0444 §4.1).
