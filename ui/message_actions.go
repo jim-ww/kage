@@ -315,55 +315,36 @@ type textSentMsg struct {
 
 // applyTextSent marks the message sendText echoed with how its send went.
 func (m *Model) applyTextSent(msg textSentMsg) Cmd {
-	var cmd Cmd
-	switch {
-	case errors.Is(msg.err, ErrQueued):
-		// Queued for replay once the account reconnects (see the daemon's
-		// flushOutbox), shown as Pending until MessageSendResolvedMsg
-		// reconciles it by LocalID.
-		cmd = m.showNotification("message queued")
-	case msg.err != nil:
-		cmd = m.showNotification("send failed: " + msg.err.Error())
-	}
-	chatIdx := m.chatIndexByAddress(msg.accountIdx, msg.to)
-	if chatIdx < 0 {
-		return cmd
-	}
-	msgs := m.accounts[msg.accountIdx].Messages[chatIdx]
-	idx := messageIndexByLocalID(msgs, msg.localID)
-	if idx < 0 {
-		return cmd
-	}
-	isOpenChat := msg.accountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	switch {
-	case msg.err == nil:
-		if dup := messageIndexByID(msgs, msg.id); dup >= 0 && dup != idx {
-			// Its stored copy got here first, in a history window.
-			msgs, selected := removeMessageAt(msgs, idx, m.selectedMsg)
-			m.accounts[msg.accountIdx].Messages[chatIdx] = msgs
-			previewCmd := m.syncPreview(msg.accountIdx, chatIdx)
-			if isOpenChat {
-				m.selectedMsg = selected
-				m.refreshViewport()
-			}
-			return previewCmd
-		}
-		msgs[idx].ID = msg.id
-	case errors.Is(msg.err, ErrQueued):
-		if msgs[idx].ID != "" || msgs[idx].Failed {
+	echo := msgRef{localID: msg.localID}
+	// Queued for replay once the account reconnects (see the daemon's
+	// flushOutbox), shown as Pending until MessageSendResolvedMsg
+	// reconciles it by LocalID.
+	queued := errors.Is(msg.err, ErrQueued)
+	if chatIdx, idx, found := m.findLoaded(msg.accountIdx, msg.to, echo); found {
+		msgs := m.accounts[msg.accountIdx].Messages[chatIdx]
+		if queued && (msgs[idx].ID != "" || msgs[idx].Failed) {
 			return nil // its MessageSendResolvedMsg got here first
 		}
-		msgs[idx].Pending = true
-		msgs[idx].Encrypted, msgs[idx].EncMethod = false, ""
-		msgs[idx].ID = cmp.Or(msgs[idx].ID, msg.supersedes)
-	default:
-		// Still shown, so the text isn't lost, but flagged.
-		msgs[idx].Failed = true
-		msgs[idx].Encrypted, msgs[idx].EncMethod = false, ""
-		msgs[idx].ID = cmp.Or(msgs[idx].ID, msg.supersedes)
+		if dup := messageIndexByID(msgs, msg.id); msg.err == nil && dup >= 0 && dup != idx {
+			// Its stored copy got here first, in a history window.
+			return m.dropMessageAt(msg.accountIdx, chatIdx, idx)
+		}
 	}
-	if isOpenChat {
-		m.refreshViewport()
+	cmd, _ := m.changeMessage(msg.accountIdx, msg.to, echo, func(sent *Message) {
+		if msg.err == nil {
+			sent.ID = msg.id
+			return
+		}
+		// Failed, it's still shown, so the text isn't lost.
+		sent.Pending, sent.Failed = queued, !queued
+		sent.Encrypted, sent.EncMethod = false, ""
+		sent.ID = cmp.Or(sent.ID, msg.supersedes)
+	})
+	switch {
+	case queued:
+		return Batch(cmd, m.showNotification("message queued"))
+	case msg.err != nil:
+		return Batch(cmd, m.showNotification("send failed: "+msg.err.Error()))
 	}
 	return cmd
 }
@@ -1081,9 +1062,7 @@ func (m *Model) purgeSelectedMsg() Cmd {
 	if m.selectedMsg < 0 || m.selectedMsg >= len(msgs) {
 		return nil
 	}
-	idx := m.selectedMsg
-	wasLast := idx == len(msgs)-1
-	target := msgs[idx]
+	target := msgs[m.selectedMsg]
 
 	var cmds []Cmd
 	// A message with no stanza ID was never persisted under one (so there's
@@ -1096,12 +1075,7 @@ func (m *Model) purgeSelectedMsg() Cmd {
 		}
 	}
 
-	newMsgs, selectedMsg := removeMessageAt(msgs, idx, idx)
-	m.setCurrentMessages(newMsgs)
-	m.selectedMsg = selectedMsg
-	if wasLast {
-		cmds = append(cmds, m.syncPreview(m.currentAccount, chatIdx))
-	}
+	cmds = append(cmds, m.dropMessageAt(m.currentAccount, chatIdx, m.selectedMsg))
 	return Batch(cmds...)
 }
 

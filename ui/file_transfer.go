@@ -81,17 +81,18 @@ func (m *Model) actionSendFileDirect() Cmd { return m.openFilePicker(pickDirect)
 // encrypted end to end; when why ("" if not) says the server wouldn't
 // take them, once the user agreed to send them so instead. sending, if
 // not nil, runs as they're sent.
-func (m *Model) confirmSendFileDirect(paths []string, why string, sending func(*Model)) Cmd {
+func (m *Model) confirmSendFileDirect(paths []string, why string, sending func(*Model) Cmd) Cmd {
 	chat, ok := m.currentChat()
 	if !ok || chat.Address == "" || len(paths) == 0 {
 		return nil
 	}
 	accountIdx := m.currentAccount
 	send := func(m *Model) Cmd {
+		var cmd Cmd
 		if sending != nil {
-			sending(m)
+			cmd = sending(m)
 		}
-		return m.sendFileDirect(accountIdx, chat, paths, false)
+		return Batch(cmd, m.sendFileDirect(accountIdx, chat, paths, false))
 	}
 	if why != "" {
 		detail := why + "\n" + fileNames(paths) + " goes to " + chat.Name + " once they accept it, end-to-end encrypted."
@@ -155,13 +156,7 @@ func (m *Model) offerDirectSend(msg ComposedSendResultMsg) Cmd {
 		return nil
 	}
 	why := "The server won't take " + filepath.Base(msg.FailedPaths[0]) + "."
-	return m.confirmSendFileDirect(msg.FailedPaths, why, func(m *Model) {
-		msgs := m.currentMessages()
-		if i := messageIndexByLocalID(msgs, msg.FailedLocalID); i >= 0 && msg.FailedLocalID != "" {
-			var rest []Message
-			rest, m.selectedMsg = removeMessageAt(msgs, i, m.selectedMsg)
-			m.setCurrentMessages(rest)
-			m.refreshViewport()
-		}
+	return m.confirmSendFileDirect(msg.FailedPaths, why, func(m *Model) Cmd {
+		return m.dropMessage(msg.AccountIdx, msg.To, msgRef{localID: msg.FailedLocalID})
 	})
 }

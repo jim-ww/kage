@@ -162,7 +162,11 @@ func TestQueuedAnswerAfterOutcome(t *testing.T) {
 			m := modelWithChat(&fakeErrSender{})
 			m.setCurrentMessages([]Message{{IsMe: true, LocalID: "l1", Content: "hi"}})
 			m, _, _ = m.handleEventMsg(outcome)
+			notice := m.noticeText
 			m, _, _ = m.handleEventMsg(textSentMsg{to: bob, localID: "l1", err: ErrQueued})
+			if m.noticeText != notice {
+				t.Errorf("notice %q, want %q as before", m.noticeText, notice)
+			}
 			got := m.currentMessages()[0]
 			if got.Pending || got.ID != outcome.ID || got.Failed != (outcome.Err != "") {
 				t.Errorf("message = %+v, want it as it turned out", got)

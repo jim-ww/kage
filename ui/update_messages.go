@@ -49,6 +49,7 @@ func (m *Model) trimChat(accountIdx, chatIdx int) {
 	m.accounts[accountIdx].Messages[chatIdx] = trimmed
 	if isOpenChat {
 		m.selectedMsg = max(0, m.selectedMsg-drop)
+		m.unmarkGone(0, drop)
 	}
 }
 
@@ -1250,57 +1251,13 @@ func (m Model) onMessageSendResolved(msg MessageSendResolvedMsg) (Model, Cmd) {
 
 // onOutboxDeleted applies an OutboxDeletedMsg.
 func (m Model) onOutboxDeleted(msg OutboxDeletedMsg) (Model, Cmd) {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.To)
-	if chatIdx < 0 {
-		return m, nil
-	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	idx := messageIndexByLocalID(msgs, msg.LocalID)
-	if idx < 0 {
-		return m, nil
-	}
-	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	selectedMsg := m.selectedMsg
-	if !isOpenChat {
-		selectedMsg = idx // not the open chat - removeMessageAt's adjustment is meaningless, just needs to not go negative below
-	}
-	msgs, selectedMsg = removeMessageAt(msgs, idx, selectedMsg)
-	m.accounts[msg.AccountIdx].Messages[chatIdx] = msgs
-	cmd := m.syncPreview(msg.AccountIdx, chatIdx)
-	if isOpenChat {
-		m.selectedMsg = selectedMsg
-		m.refreshViewport()
-	}
+	cmd := m.dropMessage(msg.AccountIdx, msg.To, msgRef{localID: msg.LocalID})
 	return m, cmd
 }
 
 // onMessagePurged applies a MessagePurgedMsg.
 func (m Model) onMessagePurged(msg MessagePurgedMsg) (Model, Cmd) {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.Peer)
-	if chatIdx < 0 {
-		return m, nil
-	}
-	msgs := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	idx := messageIndexByID(msgs, msg.MessageID)
-	if idx < 0 {
-		return m, nil
-	}
-	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	selectedMsg := m.selectedMsg
-	if !isOpenChat {
-		selectedMsg = idx // same as OutboxDeletedMsg: no live selection to adjust, just keep it in range
-	}
-	wasLast := idx == len(msgs)-1
-	msgs, selectedMsg = removeMessageAt(msgs, idx, selectedMsg)
-	m.accounts[msg.AccountIdx].Messages[chatIdx] = msgs
-	var cmd Cmd
-	if wasLast {
-		cmd = m.syncPreview(msg.AccountIdx, chatIdx)
-	}
-	if isOpenChat {
-		m.selectedMsg = selectedMsg
-		m.refreshViewport()
-	}
+	cmd := m.dropMessage(msg.AccountIdx, msg.Peer, msgRef{id: msg.MessageID})
 	return m, cmd
 }
 

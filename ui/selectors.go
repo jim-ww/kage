@@ -171,16 +171,11 @@ func (m *Model) previewChanged(accountIdx, chatIdx, idx int) Cmd {
 // with address, and shows what became of it. found is false, and nothing
 // done, if it isn't loaded.
 func (m *Model) changeMessage(accountIdx int, address string, ref msgRef, change func(*Message)) (cmd Cmd, found bool) {
-	chatIdx := m.chatIndexByAddress(accountIdx, address)
-	if chatIdx < 0 {
+	chatIdx, idx, found := m.findLoaded(accountIdx, address, ref)
+	if !found {
 		return nil, false
 	}
-	msgs := m.accounts[accountIdx].Messages[chatIdx]
-	idx := ref.index(msgs)
-	if idx < 0 {
-		return nil, false
-	}
-	change(&msgs[idx])
+	change(&m.accounts[accountIdx].Messages[chatIdx][idx])
 	// Asked before previewChanged, which may re-sort the chats.
 	onScreen := m.isChatOnScreen(accountIdx, chatIdx)
 	cmd = m.previewChanged(accountIdx, chatIdx, idx)
@@ -188,6 +183,60 @@ func (m *Model) changeMessage(accountIdx int, address string, ref msgRef, change
 		m.refreshViewport()
 	}
 	return cmd, true
+}
+
+// findLoaded is where the loaded message ref names is, in the chat with
+// address.
+func (m Model) findLoaded(accountIdx int, address string, ref msgRef) (chatIdx, idx int, found bool) {
+	chatIdx = m.chatIndexByAddress(accountIdx, address)
+	if chatIdx < 0 {
+		return -1, -1, false
+	}
+	idx = ref.index(m.accounts[accountIdx].Messages[chatIdx])
+	return chatIdx, idx, idx >= 0
+}
+
+// dropMessage takes the loaded message ref names out of the chat with
+// address, if it's there; see dropMessageAt.
+func (m *Model) dropMessage(accountIdx int, address string, ref msgRef) Cmd {
+	chatIdx, idx, found := m.findLoaded(accountIdx, address, ref)
+	if !found {
+		return nil
+	}
+	return m.dropMessageAt(accountIdx, chatIdx, idx)
+}
+
+// dropMessageAt takes the loaded message at idx out of a chat, and shows it
+// without. The selection stays on its message, or goes to the one that took
+// the place of the one gone, -1 with none left.
+func (m *Model) dropMessageAt(accountIdx, chatIdx, idx int) Cmd {
+	msgs := slices.Delete(m.accounts[accountIdx].Messages[chatIdx], idx, idx+1)
+	m.accounts[accountIdx].Messages[chatIdx] = msgs
+	// Asked before syncPreview, which may re-sort the chats.
+	onScreen := m.isChatOnScreen(accountIdx, chatIdx)
+	cmd := m.syncPreview(accountIdx, chatIdx)
+	if !onScreen {
+		return cmd
+	}
+	if m.selectedMsg > idx || m.selectedMsg == len(msgs) {
+		m.selectedMsg--
+	}
+	m.unmarkGone(idx, 1)
+	m.refreshViewport()
+	return cmd
+}
+
+// unmarkGone keeps the flash and the last click on their messages of the
+// chat on screen once n of them from first on are gone, or drops them.
+func (m *Model) unmarkGone(first, n int) {
+	for _, mark := range []*int{&m.flashMsgIdx, &m.lastClickedMsgIdx} {
+		switch {
+		case *mark >= first+n:
+			*mark -= n
+		case *mark >= first:
+			*mark = -1
+		}
+	}
 }
 
 // syncPreview makes a chat's preview its newest message, once messages came,
@@ -622,21 +671,6 @@ func messageIndexByLocalID(msgs []Message, localID string) int {
 		return -1
 	}
 	return slices.IndexFunc(msgs, func(msg Message) bool { return msg.LocalID == localID })
-}
-
-// removeMessageAt removes the message at idx, for one never sent, returning
-// selectedMsg adjusted to stay on its message.
-func removeMessageAt(msgs []Message, idx, selectedMsg int) ([]Message, int) {
-	msgs = slices.Delete(msgs, idx, idx+1)
-	switch {
-	case len(msgs) == 0:
-		selectedMsg = -1
-	case selectedMsg > idx:
-		selectedMsg--
-	case selectedMsg == idx && selectedMsg >= len(msgs):
-		selectedMsg = len(msgs) - 1
-	}
-	return msgs, selectedMsg
 }
 
 // forgetHistoryLoads drops the in-flight marks, which are only about the

@@ -231,6 +231,9 @@ func TestUploadRefusedOffersDirect(t *testing.T) {
 	if len(d.sent) != 1 || len(m.currentMessages()) != 0 {
 		t.Errorf("sent %v, %d messages left: want sent, placeholder gone", d.sent, len(m.currentMessages()))
 	}
+	if got := previewedChat(t, m).LastMessage; got != "" {
+		t.Errorf("the chat list still previews %q", got)
+	}
 }
 
 // TestChatSettingsSendFilesDirectly: the chat settings open the picker
