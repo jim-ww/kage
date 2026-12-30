@@ -1203,7 +1203,7 @@ func (q *Queries) GetRoomStanzaIDByIDAttr(ctx context.Context, arg GetRoomStanza
 
 const getRosterVersion = `-- name: GetRosterVersion :one
 SELECT ver
-FROM rosterVer
+FROM rosterVersions
 WHERE accountJID = ?1
 `
 
@@ -4983,7 +4983,7 @@ func (q *Queries) UpsertRoster(ctx context.Context, arg UpsertRosterParams) erro
 }
 
 const upsertRosterVersion = `-- name: UpsertRosterVersion :exec
-INSERT INTO rosterVer (accountJID, ver)
+INSERT INTO rosterVersions (accountJID, ver)
 VALUES (?1, ?2)
 ON CONFLICT(accountJID) DO UPDATE
 SET ver = excluded.ver

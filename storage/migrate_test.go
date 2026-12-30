@@ -342,3 +342,41 @@ func TestOmemoTrustGetsItsPeers(t *testing.T) {
 		t.Errorf("bob's own decision = %d, %v; want 1", got, err)
 	}
 }
+
+// TestOldRosterVersionsForgotten: a roster version from before contacts
+// deleted elsewhere were removed isn't used again, one stored since is.
+func TestOldRosterVersionsForgotten(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	legacy, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := legacy.Exec(`
+		CREATE TABLE rosterVer (accountJID TEXT NOT NULL PRIMARY KEY, ver TEXT NOT NULL) WITHOUT ROWID;
+		INSERT INTO rosterVer VALUES ('me@example.com', '7');`); err != nil {
+		t.Fatal(err)
+	}
+	legacy.Close()
+
+	ctx := t.Context()
+	db, q, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ver, err := q.GetRosterVersion(ctx, "me@example.com"); !errors.Is(err, sql.ErrNoRows) {
+		t.Errorf("version %q, %v; want none", ver, err)
+	}
+	if err := q.UpsertRosterVersion(ctx, UpsertRosterVersionParams{AccountJid: "me@example.com", Ver: "8"}); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	db, q, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if ver, err := q.GetRosterVersion(ctx, "me@example.com"); err != nil || ver != "8" {
+		t.Errorf("version %q, %v; want 8 kept", ver, err)
+	}
+}

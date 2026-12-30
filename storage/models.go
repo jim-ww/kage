@@ -266,7 +266,7 @@ type Rosterjid struct {
 	Ask        bool   `db:"ask"`
 }
 
-type Rosterver struct {
+type Rosterversion struct {
 	Accountjid string `db:"accountjid"`
 	Ver        string `db:"ver"`
 }

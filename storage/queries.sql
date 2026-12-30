@@ -15,7 +15,7 @@ SET
 
 
 -- name: UpsertRosterVersion :exec
-INSERT INTO rosterVer (accountJID, ver)
+INSERT INTO rosterVersions (accountJID, ver)
 VALUES (sqlc.arg(account_jid), sqlc.arg(ver))
 ON CONFLICT(accountJID) DO UPDATE
 SET ver = excluded.ver;
@@ -23,7 +23,7 @@ SET ver = excluded.ver;
 
 -- name: GetRosterVersion :one
 SELECT ver
-FROM rosterVer
+FROM rosterVersions
 WHERE accountJID = sqlc.arg(account_jid);
 
 

@@ -500,7 +500,12 @@ CREATE TABLE IF NOT EXISTS roomPrivates (
 
 -- Roster storage
 
-CREATE TABLE IF NOT EXISTS rosterVer (
+-- Versions stored by releases that didn't remove contacts deleted elsewhere:
+-- asked for by one, the server says nothing changed and they'd stay. Without
+-- it, the whole roster is fetched once more.
+DROP TABLE IF EXISTS rosterVer;
+
+CREATE TABLE IF NOT EXISTS rosterVersions (
 	accountJID TEXT NOT NULL PRIMARY KEY,
 	ver        TEXT NOT NULL
 ) WITHOUT ROWID;
