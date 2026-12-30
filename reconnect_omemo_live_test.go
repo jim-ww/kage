@@ -64,6 +64,10 @@ func TestReconnectResyncsOmemoDeviceListsForNewPeerDevice(t *testing.T) {
 		tlsConfig: tlsConfig,
 	}
 	aliceSess.client.Store(aliceClient)
+	// On the server too: the reconnect drops contacts it doesn't list.
+	if err := aliceClient.SetRosterName(ctx, bobAcc.jid, "bob"); err != nil {
+		t.Fatalf("adding bob to alice's roster: %v", err)
+	}
 	aliceSess.roster.Store(&map[string]rosterEntry{bobAcc.jid: {Subs: "both"}})
 	setupOmemo(ctx, aliceSess)
 	if aliceSess.omemoV1() == nil {
