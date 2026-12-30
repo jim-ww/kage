@@ -311,6 +311,10 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 	}()
 
 	msg = normalizeKey(msg)
+	if mouse, ok := msg.(event.MouseMsg); ok && m.hover != nil {
+		// Over a modal too, for what's under it once it closes.
+		m.hover.x, m.hover.y = mouse.Mouse().X, mouse.Mouse().Y
+	}
 	if cmd, ok := m.callBarInput(msg); ok {
 		return m, cmd
 	}

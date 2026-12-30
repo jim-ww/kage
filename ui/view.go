@@ -38,7 +38,7 @@ type lastFrame struct {
 
 // Frame is the screen as cells: drawn again, or the last frame when the
 // Update before changed nothing it shows.
-func (m Model) Frame() *draw.Grid {
+func (m *Model) Frame() *draw.Grid {
 	defer logSlowFrame("view", nil, time.Now())
 	f := m.lastFrame
 	if f == nil {
@@ -48,6 +48,15 @@ func (m Model) Frame() *draw.Grid {
 		f.reuse = false
 		return f.grid
 	}
+	m.drawFrameOver(f)
+	if m.hoverStill() {
+		m.drawFrameOver(f)
+	}
+	return f.grid
+}
+
+// drawFrameOver draws the whole screen into f.
+func (m Model) drawFrameOver(f *lastFrame) {
 	// The last frame's cells are drawn over: the loop only ever shows the
 	// latest frame.
 	f.spots = f.spots[:0]
@@ -56,7 +65,6 @@ func (m Model) Frame() *draw.Grid {
 	if len(f.spots) > 0 {
 		f.images = frameImages(f.grid, f.spots)
 	}
-	return f.grid
 }
 
 // View is the screen as lines of styled text.

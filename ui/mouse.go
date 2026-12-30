@@ -214,6 +214,13 @@ func (m Model) isReactKeyHovered(i int) bool {
 // handleMouseMotion updates what's hovered. In a chat, hovering a message
 // selects it, as the chat list cursor follows the mouse.
 func (m Model) handleMouseMotion(msg event.MouseMotion) (Updated, Cmd) {
+	if m.dragging() && msg.Button == event.MouseNone {
+		// Let go where the terminal didn't tell, outside the window, say.
+		next, cmd := m.handleMouseRelease(event.MouseRelease(msg))
+		m = next.(Model)
+		cmd = Batch(cmd, m.pointAt(msg))
+		return m, cmd
+	}
 	if m.resizingSidebar {
 		if z := m.zone.Get(zonePaneSidebar); !z.IsZero() {
 			m.sidebarWidthOverride = msg.Mouse().X - z.StartX
@@ -255,21 +262,19 @@ func (m *Model) pointerGone() Cmd {
 	return Batch(cmd, m.pointAt(outside))
 }
 
-// pointAt has what's under msg hovered.
-func (m *Model) pointAt(msg event.MouseMotion) Cmd {
-	m.hover.x = msg.Mouse().X
-	m.hover.y = msg.Mouse().Y
+// dragging is whether a border or a scrollbar is being dragged.
+func (m Model) dragging() bool {
+	return m.resizingSidebar || m.resizingInput || m.chatListDrag || m.scrollDrag != nil
+}
 
-	newHoverID := m.zoneUnderMouse(msg)
+// pointAt has what's under msg hovered, and the pane it's in selected, a
+// message too.
+func (m *Model) pointAt(msg event.MouseMotion) Cmd {
 	prevHoverID := m.hover.id
+	changed := m.hoverAt(msg)
 	var hoverCmd Cmd
-	if newHoverID != m.hover.id {
-		m.hover.id = newHoverID
-		m.hover.devicesID = ""
-		m.hoverGen++
-		if _, ok := chatIndexFromZone(newHoverID); ok {
-			hoverCmd = hoverDevicesTimer(newHoverID, m.hoverGen)
-		}
+	if _, ok := chatIndexFromZone(m.hover.id); ok && m.hover.id != prevHoverID {
+		hoverCmd = hoverDevicesTimer(m.hover.id, m.hoverGen)
 	}
 
 	{
@@ -286,83 +291,91 @@ func (m *Model) pointAt(msg event.MouseMotion) Cmd {
 		}
 	}
 
-	if m.selectedView == viewChat {
-		// One move can change several hover states; their rows are
-		// re-rendered in one refreshViewportSelectionMulti, which is costly.
-		var changed []int
+	if idx, ok := messageIndexFromZone(m.hover.id); ok && m.selectedView == viewChat && idx != m.selectedMsg && !m.hoverSelectDisabled {
+		changed = append(changed, m.selectedMsg, idx)
+		m.selectedMsg = idx
+		m.lastClickedMsgIdx = -1
+		m.lastClickTime = time.Time{}
+	}
 
-		// The hovered row's tint follows the pointer even when the
-		// selection doesn't (hoverSelectDisabled).
-		prevRow, prevOK := messageIndexFromZone(prevHoverID)
-		newRow, newOK := messageIndexFromZone(m.hover.id)
-		if prevOK != newOK || prevRow != newRow {
-			if prevOK {
-				changed = append(changed, prevRow)
-			}
-			if newOK {
-				changed = append(changed, newRow)
-			}
-		}
+	if len(changed) > 0 {
+		m.refreshViewportSelectionMulti(changed...)
+	}
+	return hoverCmd
+}
 
-		if idx, ok := messageIndexFromZone(m.hover.id); ok && idx != m.selectedMsg && !m.hoverSelectDisabled {
-			changed = append(changed, m.selectedMsg, idx)
-			m.selectedMsg = idx
-			m.lastClickedMsgIdx = -1
-			m.lastClickTime = time.Time{}
-		}
+// hoverStill has what's under the pointer hovered after a frame that moved
+// it: a scroll, a menu closed. Reports whether that shows. What's hovered
+// alone, so a still pointer selects nothing; and nothing new if nothing is,
+// as the keyboard moving the selection has it.
+func (m *Model) hoverStill() bool {
+	if m.hover == nil || m.hover.id == "" || m.modals.Open() || m.dragging() {
+		return false
+	}
+	before := *m.hover
+	changed := m.hoverAt(event.MouseMotion{X: m.hover.x, Y: m.hover.y})
+	if *m.hover == before {
+		return false
+	}
+	if len(changed) > 0 {
+		m.refreshViewportSelectionMulti(changed...)
+	}
+	return true
+}
 
-		// See hoverState.replyKeyIdx.
-		newReplyKeyIdx := -1
-		if idx, ok := messageIndexFromZone(m.hover.id); ok && m.isReplyKeyHovered(idx) {
-			newReplyKeyIdx = idx
-		}
-		if newReplyKeyIdx != m.hover.replyKeyIdx {
-			changed = append(changed, m.hover.replyKeyIdx, newReplyKeyIdx)
-			m.hover.replyKeyIdx = newReplyKeyIdx
-		}
+// hoverAt has what's under msg hovered, and returns the messages that look
+// different for it: their rows are to be re-rendered in one
+// refreshViewportSelectionMulti, which is costly.
+func (m *Model) hoverAt(msg event.MouseMotion) (changed []int) {
+	m.hover.x, m.hover.y = msg.X, msg.Y
+	prevRow, prevOK := messageIndexFromZone(m.hover.id)
+	if id := m.zoneUnderMouse(msg); id != m.hover.id {
+		m.hover.id = id
+		m.hover.devicesID = ""
+		m.hoverGen++
+	}
 
-		newReactKeyIdx := -1
-		if idx, ok := messageIndexFromZone(m.hover.id); ok && m.isReactKeyHovered(idx) {
-			newReactKeyIdx = idx
+	// The hovered row's tint follows the pointer even when the selection
+	// doesn't (hoverSelectDisabled).
+	row, ok := messageIndexFromZone(m.hover.id)
+	if prevOK != ok || prevRow != row {
+		if prevOK {
+			changed = append(changed, prevRow)
 		}
-		if newReactKeyIdx != m.hover.reactKeyIdx {
-			changed = append(changed, m.hover.reactKeyIdx, newReactKeyIdx)
-			m.hover.reactKeyIdx = newReactKeyIdx
-		}
-
-		newExpandBtnIdx := -1
-		if idx, ok := messageIndexFromZone(m.hover.id); ok && m.isExpandButtonHovered(idx) {
-			newExpandBtnIdx = idx
-		}
-		if newExpandBtnIdx != m.hover.expandBtnIdx {
-			changed = append(changed, m.hover.expandBtnIdx, newExpandBtnIdx)
-			m.hover.expandBtnIdx = newExpandBtnIdx
-		}
-
-		newReactionMsgIdx, newReactionIdx := -1, -1
-		if idx, ok := messageIndexFromZone(m.hover.id); ok {
-			msgs := m.currentMessages()
-			if idx >= 0 && idx < len(msgs) {
-				for j := range msgs[idx].Reactions {
-					if m.isReactionHovered(idx, j) {
-						newReactionMsgIdx, newReactionIdx = idx, j
-						break
-					}
-				}
-			}
-		}
-		if newReactionMsgIdx != m.hover.reactionMsgIdx || newReactionIdx != m.hover.reactionIdx {
-			changed = append(changed, m.hover.reactionMsgIdx, newReactionMsgIdx)
-			m.hover.reactionMsgIdx = newReactionMsgIdx
-			m.hover.reactionIdx = newReactionIdx
-		}
-
-		if len(changed) > 0 {
-			m.refreshViewportSelectionMulti(changed...)
+		if ok {
+			changed = append(changed, row)
 		}
 	}
 
-	return hoverCmd
+	// See hoverState.replyKeyIdx.
+	follow := func(drawn *int, hovered func(int) bool) {
+		now := -1
+		if ok && hovered(row) {
+			now = row
+		}
+		if now != *drawn {
+			changed = append(changed, *drawn, now)
+			*drawn = now
+		}
+	}
+	follow(&m.hover.replyKeyIdx, m.isReplyKeyHovered)
+	follow(&m.hover.reactKeyIdx, m.isReactKeyHovered)
+	follow(&m.hover.expandBtnIdx, m.isExpandButtonHovered)
+
+	reactionMsgIdx, reactionIdx := -1, -1
+	if msgs := m.currentMessages(); ok && row >= 0 && row < len(msgs) {
+		for j := range msgs[row].Reactions {
+			if m.isReactionHovered(row, j) {
+				reactionMsgIdx, reactionIdx = row, j
+				break
+			}
+		}
+	}
+	if reactionMsgIdx != m.hover.reactionMsgIdx || reactionIdx != m.hover.reactionIdx {
+		changed = append(changed, m.hover.reactionMsgIdx, reactionMsgIdx)
+		m.hover.reactionMsgIdx, m.hover.reactionIdx = reactionMsgIdx, reactionIdx
+	}
+	return changed
 }
 
 // motionFrameState is everything handleMouseMotion changes that a frame
