@@ -8,7 +8,7 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
 - security:
   - our own messages signed by another OpenPGP key our account announces aren't marked while it waits for trust (checkOpenPGPSigner): no screen lists our own keys to trust them on, as Verify your other devices does for OMEMO
 - daemon:
-  - ? new contacts loaded by a connection the user ends just then (want.Err() after connectAccountLive, in account.go and adapter.go) are never told to an attached TUI: the next connection takes them for known
+  - ? the first connection merges the roster otherwise than a reconnect (connectAccountLive, refreshRoster in account.go): only a reconnect drops contacts deleted elsewhere meanwhile and passes over rooms on the roster; only the first connection keeps in memory that a subscription is awaited (Ask)
 - code and tests:
   - the UI's message handlers repeat the same steps and have drifted apart, hence some of the review's bugs
   - syncArchive (account.go) is only called by tests

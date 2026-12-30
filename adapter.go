@@ -214,6 +214,7 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 		return err
 	}
 	if want.Err() != nil {
+		tellNewChats(a.srv, accountIdx, newChats, newMessages)
 		return nil // taken offline again meanwhile
 	}
 	if err != nil {

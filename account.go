@@ -948,6 +948,7 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 	want, _ := sess.wantOnline(ctx)
 	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, a, sess)
 	if want.Err() != nil {
+		tellNewChats(srv, idx, newChats, newMessages)
 		return // taken offline meanwhile
 	}
 	if err != nil {
@@ -970,6 +971,14 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 	go a.flushOutbox(ctx, sess)
 
 	triggerArchiveSync(ctx, srv, idx, sess)
+}
+
+// tellNewChats tells the TUIs of the chats a connection loaded before the
+// account was taken offline: the next one takes their contacts for known.
+func tellNewChats(srv *ipc.Server, accountIdx int, chats []ui.Chat, messages map[int][]ui.Message) {
+	for i, chat := range chats {
+		broadcast(srv, ui.ChatAddedMsg{AccountIdx: accountIdx, Chat: chat, Messages: messages[i]})
+	}
 }
 
 // retryInitialConnect retries connectAccountLive with backoff after the first
