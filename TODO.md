@@ -9,7 +9,6 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - our own messages signed by another OpenPGP key our account announces aren't marked while it waits for trust (checkOpenPGPSigner): no screen lists our own keys to trust them on, as Verify your other devices does for OMEMO
 - daemon:
   - ? new contacts loaded by a connection the user ends just then (want.Err() after connectAccountLive, in account.go and adapter.go) are never told to an attached TUI: the next connection takes them for known
-  - config.toml is read from ~/.config/kage whatever $XDG_CONFIG_HOME is, the database and the rest are kept under $XDG_CONFIG_HOME
 - code and tests:
   - the UI's message handlers repeat the same steps and have drifted apart, hence some of the review's bugs
   - syncArchive (account.go) is only called by tests

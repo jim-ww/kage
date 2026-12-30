@@ -442,12 +442,15 @@ func File(name string) (string, error) {
 	return filepath.Join(dir, name), nil
 }
 
-// Load reads path, else $KAGE_CONFIG, else ~/.config/kage/config.toml. Only
-// the last may be missing: it's the defaults then. Never one just lying in
-// the current directory: a config can run commands.
+// Load reads path, else $KAGE_CONFIG, else defaultConfigPath. Only the last
+// may be missing: it's the defaults then. Never one just lying in the
+// current directory: a config can run commands.
 func Load(path string) (Config, error) {
-	defaultPath, _ := defaultConfigPath()
+	defaultPath, defaultErr := defaultConfigPath()
 	path = cmp.Or(path, strings.TrimSpace(os.Getenv("KAGE_CONFIG")), defaultPath)
+	if path == "" {
+		return defaultConfig(), defaultErr
+	}
 	cfg, found, err := loadConfigFile(path)
 	if err != nil {
 		return defaultConfig(), err

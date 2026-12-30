@@ -25,6 +25,8 @@ Clicking the tray icon opens a window in a terminal (see [`desktop.terminal_cmd`
 | Logs | `~/.config/kage/debug.log` |
 | Downloaded attachments | `~/.cache/kage/attachments` (see [`media.attachments_dir`](https://jim-ww.github.io/kage/config.html.md#media.attachments_dir)) |
 
+With `$XDG_CONFIG_HOME` set, that folder takes the place of `~/.config`. A `config.toml` in `~/.config/kage` is still read if there's none there.
+
 [`kage export`](https://jim-ww.github.io/kage/cli.html.md#kage-export) saves your message history to a file, and [`kage import`](https://jim-ww.github.io/kage/cli.html.md#kage-import) loads it back, on this computer or another.
 
 ## XMPP, briefly

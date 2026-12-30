@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -14,18 +15,26 @@ import (
 	"github.com/jim-ww/kage/ui"
 )
 
-// defaultConfigPath is ~/.config/kage/config.toml, its directory created if
-// it doesn't exist.
+// defaultConfigPath is config.toml in kage's own directory, or the one in
+// ~/.config/kage if only that is there: versions up to 0.24 read it whatever
+// $XDG_CONFIG_HOME is.
 func defaultConfigPath() (string, error) {
+	path, err := File("config.toml")
+	if err != nil {
+		return "", fmt.Errorf("finding kage's directory: %w", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		return path, nil
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", fmt.Errorf("finding home directory: %w", err)
+		return path, nil
 	}
-	dir := filepath.Join(home, ".config", "kage")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", fmt.Errorf("creating %s: %w", dir, err)
+	old := filepath.Join(home, ".config", "kage", "config.toml")
+	if _, err := os.Stat(old); err != nil {
+		return path, nil
 	}
-	return filepath.Join(dir, "config.toml"), nil
+	return old, nil
 }
 
 // SetKeyringPassword stores password in the OS keyring for jid, under the
