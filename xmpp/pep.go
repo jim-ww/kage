@@ -1,6 +1,7 @@
 package xmpp
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/xml"
@@ -49,12 +50,27 @@ type OpenPGPKeyMetadata struct {
 // PublishOpenPGPKey publishes fingerprint's raw key data (as returned by
 // gpg.Export — not armored) to our own PEP nodes: the key itself, then
 // the metadata node with its fingerprint added to the keys already
-// announced there (XEP-0373 §4.1, §4.2).
+// announced there (XEP-0373 §4.1, §4.2). One published as it is keeps its
+// date: a new one has contacts fetch it again.
 func (c *Client) PublishOpenPGPKey(ctx context.Context, fingerprint string, keyData []byte) error {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
+	if err := c.requirePEP(ctx); err != nil {
+		return err
+	}
 	fingerprint = strings.ToUpper(fingerprint)
-	now := time.Now().UTC()
+	own := c.JID.Bare().String()
+	announced, err := c.FetchOpenPGPKeyMetadata(ctx, own)
+	var se stanza.Error
+	if err != nil && !(errors.As(err, &se) && se.Condition == stanza.ItemNotFound) {
+		return fmt.Errorf("fetching announced keys: %w", err)
+	}
+	date := time.Now().UTC()
+	if i := slices.IndexFunc(announced, func(k OpenPGPKeyMetadata) bool { return k.Fingerprint == fingerprint }); i >= 0 && !announced[i].Date.IsZero() {
+		if published, err := c.FetchOpenPGPKey(ctx, own, fingerprint); err == nil && bytes.Equal(published, keyData) {
+			date = announced[i].Date.UTC()
+		}
+	}
 	keyElem := func() xml.TokenReader {
 		return xmlstream.Wrap(
 			xmlstream.Wrap(
@@ -64,16 +80,11 @@ func (c *Client) PublishOpenPGPKey(ctx context.Context, fingerprint string, keyD
 			xml.StartElement{Name: xml.Name{Space: pepOpenPGPNS, Local: "pubkey"}},
 		)
 	}
-	if err := c.publishWithOptions(ctx, pepKeyNodePrefix+fingerprint, now.Format(time.RFC3339), keyElem, openPGPNodeOptions...); err != nil {
+	if err := c.publishWithOptions(ctx, pepKeyNodePrefix+fingerprint, date.Format(time.RFC3339), keyElem, openPGPNodeOptions...); err != nil {
 		return fmt.Errorf("publishing key node: %w", err)
 	}
 
-	announced, err := c.FetchOpenPGPKeyMetadata(ctx, c.JID.Bare().String())
-	var se stanza.Error
-	if err != nil && !(errors.As(err, &se) && se.Condition == stanza.ItemNotFound) {
-		return fmt.Errorf("fetching announced keys: %w", err)
-	}
-	keys := []OpenPGPKeyMetadata{{Fingerprint: fingerprint, Date: now}}
+	keys := []OpenPGPKeyMetadata{{Fingerprint: fingerprint, Date: date}}
 	for _, k := range announced {
 		if k.Fingerprint != fingerprint {
 			keys = append(keys, k)

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jim-ww/kage/config"
 	"github.com/zalando/go-keyring"
@@ -28,8 +29,9 @@ type ownKeysNode struct {
 }
 
 var (
-	announcedFpr = regexp.MustCompile(`v4-fingerprint=["']([^"']*)`)
-	keyNodeFpr   = regexp.MustCompile(`<publish[^>]* node=["']urn:xmpp:openpgp:0:public-keys:([^"']*)`)
+	announcedFpr  = regexp.MustCompile(`v4-fingerprint=["']([^"']*)`)
+	announcedDate = regexp.MustCompile(`<pubkey-metadata[^>]* date=["']([^"']*)`)
+	keyNodeFpr    = regexp.MustCompile(`<publish[^>]* node=["']urn:xmpp:openpgp:0:public-keys:([^"']*)`)
 )
 
 func (n *ownKeysNode) answer(iq fakeStanza) (string, bool) {
@@ -87,6 +89,48 @@ func TestOwnKeyAnnouncedByFingerprint(t *testing.T) {
 				t.Errorf("published %v and announced %v, want %s, with %s announced too", published, announced, fpr, otherOwnFpr)
 			}
 		})
+	}
+}
+
+// TestUnchangedKeyKeepsItsDate: our key published again as it is keeps the
+// date it was announced with, which has contacts fetch it again if it
+// changes; one that changed since gets a new one.
+func TestUnchangedKeyKeepsItsDate(t *testing.T) {
+	newTestKeyring(t)
+	k := &carolsKey{fpr: genOpenPGPKey(t, "xmpp:"+fakeUser)}
+	const date = "2026-01-01T00:00:00Z"
+	k.publish(exportKey(t, k.fpr), date)
+
+	for _, changed := range []bool{false, true} {
+		if changed {
+			runGPG(t, "--quick-set-expire", k.fpr, "10y")
+		}
+		dates := make(chan string, 10)
+		o := newOnlineAccount(t)
+		o.a.useGPG, o.account.GPGKeyID = true, k.fpr
+		o.srv.answer = func(iq fakeStanza) (string, bool) {
+			const node = "urn:xmpp:openpgp:0:public-keys"
+			switch {
+			case iq.Type == "set" && strings.Contains(iq.Inner, node):
+				if m := announcedDate.FindStringSubmatch(iq.Inner); m != nil {
+					dates <- m[1]
+				}
+				return iq.result(""), true
+			case strings.Contains(iq.Inner, node):
+				iq.To = carol // whose keys k answers for
+				return k.answer(iq)
+			}
+			return (&ownKeysNode{}).answer(iq)
+		}
+		o.start(t)
+		select {
+		case got := <-dates:
+			if (got != date) != changed {
+				t.Errorf("changed: %v: announced with date %s, was %s", changed, got, date)
+			}
+		case <-time.After(comeOnlineWait):
+			t.Fatal("the key wasn't announced")
+		}
 	}
 }
 
