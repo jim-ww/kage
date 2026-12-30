@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"mellium.im/xmpp/stanza"
 
@@ -41,7 +42,8 @@ func (s *accountSession) status() ui.Presence {
 // the server sends back in return finds it (RFC 6121 §2.2).
 //
 // Invisible on a server that can't hide us, it takes the account offline
-// instead of showing us, and returns errCantHide.
+// instead of showing us, and returns errCantHide. One that can't just now is
+// asked again meanwhile (hideLater).
 func (s *accountSession) sendInitialPresence(ctx context.Context, a *adapter, client *xmpp.Client) error {
 	// A new stream starts active (XEP-0352 §3): with no window focused,
 	// the server can hold back what isn't urgent from the start.
@@ -56,6 +58,10 @@ func (s *accountSession) sendInitialPresence(ctx context.Context, a *adapter, cl
 	}
 	slog.Warn("sending initial presence", "jid", s.account.JID, "status", status, "err", err)
 	if refused := (stanza.Error{}); status == ui.PresenceInvisible && errors.As(err, &refused) {
+		if refusedForNow(err) {
+			go s.hideLater(ctx, a, client)
+			return nil
+		}
 		return a.leaveUnhidden(s, refused)
 	}
 	return nil
@@ -82,6 +88,45 @@ func (s *accountSession) announce(ctx context.Context, client *xmpp.Client) (sta
 		s.own.told = status
 	}
 	return status, err
+}
+
+// hideRetries is how long to wait before each time a server that couldn't
+// make us invisible is asked again.
+var hideRetries = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 15 * time.Second}
+
+// refusedForNow reports whether err is the server failing at what may work
+// if tried again (RFC 6120 §8.3.2), rather than it saying no.
+func refusedForNow(err error) bool {
+	var refused stanza.Error
+	return errors.As(err, &refused) && (refused.Type == stanza.Wait || refused.Condition == stanza.InternalServerError)
+}
+
+// hideLater asks client's server again to make us invisible, no presence
+// having been sent on its stream: nobody sees us meanwhile. Refused for good,
+// or every time, s goes offline. It's over once another status is told or the
+// stream has ended: the next one starts anew.
+func (s *accountSession) hideLater(ctx context.Context, a *adapter, client *xmpp.Client) {
+	var err error
+	for _, wait := range hideRetries {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		if client.Ended() {
+			return
+		}
+		if err = s.tellStatus(ctx, client); !refusedForNow(err) {
+			break
+		}
+	}
+	if err == nil {
+		return
+	}
+	slog.Warn("going invisible", "jid", s.account.JID, "err", err)
+	if refused := (stanza.Error{}); errors.As(err, &refused) {
+		_ = a.leaveUnhidden(s, refused)
+	}
 }
 
 // errCantHide is an account taken offline as its server can't make it
@@ -149,11 +194,22 @@ func (s *accountSession) resumeStatus(ctx context.Context, a *adapter, prev, cli
 	if err != nil {
 		slog.Warn("sending the status chosen while disconnected", "jid", s.account.JID, "err", err)
 	}
+	if chosen == ui.PresenceInvisible && refusedForNow(err) && s.unannounced() {
+		go s.hideLater(ctx, a, client) // the stream before was still being asked
+		return
+	}
 	if statusRefused(client, err) && a.dropRefusedStatus(s, chosen) {
 		// Shown as set since it was chosen.
 		broadcast(a.srv, ui.AccountStatusChangedMsg{Index: s.accountIdx, Status: s.status()})
 		broadcast(a.srv, ui.NoticeMsg{Text: "setting " + s.account.JID + "'s status: " + err.Error()})
 	}
+}
+
+// unannounced reports whether the server was told no status of ours yet.
+func (s *accountSession) unannounced() bool {
+	s.own.mu.Lock()
+	defer s.own.mu.Unlock()
+	return s.own.told == ui.PresenceOffline
 }
 
 // statusRefused reports whether err, telling client's server a status, is

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -202,4 +203,68 @@ func TestStatusChosenWhileRefusedAtFirst(t *testing.T) {
 	o.handlesEvents(t, "online")
 	o.wantStatus(t, s, ui.PresenceAway)
 	o.told(t, "invisible", "away")
+}
+
+// TestInvisibleRefusedForNow: a server that can't hide us just now is asked
+// again, the account online unseen meanwhile; it goes offline only once
+// refused for good, or every time.
+func TestInvisibleRefusedForNow(t *testing.T) {
+	retries := hideRetries
+	t.Cleanup(func() { hideRetries = retries })
+	hideRetries = []time.Duration{10 * time.Millisecond, 10 * time.Millisecond, 10 * time.Millisecond}
+
+	const forNow = `<error type='wait'><resource-constraint xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/></error>`
+	const forGood = `<error type='cancel'><not-allowed xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/></error>`
+	for name, tc := range map[string]struct {
+		answers []string // to each time it's asked, the last from then on, "" for yes
+		asked   int
+		online  bool
+	}{
+		"then hidden":           {[]string{forNow, forNow, ""}, 3, true},
+		"then refused for good": {[]string{forNow, forGood}, 2, false},
+		"every time":            {[]string{forNow}, 4, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := newOnlineAccount(t)
+			o.refuseInvisible(t, func() {})
+			inner := o.srv.answer
+			var asked atomic.Int32
+			o.srv.answer = func(iq fakeStanza) (string, bool) {
+				if !strings.HasPrefix(iq.Inner, "<invisible ") {
+					return inner(iq)
+				}
+				n := int(asked.Add(1))
+				if answer := tc.answers[min(n, len(tc.answers))-1]; answer != "" {
+					return iq.reply("error", answer), true
+				}
+				return iq.result(""), true
+			}
+			o.account.Status = presenceNames[ui.PresenceInvisible]
+			o.start(t)
+			var s *accountSession
+			eventually(t, comeOnlineWait, "it's settled", func() bool {
+				s, _ = o.a.session(0)
+				if s == nil || int(asked.Load()) < tc.asked {
+					return false
+				}
+				return tc.online && !s.unannounced() || !tc.online && s.status() == ui.PresenceOffline
+			})
+			if got := int(asked.Load()); got != tc.asked {
+				t.Errorf("asked %d times, want %d", got, tc.asked)
+			}
+			if tc.online {
+				o.handlesEvents(t, "hidden")
+				if s.status() != ui.PresenceInvisible {
+					t.Errorf("the status is %q", presenceNames[s.status()])
+				}
+			} else {
+				eventually(t, comeOnlineWait, "the connection is closed", func() bool { return s.client.Load().Closed() })
+			}
+			for _, told := range o.srv.toldStatuses() {
+				if told != "invisible" && told != "unavailable" {
+					t.Errorf("the server was told %q: we were seen", told)
+				}
+			}
+		})
+	}
 }
