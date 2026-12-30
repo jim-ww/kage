@@ -138,6 +138,10 @@ func (m *Model) placeAndTrim(accountIdx, chatIdx int, newMsgs ...Message) (newes
 			if acct.HistoryNewer[chatIdx] && at >= msgs[len(msgs)-1].SentAt.Unix() {
 				m.countUnloaded(accountIdx, chatIdx, 0, 1)
 				newest = at >= acct.Chats[chatIdx].LastActivity.Unix()
+				key := chatKey{accountIdx, acct.Chats[chatIdx].Address}
+				if left, loading := m.leftOut[key]; loading {
+					m.leftOut[key] = append(left, msg)
+				}
 				continue
 			}
 		}
@@ -261,7 +265,7 @@ func (m *Model) noteNewest(accountIdx, chatIdx int, msg Message) Cmd {
 
 // mergeLiveTail appends to fresh, a just-loaded tail window, the messages of
 // old newer than fresh's last: ones that arrived while it loaded. The unsent
-// are placeUnsent's.
+// are placeByTime's.
 func mergeLiveTail(fresh, old []Message) []Message {
 	if len(old) == 0 {
 		return fresh
@@ -1017,6 +1021,9 @@ func (m Model) onHistoryWindow(msg HistoryWindowMsg) (Model, Cmd) {
 		anchorID = m.pendingWindowAnchor[chatIdx]
 		delete(m.pendingWindowAnchor, chatIdx)
 	}
+	key := chatKey{msg.AccountIdx, msg.From}
+	leftOut := m.leftOut[key]
+	delete(m.leftOut, key)
 	if msg.Err != nil {
 		// Only the in-flight mark is cleared, so paging can retry. With
 		// nothing to page from, opening the chat does.
@@ -1037,15 +1044,17 @@ func (m Model) onHistoryWindow(msg HistoryWindowMsg) (Model, Cmd) {
 		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
 	}
 	// The window replaces what was loaded, but for the unsent; a tail window
-	// keeps messages that arrived while it loaded (see mergeLiveTail).
+	// keeps messages that arrived while it loaded (see mergeLiveTail, and
+	// Model.leftOut for those that weren't shown).
 	loaded := m.accounts[msg.AccountIdx].Messages[chatIdx]
-	key := chatKey{msg.AccountIdx, msg.From}
 	unsent := append(slices.Clone(m.unsent[key]), unsentOf(loaded)...)
 	newMessages := msg.Messages
 	if !msg.HasNewer {
 		newMessages = mergeLiveTail(newMessages, loaded)
 	}
-	newMessages, aside := placeUnsent(newMessages, unsent, msg.HasOlder, msg.HasNewer)
+	leftOut = slices.DeleteFunc(leftOut, func(left Message) bool { return refMessage(left).index(newMessages) >= 0 })
+	newMessages, _ = placeByTime(newMessages, leftOut, msg.HasOlder, msg.HasNewer)
+	newMessages, aside := placeByTime(newMessages, unsent, msg.HasOlder, msg.HasNewer)
 	m.setAside(key, aside)
 	m.accounts[msg.AccountIdx].Messages[chatIdx] = newMessages
 	chat := &m.accounts[msg.AccountIdx].Chats[chatIdx]

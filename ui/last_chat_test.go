@@ -1,6 +1,10 @@
 package ui
 
-import "testing"
+import (
+	"maps"
+	"slices"
+	"testing"
+)
 
 type lastChatRecorder struct {
 	fakeSuccessSender
@@ -37,6 +41,37 @@ func TestAccountInUseIsSaved(t *testing.T) {
 	if rec.account != "backup@example.test" {
 		t.Errorf("switched: saved %q, want backup's", rec.account)
 	}
+}
+
+// Chats opened quickly one after another, in one account or two, are each
+// account's last, whichever save goes out first.
+func TestLastChatIsKeptPerAccount(t *testing.T) {
+	rec := &lastChatsRecorder{last: map[string]string{}}
+	m := newTestModelWithSender(rec, nil)
+	m.accounts = []Account{
+		{Name: "backup@example.test", Chats: []Chat{{Address: "carol@example.test"}, {Address: "dan@example.test"}}},
+		{Name: "main@example.test", Chats: []Chat{{Address: "bob@example.test"}}},
+	}
+	m.chats.SetItems(chatItems(m.accounts[0].Chats))
+	saves := []Cmd{m.openChatByAddress(0, "carol@example.test"), m.openChatByAddress(0, "dan@example.test"), m.openChatByAddress(1, "bob@example.test")}
+	for _, save := range slices.Backward(saves) {
+		runCmds(save)
+	}
+	if want := map[string]string{"backup@example.test": "dan@example.test", "main@example.test": "bob@example.test"}; !maps.Equal(rec.last, want) {
+		t.Errorf("last chats saved = %v, want %v", rec.last, want)
+	}
+}
+
+type lastChatsRecorder struct {
+	fakeSuccessSender
+	last map[string]string
+}
+
+func (r *lastChatsRecorder) SaveState(c StateChange) error {
+	if c, ok := c.(LastChat); ok {
+		r.last[c.AccountJID] = c.ChatAddress
+	}
+	return nil
 }
 
 // Moving focus into the chat pane, not only opening the chat with enter,

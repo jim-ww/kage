@@ -1014,7 +1014,10 @@ func (m *Model) saveLastChat() Cmd {
 		return nil
 	}
 	d, last := m.daemon, LastChat{AccountJID: m.accounts[m.currentAccount].Name, ChatAddress: chat.Address}
-	return m.lastChatSave.send(func() { _ = d.SaveState(last) })
+	if m.lastChatSaves[m.currentAccount] == nil {
+		m.lastChatSaves[m.currentAccount] = &orderedSender{}
+	}
+	return m.lastChatSaves[m.currentAccount].send(func() { _ = d.SaveState(last) })
 }
 
 // canEdit returns true only when selectedMsg is an "IsMe" message and isn't

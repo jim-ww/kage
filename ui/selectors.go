@@ -717,4 +717,8 @@ func (m *Model) markHistoryWindowLoading(chatIdx int, anchorID string) {
 	}
 	m.loadingHistoryWindow[chatIdx] = true
 	m.pendingWindowAnchor[chatIdx] = anchorID
+	if m.leftOut == nil {
+		m.leftOut = map[chatKey][]Message{}
+	}
+	m.leftOut[chatKey{m.currentAccount, m.accounts[m.currentAccount].Chats[chatIdx].Address}] = nil
 }

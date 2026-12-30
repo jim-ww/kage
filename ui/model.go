@@ -151,6 +151,10 @@ type Model struct {
 	// unsent are our messages not sent whose part of the history isn't
 	// loaded, as none of a hidden chat's is, oldest first.
 	unsent map[chatKey][]Message
+	// leftOut are the messages that came past the end of what's loaded while
+	// a history load is in flight, which may have missed them; a chat has an
+	// entry only during one.
+	leftOut map[chatKey][]Message
 
 	lastKey time.Time // the last key press, see askAfterTyping
 
@@ -225,10 +229,10 @@ type Model struct {
 	focused bool
 	// focusReport keeps focus reports to the daemon in order.
 	focusReport *focusReporter
-	// lastChatSave keeps saves of the chat last opened in order.
-	lastChatSave *orderedSender
-	// lastAccountSave does so for the account last in use. Its own: a sender
-	// drops what a later update overtook.
+	// lastChatSaves keep saves of the chat last opened in an account, by its
+	// index, in order. One each: a sender drops what a later update overtook.
+	lastChatSaves map[int]*orderedSender
+	// lastAccountSave does so for the account last in use.
 	lastAccountSave *orderedSender
 
 	// idle is set after notifyIdleTimeout without input, so a chat left on
@@ -450,7 +454,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		lastClickedMsgIdx:      -1,
 		focused:                true,
 		focusReport:            &focusReporter{},
-		lastChatSave:           &orderedSender{},
+		lastChatSaves:          map[int]*orderedSender{},
 		lastAccountSave:        &orderedSender{},
 		defaultAccount:         -1,
 		openChatAccountIdx:     -1,

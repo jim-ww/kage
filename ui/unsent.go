@@ -33,11 +33,11 @@ func timeSlot(msgs []Message, sentAt time.Time) int {
 	return i
 }
 
-// placeUnsent puts unsent among the messages of a history window by time.
+// placeByTime puts msgs among the messages of a history window by time.
 // aside are the ones beyond an end of it with more history that way.
-func placeUnsent(window, unsent []Message, hasOlder, hasNewer bool) (shown, aside []Message) {
+func placeByTime(window, msgs []Message, hasOlder, hasNewer bool) (shown, aside []Message) {
 	shown = window
-	for _, msg := range unsent {
+	for _, msg := range msgs {
 		i := timeSlot(shown, msg.SentAt)
 		if len(shown) > 0 && (hasOlder && i == 0 || hasNewer && i == len(shown)) {
 			aside = append(aside, msg)
