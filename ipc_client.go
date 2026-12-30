@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"log/slog"
+	"net"
 	"sync"
 	"time"
 
@@ -15,6 +16,10 @@ import (
 // over conn (see ipc_rpc.go).
 type ipcClient struct {
 	conn *ipc.Conn
+
+	// cfgPath is the config the TUI runs with, for saving a draft once the
+	// daemon is gone.
+	cfgPath string
 
 	// events is unbounded: the read loop must never wait on the program,
 	// because Update may itself be waiting in a synchronous Call for a
@@ -351,7 +356,17 @@ func (c *ipcClient) RetryGPGDecrypt(accountIdx int) error {
 
 func (c *ipcClient) SaveDraft(accountJID, chatAddress, text string) error {
 	_, err := do(c.conn, saveDraftReq{AccountJID: accountJID, ChatAddress: chatAddress, Text: text})
+	if connectionLost(err) {
+		return saveOrphanDraft(c.cfgPath, accountJID, chatAddress, text)
+	}
 	return err
+}
+
+// connectionLost is whether a call failed for want of a daemon, not in it: a
+// daemon's own errors arrive as text alone.
+func connectionLost(err error) bool {
+	var netErr *net.OpError
+	return errors.Is(err, ipc.ErrClosed) || errors.As(err, &netErr)
 }
 
 // listAccounts is the snapshot a TUI starts from (not part of ui.Daemon -

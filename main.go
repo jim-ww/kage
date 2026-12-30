@@ -197,6 +197,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		return err
 	}
 	client := newIPCClient()
+	client.cfgPath = cfg.Path
 	start = time.Now()
 	conn, err := ipc.Dial(sockPath, client.handleEvent)
 	if err != nil {
