@@ -34,7 +34,9 @@ type Account struct {
 	// address.
 	GPGKeyID string `toml:"gpg_key_id,omitempty"`
 	// GPGPeers maps contacts' JIDs to the one GPG key fingerprint to
-	// encrypt to, instead of the keys they announce.
+	// encrypt to, instead of the keys they announce. A key id of 16
+	// digits will do; with a shorter one or an address, their messages
+	// are still marked until you trust the key.
 	GPGPeers map[string]string `toml:"gpg_peers,omitempty"`
 	// OmemoPeers maps contacts' JIDs to the OMEMO version ("v1" or "v2")
 	// to use with them when a chat's version isn't picked.

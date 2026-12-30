@@ -96,6 +96,15 @@ func announceTestKey(t *testing.T, s *accountSession, jid, key, trust string) {
 	}
 }
 
+// spacedFingerprint is fpr as gpg --fingerprint shows it.
+func spacedFingerprint(fpr string) string {
+	var groups []string
+	for g := range slices.Chunk([]byte(fpr), 4) {
+		groups = append(groups, string(g))
+	}
+	return strings.Join(groups[:5], " ") + "  " + strings.Join(groups[5:], " ")
+}
+
 // TestCheckOpenPGPSigner checks which signers are taken for the sender
 // (XEP-0373 §3.2), and which of them the user still has to decide on.
 func TestCheckOpenPGPSigner(t *testing.T) {
@@ -116,6 +125,12 @@ func TestCheckOpenPGPSigner(t *testing.T) {
 		"manual, trusted":              {policy: config.TrustManual, trust: openPGPTrusted},
 		"manual, verified":             {policy: config.TrustManual, trust: openPGPVerified},
 		"manual, pinned":               {policy: config.TrustManual, pinned: strings.ToLower(bobKey)},
+		"pinned, spaced":               {policy: config.TrustManual, pinned: spacedFingerprint(bobKey)},
+		"pinned, 0x":                   {policy: config.TrustManual, pinned: "0x" + bobKey},
+		"pinned by long id":            {policy: config.TrustManual, pinned: bobKey[24:]},
+		"pinned by long id, another":   {policy: config.TrustBTBV, pinned: comparedKey[24:], want: mark},
+		"pinned by short id":           {policy: config.TrustManual, pinned: bobKey[32:], want: mark},
+		"pinned by address":            {policy: config.TrustManual, pinned: pgpBob, want: mark},
 		"blocked, whatever the policy": {policy: config.TrustBlind, trust: openPGPBlocked, refused: "you blocked"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -125,6 +140,11 @@ func TestCheckOpenPGPSigner(t *testing.T) {
 			announceTestKey(t, s, pgpBob, comparedKey, c.compared)
 			if c.pinned != "" {
 				s.account.GPGPeers = map[string]string{pgpBob: c.pinned}
+			}
+			if c.pinned != "" && c.pinned != comparedKey && c.pinned != comparedKey[24:] {
+				if _, err := s.gpg.SignEncrypt([]byte("hi"), myKey, []string{c.pinned}); err != nil {
+					t.Errorf("encrypting to the pinned key: %v", err)
+				}
 			}
 			untrusted, err := checkOpenPGPSigner(context.Background(), s, pgpBob, bobKey)
 			if c.refused != "" {

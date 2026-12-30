@@ -561,7 +561,7 @@ Your own GPG key: messages in GPG chats are signed with it and encrypted to it t
 
 table of strings
 
-Maps contacts' JIDs to the one GPG key fingerprint to encrypt to, instead of the keys they announce.
+Maps contacts' JIDs to the one GPG key fingerprint to encrypt to, instead of the keys they announce. A key id of 16 digits will do; with a shorter one or an address, their messages are still marked until you trust the key.
 
 ### `omemo_peers`
 

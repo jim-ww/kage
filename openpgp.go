@@ -247,7 +247,7 @@ func readOpenPGP(ctx context.Context, s *accountSession, m openPGPMessage) (cont
 // hasn't decided.
 func checkOpenPGPSigner(ctx context.Context, s *accountSession, sender, signer string) (untrusted string, err error) {
 	pinned := cmp.Or(ownOpenPGPKey(s, sender), s.account.GPGPeers[sender])
-	if !strings.EqualFold(signer, pinned) {
+	if !pinsOpenPGPKey(pinned, signer) {
 		key, anyVerified, err := findOpenPGPSigner(ctx, s, sender, signer)
 		switch {
 		case err != nil:
@@ -266,6 +266,16 @@ func checkOpenPGPSigner(ctx context.Context, s *accountSession, sender, signer s
 		return "", fmt.Errorf("signed by key %s, which has no User ID xmpp:%s", signer, sender)
 	}
 	return untrusted, nil
+}
+
+// pinsOpenPGPKey reports whether pinned, as the user wrote it, is the key
+// fingerprint: all of it, or its long key id. A short id or an address
+// doesn't pin one: anyone can make a key that has it.
+func pinsOpenPGPKey(pinned, fingerprint string) bool {
+	const longID = 16 // in hex
+	pinned = strings.ToUpper(strings.Join(strings.Fields(pinned), ""))
+	pinned = strings.TrimPrefix(pinned, "0X")
+	return len(pinned) >= longID && strings.HasSuffix(strings.ToUpper(fingerprint), pinned)
 }
 
 // findOpenPGPSigner is sender's key signer, their keys fetched again if it

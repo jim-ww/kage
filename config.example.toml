@@ -33,8 +33,10 @@ password_cmd = "pass show xmpp/user"
 # keys has. It needs a User ID xmpp: and your address.
 # gpg_key_id = ""
 
-# Maps contacts' JIDs to the one GPG key fingerprint to encrypt to, instead
-# of the keys they announce.
+# Maps contacts' JIDs to the one GPG key fingerprint to encrypt to,
+# instead of the keys they announce. A key id of 16 digits will do; with a
+# shorter one or an address, their messages are still marked until you trust
+# the key.
 # gpg_peers = {}
 
 # Maps contacts' JIDs to the OMEMO version ("v1" or "v2") to use with them
