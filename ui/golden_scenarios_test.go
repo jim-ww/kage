@@ -280,12 +280,7 @@ var baseScenarios = []goldenScenario{
 		d.hoverText("answer below")
 		d.hoverZone(zoneMessageReactKey(5))
 	}, sizes: noTiny},
-	{name: "select/hover-reaction", world: chatWorld, steps: func(d *driver) {
-		// The first selects the message, whose keys push the reaction aside.
-		d.hoverZone(zoneMessageReaction(5, 0))
-		d.screen()
-		d.hoverZone(zoneMessageReaction(5, 0))
-	}, sizes: noTiny},
+	{name: "select/hover-reaction", world: chatWorld, steps: func(d *driver) { d.hoverZone(zoneMessageReaction(5, 0)) }, sizes: noTiny},
 	{name: "select/flash", world: chatWorld, steps: func(d *driver) {
 		d.keys("up up up up up")
 		d.do(func(m *Model) Cmd { return m.actionGoToReplied() })

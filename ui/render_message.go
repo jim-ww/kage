@@ -464,8 +464,8 @@ func collapsedPrefix(body string, rows, width int) string {
 }
 
 // renderMessageStatusLine renders the line under a message: time, edited
-// marker, our messages' send status, the reply/react buttons while hovered,
-// and reactions.
+// marker, our messages' send status, reactions, and the reply/react buttons
+// while hovered.
 func (m Model) renderMessageStatusLine(msg Message, msgIdx int, rowHovered bool) string {
 	timeLabel := m.styles.messageTime.Render(m.formatMessageTime(msg.SentAt))
 	parts := []string{timeLabel}
@@ -526,6 +526,12 @@ func (m Model) renderMessageStatusLine(msg Message, msgIdx int, rowHovered bool)
 		parts = append(parts, strings.Join(badges, " "))
 	}
 
+	if len(msg.Reactions) > 0 {
+		parts = append(parts, m.renderClickableReactions(msg.Reactions, msgIdx))
+	}
+
+	// Last: showing up as the pointer comes to a reaction, they mustn't move
+	// it away.
 	if rowHovered {
 		replyKey := m.zone.Mark(zoneMessageReplyKey(msgIdx), m.styles.renderMsgActionKey("↩", m.isReplyKeyHovered(msgIdx)))
 		reactKey := m.zone.Mark(zoneMessageReactKey(msgIdx), m.styles.renderMsgActionKey("+", m.isReactKeyHovered(msgIdx)))
@@ -534,10 +540,6 @@ func (m Model) renderMessageStatusLine(msg Message, msgIdx int, rowHovered bool)
 		// Tighter than the double space separating time/badges/buttons from
 		// each other - these two read as one button group.
 		parts = append(parts, replyBtn+" "+reactBtn)
-	}
-
-	if len(msg.Reactions) > 0 {
-		parts = append(parts, m.renderClickableReactions(msg.Reactions, msgIdx))
 	}
 
 	return strings.Join(parts, "  ")

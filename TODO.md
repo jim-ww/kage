@@ -1,7 +1,6 @@
 https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Dino
 ## TODO
 - option to slide down left panel up to length of avatars (as minimum)
-- bug: a reaction slips from under the mouse: hovering selects the message, whose '↩ +' keys are drawn left of its reactions and push them 5 columns right, so a click aimed at one misses it
 - add global 'no emoji' config option, if not exists
 
 ### Left from the review of 2026-12-27

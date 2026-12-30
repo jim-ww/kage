@@ -133,3 +133,24 @@ func TestDragEndsWithNoButtonHeld(t *testing.T) {
 		})
 	}
 }
+
+// TestReactionStaysUnderPointer: a message's keys, shown once it's hovered,
+// leave its reactions where they were, for the click to land on.
+func TestReactionStaysUnderPointer(t *testing.T) {
+	const msg = 5
+	d := chatWorld().start(t, 120, 40)
+	d.screen()
+	for i := range d.m.currentMessages()[msg].Reactions {
+		d.hoverZone(zoneMessage(0))
+		d.screen()
+		x, y := d.zoneAt(zoneMessageReaction(msg, i))
+		d.hover(x, y)
+		d.screen()
+		if d.m.zone.Get(zoneMessageReactKey(msg)).IsZero() {
+			t.Fatal("the message's keys aren't shown")
+		}
+		if !d.m.isReactionHovered(msg, i) {
+			t.Errorf("reaction %d moved from under the pointer", i)
+		}
+	}
+}
