@@ -946,9 +946,8 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 	slog.Debug("connectAccountLive starting", "jid", acct.JID)
 	start = time.Now()
 	want, _ := sess.wantOnline(ctx)
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, a, sess)
+	loaded, err := bringLive(ctx, want, srv, a, idx, sess)
 	if want.Err() != nil {
-		tellNewChats(srv, idx, newChats, newMessages)
 		return // taken offline meanwhile
 	}
 	if err != nil {
@@ -957,9 +956,9 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 		go retryInitialConnect(ctx, want, srv, a, idx, sess)
 		return
 	}
-	slog.Debug("connectAccountLive done", "jid", acct.JID, "elapsed", time.Since(start), "new_chats", len(newChats))
+	slog.Debug("connectAccountLive done", "jid", acct.JID, "elapsed", time.Since(start), "new_chats", len(loaded.chats))
 
-	broadcast(srv, ui.AccountLiveMsg{Index: idx, NewChats: newChats, NewMessages: newMessages, NewHistoryMore: newHistoryMore, SupportsInvisible: invisibleSupported(sess)})
+	broadcast(srv, ui.AccountLiveMsg{Index: idx, NewChats: loaded.chats, NewMessages: loaded.messages, NewHistoryMore: loaded.historyMore, SupportsInvisible: invisibleSupported(sess)})
 	if client := sess.client.Load(); client != nil {
 		go sess.refreshBlocklist(ctx, srv, client)
 	}
@@ -973,14 +972,6 @@ func connectAndSuperviseAccount(ctx context.Context, srv *ipc.Server, a *adapter
 	triggerArchiveSync(ctx, srv, idx, sess)
 }
 
-// tellNewChats tells the TUIs of the chats a connection loaded before the
-// account was taken offline: the next one takes their contacts for known.
-func tellNewChats(srv *ipc.Server, accountIdx int, chats []ui.Chat, messages map[int][]ui.Message) {
-	for i, chat := range chats {
-		broadcast(srv, ui.ChatAddedMsg{AccountIdx: accountIdx, Chat: chat, Messages: messages[i]})
-	}
-}
-
 // retryInitialConnect retries connectAccountLive with backoff after the first
 // attempt failed. Unlike reconnectWithBackoff it repeats the whole first-time
 // setup, then carries on as connectAndSuperviseAccount does.
@@ -992,7 +983,7 @@ func retryInitialConnect(ctx, want context.Context, srv *ipc.Server, a *adapter,
 			return
 		}
 
-		newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, a, sess)
+		loaded, err := bringLive(ctx, want, srv, a, idx, sess)
 		if err != nil {
 			slog.Warn("retrying initial connect failed", "jid", sess.account.JID, "err", err, "backoff", backoff)
 			backoff *= 2
@@ -1003,7 +994,7 @@ func retryInitialConnect(ctx, want context.Context, srv *ipc.Server, a *adapter,
 		}
 
 		slog.Debug("initial connect succeeded on retry", "jid", sess.account.JID)
-		broadcast(srv, ui.AccountLiveMsg{Index: idx, NewChats: newChats, NewMessages: newMessages, NewHistoryMore: newHistoryMore, SupportsInvisible: invisibleSupported(sess)})
+		broadcast(srv, ui.AccountLiveMsg{Index: idx, NewChats: loaded.chats, NewMessages: loaded.messages, NewHistoryMore: loaded.historyMore, SupportsInvisible: invisibleSupported(sess)})
 		if client := sess.client.Load(); client != nil {
 			go sess.refreshBlocklist(ctx, srv, client)
 		}
@@ -1125,15 +1116,39 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 	return sess, ui.Account{Name: acct.JID, Alias: acct.Alias, Chats: chats, Messages: messages, HistoryMore: historyMore, Connecting: true, Status: accountStatus(acct.Status)}, nil
 }
 
+// loadedContacts is what connecting changed in the roster, with the chats of
+// the contacts new to it, and their history by their index among these.
+type loadedContacts struct {
+	rosterChange
+	chats       []ui.Chat
+	messages    map[int][]ui.Message
+	historyMore map[int]bool
+}
+
+// bringLive is connectAccountLive for an account the TUIs list, telling them
+// all it changed but the new chats. Those it tells of too if the account was
+// taken offline meanwhile: the next connection takes their contacts for known.
+func bringLive(ctx, want context.Context, srv *ipc.Server, a *adapter, idx int, sess *accountSession) (loadedContacts, error) {
+	loaded, err := connectAccountLive(ctx, want, a, sess)
+	sess.tellRosterChange(ctx, srv, idx, loaded.changed, loaded.removed)
+	if want.Err() == nil {
+		return loaded, err
+	}
+	for i, chat := range loaded.chats {
+		broadcast(srv, ui.ChatAddedMsg{AccountIdx: idx, Chat: chat, Messages: loaded.messages[i]})
+	}
+	return loaded, err
+}
+
 // connectAccountLive dials sess's account, sets up GPG and OMEMO, and merges
-// the live roster into sess's. It returns chats only for contacts new to
-// it, and their history by their index among these.
-func connectAccountLive(ctx, want context.Context, a *adapter, sess *accountSession) ([]ui.Chat, map[int][]ui.Message, map[int]bool, error) {
+// the live roster into sess's. It tells no TUI: a newly added account has no
+// index yet.
+func connectAccountLive(ctx, want context.Context, a *adapter, sess *accountSession) (loadedContacts, error) {
 	slog.Debug("resolving password", "jid", sess.account.JID)
 	start := time.Now()
 	password, err := sess.account.ResolvePassword(sess.useKeyring)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("account %s: %w", sess.account.JID, err)
+		return loadedContacts{}, fmt.Errorf("account %s: %w", sess.account.JID, err)
 	}
 	slog.Debug("password resolved", "jid", sess.account.JID, "elapsed", time.Since(start))
 
@@ -1143,13 +1158,13 @@ func connectAccountLive(ctx, want context.Context, a *adapter, sess *accountSess
 	client, err := xmpp.Connect(want, sess.account.JID, password, tlsConfig)
 	if err != nil {
 		slog.Debug("dial failed", "jid", sess.account.JID, "elapsed", time.Since(start), "err", err)
-		return nil, nil, nil, fmt.Errorf("account %s: %w", sess.account.JID, err)
+		return loadedContacts{}, fmt.Errorf("account %s: %w", sess.account.JID, err)
 	}
 	slog.Debug("dialed", "jid", sess.account.JID, "elapsed", time.Since(start))
 	sess.tlsConfig = tlsConfig
 	if !sess.useClient(want, client) {
 		client.Close()
-		return nil, nil, nil, fmt.Errorf("account %s: taken offline while connecting", sess.account.JID)
+		return loadedContacts{}, fmt.Errorf("account %s: taken offline while connecting", sess.account.JID)
 	}
 	client.SetReceiptPolicy(sess.seesPresence)
 	client.SetJingleCheck(sess.jingleVerdict)
@@ -1191,28 +1206,25 @@ func connectAccountLive(ctx, want context.Context, a *adapter, sess *accountSess
 
 	slog.Debug("fetching live roster", "jid", sess.account.JID)
 	start = time.Now()
-	contacts, _, err := sess.fetchRoster(ctx, client)
+	fetched, err := sess.fetchRoster(ctx, client)
 	if err != nil {
 		slog.Debug("roster fetch failed", "jid", sess.account.JID, "elapsed", time.Since(start), "err", err)
 		wg.Wait()
 		client.Close()
-		return nil, nil, nil, fmt.Errorf("account %s: fetching roster: %w", sess.account.JID, err)
+		return loadedContacts{}, fmt.Errorf("account %s: fetching roster: %w", sess.account.JID, err)
 	}
-	slog.Debug("live roster fetched", "jid", sess.account.JID, "elapsed", time.Since(start), "contacts", len(contacts))
+	slog.Debug("live roster fetched", "jid", sess.account.JID, "elapsed", time.Since(start), "contacts", len(fetched.Contacts), "unchanged", fetched.Unchanged)
 	wg.Wait()
 	if err := sess.sendInitialPresence(ctx, a, client); err != nil {
-		return nil, nil, nil, err
+		return loadedContacts{}, err
 	}
 	go sess.refreshOwnPhoto(ctx, client)
 
-	// A pre-fetch snapshot, used only to decide which contacts are new to
-	// us (and so need a chat row built below). The authoritative merge
-	// happens in one shot further down, under rosterMu.
-	snapshot := derefRoster(sess.roster.Load())
+	loaded := loadedContacts{rosterChange: sess.mergeRoster(ctx, fetched), messages: make(map[int][]ui.Message), historyMore: make(map[int]bool)}
+	roster := derefRoster(sess.roster.Load())
 
-	// Loaded once up front rather than per-contact: a chatDraft row can exist
-	// for a JID even when it's not yet "known" to the roster cache below
-	// (e.g. the contact was removed and re-added while a draft sat unsent).
+	// A contact new to us can have a draft: removed and added again while it
+	// sat unsent.
 	draftRows, err := sess.db.ListChatDrafts(ctx, sess.account.JID)
 	if err != nil {
 		slog.Warn("loading chat drafts", "jid", sess.account.JID, "err", err)
@@ -1222,58 +1234,21 @@ func connectAccountLive(ctx, want context.Context, a *adapter, sess *accountSess
 		drafts[r.Rosterjid] = loadDraft(r, sess.keys)
 	}
 
-	var newChats []ui.Chat
-	newChatIdx := make(map[string]int)
-	newMessages := make(map[int][]ui.Message)
-	newHistoryMore := make(map[int]bool)
-	for _, c := range contacts {
-		prior, known := snapshot[c.JID]
-		if err := sess.db.UpsertRoster(ctx, storage.UpsertRosterParams{
-			AccountJid: sess.account.JID, Jid: c.JID, Name: c.Name, Subs: c.Subscription, Ask: c.Ask,
-		}); err != nil {
-			slog.Warn("persisting roster entry", "jid", c.JID, "err", err)
-		}
-		if known {
-			continue
-		}
-		idx := len(newChats)
-		chat, hist, hasMore := sess.newChat(ctx, c.JID, c.Name, nil)
-		chat.Draft, chat.Presence, chat.Resources = drafts[c.JID], prior.Presence, prior.Resources
-		chat.Subscription, chat.SubscriptionPending = c.Subscription, c.Ask
+	for i, jid := range loaded.added {
+		entry := roster[jid]
+		chat, hist, hasMore := sess.newChat(ctx, jid, entry.Name, nil)
+		chat.Draft, chat.Presence, chat.Resources = drafts[jid], entry.Presence, entry.Resources
+		chat.Subscription, chat.SubscriptionPending = entry.Subs, entry.Ask
 		if len(hist) > 0 {
-			newMessages[idx] = hist
+			loaded.messages[i] = hist
 		}
-		newChatIdx[c.JID] = idx
-		newChats = append(newChats, chat)
-		newHistoryMore[idx] = hasMore
-	}
-	// Presence may have arrived during the fetch, so only the fields the
-	// roster is authoritative for are written onto the current entries.
-	merged := sess.mutateRoster(func(entries map[string]rosterEntry) {
-		for _, c := range contacts {
-			e := entries[c.JID]
-			e.Name, e.Subs, e.Ask = c.Name, c.Subscription, c.Ask
-			entries[c.JID] = e
-		}
-	})
-	// Chats built above captured presence from the pre-fetch snapshot; give
-	// them whatever the merge settled on.
-	for jid, idx := range newChatIdx {
-		entry, ok := merged[jid]
-		if !ok {
-			continue
-		}
-		chat := newChats[idx]
-		if chat.Presence == entry.Presence && slices.Equal(chat.Resources, entry.Resources) {
-			continue
-		}
-		chat.Presence, chat.Resources = entry.Presence, entry.Resources
-		newChats[idx] = chat
+		loaded.chats = append(loaded.chats, chat)
+		loaded.historyMore[i] = hasMore
 	}
 
-	resyncPeerDeviceLists(ctx, sess, merged)
+	resyncPeerDeviceLists(ctx, sess, roster)
 
-	return newChats, newMessages, newHistoryMore, nil
+	return loaded, nil
 }
 
 // deviceResyncWorkers is how many contacts' device lists
@@ -1346,7 +1321,7 @@ func interruptFileTransfers(ctx context.Context, queries *storage.Queries, accou
 // connectAccount is connectAccountLocal and connectAccountLive in one, for a
 // newly added account, which has no stored history to show first.
 func connectAccount(ctx context.Context, a *adapter, acct config.Account) (*accountSession, ui.Account, error) {
-	sess, uiAcct, err := connectAccountLocal(ctx, acct, a.queries, a.keys)
+	sess, _, err := connectAccountLocal(ctx, acct, a.queries, a.keys)
 	if err != nil {
 		return nil, ui.Account{}, err
 	}
@@ -1354,27 +1329,18 @@ func connectAccount(ctx context.Context, a *adapter, acct config.Account) (*acco
 	sess.useKeyring = a.useKeyring
 
 	want, _ := sess.wantOnline(ctx)
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, a, sess)
-	if err != nil {
+	if _, err := connectAccountLive(ctx, want, a, sess); err != nil {
 		return nil, ui.Account{}, err
 	}
-	uiAcct.Status = ui.PresenceOnline
-
-	stored := len(uiAcct.Chats)
-	uiAcct.Chats = append(uiAcct.Chats, newChats...)
-	if uiAcct.Messages == nil {
-		uiAcct.Messages = make(map[int][]ui.Message)
+	// Read again: the live roster is merged into what's stored.
+	_, uiAcct, err := connectAccountLocal(ctx, acct, a.queries, a.keys)
+	if err != nil {
+		if client := sess.wantOffline(); client != nil {
+			client.Close()
+		}
+		return nil, ui.Account{}, err
 	}
-	for idx, msgs := range newMessages {
-		uiAcct.Messages[stored+idx] = msgs
-	}
-	if uiAcct.HistoryMore == nil {
-		uiAcct.HistoryMore = make(map[int]bool)
-	}
-	for idx, more := range newHistoryMore {
-		uiAcct.HistoryMore[stored+idx] = more
-	}
-	uiAcct.Connecting = false
+	uiAcct.Status, uiAcct.Connecting = ui.PresenceOnline, false
 
 	return sess, uiAcct, nil
 }
@@ -2699,28 +2665,87 @@ func (s *accountSession) waitOmemoReady(ctx context.Context, d time.Duration) {
 
 // fetchRoster is the account's roster from the server. With roster
 // versioning, only what changed since the version stored is asked for
-// (RFC 6121 §2.6): when the server says nothing did, it's the stored
-// roster, unchanged set, and changes come as pushes.
-func (s *accountSession) fetchRoster(ctx context.Context, client *xmpp.Client) (contacts []xmpp.Contact, unchanged bool, err error) {
+// (RFC 6121 §2.6). mergeRoster is what applies it.
+func (s *accountSession) fetchRoster(ctx context.Context, client *xmpp.Client) (xmpp.RosterResult, error) {
 	ver, err := s.db.GetRosterVersion(ctx, s.account.JID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		slog.Warn("reading the stored roster version", "jid", s.account.JID, "err", err)
 	}
-	res, err := client.FetchRoster(ctx, ver)
-	if err != nil {
-		return nil, false, err
+	return client.FetchRoster(ctx, ver)
+}
+
+// rosterChange is the contacts a fetched roster changed: new to us, known
+// but renamed or with another subscription, and no longer on it. A room's
+// address on the roster is the room, not a contact, and isn't among them.
+type rosterChange struct{ added, changed, removed []string }
+
+// mergeRoster reconciles the cache and storage with the roster fetched from
+// the server, contacts it no longer lists included (see staleRosterEntries).
+func (s *accountSession) mergeRoster(ctx context.Context, fetched xmpp.RosterResult) rosterChange {
+	if fetched.Unchanged {
+		return rosterChange{} // what changed since comes as roster pushes
 	}
-	if res.Unchanged {
-		for jid, e := range derefRoster(s.roster.Load()) {
-			// Only the server's: local-only chats have no subscription.
-			if e.Subs != "" {
-				contacts = append(contacts, xmpp.Contact{JID: jid, Name: e.Name, Subscription: e.Subs, Ask: e.Ask})
+	live := make(map[string]string, len(fetched.Contacts))
+	for _, c := range fetched.Contacts {
+		live[c.JID] = c.Name
+	}
+	var change rosterChange
+	s.mutateRoster(func(entries map[string]rosterEntry) {
+		for _, c := range fetched.Contacts {
+			e, known := entries[c.JID]
+			switch {
+			case !known:
+				change.added = append(change.added, c.JID)
+			case e.Name != c.Name || e.Subs != c.Subscription || e.Ask != c.Ask:
+				change.changed = append(change.changed, c.JID)
 			}
+			// Only what the roster is authoritative for: presence may have
+			// arrived meanwhile.
+			e.Name, e.Subs, e.Ask = c.Name, c.Subscription, c.Ask
+			entries[c.JID] = e
 		}
-		return contacts, true, nil
+		change.removed = staleRosterEntries(entries, live)
+		for _, jid := range change.removed {
+			delete(entries, jid)
+		}
+	})
+
+	for _, c := range fetched.Contacts {
+		if err := s.db.UpsertRoster(ctx, storage.UpsertRosterParams{
+			AccountJid: s.account.JID, Jid: c.JID, Name: c.Name, Subs: c.Subscription, Ask: c.Ask,
+		}); err != nil {
+			slog.Warn("persisting roster entry", "jid", c.JID, "err", err)
+		}
 	}
-	s.storeRosterVersion(ctx, res.Ver)
-	return res.Contacts, false, nil
+	for _, jid := range change.removed {
+		if err := s.db.DeleteRosterByJID(ctx, storage.DeleteRosterByJIDParams{AccountJid: s.account.JID, Jid: jid}); err != nil {
+			slog.Warn("deleting stale roster entry", "contact", jid, "err", err)
+		}
+	}
+	// Once it's applied: before that, a connection lost midway would have
+	// the server say nothing changed.
+	s.storeRosterVersion(ctx, fetched.Ver)
+
+	change.added = slices.DeleteFunc(change.added, s.isRoom)
+	change.changed = slices.DeleteFunc(change.changed, s.isRoom)
+	change.removed = slices.DeleteFunc(change.removed, s.isRoom)
+	for _, jid := range change.removed {
+		forgetChat(ctx, s.db, s.account.JID, jid)
+	}
+	slog.Debug("roster merged", "jid", s.account.JID, "contacts", len(fetched.Contacts), "added", change.added, "changed", change.changed, "removed", change.removed)
+	return change
+}
+
+// tellRosterChange tells attached TUIs of the chats of contacts added or
+// changed, and of those removed.
+func (s *accountSession) tellRosterChange(ctx context.Context, srv *ipc.Server, accountIdx int, upserted, removed []string) {
+	roster := derefRoster(s.roster.Load())
+	for _, jid := range upserted {
+		s.broadcastChat(ctx, srv, accountIdx, jid, roster[jid].Name)
+	}
+	for _, jid := range removed {
+		broadcast(srv, ui.ChatRemovedMsg{AccountIdx: accountIdx, Address: jid})
+	}
 }
 
 // storeRosterVersion keeps ver as the roster version to ask for next time,
@@ -2741,67 +2766,13 @@ func (s *accountSession) storeRosterVersion(ctx context.Context, ver string) {
 // It's also what gets the new stream roster pushes at all: RFC 6121 only
 // sends them to resources that asked for the roster (§2.1.6, §2.2).
 func refreshRoster(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession, client *xmpp.Client) {
-	contacts, unchanged, err := s.fetchRoster(ctx, client)
+	fetched, err := s.fetchRoster(ctx, client)
 	if err != nil {
 		slog.Warn("refreshing roster", "jid", s.account.JID, "err", err)
 		return
 	}
-	if unchanged {
-		// What changed comes as roster pushes.
-		slog.Debug("roster unchanged since last time", "jid", s.account.JID)
-		return
-	}
-	slog.Debug("roster refreshed", "jid", s.account.JID, "contacts", len(contacts))
-
-	live := make(map[string]string, len(contacts))
-	for _, c := range contacts {
-		live[c.JID] = c.Name
-	}
-
-	var added, removed []string
-	s.mutateRoster(func(entries map[string]rosterEntry) {
-		for _, c := range contacts {
-			e, known := entries[c.JID]
-			// Only what the roster is authoritative for, as in
-			// connectAccountLive.
-			e.Name, e.Subs = c.Name, c.Subscription
-			entries[c.JID] = e
-			if !known {
-				added = append(added, c.JID)
-			}
-		}
-		removed = staleRosterEntries(entries, live)
-		for _, jid := range removed {
-			delete(entries, jid)
-		}
-	})
-
-	for _, c := range contacts {
-		if err := s.db.UpsertRoster(ctx, storage.UpsertRosterParams{
-			AccountJid: s.account.JID, Jid: c.JID, Name: c.Name, Subs: c.Subscription, Ask: c.Ask,
-		}); err != nil {
-			slog.Warn("persisting refreshed roster entry", "jid", c.JID, "err", err)
-		}
-	}
-	// A room's address on the roster is the room, not a contact: its chat
-	// stays as it is.
-	added = slices.DeleteFunc(added, s.isRoom)
-	for _, jid := range added {
-		slog.Debug("roster refresh found a new contact", "jid", s.account.JID, "contact", jid)
-		s.broadcastChat(ctx, srv, accountIdx, jid, live[jid])
-	}
-	for _, jid := range removed {
-		slog.Debug("roster refresh dropped a contact the server no longer lists", "jid", s.account.JID, "contact", jid)
-		if err := s.db.DeleteRosterByJID(ctx, storage.DeleteRosterByJIDParams{
-			AccountJid: s.account.JID, Jid: jid,
-		}); err != nil {
-			slog.Warn("deleting roster entry after roster refresh", "contact", jid, "err", err)
-		}
-		if !s.isRoom(jid) {
-			forgetChat(ctx, s.db, s.account.JID, jid)
-			broadcast(srv, ui.ChatRemovedMsg{AccountIdx: accountIdx, Address: jid})
-		}
-	}
+	change := s.mergeRoster(ctx, fetched)
+	s.tellRosterChange(ctx, srv, accountIdx, slices.Concat(change.added, change.changed), change.removed)
 }
 
 // staleRosterEntries is the cached contacts a fetched roster (live: bare JID

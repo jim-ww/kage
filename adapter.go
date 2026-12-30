@@ -209,12 +209,11 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 		return nil
 	}
 	// Was offline (never dialed, or previously disconnected) - dial it now.
-	newChats, newMessages, newHistoryMore, err := connectAccountLive(ctx, want, a, sess)
+	loaded, err := bringLive(ctx, want, a.srv, a, accountIdx, sess)
 	if errors.Is(err, errCantHide) {
 		return err
 	}
 	if want.Err() != nil {
-		tellNewChats(a.srv, accountIdx, newChats, newMessages)
 		return nil // taken offline again meanwhile
 	}
 	if err != nil {
@@ -231,7 +230,7 @@ func (a *adapter) SetAccountStatus(accountIdx int, status ui.Presence) error {
 
 	broadcast(a.srv, ui.AccountStatusChangedMsg{
 		Index: accountIdx, Status: status,
-		NewChats: newChats, NewMessages: newMessages, NewHistoryMore: newHistoryMore,
+		NewChats: loaded.chats, NewMessages: loaded.messages, NewHistoryMore: loaded.historyMore,
 	})
 	broadcast(a.srv, ui.AccountLiveMsg{Index: accountIdx, SupportsInvisible: invisibleSupported(sess)})
 	return nil

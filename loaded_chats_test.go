@@ -125,12 +125,12 @@ func TestNewContactsHistory(t *testing.T) {
 			t.Fatal(err)
 		}
 		want, _ := s.wantOnline(context.Background())
-		chats, messages, _, err := connectAccountLive(context.Background(), want, o.a, s)
+		loaded, err := connectAccountLive(context.Background(), want, o.a, s)
 		if err != nil {
 			t.Fatal(err)
 		}
 		online(t, o, s)
-		wantHistory(t, chats, messages, map[string]string{carol: "to carol"})
+		wantHistory(t, loaded.chats, loaded.messages, map[string]string{carol: "to carol"})
 	})
 
 	t.Run("in a whole account", func(t *testing.T) {
