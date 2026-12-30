@@ -14,7 +14,6 @@ Found by reading the code or by a test, on 82418077: line numbers aside, reprodu
   - syncArchive (account.go) is only called by tests
   - TestTightenAttachmentCache fails when run alone; TestRegisterWithRoomLive always does (the room takes registrations only from its members)
   - under -race, go test ./ui -run 'Draft|Yank|Download' fails in TestDownloadToCacheSizeCap: a test before it leaves its download running, which reads AttachmentsDir as this one sets it
-  - no test checks that every event broadcast is one of events (ipc_rpc.go): one that isn't is dropped with only a log line
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.
