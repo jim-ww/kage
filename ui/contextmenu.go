@@ -361,14 +361,14 @@ func (m *Model) accountRowContextMenuItems(idx int) []contextMenuItem {
 }
 
 // actionRemoveAccount asks, then removes the account at idx: it's
-// disconnected and dropped from config.toml (see Daemon) without touching
-// local storage.
+// disconnected and dropped from config.toml and the keyring (see Daemon)
+// without touching local storage.
 func (m *Model) actionRemoveAccount(idx int) Cmd {
 	if idx < 0 || idx >= len(m.accounts) || m.accounts[idx].Removed {
 		return m.showNotification("account removal unavailable")
 	}
 	return m.confirm("Remove account?",
-		m.accounts[idx].DisplayName()+" — disconnects and drops it from config; local history is kept",
+		m.accounts[idx].DisplayName()+" — disconnects it and forgets its password; local history is kept",
 		func(m *Model) Cmd { return m.removeAccount(idx) })
 }
 

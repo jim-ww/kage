@@ -34,6 +34,12 @@ func SetKeyringPassword(jid, password string) error {
 	return keyring.Set(keyringService, jid, password)
 }
 
+// ClearKeyringPassword removes jid's password from the OS keyring, if it's
+// there.
+func ClearKeyringPassword(jid string) error {
+	return clearKeyring(jid)
+}
+
 // ErrAccountExists is WriteAccount's error for a JID that's already
 // configured.
 var ErrAccountExists = errors.New("account is already added")

@@ -122,13 +122,24 @@ func (a *adapter) AddAccount(jid, password, gpgKeyID string, register bool) (ui.
 			slog.Warn("storing password in keyring; falling back to plaintext in config", "jid", jid, "err", keyringErr)
 		}
 	}
+	// Not one the user put in the keyring themselves, leaving it empty here.
+	forgetPassword := func() {
+		if password == "" || acct.Password != "" {
+			return
+		}
+		if err := config.ClearKeyringPassword(jid); err != nil {
+			slog.Warn("removing the password of an account not added from the keyring", "jid", jid, "err", err)
+		}
+	}
 	if err := config.WriteAccount(a.cfgPath, acct); err != nil {
+		forgetPassword()
 		return ui.Account{}, fmt.Errorf("saving account to config: %w", err)
 	}
 
 	ctx := context.Background()
 	sess, uiAcct, err := connectAccount(ctx, a, acct)
 	if err != nil {
+		forgetPassword()
 		// Not added: left in config.toml, retrying (with the right password,
 		// say) would be refused as a duplicate, and the next start would
 		// bring up an account the user never saw added.
@@ -705,17 +716,42 @@ func (a *adapter) RemoveAccount(accountIdx int) error {
 	return a.dropAccount(s, accountIdx)
 }
 
-// dropAccount disconnects s's account and drops it from config.toml.
+// dropAccount disconnects s's account and drops it from config.toml, and its
+// password from the keyring.
 func (a *adapter) dropAccount(s *accountSession, accountIdx int) error {
 	s.goOffline(a)
+	// While it's still in config.toml: it can't be added again, with a
+	// password this would remove, until then.
+	left := a.forgetKeyringPassword(s.account)
 	if err := config.RemoveAccount(a.cfgPath, s.account.JID); err != nil {
 		return fmt.Errorf("removing account from config: %w", err)
 	}
 
 	unreadBadge.forgetAccount(s.account.JID)
 	broadcast(a.srv, ui.AccountRemovedMsg{Index: accountIdx})
+	if left != nil {
+		broadcast(a.srv, ui.NoticeMsg{Text: s.account.JID + " is removed, but its password is still in your keyring: " + left.Error()})
+	}
 
 	return nil
+}
+
+// forgetKeyringPassword removes acct's password from the keyring. The error
+// is only for one that's kept there: with another source there may be no
+// keyring at all.
+func (a *adapter) forgetKeyringPassword(acct config.Account) error {
+	if !a.useKeyring {
+		return nil
+	}
+	err := config.ClearKeyringPassword(acct.JID)
+	if err == nil {
+		return nil
+	}
+	slog.Warn("removing the password from the keyring", "jid", acct.JID, "err", err)
+	if acct.Password != "" || acct.PasswordCmd != "" {
+		return nil
+	}
+	return err
 }
 
 // MarkRetracted flags someone else's message deleted, locally only: XEP-0424

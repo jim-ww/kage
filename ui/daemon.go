@@ -170,8 +170,8 @@ type Daemon interface {
 	// AddAccount connects and saves a new account - registering it on the
 	// server first (XEP-0077) when register is set.
 	AddAccount(jid, password, gpgKeyID string, register bool) Msg
-	// RemoveAccount disconnects an account and drops it from config; its
-	// local history and keys are kept.
+	// RemoveAccount disconnects an account and drops it from config, and its
+	// password from the keyring; its local history and keys are kept.
 	RemoveAccount(accountIdx int) Msg
 	// DeleteAccount deletes the account from its server, then removes it as
 	// RemoveAccount does (AccountRemovedMsg or AccountRemoveErrorMsg).
