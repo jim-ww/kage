@@ -51,6 +51,7 @@ func (m *Model) addOwn(accountIdx int, address string, own ...Message) Cmd {
 	msgs := acct.Messages[chatIdx]
 	var fresh []Message
 	for _, msg := range own {
+		m.takeAside(chatKey{accountIdx, address}, refMessage(msg))
 		idx := refMessage(msg).index(msgs)
 		switch {
 		case idx < 0 && midHistory && msg.ID != "":
@@ -85,7 +86,7 @@ func (m *Model) addOwn(accountIdx int, address string, own ...Message) Cmd {
 }
 
 // trimChat trims a chat's loaded messages to maxMessagesPerChat, as
-// appendAndTrim does.
+// appendAndTrim does, setting the unsent ones aside.
 func (m *Model) trimChat(accountIdx, chatIdx int) {
 	msgs := m.accounts[accountIdx].Messages[chatIdx]
 	isOpenChat := accountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
@@ -95,7 +96,10 @@ func (m *Model) trimChat(accountIdx, chatIdx int) {
 			m.accounts[accountIdx].HistoryMore = make(map[int]bool)
 		}
 		m.accounts[accountIdx].HistoryMore[chatIdx] = true
-		m.countUnloaded(accountIdx, chatIdx, drop, 0)
+		unsent := unsentOf(msgs[:drop])
+		m.countUnloaded(accountIdx, chatIdx, drop-len(unsent), 0)
+		key := chatKey{accountIdx, m.accounts[accountIdx].Chats[chatIdx].Address}
+		m.setAside(key, append(m.unsent[key], unsent...))
 	}
 	m.accounts[accountIdx].Messages[chatIdx] = trimmed
 	if isOpenChat {
@@ -130,10 +134,7 @@ func (m *Model) placeAndTrim(accountIdx, chatIdx int, newMsgs ...Message) (newes
 				continue
 			}
 		}
-		i := len(msgs)
-		for i > 0 && msgs[i-1].SentAt.Unix() > at {
-			i--
-		}
+		i := timeSlot(msgs, msg.SentAt)
 		selected := m.selectedMsg < len(msgs) // on a message, not past the end
 		msgs = slices.Insert(msgs, i, msg)
 		placed = true
@@ -180,10 +181,7 @@ func (m *Model) retime(accountIdx, chatIdx, i int, sentAt time.Time) {
 	msg.SentAt = sentAt
 	at := sentAt.Unix()
 	msgs = slices.Delete(msgs, i, i+1)
-	j := len(msgs)
-	for j > 0 && msgs[j-1].SentAt.Unix() > at {
-		j--
-	}
+	j := timeSlot(msgs, sentAt)
 	// Among messages of the same second, it keeps its place.
 	for j > i && msgs[j-1].SentAt.Unix() == at {
 		j--
@@ -240,7 +238,8 @@ func (m *Model) noteNewest(accountIdx, chatIdx int, msg Message) Cmd {
 }
 
 // mergeLiveTail appends to fresh, a just-loaded tail window, the messages of
-// old newer than fresh's last: ones that arrived while it loaded.
+// old newer than fresh's last: ones that arrived while it loaded. The unsent
+// are placeUnsent's.
 func mergeLiveTail(fresh, old []Message) []Message {
 	if len(old) == 0 {
 		return fresh
@@ -256,7 +255,7 @@ func mergeLiveTail(fresh, old []Message) []Message {
 		cutoff = fresh[len(fresh)-1].SentAt
 	}
 	for _, m := range old {
-		if m.ID != "" && seen[m.ID] {
+		if m.ID != "" && seen[m.ID] || m.unsent() {
 			continue
 		}
 		if m.SentAt.After(cutoff) {
@@ -967,6 +966,7 @@ func (m Model) onIncomingMessage(msg IncomingMessageMsg) (Model, Cmd) {
 		next, cmd := m.onIncomingMessage(msg)
 		return next, Batch(unhideCmd, cmd)
 	}
+	m.takeAside(chatKey{msg.AccountIdx, msg.From}, msgRef{localID: msg.Message.LocalID}) // stored now
 	if i := messageIndexByID(m.accounts[msg.AccountIdx].Messages[chatIdx], msg.Message.ID); i >= 0 {
 		// Our own message, shown already when we sent it.
 		m.adoptStored(msg.AccountIdx, chatIdx, i, msg.Message)
@@ -1041,12 +1041,17 @@ func (m Model) onHistoryWindow(msg HistoryWindowMsg) (Model, Cmd) {
 	if m.accounts[msg.AccountIdx].Messages == nil {
 		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
 	}
-	// The window replaces what was loaded; a tail window keeps messages
-	// that arrived while it loaded (see mergeLiveTail).
+	// The window replaces what was loaded, but for the unsent; a tail window
+	// keeps messages that arrived while it loaded (see mergeLiveTail).
+	loaded := m.accounts[msg.AccountIdx].Messages[chatIdx]
+	key := chatKey{msg.AccountIdx, msg.From}
+	unsent := append(slices.Clone(m.unsent[key]), unsentOf(loaded)...)
 	newMessages := msg.Messages
 	if !msg.HasNewer {
-		newMessages = mergeLiveTail(newMessages, m.accounts[msg.AccountIdx].Messages[chatIdx])
+		newMessages = mergeLiveTail(newMessages, loaded)
 	}
+	newMessages, aside := placeUnsent(newMessages, unsent, msg.HasOlder, msg.HasNewer)
+	m.setAside(key, aside)
 	m.accounts[msg.AccountIdx].Messages[chatIdx] = newMessages
 	chat := &m.accounts[msg.AccountIdx].Chats[chatIdx]
 	chat.HistoryBefore, chat.HistoryAfter = msg.Older, 0

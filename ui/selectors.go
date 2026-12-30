@@ -168,14 +168,23 @@ func (m *Model) previewChanged(accountIdx, chatIdx, idx int) Cmd {
 }
 
 // changeMessage has change alter the loaded message ref names in the chat
-// with address, and shows what became of it. found is false, and nothing
-// done, if it isn't loaded.
+// with address, or set aside there, and shows what became of it. One sent now
+// whose stored copy is loaded leaves its place to that. found is false, and
+// nothing done, if there's no such message.
 func (m *Model) changeMessage(accountIdx int, address string, ref msgRef, change func(*Message)) (cmd Cmd, found bool) {
 	chatIdx, idx, found := m.findLoaded(accountIdx, address, ref)
-	if !found {
+	if chatIdx < 0 {
 		return nil, false
 	}
-	change(&m.accounts[accountIdx].Messages[chatIdx][idx])
+	if !found {
+		return m.changeAside(accountIdx, chatIdx, ref, change)
+	}
+	msgs := m.accounts[accountIdx].Messages[chatIdx]
+	id := msgs[idx].ID
+	change(&msgs[idx])
+	if now := msgs[idx].ID; now != id && (messageIndexByID(msgs[:idx], now) >= 0 || messageIndexByID(msgs[idx+1:], now) >= 0) {
+		return m.dropMessageAt(accountIdx, chatIdx, idx), true
+	}
 	// Asked before previewChanged, which may re-sort the chats.
 	onScreen := m.isChatOnScreen(accountIdx, chatIdx)
 	cmd = m.previewChanged(accountIdx, chatIdx, idx)
@@ -196,11 +205,12 @@ func (m Model) findLoaded(accountIdx int, address string, ref msgRef) (chatIdx, 
 	return chatIdx, idx, idx >= 0
 }
 
-// dropMessage takes the loaded message ref names out of the chat with
-// address, if it's there; see dropMessageAt.
+// dropMessage takes the message ref names out of the chat with address, if
+// it's loaded or set aside there; see dropMessageAt.
 func (m *Model) dropMessage(accountIdx int, address string, ref msgRef) Cmd {
 	chatIdx, idx, found := m.findLoaded(accountIdx, address, ref)
 	if !found {
+		m.takeAside(chatKey{accountIdx, address}, ref)
 		return nil
 	}
 	return m.dropMessageAt(accountIdx, chatIdx, idx)

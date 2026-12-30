@@ -123,6 +123,7 @@ func (m Model) onAccountConnected(msg AccountConnectedMsg) (Model, Cmd) {
 		return m, nil
 	}
 	m.accounts[msg.Index] = msg.Account
+	m.forgetAside(msg.Index)
 	m.stripHiddenChats(msg.Index)
 	cmd := m.sortChatsByActivity(msg.Index)
 	if msg.Index == m.currentAccount {
@@ -224,6 +225,7 @@ func (m Model) onAccountRemoved(msg AccountRemovedMsg) (Model, Cmd) {
 	acct.Chats, acct.Messages, acct.HistoryMore, acct.HistoryNewer = nil, nil, nil, nil
 	delete(m.hiddenChats, msg.Index)
 	m.dropComposed(msg.Index)
+	m.forgetAside(msg.Index)
 	return m, Batch(m.leaveRemovedAccount(), m.showNotification("removed account "+name))
 }
 

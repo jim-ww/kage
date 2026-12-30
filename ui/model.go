@@ -148,6 +148,9 @@ type Model struct {
 	// not yet. draftFailed are the chats it was last said of.
 	unsavedDrafts map[chatKey]string
 	draftFailed   map[chatKey]bool
+	// unsent are our messages not sent whose part of the history isn't
+	// loaded, oldest first.
+	unsent map[chatKey][]Message
 
 	lastKey time.Time // the last key press, see askAfterTyping
 
@@ -473,6 +476,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 // New and AccountsSnapshotMsg, and updates what derives from them.
 func (m *Model) installAccounts(accounts []Account, startAccount int) Cmd {
 	m.accounts = accounts
+	m.unsent = nil
 	if startAccount < 0 || startAccount >= len(accounts) {
 		startAccount = 0
 	}

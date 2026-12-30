@@ -315,27 +315,27 @@ func (m *Model) applyTextSent(msg textSentMsg) Cmd {
 	// flushOutbox), shown as Pending until MessageSendResolvedMsg
 	// reconciles it by LocalID.
 	queued := errors.Is(msg.err, ErrQueued)
-	if chatIdx, idx, found := m.findLoaded(msg.accountIdx, msg.to, echo); found {
-		msgs := m.accounts[msg.accountIdx].Messages[chatIdx]
-		if queued && (msgs[idx].ID != "" || msgs[idx].Failed) {
-			return nil // its MessageSendResolvedMsg got here first
-		}
-		if dup := messageIndexByID(msgs, msg.id); msg.err == nil && dup >= 0 && dup != idx {
-			// Its stored copy got here first, in a history window.
-			return m.dropMessageAt(msg.accountIdx, chatIdx, idx)
-		}
-	}
+	resolved := false
 	cmd, _ := m.changeMessage(msg.accountIdx, msg.to, echo, func(sent *Message) {
 		if msg.err == nil {
 			sent.ID = msg.id
 			return
 		}
+		if resolved = queued && (sent.ID != "" || sent.Failed); resolved {
+			return // its MessageSendResolvedMsg got here first
+		}
 		// Failed, it's still shown, so the text isn't lost.
 		sent.Pending, sent.Failed = queued, !queued
 		sent.Encrypted, sent.EncMethod = false, ""
+		if queued && msg.supersedes != "" {
+			sent.StoreID = 0 // the daemon moved it from the history to the outbox
+			return
+		}
 		sent.ID = cmp.Or(sent.ID, msg.supersedes)
 	})
 	switch {
+	case resolved:
+		return cmd
 	case queued:
 		return Batch(cmd, m.showNotification("message queued"))
 	case msg.err != nil:
