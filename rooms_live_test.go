@@ -129,6 +129,12 @@ func TestGroupChatLive(t *testing.T) {
 		t.Errorf("bob's reply in the room's archive: %+v", page.Items)
 	}
 
+	// After an id it doesn't know: an error, not the archive's end, which
+	// would leave a gap (see fetchRoomArchivePage).
+	if page, err := alice.client.Load().FetchRoomArchive(ctx, room, "no-such-id", 10); !xmpp.ArchiveIDUnknown(err) {
+		t.Errorf("the room's archive after an unknown id: %+v, %v, want item-not-found", page, err)
+	}
+
 	// Privately, to bob alone: his chat with alice in the room, not the
 	// room's.
 	if err := aliceA.StartChat(0, room+"/bob"); err != nil {
