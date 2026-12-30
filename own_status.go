@@ -95,10 +95,11 @@ func (s *accountSession) announce(ctx context.Context, client *xmpp.Client) (sta
 var hideRetries = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 15 * time.Second}
 
 // refusedForNow reports whether err is the server failing at what may work
-// if tried again (RFC 6120 §8.3.2), rather than it saying no.
+// if tried again: only the error type says so (RFC 6120 §8.3.2), whatever
+// the condition.
 func refusedForNow(err error) bool {
 	var refused stanza.Error
-	return errors.As(err, &refused) && (refused.Type == stanza.Wait || refused.Condition == stanza.InternalServerError)
+	return errors.As(err, &refused) && refused.Type == stanza.Wait
 }
 
 // hideLater asks client's server again to make us invisible, no presence

@@ -220,9 +220,10 @@ func TestInvisibleRefusedForNow(t *testing.T) {
 		asked   int
 		online  bool
 	}{
-		"then hidden":           {[]string{forNow, forNow, ""}, 3, true},
-		"then refused for good": {[]string{forNow, forGood}, 2, false},
-		"every time":            {[]string{forNow}, 4, false},
+		"then hidden":               {[]string{forNow, forNow, ""}, 3, true},
+		"broken, not to be retried": {[]string{`<error type='cancel'><internal-server-error xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/></error>`}, 1, false},
+		"then refused for good":     {[]string{forNow, forGood}, 2, false},
+		"every time":                {[]string{forNow}, 4, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := newOnlineAccount(t)
