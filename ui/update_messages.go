@@ -159,6 +159,21 @@ func (m *Model) placeAndTrim(accountIdx, chatIdx int, newMsgs ...Message) (newes
 	return newest
 }
 
+// adoptLoaded reports whether stored, new from the daemon, is loaded already,
+// and has the loaded one be as stored (see adoptStored). It's one of ours
+// shown since we sent it, by its LocalID while it has no ID, or one a history
+// window brought first.
+func (m *Model) adoptLoaded(accountIdx, chatIdx int, stored Message) bool {
+	acct := m.accounts[accountIdx]
+	m.takeAside(chatKey{accountIdx, acct.Chats[chatIdx].Address}, msgRef{localID: stored.LocalID}) // the history's now
+	i := msgRef{id: stored.ID, localID: stored.LocalID}.index(acct.Messages[chatIdx])
+	if i < 0 {
+		return false
+	}
+	m.adoptStored(accountIdx, chatIdx, i, stored)
+	return true
+}
+
 // adoptStored gives the shown copy of a message we sent, at i, what the
 // daemon stored it as: its row (without which paging can't anchor on it,
 // see maybeLoadHistoryWindow) and its time.
@@ -966,15 +981,7 @@ func (m Model) onIncomingMessage(msg IncomingMessageMsg) (Model, Cmd) {
 		next, cmd := m.onIncomingMessage(msg)
 		return next, Batch(unhideCmd, cmd)
 	}
-	m.takeAside(chatKey{msg.AccountIdx, msg.From}, msgRef{localID: msg.Message.LocalID}) // stored now
-	if i := messageIndexByID(m.accounts[msg.AccountIdx].Messages[chatIdx], msg.Message.ID); i >= 0 {
-		// Our own message, shown already when we sent it.
-		m.adoptStored(msg.AccountIdx, chatIdx, i, msg.Message)
-		return m, m.syncPreview(msg.AccountIdx, chatIdx)
-	}
-	if i := messageIndexByLocalID(m.accounts[msg.AccountIdx].Messages[chatIdx], msg.Message.LocalID); i >= 0 {
-		// A replayed queued send, whose placeholder has no ID yet.
-		m.adoptStored(msg.AccountIdx, chatIdx, i, msg.Message)
+	if m.adoptLoaded(msg.AccountIdx, chatIdx, msg.Message) {
 		return m, m.syncPreview(msg.AccountIdx, chatIdx)
 	}
 	if m.accounts[msg.AccountIdx].Messages == nil {
@@ -1253,9 +1260,18 @@ func (m Model) onHistorySynced(msg HistorySyncedMsg) (Model, Cmd) {
 	if m.accounts[msg.AccountIdx].Messages == nil {
 		m.accounts[msg.AccountIdx].Messages = make(map[int][]Message)
 	}
+	var fresh []Message
+	for _, synced := range msg.Messages {
+		if !m.adoptLoaded(msg.AccountIdx, chatIdx, synced) {
+			fresh = append(fresh, synced)
+		}
+	}
 	var lastMsgCmd Cmd
-	if m.placeAndTrim(msg.AccountIdx, chatIdx, msg.Messages...) {
-		lastMsgCmd = m.noteNewest(msg.AccountIdx, chatIdx, msg.Messages[len(msg.Messages)-1])
+	switch {
+	case m.placeAndTrim(msg.AccountIdx, chatIdx, fresh...):
+		lastMsgCmd = m.noteNewest(msg.AccountIdx, chatIdx, fresh[len(fresh)-1])
+	case len(fresh) < len(msg.Messages):
+		lastMsgCmd = m.syncPreview(msg.AccountIdx, chatIdx)
 	}
 	// Re-resolved after the sort, same as IncomingMessageMsg above.
 	if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.From); chatIdx < 0 {
