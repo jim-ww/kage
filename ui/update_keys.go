@@ -155,6 +155,15 @@ func (m Model) updateKeyMsg(msg keyname.Key) (Model, Cmd, bool) {
 			return m, pasteClipboard, true
 		}
 
+	case matchesKey(msg, m.keys.PasteText):
+		if m.selectedView == viewChat {
+			if m.currentChatIndex() < 0 {
+				cmds = append(cmds, m.showNotification("no chat selected"))
+				return m, Batch(cmds...), true
+			}
+			return m, pasteClipboardText, true
+		}
+
 	// Tab cycles which staged attachment is highlighted (shown "[in
 	// brackets]" above the compose box when more than one is staged) —
 	// checked ahead of Switch, which also binds tab but only acts on

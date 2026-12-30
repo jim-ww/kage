@@ -172,10 +172,10 @@ func writeClipboardImage(data []byte) (string, error) {
 }
 
 // pasteClipboard is the compose box's paste key: the clipboard's image,
-// staged as an attachment, if it holds one, else its text, handed on as a
-// bracketed paste so it's handled the same (file paths staged, long or
-// binary text made a file). The image wins when both are offered: a
-// browser's "copy image" adds the image's URL as text.
+// staged as an attachment, if it holds one, else its text: long text is
+// staged as a file, the rest handed on as a bracketed paste so it's handled
+// the same (file paths staged, short text typed). The image wins when both
+// are offered: a browser's "copy image" adds the image's URL as text.
 func pasteClipboard() Msg {
 	msg := pasteClipboardImage()
 	res, ok := msg.(clipboardPasteResultMsg)
@@ -183,12 +183,26 @@ func pasteClipboard() Msg {
 		return msg
 	}
 	if text, err := readClipboardText(); err == nil && text != "" {
+		if _, files := droppedFilePaths(text); !files && len(text) > pasteAsFileThreshold {
+			path, err := writePasteAsFile(text)
+			return clipboardPasteResultMsg{path: path, err: err}
+		}
 		return event.Paste{Content: text}
 	}
 	if errors.Is(res.err, errNoImage) {
 		res.err = errors.New("clipboard is empty")
 	}
 	return res
+}
+
+// pasteClipboardText is the plain-text paste key, for terminals that pass it
+// on: the clipboard's text as the bracketed paste other terminals make of
+// that key themselves, else what the paste key does.
+func pasteClipboardText() Msg {
+	if text, err := readClipboardText(); err == nil && text != "" {
+		return event.Paste{Content: text}
+	}
+	return pasteClipboard()
 }
 
 // pasteClipboardImage stages the clipboard's image, for a bracketed paste

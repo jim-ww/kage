@@ -1273,7 +1273,9 @@ func TestPastedTextThatIsNotAFilePathGoesToInput(t *testing.T) {
 	}
 }
 
-func TestLongPastedTextIsStagedAsAttachment(t *testing.T) {
+// TestLongPastedTextGoesToInput: a bracketed paste, what terminals make of
+// ctrl+shift+v, is typed in past the length the paste key makes a file.
+func TestLongPastedTextGoesToInput(t *testing.T) {
 	m := newTestModel(nil)
 	m.selectedView = viewChat
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
@@ -1282,7 +1284,27 @@ func TestLongPastedTextIsStagedAsAttachment(t *testing.T) {
 		_ = cmd()
 	}
 
-	content := strings.Repeat("x", pasteAsFileThreshold+1)
+	content := strings.Repeat("some line\n", pasteAsFileThreshold)
+	next, _ := m.Update(evPaste(content))
+	m = next.(Model)
+	if m.input.Value() != content {
+		t.Fatalf("input holds %d bytes, want the %d pasted", len(m.input.Value()), len(content))
+	}
+	if len(m.pendingAttachments) != 0 {
+		t.Fatalf("got %d pending attachments, want none", len(m.pendingAttachments))
+	}
+}
+
+func TestHugePastedTextIsStagedAsAttachment(t *testing.T) {
+	m := newTestModel(nil)
+	m.selectedView = viewChat
+	chat := Chat{Name: "Bob", Address: "bob@example.test"}
+	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
+	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
+		_ = cmd()
+	}
+
+	content := strings.Repeat("x", maxTypedPaste+1)
 	next, _ := m.Update(evPaste(content))
 	m = next.(Model)
 
@@ -1354,6 +1376,11 @@ func stubClipboard(t *testing.T, image []byte, text string) {
 // clipboard read brought.
 func pasteKey(t *testing.T) Model {
 	t.Helper()
+	return pressPasteKey(t, "ctrl+v")
+}
+
+func pressPasteKey(t *testing.T, key string) Model {
+	t.Helper()
 	m := newTestModel(nil)
 	m.selectedView = viewChat
 	chat := Chat{Name: "Bob", Address: "bob@example.test"}
@@ -1361,9 +1388,9 @@ func pasteKey(t *testing.T) Model {
 	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
 		_ = cmd()
 	}
-	_, cmd, handled := m.updateKeyMsg(evKey("ctrl+v"))
+	_, cmd, handled := m.updateKeyMsg(evKey(key))
 	if !handled || cmd == nil {
-		t.Fatal("ctrl+v didn't start a clipboard read")
+		t.Fatalf("%s didn't start a clipboard read", key)
 	}
 	next, _ := m.Update(cmd())
 	return next.(Model)
@@ -1395,6 +1422,39 @@ func TestPasteKeyTypesClipboardText(t *testing.T) {
 	if len(m.pendingAttachments) != 0 {
 		t.Fatalf("got %d pending attachments, want none", len(m.pendingAttachments))
 	}
+}
+
+// TestPasteKeysLongText: ctrl+v attaches long text as a file, ctrl+shift+v
+// types it in.
+func TestPasteKeysLongText(t *testing.T) {
+	content := strings.Repeat("x", pasteAsFileThreshold+1)
+	stubClipboard(t, nil, content)
+
+	m := pressPasteKey(t, "ctrl+v")
+	if m.input.Value() != "" || len(m.pendingAttachments) != 1 {
+		t.Fatalf("ctrl+v: input holds %d bytes, %d attachments; want 0 and 1", len(m.input.Value()), len(m.pendingAttachments))
+	}
+	path := m.pendingAttachments[0].path
+	t.Cleanup(func() { os.Remove(path) })
+	if staged, err := os.ReadFile(path); err != nil || string(staged) != content {
+		t.Fatalf("staged %d bytes (%v), want the clipboard's text", len(staged), err)
+	}
+
+	m = pressPasteKey(t, "ctrl+shift+v")
+	if m.input.Value() != content || len(m.pendingAttachments) != 0 {
+		t.Fatalf("ctrl+shift+v: input holds %d bytes, %d attachments; want %d and 0", len(m.input.Value()), len(m.pendingAttachments), len(content))
+	}
+}
+
+// TestPasteTextKeyStagesClipboardImage: with no text on the clipboard,
+// ctrl+shift+v attaches its image.
+func TestPasteTextKeyStagesClipboardImage(t *testing.T) {
+	stubClipboard(t, []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), "")
+	m := pressPasteKey(t, "ctrl+shift+v")
+	if len(m.pendingAttachments) != 1 {
+		t.Fatalf("got %d pending attachments, want 1", len(m.pendingAttachments))
+	}
+	os.Remove(m.pendingAttachments[0].path)
 }
 
 // TestPasteKeyStagesCopiedFile: a file copied in a file manager is its

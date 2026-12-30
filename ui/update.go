@@ -17,11 +17,14 @@ import (
 	"github.com/jim-ww/kage/ui/rowlist"
 )
 
-// pasteAsFileThreshold is the length above which a paste into the compose
-// box is treated as file content rather than a chat message: long pastes
-// (logs, code, config dumps) are unreadable and unwieldy inline, so they're
-// staged as an attachment instead of dumped into the textinput.
+// pasteAsFileThreshold is the length above which the paste key attaches the
+// clipboard's text as a file: long text (logs, code, config dumps) is
+// unwieldy in a message.
 const pasteAsFileThreshold = 1000
+
+// maxTypedPaste is the length above which even a plain-text paste is
+// attached as a file: servers refuse stanzas much larger.
+const maxTypedPaste = 32 << 10
 
 // pasteLooksBinary reports whether pasted content is raw binary data rather
 // than text — e.g. a "copy image" from a browser landing in the terminal's
@@ -384,11 +387,12 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 			if pasteMsg.Content == "" && m.currentChatIndex() >= 0 {
 				return m, pasteClipboardImage
 			}
-			// A long paste (log dump, code, config) or a binary one (e.g.
-			// an image copied in a browser landing here as raw bytes) is
-			// unreadable and unwieldy inline — stage it as an attachment
-			// instead of inserting it into the compose textinput.
-			if pasteLooksBinary(pasteMsg.Content) || len(pasteMsg.Content) > pasteAsFileThreshold {
+			// Text is typed in, however long (the paste key makes long
+			// text a file itself, see pasteClipboard), unless it's more
+			// than a message can carry. Binary content (e.g. an image
+			// copied in a browser landing here as raw bytes) is staged
+			// as an attachment.
+			if pasteLooksBinary(pasteMsg.Content) || len(pasteMsg.Content) > maxTypedPaste {
 				if path, err := writePasteAsFile(pasteMsg.Content); err == nil {
 					m.stageAttachment(path)
 					return m, nil

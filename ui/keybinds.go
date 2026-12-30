@@ -44,7 +44,8 @@ type KeyMap struct {
 	AddAccount          key.Binding // a — open the add-account form (only while accounts panel is focused)
 	AttachFile          key.Binding // Ctrl+F — open the file picker to attach/send a file (toggles closed if pressed again)
 	SortFilePicker      key.Binding // Ctrl+S — cycle the file picker's sort order (updated/created × asc/desc)
-	Paste               key.Binding // Ctrl+V — paste the clipboard into the compose box: an image as an attachment, else its text
+	Paste               key.Binding // Ctrl+V — paste the clipboard into the compose box: an image or long text as an attachment, else its text
+	PasteText           key.Binding // Ctrl+Shift+V — paste the clipboard's text into the compose box, however long (most terminals do it themselves)
 	RenameChat          key.Binding // r — open the rename-contact prompt for the selected chat
 	PinChat             key.Binding // p — pin/unpin the selected chat to the top of the chat list
 	HideChat            key.Binding // h — hide the selected chat from the chat list
@@ -156,6 +157,7 @@ var DefaultKeyMap = KeyMap{
 	// input while open, so SaveMsg never sees a keypress in that state.
 	SortFilePicker: NewBinding([]string{"ctrl+s"}, "cycle sort"),
 	Paste:          NewBinding([]string{"ctrl+v"}, "paste"),
+	PasteText:      NewBinding([]string{"ctrl+shift+v"}, "paste as text"),
 	RenameChat:     NewBinding([]string{"r"}, "rename chat"),
 	PinChat:        NewBinding([]string{"p"}, "pin chat"),
 	HideChat:       NewBinding([]string{"h"}, "hide chat"),
@@ -250,7 +252,8 @@ var Keybinds = []Keybind{
 	{"save", "Messages", "save the selected message's links and attachments", func(k *KeyMap) *key.Binding { return &k.SaveMsg }},
 	{"save_as", "Messages", "save them, asking where first", func(k *KeyMap) *key.Binding { return &k.SaveMsgAs }},
 	{"attach_file", "Message box", "attach a file", func(k *KeyMap) *key.Binding { return &k.AttachFile }},
-	{"paste", "Message box", "paste the clipboard: a picture is attached, text typed in", func(k *KeyMap) *key.Binding { return &k.Paste }},
+	{"paste", "Message box", "paste the clipboard: a picture or long text is attached as a file, short text typed in", func(k *KeyMap) *key.Binding { return &k.Paste }},
+	{"paste_text", "Message box", "paste the clipboard's text into the message, however long", func(k *KeyMap) *key.Binding { return &k.PasteText }},
 	{"remove_attachment", "Message box", "drop the selected attachment from the message being written", func(k *KeyMap) *key.Binding { return &k.RemoveAttachment }},
 	{"sort_file_picker", "File picker", "change the file picker's sort order", func(k *KeyMap) *key.Binding { return &k.SortFilePicker }},
 	{"call_menu", "Messages", "the call menu: call, answer, mute, video, hang up", func(k *KeyMap) *key.Binding { return &k.CallMenu }},
@@ -357,6 +360,7 @@ func (k *KeyMap) viewEntries(view selectedView, hasPendingAttachments bool) []he
 			{k.SaveMsgAs, "save as"},
 			{k.AttachFile, "attach"},
 			{k.Paste, "paste"},
+			{k.PasteText, "paste as text"},
 			{k.CallMenu, "call"},
 			{k.ClearDraft, "erase draft"},
 			{k.YankDraft, "copy draft"},
