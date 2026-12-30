@@ -2772,17 +2772,10 @@ func refreshRoster(ctx context.Context, srv *ipc.Server, accountIdx int, s *acco
 }
 
 // staleRosterEntries is the cached contacts a fetched roster (live: bare JID
-// to name) no longer lists, sorted. Never stale:
-//
-//   - entries with an empty subscription: local-only chats ensureChat made
-//     for someone who messaged us, never on the server's roster;
-//   - anything, when the fetch was empty: that's more likely a response
-//     without the roster than every contact deleted, which the removal
-//     pushes report anyway.
+// to name) no longer lists, sorted. Entries with an empty subscription never
+// are: local-only chats ensureChat made for someone who messaged us, which
+// the server's roster doesn't have.
 func staleRosterEntries(cached map[string]rosterEntry, live map[string]string) []string {
-	if len(live) == 0 {
-		return nil
-	}
 	var stale []string
 	for jid, e := range cached {
 		if _, ok := live[jid]; ok || e.Subs == "" {

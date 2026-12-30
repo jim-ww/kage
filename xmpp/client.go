@@ -546,7 +546,8 @@ func (c *Client) FetchRoster(ctx context.Context, ver string) (RosterResult, err
 	if err := c.session.UnmarshalIQElement(ctx, xmlstream.Wrap(nil, start), stanza.IQ{Type: stanza.GetIQ}, &q); err != nil {
 		return RosterResult{}, fmt.Errorf("fetching roster: %w", err)
 	}
-	if q.XMLName.Local == "" {
+	// Not to be taken for an empty roster, a query without items (§2.6.3).
+	if q.XMLName != rosterQueryName {
 		return RosterResult{Ver: ver, Unchanged: true}, nil
 	}
 	contacts := make([]Contact, 0, len(q.Items))

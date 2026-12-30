@@ -152,6 +152,55 @@ func TestRosterChangedMeanwhile(t *testing.T) {
 	}
 }
 
+// TestEmptyRoster: a roster with no contacts left on it removes ours, and an
+// answer without a roster, which says nothing changed, removes none.
+func TestEmptyRoster(t *testing.T) {
+	for name, tc := range map[string]struct {
+		answer  string
+		removed bool
+	}{
+		"empty":        {`<query xmlns='jabber:iq:roster' ver='8'/>`, true},
+		"no roster":    {"", false},
+		"another type": {`<query xmlns='jabber:iq:private'/>`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := newOnlineAccount(t)
+			o.storeBefore(t)
+			o.srv.answer = func(iq fakeStanza) (string, bool) {
+				return iq.result(tc.answer), strings.Contains(iq.Inner, "jabber:iq:roster")
+			}
+			tuis, events := attachedClient(t)
+			o.a.srv = tuis
+			o.start(t) // startAs has carol write, which makes her a chat again
+
+			var removed []string
+			timeout := time.After(comeOnlineWait)
+			for live := false; !live; {
+				select {
+				case ev := <-events:
+					if gone, ok := ev.(ui.ChatRemovedMsg); ok {
+						removed = append(removed, gone.Address)
+					}
+					_, live = ev.(ui.AccountLiveMsg) // the last to be told
+				case <-timeout:
+					t.Fatal("never told it's online")
+				}
+			}
+			want, left := []string(nil), 2
+			if tc.removed {
+				want, left = []string{carol, dave}, 0
+			}
+			if !slices.Equal(removed, want) {
+				t.Errorf("told %q are removed, want %q", removed, want)
+			}
+			rows, err := o.db.ListRoster(context.Background(), fakeUser)
+			if err != nil || len(rows) != left {
+				t.Errorf("%d contacts are stored, %v, want %d", len(rows), err, left)
+			}
+		})
+	}
+}
+
 // TestAddedAgainAsTheRosterIs: an account added again has the contacts it has
 // now, not those stored when it was removed.
 func TestAddedAgainAsTheRosterIs(t *testing.T) {

@@ -7,8 +7,6 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 Found by reading the code or by a test, on 82418077: line numbers aside, reproduce each in a test before fixing.
 - security:
   - our own messages signed by another OpenPGP key our account announces aren't marked while it waits for trust (checkOpenPGPSigner): no screen lists our own keys to trust them on, as Verify your other devices does for OMEMO
-- daemon:
-  - ? the only contact, deleted elsewhere while we're offline, stays: an empty roster removes nothing (staleRosterEntries), though an unchanged one is told apart by now (RosterResult.Unchanged)
 - code and tests:
   - the UI's message handlers repeat the same steps and have drifted apart, hence some of the review's bugs
 

@@ -26,12 +26,10 @@ func TestStaleRosterEntries(t *testing.T) {
 			want:   nil,
 		},
 		{
-			// The guard that matters: an empty fetch must not be read as
-			// licence to delete the entire roster.
-			name:   "empty fetch removes nothing",
-			cached: map[string]rosterEntry{"a@x": {Subs: "both"}, "b@x": {Subs: "to"}},
+			name:   "an empty roster leaves only local chats",
+			cached: map[string]rosterEntry{"a@x": {Subs: "both"}, "b@x": {Subs: "to"}, "stranger@x": {}},
 			live:   map[string]string{},
-			want:   nil,
+			want:   []string{"a@x", "b@x"},
 		},
 		{
 			name:   "nothing cached, nothing stale",
