@@ -316,6 +316,9 @@ func TestSecretKeyFingerprint(t *testing.T) {
 	withGNUPGHOME(t, home)
 	alice := genTestKeyUID(t, home, "Alice Smith <alice@example.org>")
 	genTestKeyUID(t, home, "Alice Jones <jones@example.org>")
+	genTestKeyUID(t, home, "Mallory <malice@example.org>")
+	bare := genTestKeyUID(t, home, "xmpp:kim@example.org")
+	genTestKeyUID(t, home, "xmpp:kim@example.org.uk")
 	old := genTestKeyUID(t, home, "Old <old@example.org>")
 	if out, err := exec.Command("gpg", "--batch", "--passphrase", "", "--quick-add-uid", old, "Alice Smith <alice@example.org>").CombinedOutput(); err != nil {
 		t.Fatalf("gpg --quick-add-uid: %v\n%s", err, out)
@@ -340,6 +343,8 @@ func TestSecretKeyFingerprint(t *testing.T) {
 		{"short id", "0x" + alice[32:], alice},
 		{"subkey", subkey, alice},
 		{"address", "alice@example.org", alice},
+		{"address within an address", "xmpp:kim@example.org", bare},
+		{"several addresses", "example.org", ""},
 		{"name", "Alice Smith", alice},
 		{"several", "Alice", ""},
 		{"unknown", "bob@example.org", ""},

@@ -317,6 +317,15 @@ func IsFingerprint(key string) bool {
 // fingerprint.
 func SecretKeyFingerprint(key string) (string, error) {
 	fprs, err := listSecretKeyFingerprints(key)
+	if len(fprs) > 1 && strings.Contains(key, "@") && !strings.ContainsAny(key, "<> ") {
+		// gpg takes an address for any part of one: alice@ is in malice@ too.
+		for _, uid := range []string{"<" + key + ">", "=" + key} {
+			if exact, _ := listSecretKeyFingerprints(uid); len(exact) > 0 {
+				fprs = exact
+				break
+			}
+		}
+	}
 	var exit *exec.ExitError
 	switch {
 	case err != nil && !errors.As(err, &exit):
