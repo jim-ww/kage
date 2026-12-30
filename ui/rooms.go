@@ -542,10 +542,8 @@ func (m Model) chatByAddress(accountIdx int, address string) (Chat, bool) {
 	if idx := m.chatIndexByAddress(accountIdx, address); idx >= 0 {
 		return m.accounts[accountIdx].Chats[idx], true
 	}
-	if h, ok := m.hiddenChats[accountIdx][address]; ok {
-		return h.chat, true
-	}
-	return Chat{}, false
+	chat, ok := m.hiddenChats[accountIdx][address]
+	return chat, ok
 }
 
 // openChatByAddress closes the screens open and opens accountIdx's chat
@@ -593,9 +591,9 @@ func (m *Model) updateChatEverywhere(accountIdx int, address string, fn func(*Ch
 		}
 		return nil, true
 	}
-	if h, ok := m.hiddenChats[accountIdx][address]; ok {
-		fn(&h.chat)
-		m.hiddenChats[accountIdx][address] = h
+	if chat, ok := m.hiddenChats[accountIdx][address]; ok {
+		fn(&chat)
+		m.hiddenChats[accountIdx][address] = chat
 		return nil, true
 	}
 	return nil, false

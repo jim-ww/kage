@@ -75,8 +75,8 @@ func TestLoadedChatsKeepTheirHistory(t *testing.T) {
 				if gina, _ := chatNamed(m, "gina@x"); gina.Name != "Gina" || gina.LastMessage != "from gina" {
 					t.Errorf("gina's row is %q, last message %q", gina.Name, gina.LastMessage)
 				}
-				if erin := m.hiddenChats[0]["erin@x"]; listed["erin@x"] || len(erin.messages) != 1 || erin.messages[0].Content != "from erin" {
-					t.Errorf("erin, hidden: listed %v, history %v", listed["erin@x"], erin.messages)
+				if listed["erin@x"] || !m.isChatHidden(0, "erin@x") {
+					t.Errorf("erin, hidden: listed %v, kept %v", listed["erin@x"], m.isChatHidden(0, "erin@x"))
 				}
 				if got := m.selectedAddress(); got != "carol@x" {
 					t.Errorf("%q is selected, want carol@x", got)

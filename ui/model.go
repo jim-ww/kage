@@ -149,7 +149,7 @@ type Model struct {
 	unsavedDrafts map[chatKey]string
 	draftFailed   map[chatKey]bool
 	// unsent are our messages not sent whose part of the history isn't
-	// loaded, oldest first.
+	// loaded, as none of a hidden chat's is, oldest first.
 	unsent map[chatKey][]Message
 
 	lastKey time.Time // the last key press, see askAfterTyping
@@ -204,7 +204,7 @@ type Model struct {
 
 	// hiddenChats holds the chats kept out of each account's list, keyed
 	// by account index then lowercased bare JID — see ui/hidden_chats.go.
-	hiddenChats map[int]map[string]hiddenChat
+	hiddenChats map[int]map[string]Chat
 	// autoUnhideDisabled keeps a hidden chat hidden when a message arrives
 	// from it (config's auto_unhide_disabled).
 	autoUnhideDisabled bool

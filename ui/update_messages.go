@@ -40,6 +40,13 @@ func (m *Model) appendAndTrim(accountIdx, chatIdx int, newMsgs ...Message) {
 // newest load, and for one unsent they're loaded now: it's to be seen.
 func (m *Model) addOwn(accountIdx int, address string, own ...Message) Cmd {
 	chatIdx := m.chatIndexByAddress(accountIdx, address)
+	if chatIdx < 0 && m.isChatHidden(accountIdx, address) {
+		key := chatKey{accountIdx, address}
+		for _, msg := range own {
+			m.takeAside(key, refMessage(msg))
+		}
+		m.setAside(key, append(m.unsent[key], unsentOf(own)...))
+	}
 	if chatIdx < 0 || len(own) == 0 {
 		return nil
 	}
@@ -259,21 +266,12 @@ func mergeLiveTail(fresh, old []Message) []Message {
 	if len(old) == 0 {
 		return fresh
 	}
-	seen := make(map[string]bool, len(fresh))
-	for _, m := range fresh {
-		if m.ID != "" {
-			seen[m.ID] = true
-		}
-	}
 	var cutoff time.Time
 	if len(fresh) > 0 {
 		cutoff = fresh[len(fresh)-1].SentAt
 	}
 	for _, m := range old {
-		if m.ID != "" && seen[m.ID] || m.unsent() {
-			continue
-		}
-		if m.SentAt.After(cutoff) {
+		if m.SentAt.After(cutoff) && !m.unsent() && refMessage(m).index(fresh) < 0 {
 			fresh = append(fresh, m)
 		}
 	}
@@ -450,9 +448,10 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 
 	case HistoryWindowMsg:
 		chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-		hadNewer := chatIdx >= 0 && m.accounts[msg.AccountIdx].HistoryNewer[chatIdx]
+		newestUnloaded := chatIdx >= 0 && msg.Err == nil &&
+			(m.accounts[msg.AccountIdx].HistoryNewer[chatIdx] || len(m.accounts[msg.AccountIdx].Messages[chatIdx]) == 0)
 		model, cmd := m.onHistoryWindow(msg)
-		if hadNewer {
+		if newestUnloaded {
 			// What became of the newest meanwhile, the preview didn't follow.
 			cmd = Batch(cmd, model.syncPreview(msg.AccountIdx, chatIdx))
 		}
@@ -1034,7 +1033,11 @@ func (m Model) onHistoryWindow(msg HistoryWindowMsg) (Model, Cmd) {
 		delete(m.pendingWindowAnchor, chatIdx)
 	}
 	if msg.Err != nil {
-		// Only the in-flight mark is cleared, so paging can retry.
+		// Only the in-flight mark is cleared, so paging can retry. With
+		// nothing to page from, opening the chat does.
+		if len(m.accounts[msg.AccountIdx].Messages[chatIdx]) == 0 {
+			m.latestUnloaded(msg.AccountIdx, chatIdx)
+		}
 		return m, m.showNotification("loading history: " + msg.Err.Error())
 	}
 	if m.accounts[msg.AccountIdx].HistoryMore == nil {

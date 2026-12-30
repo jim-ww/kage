@@ -114,6 +114,24 @@ func (m *Model) maybeLoadHistoryWindow(older bool, edgeMsg Message) Cmd {
 	return cmd
 }
 
+// loadLatest loads a chat's latest messages, nil if the daemon can't.
+func (m *Model) loadLatest(accountIdx, chatIdx int) Cmd {
+	cmd := m.daemon.LoadHistoryWindow(accountIdx, m.accounts[accountIdx].Chats[chatIdx].Address, nil)
+	if cmd != nil && accountIdx == m.currentAccount {
+		m.markHistoryWindowLoading(chatIdx, "")
+	}
+	return cmd
+}
+
+// latestUnloaded has a chat's latest messages loaded once it's opened.
+func (m *Model) latestUnloaded(accountIdx, chatIdx int) {
+	acct := &m.accounts[accountIdx]
+	if acct.HistoryNewer == nil {
+		acct.HistoryNewer = make(map[int]bool)
+	}
+	acct.HistoryNewer[chatIdx] = true
+}
+
 // maybeLoadOlderHistory loads older history, at the top of what's loaded.
 // Anchored on the oldest stored message: one not stored (yet) at the edge
 // has no row to page from, and would stop paging there for good.
@@ -173,11 +191,8 @@ func (m *Model) previewChanged(accountIdx, chatIdx, idx int) Cmd {
 // nothing done, if there's no such message.
 func (m *Model) changeMessage(accountIdx int, address string, ref msgRef, change func(*Message)) (cmd Cmd, found bool) {
 	chatIdx, idx, found := m.findLoaded(accountIdx, address, ref)
-	if chatIdx < 0 {
-		return nil, false
-	}
 	if !found {
-		return m.changeAside(accountIdx, chatIdx, ref, change)
+		return m.changeAside(chatKey{accountIdx, address}, ref, change)
 	}
 	msgs := m.accounts[accountIdx].Messages[chatIdx]
 	id := msgs[idx].ID

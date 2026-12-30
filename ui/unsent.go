@@ -72,11 +72,9 @@ func (m *Model) takeAside(key chatKey, ref msgRef) (msg Message, found bool) {
 	return msg, true
 }
 
-// changeAside is changeMessage for a message set aside: one sent now is the
-// history's to bring.
-func (m *Model) changeAside(accountIdx, chatIdx int, ref msgRef, change func(*Message)) (cmd Cmd, found bool) {
-	chat := &m.accounts[accountIdx].Chats[chatIdx]
-	key := chatKey{accountIdx, chat.Address}
+// changeAside is changeMessage for a message set aside, its chat listed or
+// hidden: one sent now is the history's to bring.
+func (m *Model) changeAside(key chatKey, ref msgRef, change func(*Message)) (cmd Cmd, found bool) {
 	aside := m.unsent[key]
 	i := ref.index(aside)
 	if i < 0 {
@@ -87,12 +85,16 @@ func (m *Model) changeAside(accountIdx, chatIdx int, ref msgRef, change func(*Me
 	if !msg.unsent() {
 		m.setAside(key, slices.Delete(aside, i, i+1))
 	}
-	preview := NewestPreview(msg)
+	chatIdx := m.chatIndexByAddress(key.accountIdx, key.address)
+	if chatIdx < 0 {
+		return nil, true
+	}
+	chat, preview := &m.accounts[key.accountIdx].Chats[chatIdx], NewestPreview(msg)
 	if msg.SentAt.Unix() < chat.LastActivity.Unix() || chat.LastMessage == preview {
 		return nil, true
 	}
 	chat.LastMessage = preview
-	return m.sortChatsByActivity(accountIdx), true
+	return m.sortChatsByActivity(key.accountIdx), true
 }
 
 // forgetAside drops what's set aside of an account's chats.

@@ -19,13 +19,10 @@ import (
 // Hidden chats are kept out of Account.Chats entirely rather than filtered
 // at render time: the chat list's indices and Account.Messages' keys are
 // the same index space (see currentChatIndex), so a list that skipped rows
-// would misalign every message lookup. They're stashed here instead, whole,
-// so unhiding restores the chat and its loaded history exactly.
-type hiddenChat struct {
-	chat        Chat
-	messages    []Message
-	historyMore bool
-}
+// would misalign every message lookup. They're stashed in Model.hiddenChats
+// instead, without their history: what changes in it meanwhile isn't
+// followed, so unhiding loads it anew. Only the unsent messages, which
+// loading wouldn't bring, are kept (see Model.unsent).
 
 // stripHiddenChats moves every chat flagged Hidden out of the account and
 // into the stash, re-keying the remaining messages and history-more flags
@@ -50,11 +47,9 @@ func (m *Model) stripHiddenChats(accountIdx int) {
 	newIdxByOld := make(map[int]int, len(acct.Chats)-hidden)
 	for i, chat := range acct.Chats {
 		if chat.Hidden {
-			m.stashHidden(accountIdx, hiddenChat{
-				chat:        chat,
-				messages:    acct.Messages[i],
-				historyMore: acct.HistoryMore[i],
-			})
+			m.stashHidden(accountIdx, chat)
+			key := chatKey{accountIdx, chat.Address}
+			m.setAside(key, append(m.unsent[key], unsentOf(acct.Messages[i])...))
 			continue
 		}
 		newIdxByOld[i] = len(kept)
@@ -65,14 +60,14 @@ func (m *Model) stripHiddenChats(accountIdx int) {
 	m.remapChatIndices(accountIdx, newIdxByOld)
 }
 
-func (m *Model) stashHidden(accountIdx int, h hiddenChat) {
+func (m *Model) stashHidden(accountIdx int, chat Chat) {
 	if m.hiddenChats == nil {
-		m.hiddenChats = map[int]map[string]hiddenChat{}
+		m.hiddenChats = map[int]map[string]Chat{}
 	}
 	if m.hiddenChats[accountIdx] == nil {
-		m.hiddenChats[accountIdx] = map[string]hiddenChat{}
+		m.hiddenChats[accountIdx] = map[string]Chat{}
 	}
-	m.hiddenChats[accountIdx][strings.ToLower(h.chat.Address)] = h
+	m.hiddenChats[accountIdx][strings.ToLower(chat.Address)] = chat
 }
 
 // hiddenChatsFor lists an account's hidden chats, sorted by address so the
@@ -83,8 +78,8 @@ func (m Model) hiddenChatsFor(accountIdx int) []Chat {
 		return nil
 	}
 	out := make([]Chat, 0, len(stash))
-	for _, h := range stash {
-		out = append(out, h.chat)
+	for _, chat := range stash {
+		out = append(out, chat)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Address < out[j].Address })
 	return out
@@ -141,8 +136,8 @@ func (m *Model) applyHideChat(accountIdx, chatIdx int) (Chat, Cmd, bool) {
 	return chat, Batch(draft, m.relistChats(selected)), true
 }
 
-// unhideChat puts a hidden chat back at the end of the list, with whatever
-// history was loaded when it was hidden.
+// unhideChat puts a hidden chat back in the list and loads its latest
+// messages.
 func (m *Model) unhideChat(accountIdx int, address string) Cmd {
 	cmd, ok := m.applyUnhideChat(accountIdx, address)
 	if !ok {
@@ -160,29 +155,25 @@ func (m *Model) unhideChat(accountIdx int, address string) Cmd {
 func (m *Model) applyUnhideChat(accountIdx int, address string) (Cmd, bool) {
 	stash := m.hiddenChats[accountIdx]
 	key := strings.ToLower(address)
-	h, ok := stash[key]
+	chat, ok := stash[key]
 	if !ok {
 		return nil, false
 	}
 	delete(stash, key)
 
-	h.chat.Hidden = false
-	idx := len(m.accounts[accountIdx].Chats)
-	m.accounts[accountIdx].Chats = append(m.accounts[accountIdx].Chats, h.chat)
-	if len(h.messages) > 0 {
-		if m.accounts[accountIdx].Messages == nil {
-			m.accounts[accountIdx].Messages = map[int][]Message{}
-		}
-		m.accounts[accountIdx].Messages[idx] = h.messages
+	chat.Hidden = false
+	acct := &m.accounts[accountIdx]
+	idx := len(acct.Chats)
+	acct.Chats = append(acct.Chats, chat)
+	if acct.HistoryMore == nil {
+		acct.HistoryMore = map[int]bool{}
 	}
-	if h.historyMore {
-		if m.accounts[accountIdx].HistoryMore == nil {
-			m.accounts[accountIdx].HistoryMore = map[int]bool{}
-		}
-		m.accounts[accountIdx].HistoryMore[idx] = true
+	acct.HistoryMore[idx] = true
+	load := m.loadLatest(accountIdx, idx)
+	if load == nil {
+		m.latestUnloaded(accountIdx, idx)
 	}
-
-	return m.sortChatsByActivity(accountIdx), true
+	return Batch(m.sortChatsByActivity(accountIdx), load), true
 }
 
 func (m Model) persistChatHidden(accountIdx int, address string, hidden bool) error {

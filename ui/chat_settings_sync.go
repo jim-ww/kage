@@ -54,9 +54,8 @@ func (m *Model) applyChatSetting(msg ChatSettingMsg) Cmd {
 	idx := m.chatIndexByAddress(accountIdx, msg.ChatAddress)
 	if idx < 0 {
 		// Hidden here: update the stashed copy, so unhiding shows it right.
-		if h, ok := m.hiddenChats[accountIdx][strings.ToLower(msg.ChatAddress)]; ok {
-			h.chat = withChatSetting(h.chat, msg)
-			m.hiddenChats[accountIdx][strings.ToLower(msg.ChatAddress)] = h
+		if chat, ok := m.hiddenChats[accountIdx][strings.ToLower(msg.ChatAddress)]; ok {
+			m.stashHidden(accountIdx, withChatSetting(chat, msg))
 		}
 		return nil
 	}
@@ -110,10 +109,10 @@ func chatDomain(address string) string {
 // applyDomainBlocked marks every contact at domain as blocked with it, or
 // not.
 func (m *Model) applyDomainBlocked(accountIdx int, domain string, on bool) Cmd {
-	for key, h := range m.hiddenChats[accountIdx] {
-		if onDomain(h.chat, domain) {
-			h.chat.BlockedDomain = on
-			m.hiddenChats[accountIdx][key] = h
+	for key, chat := range m.hiddenChats[accountIdx] {
+		if onDomain(chat, domain) {
+			chat.BlockedDomain = on
+			m.hiddenChats[accountIdx][key] = chat
 		}
 	}
 	changed := false

@@ -93,11 +93,8 @@ func (m *Model) jumpToLatestMessage() Cmd {
 		return nil
 	}
 	if m.accounts[m.currentAccount].HistoryNewer[chatIdx] && !m.loadingHistoryWindow[chatIdx] {
-		if chat, ok := m.currentChat(); ok {
-			if cmd := m.daemon.LoadHistoryWindow(m.currentAccount, chat.Address, nil); cmd != nil {
-				m.markHistoryWindowLoading(chatIdx, "")
-				return cmd
-			}
+		if cmd := m.loadLatest(m.currentAccount, chatIdx); cmd != nil {
+			return cmd
 		}
 	}
 

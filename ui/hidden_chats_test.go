@@ -98,17 +98,13 @@ func TestHidingPersistsAndUnhideRestores(t *testing.T) {
 	if got, want := strings.Join(chatAddresses(m), ","), "b@x,a@x"; got != want {
 		t.Errorf("chats = %q, want %q — the unhidden chat goes back on the end", got, want)
 	}
-	// Its loaded history came back with it, at its new index.
-	if msgs := m.accounts[0].Messages[1]; len(msgs) != 1 || msgs[0].Content != "from a@x" {
-		t.Errorf("Messages[1] = %+v, want a@x's history", msgs)
-	}
 	if len(hider.calls) != 2 || hider.calls[1] != "me@localhost:a@x:shown" {
 		t.Errorf("persisted %v, want an unhide call for a@x", hider.calls)
 	}
 }
 
-// Nothing about the chat, its history, or the roster is destroyed — only
-// the row goes away.
+// Nothing about the chat or the roster is destroyed — only the row goes
+// away.
 func TestHidingDestroysNothing(t *testing.T) {
 	m := hiddenChatsModel(t, &fakeChatHider{}, Chat{Name: "a", Address: "a@x", Draft: "unsent", EncryptionMode: "gpg"})
 
@@ -117,11 +113,8 @@ func TestHidingDestroysNothing(t *testing.T) {
 	if !ok {
 		t.Fatal("the hidden chat was not kept")
 	}
-	if stashed.chat.Draft != "unsent" || stashed.chat.EncryptionMode != "gpg" {
-		t.Errorf("stashed chat = %+v, want the draft and encryption mode preserved", stashed.chat)
-	}
-	if len(stashed.messages) != 1 {
-		t.Errorf("stashed messages = %v, want the loaded history kept", stashed.messages)
+	if stashed.Draft != "unsent" || stashed.EncryptionMode != "gpg" {
+		t.Errorf("stashed chat = %+v, want the draft and encryption mode preserved", stashed)
 	}
 }
 

@@ -108,7 +108,7 @@ func TestChatAddedIsAnUpsert(t *testing.T) {
 // auto-unhide).
 func TestChatAddedLeavesHiddenChatHidden(t *testing.T) {
 	m := newChatModel()
-	m.stashHidden(0, hiddenChat{chat: Chat{Name: "hidden@x", Address: "hidden@x"}})
+	m.stashHidden(0, Chat{Name: "hidden@x", Address: "hidden@x"})
 	before := len(m.accounts[0].Chats)
 
 	next := updated(t, m, ChatAddedMsg{
