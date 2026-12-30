@@ -57,7 +57,8 @@ func (m *Model) trimChat(accountIdx, chatIdx int) {
 // message of their second - then trims as appendAndTrim does. One belonging
 // outside the loaded window is left out, to show when that part loads:
 // before it with older history unloaded, or at or after its end with newer
-// unloaded. newest reports whether the last of newMsgs ended up last.
+// unloaded. newest reports whether the last of newMsgs is the chat's newest,
+// loaded or not.
 func (m *Model) placeAndTrim(accountIdx, chatIdx int, newMsgs ...Message) (newest bool) {
 	acct := &m.accounts[accountIdx]
 	isOpenChat := accountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
@@ -73,6 +74,7 @@ func (m *Model) placeAndTrim(accountIdx, chatIdx int, newMsgs ...Message) (newes
 			}
 			if acct.HistoryNewer[chatIdx] && at >= msgs[len(msgs)-1].SentAt.Unix() {
 				m.countUnloaded(accountIdx, chatIdx, 0, 1)
+				newest = at >= acct.Chats[chatIdx].LastActivity.Unix()
 				continue
 			}
 		}
@@ -95,7 +97,7 @@ func (m *Model) placeAndTrim(accountIdx, chatIdx int, newMsgs ...Message) (newes
 		}
 	}
 	if !placed {
-		return false
+		return newest
 	}
 	acct.Messages[chatIdx] = msgs
 	m.trimChat(accountIdx, chatIdx)
@@ -160,11 +162,20 @@ func (m *Model) retime(accountIdx, chatIdx, i int, sentAt time.Time) {
 	}
 }
 
+// newestPreview is what the chat list shows of msg, the newest of its chat:
+// the reactions to it, if any.
+func newestPreview(msg Message) string {
+	if len(msg.Reactions) > 0 && !msg.Retracted {
+		return "reacted " + renderReactions(msg.Reactions)
+	}
+	return MessagePreviewContent(msg)
+}
+
 // noteNewest makes msg, now the newest loaded in a chat, its preview and
 // activity: its own time, never moving the activity back.
 func (m *Model) noteNewest(accountIdx, chatIdx int, msg Message) Cmd {
 	chat := m.accounts[accountIdx].Chats[chatIdx]
-	chat.LastMessage = MessagePreviewContent(msg)
+	chat.LastMessage = newestPreview(msg)
 	if msg.SentAt.After(chat.LastActivity) {
 		chat.LastActivity = msg.SentAt
 	}
@@ -1024,7 +1035,11 @@ func (m Model) onIncomingMessage(msg IncomingMessageMsg) (Model, Cmd) {
 	if chatIdx = m.chatIndexByAddress(msg.AccountIdx, msg.From); chatIdx < 0 {
 		return m, Batch(typingCmd, cmd)
 	}
-	if m.isChatOnScreen(msg.AccountIdx, chatIdx) {
+	switch {
+	case !m.isChatOnScreen(msg.AccountIdx, chatIdx):
+	case m.accounts[msg.AccountIdx].HistoryNewer[chatIdx]:
+		m.refreshViewport() // it isn't loaded to be shown
+	default:
 		m.followNew(newMsg.IsMe)
 	}
 	return m, Batch(typingCmd, cmd)
@@ -1375,11 +1390,7 @@ func (m Model) onMessageReactions(msg MessageReactionsMsg) (Model, Cmd) {
 	}
 	msgs[idx].Reactions = msg.Reactions
 	isOpenChat := msg.AccountIdx == m.currentAccount && chatIdx == m.currentChatIndex()
-	preview := MessagePreviewContent(msgs[idx])
-	if len(msg.Reactions) > 0 {
-		preview = "reacted " + renderReactions(msg.Reactions)
-	}
-	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, preview)
+	cmd := m.previewChanged(msg.AccountIdx, chatIdx, idx, newestPreview(msgs[idx]))
 	if isOpenChat {
 		m.refreshViewport()
 	}

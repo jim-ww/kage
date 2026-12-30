@@ -71,6 +71,8 @@ func TestPreviewIsTheNewest(t *testing.T) {
 		"second file failed": {nil, send(ComposedSendResultMsg{To: previewed, Err: errors.New("refused"),
 			Messages:      []SentMessage{{ID: "f", Content: "https://x.test/f.png", Attachments: []string{"https://x.test/f.png"}}},
 			FailedLocalID: "lf", FailedPaths: []string{"/tmp/g.png"}}), "[failed: g.png]"},
+		"an older one sent, the last reacted to": {func(c *Message) { c.Reactions = []Reaction{{Emoji: "👍", Count: 1}} },
+			send(MessageSendResolvedMsg{To: previewed, LocalID: "la", ID: "a"}), "reacted 👍"},
 		"stored as older than another": {nil, send(IncomingMessageMsg{From: previewed, Message: Message{ID: "c", StoreID: 3, IsMe: true, Content: "c", SentAt: ts(14, 8, 0)}}), "b"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -142,5 +144,35 @@ func TestPreviewMidHistory(t *testing.T) {
 				t.Errorf("with the newest loaded the preview is %q", got)
 			}
 		})
+	}
+}
+
+// TestPreviewOfOneNotLoaded: a message that comes while only older ones are
+// loaded is previewed if it's the chat's newest, live or from the archive.
+func TestPreviewOfOneNotLoaded(t *testing.T) {
+	for _, tc := range []struct {
+		msg  Message
+		want string
+	}{
+		{Message{ID: "d", Author: "Bob", Content: "d", SentAt: ts(14, 9, 5)}, "d"},
+		{Message{ID: "d", Author: "Bob", Content: "delayed", SentAt: ts(13, 12, 0)}, "c"},
+	} {
+		for name, msg := range map[string]Msg{
+			"live":    IncomingMessageMsg{From: previewed, Message: tc.msg},
+			"archive": HistorySyncedMsg{From: previewed, Messages: []Message{tc.msg}},
+		} {
+			t.Run(tc.msg.Content+" "+name, func(t *testing.T) {
+				fixClock(t)
+				d := previewWorld(nil)().start(t, 120, 40)
+				d.send(HistoryWindowMsg{From: previewed, HasNewer: true, Messages: []Message{{ID: "x", StoreID: 1, Author: "Bob", Content: "x", SentAt: ts(13, 9, 0)}}})
+				d.send(msg)
+				if got := previewedChat(t, d.m).LastMessage; got != tc.want {
+					t.Errorf("the preview is %q, want %q", got, tc.want)
+				}
+				if n := len(d.m.currentMessages()); n != 1 {
+					t.Errorf("%d messages are loaded, want the one alone", n)
+				}
+			})
+		}
 	}
 }

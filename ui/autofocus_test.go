@@ -72,3 +72,15 @@ func TestAutofocusOwnSelectsWhatISend(t *testing.T) {
 		t.Fatalf("selected %d, want the message just sent (%d)", m.selectedMsg, newest)
 	}
 }
+
+// TestAutofocusOnlyOnWhatsLoaded: a message that comes while only older ones
+// are loaded isn't there to be focused: the view stays.
+func TestAutofocusOnlyOnWhatsLoaded(t *testing.T) {
+	m := autofocusModel(AutofocusAll)
+	m.accounts[0].HistoryNewer = map[int]bool{0: true}
+	selected, offset := m.selectedMsg, m.viewport.YOffset()
+	m = arrive(t, m, false)
+	if m.selectedMsg != selected || m.viewport.YOffset() != offset {
+		t.Errorf("on message %d at line %d, want %d at %d still", m.selectedMsg, m.viewport.YOffset(), selected, offset)
+	}
+}

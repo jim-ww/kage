@@ -1193,11 +1193,7 @@ func (m *Model) sendReaction(idx int, newMine []string) Cmd {
 	msgs[idx].Reactions = setMyReactions(msgs[idx].Reactions, newMine)
 	var cmd Cmd
 	if chatIdx := m.currentChatIndex(); chatIdx >= 0 {
-		preview := MessagePreviewContent(msgs[idx])
-		if len(msgs[idx].Reactions) > 0 {
-			preview = "reacted " + renderReactions(msgs[idx].Reactions)
-		}
-		cmd = m.previewChanged(m.currentAccount, chatIdx, idx, preview)
+		cmd = m.previewChanged(m.currentAccount, chatIdx, idx, newestPreview(msgs[idx]))
 	}
 	return Batch(cmd, m.sendChange(chat.Address, "", SendOptions{
 		ReactionTargetID: msgs[idx].ID,
