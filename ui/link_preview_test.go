@@ -132,3 +132,27 @@ func TestLinkPreviewFailureNotRetried(t *testing.T) {
 		t.Fatalf("hits=%d lines %d→%d", hits.Load(), before, len(m.viewportLines))
 	}
 }
+
+// TestNoCardNoFetch: the page linked in a message that shows no card for it
+// isn't fetched: its server would learn who reads the message.
+func TestNoCardNoFetch(t *testing.T) {
+	const link = "https://site.example.test/page"
+	for name, tc := range map[string]struct {
+		msg     Message
+		fetched bool
+	}{
+		"text":       {Message{ID: "a", Content: link}, true},
+		"deleted":    {Message{ID: "a", Content: link, Retracted: true}, false},
+		"attachment": {Message{ID: "a", Content: link, Attachments: []string{link}}, false},
+		"file":       {Message{ID: "a", Content: link, File: &FileTransferInfo{Name: "f"}}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			linkPreviewModel(t, []Message{tc.msg})
+			linkPreviewMu.Lock()
+			defer linkPreviewMu.Unlock()
+			if got := len(linkPreviewQueue) + len(linkPreviewPending); (got > 0) != tc.fetched {
+				t.Errorf("queued %v, pending %v", linkPreviewQueue, linkPreviewPending)
+			}
+		})
+	}
+}

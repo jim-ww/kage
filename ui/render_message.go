@@ -321,7 +321,7 @@ func (m Model) renderMessage(msg Message, msgIdx, totalWidth int, allMsgs []Mess
 			isAction = true
 			bodyContent = "* " + name + " " + formatContent(msg, action)
 		}
-		if !msg.Retracted {
+		if showsLinkCard(msg) {
 			if card := m.renderLinkPreview(content, totalWidth-prefixWidth); len(card) > 0 {
 				previews = append(previews, strings.Join(card, "\n"))
 			}

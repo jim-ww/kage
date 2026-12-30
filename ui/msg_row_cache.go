@@ -160,7 +160,10 @@ func (m Model) rowContent(msgs []Message, idx int) uint64 {
 
 	// Pictures and link cards change with what's downloaded and decoded:
 	// a row with one is kept only until the next refresh.
-	_, _, card := linkCard(msg.Content)
+	card := false
+	if showsLinkCard(*msg) {
+		_, _, card = linkCard(msg.Content)
+	}
 	live := card || len(msg.Attachments) > 0
 	h.flag(live)
 	if live {

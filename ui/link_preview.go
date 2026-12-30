@@ -300,6 +300,12 @@ func firstPreviewLink(body string) string {
 // page, not the page.
 const linkCardDescriptionRows = 2
 
+// showsLinkCard reports whether msg's row has a card for a link in it: only
+// then may it be looked up, which fetches the page.
+func showsLinkCard(msg Message) bool {
+	return !msg.Retracted && msg.CallLog == nil && msg.File == nil && len(msg.Attachments) == 0
+}
+
 // linkCard is body's first link and its preview, false when there's none
 // (yet).
 func linkCard(body string) (string, linkPagePreview, bool) {
