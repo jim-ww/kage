@@ -134,7 +134,7 @@ func failedAttachmentPlaceholder(msg ComposedSendResultMsg) (Message, bool) {
 
 // startAttachedSend uploads every staged attachment and sends each as its
 // own single-attachment message, as a single command — uploading
-// (like SendFile) can take a while, so it must not block Update(). Multiple
+// can take a while, so it must not block Update(). Multiple
 // files aren't combined into one message: other clients (verified against
 // Dino) only read the first XEP-0066 <x xmlns='jabber:x:oob'>/attachment
 // URL in a message and silently drop the rest, so a "combined" message
@@ -167,7 +167,7 @@ func (m *Model) retryAttachedSend(to string, reply SendOptions, paths []string, 
 
 // sendAttachments uploads every path in turn and sends each as its own
 // single-attachment message, as a single command — uploading
-// (like SendFile) can take a while, so it must not block Update(). Multiple
+// can take a while, so it must not block Update(). Multiple
 // files aren't combined into one message: other clients (verified against
 // Dino) only read the first XEP-0066 <x xmlns='jabber:x:oob'>/attachment
 // URL in a message and silently drop the rest, so a "combined" message

@@ -21,7 +21,6 @@ type sendCall struct {
 type fakeFileSender struct {
 	stubDaemon
 	path string
-	opts SendOptions
 
 	// uploadURL is returned by UploadFile for every call unless
 	// uploadErr is set, in which case it's returned as the error instead.
@@ -123,11 +122,6 @@ func (f *fakeFileSender) SetTyping(int, string, Typing) error     { return nil }
 func (f *fakeFileSender) MarkRetracted(int, string, string) error { return nil }
 func (f *fakeFileSender) PurgeMessage(int, string, string) error  { return nil }
 func (f *fakeFileSender) DeleteQueued(int, string) error          { return nil }
-func (f *fakeFileSender) SendFile(_ int, to, path string, opts SendOptions) Msg {
-	f.path = path
-	f.opts = opts
-	return FileSendResultMsg{To: to, Path: path, URL: "https://upload.example.test/report.pdf", ID: "file-id", ReplyToID: opts.ReplyToID}
-}
 func (f *fakeFileSender) UploadFile(_ int, to, path, text string, opts SendOptions) Msg {
 	f.path = path
 	f.uploadCalls++
@@ -1080,12 +1074,11 @@ func TestFileSendResultAddsAttachmentToTargetChat(t *testing.T) {
 		_ = cmd()
 	}
 
-	next, _ := m.Update(FileSendResultMsg{
-		AccountIdx: 0,
-		To:         "bob@example.test",
-		Path:       "/tmp/report.pdf",
-		URL:        "https://upload.example.test/a/report.pdf",
-		ID:         "file-message-id",
+	const url = "https://upload.example.test/a/report.pdf"
+	next, _ := m.Update(ComposedSendResultMsg{
+		To:       "bob@example.test",
+		Paths:    []string{"/tmp/report.pdf"},
+		Messages: []SentMessage{{ID: "file-message-id", Content: url, Attachments: []string{url}}},
 	})
 	m = next.(Model)
 	msgs := m.accounts[0].Messages[0]
@@ -1108,11 +1101,10 @@ func TestFileSendResultInitializesMissingMessageMap(t *testing.T) {
 		_ = cmd()
 	}
 
-	next, _ := m.Update(FileSendResultMsg{
-		AccountIdx: 0,
-		To:         chat.Address,
-		Path:       "/tmp/report.pdf",
-		URL:        "https://upload.example.test/a/report.pdf",
+	next, _ := m.Update(ComposedSendResultMsg{
+		To:       chat.Address,
+		Paths:    []string{"/tmp/report.pdf"},
+		Messages: []SentMessage{{ID: "f", Content: "https://upload.example.test/a/report.pdf"}},
 	})
 	m = next.(Model)
 	if got := len(m.accounts[0].Messages[0]); got != 1 {
@@ -1167,7 +1159,7 @@ func TestDraggedFilePastedIntoChatStagesAttachment(t *testing.T) {
 		t.Fatalf("pendingAttachments = %#v, want %q staged", m.pendingAttachments, path)
 	}
 	if sender.path != "" {
-		t.Fatalf("UploadFile/SendFile was called on drop (path=%q), want no upload before send", sender.path)
+		t.Fatalf("UploadFile was called on drop (path=%q), want no upload before send", sender.path)
 	}
 	if strings.Contains(m.input.Value(), path) {
 		t.Fatal("dropped file path leaked into the compose input")
@@ -1556,20 +1548,5 @@ func TestFirstImageMIMEType(t *testing.T) {
 	}
 	if _, ok := firstImageMIMEType("text/plain\nUTF8_STRING\n"); ok {
 		t.Fatal("want false when no image/* type is offered")
-	}
-}
-
-func TestFileSendFailureDoesNotAddMessage(t *testing.T) {
-	m := newTestModel(nil)
-	chat := Chat{Name: "Bob", Address: "bob@example.test"}
-	m.accounts = []Account{{Chats: []Chat{chat}, Messages: map[int][]Message{}}}
-	if cmd := m.chats.SetItems([]rowlist.Item{chat}); cmd != nil {
-		_ = cmd()
-	}
-
-	next, _ := m.Update(FileSendResultMsg{AccountIdx: 0, To: chat.Address, Path: "/tmp/report.pdf", Err: errors.New("upload unavailable")})
-	m = next.(Model)
-	if got := len(m.accounts[0].Messages[0]); got != 0 {
-		t.Fatalf("got %d messages after failed upload, want 0", got)
 	}
 }

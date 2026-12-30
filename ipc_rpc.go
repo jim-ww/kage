@@ -118,7 +118,6 @@ func init() {
 	handle(fileTransferActionReq{})
 	handle(sendFileDirectReq{})
 	handle(setTypingReq{})
-	handle(sendFileReq{})
 	handle(uploadFileReq{})
 	handle(cancelUploadReq{})
 	handle(loadHistoryWindowReq{})
@@ -332,16 +331,6 @@ func (c setTypingReq) run(d *daemonServer, client ipc.ClientID) (none, error) {
 }
 
 // ── Files ───────────────────────────────────────────────────────────────
-
-type sendFileReq struct {
-	AccountIdx int
-	To, Path   string
-	Opts       ui.SendOptions
-}
-
-func (c sendFileReq) run(d *daemonServer, _ ipc.ClientID) (ui.FileSendResultMsg, error) {
-	return d.a.SendFile(c.AccountIdx, c.To, c.Path, c.Opts)
-}
 
 type uploadFileReq struct {
 	AccountIdx     int

@@ -128,14 +128,6 @@ func (c *ipcClient) SetTyping(accountIdx int, to string, typing ui.Typing) error
 	return err
 }
 
-func (c *ipcClient) SendFile(accountIdx int, to, path string, opts ui.SendOptions) ui.Msg {
-	msg, err := do(c.conn, sendFileReq{AccountIdx: accountIdx, To: to, Path: path, Opts: opts})
-	if err != nil {
-		return ui.FileSendResultMsg{AccountIdx: accountIdx, To: to, Path: path, ReplyToID: opts.ReplyToID, QuotedAuthor: opts.QuotedAuthor, QuotedPreview: opts.QuotedBody, Err: err}
-	}
-	return msg
-}
-
 func (c *ipcClient) UploadFile(accountIdx int, to, path, text string, opts ui.SendOptions) ui.Msg {
 	msg, err := do(c.conn, uploadFileReq{AccountIdx: accountIdx, To: to, Path: path, Text: text, Opts: opts})
 	if err != nil {

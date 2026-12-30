@@ -3,7 +3,6 @@ package ui
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"time"
@@ -440,10 +439,6 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 
 	case ComposedSendResultMsg:
 		model, cmd := m.onComposedSendResult(msg)
-		return model, cmd, true
-
-	case FileSendResultMsg:
-		model, cmd := m.onFileSendResult(msg)
 		return model, cmd, true
 
 	case IncomingMessageMsg:
@@ -927,30 +922,6 @@ func (m Model) onComposedSendResult(msg ComposedSendResultMsg) (Model, Cmd) {
 		return m, m.showNotification("message sent")
 	}
 	return m, cmd
-}
-
-// onFileSendResult applies a FileSendResultMsg.
-func (m Model) onFileSendResult(msg FileSendResultMsg) (Model, Cmd) {
-	m.clearTransfer(msg.Path)
-	if msg.Err != nil {
-		if msg.Err.Error() == uploadCanceledMsg {
-			return m, m.showNotification(uploadCanceledMsg)
-		}
-		return m, m.showNotification("file send failed: " + msg.Err.Error())
-	}
-	cmd := m.addOwn(msg.AccountIdx, msg.To, Message{
-		ID:          msg.ID,
-		Author:      "me",
-		Content:     msg.URL,
-		SentAt:      now(),
-		IsMe:        true,
-		Attachments: []string{msg.URL},
-		ReplyToID:   msg.ReplyToID,
-
-		QuotedAuthor:  msg.QuotedAuthor,
-		QuotedPreview: msg.QuotedPreview,
-	})
-	return m, Batch(cmd, m.showNotification("file sent: "+filepath.Base(msg.Path)))
 }
 
 // onIncomingMessage applies an IncomingMessageMsg.

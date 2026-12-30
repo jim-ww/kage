@@ -17,7 +17,6 @@ func (stubDaemon) SendFileDirect(int, string, string, bool) (string, error)     
 func (stubDaemon) SetTyping(int, string, Typing) error                              { return nil }
 func (stubDaemon) DeleteQueued(int, string) error                                   { return nil }
 func (stubDaemon) PurgeMessage(int, string, string) error                           { return nil }
-func (stubDaemon) SendFile(int, string, string, SendOptions) Msg                    { return nil }
 func (stubDaemon) UploadFile(int, string, string, string, SendOptions) Msg          { return nil }
 func (stubDaemon) CancelUpload(string)                                              {}
 func (stubDaemon) LoadHistoryWindow(int, string, *HistoryAnchor) Cmd                { return nil }

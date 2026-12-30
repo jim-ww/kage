@@ -35,11 +35,6 @@ func (r *recordingDaemon) PurgeMessage(p0 int, p1 string, p2 string) error {
 	return r.d.PurgeMessage(p0, p1, p2)
 }
 
-func (r *recordingDaemon) SendFile(p0 int, p1 string, p2 string, p3 SendOptions) Msg {
-	r.record("SendFile", p0, p1, p2, p3)
-	return r.d.SendFile(p0, p1, p2, p3)
-}
-
 func (r *recordingDaemon) FileTransferAction(p0 int, p1 string, p2 string, p3 FileTransferAction) error {
 	r.record("FileTransferAction", p0, p1, p2, p3)
 	return r.d.FileTransferAction(p0, p1, p2, p3)

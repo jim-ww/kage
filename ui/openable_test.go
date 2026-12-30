@@ -13,7 +13,7 @@ import (
 	"github.com/jim-ww/kage/crypto/aesgcm"
 )
 
-// TestOpenableItemsDedupesOwnUpload guards against a real bug: SendFile puts
+// TestOpenableItemsDedupesOwnUpload guards against a real bug: sending a file puts
 // the uploaded file's URL in both Message.Attachments and (since the whole
 // message body is just that URL) Message.Content, so urlPattern matches it a
 // second time — without deduping, the open/save picker showed the same

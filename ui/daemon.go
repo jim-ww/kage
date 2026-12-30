@@ -35,9 +35,6 @@ type Daemon interface {
 
 	// ── Files ───────────────────────────────────────────────────────────
 
-	// SendFile uploads a file (XEP-0363) and sends its URL to a chat. Of
-	// opts only the reply fields mean anything here.
-	SendFile(accountIdx int, to, path string, opts SendOptions) Msg
 	// FileTransferAction accepts, declines or cancels the Jingle file
 	// transfer that is message id in chat.
 	FileTransferAction(accountIdx int, chat, id string, action FileTransferAction) error
@@ -46,7 +43,7 @@ type Daemon interface {
 	// only when plain is set: when it can't be encrypted and plain isn't,
 	// nothing is sent and unencrypted says why.
 	SendFileDirect(accountIdx int, to, path string, plain bool) (unencrypted string, err error)
-	// UploadFile uploads a file, applying the chat's encryption, without
+	// UploadFile uploads a file (XEP-0363), applying the chat's encryption, without
 	// sending it - an attachment staged for the next message. text and opts
 	// are that message: offline, the upload and send are queued whole, and
 	// the result comes back Queued rather than failed, so the caller must

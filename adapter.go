@@ -48,7 +48,7 @@ type adapter struct {
 	useKeyring  bool
 
 	uploadCancelsMu sync.Mutex
-	uploadCancels   map[string]context.CancelFunc // keyed by local file path, see SendFile/UploadFile/CancelUpload
+	uploadCancels   map[string]context.CancelFunc // keyed by local file path, see UploadFile/CancelUpload
 
 	typingMu sync.Mutex
 	typingTo map[ipc.ClientID]map[int]string // client -> accountIdx -> peer it has sent "composing" to and not yet cleared, see SetTyping/clearTyping
@@ -1713,38 +1713,6 @@ func (a *adapter) progressCallback(id, label string) func(sent, total int64) {
 		lastPercent = percent
 		broadcast(a.srv, ui.FileTransferProgressMsg{ID: id, Label: label, Sent: sent, Total: total})
 	}
-}
-
-// SendFile uploads path (XEP-0363) and sends its URL to "to".
-func (a *adapter) SendFile(accountIdx int, to, path string, opts ui.SendOptions) (ui.FileSendResultMsg, error) {
-	result := ui.FileSendResultMsg{AccountIdx: accountIdx, To: to, Path: path, ReplyToID: opts.ReplyToID, QuotedAuthor: opts.QuotedAuthor, QuotedPreview: opts.QuotedBody}
-	s, client, err := a.online(accountIdx)
-	if err != nil {
-		return result, err
-	}
-	uploadCtx, doneUpload := a.beginUpload(path)
-	defer doneUpload()
-	label := "uploading " + filepath.Base(path)
-	broadcast(a.srv, ui.FileTransferProgressMsg{ID: path, Label: label})
-	url, err := a.uploadFile(uploadCtx, s, client, to, path, a.progressCallback(path, label))
-	broadcast(a.srv, ui.FileTransferDoneMsg{ID: path})
-	if err != nil {
-		if errors.Is(uploadCtx.Err(), context.Canceled) {
-			err = errUploadCanceled
-		}
-		return result, err
-	}
-
-	opts.OOBURLs = []string{url}
-	ctx, cancel := requestContext()
-	defer cancel()
-	id, err := a.send(ctx, accountIdx, to, url, opts)
-	if err != nil {
-		return result, err
-	}
-	result.URL = url
-	result.ID = id
-	return result, nil
 }
 
 // UploadFile uploads path without sending it. Offline, the upload and the

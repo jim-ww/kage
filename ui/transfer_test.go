@@ -146,7 +146,7 @@ func TestUpdateHandlesFileTransferProgressMsg(t *testing.T) {
 // TestUpdateHandlesFileTransferDoneMsg guards the second daemon-broadcast
 // fix: a client that only ever saw FileTransferProgressMsg broadcasts for a
 // transfer it didn't itself start (every attached TUI client besides the one
-// that made the SendFile/UploadFile RPC - see adapter.go) must still clear
+// that made the UploadFile RPC - see adapter.go) must still clear
 // that transfer once FileTransferDoneMsg arrives, instead of leaving its
 // progress bar stuck at the last percentage it ever saw (in practice: 100%,
 // the last chunk any successful upload reports).

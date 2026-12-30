@@ -386,21 +386,6 @@ type FileTransferDoneMsg struct {
 	ID string
 }
 
-// FileSendResultMsg reports completion of an asynchronous upload and send.
-type FileSendResultMsg struct {
-	AccountIdx int
-	To         string
-	Path       string
-	URL        string
-	ID         string
-	ReplyToID  string // non-empty if this upload was sent in reply to a message
-	Err        error
-
-	// QuotedAuthor/QuotedPreview are the replied-to message's, as
-	// Message's.
-	QuotedAuthor, QuotedPreview string
-}
-
 // FileUploadResultMsg reports Daemon.UploadFile's result. AttachID is the
 // pendingAttachment it's for: one path can be staged twice.
 type FileUploadResultMsg struct {

@@ -2,11 +2,7 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 ## TODO
 - option to slide down left panel up to length of avatars (as minimum)
 - add global 'no emoji' config option, if not exists
-
-### Left from the review of 2026-12-27
-Found by reading the code or by a test, on 82418077: line numbers aside, reproduce each in a test before fixing.
-- code and tests:
-  - the UI's message handlers repeat the same steps and have drifted apart, hence some of the review's bugs
+- queued messages are at the end of their chat after a restart, but placed by time once its history was paged: settle on one
 
 ## XEP compliance
 kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every MUST/SHOULD, check each against the code, put what's wrong here under the XEP, fix one commit at a time, then set its status, <xmpp:version> (the spec version audited) and note.

@@ -153,7 +153,7 @@ func TestSendNotifiesOtherAttachedClients(t *testing.T) {
 // regression test for the second, related daemon+multi-client bug: an
 // upload's progress (adapter.go's progressCallback) already broadcasts to
 // every attached client, but before this fix nothing told a client other
-// than the one that made the SendFile/UploadFile RPC when the transfer
+// than the one that made the UploadFile RPC when the transfer
 // actually finished - ui/transfer.go's clearTransfer only ever ran on the
 // initiating client, off its own direct RPC return. Every other attached
 // client's progress bar for that transfer therefore stuck at whatever
@@ -165,7 +165,7 @@ func TestSendNotifiesOtherAttachedClients(t *testing.T) {
 // about the upload succeeding, it's about the daemon telling every attached
 // client the transfer reached ITS terminal state (whatever that state is)
 // unconditionally, on the exact same line for both outcomes (see adapter.go's
-// SendFile/UploadFile) - so exercising the failure path here covers the
+// UploadFile) - so exercising the failure path here covers the
 // success path's broadcast too.
 func TestFileTransferDoneReachesOtherAttachedClients(t *testing.T) {
 	aliceAcc := newAccount(t)

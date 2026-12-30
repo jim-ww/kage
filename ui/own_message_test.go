@@ -30,20 +30,13 @@ func olderModel() (Model, *replayLoader) {
 // TestFileSentWhileReadingOlder: a file whose upload ends while older
 // messages are read isn't put among them, nor is the view moved.
 func TestFileSentWhileReadingOlder(t *testing.T) {
-	for name, msg := range map[string]Msg{
-		"batch":  fileSent,
-		"single": FileSendResultMsg{To: previewed, Path: "/tmp/f.png", URL: fileURL, ID: "f"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			m, loader := olderModel()
-			m = run(t, m, msg)
-			if got := contents(m.currentMessages()); got != "ab" {
-				t.Errorf("loaded %q, want ab as before", got)
-			}
-			if m.selectedMsg != 0 || loader.calls != 0 {
-				t.Errorf("selected %d, %d loads: want the view left alone", m.selectedMsg, loader.calls)
-			}
-		})
+	m, loader := olderModel()
+	m = run(t, m, fileSent)
+	if got := contents(m.currentMessages()); got != "ab" {
+		t.Errorf("loaded %q, want ab as before", got)
+	}
+	if m.selectedMsg != 0 || loader.calls != 0 {
+		t.Errorf("selected %d, %d loads: want the view left alone", m.selectedMsg, loader.calls)
 	}
 }
 

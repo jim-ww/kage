@@ -63,9 +63,6 @@ func TestPreviewIsTheNewest(t *testing.T) {
 		"the last one sent at last":        {unsent, send(MessageSendResolvedMsg{To: previewed, LocalID: "lc", ID: "c", Attachments: []string{"https://x.test/f.png"}, Content: "https://x.test/f.png"}), "f.png"},
 		"an older file queued again":       {nil, send(ComposedSendResultMsg{To: previewed, Queued: true, QueuedLocalID: "la", QueuedPath: "/tmp/q.png"}), "c"},
 		"a new file queued":                {nil, send(ComposedSendResultMsg{To: previewed, Queued: true, QueuedLocalID: "new", QueuedPath: "/tmp/q.png"}), "[queued: q.png]"},
-		"file sent and answered": {nil, send(
-			IncomingMessageMsg{From: previewed, Message: Message{ID: "f", IsMe: true, Content: "https://x.test/f.png", Attachments: []string{"https://x.test/f.png"}, SentAt: ts(14, 9, 4)}},
-			later, FileSendResultMsg{To: previewed, Path: "/tmp/f.png", URL: "https://x.test/f.png", ID: "f"}), "d"},
 		"files sent and answered": {nil, send(
 			IncomingMessageMsg{From: previewed, Message: Message{ID: "f", IsMe: true, Content: "https://x.test/f.png", Attachments: []string{"https://x.test/f.png"}, SentAt: ts(14, 9, 4)}},
 			later, ComposedSendResultMsg{To: previewed, Messages: []SentMessage{{ID: "f", Content: "https://x.test/f.png", Attachments: []string{"https://x.test/f.png"}}}}), "d"},
