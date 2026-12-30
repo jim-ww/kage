@@ -233,6 +233,7 @@ func (m *Model) dropComposed(accountIdx int) {
 	ofAccount := func(key chatKey) bool { return key.accountIdx == accountIdx }
 	maps.DeleteFunc(m.composed, func(key chatKey, _ composedExtras) bool { return ofAccount(key) })
 	maps.DeleteFunc(m.unsavedDrafts, func(key chatKey, _ string) bool { return ofAccount(key) })
+	maps.DeleteFunc(m.draftFailed, func(key chatKey, _ bool) bool { return ofAccount(key) })
 	if m.openChatAddress == "" || m.openChatAccountIdx != accountIdx {
 		return
 	}

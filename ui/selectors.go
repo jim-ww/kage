@@ -361,6 +361,7 @@ func (m *Model) applyChatDraft(accountIdx, chatIdx int, text string) Cmd {
 	}
 	old := chat.Draft
 	delete(m.unsavedDrafts, chatKey{accountIdx, chat.Address}) // stored since
+	delete(m.draftFailed, chatKey{accountIdx, chat.Address})
 	cmd := m.setChatDraft(accountIdx, chatIdx, text)
 	if accountIdx != m.openChatAccountIdx || chat.Address != m.openChatAddress {
 		return cmd
@@ -388,7 +389,7 @@ func (m *Model) applyChatDraft(accountIdx, chatIdx int, text string) Cmd {
 }
 
 // saveChatDraft updates chatIdx's draft in memory and persists it so it
-// survives a restart. One that couldn't be is kept in unsavedDrafts.
+// survives a restart. It's in unsavedDrafts until it's stored.
 func (m *Model) saveChatDraft(accountIdx, chatIdx int, text string) Cmd {
 	if accountIdx < 0 || accountIdx >= len(m.accounts) {
 		return nil
@@ -402,6 +403,10 @@ func (m *Model) saveChatDraft(accountIdx, chatIdx int, text string) Cmd {
 	if chat.Address == "" {
 		return cmd
 	}
+	if m.unsavedDrafts == nil {
+		m.unsavedDrafts = map[chatKey]string{}
+	}
+	m.unsavedDrafts[key] = text
 	accountJID, saver := m.accounts[accountIdx].Name, m.daemon
 	return Batch(cmd, func() Msg {
 		return draftSavedMsg{key: key, text: text, err: saver.SaveDraft(accountJID, key.address, text)}
@@ -422,9 +427,9 @@ func (m *Model) onDraftSaved(msg draftSavedMsg) Cmd {
 	if i := m.chatIndexByAddress(msg.key.accountIdx, msg.key.address); i >= 0 && m.accounts[msg.key.accountIdx].Chats[i].Draft != msg.text {
 		return nil
 	}
-	_, known := m.unsavedDrafts[msg.key]
 	if msg.err == nil {
 		delete(m.unsavedDrafts, msg.key)
+		delete(m.draftFailed, msg.key)
 		return nil
 	}
 	if _, ok := m.accountAt(msg.key.accountIdx); !ok {
@@ -434,9 +439,13 @@ func (m *Model) onDraftSaved(msg draftSavedMsg) Cmd {
 		m.unsavedDrafts = map[chatKey]string{}
 	}
 	m.unsavedDrafts[msg.key] = msg.text
-	if known {
+	if m.draftFailed[msg.key] {
 		return nil
 	}
+	if m.draftFailed == nil {
+		m.draftFailed = map[chatKey]bool{}
+	}
+	m.draftFailed[msg.key] = true
 	return m.showNotification("draft to " + msg.key.address + " not saved: " + msg.err.Error())
 }
 
@@ -453,7 +462,7 @@ func (m Model) draftText() string {
 }
 
 // FlushDraft saves the open chat's draft if changed, and those that couldn't
-// be saved before, for after the program stops.
+// be saved before or are being saved still, for after the program stops.
 func (m Model) FlushDraft() error {
 	unsaved := maps.Clone(m.unsavedDrafts)
 	if chatIdx := m.chatIndexByAddress(m.openChatAccountIdx, m.openChatAddress); m.openChatAddress != "" && chatIdx >= 0 {

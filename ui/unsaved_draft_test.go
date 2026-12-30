@@ -86,6 +86,18 @@ func TestUnsavedDraftsSavedOnExit(t *testing.T) {
 	}
 }
 
+// TestDraftBeingSavedOnExit: a draft whose save has no answer yet is saved
+// on the way out: that save ends with kage.
+func TestDraftBeingSavedOnExit(t *testing.T) {
+	d, f := startDrafts(t)
+	f.err = nil
+	d.typ("to ben")
+	d.m.saveChatDraft(0, d.m.chatIndexByAddress(0, "ben@x.test"), "to ben") // its command never ran
+	if err := d.m.FlushDraft(); err != nil || f.saved["ben@x.test"] != "to ben" {
+		t.Errorf("saved %q, %v", f.saved, err)
+	}
+}
+
 // TestLateDraftAnswer: an answer about an earlier text of a draft that comes
 // after the later one's changes nothing: a failure doesn't bring the earlier
 // text back on exit, a success doesn't have the later one forgotten.
