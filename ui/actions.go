@@ -31,7 +31,17 @@ func (m *Model) switchAccount(index int) Cmd {
 	}
 	m.refreshViewport()
 	m.viewport.GotoBottom()
-	return cmd
+	return Batch(cmd, m.saveLastAccount())
+}
+
+// saveLastAccount has the current account opened at startup, without a
+// default one.
+func (m *Model) saveLastAccount() Cmd {
+	if m.currentAccount < 0 || m.currentAccount >= len(m.accounts) {
+		return nil
+	}
+	d, last := m.daemon, LastAccount(m.accounts[m.currentAccount].Name)
+	return m.lastAccountSave.send(func() { _ = d.SaveState(last) })
 }
 
 // scrolledPastFirstPage reports whether the chat viewport has scrolled up
@@ -103,12 +113,19 @@ func (m *Model) jumpToLatestMessage() Cmd {
 	return nil
 }
 
-func (m *Model) actionMakeDefaultAccount(index int) Cmd {
+// actionToggleDefaultAccount has the account at index open first at start,
+// or, if it does already, the one last in use.
+func (m *Model) actionToggleDefaultAccount(index int) Cmd {
 	if index < 0 || index >= len(m.accounts) {
 		return nil
 	}
 	if index == m.defaultAccount {
-		return m.showNotification(m.accounts[index].DisplayName() + " already opens first")
+		if err := m.daemon.SaveState(DefaultAccount("")); err != nil {
+			return m.showNotification(fmt.Sprintf("unsetting default account: %v", err))
+		}
+		m.defaultAccount = -1
+		// Opened as the default, the current one was never switched to.
+		return Batch(m.saveLastAccount(), m.showNotification("the account last in use opens first from now on"))
 	}
 	if err := m.daemon.SaveState(DefaultAccount(m.accounts[index].Name)); err != nil {
 		return m.showNotification(fmt.Sprintf("setting default account: %v", err))

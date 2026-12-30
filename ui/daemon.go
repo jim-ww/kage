@@ -250,8 +250,11 @@ type (
 	// LastChat is the chat last opened in an account, reopened on startup if
 	// the account opens first.
 	LastChat struct{ AccountJID, ChatAddress string }
-	// DefaultAccount is the account selected on startup.
+	// DefaultAccount is the account set to open first on startup, "" for
+	// the LastAccount to.
 	DefaultAccount string
+	// LastAccount is the account last in use.
+	LastAccount string
 	// ReactionsSent counts reactions sent, which rank the emoji picker's
 	// suggestions (see rankReactionUsage).
 	ReactionsSent []string
@@ -278,6 +281,7 @@ func (InputHeight) stateChange()        {}
 func (FilePickerSort) stateChange()     {}
 func (LastChat) stateChange()           {}
 func (DefaultAccount) stateChange()     {}
+func (LastAccount) stateChange()        {}
 func (ReactionsSent) stateChange()      {}
 func (DesktopAudio) stateChange()       {}
 func (DesktopAudioVolume) stateChange() {}

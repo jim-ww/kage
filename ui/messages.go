@@ -870,10 +870,11 @@ type NoticeMsg struct {
 type AccountsSnapshotMsg struct {
 	Accounts []Account
 
-	// StartAccount is the account to display, from config (default account,
-	// or the one holding the last-opened chat).
+	// StartAccount is the account to display: the default one, or the one
+	// last in use.
 	StartAccount int
-	// DefaultAccount is the account selected on startup, from config.
+	// DefaultAccount is the account set to open first on startup, -1 for
+	// none.
 	DefaultAccount int
 
 	// CallState is the daemon's current call state, if any was in progress

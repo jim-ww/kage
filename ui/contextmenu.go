@@ -352,10 +352,14 @@ func (m *Model) accountRowContextMenuItems(idx int) []contextMenuItem {
 	if idx < 0 || idx >= len(m.accounts) || m.accounts[idx].Removed {
 		return nil
 	}
+	openAtStart := "Open at start"
+	if idx == m.defaultAccount {
+		openAtStart = "Don't open at start"
+	}
 	return []contextMenuItem{
 		{label: "Status", key: 's', run: func(m *Model) Cmd { return m.actionOpenAccountStatusMenu(idx) }},
 		{label: "Settings", key: 'o', run: func(m *Model) Cmd { return m.openSettingsFor(idx, settingsTabAccount) }},
-		{label: "Open at start", key: 'd', run: func(m *Model) Cmd { return m.actionMakeDefaultAccount(idx) }},
+		{label: openAtStart, key: 'd', run: func(m *Model) Cmd { return m.actionToggleDefaultAccount(idx) }},
 		{label: "Remove account", key: 'r', run: func(m *Model) Cmd { return m.actionRemoveAccount(idx) }},
 	}
 }

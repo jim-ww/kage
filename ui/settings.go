@@ -439,7 +439,7 @@ func (m *Model) accountSettings(idx int) []settingsSection {
 			{label: "Avatar", run: func(m *Model) Cmd { return m.openAvatarMenuFor(idx) }},
 			{label: "Profile", run: func(m *Model) Cmd { return m.openProfile(idx) }},
 			{label: "Contacts", run: func(m *Model) Cmd { return m.openContactManagerFor(idx) }},
-			{label: "Open first at start", value: first, now: true, run: func(m *Model) Cmd { return m.actionMakeDefaultAccount(idx) }},
+			{label: "Open first at start", value: first, now: true, run: func(m *Model) Cmd { return m.actionToggleDefaultAccount(idx) }},
 		}},
 		{title: "Encryption", rows: encryption},
 		{title: "Sign-in", rows: []settingsRow{

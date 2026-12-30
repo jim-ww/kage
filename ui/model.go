@@ -101,7 +101,8 @@ type Model struct {
 	// accountsPending is set until the daemon's AccountsSnapshotMsg, unless
 	// there are no accounts to come; see loadingAccounts.
 	accountsPending bool
-	// defaultAccount is the account selected on startup.
+	// defaultAccount is the account set to open first on startup, -1 for
+	// none.
 	defaultAccount int
 	// accountCursor is the account highlighted in the account switcher,
 	// len(accounts) for its Add account row.
@@ -223,6 +224,9 @@ type Model struct {
 	focusReport *focusReporter
 	// lastChatSave keeps saves of the chat last opened in order.
 	lastChatSave *orderedSender
+	// lastAccountSave does so for the account last in use. Its own: a sender
+	// drops what a later update overtook.
+	lastAccountSave *orderedSender
 
 	// idle is set after notifyIdleTimeout without input, so a chat left on
 	// screen still gets notified. lastActivity is the last input's time;
@@ -444,6 +448,8 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		focused:                true,
 		focusReport:            &focusReporter{},
 		lastChatSave:           &orderedSender{},
+		lastAccountSave:        &orderedSender{},
+		defaultAccount:         -1,
 		openChatAccountIdx:     -1,
 		loadingHistoryWindow:   make(map[int]bool),
 		pendingOpenChatAddress: openLastChatAddress,

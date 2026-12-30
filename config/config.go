@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -403,25 +404,23 @@ func (c Config) ResolvedKeyMap() (ui.KeyMap, error) {
 	return applyKeybinds(ui.DefaultKeyMap, c.Keybinds)
 }
 
-// DefaultAccountIndex resolves State.DefaultAccount to an index into
-// Accounts — the account selected on startup. 0 (the first account) when
-// unset or when the configured JID doesn't match any account.
-func (c Config) DefaultAccountIndex() int {
-	if c.State.DefaultAccount == "" {
-		return 0
-	}
-	for i, acct := range c.Accounts {
-		if acct.JID == c.State.DefaultAccount {
-			return i
-		}
-	}
-	return 0
+// DefaultAccountIndex is the index into Accounts of the one set to open
+// first on startup, -1 for none.
+func (c Config) DefaultAccountIndex() int { return c.accountIndex(c.State.DefaultAccount) }
+
+// accountIndex is jid's index into Accounts, or -1.
+func (c Config) accountIndex(jid string) int {
+	return slices.IndexFunc(c.Accounts, func(a Account) bool { return a.JID == jid })
 }
 
-// StartChat is where the TUI comes up: the default account's index, and the
-// chat last opened in that account, "" for none or if OpenLastChatDisabled.
+// StartChat is where the TUI comes up: the index of the default account, else
+// of the one last in use, else 0, and the chat last opened in that account,
+// "" for none or if OpenLastChatDisabled.
 func (c Config) StartChat() (account int, address string) {
 	account = c.DefaultAccountIndex()
+	if account < 0 {
+		account = max(c.accountIndex(c.State.LastAccount), 0)
+	}
 	if c.OpenLastChatDisabled || account >= len(c.Accounts) {
 		return account, ""
 	}

@@ -91,6 +91,17 @@ func TestDaemonIPCRoundTrip(t *testing.T) {
 	if cfg.State.SidebarWidth != 42 {
 		t.Errorf("SidebarWidth = %d, want 42", cfg.State.SidebarWidth)
 	}
+	for _, change := range []ui.StateChange{ui.LastAccount("me@example.com"), ui.DefaultAccount("you@example.com"), ui.DefaultAccount("")} {
+		if err := client.SaveState(change); err != nil {
+			t.Fatalf("SaveState(%#v): %v", change, err)
+		}
+	}
+	if cfg, err = config.Load(cfgPath); err != nil {
+		t.Fatalf("reloading config: %v", err)
+	}
+	if cfg.State.LastAccount != "me@example.com" || cfg.State.DefaultAccount != "" {
+		t.Errorf("last account %q, default %q; want me@example.com and none", cfg.State.LastAccount, cfg.State.DefaultAccount)
+	}
 
 	if _, err := queries.BumpChatUnread(context.Background(), storage.BumpChatUnreadParams{
 		AccountJid: "me@example.com", RosterJid: "you@example.com", Delta: 3,

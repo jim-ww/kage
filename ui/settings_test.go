@@ -202,6 +202,29 @@ func TestSettingsOpenFirstAtStart(t *testing.T) {
 	if view := plainText(m.modals.View()); !strings.Contains(view, "yes") {
 		t.Errorf("the row doesn't show it's set:\n%s", view)
 	}
+	if m = press(t, m, evKey("enter")); m.defaultAccount != -1 {
+		t.Fatalf("picked again: default account %d, want none", m.defaultAccount)
+	}
+	if view := plainText(m.modals.View()); strings.Contains(view, "yes") {
+		t.Errorf("the row still shows it's set:\n%s", view)
+	}
+}
+
+// The account's menu says which way its d goes.
+func TestAccountMenuOpenAtStart(t *testing.T) {
+	m := accountMenuModel(t)
+	for _, step := range []struct {
+		label string
+		after int
+	}{{"Open at start", 0}, {"Don't open at start", -1}} {
+		m.openAccountMenu()
+		if labels := menuLabels(menuOf(m)); !strings.Contains(labels, ", "+step.label+",") {
+			t.Errorf("menu %q, want %q in it", labels, step.label)
+		}
+		if m = press(t, m, evText("d")); m.defaultAccount != step.after {
+			t.Errorf("%s: default account %d, want %d", step.label, m.defaultAccount, step.after)
+		}
+	}
 }
 
 // The chat list ends with how a chat is started; n does the same.

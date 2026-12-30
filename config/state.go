@@ -35,10 +35,12 @@ type State struct {
 	// FilePickerSortAscending is persisted from cycling sort in the
 	// attach-file picker; unset means descending.
 	FilePickerSortAscending bool `toml:"file_picker_sort_ascending,omitempty"`
-	// DefaultAccount is the JID selected on startup; unset means the first
-	// configured account. Persisted whenever the user switches the default
-	// account from the UI.
+	// DefaultAccount is the JID set to open first on startup; unset means
+	// LastAccount.
 	DefaultAccount string `toml:"default_account,omitempty"`
+	// LastAccount is the JID of the account last in use, opened on startup
+	// without a DefaultAccount; unset means the first configured account.
+	LastAccount string `toml:"last_account,omitempty"`
 	// LastChats is, per account JID, the bare JID of the chat last opened in
 	// it. The account opened on startup reopens its own, unless
 	// Config.OpenLastChatDisabled.
@@ -177,6 +179,8 @@ func SaveState(path string, change ui.StateChange) error {
 			st.LastChats[c.AccountJID] = c.ChatAddress
 		case ui.DefaultAccount:
 			st.DefaultAccount = string(c)
+		case ui.LastAccount:
+			st.LastAccount = string(c)
 		case ui.ReactionsSent:
 			if st.ReactionEmojiUsage == nil {
 				st.ReactionEmojiUsage = make(map[string]int, len(c))
