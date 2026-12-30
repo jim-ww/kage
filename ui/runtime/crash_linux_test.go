@@ -46,6 +46,8 @@ func (a markedApp) Update(msg Msg) Cmd {
 	crash := func() Msg { panic("crashed on purpose") }
 	return map[string]func() Cmd{
 		"":         func() Cmd { return nil },
+		"saves":    func() Cmd { return nil },
+		"hangs":    func() Cmd { select {} },
 		"update":   func() Cmd { crash(); return nil },
 		"command":  func() Cmd { return crash },
 		"batch":    func() Cmd { return Batch(crash, crash) },
@@ -56,9 +58,19 @@ func (a markedApp) Update(msg Msg) Cmd {
 func (a markedApp) Frame() Frame { return Frame{} }
 
 // runMarked runs a markedApp, marking dir once it's over however it ends:
-// what a caller defers for then.
+// what a caller defers for then. With how "saves" that takes a while, and with
+// "hangs" the program never quits.
 func runMarked(dir, how string) {
 	defer mark(dir, "over")
+	switch how {
+	case "saves":
+		defer func() {
+			mark(dir, "saving")
+			time.Sleep(300 * time.Millisecond)
+		}()
+	case "hangs":
+		quitWait = 200 * time.Millisecond
+	}
 	_ = NewProgram(markedApp{dir, how}).Run()
 }
 
@@ -129,9 +141,14 @@ func (o *onTerminal) marked(name string) bool {
 
 func (o *onTerminal) awaitRunning(t *testing.T) {
 	t.Helper()
-	for deadline := time.Now().Add(10 * time.Second); !o.marked("running"); time.Sleep(5 * time.Millisecond) {
+	o.awaitMarked(t, "running")
+}
+
+func (o *onTerminal) awaitMarked(t *testing.T, name string) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); !o.marked(name); time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(deadline) {
-			t.Fatal("the program isn't running")
+			t.Fatalf("the program isn't %s", name)
 		}
 	}
 }
@@ -164,6 +181,35 @@ func TestEndedFromOutside(t *testing.T) {
 			}
 			o.awaitOver(t)
 		})
+	}
+}
+
+// TestHungUpTwice: a shell passes on the hangup its terminal sends too; the
+// second one doesn't cut the saving short.
+func TestHungUpTwice(t *testing.T) {
+	o := startOnTerminal(t, "saves")
+	o.awaitRunning(t)
+	for _, before := range []string{"running", "saving"} {
+		o.awaitMarked(t, before)
+		if err := o.cmd.Process.Signal(syscall.SIGHUP); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o.awaitOver(t)
+}
+
+// TestHangingEndedFromOutside: a program that can't quit doesn't outlive its
+// terminal.
+func TestHangingEndedFromOutside(t *testing.T) {
+	o := startOnTerminal(t, "hangs")
+	o.awaitRunning(t)
+	if err := o.master.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-o.exited:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the program goes on")
 	}
 }
 

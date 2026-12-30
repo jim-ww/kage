@@ -82,7 +82,7 @@ func (p *Program) Send(msg Msg) {
 // Run takes over the terminal and runs the program until it quits, its
 // terminal is closed or it's told to end.
 func (p *Program) Run() (err error) {
-	defer p.quitOnSignal()()
+	p.quitOnSignal()
 	tty, err := tcell.NewDevTty()
 	if err != nil {
 		return fmt.Errorf("opening the terminal: %w", err)

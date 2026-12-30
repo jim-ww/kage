@@ -2,10 +2,12 @@ package runtime
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"runtime/debug"
 	"syscall"
+	"time"
 )
 
 // panicMsg is a panic off the loop, for the loop to go on with: only there
@@ -30,21 +32,24 @@ func (p *Program) Go(f func()) {
 	})
 }
 
+// quitWait is how long quitting on a signal may take, saving included: a
+// daemon that hangs would hold it up for good.
+var quitWait = 15 * time.Second
+
 // quitOnSignal has the program quit, rather than be killed, once its
-// terminal is closed or it's told to end, until stop is called. A second
-// signal kills it, should quitting hang.
-func (p *Program) quitOnSignal() (stop func()) {
+// terminal is closed or it's told to end. For as long as the process lives:
+// a shell passes on the hangup the terminal sends too, and the caller saves
+// after Run. A second SIGTERM kills it.
+func (p *Program) quitOnSignal() {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGHUP, syscall.SIGTERM)
-	done := make(chan struct{})
 	go func() {
-		select {
-		case <-signals:
-			signal.Stop(signals)
-			p.Send(Quit())
-		case <-done:
-			signal.Stop(signals)
-		}
+		<-signals
+		signal.Reset(syscall.SIGTERM)
+		time.AfterFunc(quitWait, func() {
+			slog.Error("quitting took too long; exiting", "after", quitWait)
+			os.Exit(1)
+		})
+		p.Send(Quit())
 	}()
-	return func() { close(done) }
 }
