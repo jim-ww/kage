@@ -441,7 +441,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0374.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.0</xmpp:version>
-        <xmpp:note>&lt;signcrypt/&gt; only.</xmpp:note>
+        <xmpp:note>&lt;signcrypt/&gt; only. Not every key a contact announces is encrypted to (§2.3.1): revoked and expired ones are left out, and so are those the user blocked or, by the trust setting, hasn't confirmed; a key set in gpg_peers is the only one used.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
