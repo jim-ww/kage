@@ -17,35 +17,15 @@ func (m Model) onChatAdded(msg ChatAddedMsg) (Model, Cmd) {
 	// clients editing the roster) updates the row in place instead of
 	// appending a second one for the same address.
 	if idx := m.chatIndexByAddress(msg.AccountIdx, msg.Chat.Address); idx >= 0 {
-		chat := m.accounts[msg.AccountIdx].Chats[idx]
-		renamed := msg.Chat.Name != "" && chat.Name != msg.Chat.Name
-		resubscribed := chat.Subscription != msg.Chat.Subscription || chat.SubscriptionPending != msg.Chat.SubscriptionPending ||
-			chat.SubscriptionRequest != msg.Chat.SubscriptionRequest
-		// A row made ahead of the daemon's (see openChatByAddress)
-		// learns what kind of chat it is.
-		retyped := chat.Room != msg.Chat.Room || chat.PrivateRoom != msg.Chat.PrivateRoom
-		if retyped {
-			chat.Room, chat.PrivateRoom, chat.EncryptionMode = msg.Chat.Room, msg.Chat.PrivateRoom, msg.Chat.EncryptionMode
-			chat.Nick, chat.Subject, chat.Joined, chat.JoinError, chat.Occupants = msg.Chat.Nick, msg.Chat.Subject, msg.Chat.Joined, msg.Chat.JoinError, msg.Chat.Occupants
-			chat.Presence = msg.Chat.Presence
-		}
-		if !renamed && !resubscribed && !retyped {
-			return m, nil
-		}
-		if renamed {
-			chat.Name = msg.Chat.Name
-		}
-		chat.Subscription, chat.SubscriptionPending, chat.SubscriptionRequest = msg.Chat.Subscription, msg.Chat.SubscriptionPending, msg.Chat.SubscriptionRequest
-		m.accounts[msg.AccountIdx].Chats[idx] = chat
-		if msg.AccountIdx != m.currentAccount {
+		if !m.accounts[msg.AccountIdx].Chats[idx].bringUpToDate(msg.Chat) || msg.AccountIdx != m.currentAccount {
 			return m, nil
 		}
 		return m, m.relistChats(m.selectedAddress())
 	}
-	// A chat the user hid stays hidden: it goes to the stash, where
-	// unhiding (or the auto-unhide an incoming message triggers) picks
-	// it up, rather than reappearing in the list on its own.
+	// A chat the user hid stays hidden, until unhidden or, by a message,
+	// auto-unhidden.
 	if m.isChatHidden(msg.AccountIdx, msg.Chat.Address) {
+		m.updateChatEverywhere(msg.AccountIdx, msg.Chat.Address, func(chat *Chat) { chat.bringUpToDate(msg.Chat) })
 		return m, nil
 	}
 	chat := msg.Chat
@@ -76,6 +56,27 @@ func (m Model) onChatAdded(msg ChatAddedMsg) (Model, Cmd) {
 	return m, cmd
 }
 
+// bringUpToDate gives the row the name, the subscription and the kind of
+// chat pushed has, reporting whether any differed.
+func (chat *Chat) bringUpToDate(pushed Chat) bool {
+	renamed := pushed.Name != "" && chat.Name != pushed.Name
+	resubscribed := chat.Subscription != pushed.Subscription || chat.SubscriptionPending != pushed.SubscriptionPending ||
+		chat.SubscriptionRequest != pushed.SubscriptionRequest
+	// A row made ahead of the daemon's (see openChatByAddress) learns what
+	// kind of chat it is.
+	retyped := chat.Room != pushed.Room || chat.PrivateRoom != pushed.PrivateRoom
+	if retyped {
+		chat.Room, chat.PrivateRoom, chat.EncryptionMode = pushed.Room, pushed.PrivateRoom, pushed.EncryptionMode
+		chat.Nick, chat.Subject, chat.Joined, chat.JoinError, chat.Occupants = pushed.Nick, pushed.Subject, pushed.Joined, pushed.JoinError, pushed.Occupants
+		chat.Presence = pushed.Presence
+	}
+	if renamed {
+		chat.Name = pushed.Name
+	}
+	chat.Subscription, chat.SubscriptionPending, chat.SubscriptionRequest = pushed.Subscription, pushed.SubscriptionPending, pushed.SubscriptionRequest
+	return renamed || resubscribed || retyped
+}
+
 // onContactAdded applies a ContactAddedMsg.
 func (m Model) onContactAdded(msg ContactAddedMsg) (Model, Cmd) {
 	body := m.contactsOpen()
@@ -90,7 +91,7 @@ func (m Model) onContactAdded(msg ContactAddedMsg) (Model, Cmd) {
 		return m, nil
 	}
 	m.modals.Remove(addContactModalID)
-	var cmd Cmd
+	cmd := m.unhideChat(msg.AccountIdx, msg.Address) // asked for by adding it
 	if m.chatIndexByAddress(msg.AccountIdx, msg.Address) < 0 {
 		chat := Chat{Name: msg.Address, Address: msg.Address}
 		m.accounts[msg.AccountIdx].Chats = append(m.accounts[msg.AccountIdx].Chats, chat)
@@ -170,6 +171,7 @@ func (m *Model) addLoadedChats(accountIdx int, chats []Chat, messages map[int][]
 	var cmds []Cmd
 	for i, chat := range chats {
 		if m.isChatHidden(accountIdx, chat.Address) {
+			m.updateChatEverywhere(accountIdx, chat.Address, func(hidden *Chat) { hidden.bringUpToDate(chat) })
 			continue
 		}
 		idx := m.chatIndexByAddress(accountIdx, chat.Address)
@@ -304,25 +306,17 @@ func (m Model) onStoragePasswordChanged(msg StoragePasswordChangedMsg) (Model, C
 
 // onPresence applies a PresenceMsg.
 func (m Model) onPresence(msg PresenceMsg) (Model, Cmd) {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-	if chatIdx < 0 {
-		return m, nil
-	}
-	chat := m.accounts[msg.AccountIdx].Chats[chatIdx]
-	chat.Resources = WithResource(chat.Resources, msg.Resource, msg.Presence)
-	if msg.Resource == "" {
-		// No resource part to track individually - this stanza is the
-		// whole story, same as before resource-aware aggregation existed.
+	var presence Presence
+	cmd, found := m.updateChatEverywhere(msg.AccountIdx, msg.From, func(chat *Chat) {
+		chat.Resources = WithResource(chat.Resources, msg.Resource, msg.Presence)
+		// Without a resource to track, this stanza is the whole story.
 		chat.Presence = msg.Presence
-	} else {
-		chat.Presence = AggregatePresence(chat.Resources)
-	}
-	m.accounts[msg.AccountIdx].Chats[chatIdx] = chat
-	var cmd Cmd
-	if msg.AccountIdx == m.currentAccount {
-		cmd = m.chats.SetItem(chatIdx, chat)
-	}
-	if chat.Presence == PresenceOffline {
+		if msg.Resource != "" {
+			chat.Presence = AggregatePresence(chat.Resources)
+		}
+		presence = chat.Presence
+	})
+	if found && presence == PresenceOffline {
 		// They can't still be typing from a resource that just went
 		// away, and the "active" that would have said so never comes.
 		cmd = Batch(cmd, m.setPeerTyping(msg.AccountIdx, msg.From, "", false))

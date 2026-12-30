@@ -584,14 +584,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return model, cmd, true
 
 	case ChatRemovedMsg:
-		if msg.AccountIdx < 0 || msg.AccountIdx >= len(m.accounts) {
-			return m, nil, true
-		}
-		selected := m.selectedAddress()
-		if !m.removeChatAt(msg.AccountIdx, m.chatIndexByAddress(msg.AccountIdx, msg.Address)) || msg.AccountIdx != m.currentAccount {
-			return m, nil, true
-		}
-		return m, m.relistChats(selected), true
+		return m, m.removeChat(msg.AccountIdx, msg.Address), true
 
 	case ContactAddedMsg:
 		model, cmd := m.onContactAdded(msg)
@@ -601,11 +594,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		if !m.contactResult(msg.AccountIdx, msg.Err) {
 			return m, nil, true
 		}
-		var cmd Cmd
-		selected := m.selectedAddress()
-		if idx := m.chatIndexByAddress(msg.AccountIdx, msg.Address); m.removeChatAt(msg.AccountIdx, idx) && msg.AccountIdx == m.currentAccount {
-			cmd = m.relistChats(selected)
-		}
+		cmd := m.removeChat(msg.AccountIdx, msg.Address)
 		m.refreshContacts()
 		return m, Batch(cmd, m.showNotification("contact removed: "+msg.Address)), true
 
@@ -743,11 +732,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 
 	case ChatDraftMsg:
 		accountIdx := m.accountIndexByJID(msg.AccountJID)
-		chatIdx := m.chatIndexByAddress(accountIdx, msg.ChatAddress)
-		if chatIdx < 0 {
-			return m, nil, true
-		}
-		return m, m.applyChatDraft(accountIdx, chatIdx, msg.Text), true
+		return m, m.applyChatDraft(accountIdx, msg.ChatAddress, msg.Text), true
 
 	case chatSwitchSettledMsg:
 		model, cmd := m.onChatSwitchSettled(msg)
@@ -1292,6 +1277,7 @@ func (m Model) onChatUnread(msg ChatUnreadMsg) (Model, Cmd) {
 	accountIdx := m.accountIndexByJID(msg.AccountJID)
 	chatIdx := m.chatIndexByAddress(accountIdx, msg.ChatAddress)
 	if chatIdx < 0 {
+		m.updateChatEverywhere(accountIdx, msg.ChatAddress, func(chat *Chat) { chat.Unread = msg.Count })
 		return m, nil
 	}
 	if msg.Count > 0 && m.isChatFocused(accountIdx, chatIdx) {
@@ -1325,16 +1311,8 @@ func (m Model) onChatSwitchSettled(msg chatSwitchSettledMsg) (Model, Cmd) {
 
 // onDeviceName applies a DeviceNameMsg.
 func (m Model) onDeviceName(msg DeviceNameMsg) (Model, Cmd) {
-	chatIdx := m.chatIndexByAddress(msg.AccountIdx, msg.From)
-	if chatIdx < 0 {
-		return m, nil
-	}
-	chat := m.accounts[msg.AccountIdx].Chats[chatIdx]
-	chat = chat.withResourceName(msg.Resource, msg.Name)
-	m.accounts[msg.AccountIdx].Chats[chatIdx] = chat
-	if msg.AccountIdx == m.currentAccount {
-		cmd := m.chats.SetItem(chatIdx, chat)
-		return m, cmd
-	}
-	return m, nil
+	cmd, _ := m.updateChatEverywhere(msg.AccountIdx, msg.From, func(chat *Chat) {
+		*chat = chat.withResourceName(msg.Resource, msg.Name)
+	})
+	return m, cmd
 }

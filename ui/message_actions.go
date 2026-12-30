@@ -549,13 +549,11 @@ type chatRenamedMsg struct {
 
 // applyRename shows a chat's new name.
 func (m *Model) applyRename(msg chatRenamedMsg) Cmd {
+	cmd, _ := m.updateChatEverywhere(msg.accountIdx, msg.address, func(chat *Chat) { chat.Name = msg.name })
 	idx := m.chatIndexByAddress(msg.accountIdx, msg.address)
 	if idx < 0 {
 		return nil
 	}
-	chat := m.accounts[msg.accountIdx].Chats[idx]
-	chat.Name = msg.name
-	m.accounts[msg.accountIdx].Chats[idx] = chat
 
 	// Message.Author is the name, so loaded messages need it changed too.
 	msgs := m.accounts[msg.accountIdx].Messages[idx]
@@ -564,11 +562,7 @@ func (m *Model) applyRename(msg chatRenamedMsg) Cmd {
 			msgs[i].Author = msg.name
 		}
 	}
-	if msg.accountIdx != m.currentAccount {
-		return nil
-	}
-	cmd := m.chats.SetItem(idx, chat)
-	if idx == m.currentChatIndex() {
+	if msg.accountIdx == m.currentAccount && idx == m.currentChatIndex() {
 		m.refreshViewport()
 	}
 	return cmd

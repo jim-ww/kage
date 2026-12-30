@@ -542,7 +542,7 @@ func (m Model) chatByAddress(accountIdx int, address string) (Chat, bool) {
 	if idx := m.chatIndexByAddress(accountIdx, address); idx >= 0 {
 		return m.accounts[accountIdx].Chats[idx], true
 	}
-	chat, ok := m.hiddenChats[accountIdx][address]
+	chat, ok := m.hiddenChats[accountIdx][strings.ToLower(address)]
 	return chat, ok
 }
 
@@ -591,9 +591,9 @@ func (m *Model) updateChatEverywhere(accountIdx int, address string, fn func(*Ch
 		}
 		return nil, true
 	}
-	if chat, ok := m.hiddenChats[accountIdx][address]; ok {
+	if chat, ok := m.hiddenChats[accountIdx][strings.ToLower(address)]; ok {
 		fn(&chat)
-		m.hiddenChats[accountIdx][address] = chat
+		m.stashHidden(accountIdx, chat)
 		return nil, true
 	}
 	return nil, false
@@ -627,8 +627,8 @@ func (m Model) handleRoomMsg(msg Msg) (Model, Cmd, bool) {
 			presence[msg.Room+"/"+o.Nick] = o.Presence
 		}
 		if msg.AccountIdx >= 0 && msg.AccountIdx < len(m.accounts) {
-			for _, item := range m.accounts[msg.AccountIdx].Chats {
-				if c := item; c.PrivateRoom == msg.Room && c.Presence != presence[c.Address] {
+			for _, c := range m.contactsOf(msg.AccountIdx) {
+				if c.PrivateRoom == msg.Room && c.Presence != presence[c.Address] {
 					cmd, _ := m.updateChatEverywhere(msg.AccountIdx, c.Address, func(c *Chat) { c.Presence = presence[c.Address] })
 					cmds = append(cmds, cmd)
 				}

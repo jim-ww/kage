@@ -133,7 +133,7 @@ func TestDraftFromElsewhereStands(t *testing.T) {
 	d.typ("old")
 	pause(d)
 	d.do(func(m *Model) Cmd { return m.openChatByAddress(0, "cid@x.test") })
-	d.do(func(m *Model) Cmd { return m.applyChatDraft(0, m.chatIndexByAddress(0, "ben@x.test"), "newer") })
+	d.do(func(m *Model) Cmd { return m.applyChatDraft(0, "ben@x.test", "newer") })
 	f.err = nil
 	if err := d.m.FlushDraft(); err != nil || len(f.saved) != 0 {
 		t.Errorf("saved %q (%v), want nothing", f.saved, err)

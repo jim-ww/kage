@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	"github.com/jim-ww/kage/ui/rowlist"
 )
 
@@ -89,6 +91,16 @@ func (m *Model) removeChatAt(accountIdx, chatIdx int) bool {
 	m.accounts[accountIdx].Chats = kept
 	m.remapChatIndices(accountIdx, newIdxByOld)
 	return true
+}
+
+// removeChat drops the chat with address, listed or hidden.
+func (m *Model) removeChat(accountIdx int, address string) Cmd {
+	delete(m.hiddenChats[accountIdx], strings.ToLower(address))
+	selected := m.selectedAddress()
+	if !m.removeChatAt(accountIdx, m.chatIndexByAddress(accountIdx, address)) || accountIdx != m.currentAccount {
+		return nil
+	}
+	return m.relistChats(selected)
 }
 
 // selectedAddress is the address of the chat the list has selected, "" for

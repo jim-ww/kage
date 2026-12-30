@@ -450,21 +450,18 @@ func (m *Model) setChatDraft(accountIdx, chatIdx int, text string) Cmd {
 	return nil
 }
 
-// applyChatDraft takes a draft another TUI stored for chatIdx. The compose
-// box follows if it holds that chat's previous draft unchanged; text typed
-// here since is kept, to be saved over it.
-func (m *Model) applyChatDraft(accountIdx, chatIdx int, text string) Cmd {
-	if accountIdx < 0 || accountIdx >= len(m.accounts) {
-		return nil
-	}
-	chat := m.accounts[accountIdx].Chats[chatIdx]
-	if chat.Draft == text {
+// applyChatDraft takes a draft another TUI stored for the chat with address,
+// listed or hidden. The compose box follows if it holds that chat's previous
+// draft unchanged; text typed here since is kept, to be saved over it.
+func (m *Model) applyChatDraft(accountIdx int, address, text string) Cmd {
+	chat, ok := m.chatByAddress(accountIdx, address)
+	if !ok || chat.Draft == text {
 		return nil
 	}
 	old := chat.Draft
 	delete(m.unsavedDrafts, chatKey{accountIdx, chat.Address}) // stored since
 	delete(m.draftFailed, chatKey{accountIdx, chat.Address})
-	cmd := m.setChatDraft(accountIdx, chatIdx, text)
+	cmd, _ := m.updateChatEverywhere(accountIdx, address, func(chat *Chat) { chat.Draft = text })
 	if accountIdx != m.openChatAccountIdx || chat.Address != m.openChatAddress {
 		return cmd
 	}

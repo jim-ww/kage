@@ -54,9 +54,7 @@ func (m *Model) applyChatSetting(msg ChatSettingMsg) Cmd {
 	idx := m.chatIndexByAddress(accountIdx, msg.ChatAddress)
 	if idx < 0 {
 		// Hidden here: update the stashed copy, so unhiding shows it right.
-		if chat, ok := m.hiddenChats[accountIdx][strings.ToLower(msg.ChatAddress)]; ok {
-			m.stashHidden(accountIdx, withChatSetting(chat, msg))
-		}
+		m.updateChatEverywhere(accountIdx, msg.ChatAddress, func(chat *Chat) { *chat = withChatSetting(*chat, msg) })
 		return nil
 	}
 	chat := m.accounts[accountIdx].Chats[idx]

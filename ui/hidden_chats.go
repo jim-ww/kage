@@ -47,6 +47,8 @@ func (m *Model) stripHiddenChats(accountIdx int) {
 	newIdxByOld := make(map[int]int, len(acct.Chats)-hidden)
 	for i, chat := range acct.Chats {
 		if chat.Hidden {
+			// The end of their typing doesn't reach a hidden chat.
+			chat.Typing, chat.TypingNicks = false, nil
 			m.stashHidden(accountIdx, chat)
 			key := chatKey{accountIdx, chat.Address}
 			m.setAside(key, append(m.unsent[key], unsentOf(acct.Messages[i])...))
