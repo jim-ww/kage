@@ -128,6 +128,11 @@ func TestCallGivesWayWhilePlaced(t *testing.T) {
 // carolCalls has carol's phone call us with Jingle alone, as session sid.
 func (o *callingCarol) carolCalls(t *testing.T, sid string) {
 	t.Helper()
+	o.carolCallsFrom(t, carolPhone, sid)
+}
+
+func (o *callingCarol) carolCallsFrom(t *testing.T, device, sid string) {
+	t.Helper()
 	pc, err := call.NewPeerConnection(nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -149,8 +154,8 @@ func (o *callingCarol) carolCalls(t *testing.T, sid string) {
 		To      string        `xml:"to,attr"`
 		Jingle  xmpp.JingleIQ `xml:"urn:xmpp:jingle:1 jingle"`
 	}{
-		Type: "set", ID: "carols", From: carolPhone, To: fakeUser + "/kage",
-		Jingle: xmpp.JingleIQ{Action: xmpp.JingleActionSessionInitiate, SID: sid, Initiator: carolPhone, Contents: contents},
+		Type: "set", ID: "carols", From: device, To: fakeUser + "/kage",
+		Jingle: xmpp.JingleIQ{Action: xmpp.JingleActionSessionInitiate, SID: sid, Initiator: device, Contents: contents},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -226,7 +231,7 @@ func TestSessionInitiatesCrossing(t *testing.T) {
 // TestPlainCallOverOneNotBegun: a call with Jingle alone from who we're
 // calling is answered whichever session ID is lower, when they know of no
 // session of ours: it's not placed yet, or proposed to a device that knows
-// no proposes.
+// no proposes, still being put together, or with another device of theirs.
 func TestPlainCallOverOneNotBegun(t *testing.T) {
 	t.Cleanup(call.UseNullAudio())
 	for _, theirs := range []string{"!lowest", "~highest"} {
@@ -238,6 +243,34 @@ func TestPlainCallOverOneNotBegun(t *testing.T) {
 			o.awaitPlaced(t)
 			if sent, _ := o.jingleSent(); slices.ContainsFunc(sent, func(iq string) bool { return strings.Contains(iq, o.call.sid) }) {
 				t.Errorf("carol was sent %q, want nothing of our call", sent)
+			}
+		})
+		t.Run("not sent, "+theirs, func(t *testing.T) {
+			wait := gatherWait
+			t.Cleanup(func() { gatherWait = wait })
+			gatherWait = comeOnlineWait / 4 // carol's answer waits as long
+			o := callCarol(t, plainPhone...)
+			close(o.release)
+			eventually(t, comeOnlineWait, "the offer is made", func() bool {
+				o.call.mu.Lock()
+				defer o.call.mu.Unlock()
+				return o.call.localFingerprint != ""
+			})
+			o.carolCalls(t, theirs)
+			o.awaitAnsweredInstead(t, theirs)
+			o.awaitPlaced(t)
+			if sent, _ := o.jingleSent(); slices.ContainsFunc(sent, func(iq string) bool { return strings.Contains(iq, o.call.sid) }) {
+				t.Errorf("carol was sent %q, want nothing of our call", sent)
+			}
+		})
+		t.Run("another device, "+theirs, func(t *testing.T) {
+			o := callCarol(t, plainPhone...)
+			close(o.release)
+			o.awaitPlaced(t)
+			o.carolCallsFrom(t, carol+"/tablet", theirs)
+			eventually(t, comeOnlineWait, "the tablet's call is taken", func() bool { c := o.s.currentCall(); return c != nil && c.sid == theirs })
+			if _, refusals := o.jingleSent(); len(refusals) > 0 {
+				t.Errorf("carol was refused with %q", refusals)
 			}
 		})
 		t.Run("proposed, "+theirs, func(t *testing.T) {

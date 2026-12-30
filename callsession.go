@@ -135,6 +135,10 @@ type callSession struct {
 	// (XEP-0166 §6.7). Guarded by mu.
 	session, terminated bool
 
+	// initiated is set as our session-initiate is about to be sent: from
+	// then on the peer's may cross it. Guarded by mu.
+	initiated bool
+
 	// lastHeard is when the peer device was last heard from, signalling or
 	// media, in Unix nanoseconds (see heard).
 	lastHeard atomic.Int64
@@ -1062,13 +1066,14 @@ func (c *callSession) answerInPlaceOf(ctx context.Context, old *callSession) {
 
 // standsOver is whether c, our session-initiate, stands over the peer's
 // that crossed it, jingle: the lower session ID does (XEP-0166 §7.2.16).
+// One not sent yet, or sent to another of their devices, crossed nothing.
 func (c *callSession) standsOver(from string, jingle xmpp.JingleIQ) bool {
-	if _, file := fileOffer(jingle); file || unsupportedSession(jingle) != "" || !strings.EqualFold(c.peer, bareJID(from)) {
+	if _, file := fileOffer(jingle); file || unsupportedSession(jingle) != "" || !c.jingleFromAllowed(from) {
 		return false
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.plain && c.callingLocked() && proposeWins(c.sid, c.sess.account.JID, jingle.SID, bareJID(from))
+	return c.plain && c.initiated && c.callingLocked() && proposeWins(c.sid, c.sess.account.JID, jingle.SID, bareJID(from))
 }
 
 // yieldToPlain ends our call to the caller of ev, a session-initiate that
@@ -1615,6 +1620,7 @@ func (c *callSession) initiateSession(ctx context.Context) error {
 	c.withGathered(pc, contents)
 	c.mu.Lock()
 	ended, remote := c.state == callEnded, c.remoteJID
+	c.initiated = !ended
 	c.mu.Unlock()
 	if ended {
 		return errCallEnded
