@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -372,5 +373,47 @@ func TestOpenPGPUntrustedSignerMarked(t *testing.T) {
 				return m.TrustedKey, ok && m.TrustedKey != untrustedOpenPGPKey(pgpBob, comparedKey)
 			})
 		})
+	}
+}
+
+// TestUnusableKeysLeftOut: a revoked or expired key among those a contact
+// announces doesn't keep a message from the others; with no other, it's said
+// why nothing is sent.
+func TestUnusableKeysLeftOut(t *testing.T) {
+	newTestKeyring(t)
+	mine := genOpenPGPKey(t, "xmpp:"+pgpMe)
+	good := genOpenPGPKey(t, "xmpp:"+pgpBob)
+	revoked := genOpenPGPKey(t, "revoked")
+	cert, err := os.ReadFile(filepath.Join(os.Getenv("GNUPGHOME"), "openpgp-revocs.d", revoked+".rev"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	certFile := filepath.Join(t.TempDir(), "revocation")
+	if err := os.WriteFile(certFile, []byte(strings.Replace(string(cert), ":-----BEGIN", "-----BEGIN", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runGPG(t, "--import", certFile)
+	runGPG(t, "--faked-system-time", "20250101T000000", "--quick-gen-key", "expired", "future-default", "default", "1d")
+	expired := keyFingerprint(t, "expired")
+
+	send := func(keys ...string) ([]string, error) {
+		s := openPGPSignerSession(t, keys[0])
+		s.account.GPGKeyID = mine
+		s.markOpenPGPSynced(pgpBob)
+		for _, key := range keys {
+			announceTestKey(t, s, pgpBob, key, openPGPUndecided)
+		}
+		to, _, err := openPGPRecipients(t.Context(), s, pgpBob)
+		if err != nil {
+			return nil, err
+		}
+		_, err = sealOpenPGP(s, xmpp.EnvelopeContent{Body: "hi"}, pgpBob, to)
+		return to, err
+	}
+	if to, err := send(revoked, expired, good); err != nil || !slices.Equal(to, []string{good}) {
+		t.Errorf("encrypted to %v, %v; want %s alone", to, err, good)
+	}
+	if to, err := send(revoked, expired); err == nil || !strings.Contains(err.Error(), "revoked") {
+		t.Errorf("encrypted to %v, %v; want it said they're revoked or expired", to, err)
 	}
 }

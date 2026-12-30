@@ -436,6 +436,32 @@ func (e Encrypter) Has(fingerprint string) bool {
 	return err == nil && len(fprs) > 0
 }
 
+// CanEncryptTo are those of fingerprints, in upper case, whose keys in the
+// keyrings can be encrypted to now: not revoked, expired or disabled, and
+// with an encryption key that isn't either.
+func (e Encrypter) CanEncryptTo(fingerprints []string) ([]string, error) {
+	out, err := exec.Command("gpg", append(append(e.keyrings(), "--batch", "--list-keys", "--with-colons", "--"), fingerprints...)...).Output()
+	// It fails if one isn't there, listing the others.
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		return nil, fmt.Errorf("listing keys: %w", err)
+	}
+	var usable []string
+	can := false
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Split(line, ":")
+		switch {
+		case fields[0] == "pub" && len(fields) > 11:
+			// In capitals is what the key as a whole can do now, D for disabled.
+			can = strings.Contains(fields[11], "E") && !strings.Contains(fields[11], "D")
+		case fields[0] == "fpr" && can && len(fields) > 9:
+			usable = append(usable, strings.ToUpper(fields[9]))
+			can = false // the next ones are its subkeys'
+		}
+	}
+	return usable, nil
+}
+
 // primaryFingerprints is the primary keys' fingerprints in gpg's
 // --with-colons key listing: an fpr record right after a pub one (one
 // after a sub is a subkey's).

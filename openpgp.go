@@ -145,7 +145,8 @@ func ownOpenPGPKey(s *accountSession, jid string) string {
 // openPGPRecipients are the keys a message to jid is encrypted to: the one
 // gpg_peers pins, else every key jid announces that the trust policy lets
 // have it (XEP-0374 §2.3.1), our own always among them if it's to us;
-// awaiting counts those it leaves for the user.
+// awaiting counts those it leaves for the user. A revoked or expired key is
+// left out: gpg would refuse the message to all of them for it.
 func openPGPRecipients(ctx context.Context, s *accountSession, jid string) (keys []string, awaiting int, err error) {
 	if key := s.account.GPGPeers[jid]; key != "" {
 		return []string{key}, 0, nil
@@ -164,9 +165,27 @@ func openPGPRecipients(ctx context.Context, s *accountSession, jid string) (keys
 		keys = append(keys, own)
 	}
 	anyVerified := anyOpenPGPVerified(rows) || own != ""
+	rows = slices.DeleteFunc(rows, func(r storage.ListOpenPGPKeysRow) bool {
+		return !r.Announced || strings.EqualFold(r.Fingerprint, own)
+	})
+	if len(rows) == 0 {
+		return keys, 0, nil
+	}
+	announced := make([]string, len(rows))
+	for i, r := range rows {
+		announced[i] = r.Fingerprint
+	}
+	usable, err := s.gpg.CanEncryptTo(announced)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(usable) == 0 && own == "" {
+		return nil, 0, fmt.Errorf("every OpenPGP key %s announces is revoked, expired or can't be encrypted to; not sent", jid)
+	}
 	for _, r := range rows {
 		switch {
-		case !r.Announced, strings.EqualFold(r.Fingerprint, own):
+		case !slices.Contains(usable, strings.ToUpper(r.Fingerprint)):
+			slog.Info("OpenPGP key left out: it can't be encrypted to", "jid", jid, "fingerprint", r.Fingerprint)
 		case openPGPKeyUsable(r.Trust, anyVerified):
 			keys = append(keys, r.Fingerprint)
 		case r.Trust != openPGPBlocked:
