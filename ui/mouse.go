@@ -238,14 +238,25 @@ func (m Model) handleMouseMotion(msg event.MouseMotion) (Updated, Cmd) {
 	}
 
 	before := m.motionState()
-	defer func() {
-		// Terminals report every cell the pointer crosses; most moves
-		// don't change what's drawn, and the frame needn't be drawn again.
-		if m.motionState() == before && m.lastFrame != nil {
-			m.lastFrame.reuse = true
-		}
-	}()
+	cmd := m.pointAt(msg)
+	// Terminals report every cell the pointer crosses; most moves don't
+	// change what's drawn, and the frame needn't be drawn again.
+	if m.motionState() == before && m.lastFrame != nil {
+		m.lastFrame.reuse = true
+	}
+	return m, cmd
+}
 
+// pointerGone has nothing hovered, in the open modal either. Terminals don't
+// say that the pointer left the window, only that the window lost focus.
+func (m *Model) pointerGone() Cmd {
+	outside := event.MouseMotion{X: -1, Y: -1}
+	cmd, _ := m.modals.Update(m, outside)
+	return Batch(cmd, m.pointAt(outside))
+}
+
+// pointAt has what's under msg hovered.
+func (m *Model) pointAt(msg event.MouseMotion) Cmd {
 	m.hover.x = msg.Mouse().X
 	m.hover.y = msg.Mouse().Y
 
@@ -351,7 +362,7 @@ func (m Model) handleMouseMotion(msg event.MouseMotion) (Updated, Cmd) {
 		}
 	}
 
-	return m, hoverCmd
+	return hoverCmd
 }
 
 // motionFrameState is everything handleMouseMotion changes that a frame

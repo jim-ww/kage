@@ -239,7 +239,8 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 
 	case BlurMsg:
 		m.focused = false
-		return m, nil, true
+		cmd := m.pointerGone()
+		return m, cmd, true
 
 	case event.MouseClick:
 		if !m.mouseEnabled {

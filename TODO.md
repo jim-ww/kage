@@ -1,7 +1,8 @@
 https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Dino
 ## TODO
 - option to slide down left panel up to length of avatars (as minimum)
-- bug: hover on chat list item thinks user is hovering, even if cursor isnt on winow screen at all
+- bug: a drag (sidebar or compose box border, a scrollbar) whose release never arrives, let go outside the window, say, goes on: the border follows the pointer with no button held (handleMouseMotion)
+- bug: what's hovered is only looked up as the pointer moves: with it still, a row scrolled away or a menu closed over it leaves another row drawn hovered (Model.pointAt)
 - add global 'no emoji' config option, if not exists
 
 ### Left from the review of 2026-12-27
