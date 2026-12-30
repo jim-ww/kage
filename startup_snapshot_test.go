@@ -60,6 +60,25 @@ func seedAccountHistory(t *testing.T, jid string, contacts, msgsPerChat int) (*a
 	return sess, q
 }
 
+// TestAddedChatSaysItHasOlderHistory: a chat the TUIs are told of comes with
+// its latest page of history, and whether there's more.
+func TestAddedChatSaysItHasOlderHistory(t *testing.T) {
+	for _, n := range []int{3, historyPageSize + 1} {
+		sess, _ := seedAccountHistory(t, "me@example.com", 1, n)
+		srv, events := attachedClient(t)
+		sess.broadcastChat(t.Context(), srv, 0, "peer-000@example.com", "")
+		select {
+		case ev := <-events:
+			added, ok := ev.(ui.ChatAddedMsg)
+			if want := n > historyPageSize; !ok || len(added.Messages) != min(n, historyPageSize) || added.HistoryMore != want {
+				t.Errorf("of %d messages: told of %d, more: %v; want more: %v", n, len(added.Messages), added.HistoryMore, want)
+			}
+		case <-time.After(comeOnlineWait):
+			t.Fatal("not told of the chat")
+		}
+	}
+}
+
 // TestAccountSnapshotCostIsBounded measures the local half of what a starting
 // TUI waits on: listAccounts calls connectAccountLocal once per account, and
 // the TUI cannot draw its first frame until that RPC returns.

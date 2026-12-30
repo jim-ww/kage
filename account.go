@@ -1135,7 +1135,7 @@ func bringLive(ctx, want context.Context, srv *ipc.Server, a *adapter, idx int, 
 		return loaded, err
 	}
 	for i, chat := range loaded.chats {
-		broadcast(srv, ui.ChatAddedMsg{AccountIdx: idx, Chat: chat, Messages: loaded.messages[i]})
+		broadcast(srv, ui.ChatAddedMsg{AccountIdx: idx, Chat: chat, Messages: loaded.messages[i], HistoryMore: loaded.historyMore[i]})
 	}
 	return loaded, err
 }
@@ -2581,7 +2581,7 @@ func (s *accountSession) handleRosterPush(ctx context.Context, srv *ipc.Server, 
 // with whatever history storage holds for it. Safe to call for a chat a
 // client already shows: ui.ChatAddedMsg is an upsert.
 func (s *accountSession) broadcastChat(ctx context.Context, srv *ipc.Server, accountIdx int, peer, name string) {
-	chat, hist, _ := s.newChat(ctx, peer, name, nil)
+	chat, hist, hasMore := s.newChat(ctx, peer, name, nil)
 	entry := derefRoster(s.roster.Load())[peer]
 	chat.Presence, chat.Resources = entry.Presence, entry.Resources
 	chat.Subscription, chat.SubscriptionPending, chat.SubscriptionRequest = entry.Subs, entry.Ask, entry.Requested
@@ -2590,7 +2590,7 @@ func (s *accountSession) broadcastChat(ctx context.Context, srv *ipc.Server, acc
 	}); err == nil { // no row yet simply means nothing unread
 		chat.Unread = int(unread)
 	}
-	broadcast(srv, ui.ChatAddedMsg{AccountIdx: accountIdx, Chat: chat, Messages: hist})
+	broadcast(srv, ui.ChatAddedMsg{AccountIdx: accountIdx, Chat: chat, Messages: hist, HistoryMore: hasMore})
 }
 
 // newChat is peer's chat row as storage and the chat flags have it, with

@@ -70,6 +70,21 @@ func TestChatAddedAppearsWithoutRestart(t *testing.T) {
 	}
 }
 
+// TestChatAddedHasOlderHistory: a chat added with only the latest of its
+// history can be read further back.
+func TestChatAddedHasOlderHistory(t *testing.T) {
+	for _, more := range []bool{true, false} {
+		next := updated(t, newChatModel(), ChatAddedMsg{
+			Chat:        Chat{Name: "back@x", Address: "back@x"},
+			Messages:    []Message{{ID: "m1", Content: "latest", SentAt: time.Now()}},
+			HistoryMore: more,
+		})
+		if got := next.accounts[0].HistoryMore[next.chatIndexByAddress(0, "back@x")]; got != more {
+			t.Errorf("older history: %v, want %v", got, more)
+		}
+	}
+}
+
 func TestChatAddedIsAnUpsert(t *testing.T) {
 	m := newChatModel()
 	addr := chatAt(t, m, 0, 0).Address

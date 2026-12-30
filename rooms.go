@@ -399,8 +399,8 @@ func (s *accountSession) ensurePrivateChat(ctx context.Context, srv *ipc.Server,
 	if err := s.db.UpsertRoomPrivate(ctx, storage.UpsertRoomPrivateParams{AccountJid: s.account.JID, Room: room, Nick: nick}); err != nil {
 		slog.Warn("persisting private chat", "with", addr, "err", err)
 	}
-	chat, hist, _ := s.newPrivateChat(ctx, addr)
-	broadcast(srv, ui.ChatAddedMsg{AccountIdx: accountIdx, Chat: chat, Messages: hist})
+	chat, hist, hasMore := s.newPrivateChat(ctx, addr)
+	broadcast(srv, ui.ChatAddedMsg{AccountIdx: accountIdx, Chat: chat, Messages: hist, HistoryMore: hasMore})
 }
 
 // newRoomChat is addr's chat row, with its latest page of history.
@@ -434,13 +434,13 @@ func sortedOccupants(m map[string]ui.Occupant) []ui.Occupant {
 
 // broadcastRoomChat tells attached clients about addr's chat (an upsert).
 func (s *accountSession) broadcastRoomChat(ctx context.Context, srv *ipc.Server, accountIdx int, addr string) {
-	chat, hist, _ := s.newRoomChat(ctx, addr)
+	chat, hist, hasMore := s.newRoomChat(ctx, addr)
 	if unread, err := s.db.GetChatUnread(ctx, storage.GetChatUnreadParams{
 		AccountJid: s.account.JID, RosterJid: addr,
 	}); err == nil {
 		chat.Unread = int(unread)
 	}
-	broadcast(srv, ui.ChatAddedMsg{AccountIdx: accountIdx, Chat: chat, Messages: hist})
+	broadcast(srv, ui.ChatAddedMsg{AccountIdx: accountIdx, Chat: chat, Messages: hist, HistoryMore: hasMore})
 }
 
 // broadcastRoomState broadcasts addr's state soon, once for a burst of

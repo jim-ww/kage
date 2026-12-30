@@ -63,6 +63,12 @@ func (m Model) onChatAdded(msg ChatAddedMsg) (Model, Cmd) {
 		}
 		m.accounts[msg.AccountIdx].Messages[chatIdx] = msg.Messages
 	}
+	if msg.HistoryMore {
+		if m.accounts[msg.AccountIdx].HistoryMore == nil {
+			m.accounts[msg.AccountIdx].HistoryMore = make(map[int]bool)
+		}
+		m.accounts[msg.AccountIdx].HistoryMore[chatIdx] = true
+	}
 	var cmd Cmd
 	if msg.AccountIdx == m.currentAccount {
 		cmd = m.chats.SetItems(chatItems(m.accounts[msg.AccountIdx].Chats))

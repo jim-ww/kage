@@ -323,8 +323,10 @@ type ChatAddedMsg struct {
 	AccountIdx int
 	Chat       Chat
 
-	// Messages is the chat's history.
-	Messages []Message
+	// Messages is the chat's latest history, HistoryMore whether there's
+	// older.
+	Messages    []Message
+	HistoryMore bool
 }
 
 // ChatRemovedMsg reports a contact removed elsewhere. History stays.
