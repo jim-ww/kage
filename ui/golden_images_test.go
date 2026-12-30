@@ -42,9 +42,7 @@ func resetRenderGlobals(t testing.TB) {
 	linkPreviewPending = map[string]bool{}
 	linkPreviewQueue = nil
 	linkPreviewMu.Unlock()
-	old := AttachmentsDir
-	AttachmentsDir = filepath.Join(goldenHome, ".cache", "attachments")
-	t.Cleanup(func() { AttachmentsDir = old })
+	setAttachmentsDir(t, filepath.Join(goldenHome, ".cache", "attachments"))
 }
 
 // downloaded puts img where target's download is kept for jid's chat.

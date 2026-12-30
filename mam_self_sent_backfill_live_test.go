@@ -97,7 +97,7 @@ func TestMAMBackfillsOwnMessagesSentFromAnotherDeviceWhileOffline(t *testing.T) 
 	t.Cleanup(func() { kageClient2.Close() })
 	aliceSess.client.Store(kageClient2)
 
-	syncArchive(ctx, nil, 0, aliceSess)
+	syncArchive(ctx, nil, 0, aliceSess, kageClient2)
 
 	allRows, err := aliceDB.ListMessagesByRoster(ctx, storage.ListMessagesByRosterParams{
 		AccountJid: aliceAcc.jid,

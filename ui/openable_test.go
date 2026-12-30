@@ -52,9 +52,7 @@ func TestOpenableItemsKeepsDistinctLinks(t *testing.T) {
 // indicator and Ctrl+O's own re-download check disagree with reality.
 func TestAttachmentLocalPathUsesCacheDirRegardlessOfEncryption(t *testing.T) {
 	dir := t.TempDir()
-	old := AttachmentsDir
-	AttachmentsDir = dir
-	defer func() { AttachmentsDir = old }()
+	setAttachmentsDir(t, dir)
 
 	plain := attachmentLocalPath("https://upload.example.com/abc/file.txt", "alice@example.com")
 	if plain == "" {
@@ -77,9 +75,10 @@ func serveTLS(t *testing.T, handler http.HandlerFunc) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewTLSServer(handler)
 	t.Cleanup(srv.Close)
-	prevClient, prevDir := http.DefaultClient, AttachmentsDir
-	http.DefaultClient, AttachmentsDir = srv.Client(), t.TempDir()
-	t.Cleanup(func() { http.DefaultClient, AttachmentsDir = prevClient, prevDir })
+	setAttachmentsDir(t, t.TempDir())
+	prevClient := http.DefaultClient
+	http.DefaultClient = srv.Client()
+	t.Cleanup(func() { http.DefaultClient = prevClient })
 	return srv
 }
 
@@ -272,9 +271,10 @@ func TestDownloadToDest(t *testing.T) {
 		w.Write(plain)
 	}))
 	defer srv.Close()
-	prevClient, prevDir := http.DefaultClient, AttachmentsDir
-	http.DefaultClient, AttachmentsDir = srv.Client(), t.TempDir()
-	t.Cleanup(func() { http.DefaultClient, AttachmentsDir = prevClient, prevDir })
+	setAttachmentsDir(t, t.TempDir())
+	prevClient := http.DefaultClient
+	http.DefaultClient = srv.Client()
+	t.Cleanup(func() { http.DefaultClient = prevClient })
 
 	encURL, err := aesgcm.BuildAESGCMURL(srv.URL+"/enc/file.txt", iv, key)
 	if err != nil {
@@ -318,8 +318,7 @@ func TestOpensViaDownload(t *testing.T) {
 // An attachments_dir may be a directory the user shares: none of it changes
 // mode.
 func TestTightenAttachmentCacheLeavesAttachmentsDir(t *testing.T) {
-	AttachmentsDir = t.TempDir()
-	t.Cleanup(func() { AttachmentsDir = "" })
+	setAttachmentsDir(t, t.TempDir())
 	file := filepath.Join(AttachmentsDir, "holiday.jpg")
 	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
@@ -348,6 +347,7 @@ func TestTightenAttachmentCacheLeavesAttachmentsDir(t *testing.T) {
 // A cache left by a release that created it 0755/0644 ends up the user's
 // alone; what a symlink in it points at keeps its mode.
 func TestTightenAttachmentCache(t *testing.T) {
+	setAttachmentsDir(t, "")
 	base := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", base)
 	root := filepath.Join(base, "kage", "attachments")
@@ -391,6 +391,7 @@ func TestTightenAttachmentCache(t *testing.T) {
 }
 
 func TestTightenAttachmentCacheBehindSymlink(t *testing.T) {
+	setAttachmentsDir(t, "")
 	base := t.TempDir()
 	target := filepath.Join(base, "elsewhere")
 	file := filepath.Join(target, "photo.jpg")
@@ -425,6 +426,7 @@ func TestTightenAttachmentCacheBehindSymlink(t *testing.T) {
 }
 
 func TestTightenAttachmentCacheWithoutCache(t *testing.T) {
+	setAttachmentsDir(t, "")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root, err := defaultAttachmentRoot()
 	if err != nil {

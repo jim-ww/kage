@@ -30,8 +30,7 @@ func filesOf(m Model) *searchResultsBody {
 // per attachment, oldest first with the cursor on the newest, each with its name, size and date, the
 // filter narrows by name, and picking a row jumps the chat to its message.
 func TestChatFilesTabListsAttachmentsAndJumps(t *testing.T) {
-	AttachmentsDir = t.TempDir()
-	t.Cleanup(func() { AttachmentsDir = "" })
+	setAttachmentsDir(t, t.TempDir())
 	day := time.Date(2025, time.March, 4, 10, 0, 0, 0, time.Local)
 	files := []Message{ // oldest first, as ChatFiles lists them
 		{ID: "a", StoreID: 1, SentAt: day, Attachments: []string{"https://up.example.test/1/report.pdf"}},
@@ -98,8 +97,7 @@ func TestChatFilesTabListsAttachmentsAndJumps(t *testing.T) {
 // only the rows in view are labelled and have their sizes asked for, and
 // scrolling asks for the next ones.
 func TestChatFilesLongListWorksInView(t *testing.T) {
-	AttachmentsDir = t.TempDir()
-	t.Cleanup(func() { AttachmentsDir = "" })
+	setAttachmentsDir(t, t.TempDir())
 	files := make([]Message, 5000)
 	for i := range files {
 		files[i] = Message{StoreID: int64(i + 1), SentAt: time.Unix(int64(1e9+i), 0), Attachments: []string{fmt.Sprintf("https://up.example.test/%d/f.bin", i)}}

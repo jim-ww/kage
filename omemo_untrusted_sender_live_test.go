@@ -114,7 +114,7 @@ func TestUntrustedSenderMarked(t *testing.T) {
 			t.Fatal(err)
 		}
 		eventually(t, 10*time.Second, "the archive has it", func() bool {
-			if err := syncArchive(ctx, nil, 0, bob); err != nil {
+			if err := syncArchive(ctx, nil, 0, bob, bob.client.Load()); err != nil {
 				t.Fatal(err)
 			}
 			return len(loadHistory(ctx, bob, aliceAcc.jid, aliceAcc.jid)) > 0

@@ -23,8 +23,7 @@ import (
 // every preview, for the duration of t.
 func withMediaCache(t *testing.T) {
 	t.Helper()
-	old := AttachmentsDir
-	AttachmentsDir = t.TempDir()
+	setAttachmentsDir(t, t.TempDir())
 	reset := func() {
 		mediaThumbMu.Lock()
 		mediaThumbs, mediaThumbPending, mediaThumbQueue = map[string]mediaThumb{}, map[string]bool{}, nil
@@ -32,7 +31,7 @@ func withMediaCache(t *testing.T) {
 		mediaThumbMu.Unlock()
 	}
 	reset()
-	t.Cleanup(func() { AttachmentsDir = old; reset() })
+	t.Cleanup(reset)
 }
 
 func writeMediaPNG(t *testing.T, path string, w, h int) {

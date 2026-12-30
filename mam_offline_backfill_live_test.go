@@ -106,7 +106,7 @@ func TestMAMBackfillsPeerMessagesReceivedWhileOffline(t *testing.T) {
 
 	kage := dialLive(t, ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	sess.client.Store(kage)
-	syncArchive(ctx, nil, 0, sess) // catch up, exactly like a real session start
+	syncArchive(ctx, nil, 0, sess, kage) // catch up, exactly like a real session start
 
 	// kage closes: no live delivery, no carbons, nothing.
 	if err := kage.Close(); err != nil {
@@ -129,7 +129,7 @@ func TestMAMBackfillsPeerMessagesReceivedWhileOffline(t *testing.T) {
 	// syncArchive; that is the whole recovery mechanism for this window.
 	kage2 := dialLive(t, ctx, aliceAcc.jid, aliceAcc.pw, tlsConfig)
 	sess.client.Store(kage2)
-	syncArchive(ctx, nil, 0, sess)
+	syncArchive(ctx, nil, 0, sess, sess.client.Load())
 
 	got := storedBodies(t, ctx, sess, bobAcc.jid, prefix)
 	if len(got) != len(want) {
@@ -259,7 +259,7 @@ func TestMAMCursorRecoversWithoutAStoredRowForItsArchiveID(t *testing.T) {
 	// One message establishes a real cursor pointing at a real archive item.
 	prefix := backfillPrefix("cursor-recovery")
 	sendAll(t, ctx, bob, aliceAcc.jid, []string{prefix + "the message the cursor will park on"})
-	syncArchive(ctx, nil, 0, sess)
+	syncArchive(ctx, nil, 0, sess, sess.client.Load())
 
 	cursors, err := sess.db.ListMamSyncCursors(ctx, aliceAcc.jid)
 	if err != nil {
@@ -338,7 +338,7 @@ func TestMAMCursorRecoversWithoutAStoredRowForItsArchiveID(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("restoring the poisoned cursor: %v", err)
 	}
-	syncArchive(ctx, nil, 0, sess)
+	syncArchive(ctx, nil, 0, sess, sess.client.Load())
 
 	got := storedBodies(t, ctx, sess, bobAcc.jid, prefix)
 	var bodies []string
@@ -401,7 +401,7 @@ func TestMAMSyncRecoversFromAnArchiveIDTheServerDoesntKnow(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("storing the cursor: %v", err)
 	}
-	syncArchive(ctx, nil, 0, sess)
+	syncArchive(ctx, nil, 0, sess, sess.client.Load())
 
 	stored := map[string]bool{}
 	for _, r := range storedBodies(t, ctx, sess, bobAcc.jid, prefix) {

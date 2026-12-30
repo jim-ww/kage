@@ -33,7 +33,8 @@ It offers `devtest/turn`'s STUN/TURN server to its accounts (XEP-0215,
 `mod_turn_external`); run that too for calls to get a relay.
 
 Rerun `setup.sh` any time — it's idempotent (registering an existing account
-is a no-op, the cert/config are only (re)generated if missing).
+is a no-op, the cert is only generated if missing). `serve.sh` does so itself
+when the template is newer than the config rendered from it.
 
 `data/`, `certs/`, `prosody.cfg.lua`, and `*.log`/`*.pid` are generated and
 gitignored; only the template and scripts are committed.

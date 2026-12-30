@@ -46,3 +46,12 @@ func TestMain(m *testing.M) {
 	os.RemoveAll(dir)
 	os.Exit(code)
 }
+
+// setAttachmentsDir has attachments cached in dir, "" for the default place,
+// for the duration of t.
+func setAttachmentsDir(t testing.TB, dir string) {
+	t.Helper()
+	old := AttachmentsDir
+	AttachmentsDir = dir
+	t.Cleanup(func() { AttachmentsDir = old })
+}

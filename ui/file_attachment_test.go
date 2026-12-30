@@ -896,14 +896,16 @@ func TestStartOpenSkipsDuplicateDownloadInFlight(t *testing.T) {
 
 	// Once the transfer's terminal message arrives, the in-flight flag
 	// clears and a fresh open is allowed again.
-	next, _ := m.Update(openResultMsg{target: target, isAttachment: true})
+	next, _ := m.Update(first())
 	m = next.(Model)
 	if m.downloadsInFlight[target] {
 		t.Fatal("downloadsInFlight entry not cleared after openResultMsg")
 	}
-	if third := m.startOpen(target, true); third == nil {
+	third := m.startOpen(target, true)
+	if third == nil {
 		t.Fatal("startOpen after completion should allow a new download")
 	}
+	third() // or it outlives the test, reading what the next one sets
 }
 
 // TestStartOpenNeverDedupesPlainLinks verifies a plain link (not an

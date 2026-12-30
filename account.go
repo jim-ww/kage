@@ -205,7 +205,7 @@ func runArchiveSync(ctx context.Context, srv *ipc.Server, accountIdx int, s *acc
 	slog.Debug("syncArchive starting", "jid", s.account.JID)
 	start := time.Now()
 	broadcast(srv, ui.HistorySyncStartedMsg{AccountIdx: accountIdx})
-	err := syncArchiveWith(ctx, srv, accountIdx, s, client)
+	err := syncArchive(ctx, srv, accountIdx, s, client)
 	broadcast(srv, ui.HistorySyncFinishedMsg{AccountIdx: accountIdx})
 	slog.Debug("syncArchive done", "jid", s.account.JID, "elapsed", time.Since(start), "err", err)
 	if err == nil {
@@ -1821,11 +1821,7 @@ func mapPresence(ev xmpp.PresenceEvent) ui.Presence {
 // goes unanswered stops it with an error wrapping
 // xmpp.ErrArchiveUnanswered: the stream is likely gone, so the contacts
 // after it would each wait out the same timeout.
-func syncArchive(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession) error {
-	return syncArchiveWith(ctx, srv, accountIdx, s, s.client.Load())
-}
-
-func syncArchiveWith(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession, client *xmpp.Client) error {
+func syncArchive(ctx context.Context, srv *ipc.Server, accountIdx int, s *accountSession, client *xmpp.Client) error {
 	lastCursor := make(map[string]mamCursor)
 	if cursors, err := s.db.ListMamSyncCursors(ctx, s.account.JID); err == nil {
 		for _, row := range cursors {
