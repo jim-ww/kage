@@ -369,15 +369,16 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	})
 	slog.Debug("runTUI: ready to start the TUI program", "elapsed", time.Since(launchStart))
 
-	return runAttached(conn.Done(), func() { p.Send(ui.Quit()) }, func() error { return app.Run(p.Run) })
+	return runAttached(conn.Done(), versionNotice, func() { p.Send(ui.Quit()) }, func() error { return app.Run(p.Run) })
 }
 
 var errDaemonGone = errors.New("the background service stopped, so kage closed: run kage again to start both")
 
 // runAttached is run, the TUI, told to quit once gone, the connection to the
 // daemon, is closed: every action would fail. That's its error then, for
-// when the terminal is given back: nothing printed before stays on it.
-func runAttached(gone <-chan struct{}, quit func(), run func() error) error {
+// when the terminal is given back: nothing printed before stays on it. With a
+// versionNotice the daemon may run on, only not understood.
+func runAttached(gone <-chan struct{}, versionNotice string, quit func(), run func() error) error {
 	ended := make(chan struct{})
 	defer close(ended)
 	go func() {
@@ -391,6 +392,9 @@ func runAttached(gone <-chan struct{}, quit func(), run func() error) error {
 	err := run()
 	select {
 	case <-gone:
+		if versionNotice != "" {
+			return errors.Join(fmt.Errorf("lost the connection to the background service, so kage closed: %s", versionNotice), err)
+		}
 		return errors.Join(errDaemonGone, err)
 	default:
 		return err
