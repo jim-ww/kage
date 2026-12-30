@@ -467,6 +467,12 @@ func (m Model) zoneUnderMouse(mouse event.MouseMsg) string {
 // otherwise dispatches by button: left click acts directly, right click
 // opens a context menu of actions for whatever was clicked.
 func (m Model) handleMouseClick(msg event.MouseClick) (Updated, Cmd) {
+	if m.dragging() {
+		// Let go where the terminal didn't tell: this is another press.
+		next, cmd := m.handleMouseRelease(event.MouseRelease(msg))
+		next, clickCmd := next.(Model).handleMouseClick(msg)
+		return next, Batch(cmd, clickCmd)
+	}
 	if msg.Mouse().Button == event.MouseLeft {
 		// The border is one column; the blank one right of it grabs it too.
 		if z := m.zone.Get(zonePaneSidebar); !z.IsZero() && (msg.Mouse().X == z.EndX || msg.Mouse().X == z.EndX+1) &&

@@ -134,6 +134,25 @@ func TestDragEndsWithNoButtonHeld(t *testing.T) {
 	}
 }
 
+// TestDragEndsWithAnotherPress: a drag whose release never arrived doesn't go
+// on with the next press, somewhere else.
+func TestDragEndsWithAnotherPress(t *testing.T) {
+	held := func(x, y int) event.Mouse { return event.Mouse{X: x, Y: y, Button: event.MouseLeft} }
+	d := longWorld().start(t, 120, 40)
+	d.screen()
+	z := d.m.zone.Get(zonePaneSidebar)
+	d.mouse(held(z.EndX, z.StartY+5), "press")
+	d.mouse(held(z.EndX+4, z.StartY+5), "motion")
+	d.screen()
+	width := d.m.sidebarWidth()
+	x := z.EndX + 30
+	d.mouse(held(x, z.StartY+5), "press")
+	d.mouse(held(x+1, z.StartY+5), "motion")
+	if got := d.m.sidebarWidth(); d.m.dragging() || got != width {
+		t.Errorf("dragging: %v, the sidebar is %d wide, want %d still", d.m.dragging(), got, width)
+	}
+}
+
 // TestReactionStaysUnderPointer: a message's keys, shown once it's hovered,
 // leave its reactions where they were, for the click to land on.
 func TestReactionStaysUnderPointer(t *testing.T) {
