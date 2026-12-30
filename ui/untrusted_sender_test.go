@@ -50,6 +50,24 @@ func TestUntrustedSenderBadge(t *testing.T) {
 	check("corrected from a new device", true, false, true)
 }
 
+// TestOwnUntrustedNamesTheSettings: a message from another device or key of
+// ours names the settings row to decide on it, which is there.
+func TestOwnUntrustedNamesTheSettings(t *testing.T) {
+	for method, row := range map[string]string{"omemo": "Verify your other devices", "gpg": "Verify your other OpenPGP keys"} {
+		t.Run(method, func(t *testing.T) {
+			_, info := untrustedSender(Message{IsMe: true, EncMethod: method, UntrustedKey: "me@example.org aa"})
+			if !strings.Contains(info, row+" in the settings") {
+				t.Errorf("the message's info is %q, want it to name %q", info, row)
+			}
+			m := settingsModel(t)
+			m.useGPG = true
+			if settingsRowIndex(&m, settingsTabAccount, row) < 0 {
+				t.Errorf("the settings have no %q", row)
+			}
+		})
+	}
+}
+
 // TestUntrustedOpenPGPSenderBadge: one signed by an OpenPGP key waiting for
 // the user's trust speaks of the key and where to decide on it.
 func TestUntrustedOpenPGPSenderBadge(t *testing.T) {

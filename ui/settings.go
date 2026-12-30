@@ -398,6 +398,13 @@ func noAccountSettings() []settingsSection {
 	}}}
 }
 
+// The rows for trusting our own devices and keys, as a message from one
+// names them too (see untrustedSender).
+const (
+	verifyOwnDevices     = "Verify your other devices"
+	verifyOwnOpenPGPKeys = "Verify your other OpenPGP keys"
+)
+
 // accountSettings is the Account tab for account idx, headed by which
 // account it is - with several, a row picking another: the account, its
 // encryption, signing in, and removing it.
@@ -414,6 +421,17 @@ func (m *Model) accountSettings(idx int) []settingsSection {
 	if len(m.activeAccounts()) > 1 {
 		head = settingsSection{rows: []settingsRow{{label: "Account", value: acct.NameWithJID() + " ▾", now: true, run: (*Model).openSettingsAccountPicker}}}
 	}
+	encryption := []settingsRow{
+		{label: "This account's devices", run: func(m *Model) Cmd { return m.openDeviceListFor(idx) }},
+		{label: verifyOwnDevices, run: func(m *Model) Cmd {
+			return m.openDeviceTrust(idx, m.accounts[idx].Name, "Your devices")
+		}},
+	}
+	if m.useGPG {
+		encryption = append(encryption, settingsRow{label: verifyOwnOpenPGPKeys, run: func(m *Model) Cmd {
+			return m.openOpenPGPKeys(idx, m.accounts[idx].Name, "Your other keys")
+		}})
+	}
 	return []settingsSection{
 		head,
 		{rows: []settingsRow{
@@ -423,12 +441,7 @@ func (m *Model) accountSettings(idx int) []settingsSection {
 			{label: "Contacts", run: func(m *Model) Cmd { return m.openContactManagerFor(idx) }},
 			{label: "Open first at start", value: first, now: true, run: func(m *Model) Cmd { return m.actionMakeDefaultAccount(idx) }},
 		}},
-		{title: "Encryption", rows: []settingsRow{
-			{label: "This account's devices", run: func(m *Model) Cmd { return m.openDeviceListFor(idx) }},
-			{label: "Verify your other devices", run: func(m *Model) Cmd {
-				return m.openDeviceTrust(idx, m.accounts[idx].Name, "Your devices")
-			}},
-		}},
+		{title: "Encryption", rows: encryption},
 		{title: "Sign-in", rows: []settingsRow{
 			{label: "Change password", run: func(m *Model) Cmd { return m.openAccountPassword(idx) }},
 		}},

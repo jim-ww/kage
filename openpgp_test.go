@@ -1,9 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -141,14 +143,81 @@ func TestCheckOpenPGPSigner(t *testing.T) {
 		})
 	}
 
-	t.Run("our own other key", func(t *testing.T) {
-		omemoTrust.Store(config.TrustManual)
-		s := openPGPSignerSession(t, bobKey)
-		announceTestKey(t, s, pgpMe, myKey, openPGPUndecided)
-		if untrusted, err := checkOpenPGPSigner(context.Background(), s, pgpMe, myKey); untrusted != "" || err != nil {
-			t.Fatalf("untrusted %q, %v, want it unmarked: there's nowhere to trust it", untrusted, err)
+	for name, c := range map[string]struct {
+		policy, chosen, trust string
+		marked                bool
+	}{
+		"ours, the one chosen":         {policy: config.TrustManual, chosen: strings.ToLower(myKey)},
+		"ours, another":                {policy: config.TrustBTBV, chosen: comparedKey, marked: true},
+		"ours, another trusted":        {policy: config.TrustBTBV, chosen: comparedKey, trust: openPGPTrusted},
+		"ours, another, blind":         {policy: config.TrustBlind, chosen: comparedKey},
+		"ours, with none chosen":       {policy: config.TrustBTBV},
+		"ours, none chosen, by manual": {policy: config.TrustManual, marked: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			omemoTrust.Store(c.policy)
+			s := openPGPSignerSession(t, bobKey)
+			s.account.GPGKeyID = c.chosen
+			announceTestKey(t, s, pgpMe, myKey, cmp.Or(c.trust, openPGPUndecided))
+			want := ""
+			if c.marked {
+				want = untrustedOpenPGPKey(pgpMe, myKey)
+			}
+			if untrusted, err := checkOpenPGPSigner(context.Background(), s, pgpMe, myKey); untrusted != want || err != nil {
+				t.Fatalf("untrusted %q, %v, want %q", untrusted, err, want)
+			}
+		})
+	}
+}
+
+// TestOwnOtherOpenPGPKey: what another client of ours signs with a key of its
+// own is marked until the user trusts that key, on a list without the one
+// they chose, which needs no trust to be written to.
+func TestOwnOtherOpenPGPKey(t *testing.T) {
+	newTestKeyring(t)
+	bobKey, chosen, other := genOpenPGPKey(t, "xmpp:"+pgpBob), genOpenPGPKey(t, "xmpp:"+pgpMe), genOpenPGPKey(t, "my phone")
+	runGPG(t, "--quick-add-uid", other, "xmpp:"+pgpMe)
+	t.Cleanup(func() { omemoTrust.Store("") })
+	omemoTrust.Store(config.TrustBTBV)
+	ctx := context.Background()
+	s := openPGPSignerSession(t, bobKey)
+	s.account.GPGKeyID = chosen
+	announceTestKey(t, s, pgpMe, chosen, openPGPUndecided)
+	announceTestKey(t, s, pgpMe, other, openPGPUndecided)
+	a := &adapter{sessions: []*accountSession{s}, useGPG: true}
+
+	sealed, err := xmpp.SealSigncrypt(xmpp.EnvelopeContent{Body: "from my phone"}, pgpBob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct, err := s.gpg.SignEncrypt(sealed, other, []string{bobKey, chosen})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.processMAMItem(ctx, nil, 0, pgpBob, pgpMe, "bob", xmpp.ArchivedMessage{
+		ArchiveID: "a1", ID: "m1", From: pgpMe + "/phone", To: pgpBob, OpenPGP: ct, SentAt: time.Now(),
+	}, &mamWalk{})
+
+	check := func(when, mark string, trust ui.DeviceTrust, noteTo []string, awaiting int) {
+		t.Helper()
+		hist := loadHistory(ctx, s, pgpBob, "bob")
+		if len(hist) != 1 || hist[0].Content != "from my phone" || !hist[0].IsMe || hist[0].UntrustedKey != mark {
+			t.Errorf("%s: stored %+v, want it marked %q", when, hist, mark)
 		}
-	})
+		list, err := a.PeerOpenPGPKeys(0, pgpMe)
+		if want := []ui.OpenPGPKey{{Fingerprint: other, Announced: true, Trust: trust}}; err != nil || !slices.Equal(list.Keys, want) {
+			t.Errorf("%s: listed %+v, %v, want %+v", when, list.Keys, err, want)
+		}
+		keys, left, err := openPGPRecipients(ctx, s, pgpMe)
+		if err != nil || !slices.Equal(keys, noteTo) || left != awaiting {
+			t.Errorf("%s: a note to self goes to %q, %d awaiting, %v; want %q, %d", when, keys, left, err, noteTo, awaiting)
+		}
+	}
+	check("received", untrustedOpenPGPKey(pgpMe, other), ui.DeviceUndecided, []string{chosen}, 1)
+	if err := a.SetOpenPGPKeyTrust(0, pgpMe, other, ui.DeviceVerified); err != nil {
+		t.Fatal(err)
+	}
+	check("verified", "", ui.DeviceVerified, []string{chosen, other}, 0)
 }
 
 // TestOpenPGPUntrustedSignerMarked checks a message signed by a key waiting

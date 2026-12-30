@@ -10,7 +10,8 @@ import (
 	"github.com/jim-ww/kage/ui/modal"
 )
 
-// OpenPGPKey is one of a contact's OpenPGP keys (XEP-0373).
+// OpenPGPKey is one of a contact's OpenPGP keys, or our own other ones
+// (XEP-0373).
 type OpenPGPKey struct {
 	// Fingerprint is its v4 fingerprint, upper case hex.
 	Fingerprint string
@@ -221,7 +222,7 @@ func (m *Model) fetchOpenPGPKeys(body *openPGPKeysBody) Cmd {
 }
 
 // setOpenPGPKeyTrust sets k's trust - verifying only once the user
-// confirms the fingerprint matches the one their contact has.
+// confirms the fingerprint matches the one the client using it has.
 func (m *Model) setOpenPGPKeyTrust(body *openPGPKeysBody, k OpenPGPKey, trust DeviceTrust) Cmd {
 	set := func(m *Model) Cmd {
 		body.status, body.err = "saving…", ""
@@ -231,7 +232,7 @@ func (m *Model) setOpenPGPKeyTrust(body *openPGPKeysBody, k OpenPGPKey, trust De
 	if trust != DeviceVerified {
 		return set(m)
 	}
-	detail := "Only if your contact's key has this fingerprint:\n" + strings.Join(fingerprintLines("  ", openPGPFingerprintGroups(k.Fingerprint)), "\n")
+	detail := "Only if the client using it shows this fingerprint:\n" + strings.Join(fingerprintLines("  ", openPGPFingerprintGroups(k.Fingerprint)), "\n")
 	return m.confirm("Verify key "+shortFingerprint(k.Fingerprint)+"?", detail, set)
 }
 

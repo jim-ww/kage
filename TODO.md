@@ -6,7 +6,7 @@ https://xmpp.org/software/software-comparison/?app=Conversations&app=kage&app=Di
 ### Left from the review of 2026-12-27
 Found by reading the code or by a test, on 82418077: line numbers aside, reproduce each in a test before fixing.
 - security:
-  - our own messages signed by another OpenPGP key our account announces aren't marked while it waits for trust (checkOpenPGPSigner): no screen lists our own keys to trust them on, as Verify your other devices does for OMEMO
+  - ? a gpg_key_id that isn't a full fingerprint (a key id, an address) signs, but is announced as it is written (publishOwnGPGKey), so contacts can't fetch the key; our own messages signed with it are marked unconfirmed too
 - code and tests:
   - the UI's message handlers repeat the same steps and have drifted apart, hence some of the review's bugs
 
@@ -35,6 +35,8 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - auto adjust video/audio call quality on bad internet connection, while respecting/trying to go back to user preffered one?
 - ? ui: add more clear mic/video
 - security: should also encrypt saved attachments?
+- OpenPGP: encrypt what we send to our own other keys too, those trusted: a client of ours with a key of its own can't read what's written in kage
+- ? ui: the settings' App tab says it scrolls when only the taller Account tab does (Stack.overflows, 80x24)
 - account logount option (that also cleans up OMEMO devices)
 - file manager: add image preview (sixel with fallback to half blocks). toggleable
 - ux: open chat composer (textbox) of message size (with limits)

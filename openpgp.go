@@ -133,9 +133,19 @@ func openPGPKeyUsable(trust string, anyVerified bool) bool {
 	return !anyVerified
 }
 
+// ownOpenPGPKey is our own key (gpg_key_id) if jid is us, else "". The user
+// chose it, so it counts as verified: any other key of ours is checked.
+func ownOpenPGPKey(s *accountSession, jid string) string {
+	if jid != bareJID(s.account.JID) {
+		return ""
+	}
+	return s.account.GPGKeyID
+}
+
 // openPGPRecipients are the keys a message to jid is encrypted to: the one
 // gpg_peers pins, else every key jid announces that the trust policy lets
-// have it (XEP-0374 §2.3.1); awaiting counts those it leaves for the user.
+// have it (XEP-0374 §2.3.1), our own always among them if it's to us;
+// awaiting counts those it leaves for the user.
 func openPGPRecipients(ctx context.Context, s *accountSession, jid string) (keys []string, awaiting int, err error) {
 	if key := s.account.GPGPeers[jid]; key != "" {
 		return []string{key}, 0, nil
@@ -149,10 +159,14 @@ func openPGPRecipients(ctx context.Context, s *accountSession, jid string) (keys
 	if err != nil {
 		return nil, 0, err
 	}
-	anyVerified := anyOpenPGPVerified(rows)
+	own := ownOpenPGPKey(s, jid)
+	if own != "" {
+		keys = append(keys, own)
+	}
+	anyVerified := anyOpenPGPVerified(rows) || own != ""
 	for _, r := range rows {
 		switch {
-		case !r.Announced:
+		case !r.Announced, strings.EqualFold(r.Fingerprint, own):
 		case openPGPKeyUsable(r.Trust, anyVerified):
 			keys = append(keys, r.Fingerprint)
 		case r.Trust != openPGPBlocked:
@@ -230,17 +244,17 @@ func readOpenPGP(ctx context.Context, s *accountSession, m openPGPMessage) (cont
 // checkOpenPGPSigner is why the key signer can't have signed a message
 // from sender, nil if it can; untrusted is the key (see
 // untrustedOpenPGPKey) if the trust policy leaves it to the user, who
-// hasn't decided. Not one of our own account's: there's nowhere to decide.
+// hasn't decided.
 func checkOpenPGPSigner(ctx context.Context, s *accountSession, sender, signer string) (untrusted string, err error) {
-	ours, pinned := sender == bareJID(s.account.JID), s.account.GPGPeers[sender]
-	if !(ours && strings.EqualFold(signer, s.account.GPGKeyID)) && !strings.EqualFold(signer, pinned) {
+	pinned := cmp.Or(ownOpenPGPKey(s, sender), s.account.GPGPeers[sender])
+	if !strings.EqualFold(signer, pinned) {
 		key, anyVerified, err := findOpenPGPSigner(ctx, s, sender, signer)
 		switch {
 		case err != nil:
 			return "", err
 		case key.Trust == openPGPBlocked:
 			return "", fmt.Errorf("signed by key %s, which you blocked", signer)
-		case !ours && !openPGPKeyUsable(key.Trust, anyVerified || pinned != ""):
+		case !openPGPKeyUsable(key.Trust, anyVerified || pinned != ""):
 			untrusted = untrustedOpenPGPKey(sender, signer)
 		}
 	}
@@ -354,7 +368,8 @@ func openPGPKeysChanged(ctx context.Context, s *accountSession, jid string) {
 }
 
 // PeerOpenPGPKeys lists the OpenPGP keys jid announces, fetched again,
-// and those it no longer does, with the user's trust in each.
+// and those it no longer does, with the user's trust in each. The key we sign
+// with isn't among our own.
 func (a *adapter) PeerOpenPGPKeys(accountIdx int, jid string) (ui.PeerOpenPGPKeysMsg, error) {
 	s, err := a.session(accountIdx)
 	if err != nil {
@@ -372,9 +387,13 @@ func (a *adapter) PeerOpenPGPKeys(accountIdx int, jid string) (ui.PeerOpenPGPKey
 	if err != nil {
 		return ui.PeerOpenPGPKeysMsg{}, err
 	}
-	keys := make([]ui.OpenPGPKey, len(rows))
-	for i, r := range rows {
-		keys[i] = ui.OpenPGPKey{Fingerprint: r.Fingerprint, Announced: r.Announced, Trust: ui.DeviceTrust(r.Trust)}
+	own := ownOpenPGPKey(s, jid)
+	keys := make([]ui.OpenPGPKey, 0, len(rows))
+	for _, r := range rows {
+		if strings.EqualFold(r.Fingerprint, own) {
+			continue // nothing to decide
+		}
+		keys = append(keys, ui.OpenPGPKey{Fingerprint: r.Fingerprint, Announced: r.Announced, Trust: ui.DeviceTrust(r.Trust)})
 	}
 	return ui.PeerOpenPGPKeysMsg{AccountIdx: accountIdx, JID: jid, Keys: keys}, nil
 }

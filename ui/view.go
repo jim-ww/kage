@@ -578,10 +578,17 @@ func encryptionLabel(msg Message) string {
 // untrustedSender is what marks a message with an UntrustedKey in the chat,
 // and its info's line on it, naming the screen to decide on.
 func untrustedSender(msg Message) (badge, info string) {
+	theirs, ours := "Verify their devices", verifyOwnDevices
+	badge, info = "unconfirmed device", "Device"
 	if msg.EncMethod == "gpg" {
-		return "unconfirmed key", "Key: waiting for you to trust it (see Verify their OpenPGP keys)"
+		theirs, ours = "Verify their OpenPGP keys", verifyOwnOpenPGPKeys
+		badge, info = "unconfirmed key", "Key"
 	}
-	return "unconfirmed device", "Device: waiting for you to trust it (see Verify their devices)"
+	where := theirs
+	if msg.IsMe {
+		where = ours + " in the settings"
+	}
+	return badge, info + ": waiting for you to trust it (see " + where + ")"
 }
 
 // infoLines is the message-info modal's content for the selected message:

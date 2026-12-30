@@ -21,6 +21,27 @@ func (f *fakeOpenPGPDaemon) SetOpenPGPKeyTrust(accountIdx int, jid, fingerprint 
 	return OpenPGPKeyTrustSetMsg{AccountIdx: accountIdx, JID: jid}
 }
 
+// TestOwnOpenPGPKeysFromSettings: the settings open the screen for the
+// account's own address, and only with gpg on.
+func TestOwnOpenPGPKeysFromSettings(t *testing.T) {
+	m := settingsModel(t)
+	if settingsRowIndex(&m, settingsTabAccount, verifyOwnOpenPGPKeys) >= 0 {
+		t.Error("the row is there with gpg off")
+	}
+	m.useGPG = true
+	d := &fakeOpenPGPDaemon{keys: []OpenPGPKey{{Fingerprint: "67819B343B2AB70DED9320872C6464AF2A8E4C02", Announced: true, Trust: DeviceUndecided}}}
+	m.daemon = d
+	m = pickSetting(t, m, settingsTabAccount, verifyOwnOpenPGPKeys)
+	body := m.openPGPKeysOpen(0, "me@example.org")
+	if body == nil {
+		t.Fatalf("%q is open, want our own keys", modalTitle(m))
+	}
+	m, _, _ = m.handleEventMsg(d.PeerOpenPGPKeys(0, "me@example.org"))
+	if view := plainText(m.modals.View()); !strings.Contains(view, "Your other keys · OpenPGP keys") || !strings.Contains(view, "Key 2C64 64AF 2A8E 4C02 · undecided") {
+		t.Errorf("the screen shows:\n%s", view)
+	}
+}
+
 // TestOpenPGPKeysScreen: keys show their trust and fingerprint; a letter
 // sets the highlighted one's trust, verifying only after a question.
 func TestOpenPGPKeysScreen(t *testing.T) {
