@@ -43,7 +43,8 @@ type Account struct {
 	OmemoPeers map[string]string `toml:"omemo_peers,omitempty"`
 	// Status is the presence the account comes online with: "" (online),
 	// "chat", "away", "xa" (extended away), "dnd" or "offline" (not
-	// connected at all). Changing it in kage saves it.
+	// connected at all). One picked in kage is kept in state.toml, and
+	// overrides this one.
 	Status string `toml:"status,omitempty"`
 }
 

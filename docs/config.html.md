@@ -4,6 +4,8 @@ Everything you can set in config.toml.
 
 kage reads `~/.config/kage/config.toml`, or the file given with `--config` or `$KAGE_CONFIG`, which has to exist (an empty one will do). It's a [TOML](https://toml.io) file. Every setting is optional, and one left out keeps the default shown here. kage never writes defaults into the file, so it stays a short list of what you changed.
 
+Accounts are in the same file, an `[[accounts]]` table each. When you add or remove one in kage, or change its password or the storage password, kage may rewrite the file: your settings stay, comments don't. What kage remembers by itself, such as pinned chats and each account's status, is in `state.toml` next to it.
+
 Settings are grouped in tables. A setting can be written under its table's header, or anywhere before the first header with the table in front:
 
 ```
@@ -83,7 +85,7 @@ Maps contacts' JIDs to the OMEMO version ("v1" or "v2") to use with them when a 
 
 string
 
-The presence the account comes online with: "" (online), "chat", "away", "xa" (extended away), "dnd" or "offline" (not connected at all). Changing it in kage saves it.
+The presence the account comes online with: "" (online), "chat", "away", "xa" (extended away), "dnd" or "offline" (not connected at all). One picked in kage is kept in state.toml, and overrides this one.
 
 ## [ui]
 

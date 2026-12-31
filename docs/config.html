@@ -59,6 +59,7 @@
 <h1>Configuration</h1>
 <p class="lead">Everything you can set in config.toml.</p>
 <p>kage reads <code>~/.config/kage/config.toml</code>, or the file given with <code>--config</code> or <code>$KAGE_CONFIG</code>, which has to exist (an empty one will do). It's a <a href="https://toml.io">TOML</a> file. Every setting is optional, and one left out keeps the default shown here. kage never writes defaults into the file, so it stays a short list of what you changed.</p>
+<p>Accounts are in the same file, an <code>[[accounts]]</code> table each. When you add or remove one in kage, or change its password or the storage password, kage may rewrite the file: your settings stay, comments don't. What kage remembers by itself, such as pinned chats and each account's status, is in <code>state.toml</code> next to it.</p>
 <p>Settings are grouped in tables. A setting can be written under its table's header, or anywhere before the first header with the table in front:</p>
 <pre><code>debug = true
 calls.video_quality = "high"
@@ -147,7 +148,8 @@ to use with them when a chat&apos;s version isn&apos;t picked.
 <div class="opt-head"><a href="#accounts.status">status</a><span class="meta">string</span></div>
 <p>The presence the account comes online with: &quot;&quot; (online),
 &quot;chat&quot;, &quot;away&quot;, &quot;xa&quot; (extended away), &quot;dnd&quot; or &quot;offline&quot; (not
-connected at all). Changing it in kage saves it.
+connected at all). One picked in kage is kept in state.toml, and
+overrides this one.
 
 </div>
 </div>
