@@ -209,6 +209,9 @@ type Model struct {
 	// hiddenChats holds the chats kept out of each account's list, keyed
 	// by account index then lowercased bare JID — see ui/hidden_chats.go.
 	hiddenChats map[int]map[string]Chat
+	// linkTrackersKept sends links with their trackers (withoutTrackers).
+	linkTrackersKept bool
+
 	// autoUnhideDisabled keeps a hidden chat hidden when a message arrives
 	// from it (config's auto_unhide_disabled).
 	autoUnhideDisabled bool
@@ -323,6 +326,8 @@ type DisplayOptions struct {
 	// LinkPreviews fetches links in messages for a card of the page; off
 	// by default.
 	LinkPreviews bool
+	// StripLinkTrackersDisabled sends links as they were typed.
+	StripLinkTrackersDisabled bool
 	// AutoUnhideDisabled keeps a hidden chat hidden when a message arrives.
 	AutoUnhideDisabled bool
 	// HoverSelectDisabled stops hovering a message from selecting it; a
@@ -434,6 +439,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		timeLayout:             display.TimeLayout,
 		hover:                  hv,
 		accounts:               accounts,
+		linkTrackersKept:       display.StripLinkTrackersDisabled,
 		autoUnhideDisabled:     display.AutoUnhideDisabled,
 		hoverSelectDisabled:    display.HoverSelectDisabled,
 		scrollbarDisabled:      display.ScrollbarDisabled,

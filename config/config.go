@@ -123,6 +123,11 @@ type ChatsConfig struct {
 	// page (site, title, description, picture) under them. Off by default:
 	// fetching a link tells its host the message was read, and from where.
 	LinkPreviews bool `toml:"link_previews,omitempty"`
+	// StripLinkTrackersDisabled sends web links as you typed them.
+	// Otherwise the parameters in them that only tell who shared a link
+	// (utm_source, fbclid, YouTube's si and the like) are removed as you
+	// send, and kage says so. A link in `code` is left as it is.
+	StripLinkTrackersDisabled bool `toml:"strip_link_trackers_disabled,omitempty"`
 	// HistoryPageSize is the number of messages loaded per chat at a
 	// time (when it opens, and each time older ones are loaded).
 	HistoryPageSize int `toml:"history_page_size,omitempty"`

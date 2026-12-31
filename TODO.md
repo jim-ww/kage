@@ -30,7 +30,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - calls: relay-only option (only TURN candidates, `ICETransportPolicy`), so the other side doesn't see our IP address. Direct file transfers (`datachannel.go`) too. With no TURN server, refuse and say why, never fall back to direct
 - per-account SOCKS5 proxy (Tor): the connection, DNS lookups (SRV included), uploads, downloads, link previews and avatars all go through it, nothing around it; when it's down the account stays offline. Calls and direct transfers only through a TURN relay over TCP, else off
 - sign up on servers that ask for a CAPTCHA (XEP-0158, image as XEP-0231 data) or other fields: show the server's form (see 0077)
-- privacy: remove tracking parameters (utm_*, fbclid, YouTube's si, ...) from links we send, saying so when it happens; can be turned off
 - disappearing messages (XEP-0466, `urn:xmpp:ephemeral:0`): a timer per chat, and a default for new ones. Decide first whether a contact's timer deletes our copy: a retraction never does
 - lock screen: a key, and optionally after some idle time, hides everything until the storage password is typed, in every attached TUI; the daemon stays connected, notifications don't show message text meanwhile
 - ? wipe password: typed instead of the storage password, deletes local data (messages, keys, accounts) and starts as if never used. Needs the password to be asked for, not read from the keyring or `password_cmd`; saved attachments and exports need deciding

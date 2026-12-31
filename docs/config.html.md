@@ -195,6 +195,12 @@ boolean · default `false`
 
 Fetches the links in messages to show a card of the page (site, title, description, picture) under them. Off by default: fetching a link tells its host the message was read, and from where.
 
+### `strip_link_trackers_disabled`
+
+boolean · default `false`
+
+Sends web links as you typed them. Otherwise the parameters in them that only tell who shared a link (utm_source, fbclid, YouTube's si and the like) are removed as you send, and kage says so. A link in `code` is left as it is.
+
 ### `history_page_size`
 
 integer · default `60`

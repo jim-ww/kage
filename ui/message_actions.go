@@ -115,6 +115,9 @@ func (m *Model) sendCurrentInput() Cmd {
 		case text == msgs[editIdx].Content:
 			// Unchanged edit: nothing to send or record.
 		default:
+			var notice Cmd
+			text, notice = m.withoutTrackers(text)
+			cmds = append(cmds, notice)
 			msgs[editIdx].Content = text
 			msgs[editIdx].Edited = true
 			m.setCurrentMessages(msgs)
@@ -242,6 +245,7 @@ func (m Model) echoEncryption(msg *Message, chat Chat) {
 // sendOpts carries the reply target (if any), captured by the caller before
 // m.replyTo is cleared. The outcome arrives as textSentMsg.
 func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) Cmd {
+	text, notice := m.withoutTrackers(text)
 	newMsg := Message{
 		Author:    "me",
 		Content:   text,
@@ -257,7 +261,7 @@ func (m *Model) sendText(text string, chat Chat, sendOpts SendOptions) Cmd {
 	m.echoEncryption(&newMsg, chat)
 
 	daemon, accountIdx, to := m.daemon, m.currentAccount, chat.Address
-	cmds := []Cmd{m.sends.chat(accountIdx, to).run(func() Msg {
+	cmds := []Cmd{notice, m.sends.chat(accountIdx, to).run(func() Msg {
 		id, err := daemon.Send(accountIdx, to, text, sendOpts)
 		return textSentMsg{accountIdx: accountIdx, to: to, localID: sendOpts.LocalID, id: id, err: err}
 	})}

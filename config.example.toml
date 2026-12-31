@@ -125,6 +125,12 @@ password_cmd = "pass show xmpp/user"
 # its host the message was read, and from where.
 # link_previews = false
 
+# Sends web links as you typed them. Otherwise the parameters in them that
+# only tell who shared a link (utm_source, fbclid, YouTube's si and the
+# like) are removed as you send, and kage says so. A link in `code` is left
+# as it is.
+# strip_link_trackers_disabled = false
+
 # The number of messages loaded per chat at a time (when it opens, and each
 # time older ones are loaded).
 # history_page_size = 60

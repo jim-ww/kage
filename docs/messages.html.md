@@ -8,6 +8,8 @@ Type in the box at the bottom and send with [`enter`](https://jim-ww.github.io/k
 
 Text is styled the way most XMPP clients do it: `*bold*`, `_italic_`, `~strikethrough~`, ``code``, and code blocks between ````` lines, highlighted when they name their language.
 
+Links are sent without the parameters that only track who shared them, such as `utm_source`, `fbclid` or YouTube's `si`, and kage says when it removed any. To send one as it is, write it as ``code``; [`chats.strip_link_trackers_disabled`](https://jim-ww.github.io/kage/config.html.md#chats.strip_link_trackers_disabled) leaves them all alone.
+
 ## Acting on a message
 
 With nothing typed, `↑` selects the last message, and moving on picks another. Then [`ctrl+r`](https://jim-ww.github.io/kage/keys.html.md#reply) replies to it, [`ctrl+t`](https://jim-ww.github.io/kage/keys.html.md#react) reacts with an emoji, [`ctrl+y`](https://jim-ww.github.io/kage/keys.html.md#yank) copies it and [`ctrl+i`](https://jim-ww.github.io/kage/keys.html.md#info) shows its details. Its menu (or a right-click) has every action.

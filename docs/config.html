@@ -277,6 +277,14 @@ page (site, title, description, picture) under them. Off by default:
 fetching a link tells its host the message was read, and from where.
 
 </div>
+<div class="opt" id="chats.strip_link_trackers_disabled">
+<div class="opt-head"><a href="#chats.strip_link_trackers_disabled">strip_link_trackers_disabled</a><span class="meta">boolean · default <code>false</code></span></div>
+<p>Sends web links as you typed them.
+Otherwise the parameters in them that only tell who shared a link
+(utm_source, fbclid, YouTube&apos;s si and the like) are removed as you
+send, and kage says so. A link in `code` is left as it is.
+
+</div>
 <div class="opt" id="chats.history_page_size">
 <div class="opt-head"><a href="#chats.history_page_size">history_page_size</a><span class="meta">integer · default <code>60</code></span></div>
 <p>The number of messages loaded per chat at a
