@@ -186,6 +186,9 @@ type Daemon interface {
 	// FetchOwnDeviceList and PurgeOwnDeviceList read and republish the
 	// account's own OMEMO device lists (v1 and v2).
 	FetchOwnDeviceList(accountIdx int) Msg
+	// OwnKeys is the account's own OMEMO devices to vouch for: the one kage
+	// is and those the user verified (OwnKeysMsg).
+	OwnKeys(accountIdx int) Msg
 	// PeerDevices lists jid's OMEMO devices with their trust
 	// (PeerDevicesMsg). SetDeviceTrust sets one's (DeviceTrustSetMsg);
 	// every TUI then hears DeviceTrustChangedMsg.

@@ -220,6 +220,7 @@ func (m *Model) chatSettings(chat Chat, body *chatPageBody) []settingsSection {
 	encryption := []settingsRow{
 		{label: "Sent with", value: mode, run: (*Model).actionOpenEncryptionMenu},
 		{label: "Verify their devices", run: (*Model).actionChatDevices},
+		{label: "Verify by copied link", now: true, run: (*Model).actionVerifyByLink},
 	}
 	if m.useGPG {
 		encryption = append(encryption, settingsRow{label: "Verify their OpenPGP keys", run: (*Model).actionChatOpenPGPKeys})

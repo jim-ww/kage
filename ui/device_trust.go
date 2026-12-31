@@ -53,9 +53,19 @@ const sessionResetKey = 'r'
 // with the highlighted device.
 type deviceSessionReset struct{}
 
+// linkVerifyKey verifies the devices with the link on the clipboard.
+const linkVerifyKey = 'l'
+
+// deviceLinkVerify is what the screen acts with to verify the devices with
+// the link on the clipboard.
+type deviceLinkVerify struct{}
+
 func (b *deviceTrustBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if b.Busy() {
 		return nil, modal.Continue
+	}
+	if k, ok := msg.(keyname.Key); ok && matchesLetter(k, linkVerifyKey) {
+		return nil, modal.Act(deviceLinkVerify{})
 	}
 	if k, ok := msg.(keyname.Key); ok && b.highlighted() != nil {
 		for _, tk := range trustKeys {
@@ -109,14 +119,18 @@ func (b *deviceTrustBody) PreferredWidth() int { return 48 }
 func (b *deviceTrustBody) Busy() bool { return b.status != "" }
 
 func (b *deviceTrustBody) Hints() []modal.Hint {
-	if b.Busy() || b.highlighted() == nil {
+	if b.Busy() {
 		return nil
+	}
+	byLink := modal.KeyHint(keyname.Key{Code: linkVerifyKey, Text: string(linkVerifyKey)}, "verify by link")
+	if b.highlighted() == nil {
+		return []modal.Hint{byLink}
 	}
 	hints := []modal.Hint{modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "actions")}
 	for _, tk := range trustKeys {
 		hints = append(hints, modal.KeyHint(keyname.Key{Code: tk.key, Text: string(tk.key)}, tk.label))
 	}
-	hints = append(hints, modal.KeyHint(keyname.Key{Code: sessionResetKey, Text: string(sessionResetKey)}, "reset session"))
+	hints = append(hints, modal.KeyHint(keyname.Key{Code: sessionResetKey, Text: string(sessionResetKey)}, "reset session"), byLink)
 	return hints
 }
 
@@ -158,6 +172,9 @@ func (m *Model) openDeviceTrust(accountIdx int, jid, who string) Cmd {
 		Title: who + " · OMEMO devices",
 		Body:  body,
 		OnAct: func(m *Model, v any) Cmd {
+			if _, ok := v.(deviceLinkVerify); ok {
+				return m.verifyByClipboard(body.accountIdx, body.jid)
+			}
 			d := body.highlighted()
 			if d == nil {
 				return nil
@@ -198,9 +215,13 @@ func (m *Model) deviceTrustMenuItems(body *deviceTrustBody, d OmemoDevice) []con
 			return m.setDeviceTrust(body, d, tk.trust)
 		}})
 	}
-	return append(items, contextMenuItem{label: "Reset session", key: sessionResetKey, run: func(m *Model) Cmd {
-		return m.resetSession(body, d)
-	}})
+	return append(items,
+		contextMenuItem{label: "Verify by copied link", key: linkVerifyKey, run: func(m *Model) Cmd {
+			return m.verifyByClipboard(body.accountIdx, body.jid)
+		}},
+		contextMenuItem{label: "Reset session", key: sessionResetKey, run: func(m *Model) Cmd {
+			return m.resetSession(body, d)
+		}})
 }
 
 // fetchDeviceTrust asks the daemon for body's devices.

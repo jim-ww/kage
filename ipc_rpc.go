@@ -164,6 +164,7 @@ func init() {
 	handle(syncOwnAvatarReq{})
 	handle(fetchOwnDeviceListReq{})
 	handle(purgeOwnDeviceListReq{})
+	handle(ownKeysReq{})
 	handle(peerDevicesReq{})
 	handle(setDeviceTrustReq{})
 	handle(peerOpenPGPKeysReq{})
@@ -750,6 +751,12 @@ type purgeOwnDeviceListReq struct {
 
 func (c purgeOwnDeviceListReq) run(d *daemonServer, _ ipc.ClientID) (ui.OmemoDevicePurgedMsg, error) {
 	return d.a.PurgeOwnDeviceList(c.AccountIdx, c.Keep)
+}
+
+type ownKeysReq struct{ AccountIdx int }
+
+func (c ownKeysReq) run(d *daemonServer, _ ipc.ClientID) (ui.OwnKeysMsg, error) {
+	return d.a.OwnKeys(c.AccountIdx)
 }
 
 type peerDevicesReq struct {

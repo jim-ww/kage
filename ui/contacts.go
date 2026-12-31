@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jim-ww/kage/ui/sty"
 
@@ -162,7 +163,7 @@ func (m Model) contactsOf(accountIdx int) []Chat {
 }
 
 // openAddContact asks for the address of a contact to add to the contact
-// manager's account, addr filled in; the form stays open (busy) until the
+// manager's account, addr (or a link to it) filled in; the form stays open (busy) until the
 // server answers (ContactAddedMsg).
 func (m *Model) openAddContact(addr string) Cmd {
 	form := m.newForm("", "add", m.newInput(addr, "user@server", "JID: ", ""))
@@ -171,7 +172,7 @@ func (m *Model) openAddContact(addr string) Cmd {
 		Title: "Add contact",
 		Body:  form,
 		OnAct: func(m *Model, v any) Cmd {
-			addr := parseAddress(v.([]string)[0]).addr
+			addr, _, _ := strings.Cut(parseAddress(v.([]string)[0]).addr, "/")
 			body := m.contactsOpen()
 			if addr == "" || body == nil {
 				form.SetError("JID is required")

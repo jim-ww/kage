@@ -62,6 +62,7 @@ func (stubDaemon) SyncOwnAvatar(int) Msg                                        
 func (stubDaemon) RemoveOwnAvatar(int) error                                        { return nil }
 func (stubDaemon) FetchOwnDeviceList(int) Msg                                       { return nil }
 func (stubDaemon) PurgeOwnDeviceList(int, []OmemoDevice) Msg                        { return nil }
+func (stubDaemon) OwnKeys(int) Msg                                                  { return nil }
 func (stubDaemon) PeerDevices(int, string) Msg                                      { return nil }
 func (stubDaemon) SetDeviceTrust(int, string, OmemoDevice, DeviceTrust) Msg         { return nil }
 func (stubDaemon) ContactVCard(int, string) Msg                                     { return nil }

@@ -90,6 +90,7 @@ func (m Model) onContactAdded(msg ContactAddedMsg) (Model, Cmd) {
 		form.SetError(msg.Err.Error())
 		return m, nil
 	}
+	keys := parseAddress(form.Values()[0]).keys
 	m.modals.Remove(addContactModalID)
 	cmd := m.unhideChat(msg.AccountIdx, msg.Address) // asked for by adding it
 	if m.chatIndexByAddress(msg.AccountIdx, msg.Address) < 0 {
@@ -100,7 +101,7 @@ func (m Model) onContactAdded(msg ContactAddedMsg) (Model, Cmd) {
 		}
 	}
 	m.refreshContacts()
-	return m, Batch(cmd, m.showNotification("contact added: "+msg.Address))
+	return m, Batch(cmd, m.showNotification("contact added: "+msg.Address), m.confirmLinkedKeys(msg.AccountIdx, msg.Address, keys))
 }
 
 // onBlockedSet applies a BlockedSetMsg.

@@ -71,6 +71,68 @@ func trustState(t ui.DeviceTrust) (omemolib.TrustState, error) {
 	return 0, fmt.Errorf("unknown device trust %q", t)
 }
 
+// localDevice is the device kage is under p, its fingerprint from the key
+// it holds: the server's copy of it could be another.
+func (p omemoProtocol) localDevice(ctx context.Context) (ui.OmemoDevice, error) {
+	bundle, err := p.mgr.Bundle(ctx)
+	if err != nil {
+		return ui.OmemoDevice{}, fmt.Errorf("reading our omemo-%s key: %w", p.name, err)
+	}
+	return ui.OmemoDevice{
+		Protocol: p.name, ID: uint32(p.mgr.LocalDevice().ID),
+		Fingerprint: omemoFingerprint(bundle.IdentityKey), Trust: ui.DeviceVerified,
+	}, nil
+}
+
+// OwnKeys lists the account's own devices whose keys are known to be its:
+// the ones kage is, and those the user verified. Nothing is asked of the
+// server.
+func (a *adapter) OwnKeys(accountIdx int) (ui.OwnKeysMsg, error) {
+	s, err := a.session(accountIdx)
+	if err != nil {
+		return ui.OwnKeysMsg{}, errors.New("account is still connecting")
+	}
+	protocols := omemoProtocols(s)
+	if len(protocols) == 0 {
+		return ui.OwnKeysMsg{}, errors.New("omemo isn't ready for this account")
+	}
+	ctx := context.Background()
+	msg := ui.OwnKeysMsg{AccountIdx: accountIdx}
+	for _, p := range protocols {
+		local, err := p.localDevice(ctx)
+		if err != nil {
+			return ui.OwnKeysMsg{}, err
+		}
+		msg.Devices = append(msg.Devices, local)
+		store := s.omemoStore(p.protocol)
+		ids, err := store.Devices(ctx, s.account.JID)
+		if err != nil {
+			return ui.OwnKeysMsg{}, err
+		}
+		for _, id := range ids {
+			dev := omemolib.Device{JID: s.account.JID, ID: id}
+			if dev == p.mgr.LocalDevice() {
+				continue
+			}
+			key, ok, err := store.RemoteIdentityKey(ctx, dev)
+			if err != nil {
+				return ui.OwnKeysMsg{}, err
+			}
+			if !ok {
+				continue
+			}
+			state, err := store.TrustLevel(ctx, dev, key)
+			if err != nil {
+				return ui.OwnKeysMsg{}, err
+			}
+			if deviceTrust(state) == ui.DeviceVerified {
+				msg.Devices = append(msg.Devices, ui.OmemoDevice{Protocol: p.name, ID: uint32(id), Fingerprint: omemoFingerprint(key), Trust: ui.DeviceVerified})
+			}
+		}
+	}
+	return msg, nil
+}
+
 // PeerDevices lists jid's OMEMO devices in every protocol that's ready, its
 // device lists refreshed from the server, with each device's fingerprint and
 // trust. For the account's own JID, the devices kage runs as are left out.

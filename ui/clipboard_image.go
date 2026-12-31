@@ -24,6 +24,7 @@ var errNoImage = errors.New("no image on clipboard")
 var (
 	readClipboardImageFn  = readClipboardImage
 	readClipboardText     = clipboard.ReadAll
+	writeClipboardText    = clipboard.WriteAll
 	writeClipboardImageFn = writeClipboardImageData
 )
 

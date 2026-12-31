@@ -9,11 +9,12 @@ import (
 )
 
 // xmppURI is an xmpp: link (RFC 5122, XEP-0147) cut into its address,
-// action ("join", "message", ...) and parameters.
+// action ("join", "message", ...), parameters and OMEMO keys.
 type xmppURI struct {
 	addr   string
 	action string
 	params map[string]string
+	keys   []linkedKey
 }
 
 // parseAddress reads s as an xmpp: link, or as a plain address when it
@@ -50,8 +51,11 @@ func parseAddress(s string) xmppURI {
 		u.addr = a
 	}
 	parts := strings.Split(query, ";")
-	u.action = parts[0]
-	for _, p := range parts[1:] {
+	u.keys = linkedKeys(parts)
+	if !strings.Contains(parts[0], "=") { // else a link with keys and no action
+		u.action, parts = parts[0], parts[1:]
+	}
+	for _, p := range parts {
 		k, v, _ := strings.Cut(p, "=")
 		// Only percent-encoded: "+" is a plus, not a space as in a form.
 		if uv, err := url.PathUnescape(v); err == nil {

@@ -270,6 +270,11 @@ func (r *recordingDaemon) FetchOwnDeviceList(p0 int) Msg {
 	return r.d.FetchOwnDeviceList(p0)
 }
 
+func (r *recordingDaemon) OwnKeys(p0 int) Msg {
+	r.record("OwnKeys", p0)
+	return r.d.OwnKeys(p0)
+}
+
 func (r *recordingDaemon) PeerDevices(p0 int, p1 string) Msg {
 	r.record("PeerDevices", p0, p1)
 	return r.d.PeerDevices(p0, p1)

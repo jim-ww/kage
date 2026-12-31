@@ -94,7 +94,7 @@ func TestSettingsOpenFromAnyViewAndTheGear(t *testing.T) {
 func TestSettingsListEveryAccountAction(t *testing.T) {
 	m := settingsModel(t)
 	want := map[int][]string{
-		settingsTabAccount: {"Status", "Avatar", "Profile", "Contacts", "Open first at start", "This account's devices", "Verify your other devices", "Change password", "Remove from kage, keeping history", "Delete account from server"},
+		settingsTabAccount: {"Status", "Avatar", "Profile", "Contacts", "Open first at start", "This account's devices", "Verify your other devices", "Copy your address with your keys", "Change password", "Remove from kage, keeping history", "Delete account from server"},
 		settingsTabApp:     {"Add an account", "Storage password", "Rotate storage key", "Microphone and speaker", "Key bindings"},
 	}
 	for tab, labels := range want {

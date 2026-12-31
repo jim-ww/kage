@@ -402,6 +402,7 @@ func noAccountSettings() []settingsSection {
 // names them too (see untrustedSender).
 const (
 	verifyOwnDevices     = "Verify your other devices"
+	copyKeyLinkLabel     = "Copy your address with your keys"
 	verifyOwnOpenPGPKeys = "Verify your other OpenPGP keys"
 )
 
@@ -426,6 +427,7 @@ func (m *Model) accountSettings(idx int) []settingsSection {
 		{label: verifyOwnDevices, run: func(m *Model) Cmd {
 			return m.openDeviceTrust(idx, m.accounts[idx].Name, "Your devices")
 		}},
+		{label: copyKeyLinkLabel, now: true, run: func(m *Model) Cmd { return m.copyKeyLink(idx) }},
 	}
 	if m.useGPG {
 		encryption = append(encryption, settingsRow{label: verifyOwnOpenPGPKeys, run: func(m *Model) Cmd {

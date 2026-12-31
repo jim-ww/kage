@@ -558,6 +558,12 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 	case VCardSavedMsg:
 		return m, m.profileSaved(msg), true
 
+	case OwnKeysMsg:
+		return m, m.onOwnKeys(msg), true
+
+	case linkVerifiedMsg:
+		return m, m.onLinkVerified(msg), true
+
 	case PeerDevicesMsg, DeviceTrustSetMsg, OmemoSessionResetMsg:
 		return m, m.deviceTrustUpdate(msg), true
 

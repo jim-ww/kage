@@ -423,6 +423,14 @@ func (c *ipcClient) FetchOwnDeviceList(accountIdx int) ui.Msg {
 	return msg
 }
 
+func (c *ipcClient) OwnKeys(accountIdx int) ui.Msg {
+	msg, err := do(c.conn, ownKeysReq{AccountIdx: accountIdx})
+	if err != nil {
+		return ui.OwnKeysMsg{AccountIdx: accountIdx, Err: err}
+	}
+	return msg
+}
+
 func (c *ipcClient) PeerDevices(accountIdx int, jid string) ui.Msg {
 	msg, err := do(c.conn, peerDevicesReq{AccountIdx: accountIdx, JID: jid})
 	if err != nil {
