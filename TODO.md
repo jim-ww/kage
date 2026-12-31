@@ -26,7 +26,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - no screenshot (schema:screenshot): the site publishes none yet
 
 ## Features
-- OMEMO fingerprints in xmpp: links (`omemo-sid-<device id>=<fingerprint>`, as in Conversations, Monal and monocles): copy our address with our devices' in it; opening a contact's offers to verify those devices, after asking whether the link came from them directly
+- OMEMO fingerprints in xmpp: links (`omemo-sid-<device id>=<fingerprint>`, as in Conversations, Monal and monocles: a convention, no XEP; XEP-0434 §9.1.1 has a form of its own, `?trust-message;encryption=...;trust=<key>`, to read too): copy our address with our devices' in it; opening a contact's offers to verify those devices, after asking whether the link came from them directly
 - calls: relay-only option (only TURN candidates, `ICETransportPolicy`), so the other side doesn't see our IP address. Direct file transfers (`datachannel.go`) too. With no TURN server, refuse and say why, never fall back to direct
 - per-account SOCKS5 proxy (Tor): the connection, DNS lookups (SRV included), uploads, downloads, link previews and avatars all go through it, nothing around it; when it's down the account stays offline. Calls and direct transfers only through a TURN relay over TCP, else off
 - sign up on servers that ask for a CAPTCHA (XEP-0158, image as XEP-0231 data) or other fields: show the server's form (see 0077)
