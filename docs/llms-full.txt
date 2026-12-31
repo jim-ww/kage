@@ -367,6 +367,10 @@ A call that reaches a phone line through a gateway sometimes needs digits presse
 
 Calls are encrypted between the two of you, but your servers pass on the keys, and one could put its own in their place. To rule that out, open the call menu during the call and read each other the *Code*: if yours are the same, nobody is in between. Between two kages the code stays the same from call to call, so comparing it once will do: kage warns if the key of a contact who kept theirs changes later, as it also does when they set up kage anew. Other clients use a new key for every call, and don't show this code.
 
+## Hiding your IP address
+
+Connecting directly tells the other side your IP address, and so roughly where you are. [`calls.relay`](https://jim-ww.github.io/kage/config.html.md#calls.relay) sends calls, and files sent directly, through a relay instead: with `"strangers"`, those with people who aren't your contacts; with `"all"`, everyone's. They then only see the relay's address. The relay, a TURN server, sees yours, but not what's said, which stays encrypted between the two of you. kage never connects directly in its place: without a relay the call isn't made, or can't be answered, and it says so. The next section is about where relays come from.
+
 ## When a call doesn't connect
 
 Calls go directly between the two of you when they can: the two sides try every route they find. To find routes through home routers, kage asks a STUN server how you're seen from outside. Between two strict networks, such as some mobile or office ones, no direct route works, and the call goes through a relay, a TURN server.
@@ -835,6 +839,12 @@ Decides which of a contact's OMEMO devices and GPG keys messages are encrypted f
 ## [calls]
 
 Voice and video calls.
+
+### `relay`
+
+string · default `"off"`
+
+Who you connect to through a relay only, a TURN server, so that they don't learn your IP address: "off" for nobody; "strangers" for people who aren't your contacts; or "all". The relay does learn it, and adds some delay. With none, neither from your server nor in ice_servers, such a call isn't made or answered, and a file sent directly goes through the servers instead.
 
 ### `video_quality`
 

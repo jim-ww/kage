@@ -519,7 +519,7 @@ func jingleTransportInfoContent(name, ufrag, pwd string, candidate xmpp.ICECandi
 
 // jingleCandidateFromICE translates a pion candidate into its XEP-0176 form.
 func jingleCandidateFromICE(c *webrtc.ICECandidate) xmpp.ICECandidate {
-	return xmpp.ICECandidate{
+	return withoutRelayBase(xmpp.ICECandidate{
 		Component:  int(c.Component),
 		Foundation: c.Foundation,
 		Generation: 0,
@@ -532,7 +532,16 @@ func jingleCandidateFromICE(c *webrtc.ICECandidate) xmpp.ICECandidate {
 		Type:       c.Typ.String(),
 		RelAddr:    c.RelatedAddress,
 		RelPort:    int(c.RelatedPort),
+	})
+}
+
+// withoutRelayBase is c without its related address if it's a relay's: that
+// one is ours, which the relay may be there to hide, and only informs.
+func withoutRelayBase(c xmpp.ICECandidate) xmpp.ICECandidate {
+	if c.Type == "relay" {
+		c.RelAddr, c.RelPort = "", 0
 	}
+	return c
 }
 
 // jingleCandidateFromSDPLine parses an SDP a=candidate value (the part after
@@ -562,7 +571,7 @@ func jingleCandidateFromSDPLine(line string) (xmpp.ICECandidate, error) {
 			cand.Generation, _ = strconv.Atoi(fields[i+1])
 		}
 	}
-	return cand, nil
+	return withoutRelayBase(cand), nil
 }
 
 // sdpCandidateLine renders a XEP-0176 candidate as an SDP a=candidate value.

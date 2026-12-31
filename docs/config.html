@@ -479,6 +479,16 @@ other OMEMO devices.
 
 
 <div class="opts">
+<div class="opt" id="calls.relay">
+<div class="opt-head"><a href="#calls.relay">relay</a><span class="meta">string · default <code>&#34;off&#34;</code></span></div>
+<p>Who you connect to through a relay only, a TURN server, so
+that they don&apos;t learn your IP address: &quot;off&quot; for nobody; &quot;strangers&quot;
+for people who aren&apos;t your contacts; or &quot;all&quot;. The relay does learn
+it, and adds some delay. With none, neither from your server nor in
+ice_servers, such a call isn&apos;t made or answered, and a file sent
+directly goes through the servers instead.
+
+</div>
 <div class="opt" id="calls.video_quality">
 <div class="opt-head"><a href="#calls.video_quality">video_quality</a><span class="meta">string · default <code>&#34;medium&#34;</code></span></div>
 <p>The quality of the video you send: &quot;very_low&quot;,

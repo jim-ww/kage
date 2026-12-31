@@ -44,7 +44,16 @@ type PeerConnection struct {
 // sent: an idle video m-line crashes pion's receiver. It identifies itself
 // with cert, or with one of its own if nil.
 func NewPeerConnection(iceServers []webrtc.ICEServer, cert *webrtc.Certificate) (*PeerConnection, error) {
-	config := webrtc.Configuration{ICEServers: iceServers}
+	return newPeerConnection(webrtc.Configuration{ICEServers: iceServers}, cert)
+}
+
+// NewRelayedPeerConnection is NewPeerConnection going through iceServers'
+// TURN servers only: the peer never learns the host's own addresses.
+func NewRelayedPeerConnection(iceServers []webrtc.ICEServer, cert *webrtc.Certificate) (*PeerConnection, error) {
+	return newPeerConnection(webrtc.Configuration{ICEServers: iceServers, ICETransportPolicy: webrtc.ICETransportPolicyRelay}, cert)
+}
+
+func newPeerConnection(config webrtc.Configuration, cert *webrtc.Certificate) (*PeerConnection, error) {
 	if cert != nil {
 		config.Certificates = []webrtc.Certificate{*cert}
 	}

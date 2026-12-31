@@ -61,13 +61,17 @@ type openChannel struct {
 }
 
 // newDataChannelPeer is a data channel's end, gathering its candidates
-// through servers and handing each to trickle, in a transport of its own,
+// through servers (relayOnly, those of their TURN servers alone) and handing each to trickle, in a transport of its own,
 // once its transport is sent.
-func newDataChannelPeer(servers []webrtc.ICEServer, trickle func(*xmpp.ICEUDPTransport)) (*dataChannelPeer, error) {
+func newDataChannelPeer(servers []webrtc.ICEServer, relayOnly bool, trickle func(*xmpp.ICEUDPTransport)) (*dataChannelPeer, error) {
 	var se webrtc.SettingEngine
 	se.DetachDataChannels()
 	se.SetSCTPMaxMessageSize(dataChannelMaxMessage)
-	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(se)).NewPeerConnection(webrtc.Configuration{ICEServers: servers})
+	config := webrtc.Configuration{ICEServers: servers}
+	if relayOnly {
+		config.ICETransportPolicy = webrtc.ICETransportPolicyRelay
+	}
+	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(se)).NewPeerConnection(config)
 	if err != nil {
 		return nil, fmt.Errorf("creating peer connection: %w", err)
 	}

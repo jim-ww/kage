@@ -243,6 +243,13 @@ type EncryptionConfig struct {
 
 // CallsConfig is voice and video calls.
 type CallsConfig struct {
+	// Relay is who you connect to through a relay only, a TURN server, so
+	// that they don't learn your IP address: "off" for nobody; "strangers"
+	// for people who aren't your contacts; or "all". The relay does learn
+	// it, and adds some delay. With none, neither from your server nor in
+	// ice_servers, such a call isn't made or answered, and a file sent
+	// directly goes through the servers instead.
+	Relay Relay `toml:"relay,omitempty"`
 	// VideoQuality is the quality of the video you send: "very_low",
 	// "low", "medium" or "high". Also picked from the call menu.
 	VideoQuality string `toml:"video_quality,omitempty"`
@@ -348,6 +355,15 @@ const (
 	AutoDownloadAll      AutoDownload = "all"
 )
 
+// Relay is CallsConfig.Relay: who only gets to us through a relay.
+type Relay string
+
+const (
+	RelayOff       Relay = "off"
+	RelayStrangers Relay = "strangers"
+	RelayAll       Relay = "all"
+)
+
 // HTTPAvatars is MediaConfig.HTTPAvatars: whose avatars hosted over HTTP
 // are fetched.
 type HTTPAvatars string
@@ -388,6 +404,7 @@ func defaultConfig() Config {
 			Trust:                 TrustBTBV,
 		},
 		CallsConfig: CallsConfig{
+			Relay:          RelayOff,
 			VideoQuality:   DefaultVideoQuality,
 			ScreenRecorder: DefaultScreenRecorder,
 		},
@@ -543,6 +560,11 @@ func loadConfigFile(path string) (cfg Config, found bool, err error) {
 	case HTTPAvatarsOff, HTTPAvatarsContacts, HTTPAvatarsAll:
 	default:
 		return cfg, false, fmt.Errorf("config %q: media.http_avatars = %q, want %q, %q or %q", path, cfg.HTTPAvatars, HTTPAvatarsOff, HTTPAvatarsContacts, HTTPAvatarsAll)
+	}
+	switch cfg.Relay {
+	case RelayOff, RelayStrangers, RelayAll:
+	default:
+		return cfg, false, fmt.Errorf("config %q: calls.relay = %q, want %q, %q or %q", path, cfg.Relay, RelayOff, RelayStrangers, RelayAll)
 	}
 	if cfg.AutoDownloadDisabled {
 		cfg.AutoDownload, cfg.AutoDownloadDisabled = AutoDownloadOff, false

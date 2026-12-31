@@ -119,6 +119,10 @@ type callSession struct {
 	plain           bool
 	pendingInitiate *xmpp.JingleIQ
 
+	// relayed is set once the call goes through a relay only (see
+	// relayOnly). Guarded by mu.
+	relayed bool
+
 	// quiet is set for a call replaced by another (see replaceCall): it
 	// ends without a <finish/>, a log row or telling the TUI, which the
 	// new call's state replaces. Guarded by mu.
@@ -435,6 +439,12 @@ func (s *accountSession) doStartCall(ctx context.Context, srv *ipc.Server, accou
 	s.call = c
 	s.callMu.Unlock()
 
+	if err := c.checkRelay(ctx); err != nil {
+		if c.unplace() {
+			c.end(ctx, "failed", err.Error())
+		}
+		return nil, err
+	}
 	// A peer with no XEP-0353 gets the session-initiate straight away, on
 	// the one device that can take it.
 	device := s.plainJingleDevice(ctx, client, c.peer)
@@ -556,6 +566,10 @@ func (s *accountSession) answerCall(ctx context.Context) error {
 	c := s.currentCall()
 	if c == nil {
 		return fmt.Errorf("no incoming call")
+	}
+	// Still ringing if it can't be answered: declining it is up to the user.
+	if err := c.checkRelay(ctx); err != nil {
+		return err
 	}
 	c.mu.Lock()
 	if !c.incoming || c.state != callRingingLocal {
@@ -1532,7 +1546,7 @@ var errCallEnded = errors.New("the call has ended")
 // before any description is applied: OnTrack set later misses the remote
 // audio track.
 func (c *callSession) setupPeer(ctx context.Context) (*call.PeerConnection, error) {
-	pc, err := call.NewPeerConnection(c.iceServers(ctx), c.sess.callCertificate(ctx))
+	pc, err := c.newPeerConnection(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -2079,8 +2093,12 @@ func (c *callSession) onConnectionState(ctx context.Context, state webrtc.PeerCo
 func (c *callSession) handleICEFailure(ctx context.Context) {
 	c.mu.Lock()
 	if c.state != callConnected {
+		reason := "ice connection failed"
+		if c.relayed {
+			reason = "couldn't connect through the relay"
+		}
 		c.mu.Unlock()
-		c.fail(ctx, xmpp.ReasonFailedTransport, "ice connection failed")
+		c.fail(ctx, xmpp.ReasonFailedTransport, reason)
 		return
 	}
 	if c.incoming || c.restarting {

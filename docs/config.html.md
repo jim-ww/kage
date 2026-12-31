@@ -339,6 +339,12 @@ Decides which of a contact's OMEMO devices and GPG keys messages are encrypted f
 
 Voice and video calls.
 
+### `relay`
+
+string · default `"off"`
+
+Who you connect to through a relay only, a TURN server, so that they don't learn your IP address: "off" for nobody; "strangers" for people who aren't your contacts; or "all". The relay does learn it, and adds some delay. With none, neither from your server nor in ice_servers, such a call isn't made or answered, and a file sent directly goes through the servers instead.
+
 ### `video_quality`
 
 string · default `"medium"`

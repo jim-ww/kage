@@ -2,11 +2,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net"
+	"slices"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"time"
 
+	"github.com/jim-ww/kage/call"
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/xmpp"
 	"github.com/pion/webrtc/v4"
@@ -17,10 +22,71 @@ import (
 // still tries every other route.
 const iceDiscoveryTimeout = 5 * time.Second
 
-// iceServers is what a call gathers its candidates through (see
-// iceServersOf).
-func (c *callSession) iceServers(ctx context.Context) []webrtc.ICEServer {
-	return iceServersOf(ctx, c.client, "call", c.sid)
+// callRelay mirrors cfg.Relay (a config.Relay) - same reasoning as
+// notifyEnabled.
+var callRelay atomic.Value
+
+// errNoRelay is why nothing connects to someone who isn't to learn our
+// address: only a TURN server hides it.
+var errNoRelay = errors.New("no relay to hide your IP address (calls.relay): neither your server nor config.toml has a TURN server")
+
+// relayOnly is whether connections to peer go through a relay only, so they
+// don't learn our address.
+func (s *accountSession) relayOnly(peer string) bool {
+	switch relay, _ := callRelay.Load().(config.Relay); relay {
+	case config.RelayAll:
+		return true
+	case config.RelayStrangers:
+		return !s.isContact(bareJID(peer))
+	}
+	return false
+}
+
+// relayServersOf is iceServersOf's TURN servers, errNoRelay if there are
+// none.
+func relayServersOf(ctx context.Context, client *xmpp.Client, what, sid string) ([]webrtc.ICEServer, error) {
+	servers := slices.DeleteFunc(iceServersOf(ctx, client, what, sid), func(s webrtc.ICEServer) bool {
+		return !slices.ContainsFunc(s.URLs, func(u string) bool {
+			scheme, _, _ := strings.Cut(strings.ToLower(u), ":")
+			return scheme == "turn" || scheme == "turns"
+		})
+	})
+	if len(servers) == 0 {
+		return nil, errNoRelay
+	}
+	return servers, nil
+}
+
+// checkRelay is why the call can't be made or answered, if it has to go
+// through a relay and there's none.
+func (c *callSession) checkRelay(ctx context.Context) error {
+	if !c.sess.relayOnly(c.peer) {
+		return nil
+	}
+	_, err := relayServersOf(ctx, c.conn(), "call", c.sid)
+	return err
+}
+
+// newPeerConnection is the call's connection, through a relay only if its
+// peer isn't to learn our address.
+func (c *callSession) newPeerConnection(ctx context.Context) (*call.PeerConnection, error) {
+	if !c.sess.relayOnly(c.peer) {
+		return call.NewPeerConnection(iceServersOf(ctx, c.client, "call", c.sid), c.sess.callCertificate(ctx))
+	}
+	servers, err := relayServersOf(ctx, c.conn(), "call", c.sid)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	c.relayed = true
+	c.mu.Unlock()
+	return call.NewRelayedPeerConnection(servers, c.sess.callCertificate(ctx))
+}
+
+// listICEServices asks client's server for its STUN/TURN services.
+// Swapped out by tests.
+var listICEServices = func(ctx context.Context, client *xmpp.Client) ([]xmpp.ExternalService, error) {
+	return client.ICEServices(ctx)
 }
 
 // iceServersOf is what a peer connection of session sid, a call or a
@@ -31,7 +97,7 @@ func iceServersOf(ctx context.Context, client *xmpp.Client, what, sid string) []
 	servers := iceServersFromConfig(configuredICEServers())
 	ctx, cancel := context.WithTimeout(ctx, iceDiscoveryTimeout)
 	defer cancel()
-	svcs, err := client.ICEServices(ctx)
+	svcs, err := listICEServices(ctx, client)
 	if err != nil {
 		slog.Info(what+": no STUN/TURN services from the server", "sid", sid, "err", err)
 	}

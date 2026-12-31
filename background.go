@@ -471,6 +471,7 @@ func applyConfig(cfg config.Config) {
 		videoArgs.Store(&args)
 	}
 	iceServers.Store(&cfg.ICEServers)
+	callRelay.Store(cfg.Relay)
 	setAudioDevices(cfg.State.AudioInput, cfg.State.AudioOutput)
 	desktopAudioEnabled.Store(!cfg.State.ScreenShareAudioDisabled)
 	desktopAudioVolume.Store(int32(clampDesktopAudioVolume(cfg.State.ScreenShareAudioVolume)))
