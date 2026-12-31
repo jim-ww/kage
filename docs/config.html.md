@@ -271,6 +271,12 @@ integer · default `20`
 
 The largest attachment auto-download fetches, in MiB.
 
+### `strip_photo_metadata_disabled`
+
+boolean · default `false`
+
+Sends photos as they are. Otherwise JPEG, PNG and WebP ones go without what they say beyond the picture, such as where and when they were taken and with which camera, their quality untouched; kage tells you when it can't do that for a photo or video, as for HEIC and MP4. Your own copy isn't changed, and the file's name is sent as it is.
+
 ### `attachments_dir`
 
 string

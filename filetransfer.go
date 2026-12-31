@@ -1000,13 +1000,11 @@ func (a *adapter) SendFileDirect(accountIdx int, to, path string, plain bool) (u
 }
 
 func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, accountIdx int, client *xmpp.Client, to, path string, plain bool) (unencrypted string, err error) {
-	info, err := os.Stat(path)
+	f, err := openOutgoing(path)
 	if err != nil {
 		return "", err
 	}
-	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("%s is not a regular file", filepath.Base(path))
-	}
+	defer f.Close()
 	device, jet, direct := s.fileTransferDevice(ctx, client, to)
 	if device == "" {
 		return "", errNoFileDevice
@@ -1020,18 +1018,16 @@ func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, ac
 			return unencrypted, nil
 		}
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
 	h := xmpp.NewFileHash()
-	_, err = io.Copy(h, f)
-	f.Close()
-	if err != nil {
+	if _, err := io.Copy(h, f); err != nil {
 		return "", err
 	}
 
-	name := filepath.Base(path)
+	name := f.name
+	var date string
+	if !f.modTime.IsZero() {
+		date = f.modTime.UTC().Format(time.RFC3339)
+	}
 	mediaType := mime.TypeByExtension(filepath.Ext(name))
 	if i := strings.IndexByte(mediaType, ';'); i >= 0 {
 		mediaType = mediaType[:i]
@@ -1043,10 +1039,10 @@ func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, ac
 		offer: xmpp.JingleContent{
 			Creator: "initiator", Name: fileOfferName, Senders: "initiator",
 			FileTransfer: &xmpp.FileTransferDescription{File: xmpp.JingleFile{
-				Date:      info.ModTime().UTC().Format(time.RFC3339),
+				Date:      date,
 				MediaType: mediaType,
 				Name:      name,
-				Size:      info.Size(),
+				Size:      f.size,
 				Hashes:    []xmpp.Hash{xmpp.FileHash(h)},
 			}},
 		},
@@ -1064,7 +1060,7 @@ func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, ac
 		RosterJid:     nullString(to),
 		IDAttr:        nullString(t.msgID),
 		FileName:      nullString(name),
-		FileSize:      sql.NullInt64{Int64: info.Size(), Valid: true},
+		FileSize:      sql.NullInt64{Int64: f.size, Valid: true},
 		FileState:     nullString(t.state),
 		FilePath:      nullString(path),
 		FileEncrypted: key != nil,
@@ -1093,11 +1089,12 @@ func (s *accountSession) sendFileDirect(ctx context.Context, srv *ipc.Server, ac
 	if t.p2p != nil {
 		t.p2p.sentTransport()
 	}
-	slog.Info("file offered", "sid", sid, "to", device, "size", info.Size(), "encrypted", key != nil, "direct", t.p2p != nil)
+	slog.Info("file offered", "sid", sid, "to", device, "size", f.size, "encrypted", key != nil, "direct", t.p2p != nil)
 	broadcast(srv, ui.IncomingMessageMsg{AccountIdx: accountIdx, From: to, Message: ui.Message{
 		ID: t.msgID, StoreID: id, Author: "me", IsMe: true, SentAt: time.Now(),
-		File: &ui.FileTransferInfo{Name: name, Size: info.Size(), State: t.state, Encrypted: key != nil},
+		File: &ui.FileTransferInfo{Name: name, Size: f.size, State: t.state, Encrypted: key != nil},
 	}})
+	f.noticeMetadataKept(srv)
 	return "", nil
 }
 
@@ -1180,7 +1177,11 @@ func (t *fileTransfer) startSending(accept xmpp.JingleIQ) {
 func (t *fileTransfer) send(ctx context.Context, ibb xmpp.IBBTransport) {
 	defer broadcast(t.srv, ui.FileTransferDoneMsg{ID: t.msgID})
 	defer t.forget()
-	f, err := os.Open(t.destPath())
+	f, err := openOutgoing(t.destPath())
+	if err == nil && f.size != t.offer.FileTransfer.File.Size {
+		f.Close()
+		err = errors.New("the file changed since it was offered")
+	}
 	if err == nil {
 		var r io.Reader = f
 		size := t.offer.FileTransfer.File.Size

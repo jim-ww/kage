@@ -1632,28 +1632,29 @@ func (a *adapter) uploadFile(ctx context.Context, s *accountSession, client *xmp
 		return "", fmt.Errorf("unknown encryption mode %q; file not sent", mode)
 	}
 
-	if !encryptFile {
-		url, err := client.UploadFile(ctx, path, onProgress)
-		if err != nil {
-			return "", err
-		}
-		cacheUploadedAttachment(path, url, to)
-		return url, nil
-	}
-
-	// Encrypt file with AES-256-GCM before upload (XEP-0454)
-	f, err := os.Open(path)
+	f, err := openOutgoing(path)
 	if err != nil {
 		return "", fmt.Errorf("opening file: %w", err)
 	}
 	defer f.Close()
 
+	if !encryptFile {
+		url, err := client.Upload(ctx, f.name, f, f.size, onProgress)
+		if err != nil {
+			return "", err
+		}
+		f.noticeMetadataKept(a.srv)
+		cacheUploadedAttachment(path, url, to)
+		return url, nil
+	}
+
+	// Encrypt file with AES-256-GCM before upload (XEP-0454)
 	ciphertext, iv, key, err := aesgcm.EncryptReader(f)
 	if err != nil {
 		return "", fmt.Errorf("encrypting file: %w", err)
 	}
 
-	url, err := client.Upload(ctx, filepath.Base(path), bytes.NewReader(ciphertext), int64(len(ciphertext)), onProgress)
+	url, err := client.Upload(ctx, f.name, bytes.NewReader(ciphertext), int64(len(ciphertext)), onProgress)
 	if err != nil {
 		return "", fmt.Errorf("uploading encrypted file: %w", err)
 	}
@@ -1663,6 +1664,7 @@ func (a *adapter) uploadFile(ctx context.Context, s *accountSession, client *xmp
 	if err != nil {
 		return "", fmt.Errorf("building aesgcm URL: %w", err)
 	}
+	f.noticeMetadataKept(a.srv)
 	cacheUploadedAttachment(path, url, to)
 	return url, nil
 }

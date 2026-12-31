@@ -452,6 +452,7 @@ func applyConfig(cfg config.Config) {
 	chatStatesEnabled.Store(!cfg.ChatStatesDisabled)
 	autoDownloadEnabled.Store(cfg.AutoDownload != config.AutoDownloadOff)
 	autoDownloadAll.Store(cfg.AutoDownload == config.AutoDownloadAll)
+	stripPhotoMetadata.Store(!cfg.StripPhotoMetadataDisabled)
 	httpAvatarsEnabled.Store(cfg.HTTPAvatars != config.HTTPAvatarsOff)
 	httpAvatarsAll.Store(cfg.HTTPAvatars == config.HTTPAvatarsAll)
 	autoDownloadMB := cfg.AutoDownloadMaxMB

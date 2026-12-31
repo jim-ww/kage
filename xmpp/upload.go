@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -41,33 +40,14 @@ func (p *progressReader) Read(b []byte) (int, error) {
 	return n, err
 }
 
-// UploadFile uploads path using XEP-0363 HTTP File Upload and returns the
-// service's download URL. The caller sends that URL as a normal message, which
-// is both widely interoperable and lets recipients without attachment support
-// still access the file.
-func (c *Client) UploadFile(ctx context.Context, path string, onProgress func(sent, total int64)) (string, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return "", fmt.Errorf("statting %q: %w", path, err)
-	}
-	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("%q is not a regular file", path)
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return "", fmt.Errorf("opening %q: %w", path, err)
-	}
-	defer f.Close()
-	return c.Upload(ctx, filepath.Base(path), f, info.Size(), onProgress)
-}
-
 // uploadStallTimeout is how long an upload may go without a byte taken, or
 // its last one answered: a long one that moves isn't cut off.
 var uploadStallTimeout = 2 * time.Minute
 
 var errUploadStalled = errors.New("the upload service stopped responding")
 
-// Upload uploads size bytes of body as a file called name, like UploadFile.
+// Upload uploads size bytes of body as a file called name (XEP-0363) and
+// returns its download URL, to be sent as a normal message.
 // onProgress, if non-nil, is called with cumulative bytes sent as the PUT
 // streams (not for the earlier disco/slot negotiation, which is
 // comparatively instant).

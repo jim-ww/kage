@@ -26,7 +26,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - no screenshot (schema:screenshot): the site publishes none yet
 
 ## Features
-- privacy: strip photo metadata (EXIF, XMP, GPS position) from JPEG, PNG and WebP before sending, by upload or direct transfer, keeping the orientation; say so for formats it can't be done for (HEIC, video)
 - OMEMO fingerprints in xmpp: links (`omemo-sid-<device id>=<fingerprint>`, as in Conversations, Monal and monocles): copy our address with our devices' in it; opening a contact's offers to verify those devices, after asking whether the link came from them directly
 - calls: relay-only option (only TURN candidates, `ICETransportPolicy`), so the other side doesn't see our IP address. Direct file transfers (`datachannel.go`) too. With no TURN server, refuse and say why, never fall back to direct
 - per-account SOCKS5 proxy (Tor): the connection, DNS lookups (SRV included), uploads, downloads, link previews and avatars all go through it, nothing around it; when it's down the account stays offline. Calls and direct transfers only through a TURN relay over TCP, else off

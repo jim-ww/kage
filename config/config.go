@@ -189,6 +189,13 @@ type MediaConfig struct {
 	// AutoDownloadMaxMB is the largest attachment auto-download fetches, in
 	// MiB.
 	AutoDownloadMaxMB int `toml:"auto_download_max_mb,omitempty"`
+	// StripPhotoMetadataDisabled sends photos as they are. Otherwise JPEG,
+	// PNG and WebP ones go without what they say beyond the picture, such
+	// as where and when they were taken and with which camera, their
+	// quality untouched; kage tells you when it can't do that for a photo
+	// or video, as for HEIC and MP4. Your own copy isn't changed, and the
+	// file's name is sent as it is.
+	StripPhotoMetadataDisabled bool `toml:"strip_photo_metadata_disabled,omitempty"`
 	// AttachmentsDir is the directory downloaded attachments are kept
 	// in for viewing; unset means kage/attachments in the user cache
 	// directory ($XDG_CACHE_HOME on Linux). Files from end-to-end

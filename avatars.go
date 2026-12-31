@@ -20,6 +20,7 @@ import (
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/ipc"
+	"github.com/jim-ww/kage/photometa"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
@@ -443,6 +444,12 @@ func (a *adapter) SetOwnAvatar(accountIdx int, path string) error {
 	case "png", "jpeg", "gif":
 	default:
 		return fmt.Errorf("avatar is %s; only PNG, JPEG and GIF can be published", format)
+	}
+	if format == "png" && stripPhotoMetadata.Load() {
+		// Published as it is when small enough.
+		if data, err = photometa.Strip(data); err != nil {
+			return fmt.Errorf("reading avatar: %w", err)
+		}
 	}
 	budget := avatarBudget(client)
 	pngData, w, h, err := publishablePNG(data, format, budget)
