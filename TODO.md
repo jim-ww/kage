@@ -26,6 +26,19 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - no screenshot (schema:screenshot): the site publishes none yet
 
 ## Features
+- privacy: strip photo metadata (EXIF, XMP, GPS position) from JPEG, PNG and WebP before sending, by upload or direct transfer, keeping the orientation; say so for formats it can't be done for (HEIC, video)
+- OMEMO fingerprints in xmpp: links (`omemo-sid-<device id>=<fingerprint>`, as in Conversations, Monal and monocles): copy our address with our devices' in it; opening a contact's offers to verify those devices, after asking whether the link came from them directly
+- calls: relay-only option (only TURN candidates, `ICETransportPolicy`), so the other side doesn't see our IP address. Direct file transfers (`datachannel.go`) too. With no TURN server, refuse and say why, never fall back to direct
+- per-account SOCKS5 proxy (Tor): the connection, DNS lookups (SRV included), uploads, downloads, link previews and avatars all go through it, nothing around it; when it's down the account stays offline. Calls and direct transfers only through a TURN relay over TCP, else off
+- sign up on servers that ask for a CAPTCHA (XEP-0158, image as XEP-0231 data) or other fields: show the server's form (see 0077)
+- privacy: remove tracking parameters (utm_*, fbclid, YouTube's si, ...) from links we send, saying so when it happens; can be turned off
+- disappearing messages (XEP-0466, `urn:xmpp:ephemeral:0`): a timer per chat, and a default for new ones. Decide first whether a contact's timer deletes our copy: a retraction never does
+- lock screen: a key, and optionally after some idle time, hides everything until the storage password is typed, in every attached TUI; the daemon stays connected, notifications don't show message text meanwhile
+- ? wipe password: typed instead of the storage password, deletes local data (messages, keys, accounts) and starts as if never used. Needs the password to be asked for, not read from the keyring or `password_cmd`; saved attachments and exports need deciding
+- fingerprints as words too, easier to read aloud, the hex one still shown for other clients; with clove's word list and encoding if the license fits, so the two can be compared
+- security: sandbox (Landlock, seccomp) for what decodes other people's images and video, in a process of its own: the TUI itself opens files, runs gpg and saves attachments, so it can't be sealed whole
+- ? post-quantum OMEMO (`urn:monocles:omemo-pq:1`, a proto-XEP: monocles, clove): needs support in omemo-go; wait for the spec to settle
+- ? i2p: servers through the router's SOCKS proxy (comes with the per-account proxy); calls over it would only work between kage users, or with clove by its own protocol (`urn:clove:call:0`)
 - auto adjust video/audio call quality on bad internet connection, while respecting/trying to go back to user preffered one?
 - ? ui: add more clear mic/video
 - security: should also encrypt saved attachments?
