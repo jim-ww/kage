@@ -514,9 +514,15 @@ func (a *adapter) FetchOwnDeviceList(accountIdx int) (ui.OmemoDeviceListMsg, err
 	ctx := context.Background()
 	client := s.client.Load()
 	var local, devices []ui.OmemoDevice
+	for _, p := range omemoProtocols(s) {
+		d, err := p.localDevice(ctx)
+		if err != nil {
+			return ui.OmemoDeviceListMsg{}, err
+		}
+		local = append(local, d)
+	}
 
-	if v2 := s.omemoV2(); v2 != nil {
-		local = append(local, ui.OmemoDevice{Protocol: "v2", ID: uint32(v2.LocalDevice().ID)})
+	if s.omemoV2() != nil {
 		list, err := client.FetchOmemoDeviceList(ctx, s.account.JID)
 		if err != nil {
 			return ui.OmemoDeviceListMsg{}, fmt.Errorf("fetching omemo-v2 device list: %w", err)
@@ -525,8 +531,7 @@ func (a *adapter) FetchOwnDeviceList(accountIdx int) (ui.OmemoDeviceListMsg, err
 			devices = append(devices, ui.OmemoDevice{Protocol: "v2", ID: uint32(d)})
 		}
 	}
-	if v1 := s.omemoV1(); v1 != nil {
-		local = append(local, ui.OmemoDevice{Protocol: "v1", ID: uint32(v1.LocalDevice().ID)})
+	if s.omemoV1() != nil {
 		list, err := client.FetchOmemoDeviceListV1(ctx, s.account.JID)
 		if err != nil {
 			return ui.OmemoDeviceListMsg{}, fmt.Errorf("fetching omemo-v1 device list: %w", err)
@@ -536,26 +541,10 @@ func (a *adapter) FetchOwnDeviceList(accountIdx int) (ui.OmemoDeviceListMsg, err
 		}
 	}
 
-	// Our own devices are normally in the published list too: reuse those
-	// fingerprints rather than fetching the same bundles twice.
 	fingerprintDevices(ctx, s, devices)
-	var unlisted []int
-	for i, l := range local {
-		idx := slices.IndexFunc(devices, func(d ui.OmemoDevice) bool { return d.Protocol == l.Protocol && d.ID == l.ID })
-		if idx < 0 {
-			unlisted = append(unlisted, i)
-			continue
-		}
-		local[i].Fingerprint = devices[idx].Fingerprint
-	}
-	if len(unlisted) > 0 {
-		missing := make([]ui.OmemoDevice, len(unlisted))
-		for j, i := range unlisted {
-			missing[j] = local[i]
-		}
-		fingerprintDevices(ctx, s, missing)
-		for j, i := range unlisted {
-			local[i].Fingerprint = missing[j].Fingerprint
+	for _, l := range local {
+		if i := slices.IndexFunc(devices, func(d ui.OmemoDevice) bool { return d.Protocol == l.Protocol && d.ID == l.ID }); i >= 0 {
+			devices[i].Fingerprint = l.Fingerprint
 		}
 	}
 	return ui.OmemoDeviceListMsg{AccountIdx: accountIdx, Local: local, Devices: devices}, nil
