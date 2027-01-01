@@ -27,7 +27,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - proxy: a host and port to connect to for an account, for servers whose .onion address differs from the one in the JID
 - proxy: choosing one in the add-account form, for an account that's to have its own
 - sign up where a computation is asked for instead of a CAPTCHA (XEP-0158 SHA-256; ejabberd's `captcha_pow`): needs nothing of the user
-- disappearing messages (XEP-0466, `urn:xmpp:ephemeral:0`): a timer per chat, and a default for new ones. Decide first whether a contact's timer deletes our copy: a retraction never does
 - fingerprints as words too, easier to read aloud, the hex one still shown for other clients; with clove's word list and encoding if the license fits, so the two can be compared
 - security: sandbox (Landlock, seccomp) for what decodes other people's images and video, in a process of its own: the TUI itself opens files, runs gpg and saves attachments, so it can't be sealed whole
 - ? post-quantum OMEMO (`urn:monocles:omemo-pq:1`, a proto-XEP: monocles, clove): needs support in omemo-go; wait for the spec to settle
@@ -48,3 +47,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - ? chat view: vim motions for textinput (visual/insert mode emulation)
 - ? preview files text contents (in separate viewport?)
 - ? XEP-0447 (experimental) for files sent through the server: name, size, type and hash next to the link, so they show before downloading and the file is checked. The upload (0363) and the x-oob link (0066) stay. With OMEMO they must be inside the encrypted part, so v2 only. Not for direct transfers: those have it all already, and it would need requesting a file (0234 §6.2)
+
+## Maybe later, not now
+- disappearing messages (XEP-0466, `urn:xmpp:ephemeral:0`): the spec is unfinished (Experimental, 0.1.0 of 2022, turning a timer off is still a TODO in it), and has a contact's timer delete our copy, which a retraction never does. If done, ask before accepting a contact's timer
+- a local alternative, with no XEP: delete our own copies in a chat after N days
