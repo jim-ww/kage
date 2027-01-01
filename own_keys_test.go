@@ -46,9 +46,11 @@ func TestOwnKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []ui.OmemoDevice{
-		{Protocol: "v1", ID: uint32(mgr.LocalDevice().ID), Fingerprint: omemoFingerprint(bundle.IdentityKey), Trust: ui.DeviceVerified},
-		{Protocol: "v1", ID: 1, Fingerprint: omemoFingerprint(verified), Trust: ui.DeviceVerified},
+		{Protocol: "v1", ID: uint32(mgr.LocalDevice().ID), Trust: ui.DeviceVerified},
+		{Protocol: "v1", ID: 1, Trust: ui.DeviceVerified},
 	}
+	setDeviceKey(&want[0], bundle.IdentityKey)
+	setDeviceKey(&want[1], verified)
 	if len(got.Devices) != 2 || got.Devices[0] != want[0] || got.Devices[1] != want[1] {
 		t.Errorf("got %+v\nwant %+v", got.Devices, want)
 	}

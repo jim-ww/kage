@@ -18,7 +18,7 @@ func TestOwnFingerprintIsOurs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ours := omemoFingerprint(bundle.IdentityKey)
+	ours := omemoFingerprint("v1", bundle.IdentityKey)
 	bundle.IdentityKey = bytes.Repeat([]byte{0x42}, len(bundle.IdentityKey))
 	if err := s.client.Load().PublishOmemoBundleV1(ctx, bundle); err != nil {
 		t.Fatal(err)

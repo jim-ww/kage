@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -78,10 +77,9 @@ func (p omemoProtocol) localDevice(ctx context.Context) (ui.OmemoDevice, error) 
 	if err != nil {
 		return ui.OmemoDevice{}, fmt.Errorf("reading our omemo-%s key: %w", p.name, err)
 	}
-	return ui.OmemoDevice{
-		Protocol: p.name, ID: uint32(p.mgr.LocalDevice().ID),
-		Fingerprint: omemoFingerprint(bundle.IdentityKey), Trust: ui.DeviceVerified,
-	}, nil
+	d := ui.OmemoDevice{Protocol: p.name, ID: uint32(p.mgr.LocalDevice().ID), Trust: ui.DeviceVerified}
+	setDeviceKey(&d, bundle.IdentityKey)
+	return d, nil
 }
 
 // OwnKeys lists the account's own devices whose keys are known to be its:
@@ -126,7 +124,9 @@ func (a *adapter) OwnKeys(accountIdx int) (ui.OwnKeysMsg, error) {
 				return ui.OwnKeysMsg{}, err
 			}
 			if deviceTrust(state) == ui.DeviceVerified {
-				msg.Devices = append(msg.Devices, ui.OmemoDevice{Protocol: p.name, ID: uint32(id), Fingerprint: omemoFingerprint(key), Trust: ui.DeviceVerified})
+				d := ui.OmemoDevice{Protocol: p.name, ID: uint32(id), Trust: ui.DeviceVerified}
+				setDeviceKey(&d, key)
+				msg.Devices = append(msg.Devices, d)
 			}
 		}
 	}
@@ -184,7 +184,7 @@ func (a *adapter) PeerDevices(accountIdx int, jid string) (ui.PeerDevicesMsg, er
 				if err != nil {
 					slog.Debug("listing devices: device's key unknown", "protocol", p.name, "jid", jid, "device", id, "err", err)
 				} else {
-					d.Fingerprint = omemoFingerprint(key)
+					setDeviceKey(&d, key)
 					state, err := store.TrustLevel(ctx, dev, key)
 					if err != nil {
 						slog.Warn("listing devices: reading trust", "jid", jid, "device", id, "err", err)
@@ -224,7 +224,7 @@ func (a *adapter) ResetOmemoSession(accountIdx int, jid string, d ui.OmemoDevice
 	return healBrokenSession(context.Background(), s, mgr, protocol, omemolib.Device{JID: jid, ID: omemolib.DeviceID(d.ID)}, jid)
 }
 
-// SetDeviceTrust sets the trust of the key d.Fingerprint shows, the one the
+// SetDeviceTrust sets the trust of d.Key, the one whose fingerprint the
 // user looked at, for jid's device d - refusing if the device's key has
 // changed since. Every TUI hears of it.
 func (a *adapter) SetDeviceTrust(accountIdx int, jid string, d ui.OmemoDevice, trust ui.DeviceTrust) error {
@@ -236,7 +236,7 @@ func (a *adapter) SetDeviceTrust(accountIdx int, jid string, d ui.OmemoDevice, t
 	if err != nil {
 		return err
 	}
-	key, err := hex.DecodeString(strings.ReplaceAll(d.Fingerprint, " ", ""))
+	key, err := hex.DecodeString(d.Key)
 	if err != nil || len(key) == 0 {
 		return fmt.Errorf("device %d's key is unknown", d.ID)
 	}

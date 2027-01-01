@@ -72,7 +72,7 @@ func linkedKeys(parts []string) []linkedKey {
 func keyLink(addr string, devices []OmemoDevice) string {
 	var v1, v2 []string
 	for _, d := range devices {
-		key := strings.ReplaceAll(d.Fingerprint, " ", "")
+		key := d.Key
 		switch {
 		case key == "":
 		case d.Protocol == "v1":
@@ -153,7 +153,7 @@ func verifyLinkedKeys(daemon Daemon, accountIdx int, jid string, keys []linkedKe
 		return res
 	}
 	for _, d := range list.Devices {
-		key := strings.ReplaceAll(d.Fingerprint, " ", "")
+		key := d.Key
 		if key == "" {
 			continue
 		}

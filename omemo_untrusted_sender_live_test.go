@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"slices"
 	"testing"
 	"time"
@@ -37,7 +38,7 @@ func decide(t *testing.T, a *adapter, sender *accountSession, trust ui.DeviceTru
 	if err != nil || !ok {
 		t.Fatalf("the sender's key: %v, %v", ok, err)
 	}
-	if err := a.SetDeviceTrust(0, dev.JID, ui.OmemoDevice{Protocol: "v1", ID: uint32(dev.ID), Fingerprint: omemoFingerprint(key)}, trust); err != nil {
+	if err := a.SetDeviceTrust(0, dev.JID, ui.OmemoDevice{Protocol: "v1", ID: uint32(dev.ID), Key: hex.EncodeToString(key)}, trust); err != nil {
 		t.Fatal(err)
 	}
 }

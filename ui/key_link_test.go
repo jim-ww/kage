@@ -49,8 +49,8 @@ func TestLinkedKeys(t *testing.T) {
 }
 
 func TestKeyLink(t *testing.T) {
-	v1 := OmemoDevice{Protocol: "v1", ID: 12, Fingerprint: bobKey}
-	v2 := OmemoDevice{Protocol: "v2", ID: 34, Fingerprint: bobKey}
+	v1 := OmemoDevice{Protocol: "v1", ID: 12, Fingerprint: bobKey, Key: key1}
+	v2 := OmemoDevice{Protocol: "v2", ID: 34, Fingerprint: "another form", Key: key1}
 	unknown := OmemoDevice{Protocol: "v1", ID: 56}
 	for _, tc := range []struct {
 		devices []OmemoDevice
@@ -78,13 +78,13 @@ func TestKeyLink(t *testing.T) {
 func TestVerifyLinkedKeys(t *testing.T) {
 	const other = "11111111 11111111 11111111 11111111 11111111 11111111 11111111 11111111"
 	d := &fakeTrustDaemon{devices: []OmemoDevice{
-		{Protocol: "v1", ID: 1, Fingerprint: bobKey, Trust: DeviceTrusted},
-		{Protocol: "v1", ID: 2, Fingerprint: other, Trust: DeviceTrusted},
-		{Protocol: "v1", ID: 3, Fingerprint: bobKey, Trust: DeviceBlocked},
-		{Protocol: "v1", ID: 4, Fingerprint: bobKey, Trust: DeviceVerified},
-		{Protocol: "v1", ID: 5, Fingerprint: other},
+		{Protocol: "v1", ID: 1, Fingerprint: bobKey, Key: key1, Trust: DeviceTrusted},
+		{Protocol: "v1", ID: 2, Fingerprint: other, Key: strings.ReplaceAll(other, " ", ""), Trust: DeviceTrusted},
+		{Protocol: "v1", ID: 3, Fingerprint: bobKey, Key: key1, Trust: DeviceBlocked},
+		{Protocol: "v1", ID: 4, Fingerprint: bobKey, Key: key1, Trust: DeviceVerified},
+		{Protocol: "v1", ID: 5, Fingerprint: other, Key: strings.ReplaceAll(other, " ", "")},
 		{Protocol: "v1", ID: 6},
-		{Protocol: "v2", ID: 1, Fingerprint: bobKey},
+		{Protocol: "v2", ID: 1, Fingerprint: bobKey, Key: key1},
 	}}
 	keys := []linkedKey{{"v1", 1, key1}, {"v1", 2, key1}, {"v1", 3, key1}, {"v1", 4, key1}, {"v1", 6, key1}}
 	got := verifyLinkedKeys(d, 0, "bob@example.com", keys)
@@ -104,7 +104,7 @@ func TestVerifyLinkedKeys(t *testing.T) {
 // TestOpenKeyLink: opening a link with keys opens the chat and verifies
 // only once confirmed.
 func TestOpenKeyLink(t *testing.T) {
-	d := &fakeTrustDaemon{devices: []OmemoDevice{{Protocol: "v1", ID: 12, Fingerprint: bobKey}}}
+	d := &fakeTrustDaemon{devices: []OmemoDevice{{Protocol: "v1", ID: 12, Fingerprint: bobKey, Key: key1}}}
 	m := newTestModelWithMessages(nil, d)
 	m.accounts[0].Name = "me@example.test"
 	m.openXMPPLink("xmpp:carol@example.com?omemo-sid-12=" + key1)
@@ -155,7 +155,7 @@ func TestCopyKeyLink(t *testing.T) {
 	if copied != "" {
 		t.Errorf("copied %q on an error", copied)
 	}
-	m.handleEventMsg(OwnKeysMsg{Devices: []OmemoDevice{{Protocol: "v1", ID: 12, Fingerprint: bobKey}}})
+	m.handleEventMsg(OwnKeysMsg{Devices: []OmemoDevice{{Protocol: "v1", ID: 12, Fingerprint: bobKey, Key: key1}}})
 	if want := "xmpp:me@example.com?omemo-sid-12=" + key1; copied != want {
 		t.Errorf("copied %q, want %q", copied, want)
 	}

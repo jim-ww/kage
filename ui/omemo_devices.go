@@ -23,6 +23,9 @@ type OmemoDevice struct {
 	// daemon's omemoFingerprint), for comparing against what the device
 	// itself shows; "" if its bundle couldn't be fetched.
 	Fingerprint string
+	// Key is the identity key itself in hex, as its bundle has it: not what
+	// Fingerprint shows for v2.
+	Key string
 	// Trust is whether messages are encrypted for it; "" where unknown.
 	Trust DeviceTrust
 }

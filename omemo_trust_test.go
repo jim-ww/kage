@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -84,7 +85,7 @@ func TestSetDeviceTrust(t *testing.T) {
 	a := &adapter{sessions: []*accountSession{{account: config.Account{JID: "alice@example.com"}, db: db}}}
 	store := kageomemo.NewStore(db, "alice@example.com", omemolib.ProtocolV2, nil)
 	key := []byte{0xaa, 0xbb, 0xcc, 0xdd}
-	d := ui.OmemoDevice{Protocol: "v2", ID: 7, Fingerprint: omemoFingerprint(key)}
+	d := ui.OmemoDevice{Protocol: "v2", ID: 7, Key: hex.EncodeToString(key)}
 
 	if err := a.SetDeviceTrust(0, "bob@example.com", d, ui.DeviceVerified); err != nil {
 		t.Fatal(err)
@@ -99,7 +100,7 @@ func TestSetDeviceTrust(t *testing.T) {
 		t.Error("the device's key wasn't kept: bob has no verified device")
 	}
 
-	d.Fingerprint = omemoFingerprint([]byte{1, 2, 3, 4})
+	d.Key = "01020304"
 	if err := a.SetDeviceTrust(0, "bob@example.com", d, ui.DeviceTrusted); err == nil {
 		t.Error("trust set on a key the device no longer has")
 	}

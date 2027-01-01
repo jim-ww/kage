@@ -3,6 +3,7 @@ module github.com/jim-ww/kage
 go 1.26.4
 
 require (
+	filippo.io/edwards25519 v1.2.0
 	fyne.io/systray v1.12.2
 	github.com/alecthomas/chroma/v2 v2.27.0
 	github.com/atotto/clipboard v0.1.4
@@ -41,7 +42,6 @@ require (
 )
 
 require (
-	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/dlclark/regexp2/v2 v2.14.0 // indirect
 	github.com/gdamore/encoding v1.0.1 // indirect

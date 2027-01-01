@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"filippo.io/edwards25519"
 	"github.com/jim-ww/kage/call"
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/aesgcm"
@@ -555,7 +556,7 @@ func (a *adapter) FetchOwnDeviceList(accountIdx int) (ui.OmemoDeviceListMsg, err
 	fingerprintDevices(ctx, s, devices)
 	for _, l := range local {
 		if i := slices.IndexFunc(devices, func(d ui.OmemoDevice) bool { return d.Protocol == l.Protocol && d.ID == l.ID }); i >= 0 {
-			devices[i].Fingerprint = l.Fingerprint
+			devices[i].Fingerprint, devices[i].Key = l.Fingerprint, l.Key
 		}
 	}
 	return ui.OmemoDeviceListMsg{AccountIdx: accountIdx, Local: local, Devices: devices}, nil
@@ -589,15 +590,30 @@ func fingerprintDevices(ctx context.Context, s *accountSession, devices []ui.Ome
 				slog.Debug("fetching own device bundle for its fingerprint", "jid", s.account.JID, "device", d.ID, "protocol", d.Protocol, "err", err)
 				return
 			}
-			d.Fingerprint = omemoFingerprint(bundle.IdentityKey)
+			setDeviceKey(d, bundle.IdentityKey)
 		})
 	}
 	wg.Wait()
 }
 
-// omemoFingerprint renders an OMEMO identity key the way other clients
-// show it for comparison: lowercase hex in groups of eight.
-func omemoFingerprint(identityKey []byte) string {
+// setDeviceKey gives d its identity key, as its protocol has it.
+func setDeviceKey(d *ui.OmemoDevice, identityKey []byte) {
+	d.Key = hex.EncodeToString(identityKey)
+	d.Fingerprint = omemoFingerprint(d.Protocol, identityKey)
+}
+
+// omemoFingerprint renders an identity key of OMEMO protocol ("v1" | "v2")
+// the way other clients show it for comparison: lowercase hex in groups of
+// eight, of its Curve25519 form (XEP-0384 §8), which v2's Ed25519 keys are
+// converted to. "" for a v2 key that isn't one.
+func omemoFingerprint(protocol string, identityKey []byte) string {
+	if protocol == "v2" {
+		p, err := new(edwards25519.Point).SetBytes(identityKey)
+		if err != nil {
+			return ""
+		}
+		identityKey = p.BytesMontgomery()
+	}
 	h := hex.EncodeToString(identityKey)
 	groups := make([]string, 0, (len(h)+7)/8)
 	for len(h) > 8 {

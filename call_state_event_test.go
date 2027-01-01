@@ -101,7 +101,7 @@ func TestOmemoFingerprintGroups(t *testing.T) {
 		key[i] = byte(i)
 	}
 	want := "00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f"
-	if got := omemoFingerprint(key); got != want {
+	if got := omemoFingerprint("v1", key); got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
