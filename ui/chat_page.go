@@ -255,7 +255,6 @@ func (m *Model) chatSettings(chat Chat, body *chatPageBody) []settingsSection {
 	}
 	return append(sections,
 		settingsSection{title: "More", rows: []settingsRow{
-			{label: "Send a file directly, device to device", run: (*Model).actionSendFileDirect},
 			{label: "Re-sync history from the server", now: true, run: (*Model).actionResyncChat},
 		}},
 		settingsSection{title: "Danger zone", rows: []settingsRow{

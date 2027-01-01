@@ -126,7 +126,7 @@ func TestChatMenuIsShort(t *testing.T) {
 	for _, it := range m.chatItemContextMenuItems(0) {
 		labels = append(labels, it.label)
 	}
-	want := "Rename, Pin chat, Mute notifications, Info and settings, Hide chat, Block contact"
+	want := "Rename, Pin chat, Mute notifications, Send a file directly, Info and settings, Hide chat, Block contact"
 	if got := strings.Join(labels, ", "); got != want {
 		t.Errorf("chat menu = %q, want %q", got, want)
 	}

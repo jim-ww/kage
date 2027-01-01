@@ -266,6 +266,7 @@ func (m *Model) chatItemContextMenuItems(idx int) []contextMenuItem {
 		{label: "Rename", key: 'r', run: (*Model).actionRenameChat},
 		pinItem(chat),
 		muteItem(chat),
+		{label: "Send a file directly", key: 'f', run: (*Model).actionSendFileDirect},
 		{label: "Info and settings", key: 'i', run: (*Model).actionChatInfo},
 		{label: "Hide chat", key: 'h', run: (*Model).actionHideChat},
 		{label: block, key: 'b', run: (*Model).actionToggleBlockChat},
