@@ -251,7 +251,7 @@ func (e Encrypter) DecryptVerify(ciphertext []byte) (Verified, error) {
 // UserIDs are the User IDs of fingerprint's key in the keyrings that
 // aren't revoked.
 func (e Encrypter) UserIDs(fingerprint string) ([]string, error) {
-	out, err := exec.Command("gpg", append(e.keyrings(), "--batch", "--list-keys", "--with-colons", fingerprint)...).Output()
+	out, err := command(context.Background(), append(e.keyrings(), "--batch", "--list-keys", "--with-colons", fingerprint)...).Output()
 	if err != nil {
 		return nil, fmt.Errorf("listing key %s: %w", fingerprint, err)
 	}
@@ -365,7 +365,7 @@ func listSecretKeyFingerprints(query string) ([]string, error) {
 	if query != "" {
 		args = append(args, "--", query)
 	}
-	out, err := exec.Command("gpg", args...).Output()
+	out, err := command(context.Background(), args...).Output()
 	if err != nil {
 		return nil, fmt.Errorf("listing secret keys: %w", err)
 	}
@@ -449,7 +449,7 @@ func (e Encrypter) Has(fingerprint string) bool {
 // keyrings can be encrypted to now: not revoked, expired or disabled, and
 // with an encryption key that isn't either.
 func (e Encrypter) CanEncryptTo(fingerprints []string) ([]string, error) {
-	out, err := exec.Command("gpg", append(append(e.keyrings(), "--batch", "--list-keys", "--with-colons", "--"), fingerprints...)...).Output()
+	out, err := command(context.Background(), append(append(e.keyrings(), "--batch", "--list-keys", "--with-colons", "--"), fingerprints...)...).Output()
 	// It fails if one isn't there, listing the others.
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {
@@ -492,7 +492,7 @@ func primaryFingerprints(listing []byte) []string {
 // listKeyFingerprints returns the fingerprint(s) of public keys matching
 // query (a key ID, fingerprint, or email — anything gpg --list-keys accepts).
 func (e Encrypter) listKeyFingerprints(query string) ([]string, error) {
-	out, err := exec.Command("gpg", append(e.keyrings(), "--batch", "--list-keys", "--with-colons", query)...).Output()
+	out, err := command(context.Background(), append(e.keyrings(), "--batch", "--list-keys", "--with-colons", query)...).Output()
 	if err != nil {
 		return nil, fmt.Errorf("listing keys: %w", err)
 	}
@@ -506,6 +506,13 @@ func (e Encrypter) listKeyFingerprints(query string) ([]string, error) {
 	return fprs, nil
 }
 
+// command is gpg run with args. It never goes online: gpg.conf may have it
+// fetch keys by itself, which would tell a key server, or a signature's
+// writer, who's reading, and go around an account's proxy.
+func command(ctx context.Context, args ...string) *exec.Cmd {
+	return exec.CommandContext(ctx, "gpg", append([]string{"--disable-dirmngr"}, args...)...)
+}
+
 // run runs gpg with args, stdin as its input, returning its output.
 func (e Encrypter) run(stdin []byte, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), e.timeout())
@@ -514,7 +521,7 @@ func (e Encrypter) run(stdin []byte, args ...string) ([]byte, error) {
 	slog.Debug("gpg: running", "args", args, "stdin_bytes", len(stdin), "timeout", e.timeout())
 	start := time.Now()
 
-	cmd := exec.CommandContext(ctx, "gpg", args...)
+	cmd := command(ctx, args...)
 	cmd.Stdin = bytes.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -561,7 +568,7 @@ func (e Encrypter) runStatus(stdin []byte, args ...string) ([]byte, []string, er
 	ctx, cancel := context.WithTimeout(context.Background(), e.timeout())
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "gpg", args...)
+	cmd := command(ctx, args...)
 	cmd.Stdin = bytes.NewReader(stdin)
 	stdout, stderr := limitedBuffer{left: maxDecrypted}, limitedBuffer{left: maxDecrypted}
 	cmd.Stdout = &stdout
@@ -612,7 +619,7 @@ func IsSignLocked(err error) bool {
 // passphrase and cache it: run on a terminal, a tty pinentry prompts there
 // (GPG_TTY tells gpg-agent which one).
 func UnlockCommand(keyID string) *exec.Cmd {
-	cmd := exec.Command("gpg", "--yes", "--armor", "--local-user", keyID, "--output", os.DevNull, "--sign")
+	cmd := command(context.Background(), "--yes", "--armor", "--local-user", keyID, "--output", os.DevNull, "--sign")
 	cmd.Stdin = strings.NewReader("kage unlock probe")
 	cmd.Env = os.Environ()
 	if tty, err := os.Readlink("/proc/self/fd/0"); err == nil && strings.HasPrefix(tty, "/dev/") {
