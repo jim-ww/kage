@@ -298,6 +298,10 @@ type ICEServer struct {
 // LockConfig is locking kage, so that it shows nothing until the storage
 // password is typed.
 type LockConfig struct {
+	// LockAtStart has kage ask for the storage password each time you open
+	// it, unless another of its windows is open already. It takes a storage
+	// password.
+	LockAtStart bool `toml:"at_start,omitempty"`
 	// LockAfterMinutes locks kage by itself after that many minutes
 	// without a key pressed or the mouse moved in it, though not during a
 	// call; 0 never does. It takes a storage password.

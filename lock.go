@@ -12,6 +12,7 @@ import (
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/daemon"
+	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/ui"
 )
 
@@ -25,6 +26,9 @@ var screenLocked atomic.Bool
 // reported input, in Unix nanoseconds: the wall clock, for time asleep to
 // count.
 var lockAfter, lastInput atomic.Int64
+
+// lockAtStart mirrors cfg.LockAtStart, for tuiOpened.
+var lockAtStart atomic.Bool
 
 // lockIdleCheck is how often lockWhenIdle looks for input having stopped.
 const lockIdleCheck = 5 * time.Second
@@ -83,6 +87,34 @@ func (a *adapter) Unlock(password string) error {
 	}
 	a.setLocked(false)
 	return nil
+}
+
+// tuiOpened notes a TUI starting, and is whether it starts locked:
+// lock.at_start locks kage as the first one opens. Not as the last one
+// closes, which would have notifications name nobody from then on.
+func (a *adapter) tuiOpened(client ipc.ClientID) (locked bool, err error) {
+	lockMu.Lock()
+	defer lockMu.Unlock()
+	if lockAtStart.Load() && len(a.tuis) == 0 {
+		switch err := a.canLock(context.Background()); {
+		case err == nil:
+			a.setLocked(true)
+		case !errors.Is(err, errNoLockPassword):
+			return false, err
+		}
+	}
+	if a.tuis == nil {
+		a.tuis = map[ipc.ClientID]bool{}
+	}
+	a.tuis[client] = true
+	return screenLocked.Load(), nil
+}
+
+// tuiClosed forgets a TUI that's gone.
+func (a *adapter) tuiClosed(client ipc.ClientID) {
+	lockMu.Lock()
+	defer lockMu.Unlock()
+	delete(a.tuis, client)
 }
 
 // checkStoragePassword is errWrongPassword unless password opens the storage

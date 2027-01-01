@@ -402,6 +402,12 @@ The TURN server's password, in plain text: prefer password_cmd.
 
 Locking kage, so that it shows nothing until the storage password is typed.
 
+### `at_start`
+
+boolean · default `false`
+
+Has kage ask for the storage password each time you open it, unless another of its windows is open already. It takes a storage password.
+
 ### `after_minutes`
 
 integer · default `0`

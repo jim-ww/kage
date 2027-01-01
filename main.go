@@ -224,7 +224,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 
 	locked := false
 	if versionNotice == "" { // else it may not know the question
-		if locked, err = client.locked(); err != nil {
+		if locked, err = client.opened(); err != nil {
 			return fmt.Errorf("asking the background service whether kage is locked: %w", err)
 		}
 	}

@@ -401,6 +401,7 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 		// chat it had open/focused, and don't leave peers seeing a typing
 		// indicator it never got around to clearing.
 		a.clearTyping(client)
+		a.tuiClosed(client)
 		a.chatFocusChanged(clientFocus.forget(client))
 		a.reportActivity()
 	}
@@ -478,6 +479,7 @@ func applyConfig(cfg config.Config) {
 	}
 	iceServers.Store(&cfg.ICEServers)
 	callRelay.Store(cfg.Relay)
+	lockAtStart.Store(cfg.LockAtStart)
 	lockAfter.Store(int64(time.Duration(cfg.LockAfterMinutes) * time.Minute))
 	setAudioDevices(cfg.State.AudioInput, cfg.State.AudioOutput)
 	desktopAudioEnabled.Store(!cfg.State.ScreenShareAudioDisabled)

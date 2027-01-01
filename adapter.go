@@ -46,6 +46,8 @@ type adapter struct {
 	keys        *storeKeys
 	useGPG      bool
 	useKeyring  bool
+	// tuis are the TUIs open, under lockMu (tuiOpened).
+	tuis map[ipc.ClientID]bool
 	// wipe is what the wipe password does (wipeAndExit), nil in tests.
 	wipe func()
 

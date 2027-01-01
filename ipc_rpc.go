@@ -176,7 +176,7 @@ func init() {
 	handle(changeStoragePasswordReq{})
 	handle(lockReq{})
 	handle(unlockReq{})
-	handle(lockedReq{})
+	handle(openedReq{})
 	handle(setWipePasswordReq{})
 	handle(inputReq{})
 	handle(changeAccountPasswordReq{})
@@ -855,9 +855,12 @@ func (c setWipePasswordReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.SetWipePassword(c.Password)
 }
 
-type lockedReq struct{}
+// openedReq is a TUI starting, asking whether it starts locked.
+type openedReq struct{}
 
-func (lockedReq) run(*daemonServer, ipc.ClientID) (bool, error) { return screenLocked.Load(), nil }
+func (openedReq) run(d *daemonServer, client ipc.ClientID) (bool, error) {
+	return d.a.tuiOpened(client)
+}
 
 type inputReq struct{}
 

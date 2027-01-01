@@ -514,9 +514,9 @@ func (c *ipcClient) ReportInput() {
 	}
 }
 
-// locked is whether kage is locked as this TUI starts; later, LockedMsg says
-// so.
-func (c *ipcClient) locked() (bool, error) { return do(c.conn, lockedReq{}) }
+// opened tells the daemon this TUI starts, and is whether it starts locked;
+// later, LockedMsg says so.
+func (c *ipcClient) opened() (locked bool, err error) { return do(c.conn, openedReq{}) }
 
 func (c *ipcClient) RotateStorageKey() ui.Msg {
 	rot, err := do(c.conn, rotateStorageKeyReq{})

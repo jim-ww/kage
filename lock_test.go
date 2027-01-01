@@ -104,3 +104,34 @@ func TestLockedChatIsNotRead(t *testing.T) {
 		t.Error("read while locked")
 	}
 }
+
+// TestLockAtStart: the first window to open locks kage, another beside it
+// doesn't, and closing them all has the next one lock it again.
+func TestLockAtStart(t *testing.T) {
+	a := newLockAdapter(t, "secret")
+	t.Cleanup(func() { lockAtStart.Store(false) })
+	open := func(id ipc.ClientID, want bool) {
+		t.Helper()
+		if locked, err := a.tuiOpened(id); err != nil || locked != want || screenLocked.Load() != want {
+			t.Fatalf("window %d opens locked %v, %v; want %v", id, locked, err, want)
+		}
+	}
+	open(1, false) // off by default
+	a.tuiClosed(1)
+	lockAtStart.Store(true)
+	open(2, true)
+	if err := a.Unlock("secret"); err != nil {
+		t.Fatal(err)
+	}
+	open(3, false)
+	a.tuiClosed(2)
+	a.tuiClosed(3)
+	if screenLocked.Load() {
+		t.Error("closing the last window locked it")
+	}
+	open(4, true)
+
+	a = newLockAdapter(t, "")
+	screenLocked.Store(false)
+	open(5, false) // nothing to unlock it with
+}

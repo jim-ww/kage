@@ -317,6 +317,10 @@ password_cmd = "pass show xmpp/user"
 # typed.
 [lock]
 
+# Has kage ask for the storage password each time you open it, unless
+# another of its windows is open already. It takes a storage password.
+# at_start = false
+
 # Locks kage by itself after that many minutes without a key pressed or
 # the mouse moved in it, though not during a call; 0 never does. It takes a
 # storage password.
