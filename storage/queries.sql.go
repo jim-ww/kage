@@ -626,6 +626,15 @@ func (q *Queries) DeleteStorageKeySlot(ctx context.Context, slot string) error {
 	return err
 }
 
+const deleteWipePassword = `-- name: DeleteWipePassword :exec
+DELETE FROM wipePassword
+`
+
+func (q *Queries) DeleteWipePassword(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteWipePassword)
+	return err
+}
+
 const getCallPeerFingerprint = `-- name: GetCallPeerFingerprint :one
 SELECT fingerprint, calls
 FROM callPeerFingerprints
@@ -1242,6 +1251,24 @@ func (q *Queries) GetStorageKeyState(ctx context.Context) (GetStorageKeyStateRow
 	row := q.db.QueryRowContext(ctx, getStorageKeyState)
 	var i GetStorageKeyStateRow
 	err := row.Scan(&i.Target, &i.Lastgen)
+	return i, err
+}
+
+const getWipePassword = `-- name: GetWipePassword :one
+SELECT salt, hash
+FROM wipePassword
+WHERE id = FALSE
+`
+
+type GetWipePasswordRow struct {
+	Salt []byte `db:"salt"`
+	Hash []byte `db:"hash"`
+}
+
+func (q *Queries) GetWipePassword(ctx context.Context) (GetWipePasswordRow, error) {
+	row := q.db.QueryRowContext(ctx, getWipePassword)
+	var i GetWipePasswordRow
+	err := row.Scan(&i.Salt, &i.Hash)
 	return i, err
 }
 
@@ -4718,6 +4745,23 @@ type SetStorageKeyStateParams struct {
 
 func (q *Queries) SetStorageKeyState(ctx context.Context, arg SetStorageKeyStateParams) error {
 	_, err := q.db.ExecContext(ctx, setStorageKeyState, arg.Target, arg.LastGen)
+	return err
+}
+
+const setWipePassword = `-- name: SetWipePassword :exec
+INSERT INTO wipePassword (id, salt, hash)
+VALUES (FALSE, ?1, ?2)
+ON CONFLICT(id) DO UPDATE
+SET salt = excluded.salt, hash = excluded.hash
+`
+
+type SetWipePasswordParams struct {
+	Salt []byte `db:"salt"`
+	Hash []byte `db:"hash"`
+}
+
+func (q *Queries) SetWipePassword(ctx context.Context, arg SetWipePasswordParams) error {
+	_, err := q.db.ExecContext(ctx, setWipePassword, arg.Salt, arg.Hash)
 	return err
 }
 

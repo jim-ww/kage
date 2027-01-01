@@ -29,7 +29,16 @@ func (a *adapter) ChangeStoragePassword(newPassword string) error {
 	save := storagePasswordSaver(a.cfgPath, a.useKeyring)
 	ctx := context.Background()
 	if newPassword == "" {
-		return turnOffStorageEncryption(ctx, a.queries, a.keys, save)
+		if err := turnOffStorageEncryption(ctx, a.queries, a.keys, save); err != nil {
+			return err
+		}
+		// Nothing left to lock kage with, and so to type it at.
+		return a.queries.DeleteWipePassword(ctx)
+	}
+	if wipe, err := a.isWipePassword(ctx, newPassword); err != nil {
+		return err
+	} else if wipe {
+		return errStorageIsWipe
 	}
 	return setStoragePassword(ctx, a.queries, a.keys, newPassword, save)
 }

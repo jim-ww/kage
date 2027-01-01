@@ -70,3 +70,15 @@ History is kept on your computer to show it without asking the server. It can be
 [`ctrl+l`](https://jim-ww.github.io/kage/keys.html.md#lock), or *Lock kage* in the settings, under *App*, hides everything until you type the storage password, in every kage window and in those opened later, also after a restart. It takes a storage password, so set one first. [`lock.after_minutes`](https://jim-ww.github.io/kage/config.html.md#lock.after_minutes) locks it by itself when you've been away. kage stays connected meanwhile: messages arrive, and notifications only say that there are some, not from whom or what they say.
 
 It keeps out someone at your keyboard, in kage. It isn't a barrier for someone using your account on the computer outside of kage, who can read the files and the keyring as you can: lock the whole session for that.
+
+## Wipe password
+
+For when someone makes you unlock kage. Set a second password in the settings, under *App*, *Wipe password*. Typed at the lock screen instead of the storage password, it erases what kage keeps on this computer, without asking, and closes kage as if it had crashed. Opened again, kage asks for an account, as on its first day.
+
+Erased are the database with your history and OMEMO keys, config.toml and state.toml with your accounts and settings, the passwords kage put in your keyring, contacts' GPG keys, logs, and downloaded attachments and avatars, those kept in [`media.attachments_dir`](https://jim-ww.github.io/kage/config.html.md#media.attachments_dir) included. Files are overwritten before they're removed. Where config.toml is a link, into a dotfiles repository or the Nix store, only the link is removed.
+
+What it can't reach:
+
+- files you saved elsewhere, `kage export` backups, and your own GPG keys;
+- what your server and contacts have: your account and its message archive stay as they are, and this device stays in your OMEMO device list;
+- old blocks an SSD, or a file system with snapshots such as Btrfs, may hold on to for a while. Full disk encryption covers that, as does the storage password for the messages themselves, if nobody gets it.

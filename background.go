@@ -404,6 +404,7 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 		a.chatFocusChanged(clientFocus.forget(client))
 		a.reportActivity()
 	}
+	a.wipe = a.wipeAndExit
 	a.restoreLock(ctx, cfg.State.Locked)
 	go a.lockWhenIdle(ctx)
 	ds := &daemonServer{a: a, srv: srv}

@@ -46,6 +46,8 @@ type adapter struct {
 	keys        *storeKeys
 	useGPG      bool
 	useKeyring  bool
+	// wipe is what the wipe password does (wipeAndExit), nil in tests.
+	wipe func()
 
 	uploadCancelsMu sync.Mutex
 	uploadCancels   map[string]context.CancelFunc // keyed by local file path, see UploadFile/CancelUpload

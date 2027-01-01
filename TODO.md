@@ -29,7 +29,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - per-account SOCKS5 proxy (Tor): the connection, DNS lookups (SRV included), uploads, downloads, link previews and avatars all go through it, nothing around it; when it's down the account stays offline. Calls and direct transfers only through a TURN relay over TCP, else off
 - sign up on servers that ask for a CAPTCHA (XEP-0158, image as XEP-0231 data) or other fields: show the server's form (see 0077)
 - disappearing messages (XEP-0466, `urn:xmpp:ephemeral:0`): a timer per chat, and a default for new ones. Decide first whether a contact's timer deletes our copy: a retraction never does
-- ? wipe password: typed instead of the storage password, deletes local data (messages, keys, accounts) and starts as if never used. Needs the password to be asked for, not read from the keyring or `password_cmd`; saved attachments and exports need deciding
 - fingerprints as words too, easier to read aloud, the hex one still shown for other clients; with clove's word list and encoding if the license fits, so the two can be compared
 - security: sandbox (Landlock, seccomp) for what decodes other people's images and video, in a process of its own: the TUI itself opens files, runs gpg and saves attachments, so it can't be sealed whole
 - ? post-quantum OMEMO (`urn:monocles:omemo-pq:1`, a proto-XEP: monocles, clove): needs support in omemo-go; wait for the spec to settle

@@ -503,6 +503,11 @@ func (c *ipcClient) Unlock(password string) error {
 	return err
 }
 
+func (c *ipcClient) SetWipePassword(password string) error {
+	_, err := do(c.conn, setWipePasswordReq{Password: password})
+	return err
+}
+
 func (c *ipcClient) ReportInput() {
 	if _, err := do(c.conn, inputReq{}); err != nil {
 		slog.Debug("reporting input", "err", err)

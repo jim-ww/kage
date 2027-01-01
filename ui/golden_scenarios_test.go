@@ -115,6 +115,9 @@ var baseScenarios = []goldenScenario{
 		d.send(LockedMsg{Locked: true})
 		d.typ("hunter2")
 	}},
+	{name: "form/wipe-password", world: defaultWorld, steps: func(d *driver) {
+		d.m.openWipePassword()
+	}},
 	{name: "screen/locked-wrong-password", world: defaultWorld, steps: func(d *driver) {
 		d.send(LockedMsg{Locked: true})
 		d.send(unlockFailedMsg{errString("wrong password")})

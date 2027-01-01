@@ -177,6 +177,7 @@ func init() {
 	handle(lockReq{})
 	handle(unlockReq{})
 	handle(lockedReq{})
+	handle(setWipePasswordReq{})
 	handle(inputReq{})
 	handle(changeAccountPasswordReq{})
 	handle(deleteAccountReq{})
@@ -846,6 +847,12 @@ type unlockReq struct{ Password string }
 
 func (c unlockReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.Unlock(c.Password)
+}
+
+type setWipePasswordReq struct{ Password string }
+
+func (c setWipePasswordReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.SetWipePassword(c.Password)
 }
 
 type lockedReq struct{}

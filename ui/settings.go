@@ -467,6 +467,7 @@ func (m *Model) appSettings() []settingsSection {
 		{title: "Local storage", rows: []settingsRow{
 			{label: "Storage password", run: (*Model).openChangePasswordPopup},
 			{label: "Lock kage", now: true, run: (*Model).lockNow},
+			{label: "Wipe password", run: (*Model).openWipePassword},
 			{label: "Rotate storage key", now: true, run: (*Model).confirmRotateStorageKey},
 		}},
 		{title: "Calls", rows: calls},

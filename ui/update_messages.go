@@ -645,6 +645,9 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		cmd := m.SetLocked(msg.Locked)
 		return m, cmd, true
 
+	case wipePasswordSetMsg:
+		return m, m.onWipePasswordSet(msg), true
+
 	case lockFailedMsg:
 		return m, m.showNotification("not locked: " + msg.err.Error()), true
 

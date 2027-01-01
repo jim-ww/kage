@@ -60,15 +60,26 @@ func (a *adapter) Lock() error {
 	return nil
 }
 
-// Unlock unlocks every TUI, if password is the storage password.
+// Unlock unlocks every TUI, if password is the storage password. The wipe
+// password erases everything instead (SetWipePassword).
 func (a *adapter) Unlock(password string) error {
 	lockMu.Lock()
 	defer lockMu.Unlock()
 	if !screenLocked.Load() {
 		return nil
 	}
-	if err := a.checkStoragePassword(context.Background(), password); err != nil {
+	ctx := context.Background()
+	// Both are checked each time, for an answer to take as long.
+	wipe, werr := a.isWipePassword(ctx, password)
+	err := a.checkStoragePassword(ctx, password)
+	if wipe && a.wipe != nil {
+		a.wipe()
+	}
+	if err != nil {
 		return err
+	}
+	if werr != nil {
+		slog.Warn("unlocking", "err", werr)
 	}
 	a.setLocked(false)
 	return nil

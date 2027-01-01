@@ -75,6 +75,7 @@ func (stubDaemon) DeleteAccount(int) Msg                                        
 func (stubDaemon) ChangeStoragePassword(string) error                               { return nil }
 func (stubDaemon) Lock() error                                                      { return nil }
 func (stubDaemon) Unlock(string) error                                              { return nil }
+func (stubDaemon) SetWipePassword(string) error                                     { return nil }
 func (stubDaemon) ReportInput()                                                     {}
 func (stubDaemon) RotateStorageKey() Msg                                            { return nil }
 func (stubDaemon) SaveState(StateChange) error                                      { return nil }

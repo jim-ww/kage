@@ -287,3 +287,9 @@ type Storagekeystate struct {
 	Target  int64 `db:"target"`
 	Lastgen int64 `db:"lastgen"`
 }
+
+type Wipepassword struct {
+	ID   bool   `db:"id"`
+	Salt []byte `db:"salt"`
+	Hash []byte `db:"hash"`
+}

@@ -519,3 +519,12 @@ CREATE TABLE IF NOT EXISTS rosterJIDs (
 
 	PRIMARY KEY (accountJID, jid)
 ) WITHOUT ROWID;
+
+-- The wipe password (lock.go): typed at the lock screen instead of the
+-- storage password, it erases what kage keeps here. hash is derived from it
+-- and salt as a wrapping key is (localstore.DeriveKey).
+CREATE TABLE IF NOT EXISTS wipePassword (
+	id   BOOLEAN PRIMARY KEY DEFAULT FALSE CHECK (id = FALSE),
+	salt BLOB NOT NULL,
+	hash BLOB NOT NULL
+) WITHOUT ROWID;

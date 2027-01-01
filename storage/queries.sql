@@ -1446,3 +1446,17 @@ SET data = sqlc.arg(data), keyGen = sqlc.arg(key_gen)
 WHERE accountJID = sqlc.arg(account_jid) AND protocol = sqlc.arg(protocol)
 	AND peerJID = sqlc.arg(peer_jid) AND deviceID = sqlc.arg(device_id)
 	AND keyGen = sqlc.arg(old_key_gen) AND data = sqlc.arg(old_data);
+
+-- name: GetWipePassword :one
+SELECT salt, hash
+FROM wipePassword
+WHERE id = FALSE;
+
+-- name: SetWipePassword :exec
+INSERT INTO wipePassword (id, salt, hash)
+VALUES (FALSE, sqlc.arg(salt), sqlc.arg(hash))
+ON CONFLICT(id) DO UPDATE
+SET salt = excluded.salt, hash = excluded.hash;
+
+-- name: DeleteWipePassword :exec
+DELETE FROM wipePassword;

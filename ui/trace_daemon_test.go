@@ -335,6 +335,11 @@ func (r *recordingDaemon) Unlock(p0 string) error {
 	return r.d.Unlock(p0)
 }
 
+func (r *recordingDaemon) SetWipePassword(p0 string) error {
+	r.record("SetWipePassword", p0)
+	return r.d.SetWipePassword(p0)
+}
+
 func (r *recordingDaemon) ReportInput() {
 	r.record("ReportInput")
 	r.d.ReportInput()

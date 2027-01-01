@@ -225,6 +225,9 @@ type Daemon interface {
 	// It fails without a storage password.
 	Lock() error
 	Unlock(password string) error
+	// SetWipePassword sets the password that, given to Unlock, erases
+	// everything kage keeps on this computer and stops it; "" removes it.
+	SetWipePassword(password string) error
 	// ReportInput says there was input here, for lock.after_minutes.
 	ReportInput()
 
