@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jim-ww/kage/publichttp"
+	"github.com/jim-ww/kage/socks"
 )
 
 // pngServer serves one PNG at any path, counting requests.
@@ -68,7 +69,7 @@ func TestAttachmentCachedDrawsPreview(t *testing.T) {
 	srv, _ := pngServer(t, 32, 32)
 	url := srv.URL + "/cat.png"
 	m := newTestModelWithMessages([]Message{{ID: "a", Content: url, Attachments: []string{url}}}, &stubDaemon{})
-	if err := DownloadToCache(url, "bob@example.test", 1<<20); err != nil {
+	if err := DownloadToCache(webRoute{}, url, "bob@example.test", 1<<20); err != nil {
 		t.Fatal(err)
 	}
 	next, cmd := m.Update(AttachmentCachedMsg{From: "bob@example.test", Target: url})
@@ -83,7 +84,7 @@ func TestDownloadToCacheSizeCap(t *testing.T) {
 	withMediaCache(t)
 	srv, _ := pngServer(t, 32, 32)
 	url := srv.URL + "/big.png"
-	if err := DownloadToCache(url, "bob@example.test", 10); err == nil {
+	if err := DownloadToCache(webRoute{}, url, "bob@example.test", 10); err == nil {
 		t.Fatal("file over the cap was downloaded")
 	}
 	if isAttachmentDownloaded(url, "bob@example.test") {
@@ -98,13 +99,15 @@ func TestAutoDownloadRefusesLocal(t *testing.T) {
 	withMediaCache(t)
 	srv, hits := pngServer(t, 8, 8)
 	prev := autoFetchClient
-	autoFetchClient = func(trusted []string) *http.Client { return publichttp.NewClient(mediaFetchTimeout, trusted...) }
+	autoFetchClient = func(via *socks.Proxy, trusted []string) *http.Client {
+		return publichttp.NewClientVia(via, mediaFetchTimeout, trusted...)
+	}
 	publichttp.AllowLoopback(false)
 	t.Cleanup(func() { autoFetchClient = prev; publichttp.AllowLoopback(true) })
-	if err := AutoDownloadToCache(srv.URL+"/cat.png", "bob@example.test", 1<<20, nil); err == nil || hits.Load() != 0 {
+	if err := AutoDownloadToCache(t.Context(), nil, srv.URL+"/cat.png", "bob@example.test", 1<<20, nil); err == nil || hits.Load() != 0 {
 		t.Fatalf("loopback fetched: err=%v hits=%d", err, hits.Load())
 	}
-	if err := AutoDownloadToCache(srv.URL+"/cat.png", "bob@example.test", 1<<20, []string{"127.0.0.1"}); err != nil || hits.Load() != 1 {
+	if err := AutoDownloadToCache(t.Context(), nil, srv.URL+"/cat.png", "bob@example.test", 1<<20, []string{"127.0.0.1"}); err != nil || hits.Load() != 1 {
 		t.Fatalf("trusted host refused: err=%v hits=%d", err, hits.Load())
 	}
 }

@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/ipc"
+	"github.com/jim-ww/kage/socks"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 )
@@ -21,6 +23,7 @@ var errNoSignup = errors.New("the registration has ended, start it again")
 // wants to know in a call's reply and answers in the next call.
 type signup struct {
 	jid, password, gpgKeyID string
+	proxied                 bool
 
 	ctx     context.Context
 	cancel  context.CancelFunc
@@ -58,9 +61,17 @@ func (a *adapter) SignUp(client ipc.ClientID, jid, password, gpgKeyID string) (u
 	if err != nil {
 		return ui.Account{}, nil, err
 	}
+	proxy, err := config.DefaultProxy(a.cfgPath)
+	if err != nil {
+		return ui.Account{}, nil, fmt.Errorf("reading config: %w", err)
+	}
+	via, err := socks.Parse(proxy)
+	if err != nil {
+		return ui.Account{}, nil, err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), signupTimeout)
 	s := &signup{
-		jid: jid, password: password, gpgKeyID: gpgKeyID, ctx: ctx, cancel: cancel,
+		jid: jid, password: password, gpgKeyID: gpgKeyID, proxied: via != nil, ctx: ctx, cancel: cancel,
 		forms: make(chan xmpp.SignupForm), answers: make(chan map[string]string), done: make(chan error, 1),
 	}
 	a.signupsMu.Lock()
@@ -69,7 +80,7 @@ func (a *adapter) SignUp(client ipc.ClientID, jid, password, gpgKeyID string) (u
 	}
 	a.signups[client] = s
 	a.signupsMu.Unlock()
-	go func() { s.done <- xmpp.Register(ctx, jid, password, nil, s.ask) }()
+	go func() { s.done <- xmpp.Register(ctx, jid, password, nil, via.Isolated(jid), s.ask) }()
 	return a.signUpStep(client, s, nil)
 }
 
@@ -108,7 +119,7 @@ func (a *adapter) signUpStep(client ipc.ClientID, s *signup, answers map[string]
 		case give <- answers:
 			give = nil
 		case form := <-s.forms:
-			return ui.Account{}, signupForm(form), nil
+			return ui.Account{}, signupForm(form, s.proxied), nil
 		case err = <-s.done:
 			waiting = false
 		}
@@ -124,7 +135,7 @@ func (a *adapter) signUpStep(client ipc.ClientID, s *signup, answers map[string]
 	var elsewhere *xmpp.SignupNeedsMoreError
 	switch {
 	case errors.As(err, &elsewhere) && elsewhere.URL != "":
-		return ui.Account{}, &ui.SignupForm{Instructions: elsewhere.Instructions, WebPage: elsewhere.URL}, nil
+		return ui.Account{}, &ui.SignupForm{Instructions: elsewhere.Instructions, WebPage: elsewhere.URL, Proxied: s.proxied}, nil
 	case err != nil && ended:
 		return ui.Account{}, nil, errNoSignup
 	case err != nil:
@@ -137,9 +148,9 @@ func (a *adapter) signUpStep(client ipc.ClientID, s *signup, answers map[string]
 	return acct, nil, nil
 }
 
-func signupForm(form xmpp.SignupForm) *ui.SignupForm {
+func signupForm(form xmpp.SignupForm, proxied bool) *ui.SignupForm {
 	return &ui.SignupForm{
 		Instructions: form.Instructions, Settings: roomSettings(form.Fields),
-		Picture: form.Picture, PictureURL: form.PictureURL, Refusal: form.Refusal,
+		Picture: form.Picture, PictureURL: form.PictureURL, Refusal: form.Refusal, Proxied: proxied,
 	}
 }

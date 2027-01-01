@@ -75,6 +75,7 @@
 
 <h2 id="hiding-your-ip-address">Hiding your IP address</h2>
 <p>Connecting directly tells the other side your IP address, and so roughly where you are. <a href="config.html#calls.relay"><code>calls.relay</code></a> sends calls, and files sent directly, through a relay instead: with <code>"strangers"</code>, those with people who aren't your contacts; with <code>"all"</code>, everyone's. They then only see the relay's address. The relay, a TURN server, sees yours, but not what's said, which stays encrypted between the two of you. kage never connects directly in its place: without a relay the call isn't made, or can't be answered, and it says so. The next section is about where relays come from.</p>
+<p>An account behind a <a href="how.html">proxy</a> always uses a relay, one that takes TCP.</p>
 
 <h2 id="when-a-call-doesn-t-connect">When a call doesn't connect</h2>
 <p>Calls go directly between the two of you when they can: the two sides try every route they find. To find routes through home routers, kage asks a STUN server how you're seen from outside. Between two strict networks, such as some mobile or office ones, no direct route works, and the call goes through a relay, a TURN server.</p>

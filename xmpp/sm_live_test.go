@@ -91,7 +91,7 @@ func TestStreamResumptionAgainstProsody(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resumed, err := Reconnect(ctx, alice, aliceAcc.pw, devtestTLSConfig(t))
+	resumed, err := Reconnect(ctx, alice, aliceAcc.pw, devtestTLSConfig(t), nil)
 	if err != nil {
 		t.Fatalf("reconnecting alice: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestUnackedResentAfterFailedResume(t *testing.T) {
 	for range alice.Events() {
 	}
 
-	next, err := Reconnect(ctx, alice, aliceAcc.pw, devtestTLSConfig(t))
+	next, err := Reconnect(ctx, alice, aliceAcc.pw, devtestTLSConfig(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestUnackedResentOnResume(t *testing.T) {
 	for range alice.Events() {
 	}
 
-	next, err := Reconnect(ctx, alice, aliceAcc.pw, devtestTLSConfig(t))
+	next, err := Reconnect(ctx, alice, aliceAcc.pw, devtestTLSConfig(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

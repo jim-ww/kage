@@ -375,7 +375,7 @@ var sizeFetchSlots = make(chan struct{}, 4)
 // for: a HEAD brings nothing back to whoever sent the URL, and limiting it
 // would hide sizes on a LAN-hosted server, whose host only the daemon
 // knows to trust. Not to be changed.
-func fetchAttachmentSizeCmd(target string) Cmd {
+func fetchAttachmentSizeCmd(via webRoute, target string) Cmd {
 	return func() Msg {
 		sizeFetchSlots <- struct{}{}
 		defer func() { <-sizeFetchSlots }()
@@ -383,13 +383,13 @@ func fetchAttachmentSizeCmd(target string) Cmd {
 		if downloadURL == "" {
 			return attachmentSizeMsg{target: target}
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(via.context(), 15*time.Second)
 		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, http.MethodHead, downloadURL, nil)
 		if err != nil {
 			return attachmentSizeMsg{target: target}
 		}
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := via.client(http.DefaultClient).Do(req)
 		if err != nil {
 			return attachmentSizeMsg{target: target}
 		}
@@ -423,19 +423,19 @@ func opensViaDownload(target string, isAttachment bool) bool {
 // openWithXDGOpen opens target with xdg-open. A local path or a plain link
 // goes as is; an attachment is downloaded (and decrypted) first, so the
 // file's viewer opens it rather than the browser.
-func openWithXDGOpen(target string, isAttachment bool, jid string) Cmd {
+func openWithXDGOpen(via webRoute, target string, isAttachment bool, jid string) Cmd {
 	if !opensViaDownload(target, isAttachment) {
 		return func() Msg { return openResultMsg{target: target, err: xdgOpen(target)} }
 	}
 
-	return startTransfer(func(ch chan Msg) Msg { return downloadAndOpen(target, jid, ch) })
+	return startTransfer(func(ch chan Msg) Msg { return downloadAndOpen(via, target, jid, ch) })
 }
 
 // downloadAndOpen downloads an attachment into the cache, keyed by the whole
 // target (an aesgcm:// key too), and opens it, reporting progress on ch.
-func downloadAndOpen(target, jid string, ch chan Msg) Msg {
+func downloadAndOpen(via webRoute, target, jid string, ch chan Msg) Msg {
 	result := func(err error) Msg { return openResultMsg{target: target, isAttachment: true, err: err} }
-	dest, err := cacheAttachment(target, jid, ch)
+	dest, err := cacheAttachment(via, target, jid, ch)
 	if err != nil {
 		return result(err)
 	}
@@ -444,7 +444,7 @@ func downloadAndOpen(target, jid string, ch chan Msg) Msg {
 
 // cacheAttachment is target's file in the attachment cache, downloaded (and
 // decrypted) into it first if it isn't there, reporting progress on ch.
-func cacheAttachment(target, jid string, ch chan Msg) (string, error) {
+func cacheAttachment(via webRoute, target, jid string, ch chan Msg) (string, error) {
 	dest, err := attachmentCachePath(target, jid)
 	if err != nil {
 		return "", err
@@ -452,7 +452,7 @@ func cacheAttachment(target, jid string, ch chan Msg) (string, error) {
 	if _, err := os.Stat(dest); err == nil {
 		return dest, nil
 	}
-	tmp, err := fetchAttachmentFile(target, filepath.Dir(dest), ch)
+	tmp, err := fetchAttachmentFile(via, target, filepath.Dir(dest), ch)
 	if err != nil {
 		return "", err
 	}
@@ -470,15 +470,15 @@ func cacheAttachment(target, jid string, ch chan Msg) (string, error) {
 var downloadStallTimeout = time.Minute
 
 // fetchAttachmentFile downloads target - an http(s):// or aesgcm:// URL, the
-// latter decrypted (XEP-0454) - into a new file in dir, readable by the user
+// latter decrypted (XEP-0454) - through the proxy via into a new file in dir, readable by the user
 // alone, reporting progress on ch as it goes. The file is whole, and
 // authenticated, once this returns; it's for the caller to move or remove.
-func fetchAttachmentFile(target, dir string, ch chan Msg) (path string, err error) {
+func fetchAttachmentFile(via webRoute, target, dir string, ch chan Msg) (path string, err error) {
 	downloadURL := attachmentDownloadURL(target)
 	if downloadURL == "" {
 		return "", fmt.Errorf("not a downloadable URL: %s", target)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(via.context())
 	defer cancel()
 	stall := time.AfterFunc(downloadStallTimeout, cancel)
 	defer stall.Stop()
@@ -486,7 +486,7 @@ func fetchAttachmentFile(target, dir string, ch chan Msg) (path string, err erro
 	if err != nil {
 		return "", err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := via.client(http.DefaultClient).Do(req)
 	if err != nil {
 		return "", stalled(ctx, err)
 	}
@@ -618,20 +618,20 @@ func uniqueDestPath(dir, base string) string {
 }
 
 // saveURLToDownloads downloads target, decrypted, into the downloads dir.
-func saveURLToDownloads(target, jid string) Cmd {
-	return startTransfer(func(ch chan Msg) Msg { return downloadToDest(target, "", jid, ch) })
+func saveURLToDownloads(via webRoute, target, jid string) Cmd {
+	return startTransfer(func(ch chan Msg) Msg { return downloadToDest(via, target, "", jid, ch) })
 }
 
 // saveURLToPath downloads target to the explicit destination path dest
 // (from the "save as" prompt) instead of the default downloads directory,
 // overwriting any existing file there — the user chose that exact path.
-func saveURLToPath(target, dest, jid string) Cmd {
-	return startTransfer(func(ch chan Msg) Msg { return downloadToDest(target, dest, jid, ch) })
+func saveURLToPath(via webRoute, target, dest, jid string) Cmd {
+	return startTransfer(func(ch chan Msg) Msg { return downloadToDest(via, target, dest, jid, ch) })
 }
 
 // downloadToDest downloads target to dest, or a new name in the downloads
 // dir for "", reporting progress on ch.
-func downloadToDest(target, dest, jid string, ch chan Msg) Msg {
+func downloadToDest(via webRoute, target, dest, jid string, ch chan Msg) Msg {
 	result := func(err error) Msg { return saveResultMsg{target: target, err: err} }
 	downloadURL := attachmentDownloadURL(target)
 	if downloadURL == "" {
@@ -650,7 +650,7 @@ func downloadToDest(target, dest, jid string, ch chan Msg) Msg {
 		return result(fmt.Errorf("creating %s: %w", filepath.Dir(dest), err))
 	}
 
-	tmp, err := fetchAttachmentFile(target, filepath.Dir(dest), ch)
+	tmp, err := fetchAttachmentFile(via, target, filepath.Dir(dest), ch)
 	if err != nil {
 		return result(err)
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/jim-ww/kage/call/cmdline"
+	"github.com/jim-ww/kage/socks"
 	"github.com/jim-ww/kage/ui"
 )
 
@@ -32,6 +33,16 @@ type Config struct {
 	// KeyringDisabled stops kage from ever reading passwords from the OS
 	// keyring.
 	KeyringDisabled bool `toml:"keyring_disabled,omitempty"`
+
+	// Proxy is a SOCKS5 proxy everything kage does on the network goes
+	// through, for every account without one of its own:
+	// "socks5://127.0.0.1:9050" for Tor, or with a user name and password
+	// "socks5://user:password@host:port". Nothing goes around it: while it's
+	// down, kage is offline. Web links are copied rather than opened, as
+	// your browser would go around it, and so are only kinds of files
+	// opened that load nothing from the web. Setting or changing it has
+	// accounts online reconnect at once.
+	Proxy string `toml:"proxy,omitempty"`
 
 	// Accounts are the XMPP accounts kage connects.
 	Accounts []Account `toml:"accounts,omitempty"`
@@ -507,7 +518,8 @@ func Load(path string) (Config, error) {
 }
 
 // loadStateInto loads state.toml into cfg.State, its account statuses over
-// config's: they're the latest choice.
+// config's: they're the latest choice. An account with no proxy of its own
+// gets config's.
 func loadStateInto(cfg Config) (Config, error) {
 	st, err := loadState(cfg.Path)
 	if err != nil {
@@ -515,6 +527,7 @@ func loadStateInto(cfg Config) (Config, error) {
 	}
 	cfg.State = st
 	for i, acct := range cfg.Accounts {
+		cfg.Accounts[i].Proxy = cmp.Or(acct.Proxy, cfg.Proxy)
 		if status, ok := st.AccountStatuses[acct.JID]; ok {
 			cfg.Accounts[i].Status = status
 		}
@@ -547,6 +560,14 @@ func loadConfigFile(path string) (cfg Config, found bool, err error) {
 	}
 	if _, err := cmdline.Parse(cfg.VideoArgs); err != nil {
 		return cfg, false, fmt.Errorf("config %q: %w", path, err)
+	}
+	if _, err := socks.Parse(cfg.Proxy); err != nil {
+		return cfg, false, fmt.Errorf("config %q: proxy: %w", path, err)
+	}
+	for _, a := range cfg.Accounts {
+		if _, err := socks.Parse(a.Proxy); err != nil {
+			return cfg, false, fmt.Errorf("config %q: proxy of %s: %w", path, a.JID, err)
+		}
 	}
 	for _, s := range cfg.ICEServers {
 		if err := s.check(); err != nil {

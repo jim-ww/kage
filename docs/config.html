@@ -92,6 +92,18 @@ it on too.
 keyring.
 
 </div>
+<div class="opt" id="proxy">
+<div class="opt-head"><a href="#proxy">proxy</a><span class="meta">string</span></div>
+<p>A SOCKS5 proxy everything kage does on the network goes
+through, for every account without one of its own:
+&quot;socks5://127.0.0.1:9050&quot; for Tor, or with a user name and password
+&quot;socks5://user:password@host:port&quot;. Nothing goes around it: while it&apos;s
+down, kage is offline. Web links are copied rather than opened, as
+your browser would go around it, and so are only kinds of files
+opened that load nothing from the web. Setting or changing it has
+accounts online reconnect at once.
+
+</div>
 </div>
 
 
@@ -121,6 +133,13 @@ keyring.
 <div class="opt-head"><a href="#accounts.password">password</a><span class="meta">string</span></div>
 <p>The password itself, in plain text: prefer password_cmd
 or the keyring.
+
+</div>
+<div class="opt" id="accounts.proxy">
+<div class="opt-head"><a href="#accounts.proxy">proxy</a><span class="meta">string</span></div>
+<p>The SOCKS5 proxy this account goes through instead of the
+one for all accounts, if there is one. Set for one account alone, the
+others connect without.
 
 </div>
 <div class="opt" id="accounts.gpg_key_id">

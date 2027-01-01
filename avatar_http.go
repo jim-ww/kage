@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/publichttp"
+	"github.com/jim-ww/kage/socks"
 	"github.com/jim-ww/kage/xmpp"
 )
 
@@ -33,13 +34,10 @@ func (s *accountSession) mayFetchHTTPAvatar(bare string) bool {
 // httpAvatarTimeout bounds fetching an avatar over HTTP, redirects and all.
 const httpAvatarTimeout = 30 * time.Second
 
-// httpAvatarClient reaches public addresses only: an avatar's URL comes
-// from someone else.
-var httpAvatarClient = publichttp.NewClient(httpAvatarTimeout)
-
 // fetchHTTPAvatar is the avatar at link (XEP-0084 §4.2.1), at most
-// xmpp.AvatarMaxBytes of it.
-func fetchHTTPAvatar(ctx context.Context, link string) ([]byte, error) {
+// xmpp.AvatarMaxBytes of it, through via. Only public addresses are reached:
+// the URL comes from someone else.
+func fetchHTTPAvatar(ctx context.Context, via *socks.Proxy, link string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
 	if err != nil {
 		return nil, err
@@ -47,7 +45,9 @@ func fetchHTTPAvatar(ctx context.Context, link string) ([]byte, error) {
 	if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
 		return nil, fmt.Errorf("avatar at a %q URL", req.URL.Scheme)
 	}
-	resp, err := httpAvatarClient.Do(req)
+	web := publichttp.NewClientVia(via, httpAvatarTimeout)
+	defer web.CloseIdleConnections()
+	resp, err := web.Do(req)
 	if err != nil {
 		return nil, err
 	}

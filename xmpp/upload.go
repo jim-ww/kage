@@ -81,7 +81,7 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 	if err := checkSlot(slot); err != nil {
 		return "", err
 	}
-	if err := putFile(ctx, slot, body, size, contentType, onProgress); err != nil {
+	if err := putFile(ctx, c.via.Client(http.DefaultClient), slot, body, size, contentType, onProgress); err != nil {
 		return "", err
 	}
 	c.mu.Lock()
@@ -94,7 +94,7 @@ func (c *Client) Upload(ctx context.Context, name string, body io.Reader, size i
 
 // putFile PUTs body to slot, giving up once nothing's moved for
 // uploadStallTimeout.
-func putFile(ctx context.Context, slot upload.Slot, body io.Reader, size int64, contentType string, onProgress func(sent, total int64)) error {
+func putFile(ctx context.Context, web *http.Client, slot upload.Slot, body io.Reader, size int64, contentType string, onProgress func(sent, total int64)) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	stalled := time.AfterFunc(uploadStallTimeout, func() { cancel(errUploadStalled) })
@@ -109,7 +109,7 @@ func putFile(ctx context.Context, slot upload.Slot, body io.Reader, size int64, 
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := web.Do(req)
 	if err != nil {
 		if context.Cause(ctx) == errUploadStalled {
 			err = errUploadStalled

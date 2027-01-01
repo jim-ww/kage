@@ -24,14 +24,11 @@ const maxEarlyCandidates = 64
 // trickled to the peer; an error, for the file to go in-band, if they
 // aren't to learn our address and there's no relay.
 func (t *fileTransfer) newPeer(ctx context.Context) (*dataChannelPeer, error) {
-	if !t.sess.relayOnly(t.peer) {
-		return newDataChannelPeer(iceServersOf(ctx, t.client, "file transfer", t.sid), false, t.trickle)
-	}
-	servers, err := relayServersOf(ctx, t.client, "file transfer", t.sid)
+	path, err := t.sess.icePathTo(ctx, t.client, t.peer, "file transfer", t.sid)
 	if err != nil {
 		return nil, err
 	}
-	return newDataChannelPeer(servers, true, t.trickle)
+	return newDataChannelPeer(path, t.trickle)
 }
 
 // offerDataChannel is the transport offering the file over a data channel.

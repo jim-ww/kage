@@ -35,7 +35,7 @@ func TestUploadDiscoveryAgainstProsody(t *testing.T) {
 	c.Kill()
 	for range c.Events() {
 	}
-	next, err := Reconnect(ctx, c, acc.pw, devtestTLSConfig(t))
+	next, err := Reconnect(ctx, c, acc.pw, devtestTLSConfig(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

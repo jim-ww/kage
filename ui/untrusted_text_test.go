@@ -24,7 +24,7 @@ func TestLinkPreviewDropsControls(t *testing.T) {
 <meta name="description" content="de&#27;[31msc"></head></html>`))
 	}))
 	defer srv.Close()
-	p, err := fetchLinkPreview(srv.URL)
+	p, err := fetchLinkPreview(webRoute{}, srv.URL)
 	if err != nil {
 		t.Fatal(err)
 	}

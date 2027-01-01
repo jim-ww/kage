@@ -28,6 +28,10 @@ type Account struct {
 	// Password is the password itself, in plain text: prefer password_cmd
 	// or the keyring.
 	Password string `toml:"password,omitempty"`
+	// Proxy is the SOCKS5 proxy this account goes through instead of the
+	// one for all accounts, if there is one. Set for one account alone, the
+	// others connect without.
+	Proxy string `toml:"proxy,omitempty"`
 	// GPGKeyID is your own GPG key: messages in GPG chats are signed with
 	// it and encrypted to it too. Its fingerprint, or a key id or address
 	// that only one of your keys has. It needs a User ID xmpp: and your

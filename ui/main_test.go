@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jim-ww/kage/publichttp"
+	"github.com/jim-ww/kage/socks"
 )
 
 // TestMain keeps every test's attachment cache in a temporary dir, and
@@ -35,7 +36,7 @@ func TestMain(m *testing.M) {
 		return dial(ctx, network, addr)
 	}
 	askedFetchClient = &http.Client{Transport: transport}
-	autoFetchClient = func([]string) *http.Client { return askedFetchClient }
+	autoFetchClient = func(*socks.Proxy, []string) *http.Client { return askedFetchClient }
 	// Link previews refuse loopback outside tests.
 	publichttp.AllowLoopback(true)
 	// Pasting and copying pictures never touch the user's real clipboard.

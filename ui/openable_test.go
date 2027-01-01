@@ -103,7 +103,7 @@ func TestDownloadOutlastingTheStallTimeoutWhileDataFlows(t *testing.T) {
 	srv := serveTLS(t, func(w http.ResponseWriter, _ *http.Request) { trickle(w, 10, 50*time.Millisecond) })
 
 	dest := filepath.Join(t.TempDir(), "slow.bin")
-	msg := downloadToDest(srv.URL+"/slow.bin", dest, "bob@example.test", make(chan Msg, 64)).(saveResultMsg)
+	msg := downloadToDest(webRoute{}, srv.URL+"/slow.bin", dest, "bob@example.test", make(chan Msg, 64)).(saveResultMsg)
 	if msg.err != nil {
 		t.Fatalf("a slow but steady download failed: %v", msg.err)
 	}
@@ -120,7 +120,7 @@ func TestDownloadGivesUpWhenDataStops(t *testing.T) {
 	})
 
 	dir := t.TempDir()
-	msg := downloadToDest(srv.URL+"/stuck.bin", filepath.Join(dir, "stuck.bin"), "bob@example.test", make(chan Msg, 64)).(saveResultMsg)
+	msg := downloadToDest(webRoute{}, srv.URL+"/stuck.bin", filepath.Join(dir, "stuck.bin"), "bob@example.test", make(chan Msg, 64)).(saveResultMsg)
 	if msg.err == nil || !strings.Contains(msg.err.Error(), "no data for") {
 		t.Fatalf("err = %v, want it to say the download stalled", msg.err)
 	}
@@ -151,7 +151,7 @@ func TestDownloadOfTamperedCiphertextLeavesNothing(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	msg := downloadToDest(target, filepath.Join(dir, "file.txt"), "bob@example.test", make(chan Msg, 64)).(saveResultMsg)
+	msg := downloadToDest(webRoute{}, target, filepath.Join(dir, "file.txt"), "bob@example.test", make(chan Msg, 64)).(saveResultMsg)
 	if msg.err == nil {
 		t.Fatal("a tampered file was saved")
 	}
@@ -174,7 +174,7 @@ func TestDecryptedCacheIsTheUsersAlone(t *testing.T) {
 	}
 
 	dest := filepath.Join(t.TempDir(), "file.txt")
-	if msg := downloadToDest(target, dest, "bob@example.test", make(chan Msg, 64)).(saveResultMsg); msg.err != nil {
+	if msg := downloadToDest(webRoute{}, target, dest, "bob@example.test", make(chan Msg, 64)).(saveResultMsg); msg.err != nil {
 		t.Fatal(msg.err)
 	}
 	cached := attachmentLocalPath(target, "bob@example.test")
@@ -194,7 +194,7 @@ func TestDecryptedCacheIsTheUsersAlone(t *testing.T) {
 	xdgOpen = func(path string) error { opened = path; return nil }
 	t.Cleanup(func() { xdgOpen = prevOpen })
 	os.Remove(cached)
-	downloadAndOpen(target, "bob@example.test", make(chan Msg, 64))
+	downloadAndOpen(webRoute{}, target, "bob@example.test", make(chan Msg, 64))
 	if opened != cached {
 		t.Fatalf("opened %q, want the cached file", opened)
 	}
@@ -215,7 +215,7 @@ func TestSaveToDownloadsNeverOverwrites(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	msg := downloadToDest(srv.URL+"/file.txt", "", "bob@example.test", make(chan Msg, 64)).(saveResultMsg)
+	msg := downloadToDest(webRoute{}, srv.URL+"/file.txt", "", "bob@example.test", make(chan Msg, 64)).(saveResultMsg)
 	if msg.err != nil {
 		t.Fatal(msg.err)
 	}
@@ -282,7 +282,7 @@ func TestDownloadToDest(t *testing.T) {
 	}
 	for _, target := range []string{srv.URL + "/plain/file.txt", encURL} {
 		dest := filepath.Join(t.TempDir(), "saved.txt")
-		msg := downloadToDest(target, dest, "bob@example.test", make(chan Msg, 64)).(saveResultMsg)
+		msg := downloadToDest(webRoute{}, target, dest, "bob@example.test", make(chan Msg, 64)).(saveResultMsg)
 		if msg.err != nil || msg.path != dest {
 			t.Fatalf("%s: path %q err %v", target, msg.path, msg.err)
 		}

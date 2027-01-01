@@ -148,7 +148,7 @@ func TestUploadStall(t *testing.T) {
 	defer close(release)
 	put := func(path string) error {
 		u, _ := url.Parse(srv.URL + path)
-		return putFile(t.Context(), upload.Slot{PutURL: u}, &slowReader{left: 8}, 8, "", nil)
+		return putFile(t.Context(), http.DefaultClient, upload.Slot{PutURL: u}, &slowReader{left: 8}, 8, "", nil)
 	}
 	if err := put("/slow"); err != nil {
 		t.Errorf("a slow upload: %v", err)

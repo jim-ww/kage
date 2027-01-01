@@ -35,6 +35,12 @@ boolean · default `false`
 
 Stops kage from ever reading passwords from the OS keyring.
 
+### `proxy`
+
+string
+
+A SOCKS5 proxy everything kage does on the network goes through, for every account without one of its own: "socks5://127.0.0.1:9050" for Tor, or with a user name and password "socks5://user:password@host:port". Nothing goes around it: while it's down, kage is offline. Web links are copied rather than opened, as your browser would go around it, and so are only kinds of files opened that load nothing from the web. Setting or changing it has accounts online reconnect at once.
+
 ## [[accounts]]
 
 An XMPP account; one table per account.
@@ -62,6 +68,12 @@ A shell command printing the password.
 string
 
 The password itself, in plain text: prefer password_cmd or the keyring.
+
+### `proxy`
+
+string
+
+The SOCKS5 proxy this account goes through instead of the one for all accounts, if there is one. Set for one account alone, the others connect without.
 
 ### `gpg_key_id`
 

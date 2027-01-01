@@ -89,7 +89,11 @@ func (m *Model) newSignupBody(form SignupForm) *signupBody {
 	case b.picture != nil && !sixelOn.Load():
 		notes = append(notes, "If you can't read the picture here, open it with ctrl+o.")
 	case len(form.Picture) == 0 && form.PictureURL != "":
-		notes = append(notes, "The server's picture is on the web, open it with ctrl+o: "+form.PictureURL)
+		open := "open it"
+		if form.Proxied {
+			open = "copy its address"
+		}
+		notes = append(notes, "The server's picture is on the web, "+open+" with ctrl+o: "+form.PictureURL)
 	}
 	b.note = strings.Join(notes, "\n")
 	return b
@@ -136,6 +140,9 @@ func (b *signupBody) Update(msg Msg) (Cmd, modal.Outcome) {
 func (b *signupBody) openPicture() Cmd {
 	if b.ext == "" {
 		target := b.src.PictureURL
+		if b.src.Proxied {
+			return copyLink(target)
+		}
 		return func() Msg { return openResultMsg{target: target, err: xdgOpen(target)} }
 	}
 	if b.file == "" {
@@ -233,7 +240,14 @@ func (m *Model) onSignupForm(form SignupForm) Cmd {
 		if form.Instructions != "" && !strings.Contains(form.Instructions, form.WebPage) {
 			detail = form.Instructions + "\n" + detail
 		}
-		return m.confirm("Register", detail+"\nOpen it? Then log in with the new account here.", func(*Model) Cmd {
+		open := "Open it?"
+		if form.Proxied {
+			open = "Copy its address, as your browser would go around the proxy?"
+		}
+		return m.confirm("Register", detail+"\n"+open+" Then log in with the new account here.", func(*Model) Cmd {
+			if form.Proxied {
+				return Batch(add.setRegister(false), copyLink(form.WebPage))
+			}
 			return Batch(add.setRegister(false), func() Msg { return openResultMsg{target: form.WebPage, err: xdgOpen(form.WebPage)} })
 		})
 	}

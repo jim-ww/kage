@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jim-ww/kage/socks"
 	"mellium.im/sasl"
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp"
@@ -92,6 +93,9 @@ type Client struct {
 	// CheckAlive).
 	traffic *traffic
 
+	// via is the proxy everything goes through, nil for none.
+	via *socks.Proxy
+
 	// clockOffset is how far the server's clock is ahead of ours, in
 	// nanoseconds (see Now).
 	clockOffset atomic.Int64
@@ -116,9 +120,12 @@ func (c *Client) bound(ctx context.Context) (context.Context, context.CancelFunc
 	}
 }
 
+// Proxy is the proxy the client goes through, nil for none.
+func (c *Client) Proxy() *socks.Proxy { return c.via }
+
 // Dial is Connect, then initial presence: available, no <show/>.
 func Dial(ctx context.Context, address, password string, tlsConfig *tls.Config) (*Client, error) {
-	c, err := Connect(ctx, address, password, tlsConfig)
+	c, err := Connect(ctx, address, password, tlsConfig, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -132,18 +139,19 @@ func Dial(ctx context.Context, address, password string, tlsConfig *tls.Config) 
 // Connect connects and authenticates address with password and starts
 // reading the stream, without sending presence: the caller fetches the
 // roster first, then sends initial presence (RFC 6121 §2.2). A nil
-// tlsConfig verifies against the system roots.
-func Connect(ctx context.Context, address, password string, tlsConfig *tls.Config) (*Client, error) {
-	return connect(ctx, address, password, tlsConfig, nil)
+// tlsConfig verifies against the system roots. Everything the client connects
+// to is reached through via, if not nil.
+func Connect(ctx context.Context, address, password string, tlsConfig *tls.Config, via *socks.Proxy) (*Client, error) {
+	return connect(ctx, address, password, tlsConfig, via, nil)
 }
 
 // Reconnect is Connect after prev's stream broke, resuming it if the server
 // still can (XEP-0198 §5; see Resumed).
-func Reconnect(ctx context.Context, prev *Client, password string, tlsConfig *tls.Config) (*Client, error) {
-	return connect(ctx, prev.JID.String(), password, tlsConfig, prev)
+func Reconnect(ctx context.Context, prev *Client, password string, tlsConfig *tls.Config, via *socks.Proxy) (*Client, error) {
+	return connect(ctx, prev.JID.String(), password, tlsConfig, via, prev)
 }
 
-func connect(ctx context.Context, address, password string, tlsConfig *tls.Config, prev *Client) (*Client, error) {
+func connect(ctx context.Context, address, password string, tlsConfig *tls.Config, via *socks.Proxy, prev *Client) (*Client, error) {
 	j, err := jid.Parse(address)
 	if err != nil {
 		return nil, fmt.Errorf("parsing jid %q: %w", address, err)
@@ -152,13 +160,13 @@ func connect(ctx context.Context, address, password string, tlsConfig *tls.Confi
 	if tlsConfig == nil {
 		tlsConfig = &tls.Config{ServerName: j.Domain().String()}
 	}
-	c := &Client{JID: j, events: make(chan Event, 32)}
+	c := &Client{JID: j, via: via, events: make(chan Event, 32)}
 	var prevSM *streamMgmt
 	if prev != nil {
 		prevSM = prev.sm
 	}
 	c.sm = newStreamMgmt(c.requestAck, prevSM)
-	conn, traffic, err := dialStream(ctx, j, tlsConfig)
+	conn, traffic, err := dialStream(ctx, j, tlsConfig, via)
 	if err != nil {
 		return nil, fmt.Errorf("dialing %s: %w", j, err)
 	}

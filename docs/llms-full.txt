@@ -181,6 +181,21 @@ With `$XDG_CONFIG_HOME` set, that folder takes the place of `~/.config`. A `conf
 
 [`kage export`](https://jim-ww.github.io/kage/cli.html.md#kage-export) saves your message history to a file, and [`kage import`](https://jim-ww.github.io/kage/cli.html.md#kage-import) loads it back, on this computer or another.
 
+## Going through a proxy, or Tor
+
+[`proxy`](https://jim-ww.github.io/kage/config.html.md#proxy) sends all that kage does on the network through a SOCKS5 proxy, for every account; [`accounts.proxy`](https://jim-ww.github.io/kage/config.html.md#accounts.proxy) is one account's own. For Tor running on this computer:
+
+```
+proxy = "socks5://127.0.0.1:9050"
+```
+
+Nothing goes around it: connecting, looking up names, registering, files, link previews and avatars. While the proxy is down, kage is offline; it never connects directly instead. Set it before adding an account, and that goes through it too. A change takes effect within seconds: accounts online leave their connection and come back through the proxy, and a call or a file on its way ends.
+
+- Each account comes to the proxy with a made-up user name of its own, unless you gave one, which has Tor use a different circuit for each.
+- Your server is found by asking Quad9's DNS servers, or Cloudflare's, over an encrypted connection through the proxy; they see the server's name, but not your address. `.onion` and `.i2p` servers aren't looked up.
+- Calls, and files sent directly, need a relay (TURN server) that takes TCP, which the proxy can carry. Without one, calls aren't made or answered, and files go through your servers.
+- Web links are copied instead of opened, as your browser would go around the proxy. Pictures, videos, sound, plain text and PDFs still open in their programs; other files you can save. What you do with a link or a file outside kage is up to you, and so are the commands you put in config.toml.
+
 ## XMPP, briefly
 
 Your account lives on a server, and its address, a *JID*, looks like an email address: `name@server`. You talk to people on any server. Contacts are kept on your server, so every client you use sees the same ones; so is recent history, which kage fetches from the server's archive, so messages sent while kage wasn't running still arrive.
@@ -389,6 +404,8 @@ Calls are encrypted between the two of you, but your servers pass on the keys, a
 
 Connecting directly tells the other side your IP address, and so roughly where you are. [`calls.relay`](https://jim-ww.github.io/kage/config.html.md#calls.relay) sends calls, and files sent directly, through a relay instead: with `"strangers"`, those with people who aren't your contacts; with `"all"`, everyone's. They then only see the relay's address. The relay, a TURN server, sees yours, but not what's said, which stays encrypted between the two of you. kage never connects directly in its place: without a relay the call isn't made, or can't be answered, and it says so. The next section is about where relays come from.
 
+An account behind a [proxy](https://jim-ww.github.io/kage/how.html.md) always uses a relay, one that takes TCP.
+
 ## When a call doesn't connect
 
 Calls go directly between the two of you when they can: the two sides try every route they find. To find routes through home routers, kage asks a STUN server how you're seen from outside. Between two strict networks, such as some mobile or office ones, no direct route works, and the call goes through a relay, a TURN server.
@@ -555,6 +572,12 @@ boolean · default `false`
 
 Stops kage from ever reading passwords from the OS keyring.
 
+### `proxy`
+
+string
+
+A SOCKS5 proxy everything kage does on the network goes through, for every account without one of its own: "socks5://127.0.0.1:9050" for Tor, or with a user name and password "socks5://user:password@host:port". Nothing goes around it: while it's down, kage is offline. Web links are copied rather than opened, as your browser would go around it, and so are only kinds of files opened that load nothing from the web. Setting or changing it has accounts online reconnect at once.
+
 ## [[accounts]]
 
 An XMPP account; one table per account.
@@ -582,6 +605,12 @@ A shell command printing the password.
 string
 
 The password itself, in plain text: prefer password_cmd or the keyring.
+
+### `proxy`
+
+string
+
+The SOCKS5 proxy this account goes through instead of the one for all accounts, if there is one. Set for one account alone, the others connect without.
 
 ### `gpg_key_id`
 

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/publichttp"
+	"github.com/jim-ww/kage/socks"
 	"github.com/jim-ww/kage/textsafe"
 	"github.com/jim-ww/kage/ui/ansi"
 	"golang.org/x/net/html"
@@ -48,12 +49,12 @@ var (
 	linkPreviewMu      sync.Mutex
 	linkPreviews       = map[string]linkPagePreview{}
 	linkPreviewPending = map[string]bool{}
-	linkPreviewQueue   []string
+	linkPreviewQueue   []linkRequest
 )
 
 // lookupLinkPreview returns link's preview, queueing a fetch when there's
 // none yet.
-func lookupLinkPreview(link string) (linkPagePreview, bool) {
+func lookupLinkPreview(route webRoute, link string) (linkPagePreview, bool) {
 	linkPreviewMu.Lock()
 	defer linkPreviewMu.Unlock()
 	if p, ok := linkPreviews[link]; ok {
@@ -63,7 +64,7 @@ func lookupLinkPreview(link string) (linkPagePreview, bool) {
 	}
 	if !linkPreviewPending[link] {
 		linkPreviewPending[link] = true
-		linkPreviewQueue = append(linkPreviewQueue, link)
+		linkPreviewQueue = append(linkPreviewQueue, linkRequest{route, link})
 	}
 	return linkPagePreview{}, false
 }
@@ -77,10 +78,21 @@ func takeLinkPreviewRequests() []Cmd {
 	linkPreviewQueue = nil
 	linkPreviewMu.Unlock()
 	cmds := make([]Cmd, len(queue))
-	for i, link := range queue {
-		cmds[i] = fetchLinkPreviewCmd(link)
+	for i, r := range queue {
+		cmds[i] = fetchLinkPreviewCmd(r)
 	}
 	return cmds
+}
+
+// forgetLinkPreviewRequests drops the links not being fetched yet, for the
+// next render to ask for anew.
+func forgetLinkPreviewRequests() {
+	linkPreviewMu.Lock()
+	defer linkPreviewMu.Unlock()
+	for _, r := range linkPreviewQueue {
+		delete(linkPreviewPending, r.link)
+	}
+	linkPreviewQueue = nil
 }
 
 type linkPreviewMsg struct {
@@ -110,23 +122,44 @@ const (
 	linkFetchTimeout  = 10 * time.Second
 )
 
-var linkPreviewClient = publichttp.NewClient(linkFetchTimeout)
+// linkRequest is a link to fetch the preview of, and the proxy to do it
+// through.
+type linkRequest struct {
+	route webRoute
+	link  string
+}
 
-func fetchLinkPreviewCmd(link string) Cmd {
+// linkClients are linkClient's, by proxy: each keeps its connections.
+var linkClients sync.Map
+
+// linkClient is what link previews are fetched with through the proxy via.
+func linkClient(via string) *http.Client {
+	if c, ok := linkClients.Load(via); ok {
+		return c.(*http.Client)
+	}
+	p, err := socks.Parse(via)
+	if err != nil {
+		return socks.Client(via, nil) // fails, saying why
+	}
+	c, _ := linkClients.LoadOrStore(via, publichttp.NewClientVia(p, linkFetchTimeout))
+	return c.(*http.Client)
+}
+
+func fetchLinkPreviewCmd(r linkRequest) Cmd {
 	return func() Msg {
 		linkPreviewSlots <- struct{}{}
 		defer func() { <-linkPreviewSlots }()
-		p, err := fetchLinkPreview(link)
+		p, err := fetchLinkPreview(r.route, r.link)
 		if err != nil {
-			return linkPreviewMsg{link: link, preview: linkPagePreview{failed: true}}
+			return linkPreviewMsg{link: r.link, preview: linkPagePreview{failed: true}}
 		}
-		return linkPreviewMsg{link: link, preview: p}
+		return linkPreviewMsg{link: r.link, preview: p}
 	}
 }
 
 // linkGet fetches link, at most maxBytes of it, returning its media type.
-func linkGet(link string, maxBytes int64, accept string) ([]byte, string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), linkFetchTimeout)
+func linkGet(route webRoute, link string, maxBytes int64, accept string) ([]byte, string, error) {
+	ctx, cancel := context.WithTimeout(route.context(), linkFetchTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
 	if err != nil {
@@ -134,7 +167,7 @@ func linkGet(link string, maxBytes int64, accept string) ([]byte, string, error)
 	}
 	req.Header.Set("Accept", accept)
 	req.Header.Set("User-Agent", "kage (link preview)")
-	resp, err := linkPreviewClient.Do(req)
+	resp, err := linkClient(route.via).Do(req)
 	if err != nil {
 		return nil, "", err
 	}
@@ -154,12 +187,12 @@ func linkGet(link string, maxBytes int64, accept string) ([]byte, string, error)
 }
 
 // fetchLinkPreview fetches link's page, and the picture it names.
-func fetchLinkPreview(link string) (linkPagePreview, error) {
+func fetchLinkPreview(route webRoute, link string) (linkPagePreview, error) {
 	base, err := url.Parse(link)
 	if err != nil {
 		return linkPagePreview{}, err
 	}
-	data, mediaType, err := linkGet(link, linkPageMaxBytes, "text/html,image/*;q=0.9")
+	data, mediaType, err := linkGet(route, link, linkPageMaxBytes, "text/html,image/*;q=0.9")
 	if err != nil {
 		return linkPagePreview{}, err
 	}
@@ -167,7 +200,7 @@ func fetchLinkPreview(link string) (linkPagePreview, error) {
 		// Read in full only if it fit linkPageMaxBytes; a bigger one is
 		// fetched again with the image cap.
 		if len(data) >= linkPageMaxBytes {
-			if data, _, err = linkGet(link, linkImageMaxBytes, "image/*"); err != nil {
+			if data, _, err = linkGet(route, link, linkImageMaxBytes, "image/*"); err != nil {
 				return linkPagePreview{}, err
 			}
 		}
@@ -188,7 +221,7 @@ func fetchLinkPreview(link string) (linkPagePreview, error) {
 	}
 	if meta.image != "" {
 		if ref, err := base.Parse(meta.image); err == nil && (ref.Scheme == "http" || ref.Scheme == "https") {
-			if img, _, err := linkGet(ref.String(), linkImageMaxBytes, "image/*"); err == nil {
+			if img, _, err := linkGet(route, ref.String(), linkImageMaxBytes, "image/*"); err == nil {
 				p.thumb, _ = decodeMediaBytes(img)
 			}
 		}
@@ -308,7 +341,7 @@ func showsLinkCard(msg Message) bool {
 
 // linkCard is body's first link and its preview, false when there's none
 // (yet).
-func linkCard(body string) (string, linkPagePreview, bool) {
+func linkCard(route webRoute, body string) (string, linkPagePreview, bool) {
 	if !linkPreviewsOn.Load() {
 		return "", linkPagePreview{}, false
 	}
@@ -316,7 +349,7 @@ func linkCard(body string) (string, linkPagePreview, bool) {
 	if link == "" {
 		return "", linkPagePreview{}, false
 	}
-	p, ok := lookupLinkPreview(link)
+	p, ok := lookupLinkPreview(route, link)
 	return link, p, ok && !p.failed
 }
 
@@ -326,7 +359,7 @@ func (m Model) renderLinkPreview(body string, width int) []string {
 	if width < 8 {
 		return nil
 	}
-	link, p, ok := linkCard(body)
+	link, p, ok := linkCard(m.webRoute(), body)
 	if !ok {
 		return nil
 	}

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jim-ww/kage/socks"
 	"mellium.im/xmpp/jid"
 )
 
@@ -25,8 +26,9 @@ type dialCandidate struct {
 // (RFC 6120 §3.2, XEP-0368), but with streamConn under TLS instead of over
 // it: mellium only treats a *tls.Conn as secure, and reads the TLS state
 // SCRAM-*-PLUS binds to off it, so the connection a session gets must be one.
-// tlsConfig, if not nil, also verifies direct TLS.
-func dialStream(ctx context.Context, j jid.JID, tlsConfig *tls.Config) (net.Conn, *traffic, error) {
+// tlsConfig, if not nil, also verifies direct TLS. Everything goes through
+// via, lookups included.
+func dialStream(ctx context.Context, j jid.JID, tlsConfig *tls.Config, via *socks.Proxy) (net.Conn, *traffic, error) {
 	domain := j.Domainpart()
 	var (
 		wg                     sync.WaitGroup
@@ -37,14 +39,16 @@ func dialStream(ctx context.Context, j jid.JID, tlsConfig *tls.Config) (net.Conn
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		tlsAddrs, tlsAbsent, tlsErr = lookupXMPPService(ctx, "xmpps-client", domain)
+		tlsAddrs, tlsAbsent, tlsErr = lookupXMPPService(ctx, via, "xmpps-client", domain)
 	}()
 	go func() {
 		defer wg.Done()
-		plainAddrs, plainAbsent, plainErr = lookupXMPPService(ctx, "xmpp-client", domain)
+		plainAddrs, plainAbsent, plainErr = lookupXMPPService(ctx, via, "xmpp-client", domain)
 	}()
 	wg.Wait()
-	if tlsErr != nil && plainErr != nil {
+	// Not every proxy lets the DNS servers be reached: the conventional
+	// ports are left to try then, through it all the same.
+	if tlsErr != nil && plainErr != nil && via == nil {
 		return nil, nil, errors.Join(tlsErr, plainErr)
 	}
 	candidates := dialCandidates(domain, tlsAddrs, plainAddrs, tlsAbsent, plainAbsent)
@@ -52,24 +56,23 @@ func dialStream(ctx context.Context, j jid.JID, tlsConfig *tls.Config) (net.Conn
 		return nil, nil, fmt.Errorf("no xmpp service found at %s", domain)
 	}
 
-	return dialFirst(ctx, candidates, directTLSConfig(tlsConfig, domain))
+	return dialFirst(ctx, via, candidates, directTLSConfig(tlsConfig, domain))
 }
 
 // dialFirst connects to the first of candidates that answers.
-func dialFirst(ctx context.Context, candidates []dialCandidate, tlsConfig *tls.Config) (conn net.Conn, t *traffic, err error) {
+func dialFirst(ctx context.Context, via *socks.Proxy, candidates []dialCandidate, tlsConfig *tls.Config) (conn net.Conn, t *traffic, err error) {
 	for _, c := range candidates {
-		if conn, t, err = c.dial(ctx, tlsConfig); err == nil {
+		if conn, t, err = c.dial(ctx, via, tlsConfig); err == nil {
 			return conn, t, nil
 		}
 	}
 	return nil, nil, err
 }
 
-func (c dialCandidate) dial(ctx context.Context, tlsConfig *tls.Config) (net.Conn, *traffic, error) {
+func (c dialCandidate) dial(ctx context.Context, via *socks.Proxy, tlsConfig *tls.Config) (net.Conn, *traffic, error) {
 	ctx, cancel := context.WithTimeoutCause(ctx, DialTimeout, errNoAnswer)
 	defer cancel()
-	var d net.Dialer
-	raw, err := d.DialContext(ctx, "tcp", net.JoinHostPort(c.srv.Target, strconv.FormatUint(uint64(c.srv.Port), 10)))
+	raw, err := via.DialContext(ctx, "tcp", net.JoinHostPort(c.srv.Target, strconv.FormatUint(uint64(c.srv.Port), 10)))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -136,8 +139,8 @@ func dialCandidates(domain string, tlsAddrs, plainAddrs []*net.SRV, tlsAbsent, p
 // lookupXMPPService looks up service's SRV records for domain. absent
 // reports a lone "." target: the service is decidedly not offered (RFC
 // 2782). No records at all is neither absent nor an error.
-func lookupXMPPService(ctx context.Context, service, domain string) (addrs []*net.SRV, absent bool, err error) {
-	_, addrs, err = net.DefaultResolver.LookupSRV(ctx, service, "tcp", domain)
+func lookupXMPPService(ctx context.Context, via *socks.Proxy, service, domain string) (addrs []*net.SRV, absent bool, err error) {
+	addrs, err = via.LookupSRV(ctx, service, domain)
 	if err != nil {
 		var dnsErr *net.DNSError
 		if errors.As(err, &dnsErr) && dnsErr.IsNotFound {

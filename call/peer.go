@@ -11,10 +11,12 @@ import (
 	"github.com/pion/interceptor/pkg/cc"
 	"github.com/pion/interceptor/pkg/gcc"
 
+	"github.com/pion/ice/v4"
 	"github.com/pion/rtcp"
 	"github.com/pion/sdp/v3"
 	"github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
+	"golang.org/x/net/proxy"
 )
 
 // PeerConnection is a pion PeerConnection for a call: Opus audio, video
@@ -44,16 +46,17 @@ type PeerConnection struct {
 // sent: an idle video m-line crashes pion's receiver. It identifies itself
 // with cert, or with one of its own if nil.
 func NewPeerConnection(iceServers []webrtc.ICEServer, cert *webrtc.Certificate) (*PeerConnection, error) {
-	return newPeerConnection(webrtc.Configuration{ICEServers: iceServers}, cert)
+	return newPeerConnection(webrtc.Configuration{ICEServers: iceServers}, cert, nil)
 }
 
 // NewRelayedPeerConnection is NewPeerConnection going through iceServers'
 // TURN servers only: the peer never learns the host's own addresses.
-func NewRelayedPeerConnection(iceServers []webrtc.ICEServer, cert *webrtc.Certificate) (*PeerConnection, error) {
-	return newPeerConnection(webrtc.Configuration{ICEServers: iceServers, ICETransportPolicy: webrtc.ICETransportPolicyRelay}, cert)
+// dialer, if not nil, is what those reached over TCP are connected to with.
+func NewRelayedPeerConnection(iceServers []webrtc.ICEServer, cert *webrtc.Certificate, dialer proxy.Dialer) (*PeerConnection, error) {
+	return newPeerConnection(webrtc.Configuration{ICEServers: iceServers, ICETransportPolicy: webrtc.ICETransportPolicyRelay}, cert, dialer)
 }
 
-func newPeerConnection(config webrtc.Configuration, cert *webrtc.Certificate) (*PeerConnection, error) {
+func newPeerConnection(config webrtc.Configuration, cert *webrtc.Certificate, dialer proxy.Dialer) (*PeerConnection, error) {
 	if cert != nil {
 		config.Certificates = []webrtc.Certificate{*cert}
 	}
@@ -63,6 +66,10 @@ func newPeerConnection(config webrtc.Configuration, cert *webrtc.Certificate) (*
 	// OnTrack at once; the codec comes from the SDP.
 	settingEngine := webrtc.SettingEngine{}
 	settingEngine.SetFireOnTrackBeforeFirstRTP(true)
+	if dialer != nil {
+		settingEngine.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
+		settingEngine.SetICEProxyDialer(dialer)
+	}
 	mediaEngine := &webrtc.MediaEngine{}
 	if err := mediaEngine.RegisterDefaultCodecs(); err != nil {
 		return nil, fmt.Errorf("registering codecs: %w", err)

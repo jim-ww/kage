@@ -149,7 +149,13 @@ func (a *adapter) AddAccount(jid, password, gpgKeyID string) (ui.Account, error)
 	}
 
 	ctx := context.Background()
-	sess, uiAcct, err := connectAccount(ctx, a, acct)
+	// Read now, not at start: one set since must not be passed by.
+	acct.Proxy, err = config.DefaultProxy(a.cfgPath)
+	var sess *accountSession
+	var uiAcct ui.Account
+	if err == nil {
+		sess, uiAcct, err = connectAccount(ctx, a, acct)
+	}
 	if err != nil {
 		forgetPassword()
 		// Not added: left in config.toml, retrying (with the right password,
@@ -1626,6 +1632,9 @@ func (a *adapter) uploadFile(ctx context.Context, s *accountSession, client *xmp
 		return "", fmt.Errorf("unknown encryption mode %q; file not sent", mode)
 	}
 
+	// An upload under way when the proxy changes ends with it.
+	ctx, _, release := s.throughProxy(ctx)
+	defer release()
 	f, err := openOutgoing(path)
 	if err != nil {
 		return "", fmt.Errorf("opening file: %w", err)

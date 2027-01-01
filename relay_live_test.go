@@ -12,6 +12,8 @@ import (
 	"github.com/pion/webrtc/v4"
 
 	"github.com/jim-ww/kage/config"
+	"github.com/jim-ww/kage/socks"
+	"github.com/jim-ww/kage/socks/sockstest"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
 )
@@ -148,5 +150,50 @@ func TestNoRelayNoCall(t *testing.T) {
 	}
 	if got := bob.currentCall().currentState(); got != callRingingLocal {
 		t.Errorf("state %s, want it still ringing", got)
+	}
+}
+
+// TestRelayedFileThroughProxy: an account behind a proxy reaches the relay
+// through it, and sends its file over that.
+func TestRelayedFileThroughProxy(t *testing.T) {
+	needTURN(t)
+	was := listICEServices
+	t.Cleanup(func() { listICEServices = was })
+	listICEServices = func(ctx context.Context, client *xmpp.Client) ([]xmpp.ExternalService, error) {
+		svcs, err := client.ICEServices(ctx)
+		for i := range svcs {
+			svcs[i].Transport = "tcp" // coturn takes both, Prosody tells of UDP
+		}
+		return svcs, err
+	}
+	ctx, alice, bob, path, _ := directSendTest(t)
+	srv := sockstest.Start(t, func(addr string) string { return addr })
+	via, err := socks.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &route{via: via}
+	r.ctx, r.stop = context.WithCancel(ctx)
+	defer r.stop()
+	alice.route.Store(r) // its stream stays as it is
+	if _, err := alice.sendFileDirect(ctx, nil, 0, alice.client.Load(), bob.account.JID, path, true); err != nil {
+		t.Fatal(err)
+	}
+	sent := onlyTransfer(t, alice)
+	got := waitTransfer(t, bob, sent.sid)
+	if got.offer.Transport == nil {
+		t.Fatal("offered in-band, not over the relay")
+	}
+	onlyRelayed(t, got.offer.Transport.Candidates)
+	if err := got.accept(); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, 15*time.Second, "sending the file", func() bool {
+		sent.mu.Lock()
+		defer sent.mu.Unlock()
+		return sent.state == "sent" && sent.route == ui.RouteRelayed
+	})
+	if len(srv.Asked()) == 0 {
+		t.Error("the relay was reached around the proxy")
 	}
 }

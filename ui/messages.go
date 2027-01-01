@@ -822,6 +822,9 @@ type SignupForm struct {
 	Picture    []byte
 	PictureURL string
 	WebPage    string
+	// Proxied is whether the account goes through a proxy, and so nothing may
+	// be opened in a browser.
+	Proxied bool
 	// Refusal is why the server didn't take the last answer.
 	Refusal string
 }

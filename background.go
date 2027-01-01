@@ -409,6 +409,7 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 	a.wipe = a.wipeAndExit
 	a.restoreLock(ctx, cfg.State.Locked)
 	go a.lockWhenIdle(ctx)
+	go a.followProxies(ctx)
 	ds := &daemonServer{a: a, srv: srv}
 
 	sockPath, err := config.File("kage.sock")

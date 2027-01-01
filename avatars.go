@@ -205,7 +205,9 @@ func (s *accountSession) syncAvatar(ctx context.Context, srv *ipc.Server, accoun
 
 	var data []byte
 	if info.URL != "" {
-		data, err = fetchHTTPAvatar(ctx, info.URL)
+		fetching, via, release := s.throughProxy(ctx)
+		data, err = fetchHTTPAvatar(fetching, via, info.URL)
+		release()
 	} else {
 		data, err = client.FetchAvatarData(ctx, bare, info.ID)
 	}

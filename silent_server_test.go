@@ -86,7 +86,7 @@ func TestRegisterWithSilentServer(t *testing.T) {
 			hurryConnecting(t)
 			startFakeServer(t).setSilentAt(step)
 			failed := make(chan error, 1)
-			go func() { failed <- xmpp.Register(context.Background(), fakeUser, "pw", nil, nil) }()
+			go func() { failed <- xmpp.Register(context.Background(), fakeUser, "pw", nil, nil, nil) }()
 			select {
 			case err := <-failed:
 				if err == nil || !strings.Contains(err.Error(), "didn't answer in time") {

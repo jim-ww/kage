@@ -117,7 +117,7 @@ func (m *Model) fetchAttachmentSize(target, jid string) Cmd {
 		m.attachmentSizeFetching = make(map[string]bool)
 	}
 	m.attachmentSizeFetching[target] = true
-	return fetchAttachmentSizeCmd(target)
+	return fetchAttachmentSizeCmd(m.webRoute(), target)
 }
 
 // fileResultLabel formats a files-list row's two parts, like

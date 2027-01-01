@@ -13,6 +13,7 @@ import (
 
 	"github.com/jim-ww/kage/crypto/aesgcm"
 	"github.com/jim-ww/kage/publichttp"
+	"github.com/jim-ww/kage/socks"
 )
 
 // Fetching attachments for their previews. A render never does: the daemon
@@ -34,8 +35,8 @@ const mediaFetchTimeout = 2 * time.Minute
 // addresses and the trusted hosts (the account's own server) only, since
 // its URL comes from someone else and is fetched without asking. Tests
 // keep it off the network.
-var autoFetchClient = func(trusted []string) *http.Client {
-	return publichttp.NewClient(mediaFetchTimeout, trusted...)
+var autoFetchClient = func(via *socks.Proxy, trusted []string) *http.Client {
+	return publichttp.NewClientVia(via, mediaFetchTimeout, trusted...)
 }
 
 // askedFetchClient is what an attachment the user asked to preview is
@@ -43,21 +44,21 @@ var autoFetchClient = func(trusted []string) *http.Client {
 var askedFetchClient = http.DefaultClient
 
 // AutoDownloadToCache is DownloadToCache for an attachment fetched without
-// asking: from a public address, or one of the trusted hosts.
-func AutoDownloadToCache(target, jid string, maxBytes int64, trusted []string) error {
-	return downloadToCache(autoFetchClient(trusted), target, jid, maxBytes)
+// asking: through via, from a public address or one of the trusted hosts.
+func AutoDownloadToCache(ctx context.Context, via *socks.Proxy, target, jid string, maxBytes int64, trusted []string) error {
+	return downloadToCache(ctx, autoFetchClient(via, trusted), target, jid, maxBytes)
 }
 
-// DownloadToCache fetches target into the attachment cache for jid's chat,
+// DownloadToCache fetches target, through the proxy via, into the attachment cache for jid's chat,
 // refusing one over maxBytes - by its Content-Length when the server sends
 // one, else once that much has been read. Written under a temporary name
 // and renamed, so a preview never decodes half a file. A file already
 // cached is left alone.
-func DownloadToCache(target, jid string, maxBytes int64) error {
-	return downloadToCache(askedFetchClient, target, jid, maxBytes)
+func DownloadToCache(via webRoute, target, jid string, maxBytes int64) error {
+	return downloadToCache(via.context(), via.client(askedFetchClient), target, jid, maxBytes)
 }
 
-func downloadToCache(client *http.Client, target, jid string, maxBytes int64) error {
+func downloadToCache(ctx context.Context, client *http.Client, target, jid string, maxBytes int64) error {
 	dest, err := attachmentCachePath(target, jid)
 	if err != nil {
 		return err
@@ -65,7 +66,7 @@ func downloadToCache(client *http.Client, target, jid string, maxBytes int64) er
 	if _, err := os.Stat(dest); err == nil {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), mediaFetchTimeout)
+	ctx, cancel := context.WithTimeout(ctx, mediaFetchTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, attachmentDownloadURL(target), nil)
 	if err != nil {
@@ -163,9 +164,9 @@ func (m *Model) actionPreviewMessage() Cmd {
 	}
 	cmds := make([]Cmd, len(targets))
 	for i, target := range targets {
-		jid := chat.Address
+		jid, via := chat.Address, m.webRoute()
 		cmds[i] = func() Msg {
-			return mediaPreviewFetchedMsg{target: target, err: DownloadToCache(target, jid, previewMaxBytes)}
+			return mediaPreviewFetchedMsg{target: target, err: DownloadToCache(via, target, jid, previewMaxBytes)}
 		}
 	}
 	return Batch(cmds...)

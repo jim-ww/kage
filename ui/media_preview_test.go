@@ -455,7 +455,11 @@ var previewSources = map[string]previewSource{
 		},
 		wanted: func() []string {
 			defer func() { linkPreviewQueue = nil }()
-			return linkPreviewQueue
+			var links []string
+			for _, r := range linkPreviewQueue {
+				links = append(links, r.link)
+			}
+			return links
 		},
 	},
 }

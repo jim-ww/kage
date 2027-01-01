@@ -59,11 +59,12 @@ func (s *accountSession) unwanted() bool {
 	return s.wish.ctx != nil && s.wish.ctx.Err() != nil
 }
 
-// useClient makes client s's, unless want has ended meanwhile.
+// useClient makes client s's, unless want has ended or s's proxy changed
+// meanwhile.
 func (s *accountSession) useClient(want context.Context, client *xmpp.Client) bool {
 	s.wish.mu.Lock()
 	defer s.wish.mu.Unlock()
-	if want.Err() != nil {
+	if want.Err() != nil || client.Proxy() != s.proxy() {
 		return false
 	}
 	s.client.Store(client)

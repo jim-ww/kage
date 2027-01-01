@@ -102,7 +102,7 @@ func newThrowawayAccount(ctx context.Context, t *testing.T, tlsConfig *tls.Confi
 	}
 	name := hex.EncodeToString(b[:])
 	jid, password = "kagetest-"+name+"@localhost", "pw-"+name
-	if err := xmpp.Register(ctx, jid, password, tlsConfig, nil); err != nil {
+	if err := xmpp.Register(ctx, jid, password, tlsConfig, nil, nil); err != nil {
 		t.Skipf("devtest prosody would not register %s (run setup.sh after a template change): %v", jid, err)
 	}
 	t.Cleanup(func() {

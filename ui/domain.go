@@ -154,6 +154,10 @@ type Account struct {
 	// (the bare JID) in the account bar/list; empty means fall back to Name.
 	Alias string
 
+	// Proxy is the proxy the account goes through (see package socks), and
+	// so what the TUI fetches for its chats.
+	Proxy string
+
 	// HistoryMore marks, per chat index, whether storage has older messages
 	// than Messages, HistoryNewer newer ones. Only history window loads set
 	// them.

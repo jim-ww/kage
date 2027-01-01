@@ -35,11 +35,11 @@ func TestDataChannelCarriesAFile(t *testing.T) {
 	defer cancel()
 	var a, b *dataChannelPeer
 	var err error
-	if a, err = newDataChannelPeer(nil, false, func(tr *xmpp.ICEUDPTransport) { b.addRemote(overTheWire(t, tr).Candidates) }); err != nil {
+	if a, err = newDataChannelPeer(icePath{}, func(tr *xmpp.ICEUDPTransport) { b.addRemote(overTheWire(t, tr).Candidates) }); err != nil {
 		t.Fatal(err)
 	}
 	defer a.close()
-	if b, err = newDataChannelPeer(nil, false, func(tr *xmpp.ICEUDPTransport) { a.addRemote(overTheWire(t, tr).Candidates) }); err != nil {
+	if b, err = newDataChannelPeer(icePath{}, func(tr *xmpp.ICEUDPTransport) { a.addRemote(overTheWire(t, tr).Candidates) }); err != nil {
 		t.Fatal(err)
 	}
 	defer b.close()
@@ -99,12 +99,12 @@ func TestDataChannelCarriesAFile(t *testing.T) {
 // TestDataChannelNoConnection: with no candidates of the peer's, the
 // channel never opens, and waiting for it ends.
 func TestDataChannelNoConnection(t *testing.T) {
-	a, err := newDataChannelPeer(nil, false, func(*xmpp.ICEUDPTransport) {})
+	a, err := newDataChannelPeer(icePath{}, func(*xmpp.ICEUDPTransport) {})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer a.close()
-	b, err := newDataChannelPeer(nil, false, func(*xmpp.ICEUDPTransport) {})
+	b, err := newDataChannelPeer(icePath{}, func(*xmpp.ICEUDPTransport) {})
 	if err != nil {
 		t.Fatal(err)
 	}

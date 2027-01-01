@@ -14,6 +14,7 @@ import (
 
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
+	"github.com/pion/ice/v4"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -61,14 +62,18 @@ type openChannel struct {
 }
 
 // newDataChannelPeer is a data channel's end, gathering its candidates
-// through servers (relayOnly, those of their TURN servers alone) and handing each to trickle, in a transport of its own,
-// once its transport is sent.
-func newDataChannelPeer(servers []webrtc.ICEServer, relayOnly bool, trickle func(*xmpp.ICEUDPTransport)) (*dataChannelPeer, error) {
+// by path and handing each to trickle, in a transport of its own, once its
+// transport is sent.
+func newDataChannelPeer(path icePath, trickle func(*xmpp.ICEUDPTransport)) (*dataChannelPeer, error) {
 	var se webrtc.SettingEngine
 	se.DetachDataChannels()
 	se.SetSCTPMaxMessageSize(dataChannelMaxMessage)
-	config := webrtc.Configuration{ICEServers: servers}
-	if relayOnly {
+	config := webrtc.Configuration{ICEServers: path.servers}
+	if path.dialer != nil {
+		se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
+		se.SetICEProxyDialer(path.dialer)
+	}
+	if path.relayed {
 		config.ICETransportPolicy = webrtc.ICETransportPolicyRelay
 	}
 	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(se)).NewPeerConnection(config)

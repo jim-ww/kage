@@ -40,7 +40,7 @@ func TestSilentAddressPassedOver(t *testing.T) {
 		_ = tls.Server(conn, &tls.Config{Certificates: []tls.Certificate{cert}}).Handshake()
 	})
 
-	conn, _, err := dialFirst(context.Background(), []dialCandidate{silent, answering}, &tls.Config{InsecureSkipVerify: true})
+	conn, _, err := dialFirst(context.Background(), nil, []dialCandidate{silent, answering}, &tls.Config{InsecureSkipVerify: true})
 	if err != nil {
 		t.Fatal(err)
 	}

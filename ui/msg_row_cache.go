@@ -162,7 +162,7 @@ func (m Model) rowContent(msgs []Message, idx int) uint64 {
 	// a row with one is kept only until the next refresh.
 	card := false
 	if showsLinkCard(*msg) {
-		_, _, card = linkCard(msg.Content)
+		_, _, card = linkCard(m.webRoute(), msg.Content)
 	}
 	live := card || len(msg.Attachments) > 0
 	h.flag(live)

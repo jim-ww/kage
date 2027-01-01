@@ -21,6 +21,7 @@ import (
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/gpg"
 	"github.com/jim-ww/kage/ipc"
+	"github.com/jim-ww/kage/socks"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
 	"github.com/jim-ww/kage/xmpp"
@@ -34,8 +35,9 @@ type accountSession struct {
 	account    config.Account
 	accountIdx int // index into adapter.sessions; set once at connect time, needed to replay queued sends via adapter.send
 	client     atomic.Pointer[xmpp.Client]
-	tlsConfig  *tls.Config      // reused on reconnect; nil means Dial's default verified config
-	db         *storage.Queries // shared across every account: one database, rows scoped by account.JID
+	tlsConfig  *tls.Config           // reused on reconnect; nil means Dial's default verified config
+	route      atomic.Pointer[route] // see proxy.go
+	db         *storage.Queries      // shared across every account: one database, rows scoped by account.JID
 	gpg        gpg.Encrypter
 	useGPG     bool // mirrors config.UseGPG; gates gpg encrypt/decrypt on incoming/outgoing messages
 	useKeyring bool // mirrors config.UseKeyring; gates whether ResolvePassword tries the OS keyring
@@ -1012,6 +1014,10 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 	if err != nil {
 		return nil, ui.Account{}, fmt.Errorf("account %s: contacts' OpenPGP keys: %w", acct.JID, err)
 	}
+	via, err := socks.Parse(acct.Proxy)
+	if err != nil {
+		return nil, ui.Account{}, fmt.Errorf("account %s: %w", acct.JID, err)
+	}
 	sess := &accountSession{
 		account:    acct,
 		db:         queries,
@@ -1019,6 +1025,7 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 		keys:       k,
 		omemoReady: make(chan struct{}),
 	}
+	sess.setProxy(via.Isolated(acct.JID))
 	rows, err := queries.ListRoster(ctx, acct.JID)
 	if err != nil {
 		return nil, ui.Account{}, fmt.Errorf("account %s: loading local roster: %w", acct.JID, err)
@@ -1112,7 +1119,7 @@ func connectAccountLocal(ctx context.Context, acct config.Account, queries *stor
 		chats = append(chats, chat)
 		historyMore[i] = hasMore
 	}
-	return sess, ui.Account{Name: acct.JID, Alias: acct.Alias, Chats: chats, Messages: messages, HistoryMore: historyMore, Connecting: true, Status: accountStatus(acct.Status)}, nil
+	return sess, ui.Account{Name: acct.JID, Alias: acct.Alias, Proxy: sess.proxy().String(), Chats: chats, Messages: messages, HistoryMore: historyMore, Connecting: true, Status: accountStatus(acct.Status)}, nil
 }
 
 // loadedContacts is what connecting changed in the roster, with the chats of
@@ -1154,7 +1161,9 @@ func connectAccountLive(ctx, want context.Context, a *adapter, sess *accountSess
 	var tlsConfig *tls.Config // nil: Dial's default verified config
 	slog.Debug("dialing", "jid", sess.account.JID)
 	start = time.Now()
-	client, err := xmpp.Connect(want, sess.account.JID, password, tlsConfig)
+	dialing, via, release := sess.throughProxy(want)
+	client, err := xmpp.Connect(dialing, sess.account.JID, password, tlsConfig, via)
+	release()
 	if err != nil {
 		slog.Debug("dial failed", "jid", sess.account.JID, "elapsed", time.Since(start), "err", err)
 		return loadedContacts{}, fmt.Errorf("account %s: %w", sess.account.JID, err)
@@ -1546,7 +1555,9 @@ func reconnectWithBackoff(ctx, want context.Context, a *adapter, s *accountSessi
 		password, err := s.account.ResolvePassword(s.useKeyring)
 		if err == nil {
 			var client *xmpp.Client
-			client, err = xmpp.Reconnect(want, prev, password, s.tlsConfig)
+			dialing, via, release := s.throughProxy(want)
+			client, err = xmpp.Reconnect(dialing, prev, password, s.tlsConfig, via)
+			release()
 			if err == nil && !s.useClient(want, client) {
 				client.Close()
 				continue

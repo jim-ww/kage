@@ -1106,8 +1106,9 @@ func (m *Model) startYankImage(target string) Cmd {
 		delete(m.finishedTransfers, target)
 		m.seedTransferProgress(target, "downloading "+attachmentDisplayName(target))
 	}
+	via := m.webRoute()
 	return startTransfer(func(ch chan Msg) Msg {
-		path, err := cacheAttachment(target, jid, ch)
+		path, err := cacheAttachment(via, target, jid, ch)
 		if err == nil {
 			err = copyImageFile(path)
 		}

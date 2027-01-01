@@ -155,6 +155,13 @@ func forgetAccountStatus(path, jid string) error {
 	})
 }
 
+// DefaultProxy is the proxy the config file at path has for accounts without
+// one of their own.
+func DefaultProxy(path string) (string, error) {
+	cfg, _, err := loadConfigFile(path)
+	return cfg.Proxy, err
+}
+
 // StorageSettings is the [storage] table of the config file at path, as
 // written there.
 func StorageSettings(path string) (StorageConfig, error) {

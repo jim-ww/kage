@@ -32,6 +32,8 @@ Calls are encrypted between the two of you, but your servers pass on the keys, a
 
 Connecting directly tells the other side your IP address, and so roughly where you are. [`calls.relay`](https://jim-ww.github.io/kage/config.html.md#calls.relay) sends calls, and files sent directly, through a relay instead: with `"strangers"`, those with people who aren't your contacts; with `"all"`, everyone's. They then only see the relay's address. The relay, a TURN server, sees yours, but not what's said, which stays encrypted between the two of you. kage never connects directly in its place: without a relay the call isn't made, or can't be answered, and it says so. The next section is about where relays come from.
 
+An account behind a [proxy](https://jim-ww.github.io/kage/how.html.md) always uses a relay, one that takes TCP.
+
 ## When a call doesn't connect
 
 Calls go directly between the two of you when they can: the two sides try every route they find. To find routes through home routers, kage asks a STUN server how you're seen from outside. Between two strict networks, such as some mobile or office ones, no direct route works, and the call goes through a relay, a TURN server.

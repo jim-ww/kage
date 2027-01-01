@@ -656,6 +656,12 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 	case lockFailedMsg:
 		return m, m.showNotification("not locked: " + msg.err.Error()), true
 
+	case AccountProxyMsg:
+		return m.onAccountProxy(msg), nil, true
+
+	case linkCopiedMsg:
+		return m, m.onLinkCopied(msg), true
+
 	case NoticeMsg:
 		return m, m.showNotification(msg.Text), true
 

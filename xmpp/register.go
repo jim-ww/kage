@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/jim-ww/kage/socks"
 	"mellium.im/xmlstream"
 	"mellium.im/xmpp"
 	"mellium.im/xmpp/jid"
@@ -32,7 +33,7 @@ type AskSignup func(ctx context.Context, form SignupForm) (map[string]string, er
 // Register creates an account on address's server via XEP-0077 in-band
 // registration, then closes the connection — it does not log in. Callers
 // should Dial with the same credentials afterward. tlsConfig is optional,
-// same as Dial's.
+// same as Dial's. via, if not nil, is the proxy it goes through.
 //
 // address is a bare or full JID; only its domain and localpart are used (the
 // localpart becomes the registered username).
@@ -40,7 +41,7 @@ type AskSignup func(ctx context.Context, form SignupForm) (map[string]string, er
 // A server asking for more than a username and a password (a CAPTCHA, an
 // email) has ask called, again after each answer it refuses; with a nil ask,
 // or what ask can't answer, it fails with a *SignupNeedsMoreError.
-func Register(ctx context.Context, address, password string, tlsConfig *tls.Config, ask AskSignup) error {
+func Register(ctx context.Context, address, password string, tlsConfig *tls.Config, via *socks.Proxy, ask AskSignup) error {
 	j, err := jid.Parse(address)
 	if err != nil {
 		return fmt.Errorf("parsing jid %q: %w", address, err)
@@ -53,7 +54,7 @@ func Register(ctx context.Context, address, password string, tlsConfig *tls.Conf
 	}
 	r := &registration{username: j.Localpart(), password: password, ask: ask}
 	for {
-		err := r.run(ctx, j, tlsConfig)
+		err := r.run(ctx, j, tlsConfig, via)
 		if !r.dropped || ctx.Err() != nil {
 			return err
 		}
@@ -84,9 +85,9 @@ type registration struct {
 }
 
 // run registers on a stream of its own.
-func (r *registration) run(ctx context.Context, j jid.JID, tlsConfig *tls.Config) error {
+func (r *registration) run(ctx context.Context, j jid.JID, tlsConfig *tls.Config, via *socks.Proxy) error {
 	r.offered, r.dropped, r.err = false, false, nil
-	conn, _, err := dialStream(ctx, j, tlsConfig)
+	conn, _, err := dialStream(ctx, j, tlsConfig, via)
 	if err != nil {
 		return fmt.Errorf("dialing %s: %w", j, err)
 	}

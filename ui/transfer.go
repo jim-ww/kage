@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -107,8 +108,17 @@ func (m *Model) startOpen(target string, isAttachment bool) Cmd {
 		return m.openXMPPLink(target)
 	}
 	chat, _ := m.currentChat()
-	if !opensViaDownload(target, isAttachment) {
-		return openWithXDGOpen(target, isAttachment, chat.Address)
+	downloads := opensViaDownload(target, isAttachment)
+	if m.webProxy() != "" {
+		switch {
+		case !downloads && !filepath.IsAbs(target):
+			return copyLink(target)
+		case opensAroundProxy(attachmentDisplayName(target)):
+			return m.showNotification("not opened: its program could go online around the proxy; save it instead")
+		}
+	}
+	if !downloads {
+		return openWithXDGOpen(m.webRoute(), target, isAttachment, chat.Address)
 	}
 	if m.downloadsInFlight[target] {
 		return nil
@@ -119,7 +129,7 @@ func (m *Model) startOpen(target string, isAttachment bool) Cmd {
 	m.downloadsInFlight[target] = true
 	delete(m.finishedTransfers, target)
 	m.seedTransferProgress(target, "opening "+attachmentDisplayName(target))
-	return openWithXDGOpen(target, isAttachment, chat.Address)
+	return openWithXDGOpen(m.webRoute(), target, isAttachment, chat.Address)
 }
 
 // startSave begins downloading target to the downloads directory unless a
@@ -135,7 +145,7 @@ func (m *Model) startSave(target string) Cmd {
 	delete(m.finishedTransfers, target)
 	m.seedTransferProgress(target, "downloading "+attachmentDisplayName(target))
 	chat, _ := m.currentChat()
-	return saveURLToDownloads(target, chat.Address)
+	return saveURLToDownloads(m.webRoute(), target, chat.Address)
 }
 
 // startSaveAs begins downloading target to the user-chosen dest path (from
@@ -152,7 +162,7 @@ func (m *Model) startSaveAs(target, dest string) Cmd {
 	delete(m.finishedTransfers, target)
 	m.seedTransferProgress(target, "downloading "+attachmentDisplayName(target))
 	chat, _ := m.currentChat()
-	return saveURLToPath(target, dest, chat.Address)
+	return saveURLToPath(m.webRoute(), target, dest, chat.Address)
 }
 
 // seedTransferProgress adds a 0/0 progress entry for target the instant a

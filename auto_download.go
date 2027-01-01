@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"slices"
 	"strings"
@@ -108,11 +109,14 @@ func autoDownloadAttachments(srv *ipc.Server, accountIdx int, s *accountSession,
 			if _, busy := autoDownloading.LoadOrStore(target, true); busy {
 				continue
 			}
+			// Before waiting: it isn't fetched if the proxy changes meanwhile.
+			ctx, via, release := s.throughProxy(context.Background())
 			go recoverAndLog("", "auto-download", func() {
+				defer release()
 				defer autoDownloading.Delete(target)
 				autoDownloadSlots <- struct{}{}
 				defer func() { <-autoDownloadSlots }()
-				if err := ui.AutoDownloadToCache(target, peer, maxBytes, trusted); err != nil {
+				if err := ui.AutoDownloadToCache(ctx, via, target, peer, maxBytes, trusted); err != nil {
 					slog.Info("auto-download skipped", "peer", peer, "file", ui.AttachmentDisplayName(target), "err", err)
 					return
 				}
