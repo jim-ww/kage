@@ -53,6 +53,7 @@ type openPGPKeysBody struct {
 	status     string
 	err        string
 	styles     *uiStyles
+	prints     *fingerprintStyle
 	width      int
 	height     int
 }
@@ -67,6 +68,9 @@ func (b *openPGPKeysBody) Update(msg Msg) (Cmd, modal.Outcome) {
 				return nil, modal.Act(deviceTrustSet{tk.trust})
 			}
 		}
+	}
+	if asksWords(msg) && b.highlighted() != nil {
+		return nil, modal.Act(wordsToggle{})
 	}
 	return b.Menu.Update(msg)
 }
@@ -84,7 +88,7 @@ func (b *openPGPKeysBody) footer() []string {
 	var lines []string
 	if k := b.highlighted(); k != nil {
 		lines = append(lines, "", "Fingerprint:")
-		lines = append(lines, fingerprintLines("  ", openPGPFingerprintGroups(k.Fingerprint))...)
+		lines = append(lines, b.prints.lines(b.width, openPGPFingerprintGroups(k.Fingerprint))...)
 	}
 	switch {
 	case b.status != "":
@@ -104,7 +108,7 @@ func (b *openPGPKeysBody) SetSize(width, height int) {
 	b.Menu.SetSize(width, max(1, height-len(b.footer())))
 }
 
-func (b *openPGPKeysBody) PreferredWidth() int { return 64 }
+func (b *openPGPKeysBody) PreferredWidth() int { return b.prints.width(64) }
 
 // Busy keeps the screen still while the daemon is busy with it.
 func (b *openPGPKeysBody) Busy() bool { return b.status != "" }
@@ -116,6 +120,9 @@ func (b *openPGPKeysBody) Hints() []modal.Hint {
 	hints := []modal.Hint{modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "actions")}
 	for _, tk := range trustKeys {
 		hints = append(hints, modal.KeyHint(keyname.Key{Code: tk.key, Text: string(tk.key)}, tk.label))
+		if tk.trust == DeviceVerified { // what it's compared for
+			hints = append(hints, b.prints.hint())
+		}
 	}
 	return hints
 }
@@ -167,7 +174,7 @@ func (m *Model) openOpenPGPKeys(accountIdx int, jid, who string) Cmd {
 	menu.MatchKey = matchesLetter
 	menu.Styles.Cursor = onAccent(m.styles.colors.accentCyan)
 	menu.Styles.Hover = sty.NewStyle().Foreground(m.styles.colors.accentCyan)
-	body := &openPGPKeysBody{Menu: menu, accountIdx: accountIdx, jid: jid, status: "loading…", styles: m.styles}
+	body := &openPGPKeysBody{Menu: menu, accountIdx: accountIdx, jid: jid, status: "loading…", styles: m.styles, prints: m.prints}
 	cmd := m.openModal(&modal.Modal[*Model]{
 		ID:    openPGPKeysModalID,
 		Title: who + " · OpenPGP keys",
@@ -178,6 +185,8 @@ func (m *Model) openOpenPGPKeys(accountIdx int, jid, who string) Cmd {
 				return nil
 			}
 			switch v := v.(type) {
+			case wordsToggle:
+				m.toggleFingerprintWords()
 			case int:
 				m.openContextMenu("Key "+shortFingerprint(k.Fingerprint), m.openPGPKeyMenuItems(body, *k))
 			case deviceTrustSet:
@@ -211,7 +220,7 @@ func (m *Model) openPGPKeyMenuItems(body *openPGPKeysBody, k OpenPGPKey) []conte
 			return m.setOpenPGPKeyTrust(body, k, tk.trust)
 		}})
 	}
-	return items
+	return append(items, body.prints.menuItem())
 }
 
 // fetchOpenPGPKeys asks the daemon for body's keys.
@@ -232,7 +241,7 @@ func (m *Model) setOpenPGPKeyTrust(body *openPGPKeysBody, k OpenPGPKey, trust De
 	if trust != DeviceVerified {
 		return set(m)
 	}
-	detail := "Only if the client using it shows this fingerprint:\n" + strings.Join(fingerprintLines("  ", openPGPFingerprintGroups(k.Fingerprint)), "\n")
+	detail := "Only if the client using it shows this fingerprint:\n" + m.inQuestion(openPGPFingerprintGroups(k.Fingerprint))
 	return m.confirm("Verify key "+shortFingerprint(k.Fingerprint)+"?", detail, set)
 }
 

@@ -198,9 +198,10 @@ type Model struct {
 	transferHidden         map[TransferPart]bool              // progress line parts left out (config's transfer_progress_hidden)
 	finishedTransfers      map[string]bool                    // IDs whose terminal result msg already arrived, so a progress msg racing in afterward (e.g. a final 100% event arriving after the result) doesn't resurrect the entry
 	downloadsInFlight      map[string]bool                    // URLs currently being downloaded (open or save), so mashing the open/save key doesn't start a duplicate download of the same file; cleared once the terminal openResultMsg/saveResultMsg for that URL arrives
-	attachmentSizes        map[string]int64                   // attachment target -> size fetched via fetchAttachmentSizeCmd (on-demand, see actionInfoMessage) or measured from a local copy
-	attachmentSizeFetching map[string]bool                    // attachment targets with a fetchAttachmentSizeCmd in flight, so reopening the info popup doesn't refire it
-	attachmentSizeFailed   map[string]bool                    // attachment targets whose HEAD request failed or didn't report a size, so the info popup doesn't keep retrying every time it's reopened
+	prints                 *fingerprintStyle
+	attachmentSizes        map[string]int64 // attachment target -> size fetched via fetchAttachmentSizeCmd (on-demand, see actionInfoMessage) or measured from a local copy
+	attachmentSizeFetching map[string]bool  // attachment targets with a fetchAttachmentSizeCmd in flight, so reopening the info popup doesn't refire it
+	attachmentSizeFailed   map[string]bool  // attachment targets whose HEAD request failed or didn't report a size, so the info popup doesn't keep retrying every time it's reopened
 
 	// double-click detection for messages
 	lastClickedMsgIdx int       // index of the last clicked message (for double-click detection)
@@ -434,6 +435,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		styles:                 styles,
 		zone:                   zm,
 		modals:                 newModalStack(zm, styles.colors),
+		prints:                 &fingerprintStyle{},
 		daemon:                 daemon,
 		sends:                  &sendQueues{},
 		mouseEnabled:           mouseEnabled,

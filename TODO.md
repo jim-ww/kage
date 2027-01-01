@@ -27,7 +27,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 - proxy: a host and port to connect to for an account, for servers whose .onion address differs from the one in the JID
 - proxy: choosing one in the add-account form, for an account that's to have its own
 - sign up where a computation is asked for instead of a CAPTCHA (XEP-0158 SHA-256; ejabberd's `captcha_pow`): needs nothing of the user
-- fingerprints as words too, easier to read aloud, the hex one still shown for other clients; with clove's word list and encoding if the license fits, so the two can be compared
 - security: sandbox (Landlock, seccomp) for what decodes other people's images and video, in a process of its own: the TUI itself opens files, runs gpg and saves attachments, so it can't be sealed whole
 - ? post-quantum OMEMO (`urn:monocles:omemo-pq:1`, a proto-XEP: monocles, clove): needs support in omemo-go; wait for the spec to settle
 - ? i2p: servers work through the router's SOCKS proxy (`proxy`), untested; calls over it would only work between kage users, or with clove by its own protocol (`urn:clove:call:0`)

@@ -25,6 +25,7 @@ type deviceTrustBody struct {
 	status     string
 	err        string
 	styles     *uiStyles
+	prints     *fingerprintStyle
 	width      int
 	height     int
 }
@@ -77,6 +78,9 @@ func (b *deviceTrustBody) Update(msg Msg) (Cmd, modal.Outcome) {
 			return nil, modal.Act(deviceSessionReset{})
 		}
 	}
+	if asksWords(msg) && b.highlighted() != nil {
+		return nil, modal.Act(wordsToggle{})
+	}
 	return b.Menu.Update(msg)
 }
 
@@ -93,7 +97,7 @@ func (b *deviceTrustBody) footer() []string {
 	var lines []string
 	if d := b.highlighted(); d != nil {
 		lines = append(lines, "", fmt.Sprintf("Device %d fingerprint:", d.ID))
-		lines = append(lines, fingerprintLines("  ", d.Fingerprint)...)
+		lines = append(lines, b.prints.lines(b.width, d.Fingerprint)...)
 	}
 	switch {
 	case b.status != "":
@@ -113,7 +117,7 @@ func (b *deviceTrustBody) SetSize(width, height int) {
 	b.Menu.SetSize(width, max(1, height-len(b.footer())))
 }
 
-func (b *deviceTrustBody) PreferredWidth() int { return 48 }
+func (b *deviceTrustBody) PreferredWidth() int { return b.prints.width(48) }
 
 // Busy keeps the screen still while the daemon is busy with it.
 func (b *deviceTrustBody) Busy() bool { return b.status != "" }
@@ -129,6 +133,9 @@ func (b *deviceTrustBody) Hints() []modal.Hint {
 	hints := []modal.Hint{modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "actions")}
 	for _, tk := range trustKeys {
 		hints = append(hints, modal.KeyHint(keyname.Key{Code: tk.key, Text: string(tk.key)}, tk.label))
+		if tk.trust == DeviceVerified { // what it's compared for
+			hints = append(hints, b.prints.hint())
+		}
 	}
 	hints = append(hints, modal.KeyHint(keyname.Key{Code: sessionResetKey, Text: string(sessionResetKey)}, "reset session"), byLink)
 	return hints
@@ -166,7 +173,7 @@ func (m *Model) openDeviceTrust(accountIdx int, jid, who string) Cmd {
 	menu.MatchKey = matchesLetter
 	menu.Styles.Cursor = onAccent(m.styles.colors.accentCyan)
 	menu.Styles.Hover = sty.NewStyle().Foreground(m.styles.colors.accentCyan)
-	body := &deviceTrustBody{Menu: menu, accountIdx: accountIdx, jid: jid, status: "loading…", styles: m.styles}
+	body := &deviceTrustBody{Menu: menu, accountIdx: accountIdx, jid: jid, status: "loading…", styles: m.styles, prints: m.prints}
 	cmd := m.openModal(&modal.Modal[*Model]{
 		ID:    deviceTrustModalID,
 		Title: who + " · OMEMO devices",
@@ -180,6 +187,8 @@ func (m *Model) openDeviceTrust(accountIdx int, jid, who string) Cmd {
 				return nil
 			}
 			switch v := v.(type) {
+			case wordsToggle:
+				m.toggleFingerprintWords()
 			case int:
 				m.openContextMenu(fmt.Sprintf("Device %d", d.ID), m.deviceTrustMenuItems(body, *d))
 			case deviceTrustSet:
@@ -215,7 +224,7 @@ func (m *Model) deviceTrustMenuItems(body *deviceTrustBody, d OmemoDevice) []con
 			return m.setDeviceTrust(body, d, tk.trust)
 		}})
 	}
-	return append(items,
+	return append(items, body.prints.menuItem(),
 		contextMenuItem{label: "Verify by copied link", key: linkVerifyKey, run: func(m *Model) Cmd {
 			return m.verifyByClipboard(body.accountIdx, body.jid)
 		}},
@@ -245,7 +254,7 @@ func (m *Model) setDeviceTrust(body *deviceTrustBody, d OmemoDevice, trust Devic
 	if trust != DeviceVerified {
 		return set(m)
 	}
-	detail := "Only if the device itself shows this fingerprint:\n" + strings.Join(fingerprintLines("  ", d.Fingerprint), "\n")
+	detail := "Only if the device itself shows this fingerprint:\n" + m.inQuestion(d.Fingerprint)
 	return m.confirm(fmt.Sprintf("Verify device %d?", d.ID), detail, set)
 }
 

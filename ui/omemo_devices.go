@@ -112,6 +112,7 @@ type deviceListBody struct {
 	status     string
 	err        string
 	styles     *uiStyles
+	prints     *fingerprintStyle
 	width      int
 	height     int
 }
@@ -128,6 +129,9 @@ func (b *deviceListBody) Update(msg Msg) (Cmd, modal.Outcome) {
 			return nil, modal.Continue
 		}
 		return nil, modal.Act(devicePurge{})
+	}
+	if asksWords(msg) {
+		return nil, modal.Act(wordsToggle{})
 	}
 	cmd, out := b.Menu.Update(msg)
 	if v, ok := out.Acted(); ok {
@@ -155,7 +159,7 @@ func (b *deviceListBody) header() []string {
 	var lines []string
 	for _, l := range b.local {
 		lines = append(lines, fmt.Sprintf("Device %d (%s, this device)", l.ID, l.Protocol))
-		lines = append(lines, fingerprintLines("  ", l.Fingerprint)...)
+		lines = append(lines, b.prints.lines(b.width, l.Fingerprint)...)
 	}
 	return lines
 }
@@ -167,7 +171,7 @@ func (b *deviceListBody) footer() []string {
 	var lines []string
 	if c := b.Cursor(); c >= 0 && c < len(b.removable) {
 		lines = append(lines, "", fmt.Sprintf("Device %d fingerprint:", b.removable[c].ID))
-		lines = append(lines, fingerprintLines("  ", b.removable[c].Fingerprint)...)
+		lines = append(lines, b.prints.lines(b.width, b.removable[c].Fingerprint)...)
 	}
 	switch {
 	case b.status != "":
@@ -188,20 +192,23 @@ func (b *deviceListBody) SetSize(width, height int) {
 	b.Menu.SetSize(width, max(1, height-len(b.header())-len(b.footer())))
 }
 
-func (b *deviceListBody) PreferredWidth() int { return 48 }
+func (b *deviceListBody) PreferredWidth() int { return b.prints.width(48) }
 
 // Busy keeps the list open while a fetch or purge is with the server.
 func (b *deviceListBody) Busy() bool { return b.status != "" }
 
 func (b *deviceListBody) Hints() []modal.Hint {
-	if b.Busy() || len(b.removable) == 0 {
+	if b.Busy() {
 		return nil
+	}
+	if len(b.removable) == 0 {
+		return []modal.Hint{b.prints.hint()}
 	}
 	hints := []modal.Hint{modal.KeyHint(keyname.Key{Code: keyname.KeyEnter}, "mark")}
 	if len(b.marked()) > 0 {
 		hints = append(hints, modal.KeyHint(keyname.Key{Code: 'y', Text: "y"}, "remove marked"))
 	}
-	return hints
+	return append(hints, b.prints.hint())
 }
 
 // setDevices shows the account's devices as the server reported them.
@@ -249,12 +256,16 @@ func (m *Model) openDeviceListFor(accountIdx int) Cmd {
 	menu.MatchKey = matchesLetter
 	menu.Styles.Cursor = onAccent(m.styles.colors.accentCyan)
 	menu.Styles.Hover = sty.NewStyle().Foreground(m.styles.colors.accentCyan)
-	body := &deviceListBody{Menu: menu, accountIdx: accountIdx, selected: map[OmemoDevice]bool{}, status: "loading…", styles: m.styles}
+	body := &deviceListBody{Menu: menu, accountIdx: accountIdx, selected: map[OmemoDevice]bool{}, status: "loading…", styles: m.styles, prints: m.prints}
 	cmd := m.openModal(&modal.Modal[*Model]{
 		ID:    deviceListModalID,
 		Title: "OMEMO devices",
 		Body:  body,
-		OnAct: func(m *Model, _ any) Cmd {
+		OnAct: func(m *Model, v any) Cmd {
+			if _, ok := v.(wordsToggle); ok {
+				m.toggleFingerprintWords()
+				return nil
+			}
 			marked := body.marked()
 			return m.confirm(fmt.Sprintf("Remove %d device(s) from account?", len(marked)),
 				"This republishes the affected protocol's device list without them.",
@@ -338,16 +349,4 @@ func removableDevices(local, devices []OmemoDevice) []OmemoDevice {
 		}
 	})
 	return out
-}
-
-// fingerprintLines splits a fingerprint's eight hex groups over two lines
-// of four, each prefixed by indent - one 71-column line wouldn't fit the
-// popup on most terminals.
-func fingerprintLines(indent, fingerprint string) []string {
-	if fingerprint == "" {
-		return []string{indent + "fingerprint unavailable"}
-	}
-	groups := strings.Fields(fingerprint)
-	half := (len(groups) + 1) / 2
-	return []string{indent + strings.Join(groups[:half], " "), indent + strings.Join(groups[half:], " ")}
 }

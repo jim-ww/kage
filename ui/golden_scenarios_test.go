@@ -128,6 +128,18 @@ var baseScenarios = []goldenScenario{
 		d.send(SignupFormMsg{Form: SignupForm{WebPage: "https://example.test/register"}})
 	}},
 
+	{name: "screen/peer-devices-words", world: defaultWorld, steps: func(d *driver) {
+		d.do(func(m *Model) Cmd { return m.openDeviceTrust(0, "bob@example.test", "Bob") })
+		d.key("w")
+	}},
+	{name: "screen/openpgp-keys-words", world: defaultWorld, steps: func(d *driver) {
+		d.do(func(m *Model) Cmd { return m.openOpenPGPKeys(0, "bob@example.test", "Bob") })
+		d.key("w")
+	}},
+	{name: "screen/own-devices-words", world: defaultWorld, steps: func(d *driver) {
+		d.do(func(m *Model) Cmd { return m.openDeviceListFor(0) })
+		d.key("w")
+	}},
 	{name: "screen/locked", world: defaultWorld, steps: func(d *driver) {
 		d.send(LockedMsg{Locked: true})
 		d.typ("hunter2")
