@@ -277,9 +277,9 @@ func (r *focusRegistry) forget(client ipc.ClientID) (prevChat string) {
 // chatVisible reports whether some attached, focused client has the chat
 // identified by key on screen right now. An unreported or detached client
 // counts for nothing: with nobody watching that chat, a notification is
-// exactly what's wanted.
+// exactly what's wanted. Nor does any while kage is locked.
 func (r *focusRegistry) chatVisible(key string) bool {
-	if key == "" {
+	if key == "" || screenLocked.Load() {
 		return false
 	}
 	r.mu.Lock()
@@ -295,6 +295,9 @@ func (r *focusRegistry) chatVisible(key string) bool {
 // anyFocused reports whether some attached client's window has focus:
 // someone is looking at kage.
 func (r *focusRegistry) anyFocused() bool {
+	if screenLocked.Load() {
+		return false
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, st := range r.states {
@@ -401,6 +404,8 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 		a.chatFocusChanged(clientFocus.forget(client))
 		a.reportActivity()
 	}
+	a.restoreLock(ctx, cfg.State.Locked)
+	go a.lockWhenIdle(ctx)
 	ds := &daemonServer{a: a, srv: srv}
 
 	sockPath, err := config.File("kage.sock")
@@ -472,6 +477,7 @@ func applyConfig(cfg config.Config) {
 	}
 	iceServers.Store(&cfg.ICEServers)
 	callRelay.Store(cfg.Relay)
+	lockAfter.Store(int64(time.Duration(cfg.LockAfterMinutes) * time.Minute))
 	setAudioDevices(cfg.State.AudioInput, cfg.State.AudioOutput)
 	desktopAudioEnabled.Store(!cfg.State.ScreenShareAudioDisabled)
 	desktopAudioVolume.Store(int32(clampDesktopAudioVolume(cfg.State.ScreenShareAudioVolume)))

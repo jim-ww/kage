@@ -398,6 +398,16 @@ string
 
 The TURN server's password, in plain text: prefer password_cmd.
 
+## [lock]
+
+Locking kage, so that it shows nothing until the storage password is typed.
+
+### `after_minutes`
+
+integer · default `0`
+
+Locks kage by itself after that many minutes without a key pressed or the mouse moved in it, though not during a call; 0 never does. It takes a storage password.
+
 ## [storage]
 
 The password the message history kept on this computer is encrypted under, one for every account. Without one, history is stored as is.

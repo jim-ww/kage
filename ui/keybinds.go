@@ -62,6 +62,7 @@ type KeyMap struct {
 	AccountMenu         key.Binding // Ctrl+A — the settings screen (the account, privacy, kage's own)
 	CallMenu            key.Binding // Ctrl+G — the call menu: place a call to the selected chat, or answer/mute/video/hang up the current one
 	ToggleComposeExpand key.Binding // Ctrl+` — grow the compose box to ~half the chat pane, or shrink it back
+	Lock                key.Binding // Ctrl+L — lock kage
 	Help                key.Binding // Ctrl+H — open the full-keybindings help popup
 	SearchChat          key.Binding // Ctrl+/ — search messages in the open chat
 	ListKeys            rowlist.KeyMap
@@ -182,6 +183,7 @@ var DefaultKeyMap = KeyMap{
 	ToggleComposeExpand: NewBinding([]string{"ctrl+`"}, "expand input"),
 	UndoDraft:           NewBinding([]string{"ctrl+z"}, "undo"),
 	RedoDraft:           NewBinding([]string{"ctrl+shift+z"}, "redo"),
+	Lock:                NewBinding([]string{"ctrl+l"}, "lock"),
 	Help:                NewBinding([]string{"ctrl+h"}, "help"),
 	// "ctrl+?" is the intended gesture (ctrl + the "?" that shares the "/"
 	// key on a US layout), but no terminal actually reports that literal
@@ -221,6 +223,7 @@ var Keybinds = []Keybind{
 	{"switch", "Everywhere", "move focus to the next pane", func(k *KeyMap) *key.Binding { return &k.Switch }},
 	{"help", "Everywhere", "show every key binding", func(k *KeyMap) *key.Binding { return &k.Help }},
 	{"account_menu", "Everywhere", "settings: the current account's, privacy and kage's own", func(k *KeyMap) *key.Binding { return &k.AccountMenu }},
+	{"lock", "Everywhere", "lock kage until the storage password is typed", func(k *KeyMap) *key.Binding { return &k.Lock }},
 	{"focus_chats", "Everywhere", "focus the chat list", func(k *KeyMap) *key.Binding { return &k.FocusChats }},
 	{"toggle_sidebar", "Everywhere", "show or hide the chat list", func(k *KeyMap) *key.Binding { return &k.ToggleSidebar }},
 	{"chat_open", "Chat list", "open the selected chat", func(k *KeyMap) *key.Binding { return &k.ChatOpen }},
@@ -307,6 +310,7 @@ func (k *KeyMap) globalEntries() []helpEntry {
 	return []helpEntry{
 		{k.Switch, "switch focus"},
 		{k.AccountMenu, "settings"},
+		{k.Lock, "lock"},
 		{k.Help, "help"},
 		{k.Quit, "quit"},
 	}

@@ -27,6 +27,7 @@ Keys are written as kage sees them: `a`, `ctrl+a`, `alt+a`, `enter`, `esc`, `tab
 | `tab` | move focus to the next pane | `switch` |
 | `ctrl+h` | show every key binding | `help` |
 | `ctrl+a` | settings: the current account's, privacy and kage's own | `account_menu` |
+| `ctrl+l` | lock kage until the storage password is typed | `lock` |
 | `ctrl+\` | focus the chat list | `focus_chats` |
 | `ctrl+shift+\` | show or hide the chat list | `toggle_sidebar` |
 

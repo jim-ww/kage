@@ -325,6 +325,21 @@ func (r *recordingDaemon) ChangeStoragePassword(p0 string) error {
 	return r.d.ChangeStoragePassword(p0)
 }
 
+func (r *recordingDaemon) Lock() error {
+	r.record("Lock")
+	return r.d.Lock()
+}
+
+func (r *recordingDaemon) Unlock(p0 string) error {
+	r.record("Unlock", p0)
+	return r.d.Unlock(p0)
+}
+
+func (r *recordingDaemon) ReportInput() {
+	r.record("ReportInput")
+	r.d.ReportInput()
+}
+
 func (r *recordingDaemon) RotateStorageKey() Msg {
 	r.record("RotateStorageKey")
 	return r.d.RotateStorageKey()

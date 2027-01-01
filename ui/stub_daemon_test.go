@@ -73,6 +73,9 @@ func (stubDaemon) ResetOmemoSession(int, string, OmemoDevice) Msg               
 func (stubDaemon) ChangeAccountPassword(int, string) error                          { return nil }
 func (stubDaemon) DeleteAccount(int) Msg                                            { return nil }
 func (stubDaemon) ChangeStoragePassword(string) error                               { return nil }
+func (stubDaemon) Lock() error                                                      { return nil }
+func (stubDaemon) Unlock(string) error                                              { return nil }
+func (stubDaemon) ReportInput()                                                     {}
 func (stubDaemon) RotateStorageKey() Msg                                            { return nil }
 func (stubDaemon) SaveState(StateChange) error                                      { return nil }
 func (stubDaemon) SetFocusState(string, string, bool) error                         { return nil }

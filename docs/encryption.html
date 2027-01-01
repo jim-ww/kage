@@ -33,6 +33,7 @@
 <li><a href="#gpg">GPG</a></li>
 <li><a href="#none">None</a></li>
 <li><a href="#storage">Your own copy</a></li>
+<li><a href="#lock">Locking</a></li>
 </ul>
 </li>
 <li><a href="groups.html">Group chats</a></li>
@@ -94,6 +95,10 @@
 
 <h2 id="storage">Your own copy</h2>
 <p>History is kept on your computer to show it without asking the server. It can be encrypted there too, under a password from <a href="config.html#storage.password_cmd"><code>storage.password_cmd</code></a>, <a href="config.html#storage.password"><code>storage.password</code></a> or your keyring; change it in the settings, under <em>App</em>, <em>Storage password</em>. The new one goes to your keyring, or to <a href="config.html#storage.password"><code>storage.password</code></a> without one, and a <a href="config.html#storage.password_cmd"><code>storage.password_cmd</code></a> is removed, as it would still print the old one; a config.toml written by home-manager can't be changed this way. Without a password, history is stored as is. With one, what messages say is encrypted, links to the files they carry and quotes of the messages they answer included, and so are this device's OMEMO keys and sessions, with which anyone holding a copy of the database could pose as this device. Not encrypted: who you talk to and when, reactions, the names of files sent directly, and files once downloaded.</p>
+
+<h2 id="lock">Locking</h2>
+<p><a class="key" href="keys.html#lock"><kbd>ctrl+l</kbd></a>, or <em>Lock kage</em> in the settings, under <em>App</em>, hides everything until you type the storage password, in every kage window and in those opened later, also after a restart. It takes a storage password, so set one first. <a href="config.html#lock.after_minutes"><code>lock.after_minutes</code></a> locks it by itself when you've been away. kage stays connected meanwhile: messages arrive, and notifications only say that there are some, not from whom or what they say.</p>
+<p>It keeps out someone at your keyboard, in kage. It isn't a barrier for someone using your account on the computer outside of kage, who can read the files and the keyring as you can: lock the whole session for that.</p>
 
 </article>
 <nav class="pager"><a class="prev" href="messages.html"><span>Previous</span>Messages</a><a class="next" href="groups.html"><span>Next</span>Group chats</a>

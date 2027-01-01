@@ -20,7 +20,6 @@ import (
 
 	"github.com/jim-ww/kage/config"
 	"github.com/jim-ww/kage/crypto/gpg"
-	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
@@ -2482,7 +2481,7 @@ func (s *accountSession) handleSubscriptionRequest(ctx context.Context, srv *ipc
 	})
 	s.broadcastChat(ctx, srv, accountIdx, peer, derefRoster(s.roster.Load())[peer].Name)
 	if shouldNotify(s.account.JID, peer, false, false) {
-		daemon.Notify(s.rosterName(peer), "asks to see your status")
+		notifyUser(s.rosterName(peer), "asks to see your status", "someone asks to see your status")
 	}
 }
 

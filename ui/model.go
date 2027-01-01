@@ -230,6 +230,12 @@ type Model struct {
 	// focused is whether the terminal has focus. Starts true, for terminals
 	// that never report it.
 	focused bool
+	// lock is the lock screen, nil unless kage is locked.
+	lock *lockScreen
+	// reportInput is DisplayOptions.ReportInput; inputReported, when input
+	// was last reported.
+	reportInput   bool
+	inputReported time.Time
 	// focusReport keeps focus reports to the daemon in order.
 	focusReport *focusReporter
 	// lastChatSaves keep saves of the chat last opened in an account, by its
@@ -338,6 +344,8 @@ type DisplayOptions struct {
 	ScrollbarDisabled bool
 	// Autofocus is whose new messages get selected and scrolled to.
 	Autofocus Autofocus
+	// ReportInput reports input to the daemon, for lock.after_minutes.
+	ReportInput bool
 	// TransferProgressHidden are the parts of a transfer's progress line
 	// left out.
 	TransferProgressHidden []TransferPart
@@ -445,6 +453,7 @@ func New(accounts []Account, startAccount int, keys KeyMap, theme Theme, daemon 
 		scrollbarDisabled:      display.ScrollbarDisabled,
 		transferHidden:         transferHiddenSet(display.TransferProgressHidden),
 		autofocus:              display.Autofocus,
+		reportInput:            display.ReportInput,
 		currentAccount:         startAccount,
 		chats:                  &l,
 		viewportFrameCache:     &viewportFrameCacheEntry{},
@@ -527,7 +536,7 @@ func (m Model) Init() Cmd {
 	// starting chat runTUI already reported.
 	if len(m.accounts) > 0 || m.pendingOpenChatAddress == "" {
 		accountJID, chatAddress := m.activeChatKey()
-		cmds = append(cmds, m.focusReport.report(m.daemon, accountJID, chatAddress, m.focused && !m.idle))
+		cmds = append(cmds, m.focusReport.report(m.daemon, accountJID, chatAddress, m.looking()))
 	}
 	return Batch(cmds...)
 }

@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
@@ -1601,7 +1600,7 @@ func roomMessage(ctx context.Context, srv *ipc.Server, accountIdx int, s *accoun
 		autoDownloadAttachments(srv, accountIdx, s, room, []ui.Message{msg})
 	}
 	if forUs && shouldNotify(s.account.JID, room, decryptFailed, own) {
-		daemon.Notify(cmp.Or(st.name, room)+" · "+nick, notifyPreview(body, ev.OOBURLs, ev.Unstyled))
+		notifyUser(cmp.Or(st.name, room)+" · "+nick, notifyPreview(body, ev.OOBURLs, ev.Unstyled), "new message")
 	}
 	return nil, true
 }
@@ -2042,7 +2041,7 @@ func handlePrivateMessage(ctx context.Context, srv *ipc.Server, accountIdx int, 
 		autoDownloadAttachments(srv, accountIdx, s, peer, []ui.Message{msg})
 	}
 	if shouldNotify(s.account.JID, peer, decryptFailed, ev.Outgoing) {
-		daemon.Notify(nick+" · "+cmp.Or(st.name, room), notifyPreview(body, ev.OOBURLs, ev.Unstyled))
+		notifyUser(nick+" · "+cmp.Or(st.name, room), notifyPreview(body, ev.OOBURLs, ev.Unstyled), "new message")
 	}
 	return true
 }

@@ -94,6 +94,10 @@ type State struct {
 	// (10-200), persisted from the call's volume slider; unset means 100.
 	ScreenShareAudioVolume int `toml:"screen_share_audio_volume,omitempty"`
 
+	// Locked is set while kage is locked, for it to still be after a
+	// restart.
+	Locked bool `toml:"locked,omitempty"`
+
 	// Path is the state file this was loaded from / would be written to.
 	// Not part of the toml shape.
 	Path string `toml:"-"`
@@ -204,6 +208,14 @@ func SaveState(path string, change ui.StateChange) error {
 		default:
 			return fmt.Errorf("unknown state change %T", change)
 		}
+		return nil
+	})
+}
+
+// SetLocked saves whether kage is locked, in the state file next to path.
+func SetLocked(path string, locked bool) error {
+	return updateStateFile(path, func(st *State) error {
+		st.Locked = locked
 		return nil
 	})
 }

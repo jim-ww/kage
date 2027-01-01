@@ -12,7 +12,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/jim-ww/kage/crypto/gpg"
-	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/ui"
@@ -396,7 +395,7 @@ func handleIncomingMessage(ctx context.Context, srv *ipc.Server, accountIdx int,
 	autoDownloadAttachments(srv, accountIdx, s, from, fromContacts(s, from, []ui.Message{newMsg}))
 
 	if shouldNotify(s.account.JID, from, decryptFailed, msgEv.Outgoing) {
-		daemon.Notify(s.rosterName(from), notifyPreview(body, oobURLs, msgEv.Unstyled))
+		notifyUser(s.rosterName(from), notifyPreview(body, oobURLs, msgEv.Unstyled), "new message")
 	}
 }
 

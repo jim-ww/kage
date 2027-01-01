@@ -46,6 +46,8 @@ type Config struct {
 	// ICEServers are STUN and TURN servers of your own for calls.
 	ICEServers []ICEServer `toml:"ice_servers,omitempty"`
 
+	LockConfig `toml:"lock,omitempty"`
+
 	// Storage is where the local message history's password comes from.
 	Storage StorageConfig `toml:"storage,omitempty"`
 
@@ -291,6 +293,15 @@ type ICEServer struct {
 	// Password is the TURN server's password, in plain text: prefer
 	// password_cmd.
 	Password string `toml:"password,omitempty"`
+}
+
+// LockConfig is locking kage, so that it shows nothing until the storage
+// password is typed.
+type LockConfig struct {
+	// LockAfterMinutes locks kage by itself after that many minutes
+	// without a key pressed or the mouse moved in it, though not during a
+	// call; 0 never does. It takes a storage password.
+	LockAfterMinutes int `toml:"after_minutes,omitempty"`
 }
 
 // StorageConfig is the password the message history kept on this computer
@@ -565,6 +576,9 @@ func loadConfigFile(path string) (cfg Config, found bool, err error) {
 	case RelayOff, RelayStrangers, RelayAll:
 	default:
 		return cfg, false, fmt.Errorf("config %q: calls.relay = %q, want %q, %q or %q", path, cfg.Relay, RelayOff, RelayStrangers, RelayAll)
+	}
+	if cfg.LockAfterMinutes < 0 {
+		return cfg, false, fmt.Errorf("config %q: lock.after_minutes = %d, want 0 (never) or more", path, cfg.LockAfterMinutes)
 	}
 	if cfg.AutoDownloadDisabled {
 		cfg.AutoDownload, cfg.AutoDownloadDisabled = AutoDownloadOff, false

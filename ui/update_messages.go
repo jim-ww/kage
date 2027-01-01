@@ -641,6 +641,13 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		model, cmd := m.onAccountConnected(msg)
 		return model, cmd, true
 
+	case LockedMsg:
+		cmd := m.SetLocked(msg.Locked)
+		return m, cmd, true
+
+	case lockFailedMsg:
+		return m, m.showNotification("not locked: " + msg.err.Error()), true
+
 	case NoticeMsg:
 		return m, m.showNotification(msg.Text), true
 

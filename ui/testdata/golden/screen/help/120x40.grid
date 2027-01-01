@@ -33,7 +33,7 @@ grid 120 40
 |                             ││                                 Everywhere                                             │|
 |                             ││                                 tab         switch focus                               │|
 |                             ││                                 ^A          settings                                   │|
-|                             ││                                 ^H          help                                       │|
+|                             ││                                 ^L          lock                                       │|
 |                             │╰─ pgup page up  pgdown page down  esc close ────────────────────────────────────────────╯|
 | + New chat                n │──────────────────────────────────────────────────────────────────────────────────────────|
 | ⚙ Settings               ^A │ › message...                                                                📎    Send   |

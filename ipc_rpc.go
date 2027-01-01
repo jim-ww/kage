@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/textsafe"
@@ -85,7 +86,7 @@ var events = []any{
 	ui.IncomingCallMsg{}, ui.CallStateMsg{}, ui.MissedCallMsg{},
 	ui.MessageDecryptedMsg{}, ui.GPGLockedMsg{}, ui.AttachmentCachedMsg{},
 	ui.RoomStateMsg{}, ui.RoomInviteMsg{}, ui.RoomInviteDeclinedMsg{}, ui.VoiceRequestMsg{}, ui.UntrustedDevicesMsg{},
-	ui.DeviceTrustChangedMsg{}, ui.NoticeMsg{},
+	ui.DeviceTrustChangedMsg{}, ui.NoticeMsg{}, ui.LockedMsg{},
 }
 
 // isEvent reports whether ev's type is registered as an event.
@@ -173,6 +174,10 @@ func init() {
 	handle(setOpenPGPKeyTrustReq{})
 	handle(resetOmemoSessionReq{})
 	handle(changeStoragePasswordReq{})
+	handle(lockReq{})
+	handle(unlockReq{})
+	handle(lockedReq{})
+	handle(inputReq{})
 	handle(changeAccountPasswordReq{})
 	handle(deleteAccountReq{})
 	handle(rotateStorageKeyReq{})
@@ -831,6 +836,27 @@ type changeStoragePasswordReq struct{ NewPassword string }
 
 func (c changeStoragePasswordReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
 	return none{}, d.a.ChangeStoragePassword(c.NewPassword)
+}
+
+type lockReq struct{}
+
+func (lockReq) run(d *daemonServer, _ ipc.ClientID) (none, error) { return none{}, d.a.Lock() }
+
+type unlockReq struct{ Password string }
+
+func (c unlockReq) run(d *daemonServer, _ ipc.ClientID) (none, error) {
+	return none{}, d.a.Unlock(c.Password)
+}
+
+type lockedReq struct{}
+
+func (lockedReq) run(*daemonServer, ipc.ClientID) (bool, error) { return screenLocked.Load(), nil }
+
+type inputReq struct{}
+
+func (inputReq) run(*daemonServer, ipc.ClientID) (none, error) {
+	lastInput.Store(time.Now().UnixNano())
+	return none{}, nil
 }
 
 type changeAccountPasswordReq struct {

@@ -402,8 +402,7 @@ func (m Model) activeChatKey() (accountJID, chatAddress string) {
 // as read: viewed, with focus, not idle - as the daemon decides whether to
 // notify. Not for re-rendering, see isChatOnScreen.
 func (m Model) isChatFocused(accountIdx, chatIdx int) bool {
-	return m.isChatOnScreen(accountIdx, chatIdx) && m.selectedView == viewChat &&
-		m.focused && !m.idle
+	return m.isChatOnScreen(accountIdx, chatIdx) && m.selectedView == viewChat && m.looking()
 }
 
 // isChatOnScreen reports whether the message pane shows the chat, which then
@@ -562,7 +561,11 @@ func (m Model) draftText() string {
 
 // FlushDraft saves the open chat's draft if changed, and those that couldn't
 // be saved before or are being saved still, for after the program stops.
+// Locking saved them already.
 func (m Model) FlushDraft() error {
+	if m.lock != nil {
+		return nil
+	}
 	unsaved := maps.Clone(m.unsavedDrafts)
 	if chatIdx := m.chatIndexByAddress(m.openChatAccountIdx, m.openChatAddress); m.openChatAddress != "" && chatIdx >= 0 {
 		key := chatKey{m.openChatAccountIdx, m.openChatAddress}

@@ -44,6 +44,7 @@
 <li><a href="#encryption">[encryption]</a></li>
 <li><a href="#calls">[calls]</a></li>
 <li><a href="#ice_servers">[[ice_servers]]</a></li>
+<li><a href="#lock">[lock]</a></li>
 <li><a href="#storage">[storage]</a></li>
 <li><a href="#theme">[theme]</a></li>
 <li><a href="#keybinds">[keybinds]</a></li>
@@ -555,6 +556,24 @@ run as each call starts.
 <div class="opt-head"><a href="#ice_servers.password">password</a><span class="meta">string</span></div>
 <p>The TURN server&apos;s password, in plain text: prefer
 password_cmd.
+
+</div>
+</div>
+
+
+
+<h2 id="lock">[lock]</h2>
+<p>Locking kage, so that it shows nothing until the storage
+password is typed.
+
+
+
+<div class="opts">
+<div class="opt" id="lock.after_minutes">
+<div class="opt-head"><a href="#lock.after_minutes">after_minutes</a><span class="meta">integer · default <code>0</code></span></div>
+<p>Locks kage by itself after that many minutes
+without a key pressed or the mouse moved in it, though not during a
+call; 0 never does. It takes a storage password.
 
 </div>
 </div>

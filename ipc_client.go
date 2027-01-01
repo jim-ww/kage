@@ -493,6 +493,26 @@ func (c *ipcClient) ChangeStoragePassword(newPassword string) error {
 	return err
 }
 
+func (c *ipcClient) Lock() error {
+	_, err := do(c.conn, lockReq{})
+	return err
+}
+
+func (c *ipcClient) Unlock(password string) error {
+	_, err := do(c.conn, unlockReq{Password: password})
+	return err
+}
+
+func (c *ipcClient) ReportInput() {
+	if _, err := do(c.conn, inputReq{}); err != nil {
+		slog.Debug("reporting input", "err", err)
+	}
+}
+
+// locked is whether kage is locked as this TUI starts; later, LockedMsg says
+// so.
+func (c *ipcClient) locked() (bool, error) { return do(c.conn, lockedReq{}) }
+
 func (c *ipcClient) RotateStorageKey() ui.Msg {
 	rot, err := do(c.conn, rotateStorageKeyReq{})
 	return ui.StorageKeyRotatedMsg{Total: rot.Total, Err: err}

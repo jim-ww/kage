@@ -111,6 +111,15 @@ var baseScenarios = []goldenScenario{
 			d.send(AccountAddErrorMsg{Err: errString("connecting: no route to host")})
 		}},
 
+	{name: "screen/locked", world: defaultWorld, steps: func(d *driver) {
+		d.send(LockedMsg{Locked: true})
+		d.typ("hunter2")
+	}},
+	{name: "screen/locked-wrong-password", world: defaultWorld, steps: func(d *driver) {
+		d.send(LockedMsg{Locked: true})
+		d.send(unlockFailedMsg{errString("wrong password")})
+	}},
+
 	// ── Chat list
 	{name: "chatlist/default", world: defaultWorld},
 	{name: "chatlist/second-selected", world: defaultWorld, steps: func(d *driver) { d.key("down") }},

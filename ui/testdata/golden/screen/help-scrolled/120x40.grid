@@ -1,17 +1,16 @@
 grid 120 40
 | ● alice@example.test      ▾ │  ◧                                 Bob <bob@example.test>                                |
 |                             │╭─ Help ─────────────────────────────────────────────────────────────────────────────────╮|
-| 📌 # dev                    ││ k           up                  enter       send                                       │|
-| dave: merged                ││ j           down                ^R          reply                                      │|
-|│● Bob                       ││ enter       switch              ^E          edit                                       │|
-|│failed one                  ││ a           add account         ^Shift+D    delete                                     │|
-| ◐ Carol Longname-Hyphenate… ││ esc         close               ^Shift+T    retry                                      │|
-| (3) see you tomorrow then   ││                                 ^T          react                                      │|
-| ○ erin@example.test         ││ Chat list                       ^/          search                                     │|
-| asks to see your status     ││ k           up                  ^Y          yank                                       │|
-| ⊘ Frank ⊘                   ││ j           down                ^I          info                                       │|
-| ok                          ││ l           open                ^X          expand                                     │|
-|                             ││ n           new chat            ^End        latest                                     │|
+| 📌 # dev                    ││ j           down                ^R          reply                                      │|
+| dave: merged                ││ enter       switch              ^E          edit                                       │|
+|│● Bob                       ││ a           add account         ^Shift+D    delete                                     │|
+|│failed one                  ││ esc         close               ^Shift+T    retry                                      │|
+| ◐ Carol Longname-Hyphenate… ││                                 ^T          react                                      │|
+| (3) see you tomorrow then   ││ Chat list                       ^/          search                                     │|
+| ○ erin@example.test         ││ k           up                  ^Y          yank                                       │|
+| asks to see your status     ││ j           down                ^I          info                                       │|
+| ⊘ Frank ⊘                   ││ l           open                ^X          expand                                     │|
+| ok                          ││ n           new chat            ^End        latest                                     │|
 |                             ││ r           rename              ^O          open                                       │|
 |                             ││ p           pin                 ^S          save                                       │|
 |                             ││ m           menu                ^Shift+S    save as                                    │|
@@ -32,6 +31,7 @@ grid 120 40
 |                             ││                                 Everywhere                                             │|
 |                             ││                                 tab         switch focus                               │|
 |                             ││                                 ^A          settings                                   │|
+|                             ││                                 ^L          lock                                       │|
 |                             ││                                 ^H          help                                       │|
 |                             ││                                 q           quit                                       │|
 |                             │╰─ pgup page up  pgdown page down  esc close ────────────────────────────────────────────╯|
@@ -64,8 +64,8 @@ runs
 4 0+1:7 1+1:10 29+1:3 30+2:7 118+2:7
 5 0+1:7 1+10:9 29+1:3 30+2:7 118+2:7
 6 1+1:11 29+1:3 30+2:7 118+2:7
-7 1+25:9 29+1:3 30+2:7 118+2:7
-8 1+1:3 29+1:3 30+2:7 32+9:6 118+2:7
+7 1+25:9 29+1:3 30+2:7 32+9:6 118+2:7
+8 1+1:3 29+1:3 30+2:7 118+2:7
 9 1+23:9 29+1:3 30+2:7 118+2:7
 10 1+1:12 29+1:3 30+2:7 118+2:7
 11 1+2:9 29+1:3 30+2:7 118+2:7
@@ -86,8 +86,8 @@ runs
 26 29+1:3 30+2:7 118+2:7
 27 29+1:3 30+2:7 118+2:7
 28 29+1:3 30+2:7 118+2:7
-29 29+1:3 30+2:7 118+2:7
-30 29+1:3 30+2:7 64+10:6 118+2:7
+29 29+1:3 30+2:7 64+10:6 118+2:7
+30 29+1:3 30+2:7 118+2:7
 31 29+1:3 30+2:7 118+2:7
 32 29+1:3 30+2:7 118+2:7
 33 29+1:3 30+2:7 118+2:7

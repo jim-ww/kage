@@ -313,6 +313,16 @@ password_cmd = "pass show xmpp/user"
 # password = ""
 
 
+# Locking kage, so that it shows nothing until the storage password is
+# typed.
+[lock]
+
+# Locks kage by itself after that many minutes without a key pressed or
+# the mouse moved in it, though not during a call; 0 never does. It takes a
+# storage password.
+# after_minutes = 0
+
+
 # The password the message history kept on this computer is encrypted under,
 # one for every account. Without one, history is stored as is.
 [storage]
@@ -331,6 +341,7 @@ password_cmd = "pass show xmpp/user"
 # switch = ["tab"] # move focus to the next pane
 # help = ["ctrl+h"] # show every key binding
 # account_menu = ["ctrl+a"] # settings: the current account's, privacy and kage's own
+# lock = ["ctrl+l"] # lock kage until the storage password is typed
 # focus_chats = ["ctrl+\\"] # focus the chat list
 # toggle_sidebar = ["ctrl+shift+\\"] # show or hide the chat list
 # chat_open = ["l", "right"] # open the selected chat

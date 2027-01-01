@@ -222,6 +222,13 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		return err
 	}
 
+	locked := false
+	if versionNotice == "" { // else it may not know the question
+		if locked, err = client.locked(); err != nil {
+			return fmt.Errorf("asking the background service whether kage is locked: %w", err)
+		}
+	}
+
 	startAccountIdx, openLastChatAddress := cfg.StartChat()
 	ui.AttachmentsDir = cfg.AttachmentsDir
 	if err := ui.SetContactColors(cfg.ContactColors); err != nil {
@@ -268,6 +275,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 		HoverSelectDisabled:       cfg.HoverSelectDisabled,
 		ScrollbarDisabled:         cfg.ScrollbarDisabled,
 		Autofocus:                 cfg.Autofocus,
+		ReportInput:               cfg.LockAfterMinutes > 0,
 		TransferProgressHidden:    cfg.TransferProgressHidden,
 	}
 	// Deliberately constructed with no accounts: fetching them is a round
@@ -307,6 +315,7 @@ func runTUI(cfgPath string, debug bool, debugXML bool) error {
 	display.SixelCellWidth, display.SixelCellHeight = term.CellWidth, term.CellHeight
 	model := ui.New(nil, startAccountIdx, keyMap, theme, client, !cfg.MouseDisabled, cfg.State.SidebarWidth, cfg.State.SidebarHidden, openLastChatAddress, cfg.State.InputHeight, cfg.State.ReactionEmojiUsage, display, nil)
 	model.SetGPGUnlock(gpg.UnlockCommand)
+	model.SetLocked(locked)
 	if len(cfg.Accounts) == 0 {
 		// First run, or every account was removed: open straight into the
 		// add-account modal (defaults to login mode; ctrl+r switches to

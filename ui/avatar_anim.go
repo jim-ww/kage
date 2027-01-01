@@ -223,7 +223,7 @@ func (m Model) overlayAvatars() []string {
 // keeps one tick pending while any of them plays; nothing plays while
 // nobody's looking (idle, or the terminal without focus).
 func (m *Model) animateAvatars() Cmd {
-	if m.avatarTicking || !avatarsAnimated.Load() || !m.focused || m.idle {
+	if m.avatarTicking || !avatarsAnimated.Load() || !m.looking() {
 		return nil
 	}
 	next, animating := advanceAvatars(m.shownAvatars(), time.Now())

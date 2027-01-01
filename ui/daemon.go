@@ -218,6 +218,16 @@ type Daemon interface {
 	// re-encrypted under it in the background (StorageKeyRotatedMsg).
 	RotateStorageKey() Msg
 
+	// ── Locking ─────────────────────────────────────────────────────────
+
+	// Lock has every attached TUI, and those started later, show nothing
+	// until Unlock gets the storage password; both reach them as LockedMsg.
+	// It fails without a storage password.
+	Lock() error
+	Unlock(password string) error
+	// ReportInput says there was input here, for lock.after_minutes.
+	ReportInput()
+
 	// ── UI state, saved for the next start ──────────────────────────────
 
 	SaveState(change StateChange) error

@@ -195,7 +195,7 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 	// thing covering terminals that don't send focus events (plain tmux
 	// among them), completely dead. The daemon then believed the open chat
 	// was on screen forever and suppressed its notifications.
-	oldFocused := m.focused && !m.idle
+	oldFocused := m.looking()
 	oldAccountJID, oldChatAddress := m.activeChatKey()
 
 	if im, ok := msg.(idleMsg); ok {
@@ -222,6 +222,13 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 			m.lastKey = time.Now()
 		}
 		m.lastActivity = time.Now()
+		if m.reportInput && m.lock == nil && time.Since(m.inputReported) >= inputReportEvery {
+			m.inputReported = m.lastActivity
+			d := m.daemon
+			defer func() {
+				retCmd = Batch(retCmd, func() Msg { d.ReportInput(); return nil })
+			}()
+		}
 		if !m.idleArmed {
 			m.idleArmed = true
 			defer func() {
@@ -262,7 +269,7 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 		if !ok {
 			return
 		}
-		newFocused := rm.focused && !rm.idle
+		newFocused := rm.looking()
 		newAccountJID, newChatAddress := rm.activeChatKey()
 		if newFocused == oldFocused && newAccountJID == oldAccountJID && newChatAddress == oldChatAddress {
 			return
@@ -314,6 +321,15 @@ func (m Model) Update(msg Msg) (retModel Updated, retCmd Cmd) {
 	}()
 
 	msg = normalizeKey(msg)
+	if m.lock != nil {
+		cmd, handled := m.updateLock(msg)
+		if handled {
+			return m, cmd
+		}
+		defer func() { retCmd = Batch(retCmd, cmd) }()
+	} else if m.isLockKey(msg) {
+		return m, m.lockNow()
+	}
 	if mouse, ok := msg.(event.MouseMsg); ok && m.hover != nil {
 		// Over a modal too, for what's under it once it closes.
 		m.hover.x, m.hover.y = mouse.Mouse().X, mouse.Mouse().Y

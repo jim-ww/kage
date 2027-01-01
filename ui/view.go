@@ -62,7 +62,7 @@ func (m Model) drawFrameOver(f *lastFrame) {
 	f.spots = f.spots[:0]
 	f.grid, f.reuse = m.drawFrameInto(f.grid), false
 	f.images = nil
-	if len(f.spots) > 0 {
+	if len(f.spots) > 0 && m.lock == nil {
 		f.images = frameImages(f.grid, f.spots)
 	}
 }
@@ -101,6 +101,10 @@ func (m Model) drawFrameModals(g *draw.Grid) *draw.Grid {
 		g := draw.NewGrid(len("loading..."), 1)
 		g.Region().Print(0, 0, "loading...", draw.Style{})
 		return g
+	}
+
+	if m.lock != nil {
+		return m.drawLock(g)
 	}
 
 	colors := m.styles.colors

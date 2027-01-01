@@ -5,14 +5,14 @@ grid 80 24
 | dave: merged      │                                                            |
 |│● Bob             │ Local storage                                              |
 |│failed one        │   Storage password                                       › |
-| ◐ Carol Longname… │   Rotate storage key                                       |
-| (3) see you tomo… │                                                            |
-| ○ erin@example.t… │ Calls                                                      |
-| asks to see your… │   Microphone and speaker                                 › |
-| ⊘ Frank ⊘         │                                                            |
-| ok                │ Help                                                       |
+| ◐ Carol Longname… │   Lock kage                                                |
+| (3) see you tomo… │   Rotate storage key                                       |
+| ○ erin@example.t… │                                                            |
+| asks to see your… │ Calls                                                      |
+| ⊘ Frank ⊘         │   Microphone and speaker                                 › |
+| ok                │                                                            |
+|                   │ Help                                                       |
 |                   │   Key bindings                                           › |
-|                   │                                                            |
 |                   │                                                            |
 |                   │                                                            |
 |                   │                                                            |
@@ -49,12 +49,12 @@ runs
 5 0+1:3 1+10:9 19+1:3 78+1:9
 6 1+1:11 19+1:3
 7 1+17:9 19+1:3
-8 1+1:12 19+1:3 21+5:4
-9 1+17:9 19+1:3 78+1:9
-10 1+1:13 19+1:3
-11 1+2:9 19+1:3 21+4:4
-12 19+1:3 78+1:9
-13 19+1:3
+8 1+1:12 19+1:3
+9 1+17:9 19+1:3 21+5:4
+10 1+1:13 19+1:3 78+1:9
+11 1+2:9 19+1:3
+12 19+1:3 21+4:4
+13 19+1:3 78+1:9
 14 19+1:3
 15 19+1:3
 16 19+1:3

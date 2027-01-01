@@ -24,7 +24,6 @@ import (
 	"time"
 
 	"github.com/jim-ww/kage/crypto/aesgcm"
-	"github.com/jim-ww/kage/daemon"
 	"github.com/jim-ww/kage/ipc"
 	"github.com/jim-ww/kage/storage"
 	"github.com/jim-ww/kage/textsafe"
@@ -259,7 +258,7 @@ func (s *accountSession) handleFileOffer(ctx context.Context, srv *ipc.Server, a
 	broadcast(srv, ui.IncomingMessageMsg{AccountIdx: accountIdx, From: peer, Message: msg})
 	countUnread(ctx, srv, s, peer, []ui.Message{msg})
 	if shouldNotify(s.account.JID, peer, false, false) {
-		daemon.Notify(s.rosterName(peer), "wants to send you "+name)
+		notifyUser(s.rosterName(peer), "wants to send you "+name, "someone wants to send you a file")
 	}
 }
 

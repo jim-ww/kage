@@ -121,7 +121,7 @@ func (m *Model) animateGIF() Cmd {
 		gifMu.Unlock()
 		return cmd
 	}
-	if !m.focused || m.idle {
+	if !m.looking() {
 		gifMu.Unlock()
 		return nil
 	}
