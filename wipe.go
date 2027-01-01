@@ -146,7 +146,7 @@ func (d localData) wipeFiles() error {
 		shredMatching(d.dir, "kage.db*", "contacts.kbx*", "debug.log*", "xml.log*"),
 		shredAttachments(d.attachmentsDir),
 		shredTree(d.cacheDir),
-		shredMatching(d.tempDir, "kage-paste-*", "kage-clipboard-*"),
+		shredMatching(d.tempDir, "kage-paste-*", "kage-clipboard-*", "kage-captcha-*"),
 	)
 	return errors.Join(errs...)
 }

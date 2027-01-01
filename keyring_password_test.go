@@ -115,7 +115,7 @@ func TestFailedAddForgetsPassword(t *testing.T) {
 			}
 			o.srv.refuseNext(1)
 
-			if _, err := o.a.AddAccount(fakeUser, typed, "", false); err == nil {
+			if _, err := o.a.AddAccount(fakeUser, typed, ""); err == nil {
 				t.Fatal("added without a connection")
 			}
 			if got := inKeyring(fakeUser); got != want {

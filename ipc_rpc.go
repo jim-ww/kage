@@ -158,6 +158,8 @@ func init() {
 	handle(retryGPGDecryptReq{})
 	handle(listAccountsReq{})
 	handle(addAccountReq{})
+	handle(answerSignupReq{})
+	handle(cancelSignupReq{})
 	handle(removeAccountReq{})
 	handle(setAccountStatusReq{})
 	handle(setOwnAvatarReq{})
@@ -704,8 +706,37 @@ type addAccountReq struct {
 	Register                bool
 }
 
-func (c addAccountReq) run(d *daemonServer, _ ipc.ClientID) (ui.Account, error) {
-	return d.a.AddAccount(c.JID, c.Password, c.GPGKeyID, c.Register)
+// addAccountReply is the account added, or, with a Form, what its server
+// asks for to register it.
+type addAccountReply struct {
+	Account ui.Account
+	Form    *ui.SignupForm
+}
+
+func (c addAccountReq) run(d *daemonServer, client ipc.ClientID) (r addAccountReply, err error) {
+	if c.Register {
+		r.Account, r.Form, err = d.a.SignUp(client, c.JID, c.Password, c.GPGKeyID)
+		return r, err
+	}
+	r.Account, err = d.a.AddAccount(c.JID, c.Password, c.GPGKeyID)
+	return r, err
+}
+
+type answerSignupReq struct{ Answers map[string]string }
+
+func (c answerSignupReq) run(d *daemonServer, client ipc.ClientID) (r addAccountReply, err error) {
+	if c.Answers == nil { // as gob sends an empty one
+		c.Answers = map[string]string{}
+	}
+	r.Account, r.Form, err = d.a.AnswerSignUp(client, c.Answers)
+	return r, err
+}
+
+type cancelSignupReq struct{}
+
+func (cancelSignupReq) run(d *daemonServer, client ipc.ClientID) (none, error) {
+	d.a.CancelSignUp(client)
+	return none{}, nil
 }
 
 type removeAccountReq struct{ AccountIdx int }

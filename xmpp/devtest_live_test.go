@@ -93,7 +93,7 @@ func newAccount(t *testing.T) testAccount {
 	a := testAccount{jid: "kagetest-" + name + "@localhost", pw: "pw-" + name}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := Register(ctx, a.jid, a.pw, tlsConfig); err != nil {
+	if err := Register(ctx, a.jid, a.pw, tlsConfig, nil); err != nil {
 		t.Skipf("devtest prosody would not register %s (run setup.sh after a template change): %v", a.jid, err)
 	}
 	t.Cleanup(func() {

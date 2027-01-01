@@ -1,0 +1,49 @@
+grid 50 20
+|  ◨                                               |
+|                                                  |
+|╭─ Register · example.test ──────────────────────╮|
+|│ Choose a username and password to register     │|
+|│ with this server                               │|
+|│ What is the color of a stop light, in English? │|
+|│ The server's picture is on the web, open it    │|
+|│ with ctrl+o:                                   │|
+|│ https://example.test/captcha/1/image           │|
+|│                                                │|
+|│ Answer:                                        │|
+|│                                                │|
+|│ The CAPTCHA verification has failed            │|
+|╰─ enter register  ^O open picture  esc close ───╯|
+|                                                  |
+|                                                  |
+|──────────────────────────────────────────────────|
+| › message...                        📎    Send   |
+|                                                  |
+| k up  j down                ^A settings  ^H help |
+wide
+17 37 2
+styles
+1 fg=p6 attrs=reverse
+2 fg=p6 attrs=bold,reverse
+3 fg=p1
+4 fg=p1 attrs=bold
+5 fg=p7
+6 fg=p6
+7 fg=p6 attrs=bold
+8 fg=p8
+runs
+0 0+1:1 1+3:2 4+1:1
+2 0+3:3 3+23:4 26+24:3
+3 0+2:3 2+46:5 48+2:3
+4 0+2:3 2+46:5 48+2:3
+5 0+2:3 2+46:5 48+2:3
+6 0+2:3 2+46:5 48+2:3
+7 0+2:3 2+46:5 48+2:3
+8 0+2:3 2+46:5 48+2:3
+9 0+2:3 48+2:3
+10 0+2:3 2+8:6 10+1:1 48+2:3
+11 0+2:3 48+2:3
+12 0+2:3 2+35:4 48+2:3
+13 0+3:3 3+5:7 9+8:8 19+2:7 22+12:8 36+3:7 40+5:8 45+5:3
+16 0+50:8
+17 1+12:8 13+23:5 41+1:1 42+6:2 48+1:1
+19 1+1:7 3+2:8 7+1:7 9+4:8 29+2:7 32+8:8 42+2:7 45+4:8

@@ -165,8 +165,14 @@ type Daemon interface {
 	// ── Accounts ────────────────────────────────────────────────────────
 
 	// AddAccount connects and saves a new account - registering it on the
-	// server first (XEP-0077) when register is set.
+	// server first (XEP-0077) when register is set, which a server asking
+	// for more answers with a SignupFormMsg.
 	AddAccount(jid, password, gpgKeyID string, register bool) Msg
+	// AnswerSignup fills in the SignupFormMsg's form, by field; it ends as
+	// AddAccount does, maybe with another form.
+	AnswerSignup(answers map[string]string) Msg
+	// CancelSignup gives up the registration waiting for an answer.
+	CancelSignup()
 	// RemoveAccount disconnects an account and drops it from config, and its
 	// password from the keyring; its local history and keys are kept.
 	RemoveAccount(accountIdx int) Msg

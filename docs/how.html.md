@@ -43,7 +43,7 @@ If you don't run a server yourself, pick a provider: a server that gives out acc
 
 Sign-up works one of two ways:
 
-- **From kage.** Some providers let clients create accounts directly. In kage's add-account form, switch to registering with `ctrl+r`, type the address you want (`name@provider`) and a password, and you're in.
-- **On the provider's website.** Many have turned that off to keep out spam, and ask you to sign up on their site, sometimes with an invitation or a captcha. Do that, then sign in with the new address and password in kage.
+- **From kage.** Some providers let clients create accounts directly. In kage's add-account form, switch to registering with `ctrl+r`, type the address you want (`name@provider`) and a password, and you're in. If the server asks for more, such as a CAPTCHA or an email address, kage shows its form; `ctrl+o` opens the CAPTCHA in your image viewer, where it's easier to read than in a terminal without sixel graphics.
+- **On the provider's website.** Many have turned that off to keep out spam, and ask you to sign up on their site, sometimes with an invitation. kage offers to open it where the server says where it is. Do that, then sign in with the new address and password in kage.
 
 Your address stays tied to the provider, so choose one you expect to last. You can talk to anyone on any other server either way.

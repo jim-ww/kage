@@ -39,6 +39,8 @@ var namespaceSpecs = map[string]string{
 	"jabber:x:oob":                                      "0066",
 	"storage:bookmarks":                                 "0048",
 	"urn:ietf:rfc:5888":                                 "0338",
+	"urn:xmpp:bob":                                      "0231",
+	"urn:xmpp:media-element":                            "0221",
 	"urn:xmpp:avatar:data":                              "0084",
 	"urn:xmpp:avatar:metadata":                          "0084",
 	"urn:xmpp:blocking":                                 "0191",
@@ -109,6 +111,7 @@ var namespaceSpecs = map[string]string{
 // namespacelessSpecs are what kage.doap lists that no namespace in kage's
 // own code shows: they have none, or mellium speaks them for us.
 var namespacelessSpecs = []string{
+	"0158", // CAPTCHAs, within a registration form
 	"rfc6120", "rfc7622",
 	"rfc7590", // TLS, through mellium's StartTLS and dialer
 	"rfc6121", // roster, through mellium's roster package

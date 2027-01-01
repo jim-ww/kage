@@ -47,7 +47,10 @@ type adapter struct {
 	useGPG      bool
 	useKeyring  bool
 	// tuis are the TUIs open, under lockMu (tuiOpened).
-	tuis map[ipc.ClientID]bool
+	tuis      map[ipc.ClientID]bool
+	signupsMu sync.Mutex
+	signups   map[ipc.ClientID]*signup // see SignUp
+
 	// wipe is what the wipe password does (wipeAndExit), nil in tests.
 	wipe func()
 
@@ -89,36 +92,34 @@ func (a *adapter) CancelUpload(path string) {
 	}
 }
 
+// checkNewAccount is whether jid can be added, and gpgKeyID's fingerprint.
+// Called under addAccountMu.
+func (a *adapter) checkNewAccount(jid, gpgKeyID string) (fingerprint string, err error) {
+	if exists, err := config.AccountExists(a.cfgPath, jid); err != nil {
+		return "", fmt.Errorf("reading config: %w", err)
+	} else if exists {
+		return "", config.ErrAccountExists
+	}
+	if err := config.CheckWritable(a.cfgPath); err != nil {
+		return "", err
+	}
+	if a.useGPG && gpgKeyID != "" {
+		return gpg.SecretKeyFingerprint(gpgKeyID)
+	}
+	return gpgKeyID, nil
+}
+
 // AddAccount stores the password, saves the account to config.toml, connects
-// and supervises it - registering it on the server first (XEP-0077) when
-// register is set.
-func (a *adapter) AddAccount(jid, password, gpgKeyID string, register bool) (ui.Account, error) {
+// and supervises it. SignUp registers it on its server first.
+func (a *adapter) AddAccount(jid, password, gpgKeyID string) (ui.Account, error) {
 	// One at a time: each call runs on its own goroutine, and two adds of
 	// the same JID (a second TUI, a resubmitted form) would otherwise both
 	// pass the existence check before either wrote the config.
 	a.addAccountMu.Lock()
 	defer a.addAccountMu.Unlock()
-	// Checked before registering too: that would create the account on the
-	// server only for saving it to fail afterwards.
-	if exists, err := config.AccountExists(a.cfgPath, jid); err != nil {
-		return ui.Account{}, fmt.Errorf("reading config: %w", err)
-	} else if exists {
-		return ui.Account{}, config.ErrAccountExists
-	}
-	if err := config.CheckWritable(a.cfgPath); err != nil {
+	gpgKeyID, err := a.checkNewAccount(jid, gpgKeyID)
+	if err != nil {
 		return ui.Account{}, err
-	}
-	if a.useGPG && gpgKeyID != "" {
-		fpr, err := gpg.SecretKeyFingerprint(gpgKeyID)
-		if err != nil {
-			return ui.Account{}, err
-		}
-		gpgKeyID = fpr
-	}
-	if register {
-		if err := xmpp.Register(context.Background(), jid, password, nil); err != nil {
-			return ui.Account{}, fmt.Errorf("registering account: %w", err)
-		}
 	}
 
 	acct := config.Account{JID: jid, GPGKeyID: gpgKeyID}

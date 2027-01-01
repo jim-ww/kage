@@ -29,15 +29,20 @@ var ctrlR = keyname.Key{Code: 'r', Mod: keyname.ModCtrl}
 
 func (b *addAccountBody) Update(msg Msg) (Cmd, modal.Outcome) {
 	if k, ok := msg.(keyname.Key); ok && k.String() == ctrlR.String() && !b.Busy() {
-		b.register = !b.register
-		b.SetError("")
-		b.Note = addAccountLoginNote
-		if b.register {
-			b.Note = addAccountRegisterNote
-		}
-		return b.SetHidden(2, !b.register), modal.Continue
+		return b.setRegister(!b.register), modal.Continue
 	}
 	return b.Form.Update(msg)
+}
+
+// setRegister has the form register an account, or log in to one.
+func (b *addAccountBody) setRegister(register bool) Cmd {
+	b.register = register
+	b.SetError("")
+	b.Note = addAccountLoginNote
+	if register {
+		b.Note = addAccountRegisterNote
+	}
+	return b.SetHidden(2, !register)
 }
 
 func (b *addAccountBody) Hints() []modal.Hint {
@@ -71,7 +76,7 @@ func (m *Model) openAddAccount() Cmd {
 }
 
 // submitAddAccount checks the form's values and starts adding the account;
-// AccountAddedMsg or AccountAddErrorMsg says how it went.
+// AccountAddedMsg, AccountAddErrorMsg or SignupFormMsg says how it went.
 func (m *Model) submitAddAccount(body *addAccountBody, values []string) Cmd {
 	jid := strings.TrimSpace(values[0])
 	password, confirm, gpgKeyID := values[1], values[2], strings.TrimSpace(values[3])

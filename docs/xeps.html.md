@@ -22,13 +22,14 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0059](https://xmpp.org/extensions/xep-0059.html) Result Set Management | complete (1.0) |  |
 | [XEP-0060](https://xmpp.org/extensions/xep-0060.html) Publish-Subscribe | partial (1.30.0) | PEP only: no subscriptions to pubsub services. |
 | [XEP-0066](https://xmpp.org/extensions/xep-0066.html) Out of Band Data | complete (1.6) | jabber:x:oob only; jabber:iq:oob isn't implemented. |
-| [XEP-0077](https://xmpp.org/extensions/xep-0077.html) In-Band Registration | partial (2.4) | Account creation, where the server asks for no more than a username and a password; changing the password, with the server's form where it asks for the old one too (§3.3.2); deleting the account. |
+| [XEP-0077](https://xmpp.org/extensions/xep-0077.html) In-Band Registration | partial (2.4) | Account creation, with the server's form for what it asks besides a username and a password, a CAPTCHA included, or a link to its website; changing the password, with the server's form where it asks for the old one too (§3.3.2); deleting the account. |
 | [XEP-0082](https://xmpp.org/extensions/xep-0082.html) XMPP Date and Time Profiles | complete (1.1.1) |  |
 | [XEP-0084](https://xmpp.org/extensions/xep-0084.html) User Avatar | complete (1.1.5) | An avatar hosted only over HTTP is fetched, from public addresses only, for whoever media.http_avatars allows: by default your own and your contacts'. Yours is published scaled down to at most 192 pixels a side and 32 KB, or smaller if the server says it takes smaller stanzas (XEP-0478). |
 | [XEP-0085](https://xmpp.org/extensions/xep-0085.html) Chat State Notifications | complete (2.1) | Sent only to contacts who may see our presence. |
 | [XEP-0115](https://xmpp.org/extensions/xep-0115.html) Entity Capabilities | complete (1.6.0) |  |
 | [XEP-0147](https://xmpp.org/extensions/xep-0147.html) XMPP URI Scheme Query Components | partial (1.2) | Links in messages open in kage: join asks to join the room, roster and subscribe ask to add the contact, anything else opens the chat, a message's body as its draft. OMEMO keys in a link, as omemo-sid- parameters or a Trust Message URI's (XEP-0434 §9.1.1), verify the contact's devices once the user agrees; keys to distrust are ignored. Links opened from other apps aren't handled. |
 | [XEP-0153](https://xmpp.org/extensions/xep-0153.html) vCard-Based Avatars | partial (1.1.1) | Contacts' photos are read; our presence carries our own photo's hash, which kage doesn't set in the vCard itself. Room participants' photos aren't fetched. |
+| [XEP-0158](https://xmpp.org/extensions/xep-0158.html) CAPTCHA Forms | partial (1.0.1) | When registering an account only: challenges about a picture (ocr, picture_q, picture_recog), one at a time, and questions in text (qa). Not those about sound or video, nor SHA-256. Challenges to messages and to joining rooms are ignored. |
 | [XEP-0163](https://xmpp.org/extensions/xep-0163.html) Personal Eventing Protocol | complete (1.2.2) |  |
 | [XEP-0166](https://xmpp.org/extensions/xep-0166.html) Jingle | partial (1.1.2) | content-modify is declined; redirects aren't followed. |
 | [XEP-0167](https://xmpp.org/extensions/xep-0167.html) Jingle RTP Sessions | complete (1.2.3) | DTLS-SRTP only, no SDES. |
@@ -41,7 +42,9 @@ XMPP is defined by RFCs and extended by XMPP Extension Protocols ([XEPs](https:/
 | [XEP-0202](https://xmpp.org/extensions/xep-0202.html) Entity Time | partial (2.0) | Our own time isn't given out, as it would reveal our time zone. |
 | [XEP-0203](https://xmpp.org/extensions/xep-0203.html) Delayed Delivery | complete (2.0) |  |
 | [XEP-0215](https://xmpp.org/extensions/xep-0215.html) External Service Discovery | complete (1.0.0) |  |
+| [XEP-0221](https://xmpp.org/extensions/xep-0221.html) Data Forms Media Element | partial (1.0) | Pictures in registration forms only. |
 | [XEP-0223](https://xmpp.org/extensions/xep-0223.html) Persistent Storage of Private Data via PubSub | complete (1.1.1) |  |
+| [XEP-0231](https://xmpp.org/extensions/xep-0231.html) Bits of Binary | partial (1.1) | Reading pictures sent along with a registration form only; data that isn't included isn't asked for. |
 | [XEP-0234](https://xmpp.org/extensions/xep-0234.html) Jingle File Transfer | partial (0.19.1) | Files go over a WebRTC data channel (XEP-0343) where the two devices can connect, else in-band (XEP-0261), encrypted by default (XEP-0391); sending one unencrypted needs the user's consent. Not done: requesting a file, several files in one session, ranged transfers. |
 | [XEP-0245](https://xmpp.org/extensions/xep-0245.html) The /me Command | complete (1.0) |  |
 | [XEP-0249](https://xmpp.org/extensions/xep-0249.html) Direct MUC Invitations | complete (1.2) |  |

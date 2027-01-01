@@ -220,7 +220,7 @@ func TestAddedAccountsKey(t *testing.T) {
 	t.Run("found", func(t *testing.T) {
 		o := newOnlineAccount(t)
 		o.a.useGPG, o.a.queries, o.a.sessions = true, o.db, nil
-		if _, err := o.a.AddAccount(fakeUser, "pw", fpr[24:], false); err != nil {
+		if _, err := o.a.AddAccount(fakeUser, "pw", fpr[24:]); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
@@ -233,7 +233,7 @@ func TestAddedAccountsKey(t *testing.T) {
 	t.Run("not found", func(t *testing.T) {
 		o := newOnlineAccount(t)
 		o.a.useGPG, o.a.queries, o.a.sessions = true, o.db, nil
-		_, err := o.a.AddAccount(fakeUser, "pw", bogusOwnID, true)
+		_, _, err := o.a.SignUp(1, fakeUser, "pw", bogusOwnID)
 		if err == nil || !strings.Contains(err.Error(), bogusOwnID) {
 			t.Errorf("adding it: %v, want the key refused", err)
 		}

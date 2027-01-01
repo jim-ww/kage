@@ -111,6 +111,23 @@ var baseScenarios = []goldenScenario{
 			d.send(AccountAddErrorMsg{Err: errString("connecting: no route to host")})
 		}},
 
+	{name: "startup/signup-captcha", world: func() goldenWorld { return goldenWorld{display: goldenDisplay()} }, steps: func(d *driver) {
+		d.typ("new@example.test")
+		d.send(SignupFormMsg{Form: captchaForm()})
+	}},
+	{name: "startup/signup-refused", world: func() goldenWorld { return goldenWorld{display: goldenDisplay()} }, steps: func(d *driver) {
+		d.typ("new@example.test")
+		form := captchaForm()
+		form.Picture, form.PictureURL = nil, "https://example.test/captcha/1/image"
+		form.Settings = []RoomSetting{{Var: "qa", Kind: "text", Label: "What is the color of a stop light, in English?"}}
+		form.Refusal = "The CAPTCHA verification has failed"
+		d.send(SignupFormMsg{Form: form})
+	}},
+	{name: "startup/signup-website", world: func() goldenWorld { return goldenWorld{display: goldenDisplay()} }, steps: func(d *driver) {
+		d.typ("new@example.test")
+		d.send(SignupFormMsg{Form: SignupForm{WebPage: "https://example.test/register"}})
+	}},
+
 	{name: "screen/locked", world: defaultWorld, steps: func(d *driver) {
 		d.send(LockedMsg{Locked: true})
 		d.typ("hunter2")

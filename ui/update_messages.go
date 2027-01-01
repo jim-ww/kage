@@ -521,7 +521,11 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		model, cmd := m.onMessageReactions(msg)
 		return model, cmd, true
 
+	case SignupFormMsg:
+		return m, m.onSignupForm(msg.Form), true
+
 	case AccountAddedMsg:
+		m.closeSignup()
 		m.modals.Remove(addAccountModalID)
 		if m.accountIndexByJID(msg.Account.Name) >= 0 {
 			// Its AccountAppearedMsg came first and added it.
@@ -543,6 +547,7 @@ func (m Model) handleEventMsg(msg Msg) (Model, Cmd, bool) {
 		return m, Batch(m.leaveRemovedAccount(), m.showNotification("account added elsewhere: "+msg.Account.Name)), true
 
 	case AccountAddErrorMsg:
+		m.closeSignup()
 		if md := m.modals.Find(addAccountModalID); md != nil {
 			body := md.Body.(*addAccountBody)
 			body.SetBusy("")

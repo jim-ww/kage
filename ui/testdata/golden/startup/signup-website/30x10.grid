@@ -1,0 +1,27 @@
+grid 30 10
+|  ◨                           |
+|Register                      |
+|example.test has you register |
+|on its website,               |
+|https://example.test/register |
+|yes  no  ^D scroll  esc close |
+|──────────────────────────────|
+| › message...    📎    Send   |
+|                              |
+| k up    ^A settings  ^H help |
+wide
+7 17 2
+styles
+1 fg=p6 attrs=reverse
+2 fg=p6 attrs=bold,reverse
+3 fg=p1 attrs=bold
+4 fg=p6 attrs=bold
+5 fg=p8
+6 fg=p7
+runs
+0 0+1:1 1+3:2 4+1:1
+1 0+8:3
+5 0+1:4 1+2:5 5+1:4 6+1:5 9+2:4 12+6:5 20+3:4 24+5:5
+6 0+30:5
+7 1+12:5 13+3:6 21+1:1 22+6:2 28+1:1
+9 1+1:4 3+2:5 9+2:4 12+8:5 22+2:4 25+4:5

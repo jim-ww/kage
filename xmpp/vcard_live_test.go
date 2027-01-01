@@ -27,7 +27,7 @@ func TestVCardLive(t *testing.T) {
 	var b [8]byte
 	_, _ = rand.Read(b[:])
 	addr := "kagetest-" + hex.EncodeToString(b[:]) + "@localhost"
-	if err := Register(ctx, addr, "pw", tlsConfig); err != nil {
+	if err := Register(ctx, addr, "pw", tlsConfig, nil); err != nil {
 		t.Skipf("registering %s: %v", addr, err)
 	}
 	c, err := Dial(ctx, addr, "pw", tlsConfig)

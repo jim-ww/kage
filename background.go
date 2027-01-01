@@ -402,6 +402,7 @@ func (b *backend) Start(ctx context.Context, cfg config.Config) {
 		// indicator it never got around to clearing.
 		a.clearTyping(client)
 		a.tuiClosed(client)
+		a.CancelSignUp(client)
 		a.chatFocusChanged(clientFocus.forget(client))
 		a.reportActivity()
 	}

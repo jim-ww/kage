@@ -368,11 +368,27 @@ func (c *ipcClient) listAccounts() ([]ui.Account, error) {
 }
 
 func (c *ipcClient) AddAccount(jid, password, gpgKeyID string, register bool) ui.Msg {
-	acct, err := do(c.conn, addAccountReq{JID: jid, Password: password, GPGKeyID: gpgKeyID, Register: register})
-	if err != nil {
-		return ui.AccountAddErrorMsg{Err: err}
+	return accountAdded(do(c.conn, addAccountReq{JID: jid, Password: password, GPGKeyID: gpgKeyID, Register: register}))
+}
+
+func (c *ipcClient) AnswerSignup(answers map[string]string) ui.Msg {
+	return accountAdded(do(c.conn, answerSignupReq{Answers: answers}))
+}
+
+func (c *ipcClient) CancelSignup() {
+	if _, err := do(c.conn, cancelSignupReq{}); err != nil {
+		slog.Warn("cancelling the registration", "err", err)
 	}
-	return ui.AccountAddedMsg{Account: acct}
+}
+
+func accountAdded(r addAccountReply, err error) ui.Msg {
+	switch {
+	case err != nil:
+		return ui.AccountAddErrorMsg{Err: err}
+	case r.Form != nil:
+		return ui.SignupFormMsg{Form: *r.Form}
+	}
+	return ui.AccountAddedMsg{Account: r.Account}
 }
 
 func (c *ipcClient) RemoveAccount(accountIdx int) ui.Msg {

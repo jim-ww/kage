@@ -54,6 +54,8 @@ func (stubDaemon) ResetChatUnread(string, string) error                         
 func (stubDaemon) ChatUnreadCounts(string) (map[string]int, error)                  { return nil, nil }
 func (stubDaemon) SaveDraft(string, string, string) error                           { return nil }
 func (stubDaemon) RetryGPGDecrypt(int) error                                        { return nil }
+func (stubDaemon) AnswerSignup(map[string]string) Msg                               { return nil }
+func (stubDaemon) CancelSignup()                                                    {}
 func (stubDaemon) AddAccount(string, string, string, bool) Msg                      { return nil }
 func (stubDaemon) RemoveAccount(int) Msg                                            { return nil }
 func (stubDaemon) SetAccountStatus(int, Presence) Msg                               { return nil }

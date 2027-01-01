@@ -64,6 +64,15 @@ type fakeServer struct {
 	statuses []string // what each presence sent or XEP-0186 command says
 	jingle   []string // the Jingle IQs received
 	refusals []string // the error answers to its IQs
+	// register offers registration, answering each of its IQs: "" drops the
+	// connection.
+	register func(iq fakeStanza) string
+}
+
+func (srv *fakeServer) setRegister(register func(iq fakeStanza) string) {
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	srv.register = register
 }
 
 // setDeaf has the server take what's sent without confirming it, as a
@@ -308,18 +317,32 @@ func (srv *fakeServer) serve(conn net.Conn) {
 		return
 	}
 	srv.conn, srv.counting = conn, false
+	register := srv.register
 	srv.mu.Unlock()
 	if srv.goesSilent(conn, "TLS handshake") {
 		return
 	}
 
 	const header = `<?xml version='1.0'?><stream:stream id='s' from='` + fakeDomain + `' version='1.0' xmlns='jabber:client' xmlns:stream='http://etherx.jabber.org/streams'><stream:features>`
+	registering := ""
+	if register != nil {
+		registering = `<register xmlns='http://jabber.org/features/iq-register'/>`
+	}
 	d := xml.NewDecoder(conn)
 	if !nextStream(d) || srv.goesSilent(conn, "stream start") {
 		return
 	}
-	srv.push(header + `<mechanisms xmlns='urn:ietf:params:xml:ns:xmpp-sasl'><mechanism>PLAIN</mechanism></mechanisms></stream:features>`)
-	if _, ok := nextStanza(d); !ok || srv.goesSilent(conn, "authentication") {
+	srv.push(header + `<mechanisms xmlns='urn:ietf:params:xml:ns:xmpp-sasl'><mechanism>PLAIN</mechanism></mechanisms>` + registering + `</stream:features>`)
+	st, ok := nextStanza(d)
+	for ok && st.XMLName.Local == "iq" && register != nil {
+		reply := register(st)
+		if reply == "" {
+			return
+		}
+		srv.push(reply)
+		st, ok = nextStanza(d)
+	}
+	if !ok || srv.goesSilent(conn, "authentication") {
 		return
 	}
 	srv.push(`<success xmlns='urn:ietf:params:xml:ns:xmpp-sasl'/>`)
@@ -334,7 +357,7 @@ func (srv *fakeServer) serve(conn net.Conn) {
 	srv.push(header + features + `</stream:features>`)
 
 	for {
-		st, ok := nextStanza(d)
+		st, ok = nextStanza(d)
 		if !ok || srv.goesSilent(conn, st.Inner) {
 			return
 		}

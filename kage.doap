@@ -120,7 +120,7 @@
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0077.html"/>
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>2.4</xmpp:version>
-        <xmpp:note>Account creation, where the server asks for no more than a username and a password; changing the password, with the server's form where it asks for the old one too (§3.3.2); deleting the account.</xmpp:note>
+        <xmpp:note>Account creation, with the server's form for what it asks besides a username and a password, a CAPTCHA included, or a link to its website; changing the password, with the server's form where it asks for the old one too (§3.3.2); deleting the account.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -167,6 +167,14 @@
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>1.1.1</xmpp:version>
         <xmpp:note>Contacts' photos are read; our presence carries our own photo's hash, which kage doesn't set in the vCard itself. Room participants' photos aren't fetched.</xmpp:note>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0158.html"/>
+        <xmpp:status>partial</xmpp:status>
+        <xmpp:version>1.0.1</xmpp:version>
+        <xmpp:note>When registering an account only: challenges about a picture (ocr, picture_q, picture_recog), one at a time, and questions in text (qa). Not those about sound or video, nor SHA-256. Challenges to messages and to joining rooms are ignored.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -263,9 +271,25 @@
     </implements>
     <implements>
       <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0221.html"/>
+        <xmpp:status>partial</xmpp:status>
+        <xmpp:version>1.0</xmpp:version>
+        <xmpp:note>Pictures in registration forms only.</xmpp:note>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0223.html"/>
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.1</xmpp:version>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0231.html"/>
+        <xmpp:status>partial</xmpp:status>
+        <xmpp:version>1.1</xmpp:version>
+        <xmpp:note>Reading pictures sent along with a registration form only; data that isn't included isn't asked for.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

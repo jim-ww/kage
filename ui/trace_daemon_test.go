@@ -230,6 +230,16 @@ func (r *recordingDaemon) SaveDraft(p0 string, p1 string, p2 string) error {
 	return r.d.SaveDraft(p0, p1, p2)
 }
 
+func (r *recordingDaemon) AnswerSignup(p0 map[string]string) Msg {
+	r.record("AnswerSignup", p0)
+	return r.d.AnswerSignup(p0)
+}
+
+func (r *recordingDaemon) CancelSignup() {
+	r.record("CancelSignup")
+	r.d.CancelSignup()
+}
+
 func (r *recordingDaemon) AddAccount(p0 string, p1 string, p2 string, p3 bool) Msg {
 	r.record("AddAccount", p0, p1, p2, p3)
 	return r.d.AddAccount(p0, p1, p2, p3)

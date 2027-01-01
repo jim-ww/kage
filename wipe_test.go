@@ -80,7 +80,7 @@ func TestWipeErasesKagesData(t *testing.T) {
 	erased := []string{
 		"config/kage.db", "config/kage.db-wal", "config/kage.db-shm", "config/state.toml", "config/contacts.kbx",
 		"config/debug.log", "config/xml.log", "config/.state.toml.tmp123", "cache/kage/caps.json", "cache/kage/avatars/x.png",
-		"Pictures/bob@example.com/0123456789abcdef-cat.jpg", "tmp/kage-paste-1.txt", "tmp/kage-clipboard-1.png",
+		"Pictures/bob@example.com/0123456789abcdef-cat.jpg", "tmp/kage-paste-1.txt", "tmp/kage-clipboard-1.png", "tmp/kage-captcha-1.png",
 	}
 	kept := []string{"dotfiles/config.toml", "config/notes.txt", "cache/other/file", "Pictures/holiday.jpg", "Pictures/2024/beach.jpg", "tmp/other"}
 	for _, f := range append(erased, kept...) {

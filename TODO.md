@@ -14,8 +14,6 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
   - Web: none. Core and Advanced need the same two things: a WebSocket (RFC 7395) or BOSH (XEP-0206) connection, and finding it with XEP-0156
 - 0004 not done:
   - forms sent in messages (e.g. by bots) aren't shown
-- 0077 not done:
-  - a server asking more than a username and a password (email, CAPTCHA) can't be registered with; its instructions and URL are only shown in the error
 - 0147 not done:
   - links opened from other apps aren't handled (see Features)
 - 0153 not done:
@@ -27,7 +25,7 @@ kage.doap (XEP-0453) is the record. Per XEP: read the current spec, list every M
 
 ## Features
 - per-account SOCKS5 proxy (Tor): the connection, DNS lookups (SRV included), uploads, downloads, link previews and avatars all go through it, nothing around it; when it's down the account stays offline. Calls and direct transfers only through a TURN relay over TCP, else off
-- sign up on servers that ask for a CAPTCHA (XEP-0158, image as XEP-0231 data) or other fields: show the server's form (see 0077)
+- sign up where a computation is asked for instead of a CAPTCHA (XEP-0158 SHA-256; ejabberd's `captcha_pow`): needs nothing of the user
 - disappearing messages (XEP-0466, `urn:xmpp:ephemeral:0`): a timer per chat, and a default for new ones. Decide first whether a contact's timer deletes our copy: a retraction never does
 - fingerprints as words too, easier to read aloud, the hex one still shown for other clients; with clove's word list and encoding if the license fits, so the two can be compared
 - security: sandbox (Landlock, seccomp) for what decodes other people's images and video, in a process of its own: the TUI itself opens files, runs gpg and saves attachments, so it can't be sealed whole

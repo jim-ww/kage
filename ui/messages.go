@@ -808,6 +808,24 @@ type AccountAddedMsg struct {
 	Account Account
 }
 
+// SignupFormMsg is what a server asks for to register an account, besides
+// the username and the password (Daemon.AnswerSignup).
+type SignupFormMsg struct{ Form SignupForm }
+
+// SignupForm is a server's registration form. Only WebPage is set for a
+// server to register with on its website, with maybe Instructions.
+type SignupForm struct {
+	Instructions string
+	Settings     []RoomSetting
+	// Picture is the CAPTCHA to solve, an image file; PictureURL, where it
+	// is if it didn't come with the form.
+	Picture    []byte
+	PictureURL string
+	WebPage    string
+	// Refusal is why the server didn't take the last answer.
+	Refusal string
+}
+
 // AccountAppearedMsg reports an account added, by any TUI, at Index: every
 // TUI must mirror the daemon's indices, which address accounts in calls.
 type AccountAppearedMsg struct {
